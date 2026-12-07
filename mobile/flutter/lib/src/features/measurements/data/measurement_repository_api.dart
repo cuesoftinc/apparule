@@ -29,6 +29,8 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     Dio? uploadDio,
     this.pollInterval = const Duration(seconds: 1),
     this.processingTimeout = const Duration(seconds: 200),
+    this.safetyWait = const Duration(seconds: 120),
+    this.safetyRetry = const Duration(seconds: 15),
   }) : _uploadDio =
            uploadDio ??
            Dio(
@@ -52,6 +54,15 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   /// after 60 s and fails it after 180 s, so [processingTimeout] sits above.
   final Duration pollInterval;
   final Duration processingTimeout;
+
+  /// The safety check scales to zero (ruling C50) and its first answer after
+  /// a quiet spell waits for it to start (measured 52 to 62 s on staging).
+  /// The gateway answers 503 `moderation_unavailable` at once while the
+  /// instance keeps starting, so the same photos go again with the same
+  /// ticket every [safetyRetry] until [safetyWait] has passed since the
+  /// first refusal; after that the 503 stands.
+  final Duration safetyWait;
+  final Duration safetyRetry;
 
   final Random _random = Random.secure();
 
@@ -232,33 +243,83 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
   }) async {
-    final String id;
+    final Map<String, dynamic> started;
     try {
-      final started = await _create(<String, Object?>{
+      started = await _create(<String, Object?>{
         'input_height_cm': userHeightCm,
       }, template: template);
-      id = started['id'] as String;
-      final upload = started['upload'] as Map<String, dynamic>;
-      await _uploadDio.postUri<void>(
-        _uploadUri(upload['url'] as String),
-        data: FormData.fromMap(<String, Object?>{
-          'image_front': _part(front, 'image_front'),
-          'image_side': _part(side, 'image_side'),
-        }),
-        options: Options(
-          headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
-        ),
-      );
     } on DioException catch (error) {
       throw _uploadFailure(error);
+    }
+    final id = started['id'] as String;
+    // A retried create of a session already past its upload carries no
+    // ticket: its photos are in, so only the result is read.
+    if (started['upload'] case final Map<String, dynamic> upload) {
+      await _uploadThroughColdStart(
+        upload,
+        front,
+        side,
+        onSafetyCheckStarting,
+      );
     }
     return _awaitResult(id);
   }
 
-  /// An upload the gateway refused names the pose; what it cannot name is a
-  /// network or service failure the capture retries. A photo the safety
-  /// check refused is never stored and is retaken like any QC failure.
+  Future<void> _uploadThroughColdStart(
+    Map<String, dynamic> upload,
+    CapturePhoto front,
+    CapturePhoto side,
+    void Function()? onSafetyCheckStarting,
+  ) async {
+    DateTime? deadline;
+    for (;;) {
+      try {
+        await _uploadDio.postUri<void>(
+          _uploadUri(upload['url'] as String),
+          data: FormData.fromMap(<String, Object?>{
+            'image_front': _part(front, 'image_front'),
+            'image_side': _part(side, 'image_side'),
+          }),
+          options: Options(
+            headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+          ),
+        );
+        return;
+      } on DioException catch (error) {
+        if (!_safetyCheckUnavailable(error)) throw _uploadFailure(error);
+        deadline ??= DateTime.now().add(safetyWait);
+        if (DateTime.now().add(safetyRetry).isAfter(deadline)) {
+          throw _uploadFailure(error);
+        }
+        onSafetyCheckStarting?.call();
+        await Future<void>.delayed(safetyRetry);
+      }
+    }
+  }
+
+  /// The gateway's 503 when the safety check did not answer (it fails closed).
+  static bool _safetyCheckUnavailable(DioException error) =>
+      error.response?.statusCode == 503 &&
+      _details(error)?['reason'] == 'moderation_unavailable';
+
+  static String? _errorMessage(DioException error) {
+    final data = error.response?.data;
+    if (data is Map<String, dynamic>) {
+      final envelope = data['error'];
+      if (envelope is Map<String, dynamic>) {
+        return envelope['message'] as String?;
+      }
+    }
+    return null;
+  }
+
+  /// An upload the gateway refused names the pose; the answers a capture can
+  /// get before QC each map to their own state; anything else is a network
+  /// or service failure the capture retries. A photo the safety check
+  /// refused is never stored and is retaken like any QC failure, with the
+  /// gateway's sentence.
   Exception _uploadFailure(DioException error) {
     final code = _errorCode(error);
     final pose = _details(error)?['pose'] as String?;
@@ -272,7 +333,27 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       );
     }
     if (code == QcFailCode.refusedUnsafe.wireName) {
-      return CaptureQcException(code!, pose: failing);
+      return CaptureQcException(
+        code!,
+        pose: failing,
+        message: _errorMessage(error),
+      );
+    }
+    if (code == 'uploads_paused') {
+      return CaptureUnavailableException(
+        code,
+        CaptureProblem.uploadsPaused,
+        _errorMessage(error),
+      );
+    }
+    if (code == 'capability_unavailable') {
+      return CaptureUnavailableException(code, CaptureProblem.uploadsOff);
+    }
+    if (_safetyCheckUnavailable(error)) {
+      return const CaptureUnavailableException(
+        'moderation_unavailable',
+        CaptureProblem.safetyUnavailable,
+      );
     }
     return CaptureUnavailableException(code ?? error.type.name);
   }

@@ -9,7 +9,7 @@ import 'package:apparule/src/core/utils/capture_pose.dart';
 /// `QcFailCode` for the QCHintChip's canonical guidance copy
 /// (`arms_position` copy is pose-contextual).
 class CaptureQcException implements Exception {
-  const CaptureQcException(this.code, {required this.pose});
+  const CaptureQcException(this.code, {required this.pose, this.message});
 
   /// Wire fail code, e.g. `not_frontal` / `not_side_profile`.
   final String code;
@@ -17,18 +17,44 @@ class CaptureQcException implements Exception {
   /// The failing pose — the retake re-enters this pose's camera.
   final CapturePose pose;
 
+  /// The upload gateway's own sentence for a refusal it answers before QC
+  /// (flows/upload-gate.md: the app shows it as given); null for QC codes.
+  final String? message;
+
   @override
   String toString() => 'CaptureQcException($code, pose: ${pose.wireName})';
 }
 
-/// A capture that could not be measured for a reason no QC hint names: the
-/// network or the pipeline was away. The photos stay on the phone and the
-/// capture offers the retry.
+/// Why photos were not measured when no QC hint names it; each has its own
+/// state that says what happened and what to do.
+enum CaptureProblem {
+  /// The network or the pipeline was away: the photos stay and can be resent.
+  network,
+
+  /// The safety check did not answer, even after the wait for it to start.
+  safetyUnavailable,
+
+  /// Several refusals paused this account's uploads (429 `uploads_paused`).
+  uploadsPaused,
+
+  /// This deployment takes no photos (503 `capability_unavailable`).
+  uploadsOff,
+}
+
+/// A capture that could not be measured for a reason no QC hint names.
+/// [problem] picks the state; [message] is the API's sentence where the
+/// state shows it as given (the pause names its own end).
 class CaptureUnavailableException implements Exception {
-  const CaptureUnavailableException([this.reason]);
+  const CaptureUnavailableException([
+    this.reason,
+    this.problem = CaptureProblem.network,
+    this.message,
+  ]);
 
   final String? reason;
+  final CaptureProblem problem;
+  final String? message;
 
   @override
-  String toString() => 'CaptureUnavailableException($reason)';
+  String toString() => 'CaptureUnavailableException($reason, ${problem.name})';
 }

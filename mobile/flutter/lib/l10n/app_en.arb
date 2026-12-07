@@ -399,6 +399,26 @@
   "@captureResultsPrivacyNote": {
     "description": "C6 results footer (canvas 173:597) — the APP-005 privacy line under Save/Retake."
   },
+  "captureSafetyStartingTitle": "Starting the safety check",
+  "@captureSafetyStartingTitle": {
+    "description": "C6 processing title while the photo safety check starts after a quiet spell (it scales to zero, ruling C50)."
+  },
+  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to a minute. We send your photos again as soon as it answers.",
+  "captureNetworkTitle": "Couldn’t upload your photos",
+  "captureNetworkBody": "Check your connection and try again. Your photos stay on this device until they upload.",
+  "captureSafetyUnavailableTitle": "The safety check isn’t answering",
+  "captureSafetyUnavailableBody": "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+  "capturePausedTitle": "Photo uploads are paused",
+  "capturePausedBody": "Several of your uploads were turned away, so uploads are paused for now. Try again later.",
+  "@capturePausedBody": {
+    "description": "Shown only when the API's own pause sentence (which names when it ends) is missing."
+  },
+  "captureTryAgain": "Try Again",
+  "photoCheckSubtitleGatewayFront": "Retake the front photo. We check both photos for quality once it can be used.",
+  "photoCheckSubtitleGatewaySide": "Retake the side photo. We check both photos for quality once it can be used.",
+  "@photoCheckSubtitleGatewaySide": {
+    "description": "Photo Check subtitle when the upload gateway refused a photo before the quality check ran, so nothing passed."
+  },
   "captureEnterManually": "Enter Manually Instead",
   "@captureEnterManually": {
     "description": "Manual-entry fallback CTA (flows/vault.md §1: for QC that never clears / camera denied)."

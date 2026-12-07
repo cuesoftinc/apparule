@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
+import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
@@ -525,6 +531,119 @@ void main() {
     });
   });
 
+  group('photos that were not measured: each answer has its own state', () {
+    Future<_Refusing> refuseWith(WidgetTester tester, Exception error) async {
+      final repository = _Refusing(error);
+      await bootToCapture(tester, measurementRepository: repository);
+      await shootPose(tester);
+      await shootPose(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      return repository;
+    }
+
+    testWidgets('an upload pause shows the API sentence and tape entry, never '
+        'the height step again', (tester) async {
+      const sentence =
+          'Several of your uploads were turned away, so uploads are paused '
+          'for now. Try again in 42 minutes.';
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'uploads_paused',
+          CaptureProblem.uploadsPaused,
+          sentence,
+        ),
+      );
+      expect(find.text('Photo uploads are paused'), findsOneWidget);
+      expect(find.text(sentence), findsOneWidget);
+      expect(find.text('Try Again'), findsNothing);
+      expect(find.text('Continue'), findsNothing);
+      await tester.tap(find.text('Enter Manually Instead'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ManualEntryScreen), findsOneWidget);
+    });
+
+    testWidgets('a safety check that never answered offers Try Again, which '
+        'sends the same photos', (tester) async {
+      final repository = await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'moderation_unavailable',
+          CaptureProblem.safetyUnavailable,
+        ),
+      );
+      expect(find.text('The safety check isn’t answering'), findsOneWidget);
+      expect(find.text('Enter Manually Instead'), findsOneWidget);
+      await tester.tap(find.text('Try Again'));
+      await tester.pump();
+      await tester.pump();
+      expect(repository.calls, 2);
+    });
+
+    testWidgets('a lost connection says so and offers Try Again', (
+      tester,
+    ) async {
+      await refuseWith(tester, const CaptureUnavailableException('timeout'));
+      expect(find.text('Couldn’t upload your photos'), findsOneWidget);
+      expect(find.text('Try Again'), findsOneWidget);
+    });
+
+    testWidgets('a deployment without photo uploads says so', (tester) async {
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'capability_unavailable',
+          CaptureProblem.uploadsOff,
+        ),
+      );
+      expect(find.text('Photo uploads aren’t available yet'), findsOneWidget);
+      expect(find.text('Try Again'), findsNothing);
+      expect(find.text('Enter Manually Instead'), findsOneWidget);
+    });
+
+    testWidgets('while the safety check starts, processing says so', (
+      tester,
+    ) async {
+      final repository = _Starting();
+      await bootToCapture(tester, measurementRepository: repository);
+      await shootPose(tester);
+      await shootPose(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(find.text('Starting the safety check'), findsOneWidget);
+      expect(find.text('Measuring…'), findsNothing);
+      repository.release.complete();
+      await tester.pump(const Duration(milliseconds: 50));
+    });
+  });
+
+  group('capture is gated on photo uploads like its sibling screens', () {
+    testWidgets('without uploads the capture route is the quiet state with '
+        'tape entry, and no camera opens', (tester) async {
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        authRepository: AuthRepositoryFake(
+          initialSession: AuthRepositoryFake.seedSession,
+        ),
+        preferences: <String, Object>{'capture_guide_seen': true},
+        overrides: <Override>[
+          capabilitiesProvider.overrideWith(
+            (ref) async => const Capabilities(uploadsImages: false),
+          ),
+        ],
+      );
+      routerOf(tester).go(const CaptureRoute().location);
+      await tester.pumpAndSettle();
+      expect(find.byType(CaptureScreen), findsNothing);
+      expect(find.text('Photo uploads aren’t available yet'), findsOneWidget);
+      await tester.tap(find.text('Enter Manually Instead'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ManualEntryScreen), findsOneWidget);
+    });
+  });
+
   group('Photo Check (first-failure-only, per pose)', () {
     Future<void> reachPhotoCheck(WidgetTester tester) async {
       await shootPose(tester);
@@ -770,5 +889,43 @@ class _NoVaultSeedBundle extends CachingAssetBundle {
       throw FlutterError('Unable to load asset: $key');
     }
     return rootBundle.load(key);
+  }
+}
+
+/// Refuses every capture with [error], counting the sends.
+class _Refusing extends MeasurementRepositoryFake {
+  _Refusing(this.error);
+
+  final Exception error;
+  int calls = 0;
+
+  @override
+  Future<MeasurementSession> submitCapture({
+    required CapturePhoto front,
+    required CapturePhoto side,
+    required double userHeightCm,
+    required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
+  }) async {
+    calls++;
+    throw error;
+  }
+}
+
+/// Reports the safety check starting, then waits until released.
+class _Starting extends MeasurementRepositoryFake {
+  final release = Completer<void>();
+
+  @override
+  Future<MeasurementSession> submitCapture({
+    required CapturePhoto front,
+    required CapturePhoto side,
+    required double userHeightCm,
+    required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
+  }) async {
+    onSafetyCheckStarting?.call();
+    await release.future;
+    throw const CaptureUnavailableException('timeout');
   }
 }

@@ -303,13 +303,24 @@ class OnboardingRoute extends GoRouteData with $OnboardingRoute {
 /// fallback are SIBLING routes under the `/capture` prefix, not nested
 /// children — nesting would stack a live CaptureScreen (camera and all)
 /// beneath them on every deep link.
+///
+/// Capture stores two photos through the upload gate, so it is gated on
+/// `uploads_images` like the other screens that upload; tape entry stays
+/// reachable from its quiet state.
 @TypedGoRoute<CaptureRoute>(path: '/capture')
 class CaptureRoute extends GoRouteData with $CaptureRoute {
   const CaptureRoute();
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const CaptureScreen();
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.uploadsImages,
+    fallback: CapabilityUnavailable(
+      capability: Capability.uploadsImages,
+      actionLabel: 'Enter Manually Instead',
+      onAction: () => const ManualEntryRoute().pushReplacement(context),
+    ),
+    child: const CaptureScreen(),
+  );
 }
 
 /// C6's instructional guide — the first-run ➕ entry (§10).

@@ -32,7 +32,12 @@ mixin _$CaptureState {
  MeasurementSession? get session;/// The field set [session] was measured with; the results switch re-reads
 /// the photos with the other one.
  MeasurementTemplate? get template;/// First-failure-only QC wire code + its failing pose (qc-fail step).
- String? get qcFailCode; CapturePose? get qcFailPose; bool get saving;/// Save landed — the screen routes to the vault (C7).
+ String? get qcFailCode; CapturePose? get qcFailPose;/// The gateway's sentence for a refusal it answers before QC.
+ String? get qcFailMessage;/// Why the photos were not measured (unavailable step), and the API's
+/// sentence where the state shows it as given.
+ CaptureProblem? get problem; String? get problemMessage;/// The safety check is starting after a quiet spell; the processing step
+/// says so while the photos are sent again.
+ bool get safetyStarting; bool get saving;/// Save landed — the screen routes to the vault (C7).
  bool get saved;
 /// Create a copy of CaptureState
 /// with the given fields replaced by the non-null parameter values.
@@ -44,16 +49,16 @@ $CaptureStateCopyWith<CaptureState> get copyWith => _$CaptureStateCopyWithImpl<C
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CaptureState&&(identical(other.step, step) || other.step == step)&&(identical(other.pose, pose) || other.pose == pose)&&(identical(other.cameraReady, cameraReady) || other.cameraReady == cameraReady)&&(identical(other.autoTimer, autoTimer) || other.autoTimer == autoTimer)&&(identical(other.countdown, countdown) || other.countdown == countdown)&&(identical(other.frontPhoto, frontPhoto) || other.frontPhoto == frontPhoto)&&(identical(other.sidePhoto, sidePhoto) || other.sidePhoto == sidePhoto)&&(identical(other.heightCm, heightCm) || other.heightCm == heightCm)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.heightInvalid, heightInvalid) || other.heightInvalid == heightInvalid)&&(identical(other.session, session) || other.session == session)&&(identical(other.template, template) || other.template == template)&&(identical(other.qcFailCode, qcFailCode) || other.qcFailCode == qcFailCode)&&(identical(other.qcFailPose, qcFailPose) || other.qcFailPose == qcFailPose)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.saved, saved) || other.saved == saved));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CaptureState&&(identical(other.step, step) || other.step == step)&&(identical(other.pose, pose) || other.pose == pose)&&(identical(other.cameraReady, cameraReady) || other.cameraReady == cameraReady)&&(identical(other.autoTimer, autoTimer) || other.autoTimer == autoTimer)&&(identical(other.countdown, countdown) || other.countdown == countdown)&&(identical(other.frontPhoto, frontPhoto) || other.frontPhoto == frontPhoto)&&(identical(other.sidePhoto, sidePhoto) || other.sidePhoto == sidePhoto)&&(identical(other.heightCm, heightCm) || other.heightCm == heightCm)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.heightInvalid, heightInvalid) || other.heightInvalid == heightInvalid)&&(identical(other.session, session) || other.session == session)&&(identical(other.template, template) || other.template == template)&&(identical(other.qcFailCode, qcFailCode) || other.qcFailCode == qcFailCode)&&(identical(other.qcFailPose, qcFailPose) || other.qcFailPose == qcFailPose)&&(identical(other.qcFailMessage, qcFailMessage) || other.qcFailMessage == qcFailMessage)&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.problemMessage, problemMessage) || other.problemMessage == problemMessage)&&(identical(other.safetyStarting, safetyStarting) || other.safetyStarting == safetyStarting)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.saved, saved) || other.saved == saved));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,step,pose,cameraReady,autoTimer,countdown,frontPhoto,sidePhoto,heightCm,unit,heightInvalid,session,template,qcFailCode,qcFailPose,saving,saved);
+int get hashCode => Object.hashAll([runtimeType,step,pose,cameraReady,autoTimer,countdown,frontPhoto,sidePhoto,heightCm,unit,heightInvalid,session,template,qcFailCode,qcFailPose,qcFailMessage,problem,problemMessage,safetyStarting,saving,saved]);
 
 @override
 String toString() {
-  return 'CaptureState(step: $step, pose: $pose, cameraReady: $cameraReady, autoTimer: $autoTimer, countdown: $countdown, frontPhoto: $frontPhoto, sidePhoto: $sidePhoto, heightCm: $heightCm, unit: $unit, heightInvalid: $heightInvalid, session: $session, template: $template, qcFailCode: $qcFailCode, qcFailPose: $qcFailPose, saving: $saving, saved: $saved)';
+  return 'CaptureState(step: $step, pose: $pose, cameraReady: $cameraReady, autoTimer: $autoTimer, countdown: $countdown, frontPhoto: $frontPhoto, sidePhoto: $sidePhoto, heightCm: $heightCm, unit: $unit, heightInvalid: $heightInvalid, session: $session, template: $template, qcFailCode: $qcFailCode, qcFailPose: $qcFailPose, qcFailMessage: $qcFailMessage, problem: $problem, problemMessage: $problemMessage, safetyStarting: $safetyStarting, saving: $saving, saved: $saved)';
 }
 
 
@@ -64,7 +69,7 @@ abstract mixin class $CaptureStateCopyWith<$Res>  {
   factory $CaptureStateCopyWith(CaptureState value, $Res Function(CaptureState) _then) = _$CaptureStateCopyWithImpl;
 @useResult
 $Res call({
- CaptureStep step, CapturePose pose, bool cameraReady, bool autoTimer, CountdownCount? countdown, CapturePhoto? frontPhoto, CapturePhoto? sidePhoto, double? heightCm, MeasureUnit unit, bool heightInvalid, MeasurementSession? session, MeasurementTemplate? template, String? qcFailCode, CapturePose? qcFailPose, bool saving, bool saved
+ CaptureStep step, CapturePose pose, bool cameraReady, bool autoTimer, CountdownCount? countdown, CapturePhoto? frontPhoto, CapturePhoto? sidePhoto, double? heightCm, MeasureUnit unit, bool heightInvalid, MeasurementSession? session, MeasurementTemplate? template, String? qcFailCode, CapturePose? qcFailPose, String? qcFailMessage, CaptureProblem? problem, String? problemMessage, bool safetyStarting, bool saving, bool saved
 });
 
 
@@ -81,7 +86,7 @@ class _$CaptureStateCopyWithImpl<$Res>
 
 /// Create a copy of CaptureState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? step = null,Object? pose = null,Object? cameraReady = null,Object? autoTimer = null,Object? countdown = freezed,Object? frontPhoto = freezed,Object? sidePhoto = freezed,Object? heightCm = freezed,Object? unit = null,Object? heightInvalid = null,Object? session = freezed,Object? template = freezed,Object? qcFailCode = freezed,Object? qcFailPose = freezed,Object? saving = null,Object? saved = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? step = null,Object? pose = null,Object? cameraReady = null,Object? autoTimer = null,Object? countdown = freezed,Object? frontPhoto = freezed,Object? sidePhoto = freezed,Object? heightCm = freezed,Object? unit = null,Object? heightInvalid = null,Object? session = freezed,Object? template = freezed,Object? qcFailCode = freezed,Object? qcFailPose = freezed,Object? qcFailMessage = freezed,Object? problem = freezed,Object? problemMessage = freezed,Object? safetyStarting = null,Object? saving = null,Object? saved = null,}) {
   return _then(CaptureState(
 step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
 as CaptureStep,pose: null == pose ? _self.pose : pose // ignore: cast_nullable_to_non_nullable
@@ -97,7 +102,11 @@ as bool,session: freezed == session ? _self.session : session // ignore: cast_nu
 as MeasurementSession?,template: freezed == template ? _self.template : template // ignore: cast_nullable_to_non_nullable
 as MeasurementTemplate?,qcFailCode: freezed == qcFailCode ? _self.qcFailCode : qcFailCode // ignore: cast_nullable_to_non_nullable
 as String?,qcFailPose: freezed == qcFailPose ? _self.qcFailPose : qcFailPose // ignore: cast_nullable_to_non_nullable
-as CapturePose?,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
+as CapturePose?,qcFailMessage: freezed == qcFailMessage ? _self.qcFailMessage : qcFailMessage // ignore: cast_nullable_to_non_nullable
+as String?,problem: freezed == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
+as CaptureProblem?,problemMessage: freezed == problemMessage ? _self.problemMessage : problemMessage // ignore: cast_nullable_to_non_nullable
+as String?,safetyStarting: null == safetyStarting ? _self.safetyStarting : safetyStarting // ignore: cast_nullable_to_non_nullable
+as bool,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
 as bool,saved: null == saved ? _self.saved : saved // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -220,10 +229,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CaptureStep step,  CapturePose pose,  bool cameraReady,  bool autoTimer,  CountdownCount? countdown,  CapturePhoto? frontPhoto,  CapturePhoto? sidePhoto,  double? heightCm,  MeasureUnit unit,  bool heightInvalid,  MeasurementSession? session,  MeasurementTemplate? template,  String? qcFailCode,  CapturePose? qcFailPose,  bool saving,  bool saved)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CaptureStep step,  CapturePose pose,  bool cameraReady,  bool autoTimer,  CountdownCount? countdown,  CapturePhoto? frontPhoto,  CapturePhoto? sidePhoto,  double? heightCm,  MeasureUnit unit,  bool heightInvalid,  MeasurementSession? session,  MeasurementTemplate? template,  String? qcFailCode,  CapturePose? qcFailPose,  String? qcFailMessage,  CaptureProblem? problem,  String? problemMessage,  bool safetyStarting,  bool saving,  bool saved)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CaptureState() when $default != null:
-return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.countdown,_that.frontPhoto,_that.sidePhoto,_that.heightCm,_that.unit,_that.heightInvalid,_that.session,_that.template,_that.qcFailCode,_that.qcFailPose,_that.saving,_that.saved);case _:
+return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.countdown,_that.frontPhoto,_that.sidePhoto,_that.heightCm,_that.unit,_that.heightInvalid,_that.session,_that.template,_that.qcFailCode,_that.qcFailPose,_that.qcFailMessage,_that.problem,_that.problemMessage,_that.safetyStarting,_that.saving,_that.saved);case _:
   return orElse();
 
 }
@@ -241,10 +250,10 @@ return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.co
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CaptureStep step,  CapturePose pose,  bool cameraReady,  bool autoTimer,  CountdownCount? countdown,  CapturePhoto? frontPhoto,  CapturePhoto? sidePhoto,  double? heightCm,  MeasureUnit unit,  bool heightInvalid,  MeasurementSession? session,  MeasurementTemplate? template,  String? qcFailCode,  CapturePose? qcFailPose,  bool saving,  bool saved)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CaptureStep step,  CapturePose pose,  bool cameraReady,  bool autoTimer,  CountdownCount? countdown,  CapturePhoto? frontPhoto,  CapturePhoto? sidePhoto,  double? heightCm,  MeasureUnit unit,  bool heightInvalid,  MeasurementSession? session,  MeasurementTemplate? template,  String? qcFailCode,  CapturePose? qcFailPose,  String? qcFailMessage,  CaptureProblem? problem,  String? problemMessage,  bool safetyStarting,  bool saving,  bool saved)  $default,) {final _that = this;
 switch (_that) {
 case _CaptureState():
-return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.countdown,_that.frontPhoto,_that.sidePhoto,_that.heightCm,_that.unit,_that.heightInvalid,_that.session,_that.template,_that.qcFailCode,_that.qcFailPose,_that.saving,_that.saved);case _:
+return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.countdown,_that.frontPhoto,_that.sidePhoto,_that.heightCm,_that.unit,_that.heightInvalid,_that.session,_that.template,_that.qcFailCode,_that.qcFailPose,_that.qcFailMessage,_that.problem,_that.problemMessage,_that.safetyStarting,_that.saving,_that.saved);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -261,10 +270,10 @@ return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.co
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CaptureStep step,  CapturePose pose,  bool cameraReady,  bool autoTimer,  CountdownCount? countdown,  CapturePhoto? frontPhoto,  CapturePhoto? sidePhoto,  double? heightCm,  MeasureUnit unit,  bool heightInvalid,  MeasurementSession? session,  MeasurementTemplate? template,  String? qcFailCode,  CapturePose? qcFailPose,  bool saving,  bool saved)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CaptureStep step,  CapturePose pose,  bool cameraReady,  bool autoTimer,  CountdownCount? countdown,  CapturePhoto? frontPhoto,  CapturePhoto? sidePhoto,  double? heightCm,  MeasureUnit unit,  bool heightInvalid,  MeasurementSession? session,  MeasurementTemplate? template,  String? qcFailCode,  CapturePose? qcFailPose,  String? qcFailMessage,  CaptureProblem? problem,  String? problemMessage,  bool safetyStarting,  bool saving,  bool saved)?  $default,) {final _that = this;
 switch (_that) {
 case _CaptureState() when $default != null:
-return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.countdown,_that.frontPhoto,_that.sidePhoto,_that.heightCm,_that.unit,_that.heightInvalid,_that.session,_that.template,_that.qcFailCode,_that.qcFailPose,_that.saving,_that.saved);case _:
+return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.countdown,_that.frontPhoto,_that.sidePhoto,_that.heightCm,_that.unit,_that.heightInvalid,_that.session,_that.template,_that.qcFailCode,_that.qcFailPose,_that.qcFailMessage,_that.problem,_that.problemMessage,_that.safetyStarting,_that.saving,_that.saved);case _:
   return null;
 
 }
@@ -276,7 +285,7 @@ return $default(_that.step,_that.pose,_that.cameraReady,_that.autoTimer,_that.co
 
 
 class _CaptureState extends CaptureState {
-  const _CaptureState({this.step = CaptureStep.camera, this.pose = CapturePose.front, this.cameraReady = false, this.autoTimer = false, this.countdown, this.frontPhoto, this.sidePhoto, this.heightCm, this.unit = MeasureUnit.inch, this.heightInvalid = false, this.session, this.template, this.qcFailCode, this.qcFailPose, this.saving = false, this.saved = false}): super._();
+  const _CaptureState({this.step = CaptureStep.camera, this.pose = CapturePose.front, this.cameraReady = false, this.autoTimer = false, this.countdown, this.frontPhoto, this.sidePhoto, this.heightCm, this.unit = MeasureUnit.inch, this.heightInvalid = false, this.session, this.template, this.qcFailCode, this.qcFailPose, this.qcFailMessage, this.problem, this.problemMessage, this.safetyStarting = false, this.saving = false, this.saved = false}): super._();
   
 
 @override@JsonKey() final  CaptureStep step;
@@ -310,6 +319,15 @@ class _CaptureState extends CaptureState {
 /// First-failure-only QC wire code + its failing pose (qc-fail step).
 @override final  String? qcFailCode;
 @override final  CapturePose? qcFailPose;
+/// The gateway's sentence for a refusal it answers before QC.
+@override final  String? qcFailMessage;
+/// Why the photos were not measured (unavailable step), and the API's
+/// sentence where the state shows it as given.
+@override final  CaptureProblem? problem;
+@override final  String? problemMessage;
+/// The safety check is starting after a quiet spell; the processing step
+/// says so while the photos are sent again.
+@override@JsonKey() final  bool safetyStarting;
 @override@JsonKey() final  bool saving;
 /// Save landed — the screen routes to the vault (C7).
 @override@JsonKey() final  bool saved;
@@ -324,16 +342,16 @@ _$CaptureStateCopyWith<_CaptureState> get copyWith => __$CaptureStateCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CaptureState&&(identical(other.step, step) || other.step == step)&&(identical(other.pose, pose) || other.pose == pose)&&(identical(other.cameraReady, cameraReady) || other.cameraReady == cameraReady)&&(identical(other.autoTimer, autoTimer) || other.autoTimer == autoTimer)&&(identical(other.countdown, countdown) || other.countdown == countdown)&&(identical(other.frontPhoto, frontPhoto) || other.frontPhoto == frontPhoto)&&(identical(other.sidePhoto, sidePhoto) || other.sidePhoto == sidePhoto)&&(identical(other.heightCm, heightCm) || other.heightCm == heightCm)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.heightInvalid, heightInvalid) || other.heightInvalid == heightInvalid)&&(identical(other.session, session) || other.session == session)&&(identical(other.template, template) || other.template == template)&&(identical(other.qcFailCode, qcFailCode) || other.qcFailCode == qcFailCode)&&(identical(other.qcFailPose, qcFailPose) || other.qcFailPose == qcFailPose)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.saved, saved) || other.saved == saved));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CaptureState&&(identical(other.step, step) || other.step == step)&&(identical(other.pose, pose) || other.pose == pose)&&(identical(other.cameraReady, cameraReady) || other.cameraReady == cameraReady)&&(identical(other.autoTimer, autoTimer) || other.autoTimer == autoTimer)&&(identical(other.countdown, countdown) || other.countdown == countdown)&&(identical(other.frontPhoto, frontPhoto) || other.frontPhoto == frontPhoto)&&(identical(other.sidePhoto, sidePhoto) || other.sidePhoto == sidePhoto)&&(identical(other.heightCm, heightCm) || other.heightCm == heightCm)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.heightInvalid, heightInvalid) || other.heightInvalid == heightInvalid)&&(identical(other.session, session) || other.session == session)&&(identical(other.template, template) || other.template == template)&&(identical(other.qcFailCode, qcFailCode) || other.qcFailCode == qcFailCode)&&(identical(other.qcFailPose, qcFailPose) || other.qcFailPose == qcFailPose)&&(identical(other.qcFailMessage, qcFailMessage) || other.qcFailMessage == qcFailMessage)&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.problemMessage, problemMessage) || other.problemMessage == problemMessage)&&(identical(other.safetyStarting, safetyStarting) || other.safetyStarting == safetyStarting)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.saved, saved) || other.saved == saved));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,step,pose,cameraReady,autoTimer,countdown,frontPhoto,sidePhoto,heightCm,unit,heightInvalid,session,template,qcFailCode,qcFailPose,saving,saved);
+int get hashCode => Object.hashAll([runtimeType,step,pose,cameraReady,autoTimer,countdown,frontPhoto,sidePhoto,heightCm,unit,heightInvalid,session,template,qcFailCode,qcFailPose,qcFailMessage,problem,problemMessage,safetyStarting,saving,saved]);
 
 @override
 String toString() {
-  return 'CaptureState(step: $step, pose: $pose, cameraReady: $cameraReady, autoTimer: $autoTimer, countdown: $countdown, frontPhoto: $frontPhoto, sidePhoto: $sidePhoto, heightCm: $heightCm, unit: $unit, heightInvalid: $heightInvalid, session: $session, template: $template, qcFailCode: $qcFailCode, qcFailPose: $qcFailPose, saving: $saving, saved: $saved)';
+  return 'CaptureState(step: $step, pose: $pose, cameraReady: $cameraReady, autoTimer: $autoTimer, countdown: $countdown, frontPhoto: $frontPhoto, sidePhoto: $sidePhoto, heightCm: $heightCm, unit: $unit, heightInvalid: $heightInvalid, session: $session, template: $template, qcFailCode: $qcFailCode, qcFailPose: $qcFailPose, qcFailMessage: $qcFailMessage, problem: $problem, problemMessage: $problemMessage, safetyStarting: $safetyStarting, saving: $saving, saved: $saved)';
 }
 
 
@@ -344,7 +362,7 @@ abstract mixin class _$CaptureStateCopyWith<$Res> implements $CaptureStateCopyWi
   factory _$CaptureStateCopyWith(_CaptureState value, $Res Function(_CaptureState) _then) = __$CaptureStateCopyWithImpl;
 @override @useResult
 $Res call({
- CaptureStep step, CapturePose pose, bool cameraReady, bool autoTimer, CountdownCount? countdown, CapturePhoto? frontPhoto, CapturePhoto? sidePhoto, double? heightCm, MeasureUnit unit, bool heightInvalid, MeasurementSession? session, MeasurementTemplate? template, String? qcFailCode, CapturePose? qcFailPose, bool saving, bool saved
+ CaptureStep step, CapturePose pose, bool cameraReady, bool autoTimer, CountdownCount? countdown, CapturePhoto? frontPhoto, CapturePhoto? sidePhoto, double? heightCm, MeasureUnit unit, bool heightInvalid, MeasurementSession? session, MeasurementTemplate? template, String? qcFailCode, CapturePose? qcFailPose, String? qcFailMessage, CaptureProblem? problem, String? problemMessage, bool safetyStarting, bool saving, bool saved
 });
 
 
@@ -361,7 +379,7 @@ class __$CaptureStateCopyWithImpl<$Res>
 
 /// Create a copy of CaptureState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? step = null,Object? pose = null,Object? cameraReady = null,Object? autoTimer = null,Object? countdown = freezed,Object? frontPhoto = freezed,Object? sidePhoto = freezed,Object? heightCm = freezed,Object? unit = null,Object? heightInvalid = null,Object? session = freezed,Object? template = freezed,Object? qcFailCode = freezed,Object? qcFailPose = freezed,Object? saving = null,Object? saved = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? step = null,Object? pose = null,Object? cameraReady = null,Object? autoTimer = null,Object? countdown = freezed,Object? frontPhoto = freezed,Object? sidePhoto = freezed,Object? heightCm = freezed,Object? unit = null,Object? heightInvalid = null,Object? session = freezed,Object? template = freezed,Object? qcFailCode = freezed,Object? qcFailPose = freezed,Object? qcFailMessage = freezed,Object? problem = freezed,Object? problemMessage = freezed,Object? safetyStarting = null,Object? saving = null,Object? saved = null,}) {
   return _then(_CaptureState(
 step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
 as CaptureStep,pose: null == pose ? _self.pose : pose // ignore: cast_nullable_to_non_nullable
@@ -377,7 +395,11 @@ as bool,session: freezed == session ? _self.session : session // ignore: cast_nu
 as MeasurementSession?,template: freezed == template ? _self.template : template // ignore: cast_nullable_to_non_nullable
 as MeasurementTemplate?,qcFailCode: freezed == qcFailCode ? _self.qcFailCode : qcFailCode // ignore: cast_nullable_to_non_nullable
 as String?,qcFailPose: freezed == qcFailPose ? _self.qcFailPose : qcFailPose // ignore: cast_nullable_to_non_nullable
-as CapturePose?,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
+as CapturePose?,qcFailMessage: freezed == qcFailMessage ? _self.qcFailMessage : qcFailMessage // ignore: cast_nullable_to_non_nullable
+as String?,problem: freezed == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
+as CaptureProblem?,problemMessage: freezed == problemMessage ? _self.problemMessage : problemMessage // ignore: cast_nullable_to_non_nullable
+as String?,safetyStarting: null == safetyStarting ? _self.safetyStarting : safetyStarting // ignore: cast_nullable_to_non_nullable
+as bool,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
 as bool,saved: null == saved ? _self.saved : saved // ignore: cast_nullable_to_non_nullable
 as bool,
   ));

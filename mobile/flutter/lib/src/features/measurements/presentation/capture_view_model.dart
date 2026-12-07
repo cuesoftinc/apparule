@@ -36,7 +36,18 @@ const Duration kCaptureAlignDelay = Duration(milliseconds: 1200);
 /// permission-denied dead end resolving to manual entry. A QC retry
 /// re-enters the FAILING pose only — the counter never advances on
 /// retry, and an accepted pose is never discarded.
-enum CaptureStep { camera, height, processing, qcFail, results, permission }
+enum CaptureStep {
+  camera,
+  height,
+  processing,
+  qcFail,
+  results,
+  permission,
+
+  /// The photos were not measured for a reason no QC hint names: the state
+  /// says what happened and what to do (`CaptureState.problem`).
+  unavailable,
+}
 
 @freezed
 abstract class CaptureState with _$CaptureState {
@@ -81,6 +92,18 @@ abstract class CaptureState with _$CaptureState {
     /// First-failure-only QC wire code + its failing pose (qc-fail step).
     String? qcFailCode,
     CapturePose? qcFailPose,
+
+    /// The gateway's sentence for a refusal it answers before QC.
+    String? qcFailMessage,
+
+    /// Why the photos were not measured (unavailable step), and the API's
+    /// sentence where the state shows it as given.
+    CaptureProblem? problem,
+    String? problemMessage,
+
+    /// The safety check is starting after a quiet spell; the processing step
+    /// says so while the photos are sent again.
+    @Default(false) bool safetyStarting,
     @Default(false) bool saving,
 
     /// Save landed — the screen routes to the vault (C7).
@@ -291,7 +314,12 @@ class CaptureViewModel extends _$CaptureViewModel {
       throw StateError('capture submitted without a measurement template');
     }
     if (!ref.mounted) return;
-    state = state.copyWith(step: CaptureStep.processing);
+    state = state.copyWith(
+      step: CaptureStep.processing,
+      safetyStarting: false,
+      problem: null,
+      problemMessage: null,
+    );
     try {
       final session = await ref
           .read(measurementRepositoryProvider)
@@ -300,6 +328,9 @@ class CaptureViewModel extends _$CaptureViewModel {
             side: side,
             userHeightCm: state.heightCm!,
             template: template,
+            onSafetyCheckStarting: () {
+              if (ref.mounted) state = state.copyWith(safetyStarting: true);
+            },
           );
       _pendingSessionId = session.id;
       if (!ref.mounted) return;
@@ -316,14 +347,24 @@ class CaptureViewModel extends _$CaptureViewModel {
         step: CaptureStep.qcFail,
         qcFailCode: error.code,
         qcFailPose: error.pose,
+        qcFailMessage: error.message,
+        safetyStarting: false,
       );
-    } on CaptureUnavailableException {
+    } on CaptureUnavailableException catch (error) {
       if (!ref.mounted) return;
-      // The network or the pipeline was away: both photos stay and the
-      // height step's Continue sends them again.
-      state = state.copyWith(step: CaptureStep.height);
+      // Both photos stay; the state names the reason and, where sending
+      // again can help, offers it.
+      state = state.copyWith(
+        step: CaptureStep.unavailable,
+        problem: error.problem,
+        problemMessage: error.message,
+        safetyStarting: false,
+      );
     }
   }
+
+  /// "Try Again" on the unavailable step: the same photos and height go again.
+  Future<void> retrySubmit() => _submit();
 
   /// QC-fail "Retake": re-enters the FAILING pose's camera only — the
   /// pose counter never advances on retry, and the other pose's accepted
@@ -345,6 +386,7 @@ class CaptureViewModel extends _$CaptureViewModel {
       sidePhoto: both || pose == CapturePose.side ? null : state.sidePhoto,
       qcFailCode: null,
       qcFailPose: null,
+      qcFailMessage: null,
     );
     _armAutoCapture();
   }

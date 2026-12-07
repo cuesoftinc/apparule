@@ -40,11 +40,21 @@ _FixRow _fixRow(QcFailCode code, CapturePose pose) => switch (code) {
         : 'Arms are too close to your body',
   ),
   QcFailCode.notSideProfile => (row: 3, title: 'You aren’t turned side-on'),
-  QcFailCode.refusedUnsafe => (row: 3, title: 'This photo can’t be used'),
+  QcFailCode.refusedUnsafe => (
+    row: 3,
+    title: 'It didn’t pass the safety check',
+  ),
 };
 
-/// The guidance line under the Fix row.
-String _fixDetail(QcFailCode code, CapturePose pose) {
+/// Codes the upload gateway answers before the quality check runs: nothing
+/// was checked for quality, so no row or photo is shown as passed.
+bool _beforeQc(QcFailCode code) =>
+    code == QcFailCode.refusedUnsafe || code == QcFailCode.undecodableImage;
+
+/// The guidance line under the Fix row; a gateway refusal shows the gateway's
+/// own sentence as given (flows/upload-gate.md).
+String _fixDetail(QcFailCode code, CapturePose pose, String? message) {
+  if (message != null && message.isNotEmpty && _beforeQc(code)) return message;
   if (code == QcFailCode.armsPosition && pose == CapturePose.side) {
     return 'Keep arms straight down at your sides, then retake the side photo.';
   }
@@ -65,11 +75,15 @@ class PhotoCheckView extends StatelessWidget {
     required this.onEnterManually,
     this.frontBytes,
     this.sideBytes,
+    this.message,
     super.key,
   });
 
   final QcFailCode code;
   final CapturePose pose;
+
+  /// The gateway's sentence for a refusal it answers before QC.
+  final String? message;
   final Uint8List? frontBytes;
   final Uint8List? sideBytes;
   final VoidCallback onBack;
@@ -88,10 +102,15 @@ class PhotoCheckView extends StatelessWidget {
     final sideFails = both || pose == CapturePose.side;
     final frontFails = both || pose == CapturePose.front;
     final fix = _fixRow(code, pose);
-    final showPassed = !both && pose == CapturePose.side;
+    final beforeQc = _beforeQc(code);
+    final showPassed = !both && !beforeQc && pose == CapturePose.side;
 
     final subtitle = both
         ? l10n.photoCheckSubtitleBoth
+        : beforeQc
+        ? (pose == CapturePose.side
+              ? l10n.photoCheckSubtitleGatewaySide
+              : l10n.photoCheckSubtitleGatewayFront)
         : pose == CapturePose.side
         ? (code == QcFailCode.armsPosition
               ? l10n.photoCheckSubtitleSideArms
@@ -116,7 +135,7 @@ class PhotoCheckView extends StatelessWidget {
     final fixRow = AppCheckRow(
       status: AppCheckStatus.fix,
       title: fix.title,
-      detail: _fixDetail(code, pose),
+      detail: _fixDetail(code, pose, message),
       trailing: trailing,
     );
 
@@ -151,8 +170,10 @@ class PhotoCheckView extends StatelessWidget {
                         fails: frontFails,
                         // The front table runs first: a side failure means
                         // the front passed; a front failure leaves the side
-                        // unchecked.
-                        checked: frontFails || pose == CapturePose.side,
+                        // unchecked. A refusal before QC checked neither.
+                        checked:
+                            frontFails ||
+                            (!beforeQc && pose == CapturePose.side),
                       ),
                     ),
                     Expanded(

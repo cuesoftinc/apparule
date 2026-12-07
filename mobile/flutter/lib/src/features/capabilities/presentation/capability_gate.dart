@@ -59,11 +59,18 @@ class CapabilityUnavailable extends StatelessWidget {
   const CapabilityUnavailable({
     required this.capability,
     this.surface = CapabilitySurface.screen,
+    this.actionLabel,
+    this.onAction,
     super.key,
   });
 
   final Capability capability;
   final CapabilitySurface surface;
+
+  /// A screen with its own way on (capture offers tape entry) names it here;
+  /// otherwise a screen offers the way back to Home.
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -76,13 +83,13 @@ class CapabilityUnavailable extends StatelessWidget {
             icon: capability.icon,
             title: capability.unavailableTitle,
             body: capability.unavailableBody,
-            // A sheet closes itself; a screen offers the way back.
+            // A sheet closes itself; a screen offers its way on or back.
             actionLabel: surface == CapabilitySurface.sheet
                 ? null
-                : 'Back to Home',
+                : actionLabel ?? 'Back to Home',
             onAction: surface == CapabilitySurface.sheet
                 ? null
-                : () => const HomeRoute().go(context),
+                : onAction ?? () => const HomeRoute().go(context),
           ),
         ),
       ),
@@ -107,6 +114,7 @@ class CapabilityGate extends ConsumerWidget {
     required this.capability,
     required this.child,
     this.surface = CapabilitySurface.screen,
+    this.fallback,
     super.key,
   });
 
@@ -114,9 +122,13 @@ class CapabilityGate extends ConsumerWidget {
   final Widget child;
   final CapabilitySurface surface;
 
+  /// The screen's own quiet state, when it offers more than the way back.
+  final Widget? fallback;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.capabilityOn(capability)) return child;
-    return CapabilityUnavailable(capability: capability, surface: surface);
+    return fallback ??
+        CapabilityUnavailable(capability: capability, surface: surface);
   }
 }

@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
@@ -23,15 +24,19 @@ import 'package:apparule/src/core/ui/processing_constellation.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
@@ -149,6 +154,11 @@ class CaptureScreen extends ConsumerWidget {
         viewModel: viewModel,
         onBack: back,
         onHelp: help,
+      ),
+      CaptureStep.unavailable => _UnavailableStep(
+        state: state,
+        viewModel: viewModel,
+        onBack: back,
       ),
       CaptureStep.permission => Column(
         children: <Widget>[
@@ -873,14 +883,18 @@ class _ProcessingStep extends StatelessWidget {
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    l10n.captureProcessingTitle,
+                    state.safetyStarting
+                        ? l10n.captureSafetyStartingTitle
+                        : l10n.captureProcessingTitle,
                     textAlign: TextAlign.center,
                     style: typography.title.copyWith(color: colors.textPrimary),
                   ),
                 ),
                 const SizedBox(height: AppSpaceTokens.s12),
                 Text(
-                  l10n.captureProcessingBody,
+                  state.safetyStarting
+                      ? l10n.captureSafetyStartingBody
+                      : l10n.captureProcessingBody,
                   textAlign: TextAlign.center,
                   style: typography.body.copyWith(color: colors.textSecondary),
                 ),
@@ -918,12 +932,97 @@ class _QcFailStep extends StatelessWidget {
     return PhotoCheckView(
       code: code,
       pose: state.qcFailPose ?? CapturePose.front,
+      message: state.qcFailMessage,
       frontBytes: state.frontPhoto?.bytes,
       sideBytes: state.sidePhoto?.bytes,
       onBack: onBack,
       onHelp: onHelp,
       onRetake: viewModel.retakeFailedPose,
       onEnterManually: () => const ManualEntryRoute().pushReplacement(context),
+    );
+  }
+}
+
+/// Unavailable step — the photos were not measured for a reason no QC hint
+/// names: the shared error state says what happened and what to do, so a
+/// failed send is never a silent return to the height step.
+class _UnavailableStep extends StatelessWidget {
+  const _UnavailableStep({
+    required this.state,
+    required this.viewModel,
+    required this.onBack,
+  });
+
+  final CaptureState state;
+  final CaptureViewModel viewModel;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    void manual() => const ManualEntryRoute().pushReplacement(context);
+    final problem = state.problem ?? CaptureProblem.network;
+    final (icon, title, body, retry) = switch (problem) {
+      CaptureProblem.network => (
+        AppIcons.alertCircle,
+        l10n.captureNetworkTitle,
+        l10n.captureNetworkBody,
+        true,
+      ),
+      CaptureProblem.safetyUnavailable => (
+        AppIcons.alert,
+        l10n.captureSafetyUnavailableTitle,
+        l10n.captureSafetyUnavailableBody,
+        true,
+      ),
+      // The pause names its own end: its sentence is shown as the API gives it.
+      CaptureProblem.uploadsPaused => (
+        AppIcons.pause,
+        l10n.capturePausedTitle,
+        state.problemMessage ?? l10n.capturePausedBody,
+        false,
+      ),
+      CaptureProblem.uploadsOff => (
+        Capability.uploadsImages.icon,
+        Capability.uploadsImages.unavailableTitle,
+        Capability.uploadsImages.unavailableBody,
+        false,
+      ),
+    };
+    return Column(
+      children: <Widget>[
+        AppHeader(
+          title: l10n.captureHeaderTitle,
+          onBack: onBack,
+          backLabel: l10n.captureBack,
+        ),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
+              child: Semantics(
+                liveRegion: true,
+                child: StateMessage(
+                  kind: StateMessageKind.error,
+                  icon: icon,
+                  title: title,
+                  body: body,
+                  actionLabel: retry
+                      ? l10n.captureTryAgain
+                      : l10n.captureEnterManually,
+                  onAction: retry
+                      ? () => unawaited(viewModel.retrySubmit())
+                      : manual,
+                  secondaryLabel: retry ? l10n.captureEnterManually : null,
+                  onSecondary: retry ? manual : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

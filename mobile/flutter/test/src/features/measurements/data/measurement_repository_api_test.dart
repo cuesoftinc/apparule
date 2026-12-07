@@ -55,15 +55,22 @@ void main() {
   Map<String, dynamic>? createError;
   ResponseBody Function(RequestOptions)? uploadReply;
 
-  MeasurementRepositoryApi build() => MeasurementRepositoryApi(
+  MeasurementRepositoryApi build({
+    Duration safetyWait = const Duration(seconds: 120),
+    Duration safetyRetry = Duration.zero,
+  }) => MeasurementRepositoryApi(
     dio: dio,
     uploadDio: uploads,
     pollInterval: Duration.zero,
     processingTimeout: const Duration(seconds: 5),
+    safetyWait: safetyWait,
+    safetyRetry: safetyRetry,
   );
+  var createReply = <String, dynamic>{};
 
   setUp(() {
     created = 0;
+    createReply = <String, dynamic>{};
     createError = null;
     uploadReply = null;
     sessionReads = [
@@ -82,6 +89,7 @@ void main() {
           return stubJson(403, error);
         }
         created++;
+        if (createReply.isNotEmpty) return stubJson(201, createReply);
         return stubJson(201, {
           ..._session(status: 'awaiting_upload', measurements: []),
           'upload': {
@@ -283,6 +291,152 @@ void main() {
         ),
       ),
     );
+  });
+
+  group('what a capture can be answered before QC', () {
+    Map<String, dynamic> coldGate() => {
+      'error': {
+        'code': 'service_unavailable',
+        'message': 'Uploads are temporarily unavailable; try again shortly',
+        'details': {'reason': 'moderation_unavailable', 'retry_after': 30},
+      },
+    };
+
+    test('the photos go again while the safety check starts', () async {
+      var sent = 0;
+      var starting = 0;
+      uploadReply = (_) =>
+          ++sent <= 2 ? stubJson(503, coldGate()) : stubJson(202, {});
+      final session = await build().submitCapture(
+        front: _photo,
+        side: _photo,
+        userHeightCm: 159.1,
+        template: MeasurementTemplate.women,
+        onSafetyCheckStarting: () => starting++,
+      );
+      expect(session.status, SessionStatus.pendingSave);
+      expect(sent, 3);
+      expect(starting, 2);
+      expect(created, 1, reason: 'the same ticket is used again');
+    });
+
+    test('the wait is bounded, then the safety check is unavailable', () async {
+      var sent = 0;
+      uploadReply = (_) {
+        sent++;
+        return stubJson(503, coldGate());
+      };
+      await expectLater(
+        build(
+          safetyWait: const Duration(milliseconds: 60),
+          safetyRetry: const Duration(milliseconds: 20),
+        ).submitCapture(
+          front: _photo,
+          side: _photo,
+          userHeightCm: 159.1,
+          template: MeasurementTemplate.women,
+        ),
+        throwsA(
+          isA<CaptureUnavailableException>().having(
+            (e) => e.problem,
+            'problem',
+            CaptureProblem.safetyUnavailable,
+          ),
+        ),
+      );
+      expect(sent, inInclusiveRange(2, 4));
+    });
+
+    test('another 503 is not waited on', () async {
+      var sent = 0;
+      uploadReply = (_) {
+        sent++;
+        return stubJson(503, _error('service_unavailable'));
+      };
+      await expectLater(
+        submit(),
+        throwsA(
+          isA<CaptureUnavailableException>().having(
+            (e) => e.problem,
+            'problem',
+            CaptureProblem.network,
+          ),
+        ),
+      );
+      expect(sent, 1);
+    });
+
+    test('an upload pause keeps the API sentence', () async {
+      const sentence =
+          'Several of your uploads were turned away, so uploads are paused '
+          'for now. Try again in 42 minutes.';
+      createError = {
+        'error': {
+          'code': 'uploads_paused',
+          'message': sentence,
+          'details': <String, dynamic>{},
+        },
+      };
+      await expectLater(
+        submit(),
+        throwsA(
+          isA<CaptureUnavailableException>()
+              .having((e) => e.problem, 'problem', CaptureProblem.uploadsPaused)
+              .having((e) => e.message, 'message', sentence),
+        ),
+      );
+    });
+
+    test('a deployment without photo uploads says so', () async {
+      createError = _error('capability_unavailable', {
+        'capability': 'uploads_images',
+      });
+      await expectLater(
+        submit(),
+        throwsA(
+          isA<CaptureUnavailableException>().having(
+            (e) => e.problem,
+            'problem',
+            CaptureProblem.uploadsOff,
+          ),
+        ),
+      );
+    });
+
+    test('a safety refusal carries the gateway sentence', () async {
+      const sentence =
+          'This photo can’t be used for measuring. It may show nudity, '
+          'violence or hateful symbols. Retake it in fitted clothes.';
+      uploadReply = (_) => stubJson(422, {
+        'error': {
+          'code': 'refused_unsafe',
+          'message': sentence,
+          'details': {'pose': 'front'},
+        },
+      });
+      await expectLater(
+        submit(),
+        throwsA(
+          isA<CaptureQcException>().having(
+            (e) => e.message,
+            'message',
+            sentence,
+          ),
+        ),
+      );
+    });
+
+    test('a retried create past its upload sends nothing', () async {
+      var sent = 0;
+      uploadReply = (_) {
+        sent++;
+        return stubJson(202, {});
+      };
+      createReply = _session(status: 'processing', measurements: []);
+      final session = await submit();
+      expect(session.status, SessionStatus.pendingSave);
+      expect(sent, 0);
+    });
   });
 
   test('the vault lists complete sessions with corrections applied', () async {

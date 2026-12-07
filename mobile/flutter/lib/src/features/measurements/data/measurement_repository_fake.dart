@@ -185,6 +185,7 @@ class MeasurementRepositoryFake
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
   }) async {
     maybeFailNext();
     await _ensureVault();
