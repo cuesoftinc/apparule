@@ -62,6 +62,7 @@ import {
   WALKER_H,
   WALKER_W,
   walkerCanvasSize,
+  clipHasAlpha,
   createSurface,
   feetAt,
   paintWalker,
@@ -79,6 +80,19 @@ const grotesk = Space_Grotesk({
 });
 
 const ASSET_DIR = "/landing/fashion-weeks";
+// The walker's clip in the order it is tried: HEVC with alpha for the engines
+// that decode its alpha plane (Safari), then VP9 with alpha for the rest. The
+// browser skips a source whose type it cannot play; one it plays but decodes
+// without alpha (HEVC in an engine that drops the plane) is found by reading
+// the first drawn frame's corners, and the clip is dropped for the next.
+const CLIPS = [
+  { src: `${ASSET_DIR}/walker.mov`, type: 'video/quicktime; codecs="hvc1"' },
+  { src: `${ASSET_DIR}/walker.webm`, type: "video/webm" },
+] as const;
+// Between repaint attempts while no frame of the clip has drawn her yet, and
+// how many are made after a clip is attached before the poster is left standing.
+const RETRY_MS = 100;
+const RETRY_LIMIT = 400;
 const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
 // Slides within this many places of the active one hold a picture in the DOM.
 const PICTURE_WINDOW = 2;
@@ -166,9 +180,11 @@ const REFLECTION_CANVAS =
 // frame of the clip, so she is on the runway before the clip loads. It is a CSS
 // background inside the stage, which the reduced-motion media query hides, so
 // Reduce Motion never fetches it. The video is a hidden frame source for the
-// canvas: it is never painted, so no browser can lay its own start-playback
-// control over her (WebKit does that on a bare video while scripts are off);
-// where no canvas can be had the poster stays and the video stays hidden.
+// canvas: it is fully transparent, never display none or visibility hidden
+// (WebKit on Linux presents no frame of a hidden video, so the canvas would
+// draw nothing), so no browser can lay its own start-playback control over her
+// (WebKit does that on a bare video while scripts are off); where no canvas can
+// be had the poster stays and the video stays transparent.
 const POSTER_LAYER =
   "pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-[filter] duration-700 ease-out";
 
@@ -430,16 +446,17 @@ function Pinned({
   const posterRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
+  const [skipped, setSkipped] = useState(0);
   const grade = walkerGrade(events[active]?.name ?? "");
   const anchors = events.map((event) => walkerAnchor(event.name));
 
-  // The clip is only fetched once motion is confirmed.
+  // The clip is only fetched once motion is confirmed; a clip dropped for lacking alpha loads the next.
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !motion) return;
     video.preload = "auto";
     video.load();
-  }, [motion]);
+  }, [motion, skipped]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -461,6 +478,11 @@ function Pinned({
     let surface: WalkerSurface | null = null;
     let canvasLive = false;
     let canvasBroken = false;
+    let lastDrawn = false;
+    let stopped = false;
+    let retryTimer = 0;
+    let retries = 0;
+    let frameWatch = false;
     let pair = crossfadePair(0, total);
     // Walker box size in px, to turn the clip's foot positions into transforms.
     let boxW = 0;
@@ -500,7 +522,17 @@ function Pinned({
           wide: scrimBreakpoint(stage.offsetWidth) === "desktop",
         },
       );
+      lastDrawn = result.drawn;
       if (result.drawn && !canvasLive) {
+        // A frame decoded without alpha would lay a slab over the runway: drop the HEVC clip for the next one.
+        if (
+          /\.mov(\?|$)/.test(video.currentSrc) &&
+          !clipHasAlpha(surface.main, canvas.width, canvas.height)
+        ) {
+          retries = 0;
+          setSkipped((count) => Math.max(count, 1));
+          return;
+        }
         canvasLive = true;
         canvas.style.opacity = "1";
         if (posterRef.current) posterRef.current.style.opacity = "0";
@@ -510,6 +542,40 @@ function Pinned({
           canvasLive ? (result.gloss * REFLECTION_MAX).toFixed(3) : 0,
         );
       }
+      if (canvasLive && !lastDrawn) watch();
+    };
+
+    // Until a frame has drawn her the canvas keeps trying, and again after any
+    // draw that comes out empty: a browser presents the frame of a paused clip
+    // after its events, so the draw is repeated on every presented frame (where
+    // the browser reports them) and on a timer.
+    const settled = () => stopped || canvasBroken || (canvasLive && lastDrawn);
+    const retry = () => {
+      retryTimer = 0;
+      if (settled()) return;
+      paint();
+      watch();
+    };
+    const watch = () => {
+      if (settled() || !video) return;
+      if (!retryTimer && retries < RETRY_LIMIT) {
+        retries += 1;
+        retryTimer = window.setTimeout(retry, RETRY_MS);
+      }
+      if (!frameWatch && "requestVideoFrameCallback" in video) {
+        frameWatch = true;
+        video.requestVideoFrameCallback(() => {
+          frameWatch = false;
+          if (settled()) return;
+          paint();
+          watch();
+        });
+      }
+    };
+    const restart = () => {
+      retries = 0;
+      schedule();
+      watch();
     };
 
     // Her box lands on whole device pixels, so the canvas is drawn 1:1 and the
@@ -743,16 +809,21 @@ function Pinned({
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", measure);
     video?.addEventListener("loadedmetadata", schedule);
-    video?.addEventListener("loadeddata", schedule);
+    video?.addEventListener("loadeddata", restart);
+    video?.addEventListener("canplay", restart);
     video?.addEventListener("seeked", seek);
     video?.addEventListener("seeked", paint);
     void document.fonts?.ready.then(measure);
+    watch();
     return () => {
+      stopped = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", measure);
       video?.removeEventListener("loadedmetadata", schedule);
-      video?.removeEventListener("loadeddata", schedule);
+      video?.removeEventListener("loadeddata", restart);
+      video?.removeEventListener("canplay", restart);
       video?.removeEventListener("seeked", seek);
       video?.removeEventListener("seeked", paint);
     };
@@ -910,15 +981,13 @@ function Pinned({
             disableRemotePlayback
             data-grade={grade}
             style={{ filter: grade }}
-            className="no-native-controls invisible pointer-events-none relative size-full object-contain transition-[filter] duration-700 ease-out"
+            className="no-native-controls opacity-0 pointer-events-none relative size-full object-contain transition-[filter] duration-700 ease-out"
           >
             {motion ? (
               <>
-                <source
-                  src={`${ASSET_DIR}/walker.mov`}
-                  type='video/quicktime; codecs="hvc1"'
-                />
-                <source src={`${ASSET_DIR}/walker.webm`} type="video/webm" />
+                {CLIPS.slice(skipped).map((clip) => (
+                  <source key={clip.src} src={clip.src} type={clip.type} />
+                ))}
               </>
             ) : null}
           </video>

@@ -192,7 +192,9 @@ class _PostCardState extends State<PostCard> {
                         ),
                       )
                     else if (media.isNotEmpty)
-                      SkeletonImage(image: media[slide]),
+                      _ZeroIntrinsics(
+                        child: SkeletonImage(image: media[slide]),
+                      ),
                     if (_bigHeart)
                       const Center(
                         // MI-1 heart burst — on-media white by design.
@@ -492,11 +494,12 @@ class _CaptionState extends State<_Caption> {
   }
 }
 
-/// Shields the carousel's [PageView] from intrinsic-dimension queries —
-/// viewports cannot answer them (they would have to instantiate every
-/// lazy child), which breaks intrinsics-driven hosts (tables, golden
-/// grids). The media zone's size always comes from the enclosing
-/// [AspectRatio], so the honest intrinsic contribution is zero.
+/// Shields the media from intrinsic-dimension queries — a carousel's
+/// [PageView] cannot answer them (it would have to instantiate every lazy
+/// child) and a [SkeletonImage] fills an unbounded slot, which breaks
+/// intrinsics-driven hosts (tables, golden grids). The media zone's size
+/// always comes from the enclosing [AspectRatio], so the honest intrinsic
+/// contribution is zero.
 class _ZeroIntrinsics extends SingleChildRenderObjectWidget {
   const _ZeroIntrinsics({required Widget super.child});
 

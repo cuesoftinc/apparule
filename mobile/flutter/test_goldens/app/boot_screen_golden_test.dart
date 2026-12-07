@@ -7,7 +7,9 @@ import '../helpers/screen_frame.dart';
 /// The in-app boot frame: the standalone mark
 /// centered on the token background — splash→C1 brand
 /// continuity; the spinner only exists past ~300ms of pending restore
-/// (the second scenario pumps past the threshold).
+/// (the second scenario pumps past the threshold). The first scenario is
+/// the settled mark after the restore landed: the splash runs 720 ms, so a
+/// restore still pending at the settle would admit the spinner.
 void main() {
   themedGoldenTest(
     'BootScreen',
@@ -16,8 +18,8 @@ void main() {
       columns: 1,
       children: <GoldenTestScenario>[
         GoldenTestScenario(
-          name: 'restoring — mark only, no spinner',
-          child: screenFrame(const BootScreen()),
+          name: 'restored — mark only, no spinner',
+          child: screenFrame(const BootScreen(restoring: false)),
         ),
       ],
     ),

@@ -3,7 +3,9 @@
 // Serial: the mock store is a module singleton. A canvas stands in for the
 // camera, so recording runs the real MediaRecorder.
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
 
+holdMockStore();
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1440, height: 900 } });
 

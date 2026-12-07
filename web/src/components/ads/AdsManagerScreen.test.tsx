@@ -57,10 +57,8 @@ describe("AdsManagerScreen", () => {
     expect(within(stats).getByText("3.7k")).toBeInTheDocument();
     expect(within(stats).getByText("210")).toBeInTheDocument();
     expect(within(stats).getByText("2")).toBeInTheDocument();
-    expect(await screen.findByTestId("campaign-detail")).toHaveAttribute(
-      "data-state",
-      "ready",
-    );
+    const detail = await screen.findByTestId("campaign-detail");
+    await waitFor(() => expect(detail).toHaveAttribute("data-state", "ready"));
     expect(one).toHaveBeenCalledWith("camp-ankara-suit");
   });
 

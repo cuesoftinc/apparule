@@ -305,7 +305,10 @@ test.describe("desktop 1440", () => {
       .getByRole("heading", { name: "Fittings Crew" });
     await expect(header).toBeVisible();
     await expect(page.getByText("3 members").first()).toBeVisible();
-    await expect(page.getByText("You created the group")).toBeVisible();
+    // the system line in the chat pane; the same words are also the list row's preview
+    await expect(
+      page.getByTestId("chat-pane").getByTestId("system-line"),
+    ).toHaveText("You created the group");
   });
 
   test("Requests: the banner and rows, accept moves it to Primary", async ({

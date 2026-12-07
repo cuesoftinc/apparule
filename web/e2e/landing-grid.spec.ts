@@ -187,10 +187,11 @@ for (const theme of THEMES) {
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);
       const grids = await measureGrids(page);
+      // eight card sets: the three scroll scenes are canvases, not card grids
       expect(
         grids.length,
         "the page has card sets to measure",
-      ).toBeGreaterThanOrEqual(10);
+      ).toBeGreaterThanOrEqual(8);
       const bad = grids.flatMap(findings);
       expect(bad).toEqual([]);
       const overflow = await page.evaluate(
@@ -203,7 +204,7 @@ for (const theme of THEMES) {
   }
 }
 
-test("Reduce Motion: the still-frame grids are perfect grids too", async ({
+test("Reduce Motion: the card grids are perfect grids too", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -212,8 +213,21 @@ test("Reduce Motion: the still-frame grids are perfect grids too", async ({
     await page.goto("/");
     const grids = await measureGrids(page);
     const names = grids.map((g) => g.name);
-    expect(names).toContain("stills");
-    expect(names).toContain("phone-stills");
+    // the scenes freeze on their final frame: no still-frame grids replace them
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "hero",
+        "market",
+        "steps",
+        "strip",
+        "features",
+        "sponsored",
+        "trust-screens",
+        "faces",
+      ]),
+    );
+    expect(names).not.toContain("stills");
+    expect(names).not.toContain("phone-stills");
     expect(names).not.toContain("keyframes");
     expect(grids.flatMap(findings)).toEqual([]);
   }

@@ -190,7 +190,8 @@ test.describe("narrow widths", () => {
       expect(await docOverflow(page)).toBeLessThanOrEqual(0);
       for (const route of ["/dashboard/events", "/dashboard/fashion-weeks"]) {
         await page.goto(route);
-        await expect(page.locator("main, [data-testid]").first()).toBeVisible();
+        // <main> is the page; the first [data-testid] is the nav rail slot, hidden below the tablet width
+        await expect(page.locator("main")).toBeVisible();
         await page.waitForLoadState("networkidle");
         expect(await docOverflow(page)).toBeLessThanOrEqual(0);
       }

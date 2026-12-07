@@ -63,6 +63,7 @@ void main() {
   platformGoldenTest(
     'Reel Card and grid tiles',
     fileName: 'reel_card',
+    pumpBeforeTest: pumpFrame,
     scenarios: <String, Widget Function()>{
       for (final state in ReelCardState.values)
         'card ${state.name}': () => SizedBox(
@@ -95,20 +96,26 @@ void main() {
       'grid tiles': () => Row(
         children: <Widget>[
           Expanded(
-            child: ReelGridTile(
-              image: null,
-              views: '18.4k',
-              semanticLabel: 'Reel',
-              onPressed: () {},
+            child: AspectRatio(
+              aspectRatio: 4 / 5,
+              child: ReelGridTile(
+                image: null,
+                views: '18.4k',
+                semanticLabel: 'Reel',
+                onPressed: () {},
+              ),
             ),
           ),
           Expanded(
-            child: ReelGridTile(
-              image: null,
-              kind: ReelGridKind.post,
-              reposted: true,
-              semanticLabel: 'Post',
-              onPressed: () {},
+            child: AspectRatio(
+              aspectRatio: 4 / 5,
+              child: ReelGridTile(
+                image: null,
+                kind: ReelGridKind.post,
+                reposted: true,
+                semanticLabel: 'Post',
+                onPressed: () {},
+              ),
             ),
           ),
         ],
