@@ -1,19 +1,25 @@
 // @vitest-environment node
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  callerAddress,
+  CLOUDFLARE_RANGES,
+  UNATTRIBUTED_MESSAGE,
   checkSigningWithCommon,
   clientAddressHeader,
-  signClientAddress,
+  edgeAppendedAddress,
+  isCloudflareAddress,
   originProven,
-  suspectCallerAddress,
+  signClientAddress,
   visitorAddress,
-  warnSuspectCallerAddress,
+  warnUnattributed,
 } from "./client-address";
 
 const SECRET = "0123456789abcdef0123456789abcdef";
 const PROOF = "edge-secret-0123456789";
+/** A Cloudflare edge address as App Hosting saw it (seen in the staging logs, 7 Dec 2026). */
+const EDGE = "172.71.102.64";
+/** Visitor, Cloudflare edge, App Hosting load balancer, Cloud Run's own peer. */
+const CHAIN = `203.0.113.7, ${EDGE}, 35.219.200.202, 192.178.13.72`;
 
 const headers = (values: Record<string, string> = {}) => ({
   get: (name: string) => values[name.toLowerCase()] ?? null,
@@ -21,6 +27,19 @@ const headers = (values: Record<string, string> = {}) => ({
 /** A request the edge stamped, with the other headers it carried. */
 const stamped = (values: Record<string, string> = {}) =>
   headers({ "x-origin-proof": PROOF, ...values });
+
+// warnUnattributed keeps one clock per reason, so every test starts a minute after the last.
+let clock = Date.now();
+beforeEach(() => {
+  clock += 3_600_000;
+  vi.spyOn(Date, "now").mockImplementation(() => clock);
+});
+afterEach(() => vi.restoreAllMocks());
+
+const warnings = () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  return () => warn.mock.calls.map((call) => String(call[0]));
+};
 
 describe("client address for api/common", () => {
   it("signs the way api/common checks (shared test vector)", () => {
@@ -31,37 +50,235 @@ describe("client address for api/common", () => {
     );
   });
 
-  it("reads the address the trusted hops from the right", () => {
-    expect(callerAddress("198.51.100.9, 203.0.113.7", 1)).toBe("203.0.113.7");
-    expect(callerAddress("198.51.100.9, 203.0.113.7", 2)).toBe("198.51.100.9");
-    expect(callerAddress("2001:db8::1", 1)).toBe("2001:db8::1");
-  });
-
-  it("has no address when it cannot be read", () => {
-    expect(callerAddress(null, 1)).toBeNull();
-    expect(callerAddress("203.0.113.7", 0)).toBeNull();
-    expect(callerAddress("203.0.113.7", 2)).toBeNull();
-    expect(callerAddress("not-an-ip", 1)).toBeNull();
-  });
-
   it("sends nothing without a secret or a readable address", () => {
-    const forwarded = stamped({ "x-forwarded-for": "203.0.113.7" });
-    expect(clientAddressHeader(forwarded, 1, "", PROOF)).toBeNull();
-    expect(clientAddressHeader(stamped(), 1, SECRET, PROOF)).toBeNull();
-    expect(clientAddressHeader(forwarded, 0, SECRET, PROOF)).toBeNull();
-    expect(clientAddressHeader(forwarded, 1, SECRET, PROOF)).toMatch(
+    const visitor = stamped({ "cf-connecting-ip": "203.0.113.7" });
+    expect(clientAddressHeader(visitor, 4, "", PROOF)).toBeNull();
+    expect(clientAddressHeader(headers(), 4, SECRET, PROOF)).toBeNull();
+    expect(clientAddressHeader(visitor, 4, SECRET, PROOF)).toMatch(
       /^203\.0\.113\.7;\d+;[0-9a-f]{64}$/,
     );
   });
 });
 
+describe("Cloudflare's edge ranges", () => {
+  it("are every published range, each one readable", () => {
+    expect(CLOUDFLARE_RANGES).toHaveLength(22);
+    for (const range of CLOUDFLARE_RANGES) {
+      const [base] = range.split("/");
+      expect(isCloudflareAddress(base), range).toBe(true);
+    }
+  });
+
+  it("hold the edges App Hosting saw, and no visitor or Google address", () => {
+    for (const ip of [
+      EDGE,
+      "104.23.1.1",
+      "162.159.1.1",
+      "141.101.90.1",
+      "104.22.1.1",
+      "172.70.1.1",
+      "188.114.96.0",
+      "2606:4700:10::1",
+      "::ffff:172.71.1.1",
+    ])
+      expect(isCloudflareAddress(ip), ip).toBe(true);
+    for (const ip of [
+      "203.0.113.7",
+      "102.88.1.1",
+      "35.219.200.202",
+      "192.178.13.72",
+      "172.63.255.255",
+      "141.101.63.255",
+      "172.72.0.0",
+      "2001:db8::1",
+      "not-an-ip",
+    ])
+      expect(isCloudflareAddress(ip), ip).toBe(false);
+  });
+});
+
+describe("the entry the edge appended", () => {
+  it("is the hop count's entry when the platform's own entry follows it", () => {
+    expect(edgeAppendedAddress(CHAIN, 4, EDGE)).toBe("203.0.113.7");
+    expect(edgeAppendedAddress(`198.51.100.1, ${CHAIN}`, 4, EDGE)).toBe(
+      "203.0.113.7",
+    );
+  });
+
+  it("is nothing for a wrong hop count or a missing piece", () => {
+    for (const hops of [0, 1, 2, 3, 5, 6])
+      expect(edgeAppendedAddress(CHAIN, hops, EDGE), String(hops)).toBeNull();
+    expect(edgeAppendedAddress(CHAIN, 4, null)).toBeNull();
+    expect(edgeAppendedAddress(null, 4, EDGE)).toBeNull();
+    expect(edgeAppendedAddress(`not-an-ip, ${EDGE}, a, b`, 4, EDGE)).toBeNull();
+  });
+});
+
 describe("who a request is counted as", () => {
-  const forged = {
-    "cf-connecting-ip": "198.51.100.200",
-    "x-forwarded-for":
-      "198.51.100.200, 198.51.100.201, 198.51.100.202, 198.51.100.203",
-    "x-fah-client-ip": "203.0.113.50",
-  };
+  it("stamped: Cloudflare's visitor address, whatever else the request carries", () => {
+    const seen = warnings();
+    for (const hops of [4, 1, 9])
+      expect(
+        visitorAddress(
+          stamped({
+            "cf-connecting-ip": "203.0.113.7",
+            "x-forwarded-for": `198.51.100.200, ${CHAIN}`,
+            "x-fah-client-ip": EDGE,
+          }),
+          hops,
+          PROOF,
+        ),
+      ).toBe("203.0.113.7");
+    expect(seen()).toEqual([]);
+  });
+
+  it("stamped without CF-Connecting-IP: the entry the edge appended", () => {
+    const seen = warnings();
+    expect(
+      visitorAddress(
+        stamped({ "x-forwarded-for": CHAIN, "x-fah-client-ip": EDGE }),
+        4,
+        PROOF,
+      ),
+    ).toBe("203.0.113.7");
+    expect(seen()).toEqual([]);
+  });
+
+  it("unstamped, straight to the hosted.app address: the peer the platform saw, quietly", () => {
+    const seen = warnings();
+    expect(
+      visitorAddress(headers({ "x-fah-client-ip": "102.88.1.1" }), 4, PROOF),
+    ).toBe("102.88.1.1");
+    expect(
+      visitorAddress(
+        headers({ "x-fah-client-ip": "102.88.1.1", "x-origin-proof": "guess" }),
+        4,
+        PROOF,
+      ),
+    ).toBe("102.88.1.1");
+    expect(seen()).toEqual([]);
+  });
+
+  it("unstamped from a Cloudflare edge: vouched for by no one, and logged at warn", () => {
+    const seen = warnings();
+    const fromEdge = { "x-fah-client-ip": EDGE, "x-forwarded-for": CHAIN };
+    expect(visitorAddress(headers(fromEdge), 4, PROOF)).toBeNull();
+    expect(
+      visitorAddress(
+        headers({ ...fromEdge, "x-origin-proof": "stale-secret" }),
+        4,
+        PROOF,
+      ),
+    ).toBeNull();
+    expect(visitorAddress(stamped(fromEdge), 4, "")).toBeNull();
+    expect(
+      visitorAddress(
+        headers({ "x-fah-client-ip": "2606:4700:10::1" }),
+        4,
+        PROOF,
+      ),
+    ).toBeNull();
+    expect(clientAddressHeader(headers(fromEdge), 4, SECRET, PROOF)).toBeNull();
+    const lines = seen();
+    expect(lines).toHaveLength(3);
+    for (const line of lines)
+      expect(line.startsWith(UNATTRIBUTED_MESSAGE)).toBe(true);
+    expect(lines[0]).toContain(
+      "(no X-Origin-Proof on a request from a Cloudflare address); 1 such request since the last line",
+    );
+    expect(lines[1]).toContain(
+      "(its X-Origin-Proof does not match ORIGIN_PROOF_SECRET); 1 such request since the last line",
+    );
+    expect(lines[2]).toContain(
+      "(ORIGIN_PROOF_SECRET is unset); 1 such request",
+    );
+  });
+
+  it("counts every unattributed request on the next line for its reason", () => {
+    const seen = warnings();
+    expect(warnUnattributed("r", 1_000_000)).toBe(true);
+    expect(warnUnattributed("r", 1_000_001)).toBe(false);
+    expect(warnUnattributed("r", 1_030_000)).toBe(false);
+    expect(warnUnattributed("other", 1_030_000)).toBe(true);
+    expect(warnUnattributed("r", 1_060_000)).toBe(true);
+    expect(seen()).toEqual([
+      `${UNATTRIBUTED_MESSAGE} (r); 1 such request since the last line`,
+      `${UNATTRIBUTED_MESSAGE} (other); 1 such request since the last line`,
+      `${UNATTRIBUTED_MESSAGE} (r); 3 such requests since the last line`,
+    ]);
+  });
+
+  describe("forged: a caller's own X-Forwarded-For never names it, on any path", () => {
+    const forged = [
+      "198.51.100.1",
+      "198.51.100.1, 198.51.100.2, 198.51.100.3, 198.51.100.4",
+      `198.51.100.1, ${EDGE}`,
+      `198.51.100.1, ${EDGE}, 198.51.100.2, ${EDGE}`,
+    ];
+    const named = (sent: string | null) =>
+      sent !== null && sent.startsWith("198.51.100.");
+
+    it("straight to the hosted.app address", () => {
+      for (const prefix of forged)
+        for (const extra of [
+          {},
+          { "cf-connecting-ip": "198.51.100.9", "x-origin-proof": "guess" },
+        ] as Record<string, string>[])
+          expect(
+            visitorAddress(
+              headers({
+                "x-fah-client-ip": "102.88.1.1",
+                "x-forwarded-for": `${prefix}, 102.88.1.1, 35.219.200.202, 192.178.13.72`,
+                ...extra,
+              }),
+              4,
+              PROOF,
+            ),
+            prefix,
+          ).toBe("102.88.1.1");
+    });
+
+    it("through Cloudflare, stamped, at every hop count", () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      for (const prefix of forged)
+        for (const hops of [1, 2, 3, 4, 5, 6, 7, 8]) {
+          const chain = `${prefix}, ${CHAIN}`;
+          const withVisitor = visitorAddress(
+            stamped({
+              "cf-connecting-ip": "203.0.113.7",
+              "x-forwarded-for": chain,
+              "x-fah-client-ip": EDGE,
+            }),
+            hops,
+            PROOF,
+          );
+          expect(withVisitor).toBe("203.0.113.7");
+          const without = visitorAddress(
+            stamped({ "x-forwarded-for": chain, "x-fah-client-ip": EDGE }),
+            hops,
+            PROOF,
+          );
+          expect(named(without), `${prefix} at ${hops}`).toBe(false);
+          expect(without).toBe(hops === 4 ? "203.0.113.7" : null);
+        }
+    });
+
+    it("from a Cloudflare edge without the stamp", () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      for (const prefix of forged)
+        expect(
+          visitorAddress(
+            headers({
+              "x-fah-client-ip": EDGE,
+              "x-forwarded-for": `${prefix}, ${CHAIN}`,
+              "cf-connecting-ip": "198.51.100.9",
+            }),
+            4,
+            PROOF,
+          ),
+        ).toBeNull();
+    });
+  });
 
   it("proves the edge only with the exact secret", () => {
     expect(originProven(stamped(), PROOF)).toBe(true);
@@ -74,199 +291,13 @@ describe("who a request is counted as", () => {
     expect(originProven(stamped(), "")).toBe(false);
   });
 
-  it("takes Cloudflare's visitor address on a stamped request", () => {
-    expect(
-      visitorAddress(
-        stamped({ ...forged, "cf-connecting-ip": "203.0.113.7" }),
-        4,
-        PROOF,
-      ),
-    ).toBe("203.0.113.7");
-  });
-
-  it("falls back to the hop from the right on a stamped request without Cloudflare's header", () => {
-    const request = stamped({
-      "x-forwarded-for": "203.0.113.7, 172.71.1.1, 35.219.1.1, 192.178.13.1",
-      "x-fah-client-ip": "172.71.1.1",
-    });
-    expect(visitorAddress(request, 4, PROOF)).toBe("203.0.113.7");
-  });
-
-  it("ignores every forwarded address on a request without the proof", () => {
-    for (const request of [
-      headers(forged),
-      headers({ ...forged, "x-origin-proof": "wrong" }),
-      headers({ ...forged, "x-origin-proof": PROOF }),
-    ]) {
-      const secret = request.get("x-origin-proof") === PROOF ? "" : PROOF;
-      expect(visitorAddress(request, 4, secret)).toBe("203.0.113.50");
-    }
-  });
-
-  it("changes nothing when the caller adds forwarded entries without the proof", () => {
-    const plain = headers({ "x-fah-client-ip": "203.0.113.50" });
-    expect(visitorAddress(plain, 4, PROOF)).toBe("203.0.113.50");
-    expect(visitorAddress(headers(forged), 4, PROOF)).toBe(
-      visitorAddress(plain, 4, PROOF),
-    );
-  });
-
-  it("counts an unproven request by the platform's address whatever a caller forges around it", () => {
-    // App Hosting sets x-fah-client-ip over a caller's copy (read from the staging logs, 7 Dec 2026), so the only
-    // header believed without the proof is the one the platform owns.
-    const platform = { "x-fah-client-ip": "203.0.113.50" };
-    const counted = visitorAddress(headers(platform), 4, PROOF);
-    expect(counted).toBe("203.0.113.50");
-    for (const forgedFirst of [
-      "198.51.100.1",
-      "198.51.100.1, 198.51.100.2",
-      "203.0.113.50, 198.51.100.2, 198.51.100.3, 198.51.100.4",
-    ])
-      expect(
-        visitorAddress(
-          headers({ ...platform, "x-forwarded-for": forgedFirst }),
-          4,
-          PROOF,
-        ),
-      ).toBe(counted);
-    expect(
-      visitorAddress(
-        headers({
-          ...platform,
-          "x-forwarded-for": "198.51.100.1, 198.51.100.2",
-          "cf-connecting-ip": "198.51.100.9",
-          "x-origin-proof": "guess",
-        }),
-        2,
-        PROOF,
-      ),
-    ).toBe(counted);
-  });
-
   it("has no address when the platform gave none and the request is unproven", () => {
     expect(
-      visitorAddress(
-        headers({ "x-forwarded-for": forged["x-forwarded-for"] }),
-        4,
-        PROOF,
-      ),
+      visitorAddress(headers({ "x-forwarded-for": CHAIN }), 4, PROOF),
     ).toBeNull();
     expect(
       visitorAddress(headers({ "x-fah-client-ip": "not-an-ip" }), 4, PROOF),
     ).toBeNull();
-  });
-});
-
-describe("a hop count that reads a proxy and not a person", () => {
-  it("is suspected for internal and Google front-end addresses", () => {
-    for (const ip of [
-      "10.1.2.3",
-      "172.31.0.9",
-      "192.168.1.1",
-      "127.0.0.1",
-      "100.64.0.1",
-      "::1",
-      "fd12:3456::1",
-      "fe80::1",
-      "::ffff:10.0.0.1",
-    ])
-      expect(suspectCallerAddress(ip), ip).toMatch(/internal address/);
-    for (const ip of ["130.211.1.5", "35.191.200.1"])
-      expect(suspectCallerAddress(ip), ip).toMatch(/Google front end/);
-  });
-
-  it("is not suspected for a public address", () => {
-    for (const ip of ["203.0.113.7", "172.32.0.1", "35.192.0.1", "2001:db8::1"])
-      expect(suspectCallerAddress(ip), ip).toBeNull();
-  });
-
-  it("is suspected when the platform names another caller", () => {
-    expect(suspectCallerAddress("203.0.113.7", "198.51.100.9")).toMatch(
-      /platform says the caller is 198\.51\.100\.9/,
-    );
-    expect(suspectCallerAddress("203.0.113.7", "203.0.113.7")).toBeNull();
-    expect(suspectCallerAddress("203.0.113.7", "not-an-ip")).toBeNull();
-    expect(suspectCallerAddress("203.0.113.7", null)).toBeNull();
-  });
-
-  it("accepts the visitor a Cloudflare edge in front of the platform appended", () => {
-    expect(
-      suspectCallerAddress("203.0.113.7", "172.71.102.64", "172.71.102.64"),
-    ).toBeNull();
-    expect(
-      suspectCallerAddress("203.0.113.7", "172.71.102.64", "198.51.100.9"),
-    ).toMatch(/platform says the caller is 172\.71\.102\.64/);
-  });
-
-  it("is quiet for the App Hosting chain behind Cloudflare at four hops", () => {
-    // visitor, Cloudflare edge, App Hosting load balancer, Cloud Run's own peer
-    const chain = "203.0.113.7, 172.71.102.64, 35.219.200.202, 192.178.13.72";
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const request = stamped({
-        "x-forwarded-for": chain,
-        "x-fah-client-ip": "172.71.102.64",
-      });
-      expect(clientAddressHeader(request, 4, SECRET, PROOF)).toMatch(
-        /^203\.0\.113\.7;\d+;[0-9a-f]{64}$/,
-      );
-      expect(error).not.toHaveBeenCalled();
-    } finally {
-      error.mockRestore();
-    }
-    // the same chain read two from the right is the load balancer
-    expect(callerAddress(chain, 2)).toBe("35.219.200.202");
-    expect(
-      suspectCallerAddress("35.219.200.202", "172.71.102.64", "192.178.13.72"),
-    ).toMatch(/platform says the caller is 172\.71\.102\.64/);
-  });
-
-  it("logs once a minute and still signs the address it read", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const sent = clientAddressHeader(
-        stamped({
-          "x-forwarded-for": "198.51.100.9, 35.191.4.4",
-          "x-fah-client-ip": "198.51.100.9",
-        }),
-        1,
-        SECRET,
-        PROOF,
-      );
-      expect(sent).toMatch(/^35\.191\.4\.4;\d+;[0-9a-f]{64}$/);
-      expect(error).toHaveBeenCalledTimes(1);
-      expect(String(error.mock.calls[0][0])).toContain("TRUSTED_PROXY_HOPS=1");
-      clientAddressHeader(
-        stamped({ "x-forwarded-for": "198.51.100.9, 35.191.4.4" }),
-        1,
-        SECRET,
-        PROOF,
-      );
-      expect(error).toHaveBeenCalledTimes(1);
-      const later = Date.now() + 61_000;
-      expect(warnSuspectCallerAddress("x", 1, later)).toBe(true);
-      expect(warnSuspectCallerAddress("x", 1, later + 1000)).toBe(false);
-    } finally {
-      error.mockRestore();
-    }
-  });
-
-  it("stays quiet when the address is a person's", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      clientAddressHeader(
-        stamped({
-          "x-forwarded-for": "203.0.113.7, 35.191.4.4",
-          "x-fah-client-ip": "203.0.113.7",
-        }),
-        2,
-        SECRET,
-        PROOF,
-      );
-      expect(error).not.toHaveBeenCalled();
-    } finally {
-      error.mockRestore();
-    }
   });
 });
 

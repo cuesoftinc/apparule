@@ -320,10 +320,12 @@ wrong codes an hour from anyone answer email verify `429` for every web user
 until the hour ends. Too high and a web caller picks its own source, which
 removes the per-source limits for the web path. The guess caps (5 a code, 20 a
 day a binding) are in the database and do not depend on the source either way.
-The web proxy logs an error (at most one a minute, "TRUSTED_PROXY_HOPS=N looks
-wrong") when the address it read is internal, is in Google's 130.211.0.0/22 or
-35.191.0.0/16, or differs from `x-fah-client-ip`; search the web app's logs for
-it after every deploy. It cannot see a hop count that is too high.
+The web proxy vouches for no address it cannot prove and logs a warning (at most
+one a minute for each reason, "web caller not attributed: …; N such requests
+since the last line") for a request from a Cloudflare edge that carries no valid
+`X-Origin-Proof`, and for a stamped request without `CF-Connecting-IP` whose hop
+count does not reach the entry the edge appended; search the web app's logs for
+it after every deploy and add up the counts.
 
 Reading the web app's hop count (a release gate for the web app, owner question
 R11). Staging reading, 7 Dec 2026, from the web app's own "looks wrong" log line
@@ -338,10 +340,11 @@ The count is read only on a request carrying `X-Origin-Proof` (the edge's stamp,
 `ORIGIN_PROOF_SECRET` on the web app, referenced from `cuesoft-website`'s `stg`
 value by the IaC's shared names), and Cloudflare's `CF-Connecting-IP` is preferred
 there; every other request is counted by `x-fah-client-ip`, so the `hosted.app`
-address cannot be used to pick a source. Rollout order: apply the cloudflare stack
+address cannot be used to pick a source, except that a peer in Cloudflare's
+published ranges is an edge and is not vouched for (the warning above). Rollout order: apply the cloudflare stack
 (stamp), run `make doppler-names-apply CONFIG=apparule/stg` in cuesoft-iac, then
 release the web app; a web app released before the secret exists starts with a
-warning and counts every caller by Cloudflare's edge address. The documents do not give it: App Hosting serves through Google's load
+warning and vouches for no caller that arrives through Cloudflare. The documents do not give it: App Hosting serves through Google's load
 balancer with Cloud CDN, and the external Application Load Balancer appends the
 client's address and then its own forwarding rule's address, which would make
 the client second from the right (value `2`), but nothing says what App Hosting
@@ -358,7 +361,7 @@ load balancer, repeat (2) against it, and if the forged value is then read, say
 so to the owner, since the count is then spoofable on that path. After the apply
 with the read value, request a code for one address three times from one network,
 then once from a second network (mobile data): the fourth must be accepted, not
-`429`; and there must be no "looks wrong" line in the web app's logs. If it is
+`429`; and there must be no "web caller not attributed" line in the web app's logs. If it is
 refused, the web shares one source: check `CLIENT_ADDRESS_SECRET` on both
 services and the web's `TRUSTED_PROXY_HOPS`. The same read confirms common's
 `1` from its own `X-Forwarded-For`. Outside Cloud Run the server logs a warning when `TRUSTED_PROXY_HOPS` is
@@ -381,13 +384,13 @@ the money flow has run end to end on the sandbox.
 
 **Website (App Hosting, `web/`):**
 
-| Variable                | Available at | Value                                                             |
-| ----------------------- | ------------ | ----------------------------------------------------------------- |
-| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                      |
-| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com |
+| Variable                | Available at | Value                                                                |
+| ----------------------- | ------------ | -------------------------------------------------------------------- |
+| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                         |
+| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com    |
 | `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own |
-| `API_URL`               | runtime      | the common URL (`https://…run.app`)                               |
-| `UPLOADS_URL`           | runtime      | the uploads URL                                                   |
+| `API_URL`               | runtime      | the common URL (`https://…run.app`)                                  |
+| `UPLOADS_URL`           | runtime      | the uploads URL                                                      |
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 

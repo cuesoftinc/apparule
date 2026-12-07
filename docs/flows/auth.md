@@ -228,11 +228,8 @@ HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   starts with a warning, and common then logs a `client address not verified`
   warning (at most one a minute) when a call carries an `X-Apparule-Client`
   value it cannot verify. Neither check can see a hop count of 1 or more that is
-  wrong, so the proxy also logs an error (at most one a minute) when the address
-  it read is an internal one, one of Google's documented load balancer ranges
-  (130.211.0.0/22, 35.191.0.0/16), or differs from `x-fah-client-ip`, the header
-  App Hosting adds (undocumented, so only compared and never used); it still
-  signs and sends the address it read. Without either, every web caller would share the web
+  wrong; the proxy reads the hop count only on the rare request described below
+  and vouches for nothing it cannot prove. Without either, every web caller would share the web
   app's own source, so one attacker could reach the per-source limits for the
   whole site: a site-wide `429`, not a bypass. In the Helm chart the web app
   reaches common over the cluster with no proxy in between and forwards the
@@ -244,15 +241,25 @@ HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   header Cloudflare's edge rule stamps on `apparule.cuesoft.io` (the same
   origin-proof pattern the sibling sites use; `ORIGIN_PROOF_SECRET` on the web
   app, compared in constant time). On such a request the address is
-  Cloudflare's `CF-Connecting-IP`, or without it the entry `TRUSTED_PROXY_HOPS`
-  from the right of `X-Forwarded-For`. A request without the proof (the
-  backend's `hosted.app` address, the load balancer, or a deploy before the
-  secret is set) is counted by `x-fah-client-ip`, the peer App Hosting saw,
-  which the platform sets over any value a caller sends, and every
-  `X-Forwarded-For` entry and `CF-Connecting-IP` it carries is ignored, so a
-  caller cannot choose its source. With the secret unset the web app starts
-  with a warning and counts every caller by that peer, which behind Cloudflare
-  is the edge's address.
+  Cloudflare's `CF-Connecting-IP` (Cloudflare sets it, and refuses a request
+  that sends its own with error 1000), or without it the entry
+  `TRUSTED_PROXY_HOPS` from the right of `X-Forwarded-For`, believed only when
+  the entry after it is the last one equal to `x-fah-client-ip` (the edge
+  appends the visitor, then App Hosting's load balancer appends the edge), so
+  neither entries a caller wrote nor a wrong hop count can name the visitor. A
+  request without the proof (the backend's `hosted.app` address) is counted by
+  `x-fah-client-ip`, the peer App Hosting saw, which the platform sets over any
+  value a caller sends, and every `X-Forwarded-For` entry and
+  `CF-Connecting-IP` it carries is ignored, so a caller cannot choose its
+  source. When that peer is in Cloudflare's published ranges it is an edge, not
+  a person (a stamp that did not arrive or did not match, the secret unset, or
+  a Cloudflare customer's traffic sent straight to `hosted.app`), so the proxy
+  vouches for no address: common counts the request by the web server's own
+  address, which every such request shares, and the proxy logs a
+  warning, `web caller not attributed: …`, at most once a minute for each
+  reason, each line saying how many such requests came since the last. A
+  stamped request whose hop count does not reach the edge's entry is treated
+  the same way. With the secret unset the web app also warns at start.
 - The hop count on Firebase App Hosting, read from the staging logs on 7 Dec
   2026: from the right of `X-Forwarded-For` the entries are Cloud Run's own peer
   (a Google address), App Hosting's load balancer (the same 35.219.200.x address
