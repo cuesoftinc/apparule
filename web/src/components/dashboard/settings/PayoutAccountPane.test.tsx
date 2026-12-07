@@ -138,7 +138,7 @@ describe("PayoutAccountPane", () => {
     );
     expect(
       screen.getByRole("link", { name: "Contact Support" }),
-    ).toHaveAttribute("href", "https://clients.cuesoft.io");
+    ).toHaveAttribute("href", "/support");
   });
 
   it("sends a customer to Become a Designer", async () => {

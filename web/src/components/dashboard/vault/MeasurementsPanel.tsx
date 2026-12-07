@@ -16,8 +16,9 @@ import {
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { DialogAction } from "./DialogAction";
 import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
+import { SUPPORT_PATH } from "@/lib/support";
 
-export const HELP_HREF = "https://clients.cuesoft.io";
+export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
 
 const PILL =

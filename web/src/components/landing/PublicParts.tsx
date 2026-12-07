@@ -1,0 +1,200 @@
+import type { ReactNode } from "react";
+import clsx from "clsx";
+import { CheckMark, Glyph } from "./landing-glyphs";
+import { FOCUS, INK, MOTION, ty } from "./landing-type";
+import { Reveal } from "./motion/Reveal";
+import type { PublicFact, PublicLink } from "./public-pages-content";
+import { IconWrap, type IconName } from "./parts";
+
+const CARD =
+  "flex min-w-0 flex-col items-start gap-3 rounded-[20px] border border-ln-line bg-ln-surface p-6";
+
+/** A titled card of the public pages: the Feature Card's icon, title and line, then its own content. */
+export function InfoCard({
+  icon,
+  title,
+  body,
+  children,
+  headingLevel: Heading = "h2",
+  className,
+}: {
+  icon: IconName;
+  title: string;
+  body: string;
+  children?: ReactNode;
+  headingLevel?: "h2" | "h3";
+  className?: string;
+}) {
+  return (
+    <Reveal
+      as="article"
+      tilt
+      radius={20}
+      fill
+      className={clsx(CARD, className)}
+    >
+      <IconWrap name={icon} />
+      <Heading className={clsx(ty("heading"), "w-full")}>{title}</Heading>
+      <p className={clsx(ty("body"), "w-full")}>{body}</p>
+      {children}
+    </Reveal>
+  );
+}
+
+/** Numbered steps inside a card. */
+export function Steps({ steps }: { steps: readonly string[] }) {
+  return (
+    <ol className="m-0 flex w-full list-none flex-col gap-2 p-0">
+      {steps.map((step, index) => (
+        <li key={step} className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className={clsx(
+              ty("label", INK.accent),
+              "grid size-6 shrink-0 place-items-center rounded-full bg-ln-accent-tint",
+            )}
+          >
+            {index + 1}
+          </span>
+          <span className={clsx(ty("bodyPrimary"), "min-w-0 flex-1 pt-0.5")}>
+            {step}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The Trust check rows: a tinted check, a title and its line, hairlines between. */
+export function FactList({
+  facts,
+  labelledBy,
+  className,
+}: {
+  facts: readonly PublicFact[];
+  labelledBy?: string;
+  className?: string;
+}) {
+  return (
+    <Reveal
+      as="ul"
+      from="left"
+      stagger
+      aria-labelledby={labelledBy}
+      className={clsx(
+        "m-0 flex list-none flex-col rounded-[20px] border border-ln-line bg-ln-raised px-4 py-1",
+        className,
+      )}
+    >
+      {facts.map((fact, index) => (
+        <li
+          key={fact.title}
+          className={clsx(
+            "flex items-start gap-3 py-4",
+            index > 0 && "border-t border-ln-line",
+          )}
+        >
+          <span
+            data-pop=""
+            className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint"
+          >
+            <CheckMark className="text-ln-fits" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className={ty("bodyStrong")}>{fact.title}</span>
+            <span className={ty("body")}>{fact.body}</span>
+          </span>
+        </li>
+      ))}
+    </Reveal>
+  );
+}
+
+const isExternal = (href: string) => /^(https?:|mailto:|tel:)/.test(href);
+
+/** A text link of the public pages, in the footer links' hover and focus. */
+export function TextLink({
+  href,
+  children,
+  className,
+}: {
+  href: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  const external = /^https?:/.test(href);
+  return (
+    <a
+      href={href}
+      {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+      className={clsx(
+        ty("bodyStrong", INK.accent),
+        "-mx-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 break-all",
+        MOTION,
+        FOCUS,
+        "hover:bg-ln-accent-tint active:bg-ln-line",
+        className,
+      )}
+    >
+      {children}
+    </a>
+  );
+}
+
+/** Rows of related pages: each a title and a line, a link when it has a target. */
+export function LinkList({
+  links,
+  labelledBy,
+}: {
+  links: readonly PublicLink[];
+  labelledBy?: string;
+}) {
+  return (
+    <Reveal
+      as="ul"
+      from="left"
+      stagger
+      aria-labelledby={labelledBy}
+      className="m-0 flex list-none flex-col rounded-[20px] border border-ln-line bg-ln-raised p-1"
+    >
+      {links.map((link, index) => {
+        const inner = (
+          <>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className={ty("bodyStrong")}>{link.title}</span>
+              <span className={ty("body")}>{link.body}</span>
+            </span>
+            {link.href ? (
+              <Glyph name="chevron-down" className="-rotate-90" />
+            ) : null}
+          </>
+        );
+        return (
+          <li
+            key={link.title}
+            className={clsx(index > 0 && "border-t border-ln-line")}
+          >
+            {link.href ? (
+              <a
+                href={link.href}
+                {...(isExternal(link.href)
+                  ? { target: "_blank", rel: "noreferrer" }
+                  : {})}
+                className={clsx(
+                  "flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-3 py-4",
+                  MOTION,
+                  FOCUS,
+                  "hover:bg-ln-accent-tint active:bg-ln-line",
+                )}
+              >
+                {inner}
+              </a>
+            ) : (
+              <div className="flex items-center gap-3 px-3 py-4">{inner}</div>
+            )}
+          </li>
+        );
+      })}
+    </Reveal>
+  );
+}

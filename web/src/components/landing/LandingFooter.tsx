@@ -9,7 +9,12 @@ import { Container } from "./parts";
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,
 // Help), a hairline, then the legal line (ruling C39) and the price note.
-export function LandingFooter() {
+export function LandingFooter({
+  homeHref = "",
+}: {
+  /** Where the home page lives when the footer sits on another route ("/"). */
+  homeHref?: string;
+} = {}) {
   const { legal } = FOOTER;
   const columns = isOpenSourceEdition()
     ? [...FOOTER.columns, OPEN_SOURCE_FOOTER_COLUMN]
@@ -20,7 +25,7 @@ export function LandingFooter() {
         <div className="flex flex-col justify-between gap-8 lg:flex-row">
           <Reveal className="flex flex-col items-start gap-2">
             <a
-              href="#top"
+              href={`${homeHref}#top`}
               aria-label="Apparule, back to the top"
               className={clsx("rounded-lg", FOCUS)}
             >
@@ -45,7 +50,11 @@ export function LandingFooter() {
                   {column.links.map((link) => (
                     <li key={link.label}>
                       <a
-                        href={link.href}
+                        href={
+                          link.href.startsWith("#")
+                            ? `${homeHref}${link.href}`
+                            : link.href
+                        }
                         className={clsx(
                           ty("body"),
                           "block rounded-lg px-2 py-[11.5px]",

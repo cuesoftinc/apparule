@@ -93,7 +93,7 @@ describe("NavRail (§8.2b)", () => {
     );
     expect(
       screen.getByRole("link", { name: "Help and Support" }),
-    ).toHaveAttribute("href", "https://clients.cuesoft.io");
+    ).toHaveAttribute("href", "/support");
   });
 
   it("Settings is active from the footer", () => {

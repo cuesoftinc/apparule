@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import type { BankResolution, DesignerProfile } from "@/models";
 import { ApiError } from "@/lib/api";
 import { designerRepo } from "@/models/repositories/designer-repo";
+import { SUPPORT_PATH } from "@/lib/support";
 
 export type ResolutionState =
   | { phase: "idle" }
@@ -14,7 +15,7 @@ export type ResolutionState =
   | { phase: "resolved"; resolution: BankResolution }
   | { phase: "failed"; message: string };
 
-export const SUPPORT_URL = "https://clients.cuesoft.io";
+export const SUPPORT_URL = SUPPORT_PATH;
 /** Retry plus a support link after 3 resolution fails (pages.md B8). */
 export const MAX_RESOLUTION_FAILS = 3;
 
