@@ -7,7 +7,7 @@ height the person reported, as a customer types it) and its answer is compared w
 (the photo-reading error alone) and with the guess from height and weight. The photos are SYNTHETIC: a mannequin of a real person's shape,
 never a photo of a person, so this cannot show what real clothes, hair, light or cameras do.
 
-    render   FIT_DIR --ansur DIR --out SET_DIR [--workers 2]
+    render   FIT_DIR --ansur DIR --out SET_DIR [--workers 2] [--run all_matched|all_matched_wide]
     estimate SET_DIR --method anny_fit_v1 --heights exact self --out FILE.jsonl [--workers 2]
     summarise SET_DIR --ansur DIR --estimates NAME=FILE.jsonl ... --out RESULTS.json
 
@@ -33,7 +33,7 @@ SEED = 20261207
 BOOT = 2000
 FRONT_DEG = (40.0, 50.0)  # the capture guide's arms (benchmark/synth/generate.py FRONT_DEG, SIDE_DEG)
 SIDE_DEG = (5.0, 12.0)
-LABEL = "SYNTHETIC photos of an Anny body fitted to a real ANSUR II subject's own tape (C, all_matched); not a photo of a person"
+LABEL = "SYNTHETIC photos of an Anny body fitted to a real ANSUR II subject's own tape (C, the oracle fit in meta.fit_run); not a photo of a person"
 HEIGHTS = ("exact", "self")  # the measured stature; the height the person reported (Heightin)
 
 
@@ -62,7 +62,8 @@ def _init_render(size: tuple[int, int]) -> None:
 
 
 def render_subject(model, job: dict, size: tuple[int, int]) -> dict:
-    """One subject's photos and truth.json content; the measures are taped on the front-pose mesh the front photo shows."""
+    """One subject's photos and truth.json content; the measures are the fitted body's, taped with the arms hanging (anny_fit.body.DOWN_DEG),
+    and the front-pose mesh's tape is kept under meta.measures_front."""
     from benchmark.body_truth import BodyTape
     from benchmark.synth.anny_body import arm_pose
     from benchmark.synth.generate import HELDOUT, draw_look
@@ -77,7 +78,12 @@ def render_subject(model, job: dict, size: tuple[int, int]) -> dict:
         body = bodies.build(job["shape"], arm_pose(bodies, job["shape"], deg, 80))
         meshes[view] = to_stature(body.vertices, body.joints, stature / 100.0)
     v, j = meshes["front"]
-    truth = BodyTape(v, model.faces, j, bodies.arm_mask, bodies.waist_ring(v)).measure(sex)
+    front_truth = BodyTape(v, model.faces, j, bodies.arm_mask, bodies.waist_ring(v)).measure(sex)
+    from anny_fit.tape import build_shape, tape_measure
+
+    down = tape_measure(model, build_shape(model, job["shape"], stature / 100.0), sex)
+    if any(n not in down for n in TEMPLATES[sex]):
+        raise ValueError("the arms-down body cannot be taped")
     look = draw_look(rng, HELDOUT)
     seed = int(rng.integers(1 << 31))
     images = {view: render(meshes[view][0], model.faces, view, bodies.region, look, size, seed + k) for k, view in enumerate(("front", "side"))}
@@ -87,8 +93,10 @@ def render_subject(model, job: dict, size: tuple[int, int]) -> dict:
         "label": LABEL,
         "sex": sex,
         "height_cm": round(stature, 1),
-        "measures": truth.cm,
+        "measures": {n: round(float(down[n]), 2) for n in TEMPLATES[sex]},
         "meta": {
+            "measures_front": front_truth.cm,
+            "fit_run": job.get("run", "all_matched"),
             "ansur_row": job["row"],
             "sample_weight": job["weight"],
             "height_self_cm": job["height_self_cm"],
@@ -145,6 +153,7 @@ def render_jobs(fit_dir: Path, tables: dict[str, Table], out: Path, run_name: st
                     "weight_self_kg": float(t.weight_self_kg[i]),
                     "race": int(t.race[i]),
                     "ansur_cm": {n: round(float(t.cm[n][i]), 2) for n in matched(sex)},
+                    "run": run_name,
                 }
             )
     return jobs
@@ -442,6 +451,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--workers", type=int, default=2)
     r.add_argument("--size", default="960x1280")
     r.add_argument("--limit", type=int, default=0)
+    r.add_argument("--run", default="all_matched", help="the oracle fit whose bodies are photographed (all_matched or all_matched_wide)")
     e = sub.add_parser("estimate")
     e.add_argument("set_dir", type=Path)
     e.add_argument("--method", required=True)
@@ -465,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.stage == "render":
-        jobs = render_jobs(args.fit_dir, load(args.ansur), args.out)
+        jobs = render_jobs(args.fit_dir, load(args.ansur), args.out, args.run)
         if args.limit:
             jobs = jobs[: args.limit]
         args.out.mkdir(parents=True, exist_ok=True)

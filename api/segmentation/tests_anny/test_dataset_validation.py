@@ -237,3 +237,80 @@ def test_typed_guess_is_fitted_and_predicted_on_the_reported_height():
     assert ok.all()
     assert np.mean(np.abs(e["height_typed"])) > 2 * np.mean(np.abs(e["height"]))  # the scatter of the reported height costs accuracy
     assert abs(np.mean(e["height_typed"])) < 0.2  # but its offset is learned, not passed on as a bias
+
+
+# -- round 2: the held-out half, the tuned routes and the typed-weight gate (dataset_validation/accuracy.py) --
+
+
+def _men_table(n: int = 3000, seed: int = 11) -> ansur.Table:
+    rng = np.random.default_rng(seed)
+    h, w = rng.normal(176, 7, n), rng.normal(85, 12, n)
+    cm = {k: 0.4 * h + 0.3 * w + rng.normal(0, 2, n) for k in measure_map.scored_names("men")}
+    return ansur.Table("men", n, h, w, np.full(n, 30.0), np.full(n, 1.0), cm, w + 1.0, {}, h + 2.0)
+
+
+def test_the_held_out_half_is_fixed_disjoint_and_split_within_each_stratum():
+    from dataset_validation import accuracy
+
+    t = _men_table()
+    rows, _ = stratified_sample(t, 12, 20261205, measure_map.scored_names("men"))
+    sample = {"men": {"rows": rows.tolist()}}
+    a, b = accuracy.split({"men": t}, sample), accuracy.split({"men": t}, sample)
+    assert a == b  # fixed by its seed
+    score, tune = a["score"]["men"], a["tune"]["men"]
+    assert not score & tune and score | tune == set(rows.tolist())
+    cell = accuracy.strata(t, "men")
+    for stratum in {cell[r] for r in rows}:
+        n_score = sum(cell[r] == stratum for r in score)
+        n_tune = sum(cell[r] == stratum for r in tune)
+        assert n_score - n_tune in (0, 1)  # half each, an odd stratum's extra subject scored
+
+
+def _records(n: int, photo_noise: float, bias: float, seed: int = 3) -> tuple[list[dict], dict[str, dict], dict]:
+    """`n` men whose tape is 0.4 h + 0.3 w (the guess's own model, so the guess errs only by the spread a person has from it) and whose
+    photo reads the tape plus `bias` and noise; every subject in one stratum, equal weights."""
+    rng = np.random.default_rng(seed)
+    h, w = rng.normal(176, 7, n), rng.normal(85, 12, n)
+    tape = 0.4 * h + 0.3 * w + rng.normal(0, 2.0, n)
+    photo = tape + bias + rng.normal(0, photo_noise, n)
+    truths = {}
+    for i in range(n):
+        meta = {"weight_kg": float(w[i]), "height_self_cm": float(h[i]), "weight_self_kg": float(w[i]), "sample_weight": 1.0, "ansur_cm": {"chest": float(tape[i])}}
+        truths[f"ansur_men_{i:04d}"] = {"sex": "men", "height_cm": float(h[i]), "meta": meta}
+    recs = [{"id": k, "sex": "men", "heights": "exact", "status": "measured", "cm": {"chest": float(photo[i])}} for i, k in enumerate(truths)]
+    beta = [0.4 * 170 + 0.3 * 70, 4.0, 3.0]  # the design's centred units: height in dm from 170, weight in 10 kg from 70
+    model = {"men": {"chest": {"beta": beta, "sd": 2.0}}, "women": {}}
+    return recs, truths, model
+
+
+def test_the_gate_releases_a_reading_better_than_the_guess_and_moves_it_little():
+    from dataset_validation import accuracy
+
+    recs, truths, model = _records(400, photo_noise=0.5, bias=0.0)
+    gate = accuracy.fit_gate(recs, truths, set(truths), model, "exact")
+    rule = gate["rules"]["men"]["chest"]
+    assert rule["release"] and rule["share"] < 0.1 and rule["tune_mae_blend"] < rule["tune_mae_guess"]
+    out = accuracy.apply_gate(recs, truths, gate, "exact")
+    kept = [r for r in out if "chest" in r["cm"]]
+    assert len(kept) >= 0.98 * len(out)  # only a reading over three spreads from the guess is withheld
+    assert all(r["withheld"] == ["chest"] for r in out if r not in kept)
+
+
+def test_the_gate_withholds_a_girth_the_photos_read_worse_than_the_guess():
+    from dataset_validation import accuracy
+
+    recs, truths, model = _records(400, photo_noise=10.0, bias=6.0)  # a biased, noisy reading: the blend leans on the guess and cannot beat it
+    gate = accuracy.fit_gate(recs, truths, set(truths), model, "exact")
+    assert not gate["rules"]["men"]["chest"]["release"]
+    out = accuracy.apply_gate(recs, truths, gate, "exact")
+    assert all("chest" not in r["cm"] and r["withheld"] == ["chest"] for r in out)
+
+
+def test_a_route_changes_only_when_it_beats_the_trained_one_on_the_tune_half_by_the_margin():
+    from dataset_validation import accuracy
+
+    truths = {f"ansur_men_{i:04d}": {"sex": "men", "meta": {"sample_weight": 1.0, "ansur_cm": {"neck": 40.0, "chest": 100.0}}} for i in range(20)}
+    recs = [{"id": k, "sex": "men", "direct": {"neck": 42.0, "chest": 100.02}, "mesh": {"neck": 40.5, "chest": 100.0}} for k in truths]
+    routes = accuracy.tune_routes(recs, truths, set(truths), {"neck": "direct", "chest": "direct"})
+    assert routes["neck"]["route"] == "mesh"  # 0.5 against 2.0 cm
+    assert routes["chest"]["route"] == "direct"  # 0.00 against 0.02: within the margin, the trained route stays
