@@ -83,6 +83,32 @@ bool _isAdsForm(String path) =>
 bool _under(String path, String prefix) =>
     path == prefix || path.startsWith('$prefix/');
 
+/// Runways, Events, Fashion Weeks, Go Live and the live pages lay
+/// themselves out across the region (C84): tile and card grids, a list
+/// beside its event or week, the form beside its picture, the clip beside
+/// its chat.
+bool _isLiveRegion(String path) =>
+    _under(path, '/runways') ||
+    _under(path, '/events') ||
+    _under(path, '/fashion-weeks') ||
+    _under(path, '/live');
+
+/// The live viewer and the broadcast play on the immersive ground.
+bool _isLiveImmersive(String path) =>
+    _under(path, '/live/go/broadcast') ||
+    (_under(path, '/live') && !_under(path, '/live/go'));
+
+/// New Event is a full-screen form, as New Campaign is.
+bool _isEventForm(String path) => path == '/events/new';
+
+/// The pages of Runways, Events, Fashion Weeks and Go Live draw on the
+/// app's Ground on the iPad frames.
+bool _onLiveGround(String path) =>
+    _under(path, '/runways') ||
+    _under(path, '/events') ||
+    _under(path, '/fashion-weeks') ||
+    (_under(path, '/live/go') && !_under(path, '/live/go/broadcast'));
+
 /// Sign-in and the first-run pages lay themselves out across the whole
 /// window (C84): full-bleed media beside or above the copy and the form.
 bool _isWholeWindow(String path) =>
@@ -143,7 +169,8 @@ AdaptiveSpec adaptiveSpecFor(
   final rail =
       results ||
       !(_noRailPrefixes.any((prefix) => _under(path, prefix)) ||
-          _isAdsForm(path));
+          _isAdsForm(path) ||
+          _isEventForm(path));
   final expanded = windowClass.isExpanded;
   var kind = AdaptiveFrameKind.column;
   var column = AdaptiveColumn.standard;
@@ -151,10 +178,11 @@ AdaptiveSpec adaptiveSpecFor(
   if (_under(path, '/reels') ||
       _under(path, '/stories') ||
       _under(path, '/create/story') ||
-      path == '/create/reel') {
+      path == '/create/reel' ||
+      _isLiveImmersive(path)) {
     kind = AdaptiveFrameKind.region;
     immersive = true;
-  } else if (_isWholeWindow(path)) {
+  } else if (_isWholeWindow(path) || _isLiveRegion(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
     kind = AdaptiveFrameKind.region;
@@ -180,6 +208,9 @@ AdaptiveSpec adaptiveSpecFor(
     active: _destinationOf(path, captureResults: results),
     column: column,
     immersive: immersive,
-    grey: (_under(path, '/capture') && !results) || _onGround(path),
+    grey:
+        (_under(path, '/capture') && !results) ||
+        _onGround(path) ||
+        _onLiveGround(path),
   );
 }

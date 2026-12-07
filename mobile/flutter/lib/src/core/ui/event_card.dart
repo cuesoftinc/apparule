@@ -154,12 +154,19 @@ class EventCard extends StatelessWidget {
                 if (going != null || trailing != null)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(child: going ?? const SizedBox.shrink()),
-                        ?trailing,
-                      ],
-                    ),
+                    // Large text stacks the RSVP pills under the count.
+                    child: MediaQuery.textScalerOf(context).scale(10) > 13
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: AppSpaceTokens.s8,
+                            children: <Widget>[?going, ?trailing],
+                          )
+                        : Row(
+                            children: <Widget>[
+                              Expanded(child: going ?? const SizedBox.shrink()),
+                              ?trailing,
+                            ],
+                          ),
                   ),
               ],
             ),
@@ -183,6 +190,7 @@ class FashionWeekCard extends StatelessWidget {
     this.cover,
     this.eventsLabel,
     this.actionLabel,
+    this.coverHeight,
     super.key,
   });
 
@@ -194,86 +202,93 @@ class FashionWeekCard extends StatelessWidget {
   final ImageProvider<Object>? cover;
   final VoidCallback? onPressed;
 
+  /// The cover's height on the iPad pages; null keeps the card's 353 by
+  /// 140 shape.
+  final double? coverHeight;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     final radius = BorderRadius.circular(context.appRadii.lg);
+    final photo = AppPhoto(image: cover);
     final meta = place.isEmpty ? range : '$place · $range';
+    Widget content(BuildContext context) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ClipRRect(
+          borderRadius: radius,
+          child: coverHeight == null
+              ? AspectRatio(aspectRatio: 353 / 140, child: photo)
+              : SizedBox(height: coverHeight, child: photo),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s4,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s4,
+            0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: type.heading.copyWith(color: colors.textPrimary),
+              ),
+              const SizedBox(height: AppSpaceTokens.s4),
+              Text(
+                meta,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
+              if (eventsLabel != null || actionLabel != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          eventsLabel ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      if (actionLabel != null) ...<Widget>[
+                        Text(
+                          actionLabel!,
+                          style: type.label.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpaceTokens.s4),
+                        Icon(
+                          AppIcons.chevronRight,
+                          size: 16,
+                          color: colors.textPrimary,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+    // A week's own page shows the card as its head, with nothing to tap.
+    if (onPressed == null) return content(context);
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
       semanticLabel: '$name, $meta',
-      builder: (context, state) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          ClipRRect(
-            borderRadius: radius,
-            child: AspectRatio(
-              aspectRatio: 353 / 140,
-              child: AppPhoto(image: cover),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s4,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s4,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.heading.copyWith(color: colors.textPrimary),
-                ),
-                const SizedBox(height: AppSpaceTokens.s4),
-                Text(
-                  meta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-                if (eventsLabel != null || actionLabel != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            eventsLabel ?? '',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.caption.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        if (actionLabel != null) ...<Widget>[
-                          Text(
-                            actionLabel!,
-                            style: type.label.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpaceTokens.s4),
-                          Icon(
-                            AppIcons.chevronRight,
-                            size: 16,
-                            color: colors.textPrimary,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      builder: (context, state) => content(context),
     );
   }
 }

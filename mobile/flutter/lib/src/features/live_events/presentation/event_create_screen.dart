@@ -17,8 +17,10 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,6 +69,16 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     final viewer = ref.watch(liveViewerProvider);
     final denied =
         _denied || (viewer.value != null && !viewer.value!.isDesigner);
+    if (denied && LiveLayout.wide(context)) {
+      return LiveGatePage(
+        title: l10n.eventCreateTitle,
+        media: const LiveAssetPhoto(LivePictures.designers),
+        heading: l10n.eventCreateNoAccessTitle,
+        body: l10n.eventCreateNoAccessBody,
+        actionLabel: l10n.eventCreateNoAccessAction,
+        onAction: () => unawaited(const EventsRoute().push<void>(context)),
+      );
+    }
     if (denied) {
       return LivePage(
         title: l10n.eventCreateTitle,
@@ -83,6 +95,19 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     final past = !_startsAt(now).isAfter(now);
     final problems = <bool>[nameMissing, past].where((p) => p).length;
     final showErrors = _tried && problems > 0;
+    if (_saving && LiveLayout.wide(context)) {
+      return _wide(
+        context,
+        notice: null,
+        fields: const <Widget>[_CreateSkeleton(scrolls: false)],
+        action: Button(
+          label: l10n.eventCreatePublish,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: null,
+        ),
+      );
+    }
     if (_saving) {
       return LivePage(
         title: l10n.eventCreateTitle,
@@ -98,6 +123,84 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       );
     }
     final weeks = ref.watch(_weeksProvider).value ?? const <FashionWeek>[];
+    final fields = <Widget>[
+      AppTextField(
+        label: l10n.eventCreateName,
+        controller: _name,
+        textCapitalization: TextCapitalization.words,
+        maxLength: 120,
+        errorText: _tried && nameMissing ? l10n.eventCreateNameMissing : null,
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: AppSpaceTokens.s12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Expanded(
+            child: UnderlineSelect(
+              label: l10n.eventCreateDate,
+              value: liveDayYear(_day ?? now),
+              onPressed: () => unawaited(_pickDay(now)),
+            ),
+          ),
+          Expanded(
+            child: UnderlineSelect(
+              label: l10n.eventCreateTime,
+              value: AppTimeSheet.formatTime(_time),
+              onPressed: () => unawaited(_pickTime()),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpaceTokens.s12),
+      AppTextField(
+        label: l10n.eventCreateLocation,
+        controller: _where,
+        hintText: l10n.eventCreateLocationHint,
+        textCapitalization: TextCapitalization.words,
+      ),
+      const SizedBox(height: AppSpaceTokens.s12),
+      UnderlineSelect(
+        label: l10n.eventCreateWeek,
+        value: _week?.name,
+        hintText: l10n.eventCreateWeekHint,
+        onPressed: weeks.isEmpty ? null : () => unawaited(_pickWeek(weeks)),
+      ),
+    ];
+    final publish = Button(
+      label: l10n.eventCreatePublish,
+      expand: true,
+      onPressed: () => unawaited(_publish(now)),
+    );
+    if (LiveLayout.wide(context)) {
+      final problem = showErrors || _serverError != null;
+      return _wide(
+        context,
+        notice: problem
+            ? AppBannerRow(
+                tone: BannerTone.error,
+                icon: AppIcons.alertCircle,
+                title: _serverError != null
+                    ? l10n.goLiveSetupErrorTitle
+                    : l10n.eventCreateFixTitle(problems),
+                message:
+                    _serverError ??
+                    (nameMissing && past
+                        ? l10n.eventCreateFixBody
+                        : nameMissing
+                        ? l10n.eventCreateNameMissing
+                        : l10n.eventCreateFixTime),
+              )
+            : null,
+        // The grid spaces the fields itself.
+        fields: <Widget>[
+          for (final field in fields)
+            if (field is! SizedBox) field,
+        ],
+        action: publish,
+      );
+    }
     return LivePage(
       title: l10n.eventCreateTitle,
       body: ListView(
@@ -129,62 +232,30 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                         : l10n.eventCreateFixTime),
               ),
             ),
-          AppTextField(
-            label: l10n.eventCreateName,
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 120,
-            errorText: _tried && nameMissing
-                ? l10n.eventCreateNameMissing
-                : null,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              Expanded(
-                child: UnderlineSelect(
-                  label: l10n.eventCreateDate,
-                  value: liveDayYear(_day ?? now),
-                  onPressed: () => unawaited(_pickDay(now)),
-                ),
-              ),
-              Expanded(
-                child: UnderlineSelect(
-                  label: l10n.eventCreateTime,
-                  value: AppTimeSheet.formatTime(_time),
-                  onPressed: () => unawaited(_pickTime()),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          AppTextField(
-            label: l10n.eventCreateLocation,
-            controller: _where,
-            hintText: l10n.eventCreateLocationHint,
-            textCapitalization: TextCapitalization.words,
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          UnderlineSelect(
-            label: l10n.eventCreateWeek,
-            value: _week?.name,
-            hintText: l10n.eventCreateWeekHint,
-            onPressed: weeks.isEmpty ? null : () => unawaited(_pickWeek(weeks)),
-          ),
+          ...fields,
         ],
       ),
-      actions: <Widget>[
-        Button(
-          label: l10n.eventCreatePublish,
-          expand: true,
-          onPressed: () => unawaited(_publish(now)),
-        ),
-      ],
+      actions: <Widget>[publish],
     );
   }
+
+  /// New Event across the iPad window: the form beside a runway picture in
+  /// landscape, under it in portrait.
+  Widget _wide(
+    BuildContext context, {
+    required Widget? notice,
+    required List<Widget> fields,
+    required Widget action,
+  }) => LiveFormPage(
+    title: context.l10n.eventCreateTitle,
+    media: const LiveAssetPhoto(
+      LivePictures.runway,
+      alignment: Alignment(0, -0.6),
+    ),
+    notice: notice,
+    fields: fields,
+    action: action,
+  );
 
   Future<void> _pickDay(DateTime now) async {
     final l10n = context.l10n;
@@ -276,13 +347,14 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
 }
 
 class _CreateSkeleton extends StatelessWidget {
-  const _CreateSkeleton();
+  const _CreateSkeleton({this.scrolls = true});
+
+  /// False inside the iPad form, which scrolls the body itself.
+  final bool scrolls;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
+  Widget build(BuildContext context) {
+    final children = <Widget>[
       LayoutBuilder(
         builder: (context, box) =>
             LiveBar(width: box.maxWidth, height: 140, radius: 16),
@@ -295,6 +367,17 @@ class _CreateSkeleton extends StatelessWidget {
           builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
         ),
       ],
-    ],
-  );
+    ];
+    if (!scrolls) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
+    }
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpaceTokens.s16),
+      children: children,
+    );
+  }
 }

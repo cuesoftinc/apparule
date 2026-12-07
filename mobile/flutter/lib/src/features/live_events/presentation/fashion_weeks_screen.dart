@@ -10,12 +10,14 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_week_list_card.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-final FutureProvider<List<FashionWeek>> _weeksProvider =
+/// The fashion weeks, read once for the list and its pane.
+final FutureProvider<List<FashionWeek>> fashionWeeksListProvider =
     FutureProvider.autoDispose<List<FashionWeek>>(
       (ref) => ref.watch(eventRepositoryProvider).fashionWeeks(),
     );
@@ -36,7 +38,7 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final weeks = ref.watch(_weeksProvider);
+    final weeks = ref.watch(fashionWeeksListProvider);
     return LivePage(
       title: l10n.fashionWeeksTitle,
       body: switch (weeks) {
@@ -50,7 +52,7 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
         AsyncValue(:final value?) => _list(context, value),
         AsyncError() => LiveLoadFailed(
           title: l10n.fashionWeeksErrorTitle,
-          onRetry: () => ref.invalidate(_weeksProvider),
+          onRetry: () => ref.invalidate(fashionWeeksListProvider),
         ),
         _ => const _WeeksSkeleton(),
       },
@@ -93,7 +95,7 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
             onToggle: (i) => setState(() => _filter = i),
           ),
         ),
-        for (final week in shown)
+        if (LiveLayout.wide(context) && !LiveLayout.inListPane(context))
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s16,
@@ -101,8 +103,32 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
               AppSpaceTokens.s16,
               AppSpaceTokens.s24,
             ),
-            child: FashionWeekListCard(week: week),
-          ),
+            child: LayoutBuilder(
+              builder: (context, box) => LiveGrid(
+                columns: LiveLayout.columns(
+                  box.maxWidth,
+                  min: LiveLayout.minWeek,
+                  least: 2,
+                  most: 3,
+                ),
+                runGap: AppSpaceTokens.s24,
+                children: <Widget>[
+                  for (final week in shown) FashionWeekListCard(week: week),
+                ],
+              ),
+            ),
+          )
+        else
+          for (final week in shown)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                0,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s24,
+              ),
+              child: FashionWeekListCard(week: week),
+            ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
           child: Text(

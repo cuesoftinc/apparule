@@ -26,6 +26,7 @@ class LiveTile extends StatelessWidget {
     required this.meta,
     required this.onPressed,
     this.width = 170,
+    this.height = 260,
     super.key,
   });
 
@@ -40,6 +41,9 @@ class LiveTile extends StatelessWidget {
   /// 170 in the component; the Runways frames stretch two tiles across.
   final double width;
 
+  /// 260 in the component; the iPad grids keep their tiles near square.
+  final double height;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -51,7 +55,7 @@ class LiveTile extends StatelessWidget {
       semanticLabel: '$title, $host, $meta',
       builder: (context, state) => SizedBox(
         width: width,
-        height: 260,
+        height: height,
         child: ClipRRect(
           borderRadius: radius,
           child: Stack(
@@ -61,7 +65,7 @@ class LiveTile extends StatelessWidget {
               const Positioned(
                 left: 0,
                 right: 0,
-                top: 140,
+                bottom: 0,
                 height: 120,
                 child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
               ),
