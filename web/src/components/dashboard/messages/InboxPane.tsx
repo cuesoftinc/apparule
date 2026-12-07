@@ -84,7 +84,7 @@ function StateBlock({
     <div
       role={role}
       data-messages-state=""
-      className="flex flex-1 flex-col items-center justify-center px-4 pb-24 md:pb-0"
+      className="flex flex-1 flex-col items-center justify-center px-4"
     >
       <div className="flex w-full max-w-[361px] flex-col items-center gap-3 px-6 py-8 text-center">
         <span

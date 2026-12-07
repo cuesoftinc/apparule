@@ -38,6 +38,8 @@ export function ChatSkeleton() {
   );
 }
 
+// pt-2 matches the composer's own top inset, so the intro sits in the middle
+// of the visible gap between the bar and the composer pill.
 export function ChatIntro({
   name,
   handle,
@@ -53,7 +55,7 @@ export function ChatIntro({
   return (
     <div
       data-testid="chat-intro"
-      className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center"
+      className="flex flex-1 flex-col items-center justify-center gap-1 px-6 pt-2 text-center"
     >
       <Face src={src} name={name} size={96} />
       <p className="mt-2 font-display text-body-lg font-bold text-text">
