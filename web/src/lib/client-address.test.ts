@@ -3,14 +3,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CLOUDFLARE_RANGES,
+  GOOGLE_FRONT_END_RANGES,
+  INTERNAL_RANGES,
+  SHARED_HOP_MESSAGE,
   UNATTRIBUTED_MESSAGE,
   checkSigningWithCommon,
   clientAddressHeader,
   edgeAppendedAddress,
   isCloudflareAddress,
   originProven,
+  platformHopKind,
+  sharedHopKind,
   signClientAddress,
   visitorAddress,
+  warnSharedHop,
   warnUnattributed,
 } from "./client-address";
 
@@ -94,6 +100,121 @@ describe("Cloudflare's edge ranges", () => {
       "not-an-ip",
     ])
       expect(isCloudflareAddress(ip), ip).toBe(false);
+  });
+});
+
+describe("addresses that name a shared hop", () => {
+  it("are internal and Google front-end addresses, and no person's", () => {
+    for (const range of INTERNAL_RANGES)
+      expect(sharedHopKind(range.split("/")[0]), range).toBe(
+        "an internal address",
+      );
+    for (const range of GOOGLE_FRONT_END_RANGES)
+      expect(sharedHopKind(range.split("/")[0]), range).toBe(
+        "a Google front end",
+      );
+    for (const ip of [
+      "10.8.0.1",
+      "172.31.255.255",
+      "192.168.1.1",
+      "127.0.0.1",
+      "100.127.0.1",
+      "::1",
+      "fd12::1",
+      "fe80::1",
+      "::ffff:10.0.0.1",
+    ])
+      expect(sharedHopKind(ip), ip).toBe("an internal address");
+    for (const ip of ["130.211.3.255", "35.191.200.1", "::ffff:35.191.0.1"])
+      expect(sharedHopKind(ip), ip).toBe("a Google front end");
+    for (const ip of [
+      "203.0.113.7",
+      "102.88.1.1",
+      EDGE,
+      "35.219.200.202",
+      "192.178.13.72",
+      "130.211.4.0",
+      "35.192.0.1",
+      "172.32.0.1",
+      "2001:db8::1",
+      "2600:1900:0:350c::1d00",
+      "not-an-ip",
+    ])
+      expect(sharedHopKind(ip), ip).toBeNull();
+  });
+
+  it("are logged at warn on every path, once a minute with a count, and still sent", () => {
+    const seen = warnings();
+    const fromGoogle = headers({ "x-fah-client-ip": "35.191.10.20" });
+    expect(visitorAddress(fromGoogle, 4, PROOF)).toBe("35.191.10.20");
+    expect(visitorAddress(fromGoogle, 4, PROOF)).toBe("35.191.10.20");
+    expect(clientAddressHeader(fromGoogle, 4, SECRET, PROOF)).toMatch(
+      /^35\.191\.10\.20;\d+;[0-9a-f]{64}$/,
+    );
+    expect(
+      visitorAddress(stamped({ "cf-connecting-ip": "10.1.2.3" }), 4, PROOF),
+    ).toBe("10.1.2.3");
+    expect(
+      visitorAddress(
+        stamped({
+          "x-forwarded-for": `130.211.0.9, ${EDGE}, 35.219.200.202, 192.178.13.72`,
+          "x-fah-client-ip": EDGE,
+        }),
+        4,
+        PROOF,
+      ),
+    ).toBe("130.211.0.9");
+    expect(seen()).toEqual([
+      `${SHARED_HOP_MESSAGE} (35.191.10.20 is a Google front end, read from x-fah-client-ip on an unstamped request); 1 such request since the last line`,
+      `${SHARED_HOP_MESSAGE} (10.1.2.3 is an internal address, read from CF-Connecting-IP on a stamped request); 1 such request since the last line`,
+      `${SHARED_HOP_MESSAGE} (130.211.0.9 is a Google front end, read from X-Forwarded-For at TRUSTED_PROXY_HOPS=4 on a stamped request); 1 such request since the last line`,
+    ]);
+    clock += 60_000;
+    expect(visitorAddress(fromGoogle, 4, PROOF)).toBe("35.191.10.20");
+    expect(seen()[3]).toBe(
+      `${SHARED_HOP_MESSAGE} (35.191.10.20 is a Google front end, read from x-fah-client-ip on an unstamped request); 3 such requests since the last line`,
+    );
+  });
+
+  it("include the platform's own entries, which no caller can write", () => {
+    const tail = "35.219.200.202, 192.178.13.72";
+    expect(platformHopKind("35.219.200.202", `102.88.1.1, ${tail}`)).toBe(
+      "the platform's own hop, X-Forwarded-For entry 2 from the right",
+    );
+    expect(platformHopKind("192.178.13.72", `102.88.1.1, ${tail}`)).toBe(
+      "the platform's own hop, X-Forwarded-For entry 1 from the right",
+    );
+    expect(
+      platformHopKind("35.219.200.202", `35.219.200.202, 102.88.1.1, ${tail}`),
+    ).toBe("the platform's own hop, X-Forwarded-For entry 2 from the right");
+    expect(platformHopKind("102.88.1.1", `102.88.1.1, ${tail}`)).toBeNull();
+    expect(platformHopKind(EDGE, CHAIN)).toBeNull();
+    expect(platformHopKind("203.0.113.7", CHAIN)).toBeNull();
+    expect(platformHopKind("198.51.100.1", CHAIN)).toBeNull();
+    expect(platformHopKind("35.219.200.202", null)).toBeNull();
+
+    const seen = warnings();
+    expect(
+      visitorAddress(
+        headers({
+          "x-fah-client-ip": "35.219.200.202",
+          "x-forwarded-for": `102.88.1.1, ${tail}`,
+        }),
+        4,
+        PROOF,
+      ),
+    ).toBe("35.219.200.202");
+    expect(seen()).toEqual([
+      `${SHARED_HOP_MESSAGE} (35.219.200.202 is the platform's own hop, X-Forwarded-For entry 2 from the right, read from x-fah-client-ip on an unstamped request); 1 such request since the last line`,
+    ]);
+  });
+
+  it("count apart from unattributed requests", () => {
+    const seen = warnings();
+    expect(warnSharedHop("10.0.0.1", "k", "s", 5_000_000)).toBe(true);
+    expect(warnUnattributed("k", 5_000_001)).toBe(true);
+    expect(warnSharedHop("10.0.0.1", "k", "s", 5_000_002)).toBe(false);
+    expect(seen()).toHaveLength(2);
   });
 });
 

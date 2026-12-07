@@ -259,7 +259,15 @@ HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   warning, `web caller not attributed: …`, at most once a minute for each
   reason, each line saying how many such requests came since the last. A
   stamped request whose hop count does not reach the edge's entry is treated
-  the same way. With the secret unset the web app also warns at start.
+  the same way. With the secret unset the web app also warns at start. On
+  every path, when the address the proxy is about to vouch for is internal, in
+  Google's front-end ranges (130.211.0.0/22, 35.191.0.0/16), or one of the two
+  `X-Forwarded-For` entries App Hosting itself appends (its load balancer and
+  Cloud Run's own peer, which no caller can write), it names a shared hop and not a person (`x-fah-client-ip` naming the platform's own hop,
+  or a hop count read from the wrong entry): the proxy still sends it, since
+  every caller behind that hop shares one source either way, and logs a
+  warning, `web caller vouched for as a shared hop: …`, at most once a minute
+  for each kind and source, with the same count.
 - The hop count on Firebase App Hosting, read from the staging logs on 7 Dec
   2026: from the right of `X-Forwarded-For` the entries are Cloud Run's own peer
   (a Google address), App Hosting's load balancer (the same 35.219.200.x address
@@ -267,7 +275,7 @@ HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   what that peer appended. Behind Cloudflare the third entry is Cloudflare's
   edge and the visitor is fourth, so the web app's count is `4`; reached through
   the `hosted.app` address the third entry is the visitor. `2` read the load
-  balancer and put every web caller in one source, which the proxy's error log
+  balancer and put every web caller in one source, which the earlier proxy's "looks wrong" error log
   showed on every request. A site with one source for all its callers is not a
   bypass, but it is a real cost: one attacker needs 4 code requests to shut an
   address to the whole web audience for a day, and 60 wrong codes an hour from

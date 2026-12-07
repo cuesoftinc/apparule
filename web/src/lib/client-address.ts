@@ -59,30 +59,93 @@ export const CLOUDFLARE_RANGES: ReadonlyArray<string> = [
   "2c0f:f248::/32",
 ];
 
-const cloudflareRanges = new BlockList();
-for (const range of CLOUDFLARE_RANGES) {
-  const [base, bits] = range.split("/");
-  cloudflareRanges.addSubnet(
-    base,
-    Number(bits),
-    isIP(base) === 6 ? "ipv6" : "ipv4",
-  );
-}
-
 const validAddress = (value: string | null | undefined): string | null => {
   const ip = value?.trim();
   return ip && isIP(ip) ? ip : null;
 };
 
-/** Whether an address is one of Cloudflare's edges (an IPv4-mapped IPv6 form counts as its IPv4 address). */
-export const isCloudflareAddress = (value: string): boolean => {
+const blockList = (ranges: ReadonlyArray<string>): BlockList => {
+  const list = new BlockList();
+  for (const range of ranges) {
+    const [base, bits] = range.split("/");
+    list.addSubnet(base, Number(bits), isIP(base) === 6 ? "ipv6" : "ipv4");
+  }
+  return list;
+};
+
+/** Whether an address is in a list (an IPv4-mapped IPv6 form counts as its IPv4 address). */
+const inList = (list: BlockList, value: string): boolean => {
   const ip = value
     .trim()
     .toLowerCase()
     .replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, "");
   const family = isIP(ip);
   if (family === 0) return false;
-  return cloudflareRanges.check(ip, family === 6 ? "ipv6" : "ipv4");
+  return list.check(ip, family === 6 ? "ipv6" : "ipv4");
+};
+
+const cloudflareRanges = blockList(CLOUDFLARE_RANGES);
+
+/** Whether an address is one of Cloudflare's edges (an IPv4-mapped IPv6 form counts as its IPv4 address). */
+export const isCloudflareAddress = (value: string): boolean =>
+  inList(cloudflareRanges, value);
+
+/** Addresses no person browses from: they name an internal hop. */
+export const INTERNAL_RANGES: ReadonlyArray<string> = [
+  "0.0.0.0/8",
+  "10.0.0.0/8",
+  "100.64.0.0/10",
+  "127.0.0.0/8",
+  "169.254.0.0/16",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "::/127",
+  "fc00::/7",
+  "fe80::/10",
+];
+
+/** Google's documented load balancer proxy and health check ranges. */
+export const GOOGLE_FRONT_END_RANGES: ReadonlyArray<string> = [
+  "130.211.0.0/22",
+  "35.191.0.0/16",
+];
+
+const internalRanges = blockList(INTERNAL_RANGES);
+const googleFrontEndRanges = blockList(GOOGLE_FRONT_END_RANGES);
+
+/**
+ * What an address is when it names a shared hop and not a person (internal, or
+ * one of Google's front ends), or null. Such an address would stand for every
+ * caller behind that hop: x-fah-client-ip naming the platform's own hop instead
+ * of the peer (it is undocumented), or a hop count read from the wrong entry.
+ */
+export const sharedHopKind = (ip: string): string | null => {
+  if (inList(internalRanges, ip)) return "an internal address";
+  if (inList(googleFrontEndRanges, ip)) return "a Google front end";
+  return null;
+};
+
+/**
+ * How many X-Forwarded-For entries App Hosting itself appends on the right: its
+ * load balancer (a 35.219.200.x address on staging, outside the documented
+ * front-end ranges) and Cloud Run's own peer, read on staging 7 Dec 2026. A
+ * caller writes only entries to the left of them.
+ */
+export const PLATFORM_APPENDED_ENTRIES = 2;
+
+/** Which of the platform's own X-Forwarded-For entries an address is, or null when it is none of them. */
+export const platformHopKind = (
+  ip: string,
+  forwardedFor: string | null,
+): string | null => {
+  if (!forwardedFor) return null;
+  const parts = forwardedFor
+    .split(",")
+    .map((part) => part.trim().toLowerCase());
+  const fromRight = parts.length - parts.lastIndexOf(ip.trim().toLowerCase());
+  return fromRight <= PLATFORM_APPENDED_ENTRIES
+    ? `the platform's own hop, X-Forwarded-For entry ${fromRight} from the right`
+    : null;
 };
 
 /**
@@ -113,33 +176,58 @@ export const edgeAppendedAddress = (
 export const UNATTRIBUTED_MESSAGE =
   "web caller not attributed: common counts it by this server's own address, shared by every unattributed web caller, not by the visitor's or Cloudflare's edge address";
 
-const UNATTRIBUTED_LOG_GAP_MS = 60_000;
-const unattributedSeen = new Map<string, { last: number; count: number }>();
+const WARN_GAP_MS = 60_000;
+const warnedSeen = new Map<string, { last: number; count: number }>();
 
 /**
- * Logs a request the proxy will not vouch for at warn, at most once a minute
- * for each reason so a flood cannot fill the log; each line says how many such
- * requests came since the previous line for that reason (this one included),
- * so the counts add up to every such request up to the latest line.
+ * Logs at warn at most once a minute for each key, so a flood cannot fill the
+ * log; each line says how many such requests came since the previous line for
+ * that key (this one included), so the counts add up to every such request up
+ * to the latest line.
  */
-export const warnUnattributed = (
-  reason: string,
-  now: number = Date.now(),
-): boolean => {
-  const seen = unattributedSeen.get(reason) ?? {
+const warnCounted = (key: string, line: string, now: number): boolean => {
+  const seen = warnedSeen.get(key) ?? {
     last: Number.NEGATIVE_INFINITY,
     count: 0,
   };
   seen.count += 1;
-  unattributedSeen.set(reason, seen);
-  if (now - seen.last < UNATTRIBUTED_LOG_GAP_MS) return false;
+  warnedSeen.set(key, seen);
+  if (now - seen.last < WARN_GAP_MS) return false;
   console.warn(
-    `${UNATTRIBUTED_MESSAGE} (${reason}); ${seen.count} such request${seen.count === 1 ? "" : "s"} since the last line`,
+    `${line}; ${seen.count} such request${seen.count === 1 ? "" : "s"} since the last line`,
   );
   seen.last = now;
   seen.count = 0;
   return true;
 };
+
+/** Logs a request the proxy will not vouch for, once a minute for each reason, with a count. */
+export const warnUnattributed = (
+  reason: string,
+  now: number = Date.now(),
+): boolean =>
+  warnCounted(
+    `unattributed:${reason}`,
+    `${UNATTRIBUTED_MESSAGE} (${reason})`,
+    now,
+  );
+
+/** The fixed start of every line about an address that names a shared hop, so the lines can be searched and counted. */
+export const SHARED_HOP_MESSAGE =
+  "web caller vouched for as a shared hop: every caller behind that hop shares one sign-in source in common";
+
+/** Logs an address about to be vouched for that names a shared hop, once a minute for each kind and source, with a count. */
+export const warnSharedHop = (
+  ip: string,
+  kind: string,
+  source: string,
+  now: number = Date.now(),
+): boolean =>
+  warnCounted(
+    `shared-hop:${kind}:${source}`,
+    `${SHARED_HOP_MESSAGE} (${ip} is ${kind}, read from ${source})`,
+    now,
+  );
 
 export const signClientAddress = (
   secret: string,
@@ -174,6 +262,42 @@ const proofProblem = (
     : "no X-Origin-Proof on a request from a Cloudflare address";
 };
 
+/** The address a request can be proven to come from and where it was read, or null when it cannot be vouched for. */
+const provenAddress = (
+  headers: HeaderReader,
+  hops: number,
+  originProofSecret: string,
+): { ip: string; source: string } | null => {
+  const platformAddress = validAddress(headers.get(PLATFORM_ADDRESS_HEADER));
+  if (!originProven(headers, originProofSecret)) {
+    if (!platformAddress) return null;
+    if (!isCloudflareAddress(platformAddress))
+      return {
+        ip: platformAddress,
+        source: "x-fah-client-ip on an unstamped request",
+      };
+    warnUnattributed(proofProblem(headers, originProofSecret));
+    return null;
+  }
+  const cloudflare = validAddress(headers.get(CLOUDFLARE_VISITOR_HEADER));
+  if (cloudflare)
+    return { ip: cloudflare, source: "CF-Connecting-IP on a stamped request" };
+  const appended = edgeAppendedAddress(
+    headers.get("x-forwarded-for"),
+    hops,
+    platformAddress,
+  );
+  if (appended)
+    return {
+      ip: appended,
+      source: `X-Forwarded-For at TRUSTED_PROXY_HOPS=${hops} on a stamped request`,
+    };
+  warnUnattributed(
+    `a stamped request without CF-Connecting-IP, and the X-Forwarded-For entry at TRUSTED_PROXY_HOPS=${hops} is not the one the edge appended`,
+  );
+  return null;
+};
+
 /**
  * The address to count a request against, or null when it cannot be vouched
  * for. A request that proves it came through Cloudflare (the stamped
@@ -184,32 +308,23 @@ const proofProblem = (
  * cannot choose the source it is counted under; except that a peer in
  * Cloudflare's ranges is an edge, not a person (a stamp that did not arrive or
  * did not match, or a Cloudflare customer's traffic sent straight to the
- * hosted.app address), so that request is not vouched for and is logged.
+ * hosted.app address), so that request is not vouched for and is logged. An
+ * address that names a shared hop (sharedHopKind, platformHopKind) is logged on
+ * every path and still sent: the count is shared either way, and the line is
+ * the alarm.
  */
 export const visitorAddress = (
   headers: HeaderReader,
   hops: number,
   originProofSecret: string,
 ): string | null => {
-  const platformAddress = validAddress(headers.get(PLATFORM_ADDRESS_HEADER));
-  if (!originProven(headers, originProofSecret)) {
-    if (!platformAddress || !isCloudflareAddress(platformAddress))
-      return platformAddress;
-    warnUnattributed(proofProblem(headers, originProofSecret));
-    return null;
-  }
-  const cloudflare = validAddress(headers.get(CLOUDFLARE_VISITOR_HEADER));
-  if (cloudflare) return cloudflare;
-  const appended = edgeAppendedAddress(
-    headers.get("x-forwarded-for"),
-    hops,
-    platformAddress,
-  );
-  if (appended) return appended;
-  warnUnattributed(
-    `a stamped request without CF-Connecting-IP, and the X-Forwarded-For entry at TRUSTED_PROXY_HOPS=${hops} is not the one the edge appended`,
-  );
-  return null;
+  const proven = provenAddress(headers, hops, originProofSecret);
+  if (!proven) return null;
+  const kind =
+    sharedHopKind(proven.ip) ??
+    platformHopKind(proven.ip, headers.get("x-forwarded-for"));
+  if (kind) warnSharedHop(proven.ip, kind, proven.source);
+  return proven.ip;
 };
 
 /** The header value to send, or null when the address cannot be vouched for (see visitorAddress). */

@@ -325,10 +325,20 @@ one a minute for each reason, "web caller not attributed: …; N such requests
 since the last line") for a request from a Cloudflare edge that carries no valid
 `X-Origin-Proof`, and for a stamped request without `CF-Connecting-IP` whose hop
 count does not reach the entry the edge appended; search the web app's logs for
-it after every deploy and add up the counts.
+it after every deploy and add up the counts. It also logs a warning (at most one
+a minute for each kind and source, "web caller vouched for as a shared hop: …
+(<address> is an internal address | a Google front end | the platform's own
+hop, X-Forwarded-For entry N from the right, read from <source>); N such
+requests since the last line") when the address it is about to vouch for, on any
+path, is internal, in Google's front-end ranges (130.211.0.0/22,
+35.191.0.0/16), or one of the two `X-Forwarded-For` entries App Hosting itself
+appends (its load balancer, a 35.219.200.x address on staging, and Cloud Run's
+own peer). It still sends that address, since the count is shared either way;
+the line is the alarm that `x-fah-client-ip` or the hop count names a shared hop
+and not the person. Expect none.
 
 Reading the web app's hop count (a release gate for the web app, owner question
-R11). Staging reading, 7 Dec 2026, from the web app's own "looks wrong" log line
+R11). Staging reading, 7 Dec 2026, from the "looks wrong" log line the earlier web code wrote
 and the Cloud Run request log: the entries from the right of `X-Forwarded-For`
 are Cloud Run's own peer (a Google address, the request log's `remoteIp`), App
 Hosting's load balancer (a 35.219.200.x address, the same entry on every
@@ -361,7 +371,7 @@ load balancer, repeat (2) against it, and if the forged value is then read, say
 so to the owner, since the count is then spoofable on that path. After the apply
 with the read value, request a code for one address three times from one network,
 then once from a second network (mobile data): the fourth must be accepted, not
-`429`; and there must be no "web caller not attributed" line in the web app's logs. If it is
+`429`; and there must be no "web caller not attributed" or "web caller vouched for as a shared hop" line in the web app's logs. If it is
 refused, the web shares one source: check `CLIENT_ADDRESS_SECRET` on both
 services and the web's `TRUSTED_PROXY_HOPS`. The same read confirms common's
 `1` from its own `X-Forwarded-For`. Outside Cloud Run the server logs a warning when `TRUSTED_PROXY_HOPS` is
