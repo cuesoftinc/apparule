@@ -5,11 +5,14 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/profile/presentation/delete_confirm_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,6 +45,90 @@ class DeleteAccountScreen extends ConsumerWidget {
     final account = ref.watch(settingsViewModelProvider);
     final failed = account.hasError && !account.hasValue;
     final loading = !failed && account.isLoading && !account.hasValue;
+
+    final list = <Widget>[
+      Semantics(
+        header: true,
+        child: Text(
+          l10n.deleteAccountListLabel,
+          style: typography.label.copyWith(
+            color: colors.textSecondary,
+          ),
+        ),
+      ),
+      if (loading)
+        for (var i = 0; i < 4; i++) const _SkeletonRow()
+      else ...<Widget>[
+        AppInfoRow(
+          icon: AppIcons.user,
+          title: l10n.deleteAccountProfileTitle,
+          detail: l10n.deleteAccountProfileDetail,
+        ),
+        AppInfoRow(
+          icon: AppIcons.image,
+          title: l10n.deleteAccountPhotosTitle,
+          detail: l10n.deleteAccountPhotosDetail,
+        ),
+        AppInfoRow(
+          icon: AppIcons.heart,
+          title: l10n.deleteAccountActivityTitle,
+          detail: l10n.deleteAccountActivityDetail,
+        ),
+        AppInfoRow(
+          icon: AppIcons.bag,
+          title: l10n.deleteAccountWishTitle,
+          detail: l10n.deleteAccountWishDetail,
+        ),
+      ],
+      Text(
+        l10n.deleteAccountRetentionNote,
+        style: typography.caption.copyWith(
+          color: colors.textSecondary,
+        ),
+      ),
+    ];
+    final actions = <Widget>[
+      if (!failed)
+        Button(
+          label: l10n.deleteAccountDelete,
+          kind: ButtonKind.destructive,
+          expand: true,
+          onPressed: loading ? null : () => _continue(context),
+        ),
+      Button(
+        label: l10n.deleteAccountKeep,
+        kind: ButtonKind.secondary,
+        expand: true,
+        onPressed: () => Navigator.of(context).pop(false),
+      ),
+    ];
+    // An iPad window: the page beside the account's own photo (C84).
+    if (isYouFormWide(context)) {
+      return YouFormPage(
+        media: YouCoverImage(
+          image: seedMediaImageOrNull(account.value?.avatarUrl),
+        ),
+        title: l10n.deleteAccountHeading,
+        backLabel: l10n.settingsBack,
+        onBack: () => Navigator.of(context).pop(false),
+        lead: AppPageLead(subtitle: l10n.deleteAccountSubtitle),
+        fields: failed
+            ? StateMessage(
+                kind: StateMessageKind.error,
+                icon: AppIcons.alertCircle,
+                title: l10n.deleteAccountLoadFailedTitle,
+                body: l10n.deleteAccountLoadFailedBody,
+                actionLabel: l10n.settingsLoadFailedRetry,
+                onAction: () => ref.invalidate(settingsViewModelProvider),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s8,
+                children: list,
+              ),
+        actions: actions,
+      );
+    }
 
     return AppHeaderPage(
       heading: l10n.deleteAccountHeading,
@@ -78,63 +165,11 @@ class DeleteAccountScreen extends ConsumerWidget {
                       color: colors.textSecondary,
                     ),
                   ),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.deleteAccountListLabel,
-                      style: typography.label.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  if (loading)
-                    for (var i = 0; i < 4; i++) const _SkeletonRow()
-                  else ...<Widget>[
-                    AppInfoRow(
-                      icon: AppIcons.user,
-                      title: l10n.deleteAccountProfileTitle,
-                      detail: l10n.deleteAccountProfileDetail,
-                    ),
-                    AppInfoRow(
-                      icon: AppIcons.image,
-                      title: l10n.deleteAccountPhotosTitle,
-                      detail: l10n.deleteAccountPhotosDetail,
-                    ),
-                    AppInfoRow(
-                      icon: AppIcons.heart,
-                      title: l10n.deleteAccountActivityTitle,
-                      detail: l10n.deleteAccountActivityDetail,
-                    ),
-                    AppInfoRow(
-                      icon: AppIcons.bag,
-                      title: l10n.deleteAccountWishTitle,
-                      detail: l10n.deleteAccountWishDetail,
-                    ),
-                  ],
-                  Text(
-                    l10n.deleteAccountRetentionNote,
-                    style: typography.caption.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
+                  ...list,
                 ],
               ),
             ),
-      actions: <Widget>[
-        if (!failed)
-          Button(
-            label: l10n.deleteAccountDelete,
-            kind: ButtonKind.destructive,
-            expand: true,
-            onPressed: loading ? null : () => _continue(context),
-          ),
-        Button(
-          label: l10n.deleteAccountKeep,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-      ],
+      actions: actions,
     );
   }
 }

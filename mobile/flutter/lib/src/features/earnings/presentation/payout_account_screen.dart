@@ -7,12 +7,14 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -170,60 +172,82 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
       ),
     };
 
+    final fields = <Widget>[
+      AppSelectField(
+        label: l10n.payoutBankLabel,
+        value: state.bank?.name,
+        hintText: l10n.payoutBankHint,
+        onPressed: state.banks.isEmpty ? null : () => _pickBank(state),
+      ),
+      const SizedBox(height: AppSpaceTokens.s16),
+      AppTextField(
+        label: l10n.payoutAccountNumberLabel,
+        controller: _accountNumber,
+        hintText: l10n.payoutAccountNumberHint,
+        keyboardType: TextInputType.number,
+        inputFormatters: <TextInputFormatter>[
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(10),
+        ],
+        onChanged: (value) => ref
+            .read(payoutAccountViewModelProvider.notifier)
+            .setAccountNumber(value),
+      ),
+      const SizedBox(height: AppSpaceTokens.s20),
+      status,
+      const SizedBox(height: AppSpaceTokens.s32),
+      Text(
+        l10n.payoutFooter,
+        textAlign: TextAlign.center,
+        style: typography.caption.copyWith(color: colors.textSecondary),
+      ),
+    ];
+    void back() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        const SettingsRoute().go(context);
+      }
+    }
+
+    final save = Button(
+      label: l10n.payoutSave,
+      loading: state.saving,
+      expand: true,
+      onPressed: state.phase == PayoutFormPhase.resolved ? _save : null,
+    );
+    // An iPad window: the form beside the designer photo (C84).
+    if (isYouFormWide(context)) {
+      return YouFormPage(
+        media: Image.asset(
+          youDesignerPhoto,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+        ),
+        title: l10n.payoutTitle,
+        backLabel: l10n.screenBackLabel,
+        onBack: back,
+        lead: AppPageLead(subtitle: l10n.payoutIntro),
+        fields: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: fields,
+        ),
+        actions: <Widget>[save],
+      );
+    }
+
     return AppScreen(
       heading: l10n.payoutTitle,
       subtitle: l10n.payoutIntro,
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          const SettingsRoute().go(context);
-        }
-      },
+      onBack: back,
       backLabel: l10n.screenBackLabel,
-      actions: <Widget>[
-        Button(
-          label: l10n.payoutSave,
-          loading: state.saving,
-          expand: true,
-          onPressed: state.phase == PayoutFormPhase.resolved ? _save : null,
-        ),
-      ],
+      actions: <Widget>[save],
       body: ListView(
         padding: appScrollPadding(
           context,
           const EdgeInsets.fromLTRB(20, 12, 20, 24),
         ),
-        children: <Widget>[
-          AppSelectField(
-            label: l10n.payoutBankLabel,
-            value: state.bank?.name,
-            hintText: l10n.payoutBankHint,
-            onPressed: state.banks.isEmpty ? null : () => _pickBank(state),
-          ),
-          const SizedBox(height: AppSpaceTokens.s16),
-          AppTextField(
-            label: l10n.payoutAccountNumberLabel,
-            controller: _accountNumber,
-            hintText: l10n.payoutAccountNumberHint,
-            keyboardType: TextInputType.number,
-            inputFormatters: <TextInputFormatter>[
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
-            ],
-            onChanged: (value) => ref
-                .read(payoutAccountViewModelProvider.notifier)
-                .setAccountNumber(value),
-          ),
-          const SizedBox(height: AppSpaceTokens.s20),
-          status,
-          const SizedBox(height: AppSpaceTokens.s32),
-          Text(
-            l10n.payoutFooter,
-            textAlign: TextAlign.center,
-            style: typography.caption.copyWith(color: colors.textSecondary),
-          ),
-        ],
+        children: fields,
       ),
     );
   }

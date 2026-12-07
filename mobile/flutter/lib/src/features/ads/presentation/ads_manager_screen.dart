@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -15,9 +20,11 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/ads/presentation/ads_campaign_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -65,8 +72,15 @@ enum _Filter { all, active, scheduled, ended }
 /// Ads Manager: the stat row, the status filter and a row per campaign, with
 /// New Campaign pinned at the bottom. States: loading skeleton, empty, error
 /// with retry, no access (not a designer, or under 18) and populated.
+///
+/// On an expanded window the list stands beside the open campaign (Figma
+/// Ads Manager landscape, 127-1097); [openId] is the campaign a Campaign
+/// Detail link opened. A medium window lays the rows in two columns.
 class AdsManagerScreen extends ConsumerStatefulWidget {
-  const AdsManagerScreen({super.key});
+  const AdsManagerScreen({this.openId, super.key});
+
+  /// The campaign shown beside the list on an expanded window.
+  final String? openId;
 
   @override
   ConsumerState<AdsManagerScreen> createState() => _AdsManagerScreenState();
@@ -74,6 +88,7 @@ class AdsManagerScreen extends ConsumerStatefulWidget {
 
 class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
   _Filter _filter = _Filter.all;
+  String? _selected;
 
   bool _matches(Campaign c) => switch (_filter) {
     _Filter.all => true,
@@ -99,7 +114,16 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         denied &&
         state.error is NoAccessError &&
         (state.error! as NoAccessError).reason == 'age_band';
-    return AppScreen(
+    final campaigns = state.value;
+    final panes =
+        context.windowClass.isExpanded &&
+        !PaneBack.inPane(context) &&
+        campaigns != null &&
+        campaigns.any(_opensDetail);
+    final open = !panes
+        ? null
+        : _selected ?? widget.openId ?? campaigns.firstWhere(_opensDetail).id;
+    final manager = AppScreen(
       title: AdsText.managerTitle,
       onBack: () =>
           context.canPop() ? context.pop() : const ProfileRoute().go(context),
@@ -133,6 +157,8 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           campaigns: value.where(_matches).toList(),
           filter: _filter,
           onFilter: (f) => setState(() => _filter = f),
+          open: open,
+          onOpen: panes ? (id) => setState(() => _selected = id) : null,
         ),
         AsyncError() when minor => const EmptyStateBody(
           kind: EmptyStateKind.adsMinor,
@@ -149,8 +175,30 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         _ => const _Skeleton(),
       },
     );
+    if (!panes) return YouInset(child: manager);
+    return SplitPanes(
+      primaryWidth: (width) =>
+          (width * 0.38).clamp(340.0, 420.0).roundToDouble(),
+      primary: manager,
+      secondary: PaneBack(
+        onBack: () {},
+        child: KeyedSubtree(
+          key: ValueKey<String>(open!),
+          child: AdsCampaignScreen(id: open),
+        ),
+      ),
+    );
   }
 }
+
+/// A campaign that opens Campaign Detail (the others open their review).
+bool _opensDetail(Campaign c) => switch (c.status) {
+  CampaignStatus.draft ||
+  CampaignStatus.inReview ||
+  CampaignStatus.rejected ||
+  CampaignStatus.approved => false,
+  _ => true,
+};
 
 class _Skeleton extends StatelessWidget {
   const _Skeleton();
@@ -183,11 +231,19 @@ class _Body extends ConsumerWidget {
     required this.campaigns,
     required this.filter,
     required this.onFilter,
+    this.open,
+    this.onOpen,
   });
 
   final List<Campaign> campaigns;
   final _Filter filter;
   final ValueChanged<_Filter> onFilter;
+
+  /// The campaign open beside the list (expanded panes).
+  final String? open;
+
+  /// Set in panes: a detail campaign opens beside the list.
+  final ValueChanged<String>? onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -200,6 +256,41 @@ class _Body extends ConsumerWidget {
       _Filter.scheduled => AdsText.filterScheduled,
       _Filter.ended => AdsText.filterEnded,
     };
+    Widget row(Campaign c) {
+      final selected = c.id == open;
+      final rowWidget = CampaignRow(
+        name: c.name,
+        status: campaignRowStatus(c.status),
+        statusLabel: campaignStatusLabel(c),
+        spendLine: campaignSpendLine(c),
+        image: seedMediaImageOrNull(
+          c.mediaUrl ??
+              (c.creative.mediaAsset.isEmpty ? null : c.creative.mediaAsset),
+        ),
+        onPressed: () {
+          final opener = onOpen;
+          if (opener != null && _opensDetail(c)) return opener(c.id);
+          unawaited(switch (c.status) {
+            CampaignStatus.draft ||
+            CampaignStatus.inReview ||
+            CampaignStatus.rejected ||
+            CampaignStatus.approved => CampaignReviewRoute(
+              id: c.id,
+            ).push<void>(context),
+            _ => AdsCampaignRoute(id: c.id).push<void>(context),
+          });
+        },
+      );
+      if (!selected) return rowWidget;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.bgRaised,
+          borderRadius: BorderRadius.circular(context.appRadii.md),
+        ),
+        child: rowWidget,
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: () async {
         ref
@@ -271,28 +362,14 @@ class _Body extends ConsumerWidget {
                 style: type.body.copyWith(color: colors.textSecondary),
               ),
             ),
-          for (final c in campaigns)
-            CampaignRow(
-              name: c.name,
-              status: campaignRowStatus(c.status),
-              statusLabel: campaignStatusLabel(c),
-              spendLine: campaignSpendLine(c),
-              image: seedMediaImageOrNull(
-                c.mediaUrl ??
-                    (c.creative.mediaAsset.isEmpty
-                        ? null
-                        : c.creative.mediaAsset),
-              ),
-              onPressed: () => switch (c.status) {
-                CampaignStatus.draft ||
-                CampaignStatus.inReview ||
-                CampaignStatus.rejected ||
-                CampaignStatus.approved => CampaignReviewRoute(
-                  id: c.id,
-                ).push<void>(context),
-                _ => AdsCampaignRoute(id: c.id).push<void>(context),
-              },
-            ),
+          YouColumns(
+            minColumn: 320,
+            maxColumns: onOpen == null ? 2 : 1,
+            gap: AppSpaceTokens.s8,
+            children: <Widget>[
+              for (final c in campaigns) row(c),
+            ],
+          ),
         ],
       ),
     );

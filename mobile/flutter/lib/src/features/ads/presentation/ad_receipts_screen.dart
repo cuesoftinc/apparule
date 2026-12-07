@@ -13,6 +13,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,39 +36,41 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(adsReceiptsProvider);
-    return AppScreen(
-      title: 'Ad Receipts',
-      onBack: () => context.canPop()
-          ? context.pop()
-          : const AdsManagerRoute().go(context),
-      backLabel: AdsText.back,
-      body: switch (state) {
-        AsyncData(:final value) when value.isEmpty => const EmptyStateBody(
-          kind: EmptyStateKind.adReceipts,
-        ),
-        AsyncData(:final value) => _list(context, value),
-        AsyncError() => AppLoadFailed(
-          message: 'Could not load your receipts',
-          retryLabel: AdsText.retry,
-          onRetry: () => ref.invalidate(adsReceiptsProvider),
-        ),
-        _ => ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    return YouInset(
+      child: AppScreen(
+        title: 'Ad Receipts',
+        onBack: () => context.canPop()
+            ? context.pop()
+            : const AdsManagerRoute().go(context),
+        backLabel: AdsText.back,
+        body: switch (state) {
+          AsyncData(:final value) when value.isEmpty => const EmptyStateBody(
+            kind: EmptyStateKind.adReceipts,
           ),
-          children: const <Widget>[
-            AppBone(height: 32, width: 240),
-            SizedBox(height: AppSpaceTokens.s16),
-            AppBone(height: 48),
-            SizedBox(height: AppSpaceTokens.s8),
-            AppBone(height: 48),
-            SizedBox(height: AppSpaceTokens.s8),
-            AppBone(height: 48),
-          ],
-        ),
-      },
+          AsyncData(:final value) => _list(context, value),
+          AsyncError() => AppLoadFailed(
+            message: 'Could not load your receipts',
+            retryLabel: AdsText.retry,
+            onRetry: () => ref.invalidate(adsReceiptsProvider),
+          ),
+          _ => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            ),
+            children: const <Widget>[
+              AppBone(height: 32, width: 240),
+              SizedBox(height: AppSpaceTokens.s16),
+              AppBone(height: 48),
+              SizedBox(height: AppSpaceTokens.s8),
+              AppBone(height: 48),
+              SizedBox(height: AppSpaceTokens.s8),
+              AppBone(height: 48),
+            ],
+          ),
+        },
+      ),
     );
   }
 
@@ -104,17 +107,24 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
           ),
         ),
         const SizedBox(height: AppSpaceTokens.s8),
-        for (final r in shown)
-          ReceiptRow(
-            title: r.title,
-            date: _dateLine(r),
-            amount: formatMoney(
-              r.totalMinor,
-              currency: r.currency,
-              disambiguate: clash,
-            ),
-            onPressed: () => showAdReceiptSheet(context, r),
-          ),
+        // An iPad window: the receipts in as many columns as fit.
+        YouColumns(
+          minColumn: 360,
+          gap: AppSpaceTokens.s8,
+          children: <Widget>[
+            for (final r in shown)
+              ReceiptRow(
+                title: r.title,
+                date: _dateLine(r),
+                amount: formatMoney(
+                  r.totalMinor,
+                  currency: r.currency,
+                  disambiguate: clash,
+                ),
+                onPressed: () => showAdReceiptSheet(context, r),
+              ),
+          ],
+        ),
       ],
     );
   }

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/features/ads/presentation/ad_checkout.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -137,85 +139,88 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
     final amountText = c == null || minor == null
         ? ''
         : formatMoney(total, currency: c.currency);
-    return AppScreen(
-      title: AdsText.addBudget,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : AdsCampaignRoute(id: widget.id).go(context),
-      backLabel: AdsText.back,
-      body: c == null
-          ? (ref.watch(adsCampaignProvider(widget.id)).hasError
-                ? AppLoadFailed(
-                    message: 'Could not load this campaign',
-                    retryLabel: AdsText.retry,
-                    onRetry: () =>
-                        ref.invalidate(adsCampaignProvider(widget.id)),
-                  )
-                : ListView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: appScrollPadding(
-                      context,
-                      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    return YouMediaScaffold(
+      media: YouCoverImage(image: c == null ? null : campaignImage(c)),
+      child: AppScreen(
+        title: AdsText.addBudget,
+        onBack: () => context.canPop()
+            ? context.pop()
+            : AdsCampaignRoute(id: widget.id).go(context),
+        backLabel: AdsText.back,
+        body: c == null
+            ? (ref.watch(adsCampaignProvider(widget.id)).hasError
+                  ? AppLoadFailed(
+                      message: 'Could not load this campaign',
+                      retryLabel: AdsText.retry,
+                      onRetry: () =>
+                          ref.invalidate(adsCampaignProvider(widget.id)),
+                    )
+                  : ListView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: appScrollPadding(
+                        context,
+                        const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                      ),
+                      children: const <Widget>[
+                        AppBone(height: 56),
+                        SizedBox(height: AppSpaceTokens.s16),
+                        AppBone(height: 48),
+                        SizedBox(height: AppSpaceTokens.s24),
+                        AppBone(height: 80),
+                      ],
+                    ))
+            : ListView(
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.only(bottom: 24),
+                ),
+                children: <Widget>[
+                  CampaignHeaderRow(
+                    campaign: c,
+                    onPressed: () =>
+                        AdsCampaignRoute(id: c.id).push<void>(context),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: MoneyInput(
+                      label: 'Extra Budget',
+                      controller: _amount,
+                      currency: c.currency,
+                      leading: true,
+                      helperText: minimum > 0 ? 'Minimum $minimumText' : null,
+                      errorText: below ? 'The minimum is $minimumText' : null,
+                      onChanged: (v) => _changed(c, v),
                     ),
-                    children: const <Widget>[
-                      AppBone(height: 56),
-                      SizedBox(height: AppSpaceTokens.s16),
-                      AppBone(height: 48),
-                      SizedBox(height: AppSpaceTokens.s24),
-                      AppBone(height: 80),
-                    ],
-                  ))
-          : ListView(
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.only(bottom: 24),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: EstimatePanel(
+                      currency: c.currency,
+                      budgetMinor: minor ?? 0,
+                      estimate: below ? null : _estimate,
+                      loading: _estimating,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: CheckoutPaymentBox(
+                      state: _pay,
+                      amount: amountText,
+                      title: 'Pay for Ad',
+                      actionLabel: _pay == CheckoutState.error
+                          ? 'Try Again'
+                          : 'Pay $amountText',
+                      message: _message,
+                      onAction: minor == null || below || _estimating
+                          ? null
+                          : () => _payNow(c),
+                    ),
+                  ),
+                ],
               ),
-              children: <Widget>[
-                CampaignHeaderRow(
-                  campaign: c,
-                  onPressed: () =>
-                      AdsCampaignRoute(id: c.id).push<void>(context),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: MoneyInput(
-                    label: 'Extra Budget',
-                    controller: _amount,
-                    currency: c.currency,
-                    leading: true,
-                    helperText: minimum > 0 ? 'Minimum $minimumText' : null,
-                    errorText: below ? 'The minimum is $minimumText' : null,
-                    onChanged: (v) => _changed(c, v),
-                  ),
-                ),
-                const SizedBox(height: AppSpaceTokens.s20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: EstimatePanel(
-                    currency: c.currency,
-                    budgetMinor: minor ?? 0,
-                    estimate: below ? null : _estimate,
-                    loading: _estimating,
-                  ),
-                ),
-                const SizedBox(height: AppSpaceTokens.s20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: CheckoutPaymentBox(
-                    state: _pay,
-                    amount: amountText,
-                    title: 'Pay for Ad',
-                    actionLabel: _pay == CheckoutState.error
-                        ? 'Try Again'
-                        : 'Pay $amountText',
-                    message: _message,
-                    onAction: minor == null || below || _estimating
-                        ? null
-                        : () => _payNow(c),
-                  ),
-                ),
-              ],
-            ),
+      ),
     );
   }
 }

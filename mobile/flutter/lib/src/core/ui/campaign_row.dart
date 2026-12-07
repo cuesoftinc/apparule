@@ -52,8 +52,8 @@ class CampaignRow extends StatelessWidget {
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel:
           '$name, $statusLabel${spendLine == null ? '' : ', $spendLine'}',
-      builder: (context, state) => SizedBox(
-        height: 72,
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s16,
@@ -82,23 +82,37 @@ class CampaignRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpaceTokens.s4),
-                    Row(
-                      children: <Widget>[
-                        AppBadge(label: statusLabel, kind: status.badge),
-                        if (spendLine != null) ...<Widget>[
-                          const SizedBox(width: AppSpaceTokens.s8),
-                          Flexible(
-                            child: Text(
-                              spendLine!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
+                    LayoutBuilder(
+                      builder: (context, line) => Row(
+                        children: <Widget>[
+                          // Never wider than the line: at large text the
+                          // badge ellipsizes instead of overflowing.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: spendLine == null
+                                  ? line.maxWidth
+                                  : line.maxWidth - AppSpaceTokens.s8,
+                            ),
+                            child: AppBadge(
+                              label: statusLabel,
+                              kind: status.badge,
                             ),
                           ),
+                          if (spendLine != null) ...<Widget>[
+                            const SizedBox(width: AppSpaceTokens.s8),
+                            Flexible(
+                              child: Text(
+                                spendLine!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ],
                 ),

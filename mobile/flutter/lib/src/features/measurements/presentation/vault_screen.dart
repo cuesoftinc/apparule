@@ -29,6 +29,7 @@ import 'package:apparule/src/features/measurements/presentation/measurement_edit
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,16 +62,30 @@ class VaultScreen extends ConsumerWidget {
         },
       ),
     );
-    // An expanded window draws the 3D body beside the measurements.
-    if (!context.windowClass.isExpanded) return scaffold;
+    // An iPad window draws the 3D body beside the measurements, in portrait
+    // as in landscape (C84): a standing body fits the tall pane.
+    if (context.windowClass.isCompact) return scaffold;
+    // An empty or failed vault has no body to draw: one state across the
+    // region, its bar the full width (C84), not two half states.
+    final alone = switch (state) {
+      AsyncData(:final value) => value.isEmpty,
+      AsyncError() => true,
+      _ => false,
+    };
+    if (alone) return YouInset(child: scaffold);
     return SplitPanes(
-      primaryWidth: (width) => 429,
+      primaryWidth: vaultBodyWidth,
       divider: false,
       primary: YourBodyScreen(onBack: () => _goBack(context)),
       secondary: scaffold,
     );
   }
 }
+
+/// The 3D body pane's width in panes [width] wide: 429 from 700 up, else
+/// 45% (at least 280).
+double vaultBodyWidth(double width) =>
+    width >= 700 ? 429 : (width * 0.45).clamp(280.0, 429.0).roundToDouble();
 
 /// Back, or the Profile tab when the vault was deep-linked with an empty
 /// stack (pages.md C7).

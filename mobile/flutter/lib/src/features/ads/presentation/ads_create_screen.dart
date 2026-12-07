@@ -34,6 +34,7 @@ import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -241,6 +242,16 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       // The Budget step reports a missing rate card.
     }
   }
+
+  /// The creative the ad shows: the story photo, the chosen post's first
+  /// picture, or the edited campaign's.
+  ImageProvider<Object>? get _creativeImage => _story
+      ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
+      : (_post != null && _post!.media.isNotEmpty
+            ? seedMediaImage(_post!.media.first.url)
+            : (_editing?.mediaUrl == null
+                  ? null
+                  : seedMediaImage(_editing!.mediaUrl!)));
 
   String get _stepTitle => _stepLabels.split('|')[_step];
 
@@ -563,69 +574,81 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final posts = ref.watch(adsOwnPostsProvider);
     final noPosts =
         !_story && _step == 0 && posts.hasValue && posts.value!.isEmpty;
-    return AppScreen(
-      title: widget.editId == null ? AdsText.newCampaign : 'Edit Ad',
-      onBack: _back,
-      backLabel: AdsText.back,
-      actions: denied || noPosts
-          ? const <Widget>[]
-          : <Widget>[
-              Button(
-                label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
-                expand: true,
-                loading: _sending,
-                onPressed: _canContinue && !_sending ? _next : null,
-              ),
-            ],
-      body: denied
-          ? (minor
-                ? const EmptyStateBody(kind: EmptyStateKind.adsMinor)
-                : EmptyStateBody(
-                    kind: EmptyStateKind.adsDesignerOnly,
-                    onCta: () =>
-                        const DesignerOnboardingRoute().push<void>(context),
-                  ))
-          : _editFailed
-          ? AppLoadFailed(
-              message: 'Could not load this campaign',
-              retryLabel: AdsText.retry,
-              onRetry: () => context.pop(),
+    // An iPad window: the form beside the creative it promotes (C84); a
+    // garment photo stands in until a creative is chosen.
+    final creative = _creativeImage;
+    return YouMediaScaffold(
+      media: creative == null
+          ? Image.asset(
+              'assets/onboarding/garment.jpg',
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
             )
-          : _loadingEdit
-          ? ListView(
-              physics: const NeverScrollableScrollPhysics(),
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              ),
-              children: const <Widget>[
-                AppBone(height: 24, width: 200),
-                SizedBox(height: AppSpaceTokens.s16),
-                AppBone(height: 160),
-                SizedBox(height: AppSpaceTokens.s16),
-                AppBone(height: 48),
-              ],
-            )
-          : noPosts
-          ? EmptyStateBody(
-              kind: EmptyStateKind.adsNoPosts,
-              onCta: () => const ComposerRoute().push<void>(context),
-            )
-          : ListView(
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              ),
-              children: <Widget>[
-                AppStepIndicator(
-                  step: _step + 1,
-                  steps: _steps,
-                  label: 'Step ${_step + 1} of $_steps · $_stepTitle',
+          : YouCoverImage(image: creative),
+      child: AppScreen(
+        title: widget.editId == null ? AdsText.newCampaign : 'Edit Ad',
+        onBack: _back,
+        backLabel: AdsText.back,
+        actions: denied || noPosts
+            ? const <Widget>[]
+            : <Widget>[
+                Button(
+                  label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
+                  expand: true,
+                  loading: _sending,
+                  onPressed: _canContinue && !_sending ? _next : null,
                 ),
-                const SizedBox(height: AppSpaceTokens.s16),
-                ..._stepBody(context, posts),
               ],
-            ),
+        body: denied
+            ? (minor
+                  ? const EmptyStateBody(kind: EmptyStateKind.adsMinor)
+                  : EmptyStateBody(
+                      kind: EmptyStateKind.adsDesignerOnly,
+                      onCta: () =>
+                          const DesignerOnboardingRoute().push<void>(context),
+                    ))
+            : _editFailed
+            ? AppLoadFailed(
+                message: 'Could not load this campaign',
+                retryLabel: AdsText.retry,
+                onRetry: () => context.pop(),
+              )
+            : _loadingEdit
+            ? ListView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                ),
+                children: const <Widget>[
+                  AppBone(height: 24, width: 200),
+                  SizedBox(height: AppSpaceTokens.s16),
+                  AppBone(height: 160),
+                  SizedBox(height: AppSpaceTokens.s16),
+                  AppBone(height: 48),
+                ],
+              )
+            : noPosts
+            ? EmptyStateBody(
+                kind: EmptyStateKind.adsNoPosts,
+                onCta: () => const ComposerRoute().push<void>(context),
+              )
+            : ListView(
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                ),
+                children: <Widget>[
+                  AppStepIndicator(
+                    step: _step + 1,
+                    steps: _steps,
+                    label: 'Step ${_step + 1} of $_steps · $_stepTitle',
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s16),
+                  ..._stepBody(context, posts),
+                ],
+              ),
+      ),
     );
   }
 
@@ -993,13 +1016,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final headline = _headline.text.trim();
     final colors = context.appColors;
     final type = context.appType;
-    final image = _story
-        ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
-        : (_post != null && _post!.media.isNotEmpty
-              ? seedMediaImage(_post!.media.first.url)
-              : (_editing?.mediaUrl == null
-                    ? null
-                    : seedMediaImage(_editing!.mediaUrl!)));
+    final image = _creativeImage;
     final startTime = AppTimeSheet.formatTime(
       TimeOfDay(hour: _start.hour, minute: _start.minute),
     );

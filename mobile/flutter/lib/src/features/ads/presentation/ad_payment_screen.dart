@@ -12,6 +12,7 @@ import 'package:apparule/src/features/ads/presentation/ad_checkout.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -77,102 +78,107 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     final vat = c?.vat ?? AdVat.none;
     final total = c == null ? 0 : c.budgetMinor + vat.amountMinor;
     final amount = c == null ? '' : formatMoney(total, currency: c.currency);
-    return AppScreen(
-      title: AdsText.campaignPayment,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : CampaignReviewRoute(id: widget.id).go(context),
-      backLabel: AdsText.back,
-      actions: c != null && _state == CheckoutState.paid
-          ? <Widget>[
-              Button(
-                label: 'View Campaign',
-                expand: true,
-                onPressed: () =>
-                    CampaignReviewRoute(id: c.id).pushReplacement(context),
-              ),
-            ]
-          : const <Widget>[],
-      body: c == null
-          ? (state.hasError
-                ? AppLoadFailed(
-                    message: 'Could not load this campaign',
-                    retryLabel: AdsText.retry,
-                    onRetry: () =>
-                        ref.invalidate(adsCampaignProvider(widget.id)),
-                  )
-                : const _Loading())
-          : ListView(
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.only(bottom: 24),
-              ),
-              children: <Widget>[
-                CampaignHeaderRow(
-                  campaign: c,
-                  onPressed: campaignRowTap(
-                    context,
-                    c,
-                    fallback: () =>
-                        CampaignReviewRoute(id: c.id).push<void>(context),
+    return YouMediaScaffold(
+      media: YouCoverImage(image: c == null ? null : campaignImage(c)),
+      child: AppScreen(
+        title: AdsText.campaignPayment,
+        onBack: () => context.canPop()
+            ? context.pop()
+            : CampaignReviewRoute(id: widget.id).go(context),
+        backLabel: AdsText.back,
+        actions: c != null && _state == CheckoutState.paid
+            ? <Widget>[
+                Button(
+                  label: 'View Campaign',
+                  expand: true,
+                  onPressed: () =>
+                      CampaignReviewRoute(id: c.id).pushReplacement(context),
+                ),
+              ]
+            : const <Widget>[],
+        body: c == null
+            ? (state.hasError
+                  ? AppLoadFailed(
+                      message: 'Could not load this campaign',
+                      retryLabel: AdsText.retry,
+                      onRetry: () =>
+                          ref.invalidate(adsCampaignProvider(widget.id)),
+                    )
+                  : const _Loading())
+            : ListView(
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.only(bottom: 24),
+                ),
+                children: <Widget>[
+                  CampaignHeaderRow(
+                    campaign: c,
+                    onPressed: campaignRowTap(
+                      context,
+                      c,
+                      fallback: () =>
+                          CampaignReviewRoute(id: c.id).push<void>(context),
+                    ),
+                    spendLine:
+                        '${formatMoney(c.budgetMinor, currency: c.currency)} · '
+                        '${campaignDates(c)}',
                   ),
-                  spendLine:
-                      '${formatMoney(c.budgetMinor, currency: c.currency)} · '
-                      '${campaignDates(c)}',
-                ),
-                const SizedBox(height: AppSpaceTokens.s8),
-                AdSummaryRow(
-                  label: 'Ad Budget',
-                  value: formatMoney(c.budgetMinor, currency: c.currency),
-                ),
-                AdSummaryRow(
-                  label: vatLabel(vat),
-                  value: formatMoney(vat.amountMinor, currency: c.currency),
-                ),
-                if (vatReasonLine(vat) != null)
+                  const SizedBox(height: AppSpaceTokens.s8),
+                  AdSummaryRow(
+                    label: 'Ad Budget',
+                    value: formatMoney(c.budgetMinor, currency: c.currency),
+                  ),
+                  AdSummaryRow(
+                    label: vatLabel(vat),
+                    value: formatMoney(vat.amountMinor, currency: c.currency),
+                  ),
+                  if (vatReasonLine(vat) != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      child: Text(
+                        vatReasonLine(vat)!,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  AdSummaryRow(
+                    label: 'Total',
+                    emphasis: true,
+                    value: amount,
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s16),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: CheckoutPaymentBox(
+                      state: _state,
+                      amount: amount,
+                      title: 'Pay for Ad',
+                      actionLabel: switch (_state) {
+                        CheckoutState.paid => 'View Campaign',
+                        CheckoutState.error => 'Try Again',
+                        _ => 'Pay $amount',
+                      },
+                      message: _message,
+                      onAction: _state == CheckoutState.paying
+                          ? null
+                          : _state == CheckoutState.paid
+                          ? () => CampaignReviewRoute(
+                              id: c.id,
+                            ).pushReplacement(context)
+                          : () => _pay(c),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                     child: Text(
-                      vatReasonLine(vat)!,
+                      'Card details are entered with our payment provider.',
                       style: type.caption.copyWith(color: colors.textSecondary),
                     ),
                   ),
-                AdSummaryRow(
-                  label: 'Total',
-                  emphasis: true,
-                  value: amount,
-                ),
-                const SizedBox(height: AppSpaceTokens.s16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: CheckoutPaymentBox(
-                    state: _state,
-                    amount: amount,
-                    title: 'Pay for Ad',
-                    actionLabel: switch (_state) {
-                      CheckoutState.paid => 'View Campaign',
-                      CheckoutState.error => 'Try Again',
-                      _ => 'Pay $amount',
-                    },
-                    message: _message,
-                    onAction: _state == CheckoutState.paying
-                        ? null
-                        : _state == CheckoutState.paid
-                        ? () => CampaignReviewRoute(
-                            id: c.id,
-                          ).pushReplacement(context)
-                        : () => _pay(c),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Text(
-                    'Card details are entered with our payment provider.',
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }

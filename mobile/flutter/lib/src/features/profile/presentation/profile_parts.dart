@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -173,4 +175,58 @@ class ProfileShellBar extends StatelessWidget {
       AppTab.you => const ProfileRoute().go(context),
     },
   );
+}
+
+/// A profile on an expanded window (Figma Profile landscape, 127-464): the
+/// bar and the header [block] in the pane on the left, the [tabs] over the
+/// picture [grid] on the right. A null [block] or [grid] draws its loading
+/// drawing.
+class ProfilePanes extends StatelessWidget {
+  const ProfilePanes({
+    required this.header,
+    required this.block,
+    required this.tabs,
+    required this.grid,
+    super.key,
+  });
+
+  final Widget header;
+  final Widget? block;
+  final Widget tabs;
+  final Widget? grid;
+
+  @override
+  Widget build(BuildContext context) {
+    final block = this.block;
+    return SplitPanes(
+      primaryWidth: (width) => AdaptiveMetrics.profilePane,
+      divider: false,
+      primary: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            header,
+            Expanded(
+              child: block == null
+                  ? const ProfileHeaderBlockSkeleton()
+                  : SingleChildScrollView(child: block),
+            ),
+          ],
+        ),
+      ),
+      secondary: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            tabs,
+            Expanded(
+              child: CustomScrollView(
+                slivers: <Widget>[grid ?? const ProfileTilesSkeleton()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

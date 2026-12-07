@@ -49,8 +49,11 @@ class SelectedSettingsPage extends Notifier<SettingsPage?> {
   void select(SettingsPage? page) => state = page;
 }
 
-/// Settings on an expanded window: the list at 389, and the chosen page
-/// beside it with no line between (the Figma landscape frame).
+/// Settings on a medium or expanded window: the list beside the chosen page
+/// with no line between (the Figma landscape frame), in portrait as in
+/// landscape (C84): the list is 389 on an expanded window and 44% of the
+/// panes (280 to 340) on a medium one, as iPadOS Settings keeps its sidebar
+/// in portrait.
 class SettingsSplit extends ConsumerStatefulWidget {
   const SettingsSplit({this.openPage, super.key});
 
@@ -92,7 +95,7 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
         ref.watch(selectedSettingsPageProvider) ?? SettingsPage.accountData;
     return SplitPanes(
       divider: false,
-      primaryWidth: (width) => 389,
+      primaryWidth: settingsListWidth,
       primary: const SettingsScreen(inPanes: true),
       secondary: PaneBack(
         onBack: () => ref
@@ -107,15 +110,19 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
   }
 }
 
-/// A Settings route: the page itself on a phone or a medium window, the
-/// panes with that page open on an expanded one.
+/// The Settings list's width in panes [width] wide.
+double settingsListWidth(double width) =>
+    width >= 700 ? 389 : (width * 0.44).clamp(280.0, 340.0).roundToDouble();
+
+/// A Settings route: the page itself on a phone, the panes with that page
+/// open on a medium or expanded window.
 class SettingsEntry extends StatelessWidget {
   const SettingsEntry({required this.page, super.key});
 
   final SettingsPage page;
 
   @override
-  Widget build(BuildContext context) => context.windowClass.isExpanded
-      ? SettingsSplit(openPage: page)
-      : page.screen;
+  Widget build(BuildContext context) => context.windowClass.isCompact
+      ? page.screen
+      : SettingsSplit(openPage: page);
 }

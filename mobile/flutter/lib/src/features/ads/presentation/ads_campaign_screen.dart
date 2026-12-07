@@ -2,6 +2,8 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -19,9 +21,11 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +44,11 @@ class AdsCampaignScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final inPane = PaneBack.inPane(context);
+    // An expanded window opens the campaign beside the Ads Manager list.
+    if (context.windowClass.isExpanded && !inPane) {
+      return AdsManagerScreen(openId: id);
+    }
     final state = ref.watch(adsCampaignProvider(id));
     final campaign = state.value;
     final live =
@@ -47,11 +56,13 @@ class AdsCampaignScreen extends ConsumerWidget {
         campaign.paid &&
         campaign.status != CampaignStatus.ended &&
         campaign.status != CampaignStatus.cancelled;
-    return AppScreen(
+    final screen = AppScreen(
       title: AdsText.campaignDetail,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : const AdsManagerRoute().go(context),
+      onBack: inPane
+          ? null
+          : () => context.canPop()
+                ? context.pop()
+                : const AdsManagerRoute().go(context),
       backLabel: AdsText.back,
       headerAction: live
           ? AppHeaderAction(
@@ -61,7 +72,7 @@ class AdsCampaignScreen extends ConsumerWidget {
           : null,
       actions: campaign == null
           ? const <Widget>[]
-          : _actions(context, ref, campaign),
+          : youActions(context, _actions(context, ref, campaign)),
       body: switch (state) {
         AsyncData(:final value) => _Body(campaign: value),
         AsyncError(:final error)
@@ -77,6 +88,7 @@ class AdsCampaignScreen extends ConsumerWidget {
         _ => const _Skeleton(),
       },
     );
+    return inPane ? screen : YouInset(child: screen);
   }
 
   List<Widget> _actions(BuildContext context, WidgetRef ref, Campaign c) {
@@ -195,76 +207,95 @@ class _Body extends ConsumerWidget {
               tone: BannerTone.warn,
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: SpendBar(
-            spentLabel:
-                '${formatMoney(c.spentMinor, currency: c.currency)} of '
-                '${formatMoney(c.budgetMinor, currency: c.currency)} spent',
-            percentLabel: percent,
-            fraction: fraction,
-            state: switch (c.status) {
-              CampaignStatus.paused => SpendBarState.paused,
-              CampaignStatus.budgetUsed => SpendBarState.used,
-              _ when fraction >= 0.9 => SpendBarState.nearLimit,
-              _ => SpendBarState.active,
-            },
-          ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: AppStat(
-                  label: 'Reached',
-                  value: formatCount(report?.reach ?? 0),
+        // An iPad window: the spend and totals beside the reach chart.
+        YouColumns(
+          maxColumns: 2,
+          gap: 0,
+          children: <Widget>[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SpendBar(
+                    spentLabel:
+                        '${formatMoney(c.spentMinor, currency: c.currency)} of '
+                        '${formatMoney(c.budgetMinor, currency: c.currency)}'
+                        ' spent',
+                    percentLabel: percent,
+                    fraction: fraction,
+                    state: switch (c.status) {
+                      CampaignStatus.paused => SpendBarState.paused,
+                      CampaignStatus.budgetUsed => SpendBarState.used,
+                      _ when fraction >= 0.9 => SpendBarState.nearLimit,
+                      _ => SpendBarState.active,
+                    },
+                  ),
                 ),
-              ),
-              Expanded(
-                child: AppStat(
-                  label: 'Clicks',
-                  value: formatCount(report?.clicks ?? 0),
-                ),
-              ),
-              Expanded(
-                child: c.postId == null
-                    ? AppStat(
-                        label: 'Impressions',
-                        value: formatCount(report?.impressions ?? 0),
-                      )
-                    : AppStat(
-                        label: 'Saves',
-                        value: formatCount(report?.saves ?? 0),
+                const SizedBox(height: AppSpaceTokens.s20),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: AppStat(
+                          label: 'Reached',
+                          value: formatCount(report?.reach ?? 0),
+                        ),
                       ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: DailyChart(
-            title: 'Reach per Day',
-            caption: hasData
-                ? '${_weekday(day)} ${formatDayMonth(day)} · '
-                      '${formatCount(values[selected])} people'
-                : 'Data appears once the ad runs',
-            values: values,
-            labels: <String>[for (final d in days) _initial(d.day)],
-            selected: hasData ? selected : -1,
-          ),
-        ),
-        if (!hasData)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Text(
-              'No reach yet. Numbers appear once your ad starts running.',
-              textAlign: TextAlign.center,
-              style: type.caption.copyWith(color: colors.textSecondary),
+                      Expanded(
+                        child: AppStat(
+                          label: 'Clicks',
+                          value: formatCount(report?.clicks ?? 0),
+                        ),
+                      ),
+                      Expanded(
+                        child: c.postId == null
+                            ? AppStat(
+                                label: 'Impressions',
+                                value: formatCount(report?.impressions ?? 0),
+                              )
+                            : AppStat(
+                                label: 'Saves',
+                                value: formatCount(report?.saves ?? 0),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpaceTokens.s20),
+              ],
             ),
-          ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: DailyChart(
+                    title: 'Reach per Day',
+                    caption: hasData
+                        ? '${_weekday(day)} ${formatDayMonth(day)} · '
+                              '${formatCount(values[selected])} people'
+                        : 'Data appears once the ad runs',
+                    values: values,
+                    labels: <String>[for (final d in days) _initial(d.day)],
+                    selected: hasData ? selected : -1,
+                  ),
+                ),
+                if (!hasData)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: Text(
+                      'No reach yet. Numbers appear once your ad starts '
+                      'running.',
+                      textAlign: TextAlign.center,
+                      style: type.caption.copyWith(color: colors.textSecondary),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpaceTokens.s20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),

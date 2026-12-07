@@ -157,28 +157,52 @@ void main() {
       expect(adaptiveSpecFor('/reels', WindowClass.medium).immersive, isTrue);
     });
 
-    test('notifications, profile and settings split only when expanded', () {
-      for (final path in <String>['/notifications', '/profile']) {
-        expect(
-          adaptiveSpecFor(path, WindowClass.medium).kind,
-          AdaptiveFrameKind.column,
-          reason: path,
-        );
-        expect(
-          adaptiveSpecFor(path, WindowClass.expanded).kind,
-          AdaptiveFrameKind.region,
-          reason: path,
-        );
-      }
+    test('notifications split only when expanded', () {
       expect(
-        adaptiveSpecFor('/settings/account', WindowClass.medium).kind,
+        adaptiveSpecFor('/notifications', WindowClass.medium).kind,
         AdaptiveFrameKind.column,
       );
       expect(
-        adaptiveSpecFor('/settings/account', WindowClass.expanded).kind,
+        adaptiveSpecFor('/notifications', WindowClass.expanded).kind,
         AdaptiveFrameKind.region,
       );
     });
+
+    test(
+      'the You pages fill the region beside the rail at every iPad width',
+      () {
+        for (final path in <String>[
+          '/profile',
+          '/profile/edit',
+          '/profile/iyabo.asooke',
+          '/profile/iyabo.asooke/followers',
+          '/settings',
+          '/settings/account',
+          '/vault',
+          '/earnings',
+          '/designer/onboarding',
+          '/designer/onboarding/payout',
+          '/ads',
+          '/ads/new',
+          '/ads/receipts',
+          '/ads/cmp-1',
+          '/ads/cmp-1/pay',
+        ]) {
+          for (final windowClass in <WindowClass>[
+            WindowClass.medium,
+            WindowClass.expanded,
+          ]) {
+            final spec = adaptiveSpecFor(path, windowClass);
+            expect(spec.kind, AdaptiveFrameKind.region, reason: path);
+            expect(spec.active, AdaptiveDestination.you, reason: path);
+          }
+          expect(
+            adaptiveSpecFor(path, WindowClass.compact),
+            AdaptiveSpec.phone,
+          );
+        }
+      },
+    );
 
     test('post detail widens to its two panes when expanded', () {
       expect(

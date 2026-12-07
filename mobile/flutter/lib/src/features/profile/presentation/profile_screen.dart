@@ -3,7 +3,6 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -20,6 +19,7 @@ import 'package:apparule/src/features/measurements/presentation/create_chooser.d
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -115,32 +115,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       backgroundColor: colors.bgSurface,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: <Widget>[
-            appHeader,
-            Expanded(
-              child: switch (state) {
-                AsyncData(:final value?) => _OwnBody(
-                  state: value,
-                  tab: _tab,
-                  onTab: (tab) => setState(() => _tab = tab),
-                ),
-                AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-                AsyncError(:final error)
-                    when isNotFound(error) || isNoAccess(error) =>
-                  NotFoundState(
-                    kind: EmptyStateKind.profileUnavailable,
-                    onBack: () => leaveScreen(context),
+        child: YouInset(
+          child: Column(
+            children: <Widget>[
+              appHeader,
+              Expanded(
+                child: switch (state) {
+                  AsyncData(:final value?) => _OwnBody(
+                    state: value,
+                    tab: _tab,
+                    onTab: (tab) => setState(() => _tab = tab),
                   ),
-                AsyncError() => AppLoadFailed(
-                  message: l10n.screenLoadFailed,
-                  retryLabel: l10n.screenRetry,
-                  onRetry: () => ref.invalidate(profileViewModelProvider),
-                ),
-                _ => const ProfileHeaderSkeleton(),
-              },
-            ),
-          ],
+                  AsyncData() => Center(child: Text(l10n.profileSignedOut)),
+                  AsyncError(:final error)
+                      when isNotFound(error) || isNoAccess(error) =>
+                    NotFoundState(
+                      kind: EmptyStateKind.profileUnavailable,
+                      onBack: () => leaveScreen(context),
+                    ),
+                  AsyncError() => AppLoadFailed(
+                    message: l10n.screenLoadFailed,
+                    retryLabel: l10n.screenRetry,
+                    onRetry: () => ref.invalidate(profileViewModelProvider),
+                  ),
+                  _ => const ProfileHeaderSkeleton(),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -213,46 +215,19 @@ class _OwnPanes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final own = state;
-    return SplitPanes(
-      primaryWidth: (width) => AdaptiveMetrics.profilePane,
-      divider: false,
-      primary: SafeArea(
-        bottom: false,
-        child: Column(
-          children: <Widget>[
-            header,
-            Expanded(
-              child: own == null
-                  ? const ProfileHeaderBlockSkeleton()
-                  : SingleChildScrollView(child: _ownHeader(context, own)),
+    return ProfilePanes(
+      header: header,
+      block: own == null ? null : _ownHeader(context, own),
+      tabs: ProfileTabs(selected: tab, onSelect: onTab),
+      grid: own == null
+          ? null
+          : ProfileTabSliver(
+              username: own.profile.username,
+              tab: tab,
+              looks: own.looks,
+              own: true,
+              shopperLooksAreSaved: !own.designerEnabled,
             ),
-          ],
-        ),
-      ),
-      secondary: SafeArea(
-        bottom: false,
-        child: Column(
-          children: <Widget>[
-            ProfileTabs(selected: tab, onSelect: onTab),
-            Expanded(
-              child: CustomScrollView(
-                slivers: <Widget>[
-                  if (own == null)
-                    const ProfileTilesSkeleton()
-                  else
-                    ProfileTabSliver(
-                      username: own.profile.username,
-                      tab: tab,
-                      looks: own.looks,
-                      own: true,
-                      shopperLooksAreSaved: !own.designerEnabled,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

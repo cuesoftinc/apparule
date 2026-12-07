@@ -90,6 +90,17 @@ bool _isWholeWindow(String path) =>
     _under(path, '/welcome') ||
     _under(path, '/onboarding');
 
+/// The You pages (profile, follow lists, settings, the vault, earnings,
+/// designer onboarding and ads) lay themselves out across the region beside
+/// the rail at every iPad width (C84), never in the phone column.
+bool _isYouPage(String path) =>
+    _under(path, '/profile') ||
+    _under(path, '/settings') ||
+    _under(path, '/vault') ||
+    _under(path, '/earnings') ||
+    _under(path, '/designer') ||
+    _under(path, '/ads');
+
 AdaptiveDestination? _destinationOf(
   String path, {
   bool captureResults = false,
@@ -113,6 +124,7 @@ AdaptiveDestination? _destinationOf(
       _under(path, '/settings') ||
       _under(path, '/vault') ||
       _under(path, '/earnings') ||
+      _under(path, '/designer') ||
       _under(path, '/ads')) {
     return AdaptiveDestination.you;
   }
@@ -158,10 +170,9 @@ AdaptiveSpec adaptiveSpecFor(
     kind = AdaptiveFrameKind.region;
   } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
     kind = AdaptiveFrameKind.region;
-  } else if (expanded && _under(path, '/settings')) {
+  } else if (_isYouPage(path)) {
     kind = AdaptiveFrameKind.region;
-  } else if (expanded &&
-      (path == '/notifications' || path == '/profile' || path == '/vault')) {
+  } else if (expanded && path == '/notifications') {
     kind = AdaptiveFrameKind.region;
   } else if (_under(path, '/discover') || _under(path, '/explore')) {
     column = AdaptiveColumn.discover;

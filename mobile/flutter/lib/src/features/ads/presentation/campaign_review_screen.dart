@@ -17,6 +17,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,35 +36,38 @@ class CampaignReviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(adsCampaignProvider(id));
     final c = state.value;
-    return AppScreen(
-      title: AdsText.campaignReview,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : const AdsManagerRoute().go(context),
-      backLabel: AdsText.back,
-      actions: c == null ? const <Widget>[] : _actions(context, ref, c),
-      body: switch (state) {
-        AsyncData(:final value) => _Body(campaign: value),
-        AsyncError() => AppLoadFailed(
-          message: 'Could not load this campaign',
-          retryLabel: AdsText.retry,
-          onRetry: () => ref.invalidate(adsCampaignProvider(id)),
-        ),
-        _ => ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    return YouMediaScaffold(
+      media: YouCoverImage(image: c == null ? null : campaignImage(c)),
+      child: AppScreen(
+        title: AdsText.campaignReview,
+        onBack: () => context.canPop()
+            ? context.pop()
+            : const AdsManagerRoute().go(context),
+        backLabel: AdsText.back,
+        actions: c == null ? const <Widget>[] : _actions(context, ref, c),
+        body: switch (state) {
+          AsyncData(:final value) => _Body(campaign: value),
+          AsyncError() => AppLoadFailed(
+            message: 'Could not load this campaign',
+            retryLabel: AdsText.retry,
+            onRetry: () => ref.invalidate(adsCampaignProvider(id)),
           ),
-          children: const <Widget>[
-            AppBone(height: 56),
-            SizedBox(height: AppSpaceTokens.s24),
-            AppBone(height: 120),
-            SizedBox(height: AppSpaceTokens.s24),
-            AppBone(height: 20, width: 160),
-          ],
-        ),
-      },
+          _ => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            ),
+            children: const <Widget>[
+              AppBone(height: 56),
+              SizedBox(height: AppSpaceTokens.s24),
+              AppBone(height: 120),
+              SizedBox(height: AppSpaceTokens.s24),
+              AppBone(height: 20, width: 160),
+            ],
+          ),
+        },
+      ),
     );
   }
 

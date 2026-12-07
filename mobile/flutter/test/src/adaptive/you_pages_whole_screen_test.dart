@@ -1,0 +1,284 @@
+import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/ui/adaptive/form_page.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/profile_tabs.dart';
+import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
+import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ListView;
+
+import '../../helpers/boot_app.dart';
+import 'adaptive_helpers.dart';
+import 'whole_screen.dart';
+
+/// The C84 lock of the You pages (profile, follow lists, settings, the
+/// vault, earnings, designer onboarding and ads): at every iPad size each
+/// page's chrome (its bars, and the picture of a form page) runs from the
+/// rail to the window's right edge within the page margin, never a phone
+/// column with bands either side; the pages whose content fills the window
+/// also leave no blank band ([expectWholeScreen]); and every page lays out
+/// at 2x text with no exception. Phones keep the phone layout.
+class YouPage {
+  const YouPage(
+    this.name,
+    this.path, {
+    this.designer = false,
+    this.filled = true,
+    this.before,
+    this.ads,
+    this.vault,
+  });
+
+  final String name;
+  final String path;
+  final bool designer;
+
+  /// The content reaches both margins (lists, forms, panes); centred
+  /// states and sparse grids only check their chrome.
+  final bool filled;
+  final Future<void> Function(WidgetTester tester)? before;
+  final AdsRepositoryFake? Function()? ads;
+  final MeasurementRepositoryFake? Function()? vault;
+}
+
+const List<({String name, Size size})> _sizes = <({String name, Size size})>[
+  (name: '744x1133', size: Size(744, 1133)),
+  (name: '1133x744', size: Size(1133, 744)),
+  (name: '820x1180', size: Size(820, 1180)),
+  (name: '1180x820', size: Size(1180, 820)),
+  (name: '1024x1366', size: Size(1024, 1366)),
+  (name: '1366x1024', size: Size(1366, 1024)),
+];
+
+Future<void> Function(WidgetTester) _tap(List<String> labels) =>
+    (tester) async {
+      for (final label in labels) {
+        final found = find.text(label);
+        // A long list builds its rows as they scroll in (large text).
+        for (var i = 0; i < 8 && found.evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+          await tester.pumpAndSettle();
+        }
+        expect(found, findsWidgets, reason: 'no "$label" to tap');
+        await tester.ensureVisible(found.last);
+        await tester.pumpAndSettle();
+        await tester.tap(found.last);
+        await tester.pumpAndSettle();
+      }
+    };
+
+class _NoCampaigns extends AdsRepositoryFake {
+  @override
+  Future<List<Campaign>> campaigns({CampaignStatus? status}) async =>
+      <Campaign>[];
+}
+
+class _FailingCampaigns extends AdsRepositoryFake {
+  @override
+  Future<List<Campaign>> campaigns({CampaignStatus? status}) =>
+      Future<List<Campaign>>.error(StateError('offline'));
+}
+
+class _EmptyVault extends MeasurementRepositoryFake {
+  @override
+  Future<List<MeasurementSession>> vaultSessions() async =>
+      <MeasurementSession>[];
+}
+
+final List<YouPage> youPages = <YouPage>[
+  const YouPage('own profile', '/profile', filled: false),
+  const YouPage('designer own profile', '/profile', designer: true),
+  const YouPage('edit profile', '/profile/edit'),
+  const YouPage('public profile', '/profile/iyabo.asooke', filled: false),
+  const YouPage('followers', '/profile/iyabo.asooke/followers'),
+  const YouPage('following', '/profile/iyabo.asooke/following'),
+  const YouPage('settings', '/settings'),
+  const YouPage('notification settings', '/settings/notifications'),
+  const YouPage('privacy settings', '/settings/privacy'),
+  const YouPage('account and data', '/settings/account'),
+  YouPage(
+    'delete account',
+    '/settings/account',
+    before: _tap(<String>['Delete Account']),
+  ),
+  YouPage(
+    'delete confirm',
+    '/settings/account',
+    before: _tap(<String>['Delete Account', 'Delete My Account']),
+  ),
+  const YouPage('appearance', '/settings/appearance'),
+  const YouPage('help', '/settings/help'),
+  const YouPage('vault', '/vault'),
+  const YouPage(
+    'empty vault',
+    '/vault',
+    filled: false,
+    vault: _EmptyVault.new,
+  ),
+  const YouPage('earnings', '/earnings', designer: true),
+  const YouPage('designer onboarding', '/designer/onboarding'),
+  const YouPage(
+    'payout account',
+    '/designer/onboarding/payout',
+    designer: true,
+  ),
+  const YouPage('ads manager', '/ads', designer: true),
+  const YouPage(
+    'ads empty',
+    '/ads',
+    designer: true,
+    filled: false,
+    ads: _NoCampaigns.new,
+  ),
+  const YouPage(
+    'ads error',
+    '/ads',
+    designer: true,
+    filled: false,
+    ads: _FailingCampaigns.new,
+  ),
+  const YouPage('new campaign', '/ads/new', designer: true),
+  const YouPage('ad receipts', '/ads/receipts', designer: true),
+  const YouPage('campaign detail', '/ads/cmp-adaora-mermaid', designer: true),
+  const YouPage(
+    'campaign review',
+    '/ads/cmp-adaora-slip/review',
+    designer: true,
+  ),
+  const YouPage('edit ad', '/ads/cmp-adaora-mermaid/edit', designer: true),
+  const YouPage(
+    'campaign payment',
+    '/ads/cmp-adaora-mermaid/pay',
+    designer: true,
+  ),
+  const YouPage('end campaign', '/ads/cmp-adaora-mermaid/end', designer: true),
+  const YouPage(
+    'add budget',
+    '/ads/cmp-adaora-mermaid/add-budget',
+    designer: true,
+  ),
+];
+
+Future<void> _open(
+  WidgetTester tester,
+  YouPage page,
+  Size size, {
+  double textScale = 1,
+}) async {
+  useWindow(tester, size, textScale: textScale);
+  final persona = page.designer
+      ? ViewerPersona.designer
+      : ViewerPersona.shopper;
+  await pumpBootedApp(
+    tester,
+    reducedMotion: true,
+    viewerPersona: persona,
+    authRepository: AuthRepositoryFake(
+      initialSession: AuthRepositoryFake.seedSession,
+    ),
+    preferences: <String, Object>{'capture_guide_seen': true},
+    adsRepository:
+        page.ads?.call() ?? AdsRepositoryFake(viewer: persona.username),
+    earningsRepository: EarningsRepositoryFake(
+      viewer: persona.username,
+      resolveDelay: Duration.zero,
+    ),
+    measurementRepository: page.vault?.call(),
+  );
+  routerOf(tester).go(page.path);
+  await tester.pumpAndSettle();
+  await page.before?.call(tester);
+}
+
+/// The chrome of the page: every bar on screen and the picture of a form
+/// page, as one span from its leftmost to its rightmost edge.
+({double left, double right}) _chromeSpan(WidgetTester tester) {
+  var left = double.infinity;
+  var right = -double.infinity;
+  final boxes = <Finder>[
+    find.byType(AppHeader),
+    find.byKey(AdaptiveFormPage.mediaKey),
+    find.byKey(YouMediaScaffold.mediaKey),
+    find.byType(ProfileTabs),
+  ];
+  for (final finder in boxes) {
+    for (final element in finder.evaluate()) {
+      final box = element.renderObject;
+      if (box is! RenderBox || !box.hasSize || box.size.isEmpty) continue;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.left < left) left = rect.left;
+      if (rect.right > right) right = rect.right;
+    }
+  }
+  return (left: left, right: right);
+}
+
+/// No exception was thrown while the page laid out; the reason carries the
+/// whole report (the overflowing widget and where it was built).
+void _expectNoError(WidgetTester tester, String name) {
+  final error = tester.takeException();
+  expect(error, isNull, reason: '$name: $error');
+}
+
+double _railRight(WidgetTester tester) {
+  final rails = find.byType(AppSideRail);
+  if (rails.evaluate().isEmpty) return 0;
+  final box = tester.renderObject<RenderBox>(rails.first);
+  return box.localToGlobal(Offset.zero).dx + box.size.width;
+}
+
+void main() {
+  for (final size in _sizes) {
+    group(size.name, () {
+      for (final page in youPages) {
+        testWidgets('${page.name} fills the window', (tester) async {
+          await _open(tester, page, size.size);
+          _expectNoError(tester, page.name);
+          final margin = AdaptiveMetrics.pageMargin(size.size.width) + 2;
+          final span = _chromeSpan(tester);
+          final start = _railRight(tester);
+          expect(
+            span.left,
+            lessThanOrEqualTo(start + margin),
+            reason:
+                '${page.name}: the chrome starts at ${span.left}, '
+                'more than $margin past the rail ($start)',
+          );
+          expect(
+            span.right,
+            greaterThanOrEqualTo(size.size.width - margin),
+            reason:
+                '${page.name}: the chrome ends at ${span.right}, '
+                'more than $margin before the window edge',
+          );
+          if (page.filled) {
+            await expectWholeScreen(tester, reason: page.name);
+          }
+        });
+
+        testWidgets('${page.name} lays out at 2x text', (tester) async {
+          await _open(tester, page, size.size, textScale: 2);
+          _expectNoError(tester, page.name);
+        });
+      }
+    });
+  }
+
+  testWidgets('a phone keeps the phone layout', (tester) async {
+    for (final page in youPages) {
+      await _open(tester, page, const Size(375, 812));
+      expect(tester.takeException(), isNull, reason: page.name);
+      expect(find.byType(AppSideRail), findsNothing, reason: page.name);
+      expect(find.byKey(YouMediaScaffold.mediaKey), findsNothing);
+      expect(find.byKey(AdaptiveFormPage.mediaKey), findsNothing);
+    }
+  });
+}

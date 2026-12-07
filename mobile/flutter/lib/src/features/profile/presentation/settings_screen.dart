@@ -31,7 +31,7 @@ import 'package:material_ui/material_ui.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({this.inPanes = false, super.key});
 
-  /// The list pane of an expanded window: a row selects the page beside it
+  /// The list pane of an iPad window: a row selects the page beside it
   /// instead of pushing it.
   final bool inPanes;
 
@@ -39,7 +39,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
-    if (!inPanes && context.windowClass.isExpanded) {
+    if (!inPanes && !context.windowClass.isCompact) {
       return const SettingsSplit();
     }
 

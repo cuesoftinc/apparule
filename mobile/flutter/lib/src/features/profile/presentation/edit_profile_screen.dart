@@ -8,9 +8,11 @@ import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -109,6 +111,58 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // D54: a cleared display name never persists — the CTA disarms (web
     // "Display name is required" parity).
     final canSave = _displayName.text.trim().isNotEmpty || !_hydrated;
+    void back() {
+      if (PaneBack.close(context)) return;
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        const ProfileRoute().go(context);
+      }
+    }
+
+    // An iPad window (outside the Settings pane): the form beside the
+    // account's own photo (C84).
+    if (isYouFormWide(context)) {
+      return YouFormPage(
+        media: YouCoverImage(image: seedMediaImageOrNull(profile?.avatarUrl)),
+        title: l10n.profileEditProfile,
+        backLabel: l10n.settingsBack,
+        onBack: back,
+        lead: profile == null
+            ? YouLead(heading: l10n.profileEditProfile)
+            : YouLead(heading: '@${profile.username}', line: profile.email),
+        fields: switch (state) {
+          AsyncData(:final value?) => _EditForm(
+            profile: value,
+            displayName: _displayName,
+            bio: _bio,
+            city: _city,
+            state: _state,
+            showBio: isDesigner,
+            onHydrate: _hydrate,
+            wide: true,
+          ),
+          AsyncData() => Text(l10n.profileSignedOut),
+          AsyncError() => AppLoadFailed(
+            message: l10n.screenLoadFailed,
+            retryLabel: l10n.screenRetry,
+            onRetry: () => ref.invalidate(editProfileViewModelProvider),
+          ),
+          _ => const SkeletonForm(),
+        },
+        actions: <Widget>[
+          if (profile == null && state.isLoading)
+            const SkeletonButton()
+          else if (profile != null)
+            Button(
+              label: l10n.editProfileSave,
+              loading: _saving,
+              expand: true,
+              onPressed: canSave ? _save : null,
+            ),
+        ],
+      );
+    }
 
     return AppHeaderPage(
       heading: l10n.profileEditProfile,
@@ -175,7 +229,11 @@ class _EditForm extends StatelessWidget {
     required this.state,
     required this.showBio,
     required this.onHydrate,
+    this.wide = false,
   });
+
+  /// The whole-screen iPad form: the fields alone, the page scrolls them.
+  final bool wide;
 
   final Profile profile;
   final TextEditingController displayName;
@@ -195,6 +253,43 @@ class _EditForm extends StatelessWidget {
     final l10n = context.l10n;
 
     const gap = SizedBox(height: AppSpaceTokens.s16);
+    final fields = <Widget>[
+      AppTextField(
+        label: l10n.editProfileDisplayName,
+        controller: displayName,
+        helperText: l10n.editProfileDisplayNameHelper,
+        textInputAction: TextInputAction.next,
+      ),
+      gap,
+      if (showBio) ...<Widget>[
+        AppTextField(
+          label: l10n.editProfileBio,
+          controller: bio,
+          hintText: l10n.editProfileBioHint,
+          helperText: l10n.editProfileBioHelper,
+          textInputAction: TextInputAction.next,
+        ),
+        gap,
+      ],
+      AppTextField(
+        label: l10n.editProfileCity,
+        controller: city,
+        textInputAction: TextInputAction.next,
+      ),
+      gap,
+      AppTextField(
+        label: l10n.editProfileState,
+        controller: state,
+        helperText: l10n.editProfileLocationHelper,
+        textInputAction: TextInputAction.done,
+      ),
+    ];
+    if (wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: fields,
+      );
+    }
     return ListView(
       padding: appScrollPadding(
         context,
@@ -205,37 +300,7 @@ class _EditForm extends StatelessWidget {
           AppSpaceTokens.s24,
         ),
       ),
-      children: <Widget>[
-        AppTextField(
-          label: l10n.editProfileDisplayName,
-          controller: displayName,
-          helperText: l10n.editProfileDisplayNameHelper,
-          textInputAction: TextInputAction.next,
-        ),
-        gap,
-        if (showBio) ...<Widget>[
-          AppTextField(
-            label: l10n.editProfileBio,
-            controller: bio,
-            hintText: l10n.editProfileBioHint,
-            helperText: l10n.editProfileBioHelper,
-            textInputAction: TextInputAction.next,
-          ),
-          gap,
-        ],
-        AppTextField(
-          label: l10n.editProfileCity,
-          controller: city,
-          textInputAction: TextInputAction.next,
-        ),
-        gap,
-        AppTextField(
-          label: l10n.editProfileState,
-          controller: state,
-          helperText: l10n.editProfileLocationHelper,
-          textInputAction: TextInputAction.done,
-        ),
-      ],
+      children: fields,
     );
   }
 }

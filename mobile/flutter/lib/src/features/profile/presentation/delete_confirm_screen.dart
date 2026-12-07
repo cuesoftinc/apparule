@@ -4,9 +4,12 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,6 +70,64 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
     final colors = Theme.of(context).extension<AppColors>()!;
     final typography = Theme.of(context).extension<AppTypography>()!;
 
+    final form = <Widget>[
+      AppTextField(
+        label: l10n.deleteConfirmFieldLabel,
+        controller: _confirm,
+        helperText: l10n.deleteConfirmHelper,
+        errorText: _failed ? l10n.deleteConfirmError : null,
+        readOnly: _deleting,
+        autofocus: true,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        onChanged: (value) {
+          final armed = value.trim() == kDeleteConfirmKeyword;
+          if (armed != _armed) setState(() => _armed = armed);
+        },
+      ),
+      if (_deleting) LoadingState(label: l10n.deleteConfirmLoading),
+    ];
+    final actions = <Widget>[
+      Button(
+        label: l10n.deleteAccountDelete,
+        kind: ButtonKind.destructive,
+        expand: true,
+        loading: _deleting,
+        loadingLabel: l10n.deleteAccountDelete,
+        onPressed: _armed && !_deleting ? _delete : null,
+      ),
+      Button(
+        label: l10n.deleteAccountKeep,
+        kind: ButtonKind.secondary,
+        expand: true,
+        onPressed: () {
+          if (!_deleting) Navigator.of(context).pop(false);
+        },
+      ),
+    ];
+    // An iPad window: the page beside the account's own photo (C84).
+    if (isYouFormWide(context)) {
+      return YouFormPage(
+        media: YouCoverImage(
+          image: seedMediaImageOrNull(
+            ref.watch(settingsViewModelProvider).value?.avatarUrl,
+          ),
+        ),
+        title: l10n.deleteAccountHeading,
+        backLabel: l10n.settingsBack,
+        onBack: () {
+          if (!_deleting) Navigator.of(context).pop();
+        },
+        lead: AppPageLead(subtitle: l10n.deleteConfirmLead),
+        fields: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpaceTokens.s12,
+          children: form,
+        ),
+        actions: actions,
+      );
+    }
+
     return AppHeaderPage(
       heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
@@ -91,42 +152,11 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
               l10n.deleteConfirmLead,
               style: typography.body.copyWith(color: colors.textSecondary),
             ),
-            AppTextField(
-              label: l10n.deleteConfirmFieldLabel,
-              controller: _confirm,
-              helperText: l10n.deleteConfirmHelper,
-              errorText: _failed ? l10n.deleteConfirmError : null,
-              readOnly: _deleting,
-              autofocus: true,
-              textCapitalization: TextCapitalization.characters,
-              textInputAction: TextInputAction.done,
-              onChanged: (value) {
-                final armed = value.trim() == kDeleteConfirmKeyword;
-                if (armed != _armed) setState(() => _armed = armed);
-              },
-            ),
-            if (_deleting) LoadingState(label: l10n.deleteConfirmLoading),
+            ...form,
           ],
         ),
       ),
-      actions: <Widget>[
-        Button(
-          label: l10n.deleteAccountDelete,
-          kind: ButtonKind.destructive,
-          expand: true,
-          loading: _deleting,
-          loadingLabel: l10n.deleteAccountDelete,
-          onPressed: _armed && !_deleting ? _delete : null,
-        ),
-        Button(
-          label: l10n.deleteAccountKeep,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () {
-            if (!_deleting) Navigator.of(context).pop(false);
-          },
-        ),
-      ],
+      actions: actions,
     );
   }
 }
