@@ -367,7 +367,7 @@ services:
           ./jobs stories
           [ $$((i % 5)) -eq 0 ] && ./jobs payments && ./jobs ads_schedule
           [ $$((i % 5)) -eq 0 ] && ./jobs event_reminders
-          [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile
+          [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile && ./jobs parent_consent
           [ $$((i % 1440)) -eq 0 ] && ./jobs retention
           i=$$((i + 1)); sleep 60
         done

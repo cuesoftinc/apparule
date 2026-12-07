@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,9 @@ type Principal struct {
 	KYCVerified     bool
 	// AgeBand is "13_17", "18_plus" or "" until the account answers (D72, FX-9).
 	AgeBand string
+	// ParentConsent is the 13 to 17 account's approval state: "pending",
+	// "approved", "declined", or "" for an account that needs none.
+	ParentConsent string
 	// MessagingRestrictedUntil and LiveSuspendedUntil are the staff and strike
 	// limits of flows/trust-safety.md; nil when none is running.
 	MessagingRestrictedUntil *time.Time
@@ -34,6 +38,14 @@ type Principal struct {
 // Minor reports whether the 13_17 rules apply: a declared minor and an account
 // that has not answered are held to them (D72).
 func (p *Principal) Minor() bool { return p.AgeBand != AgeBand18Plus }
+
+// AwaitingParent reports a 13 to 17 account that no parent or guardian has
+// approved yet: it may browse but not post, message, be measured or order.
+// PUT /me/age-band sets the state with the band, and migration 0068 set it on
+// every account that had the band before.
+func (p *Principal) AwaitingParent() bool {
+	return p.AgeBand == AgeBand13to17 && (p.ParentConsent == ParentConsentPending || p.ParentConsent == ParentConsentDeclined)
+}
 
 // MessagingRestricted reports a running restrict_messaging action at now.
 func (p *Principal) MessagingRestricted(now time.Time) bool {
@@ -191,13 +203,13 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 	var deletion string
 	err := tx.QueryRow(ctx, `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
 			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
-			coalesce(a.age_band, ''), a.messaging_restricted_until, a.live_suspended_until
+			coalesce(a.age_band, ''), coalesce(a.parent_consent_state, ''), a.messaging_restricted_until, a.live_suspended_until
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
-			&p.AgeBand, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil)
+			&p.AgeBand, &p.ParentConsent, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -239,7 +251,37 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 		return nil, err
 	}
 	a.Consent = consent
+	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
+		if a.ParentConsent, err = parentConsentOf(ctx, tx, accountID); err != nil {
+			return nil, err
+		}
+	}
 	return &a, nil
+}
+
+// parentConsentOf is GET /me's parent_consent for a 13 to 17 account.
+func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.ParentConsent, error) {
+	state, err := ParentConsentStateOf(ctx, tx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if state == "" {
+		state = ParentConsentPending
+	}
+	out := &model.ParentConsent{State: state}
+	req, err := LatestConsentRequest(ctx, tx, accountID)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return out, nil
+	case err != nil:
+		return nil, err
+	}
+	out.ParentEmail, out.SentAt = &req.ParentEmail, &req.CreatedAt
+	if req.Decision == nil || *req.Decision == "expired" {
+		out.ExpiresAt = &req.ExpiresAt
+		out.Expired = req.Decision != nil || !req.ExpiresAt.After(time.Now())
+	}
+	return out, nil
 }
 
 // ListConsent returns the latest record per document.

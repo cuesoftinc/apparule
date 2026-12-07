@@ -605,6 +605,7 @@ approved creative is paid before it can run (flows/ads.md §5); spend is recogni
 | `live_reaper` (`preparing` over 30 minutes, `live` over 4 hours, no ingest over 5 minutes → end) | common | every minute | lookup-then-write |
 | `social_retention` (live comments 7 days after end, evidence hold at 30 days, direct conversations with no active member 30 days, `MEDIA_JOB` source files 24 h after ready) | common | daily | lookup-then-write |
 | `event_reminders` (24 hours and 15 minutes before, only for `remind` RSVPs) | common | every 5 minutes | lookup-then-write |
+| `parent_consent` (one reminder email for a parent approval link 3 days old, the link closed as `expired` at 7 days with a notice to the 13 to 17 account) | common | hourly | lookup-then-write |
 
 ---
 

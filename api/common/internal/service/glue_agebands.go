@@ -2,23 +2,52 @@ package service
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"html"
+	"log/slog"
+	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 // AgeBandInput is PUT /me/age-band: the band from the Age and Parent Consent
-// screen. The date of birth is never sent or stored (D72).
+// screen. The date of birth is never sent or stored (D72). A 13 to 17 answer
+// carries the parent or guardian's address the approval link is emailed to.
 type AgeBandInput struct {
 	Band          string `json:"band"`
 	ParentConsent bool   `json:"parent_consent"`
+	ParentEmail   string `json:"parent_email"`
 }
+
+// ParentConsentInput is POST /me/parent-consent: send the link again, to the
+// same or a corrected address.
+type ParentConsentInput struct {
+	ParentEmail string `json:"parent_email"`
+}
+
+// The parent consent clocks (flows/trust-safety.md §3): a link lives a week,
+// one reminder goes after three days, and a new link can be asked every ten
+// minutes, five a day.
+const (
+	ParentConsentTTL      = 7 * 24 * time.Hour
+	ParentConsentReminder = 3 * 24 * time.Hour
+	parentConsentGap      = 10 * time.Minute
+	parentConsentPerDay   = 5
+)
 
 // SetAgeBand records the account's band. 13_17 needs a parent's consent and can
 // never be raised to 18_plus by the account itself; the other direction and a
-// repeat are allowed, so a mistake is always safe to correct.
+// repeat are allowed, so a mistake is always safe to correct. A 13 to 17
+// account waits for the parent or guardian at parent_email to approve it from
+// an emailed link; until then it can browse but not post, message, be measured
+// or order (AwaitingParent).
 func (s *Services) SetAgeBand(ctx context.Context, p *Principal, in AgeBandInput) (*model.Account, error) {
 	if err := active(p); err != nil {
 		return nil, err
@@ -26,9 +55,17 @@ func (s *Services) SetAgeBand(ctx context.Context, p *Principal, in AgeBandInput
 	if in.Band != repository.AgeBand13to17 && in.Band != repository.AgeBand18Plus {
 		return nil, invalid("band must be 13_17 or 18_plus")
 	}
-	if in.Band == repository.AgeBand13to17 && !in.ParentConsent {
-		return nil, newErr(422, "parent_consent_required", "An account of 13 to 17 needs a parent's consent")
+	teen := in.Band == repository.AgeBand13to17
+	parent := auth.NormalizeEmail(in.ParentEmail)
+	if teen {
+		if !in.ParentConsent {
+			return nil, newErr(422, "parent_consent_required", "An account of 13 to 17 needs a parent's consent")
+		}
+		if err := checkParentEmail(p, parent); err != nil {
+			return nil, err
+		}
 	}
+	var send *consentMail
 	var out *model.Account
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		current, err := repository.AgeBandOf(ctx, tx, p.AccountID)
@@ -41,8 +78,404 @@ func (s *Services) SetAgeBand(ctx context.Context, p *Principal, in AgeBandInput
 		if err := repository.SetAgeBand(ctx, tx, p.AccountID, in.Band); err != nil {
 			return err
 		}
+		return repository.Bypass(ctx, tx, func() error {
+			if !teen {
+				if err := repository.SetParentConsentState(ctx, tx, p.AccountID, ""); err != nil {
+					return err
+				}
+				return repository.CloseOpenConsentRequests(ctx, tx, p.AccountID, s.Now())
+			}
+			send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, true)
+			return err
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sendParentConsent(ctx, send); err != nil {
+		return nil, err
+	}
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		out, err = repository.GetAccount(ctx, tx, p.AccountID)
 		return err
 	})
 	return out, err
+}
+
+// RequestParentConsent sends the approval link again (POST /me/parent-consent).
+func (s *Services) RequestParentConsent(ctx context.Context, p *Principal, in ParentConsentInput) (*model.Account, error) {
+	if err := active(p); err != nil {
+		return nil, err
+	}
+	parent := auth.NormalizeEmail(in.ParentEmail)
+	if err := checkParentEmail(p, parent); err != nil {
+		return nil, err
+	}
+	var send *consentMail
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		band, err := repository.AgeBandOf(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if band != repository.AgeBand13to17 {
+			return conflict("parent_consent_not_needed", "Only an account of 13 to 17 needs a parent's approval")
+		}
+		return repository.Bypass(ctx, tx, func() error {
+			send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, false)
+			return err
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sendParentConsent(ctx, send); err != nil {
+		return nil, err
+	}
+	var out *model.Account
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
+		out, err = repository.GetAccount(ctx, tx, p.AccountID)
+		return err
+	})
+	return out, err
+}
+
+func checkParentEmail(p *Principal, parent string) error {
+	switch {
+	case parent == "":
+		return newErr(http.StatusUnprocessableEntity, "parent_email_required", "Enter your parent or guardian's email")
+	case !auth.ValidEmail(parent):
+		return invalid("A valid parent or guardian email is required")
+	case p.Email != "" && auth.NormalizeEmail(p.Email) == parent:
+		return newErr(http.StatusUnprocessableEntity, "parent_email_own", "Use your parent or guardian's email, not your own")
+	}
+	return nil
+}
+
+// consentMail is a link to email once the transaction that stored it commits.
+type consentMail struct {
+	requestID, to, link, name, username string
+	expires                             time.Time
+	reminder                            bool
+}
+
+// queueParentConsent marks the account pending and stores a new request with
+// its link, unless a parent already approved it. A repeat of the newest open
+// request to the same address inside the resend gap sends nothing (a retried
+// call); idempotent says the age step is answering, not a resend button.
+func (s *Services) queueParentConsent(ctx context.Context, tx pgx.Tx, accountID, parent string, idempotent bool) (*consentMail, error) {
+	state, err := repository.ParentConsentStateOf(ctx, tx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if state == repository.ParentConsentApproved {
+		if idempotent {
+			return nil, nil
+		}
+		return nil, conflict("parent_consent_not_needed", "A parent or guardian already approved this account")
+	}
+	if err := repository.SetParentConsentState(ctx, tx, accountID, repository.ParentConsentPending); err != nil {
+		return nil, err
+	}
+	now := s.Now()
+	latest, err := repository.LatestConsentRequest(ctx, tx, accountID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		recent := now.Sub(latest.CreatedAt) < parentConsentGap
+		if recent && idempotent && latest.DecidedAt == nil && latest.ParentEmail == parent {
+			return nil, nil
+		}
+		if recent {
+			return nil, rateLimited(parentConsentGap-now.Sub(latest.CreatedAt), "Wait a few minutes before sending another link")
+		}
+	}
+	n, err := repository.ConsentRequestsSince(ctx, tx, accountID, now.Add(-24*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	if n >= parentConsentPerDay {
+		return nil, rateLimited(time.Hour, "Too many links sent today. Try again tomorrow")
+	}
+	expires := now.Add(ParentConsentTTL).Truncate(time.Second)
+	id, err := repository.InsertConsentRequest(ctx, tx, accountID, parent, now, expires)
+	if err != nil {
+		return nil, err
+	}
+	req, err := repository.LockConsentRequest(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.consentMailFor(req, false)
+}
+
+func (s *Services) consentMailFor(req *repository.ConsentRequest, reminder bool) (*consentMail, error) {
+	token, err := auth.SignConsentLink(s.Config.Auth.SessionSecret, req.ID, req.ExpiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &consentMail{requestID: req.ID, to: req.ParentEmail, link: s.Config.WebURL + "/parent-consent/" + token,
+		name: req.DisplayName, username: req.Username, expires: req.ExpiresAt, reminder: reminder}, nil
+}
+
+// sendParentConsent emails a queued link. A link that cannot be sent is
+// removed, so the account shows nothing was sent and can try again.
+func (s *Services) sendParentConsent(ctx context.Context, m *consentMail) error {
+	if m == nil {
+		return nil
+	}
+	if s.Mailer == nil {
+		s.dropConsentRequest(ctx, m.requestID)
+		return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email is not available right now")
+	}
+	if err := s.Mailer.Send(ctx, parentConsentMessage(m)); err != nil {
+		slog.ErrorContext(ctx, "parent consent link not sent", "error", err)
+		s.dropConsentRequest(ctx, m.requestID)
+		return newErr(http.StatusServiceUnavailable, "email_unavailable", "We couldn't send the email. Please try again")
+	}
+	return nil
+}
+
+func (s *Services) dropConsentRequest(ctx context.Context, id string) {
+	detached := context.WithoutCancel(ctx)
+	if err := s.DB.AsSystem(detached, func(tx pgx.Tx) error { return repository.DeleteConsentRequest(detached, tx, id) }); err != nil {
+		slog.ErrorContext(ctx, "unsent parent consent request not removed", "error", err)
+	}
+}
+
+// parentConsentMessage is the email to the parent or guardian: who asked, what
+// approving allows, and the one link that decides it.
+func parentConsentMessage(m *consentMail) mail.Message {
+	who := m.name
+	if m.username != "" {
+		who = fmt.Sprintf("%s (@%s)", m.name, m.username)
+	}
+	subject := fmt.Sprintf("%s asked you to approve their Apparule account", m.name)
+	if m.reminder {
+		subject = "Reminder: " + subject
+	}
+	expires := m.expires.UTC().Format("2 January 2006")
+	lines := []string{
+		fmt.Sprintf("%s is 13 to 17 and gave this address as their parent or guardian when they joined Apparule, the fashion social app by Cuesoft.", who),
+		"Apparule lets people follow designers, post looks, message each other, measure their body with the phone camera and order clothes made to their measurements.",
+		"Until you approve, they can look around but cannot post, message, take measurements or order.",
+		"Approve or decline here: " + m.link,
+		fmt.Sprintf("The link works once and expires on %s. If you do not know this person, decline or ignore this email.", expires),
+	}
+	text := ""
+	htmlBody := ""
+	for i, l := range lines {
+		if i > 0 {
+			text += "\n\n"
+		}
+		text += l
+		if i == 3 {
+			htmlBody += `<p><a href="` + html.EscapeString(m.link) + `">Approve or decline</a></p>`
+			continue
+		}
+		htmlBody += "<p>" + html.EscapeString(l) + "</p>"
+	}
+	return mail.Message{To: m.to, Subject: subject, Text: text, HTML: htmlBody}
+}
+
+// ConsentLink is what the parent's page shows (GET /parent-consent/{token}).
+type ConsentLink struct {
+	// State is pending, approved, declined, expired or replaced (a newer link
+	// was sent, so this one no longer decides anything).
+	State     string       `json:"state"`
+	Child     ConsentChild `json:"child"`
+	ExpiresAt time.Time    `json:"expires_at"`
+	DecidedAt *time.Time   `json:"decided_at"`
+	// Allows is what approving lets the child do; until then they can only look around.
+	Allows  []string       `json:"allows"`
+	Product ConsentProduct `json:"product"`
+}
+
+type ConsentChild struct {
+	DisplayName string `json:"display_name"`
+	Username    string `json:"username"`
+}
+
+type ConsentProduct struct {
+	Name  string `json:"name"`
+	Maker string `json:"maker"`
+}
+
+// ConsentDecision is POST /parent-consent/{token}.
+type ConsentDecision struct {
+	Decision string `json:"decision"`
+}
+
+var consentAllows = []string{"Post looks, stories and comments", "Message other people", "Measure their body with the phone camera", "Order clothes from designers"}
+
+func (s *Services) consentView(req *repository.ConsentRequest, now time.Time) *ConsentLink {
+	v := &ConsentLink{State: "pending", Child: ConsentChild{DisplayName: req.DisplayName, Username: req.Username},
+		ExpiresAt: req.ExpiresAt, DecidedAt: req.DecidedAt, Allows: consentAllows,
+		Product: ConsentProduct{Name: "Apparule", Maker: "Cuesoft"}}
+	switch {
+	case req.Decision != nil:
+		v.State = *req.Decision
+	case !req.ExpiresAt.After(now):
+		v.State = "expired"
+	}
+	return v
+}
+
+// openConsentLink checks the link's signature, then reads its request. A link
+// this server did not sign, or whose request is gone, is 404 alike.
+func (s *Services) openConsentLink(ctx context.Context, tx pgx.Tx, token string) (*repository.ConsentRequest, error) {
+	id, expires, err := auth.OpenConsentLink(s.Config.Auth.SessionSecret, token)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	req, err := repository.LockConsentRequest(ctx, tx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !req.ExpiresAt.Equal(expires) {
+		return nil, ErrNotFound
+	}
+	return req, nil
+}
+
+// ParentConsentLink reads a link for the parent's page; no session is needed.
+func (s *Services) ParentConsentLink(ctx context.Context, viewer *Principal, token string) (*ConsentLink, error) {
+	var out *ConsentLink
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		req, err := s.openConsentLink(ctx, tx, token)
+		if err != nil {
+			return err
+		}
+		if viewer != nil && viewer.AccountID == req.AccountID {
+			return forbidden("consent_self", "Only your parent or guardian can open this link")
+		}
+		out = s.consentView(req, s.Now())
+		return nil
+	})
+	return out, err
+}
+
+// DecideParentConsent records the parent or guardian's answer from the link.
+// The link decides once: a used, replaced or expired link changes nothing, and
+// the child's own session can never answer for them.
+func (s *Services) DecideParentConsent(ctx context.Context, viewer *Principal, token string, in ConsentDecision) (*ConsentLink, error) {
+	decision := map[string]string{"approve": repository.ParentConsentApproved, "decline": repository.ParentConsentDeclined}[in.Decision]
+	if decision == "" {
+		return nil, invalid("decision must be approve or decline")
+	}
+	var out *ConsentLink
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		req, err := s.openConsentLink(ctx, tx, token)
+		if err != nil {
+			return err
+		}
+		if viewer != nil && viewer.AccountID == req.AccountID {
+			return forbidden("consent_self", "Only your parent or guardian can answer this link")
+		}
+		now := s.Now()
+		view := s.consentView(req, now)
+		switch view.State {
+		case "approved", "declined":
+			e := conflict("consent_already_decided", "This link has already been used")
+			e.Details = map[string]any{"state": view.State}
+			return e
+		case "replaced":
+			return newErr(http.StatusGone, "consent_link_replaced", "A newer link was sent; use the newest email")
+		case "expired":
+			return newErr(http.StatusGone, "consent_link_expired", "This link has expired")
+		}
+		band, err := repository.AgeBandOf(ctx, tx, req.AccountID)
+		if err != nil {
+			return err
+		}
+		if band != repository.AgeBand13to17 {
+			return newErr(http.StatusGone, "consent_link_replaced", "This link no longer applies")
+		}
+		if err := repository.DecideConsentRequest(ctx, tx, req.ID, decision, now); err != nil {
+			return err
+		}
+		if err := repository.SetParentConsentState(ctx, tx, req.AccountID, decision); err != nil {
+			return err
+		}
+		text := "Your parent or guardian approved your account. You can now post, message, measure and order."
+		if decision == repository.ParentConsentDeclined {
+			text = "Your parent or guardian declined your account. You can still look around; ask them again from Settings."
+		}
+		if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_" + decision, PayloadRef: req.Username,
+			RefKind: "account", Text: text}); err != nil {
+			return err
+		}
+		req.Decision, req.DecidedAt = &decision, &now
+		out = s.consentView(req, now)
+		return nil
+	})
+	return out, err
+}
+
+// ParentConsentSweep runs hourly: one reminder for a link three days old, and
+// an expired link closed with a notice to the child.
+func (s *Services) ParentConsentSweep(ctx context.Context) error {
+	now := s.Now()
+	var reminders []*consentMail
+	expired := 0
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		due, err := repository.DueConsentReminders(ctx, tx, now.Add(-ParentConsentReminder), now)
+		if err != nil {
+			return err
+		}
+		for _, req := range due {
+			m, err := s.consentMailFor(req, true)
+			if err != nil {
+				return err
+			}
+			if err := repository.MarkConsentReminded(ctx, tx, req.ID, now); err != nil {
+				return err
+			}
+			reminders = append(reminders, m)
+		}
+		gone, err := repository.ExpiredConsentRequests(ctx, tx, now)
+		if err != nil {
+			return err
+		}
+		for _, req := range gone {
+			if err := repository.DecideConsentRequest(ctx, tx, req.ID, "expired", now); err != nil {
+				return err
+			}
+			if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_expired", PayloadRef: req.Username, RefKind: "account",
+				Text: "The link we emailed your parent or guardian expired. Send a new one from Settings."}); err != nil {
+				return err
+			}
+			expired++
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	sent := 0
+	for _, m := range reminders {
+		if s.Mailer == nil {
+			break
+		}
+		if err := s.Mailer.Send(ctx, parentConsentMessage(m)); err != nil {
+			slog.WarnContext(ctx, "parent consent reminder not sent", "error", err)
+			continue
+		}
+		sent++
+	}
+	slog.InfoContext(ctx, "parent consent swept", "step", "sweep", "reminded", sent, "expired", expired)
+	return nil
+}
+
+// AwaitingParent refuses an action a 13 to 17 account may not take until a
+// parent or guardian approves it.
+func AwaitingParent(p *Principal) error {
+	if p != nil && p.AwaitingParent() {
+		return forbidden("parent_consent_pending", "Your parent or guardian needs to approve your account first")
+	}
+	return nil
 }
