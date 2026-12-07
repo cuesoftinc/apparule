@@ -82,6 +82,8 @@ describe("UploadPhotosDialog", () => {
     expect(rows[1]).toHaveTextContent("Arms are hiding your waist line");
     expect(rows[1]).toHaveTextContent("then upload the side photo again");
     expect(screen.getByTestId("measure-me")).toBeDisabled();
+    // The check asked for a retake: the tile does not blame the file type.
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("removing a ready photo and cancelling call back", () => {

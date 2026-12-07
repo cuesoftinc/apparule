@@ -70,6 +70,7 @@ export function UploadPhotosDialog({
               pose={pose}
               previewUrl={photos[pose]?.previewUrl ?? null}
               failed={rejected[pose] || failedPoses.includes(pose)}
+              fileRejected={rejected[pose]}
               onFile={(file) => onFile(pose, file)}
               onRemove={() => onRemove(pose)}
             />

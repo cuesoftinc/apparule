@@ -86,6 +86,16 @@ describe("PoseDropzone", () => {
     expect(onRemove).toHaveBeenCalled();
   });
 
+  it("a retake the check asked for keeps the error tile but never names the file rule", () => {
+    render(<PoseDropzone {...base} failed fileRejected={false} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(IMAGE_RULE)).toBeNull();
+    expect(
+      screen.getByText("Drop a photo or choose a file"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("group")).toHaveAttribute("data-state", "error");
+  });
+
   it("a failed pose hides its stale photo and shows the error tile", () => {
     render(<PoseDropzone {...base} previewUrl="blob:p" failed />);
     expect(screen.queryByAltText("Front Photo preview")).toBeNull();
