@@ -1,8 +1,11 @@
 "use client";
 
-// ProfileGrid — the content under the profile tabs: the 3 column tile grid
-// with 2px gaps, six skeleton tiles while a tab loads, the tab's empty state,
-// its error with Try Again, or the private-account message.
+// ProfileGrid — the content under the profile tabs: the tile grid with 2px
+// gaps (3 columns, 4 from 1024, 5 from 1280: one tile shape, C86), skeleton
+// tiles while a tab loads, or the tab's empty state, its error with Try
+// Again, or the private-account message. A state makes the panel the page's
+// state area (the scaffold's PageState rule), centred in the space left.
+import clsx from "clsx";
 import { Bookmark, Lock, Play, Repeat2, User } from "lucide-react";
 import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -21,6 +24,9 @@ const TAB_NAME: Record<ProfileTab, string> = {
   reposts: "Reposts",
   tagged: "Tagged Looks",
 };
+
+/** One tile shape at every width; only the column count changes (C86). */
+const GRID = "grid grid-cols-3 gap-0.5 lg:grid-cols-4 xl:grid-cols-5";
 
 export interface ProfileGridProps {
   tab: ProfileTab;
@@ -104,15 +110,24 @@ export function ProfileGrid({
   onOpen,
   onRetry,
 }: ProfileGridProps) {
-  const centred = "flex flex-1 items-center justify-center";
+  const centred = "flex flex-col items-center";
+  const isState =
+    state.status === "private" ||
+    state.status === "error" ||
+    (state.status === "ready" && state.tiles.length === 0);
   return (
     <div
       id="profile-panel"
       role="tabpanel"
       aria-labelledby={`profile-tab-${tab}`}
       data-tab={tab}
+      data-page-state={isState ? "" : undefined}
       aria-busy={state.status === "loading" || undefined}
-      className="flex flex-1 flex-col"
+      className={clsx(
+        "flex flex-1 flex-col",
+        // the scaffold's PageState geometry: fill the space, centre the state
+        isState && "min-h-0 items-center justify-center py-8 md:mt-6 md:py-0",
+      )}
     >
       {state.status === "private" ? (
         <div className={centred}>
@@ -132,12 +147,15 @@ export function ProfileGrid({
           />
         </div>
       ) : state.status === "loading" ? (
-        <ul
-          className="grid grid-cols-3 gap-0.5"
-          data-testid="profile-grid-skeleton"
-        >
-          {Array.from({ length: 6 }, (_, index) => (
-            <li key={index}>
+        <ul className={GRID} data-testid="profile-grid-skeleton">
+          {Array.from({ length: 10 }, (_, index) => (
+            <li
+              key={index}
+              className={clsx(
+                index >= 6 && index < 8 && "hidden lg:block",
+                index >= 8 && "hidden xl:block",
+              )}
+            >
               <GridTile skeleton portrait />
             </li>
           ))}
@@ -147,7 +165,7 @@ export function ProfileGrid({
           <Empty tab={tab} own={own} looksAreSaved={looksAreSaved} />
         </div>
       ) : (
-        <ul className="grid grid-cols-3 gap-0.5" data-testid="profile-grid">
+        <ul className={GRID} data-testid="profile-grid">
           {state.tiles.map((tile) => (
             <li key={`${tile.kind}-${tile.id}`}>
               <GridTile

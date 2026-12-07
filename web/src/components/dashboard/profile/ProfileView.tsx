@@ -33,6 +33,7 @@ import {
   type ProfileAction,
 } from "@/components/ui/ProfileHeader";
 import { ProfileTabs } from "@/components/ui/ProfileTabs";
+import { AppPage, PageState } from "@/components/dashboard/page-scaffold";
 import { PostDialog } from "../post/PostDialog";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import { useShellChrome } from "../shell-chrome";
@@ -183,8 +184,10 @@ export function ProfileView({ username }: { username: string }) {
           : []),
       ];
 
+  // The desktop page scaffold: from 744 the profile uses the content column
+  // (the header beside a 120 px avatar, the tile grid across the width).
   const shell = (children: React.ReactNode) => (
-    <div className="mx-auto flex min-h-[calc(100dvh-6rem)] w-full max-w-[760px] flex-col md:min-h-screen min-[1264px]:max-w-[935px]">
+    <AppPage>
       <ProfileBar
         handle={username}
         own={self}
@@ -195,12 +198,12 @@ export function ProfileView({ username }: { username: string }) {
         onMore={profile ? () => setMenuOpen(true) : undefined}
       />
       {children}
-    </div>
+    </AppPage>
   );
 
   if (error === "not_found") {
     return shell(
-      <div className="flex flex-1 items-center justify-center">
+      <PageState>
         <EmptyState
           context="profile"
           icon={Lock}
@@ -209,14 +212,14 @@ export function ProfileView({ username }: { username: string }) {
           ctaLabel="Back to Home"
           onCta={() => router.push("/dashboard")}
         />
-      </div>,
+      </PageState>,
     );
   }
   if (error === "failed") {
     return shell(
-      <div className="flex flex-1 items-center justify-center">
+      <PageState>
         <ErrorState master title="Couldn’t load this profile" onRetry={retry} />
-      </div>,
+      </PageState>,
     );
   }
 
@@ -321,8 +324,12 @@ export function ProfileView({ username }: { username: string }) {
     <>
       {shell(
         <>
-          {header}
-          <ProfileTabs selected={tab} onSelect={setTab} />
+          <div className="flex flex-col md:mt-6">{header}</div>
+          <ProfileTabs
+            selected={tab}
+            onSelect={setTab}
+            className="md:border-t md:border-border"
+          />
           <ProfileGrid
             tab={tab}
             state={gridState}
