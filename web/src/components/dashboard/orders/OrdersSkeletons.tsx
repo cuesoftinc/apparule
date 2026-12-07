@@ -54,7 +54,7 @@ export function OrderDetailSkeleton() {
       aria-label="Loading"
       className="flex flex-col"
     >
-      <div className="px-4 py-2">
+      <div className="px-4 py-2 md:px-0">
         <div className="flex gap-3 p-4">
           <Bone className="size-16 shrink-0 rounded-card" />
           <div className="flex flex-1 flex-col gap-2 pt-1">

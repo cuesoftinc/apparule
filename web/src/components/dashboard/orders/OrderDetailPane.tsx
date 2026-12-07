@@ -174,7 +174,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         ) : undefined
       }
     >
-      <div className="px-4 py-2">
+      <div className="px-4 py-2 md:px-0">
         <RequestCard
           order={order}
           role={role}
@@ -182,7 +182,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
           className="max-w-[361px]"
         />
       </div>
-      <NoticeRow {...banner} testId="order-banner" />
+      <NoticeRow {...banner} testId="order-banner" className="md:px-0" />
       <SectionHead>Progress</SectionHead>
       <ol className="px-4" aria-label="Progress" data-testid="order-timeline">
         {timeline.map((row, i) => (
