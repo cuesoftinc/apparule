@@ -311,6 +311,8 @@ for (const width of WIDTHS) {
         await holdState(page, spec, state);
         await page.goto(spec.route);
         await expect(page.locator("[data-page-header] h1")).toBeVisible();
+        // the loaded page, not its skeleton
+        await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
         if (state !== "default") {
           await expect(page.locator("[data-page-state] > *")).toBeVisible();
         }
