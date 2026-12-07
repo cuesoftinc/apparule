@@ -78,7 +78,8 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 }
 
 // AnonymousRead is the set of reads open without signing in (openapi security
-// []): an event page and its calendar file, and the fashion weeks.
+// []): an event page and its calendar file, the fashion weeks, and a post with
+// its comments (the share permalink).
 func AnonymousRead(r *http.Request) bool {
 	if r.Method != http.MethodGet {
 		return false
@@ -94,6 +95,9 @@ func AnonymousRead(r *http.Request) bool {
 		return singleSegment(strings.TrimPrefix(path, "fashion-weeks/"))
 	case strings.HasPrefix(path, "events/"):
 		return singleSegment(strings.TrimPrefix(path, "events/"))
+	case strings.HasPrefix(path, "posts/"):
+		id, rest, _ := strings.Cut(strings.TrimPrefix(path, "posts/"), "/")
+		return singleSegment(id) && (rest == "" || rest == "comments")
 	}
 	return false
 }

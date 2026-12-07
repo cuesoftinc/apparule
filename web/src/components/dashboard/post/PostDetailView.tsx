@@ -42,6 +42,8 @@ export interface PostDetailViewProps {
   variant?: PostDetailVariant;
   /** Page variant: the viewer has no session, so Sign In to Request leads. */
   signedOut?: boolean;
+  /** Signed out: like, save, repost, comment likes and replies lead here. */
+  onSignInRequired?: () => void;
   onClose?: () => void;
   onBack?: () => void;
   onRequest?: (post: Post) => void;
@@ -226,6 +228,7 @@ export function PostDetailView({
   postId,
   variant = "dialog",
   signedOut = false,
+  onSignInRequired,
   onClose,
   onBack,
   onRequest,
@@ -296,7 +299,11 @@ export function PostDetailView({
     if (!ok) setDraft(text);
   };
 
+  /** Set when a signed-out visitor acts: the action leads to sign in. */
+  const gate = signedOut ? onSignInRequired : undefined;
+
   const startReply = (c: { id: string; author: { username: string } }) => {
+    if (gate) return gate();
     setReplyTo({ id: c.id, username: c.author.username });
     setDraft((d) => (d.trim() ? d : `@${c.author.username} `));
     if (!wide) setSheetOpen(true);
@@ -323,7 +330,7 @@ export function PostDetailView({
       // clipboard unavailable
     }
     showToast({ kind: "neutral", message: "Link copied" });
-    void detail.share().catch(() => undefined);
+    if (!signedOut) void detail.share().catch(() => undefined);
   };
 
   const composer = (
@@ -347,7 +354,7 @@ export function PostDetailView({
       posting={thread.posting}
       designerUsername={post.designer.username}
       hasMore={thread.hasMore}
-      onLike={thread.toggleLike}
+      onLike={gate ? () => gate() : thread.toggleLike}
       onReply={startReply}
       onRetry={thread.retry}
       onLoadMore={thread.loadMore}
@@ -450,9 +457,12 @@ export function PostDetailView({
           repostCount={post.repost_count ?? 0}
           shareCount={post.share_count ?? 0}
           onToggleLike={() =>
-            void guard("Couldn't like the post", detail.toggleLike)
+            gate
+              ? gate()
+              : void guard("Couldn't like the post", detail.toggleLike)
           }
           onToggleSave={() => {
+            if (gate) return gate();
             const wasSaved = post.saved;
             void guard("Couldn't save the post", () =>
               detail.toggleSave().then(() => {
@@ -463,7 +473,7 @@ export function PostDetailView({
             );
           }}
           onToggleRepost={() =>
-            void guard("Couldn't repost", detail.toggleRepost)
+            gate ? gate() : void guard("Couldn't repost", detail.toggleRepost)
           }
           onComment={openComments}
           onShare={() => void copyLink()}
