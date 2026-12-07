@@ -20,8 +20,10 @@ let queue: {
   forbidden: boolean;
 };
 
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search),
+  useRouter: () => ({ push }),
 }));
 vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
 vi.mock("@/controllers/use-moderation", () => ({
