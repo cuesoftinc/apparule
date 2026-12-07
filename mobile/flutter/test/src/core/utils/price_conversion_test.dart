@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const rates = kSampleFxRates;
+  final rates = kSampleFxRates;
 
   group('convertedCompact', () {
     test('pounds read as about naira in millions', () {

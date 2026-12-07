@@ -31,10 +31,11 @@ class SamplePrice {
   /// The approximate naira value as `about ₦1.2m`, computed from the rate
   /// table, never typed. Null when the price is already in naira.
   String? get approximateNaira {
+    const naira = (currency: 'NGN');
     final compact = convertedCompact(
       minor,
       from: currency,
-      to: 'NGN',
+      to: naira.currency,
       rates: kSampleFxRates,
     );
     return compact == null ? null : 'about $compact';

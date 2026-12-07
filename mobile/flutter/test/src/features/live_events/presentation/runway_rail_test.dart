@@ -56,6 +56,8 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    final sub = container.listen(runwayRailProvider, (_, _) {});
+    addTearDown(sub.close);
 
     final cards = await container.read(runwayRailProvider.future);
 

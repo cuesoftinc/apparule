@@ -22,7 +22,7 @@ void main() {
     r'Provider<\w+>\(\s*\(ref\)\s*(?:=>|\{[^}]*return)\s*'
     r'(?:const\s+)?(\w+Fake)\(',
   );
-  final devPath = RegExp(r"""['"](/(?:demo|social)/[^'"]*)['"]""");
+  final devPath = RegExp("""['"](/(?:demo|social)/[^'"]*)['"]""");
   for (final entity in Directory('lib/src').listSync(recursive: true)) {
     if (entity is! File || !entity.path.endsWith('.dart')) continue;
     final path = entity.path;

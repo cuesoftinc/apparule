@@ -80,19 +80,21 @@ const List<(String, String)> _ctas = <(String, String)>[
 
 /// What the picker calls a currency; one it does not name reads as its
 /// symbol. The choices themselves are the rate card's.
-const Map<String, String> _currencyNames = <String, String>{
-  'NGN': 'Naira',
-  'USD': 'Dollar',
-  'GBP': 'Pound',
-  'EUR': 'Euro',
-  'GHS': 'Cedi',
-  'KES': 'Shilling',
-  'ZAR': 'Rand',
-};
+const List<({String currency, String name})> _currencyNames =
+    <({String currency, String name})>[
+      (currency: 'NGN', name: 'Naira'),
+      (currency: 'USD', name: 'Dollar'),
+      (currency: 'GBP', name: 'Pound'),
+      (currency: 'EUR', name: 'Euro'),
+      (currency: 'GHS', name: 'Cedi'),
+      (currency: 'KES', name: 'Shilling'),
+      (currency: 'ZAR', name: 'Rand'),
+    ];
 
 /// The currency's name as the picker shows it, or its symbol when unnamed.
 String _currencyName(String code) =>
-    _currencyNames[code] ?? currencySymbol(code);
+    _currencyNames.where((c) => c.currency == code).firstOrNull?.name ??
+    currencySymbol(code);
 
 /// New Campaign: four steps in one screen. Creative (a post of yours, or a
 /// photo for a story ad, a headline and a button), Audience (everyone,

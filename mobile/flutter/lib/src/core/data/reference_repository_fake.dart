@@ -1,20 +1,25 @@
 import 'package:apparule/src/core/data/reference_repository.dart';
 
+const List<({String currency, double perUnit})> _sampleRates =
+    <({String currency, double perUnit})>[
+      (currency: 'NGN', perUnit: 1),
+      (currency: 'USD', perUnit: 1500),
+      (currency: 'GBP', perUnit: 1650),
+      (currency: 'EUR', perUnit: 1400),
+      (currency: 'GHS', perUnit: 140),
+      (currency: 'KES', perUnit: 12),
+      (currency: 'ZAR', perUnit: 87),
+      (currency: 'XOF', perUnit: 2.66),
+      (currency: 'AED', perUnit: 422),
+      (currency: 'KRW', perUnit: 1.12),
+      (currency: 'JPY', perUnit: 10.3),
+    ];
+
 /// The dev set's exchange rates: the indicative naira rates the API serves.
-const FxTable kSampleFxRates = FxTable(
-  base: 'NGN',
+final FxTable kSampleFxRates = FxTable(
+  base: _sampleRates.first.currency,
   perUnit: <String, double>{
-    'NGN': 1,
-    'USD': 1500,
-    'GBP': 1650,
-    'EUR': 1400,
-    'GHS': 140,
-    'KES': 12,
-    'ZAR': 87,
-    'XOF': 2.66,
-    'AED': 422,
-    'KRW': 1.12,
-    'JPY': 10.3,
+    for (final rate in _sampleRates) rate.currency: rate.perUnit,
   },
 );
 
@@ -38,15 +43,17 @@ const List<CountryInfo> kSampleCountries = <CountryInfo>[
 class ReferenceRepositoryFake implements ReferenceRepository {
   const ReferenceRepositoryFake({
     this.countryList = kSampleCountries,
-    this.rates = kSampleFxRates,
+    this.rates,
   });
 
   final List<CountryInfo> countryList;
-  final FxTable rates;
+
+  /// The rates served; null serves [kSampleFxRates].
+  final FxTable? rates;
 
   @override
   Future<List<CountryInfo>> countries() async => countryList;
 
   @override
-  Future<FxTable> fxRates() async => rates;
+  Future<FxTable> fxRates() async => rates ?? kSampleFxRates;
 }
