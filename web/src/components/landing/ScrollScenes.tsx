@@ -18,7 +18,8 @@ export const SCENE_CARD_COLS_FLIP_CLASS =
 export const SCENE_PHOTO_CLASS =
   "relative aspect-[327/360] overflow-hidden rounded-[14px] min-[744px]:mx-auto min-[744px]:aspect-[520/512] min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-16rem)*520/512))] min-[1024px]:mx-0 min-[1024px]:w-full";
 export const SCENE_PHOTO_FLIP_CLASS = "min-[1024px]:order-2";
-export const SCENE_TEXT_CLASS = "flex min-w-0 flex-col gap-2 min-[744px]:gap-4";
+export const SCENE_TEXT_CLASS =
+  "flex min-w-0 flex-col gap-3 min-[744px]:gap-4 min-[1024px]:gap-5";
 export const SCENE_STAGE_CLASS =
   "sticky top-[calc(var(--landing-nav-h)+1rem)] min-[744px]:top-[calc(var(--landing-nav-h)+1.5rem)] motion-reduce:static";
 export const SCENE_SCRUB_CLASS =
@@ -88,8 +89,8 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
             ) : null}
           </div>
           <div className={SCENE_TEXT_CLASS}>
-            <h3 className={ty("heading")}>{scene.title}</h3>
-            <p className={ty("body")}>{scene.description}</p>
+            <h3 className={ty("section")}>{scene.title}</h3>
+            <p className={ty("lead")}>{scene.description}</p>
           </div>
         </div>
       </div>

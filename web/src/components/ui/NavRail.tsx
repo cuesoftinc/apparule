@@ -188,7 +188,7 @@ export function NavRail({
     >
       <div
         className={clsx(
-          "flex items-center pb-6 pt-2",
+          "flex h-16 items-center pb-6 pt-2",
           expanded ? "pl-3" : "justify-center",
         )}
       >

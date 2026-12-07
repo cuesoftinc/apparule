@@ -45,7 +45,7 @@ import { DiscoverSearch } from "./DiscoverSearch";
 const PAD = "px-4 md:max-[1439px]:px-10";
 const GRID =
   "grid grid-cols-3 gap-px md:grid-cols-4 md:gap-1 md:max-[1439px]:px-10 min-[1440px]:px-4";
-const TILE = "h-[168px] md:h-[263px]";
+const TILE = "h-[168px] md:aspect-square md:h-auto";
 const DESIGNERS_SHOWN = 3;
 
 function SectionHead({
