@@ -85,13 +85,13 @@ test("robots.txt fences the app and references the sitemap on the live host, and
   const body = await res.text();
   expect(body).toMatch(/User-Agent: \*/i);
   if (OPEN_SOURCE) {
-    expect(body).toMatch(/Allow: \//i);
+    expect(body).toMatch(/^Allow: \//im);
     expect(body).toMatch(/Disallow: \/dashboard/i);
     expect(body).toMatch(/Disallow: \/api/i);
     expect(body).toContain(`Sitemap: ${product.base}/sitemap.xml`);
   } else {
     expect(body).toMatch(/Disallow: \/\s/i);
-    expect(body).not.toMatch(/Allow:/i);
+    expect(body).not.toMatch(/^Allow:/im);
     expect(body).not.toContain("Sitemap:");
   }
 });
