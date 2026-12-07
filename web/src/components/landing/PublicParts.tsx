@@ -61,14 +61,16 @@ export function Steps({ steps }: { steps: readonly string[] }) {
   );
 }
 
-/** The Trust check rows: a tinted check, a title and its line, hairlines between. */
+/** The Trust check rows: a mark, a title and its line, hairlines between. The check says done; the neutral mark (the neutral Pill's ground and ink) only lists. */
 export function FactList({
   facts,
   labelledBy,
+  mark = "check",
   className,
 }: {
   facts: readonly PublicFact[];
   labelledBy?: string;
+  mark?: "check" | "neutral";
   className?: string;
 }) {
   return (
@@ -90,12 +92,24 @@ export function FactList({
             index > 0 && "border-t border-ln-line",
           )}
         >
-          <span
-            data-pop=""
-            className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint"
-          >
-            <CheckMark className="text-ln-fits" />
-          </span>
+          {mark === "check" ? (
+            <span
+              data-pop=""
+              data-mark="check"
+              className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint"
+            >
+              <CheckMark className="text-ln-fits" />
+            </span>
+          ) : (
+            <span
+              data-pop=""
+              data-mark="neutral"
+              aria-hidden="true"
+              className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-ln-ground"
+            >
+              <span className="size-1.5 rounded-full bg-ln-text-2" />
+            </span>
+          )}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={ty("bodyStrong")}>{fact.title}</span>
             <span className={ty("body")}>{fact.body}</span>

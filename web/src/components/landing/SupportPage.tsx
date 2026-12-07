@@ -26,7 +26,7 @@ export function SupportPage() {
                 {SUPPORT_EMAIL}
               </TextLink>
             </InfoCard>
-            <InfoCard icon="user" {...page.phone}>
+            <InfoCard icon="phone" {...page.phone}>
               <ul className="m-0 flex list-none flex-col p-0">
                 {SUPPORT_PHONES.map((phone) => (
                   <li key={phone}>

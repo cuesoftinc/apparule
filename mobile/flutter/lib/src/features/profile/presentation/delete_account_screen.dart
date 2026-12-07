@@ -106,9 +106,9 @@ class DeleteAccountScreen extends ConsumerWidget {
                       detail: l10n.deleteAccountActivityDetail,
                     ),
                     AppInfoRow(
-                      icon: AppIcons.bag,
-                      title: l10n.deleteAccountWishTitle,
-                      detail: l10n.deleteAccountWishDetail,
+                      icon: AppIcons.messages,
+                      title: l10n.deleteAccountMessagesTitle,
+                      detail: l10n.deleteAccountMessagesDetail,
                     ),
                   ],
                   Text(

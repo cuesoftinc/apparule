@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { DELETED, KEPT_NOTE } from "@/lib/account-deletion";
 import { push, replace, settingsData } from "./settings-test-utils";
 
 let data = settingsData();
@@ -26,19 +27,14 @@ describe("DeleteAccountPane", () => {
   it("lists what gets deleted with both buttons", () => {
     render(<DeleteAccountPane />);
     expect(screen.getByText("What Gets Deleted")).toBeInTheDocument();
-    for (const row of [
-      "Profile and sign-in",
-      "Photos and measurements",
-      "Saved looks and activity",
-      "Wish list and cart",
-    ]) {
-      expect(screen.getByText(row)).toBeInTheDocument();
+    for (const row of Object.values(DELETED)) {
+      expect(screen.getByText(row.title)).toBeInTheDocument();
+      expect(screen.getByText(row.short)).toBeInTheDocument();
     }
-    expect(
-      screen.getByText(
-        "Records of paid orders may be kept where the law requires it.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(
+      Object.keys(DELETED).length,
+    );
+    expect(screen.getByText(KEPT_NOTE)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Delete My Account" }),
     ).toBeEnabled();

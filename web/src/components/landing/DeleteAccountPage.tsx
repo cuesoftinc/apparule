@@ -1,5 +1,4 @@
 import clsx from "clsx";
-import { DELETE_ACCOUNT_SCREEN } from "@/lib/support";
 import { ty } from "./landing-type";
 import { DELETE_PAGE } from "./public-pages-content";
 import { PublicPage } from "./PublicPage";
@@ -7,7 +6,8 @@ import { FactList, InfoCard, Steps, TextLink } from "./PublicParts";
 import { LandingButton, Section, SectionHeader } from "./parts";
 
 // Delete Your Apparule Account: the three ways to ask (app, web, email), what
-// happens next, then what is deleted beside what is kept.
+// happens next, then what is deleted beside what is kept. Only what is deleted
+// wears the check; the rules and what is kept wear the neutral mark.
 export function DeleteAccountPage() {
   const page = DELETE_PAGE;
   return (
@@ -37,10 +37,10 @@ export function DeleteAccountPage() {
                 {way.steps.length > 0 ? <Steps steps={way.steps} /> : null}
                 {"action" in way && way.action ? (
                   <LandingButton
-                    href={DELETE_ACCOUNT_SCREEN}
+                    href={way.action.href}
                     className="mt-auto w-full"
                   >
-                    {way.action}
+                    {way.action.label}
                   </LandingButton>
                 ) : null}
               </InfoCard>
@@ -55,14 +55,18 @@ export function DeleteAccountPage() {
             title={page.next.title}
             titleId="next-heading"
           />
-          <FactList facts={page.next.facts} labelledBy="next-heading" />
+          <FactList
+            facts={page.next.facts}
+            labelledBy="next-heading"
+            mark="neutral"
+          />
         </div>
       </Section>
       <Section tone="ground" labelledBy="deleted-heading">
         <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-4">
           {[
-            { id: "deleted-heading", ...page.deleted },
-            { id: "kept-heading", ...page.kept },
+            { id: "deleted-heading", mark: "check" as const, ...page.deleted },
+            { id: "kept-heading", mark: "neutral" as const, ...page.kept },
           ].map((group) => (
             <div key={group.id} className="flex min-w-0 flex-col gap-4">
               <h2 id={group.id} className={ty("heading")}>
@@ -71,6 +75,7 @@ export function DeleteAccountPage() {
               <FactList
                 facts={group.facts}
                 labelledBy={group.id}
+                mark={group.mark}
                 className="flex-1"
               />
             </div>

@@ -4,8 +4,9 @@
 // The account is removed after 30 days; signing in before then cancels it.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, Image as ImageIcon, ShoppingBag, User } from "lucide-react";
+import { Heart, Image as ImageIcon, Send, User } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { DELETED, KEPT_NOTE } from "@/lib/account-deletion";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -19,28 +20,13 @@ import {
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
 
+// What the sweep deletes, in the words the public page and the app use (lib/account-deletion.ts).
 const GONE = [
-  {
-    icon: User,
-    title: "Profile and sign-in",
-    detail: "Your name, email and linked Apple or Google account.",
-  },
-  {
-    icon: ImageIcon,
-    title: "Photos and measurements",
-    detail: "Body photos, measurements and your 3D body model.",
-  },
-  {
-    icon: Heart,
-    title: "Saved looks and activity",
-    detail: "Likes, saves, comments and who you follow.",
-  },
-  {
-    icon: ShoppingBag,
-    title: "Wish list and cart",
-    detail: "Items you saved to order later.",
-  },
-];
+  { icon: User, ...DELETED.profile },
+  { icon: ImageIcon, ...DELETED.photos },
+  { icon: Heart, ...DELETED.activity },
+  { icon: Send, ...DELETED.messages },
+].map(({ icon, title, short }) => ({ icon, title, detail: short }));
 
 export function DeleteAccountPane() {
   const settings = useSettingsData();
@@ -133,9 +119,7 @@ export function DeleteAccountPane() {
               ))}
             </ul>
           )}
-          <p className="text-caption text-text-2">
-            Records of paid orders may be kept where the law requires it.
-          </p>
+          <p className="text-caption text-text-2">{KEPT_NOTE}</p>
           <div className="mt-auto flex flex-col gap-3 pt-10">
             <Button
               kind="destructive"

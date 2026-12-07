@@ -51,7 +51,7 @@
   },
   "welcomeLegalTerms": "Terms of service",
   "@welcomeLegalTerms": {
-    "description": "Welcome screen legal link → https://terms.cuesoft.io."
+    "description": "Welcome screen legal link → https://terms.cuesoft.io/apparule/."
   },
   "welcomeLegalAnd": "and",
   "@welcomeLegalAnd": {
@@ -59,7 +59,7 @@
   },
   "welcomeLegalPrivacy": "Privacy policy",
   "@welcomeLegalPrivacy": {
-    "description": "Welcome screen legal link → https://privacy.cuesoft.io."
+    "description": "Welcome screen legal link → https://privacy.cuesoft.io/apparule/."
   },
   "welcomeLegalEnd": ".",
   "@welcomeLegalEnd": {
@@ -67,11 +67,11 @@
   },
   "signInLegalTerms": "Terms of service",
   "@signInLegalTerms": {
-    "description": "Legal footer link text → https://terms.cuesoft.io."
+    "description": "Legal footer link text → https://terms.cuesoft.io/apparule/."
   },
   "signInLegalPrivacy": "Privacy policy",
   "@signInLegalPrivacy": {
-    "description": "Legal footer link text → https://privacy.cuesoft.io."
+    "description": "Legal footer link text → https://privacy.cuesoft.io/apparule/."
   },
   "emailRequestEyebrow": "Step 1 of 2",
   "emailRequestHeading": "What’s Your Email?",
@@ -1339,14 +1339,14 @@
   "deleteAccountSubtitle": "Your account is deleted after 30 days, and signing in before then cancels it.",
   "deleteAccountListLabel": "What Gets Deleted",
   "deleteAccountProfileTitle": "Profile and sign-in",
-  "deleteAccountProfileDetail": "Your name, email and linked Apple or Google account.",
+  "deleteAccountProfileDetail": "Your name, email, photo and bio, and your linked Apple or Google account.",
   "deleteAccountPhotosTitle": "Photos and measurements",
   "deleteAccountPhotosDetail": "Body photos, measurements and your 3D body model.",
-  "deleteAccountActivityTitle": "Saved looks and activity",
-  "deleteAccountActivityDetail": "Likes, saves, comments and who you follow.",
-  "deleteAccountWishTitle": "Wish list and cart",
-  "deleteAccountWishDetail": "Items you saved to order later.",
-  "deleteAccountRetentionNote": "Records of paid orders may be kept where the law requires it.",
+  "deleteAccountActivityTitle": "Posts and activity",
+  "deleteAccountActivityDetail": "Posts, stories, likes, saves, comments and who you follow.",
+  "deleteAccountMessagesTitle": "Messages you sent",
+  "deleteAccountMessagesDetail": "Their words and photos are erased from every chat.",
+  "deleteAccountRetentionNote": "Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, for as long as the law requires.",
   "deleteAccountDelete": "Delete My Account",
   "deleteAccountKeep": "Keep My Account",
   "deleteAccountLoadFailedTitle": "Couldn’t load your account",

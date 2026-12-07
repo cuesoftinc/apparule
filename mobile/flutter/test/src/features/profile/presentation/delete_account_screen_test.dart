@@ -50,15 +50,20 @@ void main() {
           // ignore: lines_longer_than_80_chars
           'Your account is deleted after 30 days, and signing in before then cancels it.',
           'What Gets Deleted',
+          // The words of web/src/lib/account-deletion.ts, which the sweep holds true.
           'Profile and sign-in',
-          'Your name, email and linked Apple or Google account.',
+          // The shared deletion words: one line keeps them greppable.
+          // ignore: lines_longer_than_80_chars
+          'Your name, email, photo and bio, and your linked Apple or Google account.',
           'Photos and measurements',
           'Body photos, measurements and your 3D body model.',
-          'Saved looks and activity',
-          'Likes, saves, comments and who you follow.',
-          'Wish list and cart',
-          'Items you saved to order later.',
-          'Records of paid orders may be kept where the law requires it.',
+          'Posts and activity',
+          'Posts, stories, likes, saves, comments and who you follow.',
+          'Messages you sent',
+          'Their words and photos are erased from every chat.',
+          // The shared kept note: one line keeps it greppable.
+          // ignore: lines_longer_than_80_chars
+          'Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, for as long as the law requires.',
           'Delete My Account',
           'Keep My Account',
         ]) {
