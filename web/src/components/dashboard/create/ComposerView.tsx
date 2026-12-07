@@ -43,15 +43,20 @@ import {
 } from "@/components/dashboard/page-scaffold";
 import { useToasts } from "../toast-context";
 
-/** The page title and its one line, from 744 (the phone keeps its bar). */
-function ComposerHeader() {
+/**
+ * The page title, from 744 (the phone keeps its bar), and for a designer the
+ * posting rules under it; a person who cannot post is not shown them.
+ */
+function ComposerHeader({ rules = true }: { rules?: boolean }) {
   return (
     <>
       <PageHeader title="Post an Outfit" hideOnPhone />
-      <p className="hidden text-body text-text-2 md:mt-1 md:block">
-        Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
-        as Reels.
-      </p>
+      {rules ? (
+        <p className="hidden text-body text-text-2 md:mt-1 md:block">
+          Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
+          as Reels.
+        </p>
+      ) : null}
     </>
   );
 }
@@ -112,7 +117,7 @@ export function ComposerView() {
     return (
       <AppPage>
         <PhoneHeader />
-        <ComposerHeader />
+        <ComposerHeader rules={false} />
         <PageState>
           <CreatorState
             kind="locked"
@@ -200,32 +205,44 @@ export function ComposerView() {
               aria-required
             />
 
-            <h2 className="flex h-12 items-center px-4 text-body font-semibold text-text">
-              Style Tags
-            </h2>
-            <ul className="flex flex-wrap gap-2" aria-label="Style tags">
-              {STYLE_TAGS.map((tag) => {
-                const selected = details.styleTags.includes(tag);
-                return (
-                  <li key={tag} className="flex h-11 items-center">
-                    <button
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => composer.toggleTag(tag)}
-                      className={clsx(
-                        "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
-                        "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                        selected
-                          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
-                          : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
-                      )}
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="style-tags-title"
+                data-field-label=""
+                className="text-micro font-semibold text-text"
+              >
+                Style Tags
+              </h2>
+              <ul
+                className="flex flex-wrap gap-2"
+                aria-labelledby="style-tags-title"
+              >
+                {STYLE_TAGS.map((tag) => {
+                  const selected = details.styleTags.includes(tag);
+                  return (
+                    <li
+                      key={tag}
+                      className="flex h-11 items-center pointer-fine:h-8"
                     >
-                      {tag}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => composer.toggleTag(tag)}
+                        className={clsx(
+                          "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
+                          "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                          selected
+                            ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
+                            : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
+                        )}
+                      >
+                        {tag}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
 
             <LineInput
               label="Base Price"
@@ -238,7 +255,7 @@ export function ComposerView() {
               helper="Customers see this as the starting price."
             />
 
-            <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">
+            <div data-toggle-row="" className="flex h-14 items-center gap-3.5">
               <User size={24} className="shrink-0 text-text" aria-hidden />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span id="quote-title" className="text-body text-text">

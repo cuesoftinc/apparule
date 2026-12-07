@@ -1,9 +1,11 @@
 "use client";
 
 // Media side of the composer (Figma "Media Dropzone", "Media Grid", "Photo",
-// "Add Photos"): the empty drop target, the grid of photos with remove and
-// drag-reorder, the Add Photos tile (it lights while a file is dragged over
-// it) and the count line. Click or Enter opens the file picker; a photo moves
+// "Add Photos"): the empty drop target; once photos are added, from 744 the
+// cover at the drop target's size over a grid of photos that spans the
+// column (4 across, 5 from 1280), on a phone the grid of 110 px tiles; remove
+// and drag-reorder, the Add Photos tile (it lights while a file is dragged
+// over it) and the count line. Click or Enter opens the file picker; a photo moves
 // with the mouse, or with Alt and the arrow keys.
 import clsx from "clsx";
 import { Upload, X } from "lucide-react";
@@ -165,9 +167,26 @@ export const ComposerMedia = forwardRef<
         </>
       ) : (
         <>
+          {/* From 744 the cover fills the drop target's room, the photos
+              under it share the column's width. */}
+          <figure
+            data-testid="composer-stage"
+            className="relative hidden aspect-[408/350] w-full overflow-hidden rounded-[16px] bg-raised md:block"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
+            <img
+              src={photos[0].previewUrl}
+              alt=""
+              draggable={false}
+              className="size-full object-contain"
+            />
+            <figcaption className="absolute bottom-3 left-3 rounded-pill bg-media-pill px-3 py-1.5 text-caption font-semibold text-on-media">
+              Cover
+            </figcaption>
+          </figure>
           <ul
             data-testid="composer-tiles"
-            className="grid grid-cols-[repeat(auto-fill,var(--tile))] gap-2 max-md:[--tile:110px] md:max-[1263px]:[--tile:108px] min-[1264px]:[--tile:134px]"
+            className="grid grid-cols-[repeat(auto-fill,110px)] gap-2 md:grid-cols-4 xl:grid-cols-5"
           >
             {photos.map((photo, index) => (
               <li
