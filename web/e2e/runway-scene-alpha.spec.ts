@@ -32,7 +32,7 @@ const SLAB_MAX_SHARE = 0.002;
 // Her red gown: enough of it in the canvas to know she was drawn.
 const WALKER_MIN_SHARE = 0.01;
 // Near the end of the scroll she walks up to the camera and fills the frame.
-const WALKER_NEAR_SHARE = 0.05;
+const WALKER_NEAR_SHARE = 0.07;
 
 test.setTimeout(120_000);
 
