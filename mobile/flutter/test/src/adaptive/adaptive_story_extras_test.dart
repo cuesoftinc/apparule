@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
+import 'package:apparule/src/core/ui/creator_layouts.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -293,24 +298,21 @@ void main() {
     });
 
     group('Story Creator at $name', () {
-      _ipadTest('Capture is a camera card with no rail', (tester) async {
+      _ipadTest('Capture is the 9:16 card as tall as the window allows', (
+        tester,
+      ) async {
         await _open(tester, window, '/create/story');
         expect(find.byType(AppSideRail), findsNothing);
         expect(find.byType(CameraChrome), findsOneWidget);
-        final portrait = window.height > window.width;
-        final card = tester.getRect(
-          find
-              .ancestor(
-                of: find.byType(CameraChrome),
-                matching: find.byType(ClipRRect),
-              )
-              .first,
-        );
-        final height = portrait ? 852.0 : window.height - 48;
-        expect(card.height, closeTo(height, 1));
-        expect(card.width, closeTo(portrait ? story.width : 321, 1.5));
+        final layout = CameraWindowLayout.of(window, EdgeInsets.zero);
+        final card = tester.getRect(find.byKey(CameraWindowLayout.cardKey));
+        expect(card, rectMoreOrLessEquals(layout.card, epsilon: 1));
+        expect(card.width / card.height, closeTo(9 / 16, 0.01));
         expect(card.center.dx, closeTo(centre.dx, 1));
-        expect(card.center.dy, closeTo(centre.dy, 1));
+        // The close and the tools stand at the left margin, off the card.
+        final close = tester.getRect(find.bySemanticsLabel('Close'));
+        expect(close.right, lessThan(card.left));
+        expect(close.left, lessThanOrEqualTo(layout.margin));
       });
 
       _ipadTest('Capture taps: mode, gallery, close', (tester) async {
@@ -321,7 +323,7 @@ void main() {
         expect(find.byType(CameraChrome), findsNothing);
       });
 
-      _ipadTest('Capture denied is a State Card on the window centre', (
+      _ipadTest('Capture denied is a State Card in the camera card', (
         tester,
       ) async {
         await _open(
@@ -331,11 +333,16 @@ void main() {
           camera: CameraServiceFake(permissionDenied: true),
         );
         expect(find.byType(StateMessage), findsOneWidget);
+        final layout = CameraWindowLayout.of(window, EdgeInsets.zero);
         final card = tester.getRect(find.byType(StoryStateCard));
-        expect(card.width, closeTo(409, 0.5));
-        expect(card.height, closeTo(320, 1));
-        expect(card.center.dx, closeTo(centre.dx, 1));
-        expect(card.center.dy, closeTo(centre.dy, 1));
+        expect(
+          card.width,
+          closeTo(math.min(409, layout.card.width - 32), 0.5),
+        );
+        expect(card.center.dx, closeTo(layout.card.center.dx, 1));
+        expect(card.center.dy, closeTo(layout.card.center.dy, 1));
+        // The gallery still works without the camera.
+        expect(find.bySemanticsLabel('Gallery'), findsOneWidget);
         await tester.tap(find.text('Open Settings'));
         await tester.pump();
         await tester.tap(find.bySemanticsLabel('Close'));
@@ -343,29 +350,26 @@ void main() {
         expect(find.byType(StoryStateCard), findsNothing);
       });
 
-      _ipadTest('Edit is a story card with the controls on it', (tester) async {
+      _ipadTest('Edit is the story card with the controls around it', (
+        tester,
+      ) async {
         await _open(tester, window, '/create/story', states: 'post-uploading');
         await _shoot(tester);
         expect(find.text('Followers'), findsOneWidget);
+        final layout = CameraWindowLayout.of(window, EdgeInsets.zero);
         final audience = tester.getRect(find.text('Followers'));
-        final card = tester.getRect(
-          find
-              .ancestor(
-                of: find.text('Followers'),
-                matching: find.byWidgetPredicate(
-                  (w) =>
-                      w is SizedBox &&
-                      (w.width ?? 0) > 0 &&
-                      ((w.width ?? 0) - story.width).abs() < 1 &&
-                      ((w.height ?? 0) - story.height).abs() < 1,
-                ),
-              )
-              .first,
-        );
-        expect(card.center.dx, closeTo(centre.dx, 1));
-        expect(card.top, closeTo(window.height > window.width ? 30 : 24, 1));
-        // 92 above the card bottom (the chip is 44 tall).
-        expect(card.bottom - audience.center.dy, closeTo(92 + 22, 6));
+        final post = tester.getRect(find.bySemanticsLabel('Post story'));
+        // The audience and Post stand off the card: under it in portrait,
+        // in the right column in landscape.
+        if (layout.landscape) {
+          expect(audience.left, greaterThan(layout.card.right));
+          expect(post.left, greaterThan(layout.card.right));
+        } else {
+          expect(audience.top, greaterThan(layout.card.bottom));
+          expect(post.top, greaterThan(layout.card.bottom));
+        }
+        final text = tester.getRect(find.bySemanticsLabel('Text'));
+        expect(text.right, lessThan(layout.card.left));
         await tester.tap(find.bySemanticsLabel('Text'));
         await tester.pump();
         await tester.enterText(find.byType(TextField), 'Ready in five days');
@@ -374,7 +378,7 @@ void main() {
         expect(find.text('Ready in five days'), findsOneWidget);
       });
 
-      _ipadTest('Posting is a centred column with the button under the note', (
+      _ipadTest('Posting is the story beside or above the progress', (
         tester,
       ) async {
         await _open(tester, window, '/create/story', states: 'post-uploading');
@@ -383,14 +387,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Posting'), findsOneWidget);
         expect(find.text('Uploading · 42%'), findsOneWidget);
-        final column = window.width >= 840
-            ? 561.0
-            : (468 + (window.width - 744) * 2 / 3).roundToDouble();
+        final margin = AdaptiveMetrics.pageMargin(window.width);
         final done = tester.getRect(find.widgetWithText(Button, 'Done'));
-        expect(done.width, closeTo(column - 32, 2));
-        expect(done.center.dx, closeTo(centre.dx, 1));
-        final note = tester.getRect(find.textContaining('You can leave'));
-        expect(done.top - note.bottom, closeTo(24, 6));
+        expect(done.right, closeTo(window.width - margin, 1));
+        final preview = tester.getRect(find.byKey(CreatorFormPage.previewKey));
+        if (window.height > window.width) {
+          expect(preview.width, closeTo(window.width, 1));
+        } else {
+          expect(preview.left, 0);
+        }
         await tester.tap(find.text('Done'));
         await _settle(tester);
       });
