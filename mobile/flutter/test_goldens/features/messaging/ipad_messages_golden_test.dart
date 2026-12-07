@@ -23,7 +23,11 @@ void main() {
     builder: () => GoldenTestGroup(
       columns: 2,
       children: <GoldenTestScenario>[
-        scenario('iPad portrait', const MessagesScreen(), const Size(744, 1133)),
+        scenario(
+          'iPad portrait',
+          const MessagesScreen(),
+          const Size(744, 1133),
+        ),
         scenario(
           'iPad landscape',
           const MessagesScreen(),

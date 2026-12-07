@@ -567,37 +567,47 @@ class PadSnapshotError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            kPadInset,
-            AppSpaceTokens.s16,
-            kPadInset,
-            0,
-          ),
-          child: _StepHeading(
-            l10n.requestStep1Heading,
-            sub: l10n.padRequestStep1Sub,
-          ),
-        ),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s40),
-              child: StateMessage(
-                kind: StateMessageKind.error,
-                icon: AppIcons.alertCircle,
-                title: l10n.padRequestLoadFailedTitle,
-                body: l10n.padOrdersLoadFailedBody,
-                actionLabel: l10n.padTryAgain,
-                onAction: onRetry,
+    // The state stands in the room under the heading, and the step scrolls
+    // when large text needs more room than it has.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  kPadInset,
+                  AppSpaceTokens.s16,
+                  kPadInset,
+                  0,
+                ),
+                child: _StepHeading(
+                  l10n.requestStep1Heading,
+                  sub: l10n.padRequestStep1Sub,
+                ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpaceTokens.s40,
+                ),
+                child: StateMessage(
+                  kind: StateMessageKind.error,
+                  icon: AppIcons.alertCircle,
+                  title: l10n.padRequestLoadFailedTitle,
+                  body: l10n.padOrdersLoadFailedBody,
+                  actionLabel: l10n.padTryAgain,
+                  onAction: onRetry,
+                ),
+              ),
+              const SizedBox(height: AppSpaceTokens.s40),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

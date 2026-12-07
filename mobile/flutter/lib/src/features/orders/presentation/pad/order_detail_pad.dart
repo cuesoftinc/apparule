@@ -864,40 +864,80 @@ class _Details extends StatelessWidget {
     );
 
     final snapshot = order.snapshot;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        heading(l10n.padDetailsMeasurements),
+    final measurements = <Widget>[
+      row(
+        AppIcons.ruler,
+        l10n.requestSnapshotValues(snapshot.measurements.length),
+        '${formatMonthDayYear(snapshot.measuredAt)} · ${snapshot.method}',
+      ),
+      for (final measurement in snapshot.measurements)
         row(
           AppIcons.ruler,
-          l10n.requestSnapshotValues(snapshot.measurements.length),
-          '${formatMonthDayYear(snapshot.measuredAt)} · ${snapshot.method}',
+          humanizeMeasureName(measurement.name),
+          '${formatCm(measurement.valueCm)} · '
+          '${formatCm(measurement.valueCm, MeasureUnit.cm)}',
         ),
-        for (final measurement in snapshot.measurements)
-          row(
-            AppIcons.ruler,
-            humanizeMeasureName(measurement.name),
-            '${formatCm(measurement.valueCm)} · '
-            '${formatCm(measurement.valueCm, MeasureUnit.cm)}',
-          ),
-        if (delivery != null) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
-          heading(l10n.padDetailsDelivery),
-          row(
-            AppIcons.mapPin,
-            delivery.recipientName,
-            '${delivery.line1}, ${delivery.city}',
-          ),
-        ],
-        if (order.notes.isNotEmpty) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
-          heading(l10n.padDetailsNotes),
-          row(LucideIcons.fileText, l10n.padDetailsNotes, order.notes),
-        ],
+    ];
+
+    // Each part is a card across the page, so the details use the pane's
+    // width (C84); a wide card sets its measurements in two columns.
+    Widget card(String title, List<Widget> rows) => PadCard(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final columns = box.maxWidth >= kDetailsTwoColumnsMin ? 2 : 1;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              heading(title),
+              for (var i = 0; i < rows.length; i += columns)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s16,
+                  children: <Widget>[
+                    for (var j = i; j < i + columns; j++)
+                      Expanded(
+                        child: j < rows.length
+                            ? rows[j]
+                            : const SizedBox.shrink(),
+                      ),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        card(l10n.padDetailsMeasurements, measurements),
+        if (delivery != null)
+          card(l10n.padDetailsDelivery, <Widget>[
+            row(
+              AppIcons.mapPin,
+              delivery.recipientName,
+              '${delivery.line1}, ${delivery.city}',
+            ),
+          ]),
+        if (order.notes.isNotEmpty)
+          card(l10n.padDetailsNotes, <Widget>[
+            row(LucideIcons.fileText, l10n.padDetailsNotes, order.notes),
+          ]),
       ],
     );
   }
 }
+
+/// The narrowest a details card sets its rows in two columns.
+const double kDetailsTwoColumnsMin = 480;
 
 /// The Open a Dispute page: the reason, the details, the photos and the
 /// submit that follows them.

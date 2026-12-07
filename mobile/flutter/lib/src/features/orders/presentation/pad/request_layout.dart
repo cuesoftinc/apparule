@@ -3,6 +3,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -21,7 +22,7 @@ import 'package:material_ui/material_ui.dart';
 /// full width ([portraitMediaShare] of the height; it folds away while the
 /// keyboard is up), then the step at a readable width.
 ///
-/// Until the look loads ([image] null) its box shows the Raised fill.
+/// Until the look loads ([image] null) its box shimmers.
 class RequestPadLayout extends StatelessWidget {
   const RequestPadLayout({
     required this.title,
@@ -56,8 +57,9 @@ class RequestPadLayout extends StatelessWidget {
       key: mediaKey,
       child: ColoredBox(
         color: context.appColors.bgRaised,
+        // The look's box shimmers until the look loads.
         child: picture == null
-            ? null
+            ? const AppBone(height: double.infinity)
             : Image(
                 image: picture,
                 fit: BoxFit.cover,

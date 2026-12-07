@@ -121,7 +121,7 @@ class _PostSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return const SafeArea(
       child: Padding(
-        padding: EdgeInsets.all(AppSpaceTokens.s16),
+        padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpaceTokens.s12,
