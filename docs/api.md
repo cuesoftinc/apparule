@@ -103,7 +103,8 @@ The upload gate (ruling C25, [flows/upload-gate.md](flows/upload-gate.md)) sits 
 | `GET/POST /requests/{id}/messages` · `POST /requests/{id}/attachments/tickets` | thread (≤ 1000 chars); image attachments upload through a ticket and are referenced by `image_url` |
 | `POST /moderation/requests/{id}/resolve` | staff: resolve a dispute `{outcome: delivered \| refunded}` |
 | `POST /designer-profile` | enable a designer profile |
-| `POST /designer/payout-account` (`/resolve` is the same) · `GET /designer/payout-account` | submit a bank account (`202`, `kyc_state: pending`), then poll until `verified` or a `reason` (`name_mismatch`, `account_invalid`) |
+| `POST /designer/payout-account` (`/resolve` is the same) · `GET /designer/payout-account` | submit a bank account `{country?, bank_code, account_number}` (`202`, `kyc_state: pending`), then poll until `verified` or a `reason` (`name_mismatch`, `account_invalid`); the bank must be one `GET /designer/banks` lists for `country` (any country the provider pays out to when it is absent), else `422`, and the stored `bank_name` is the provider's |
+| `GET /designer/banks?country=` | designer: the banks the payment provider (Paystack) pays out to in an ISO 3166 country, by name, `{items: [{code, name, country}]}`; empty for a country it does not pay out to; `503 payouts_unavailable` where the server has no provider key |
 | `GET /designer/earnings` | balance, pending escrow, payouts and fee lines |
 | `GET /notifications` · `POST /notifications/read` | activity list (90 days); mark read (`{ids}` or all) |
 | `POST /webhooks/payments` | Paystack events; `200` once stored |
@@ -279,6 +280,16 @@ Services never call each other over HTTP except where a stateless check cannot w
 | `GET /v1/socket` (WebSocket) | app → `api/realtime` | frames of §2.5; a `ws_ticket` signed by `common` (the upload ticket's pattern) |
 | `ads.Slotter` (a Go interface inside `api/common`, no route) | feed and tray handlers → the ads domain | `Slot(ctx, viewer, placement, organicCount) → []Sponsored`: fails closed (empty) for a `13_17` or unknown-age viewer, an advertiser's own view, a blocked pair, an unknown campaign state, or a Redis that cannot count (D77); the feed and the tray only interleave what it returns |
 
+
+### 2.12 Try On and reference data **[Built 2026-12-07]**
+
+| Method & path | Purpose |
+| --- | --- |
+| `GET /posts/{id}/try-on` | the look Try On draws for the caller: `{post_id, title, designer, city, fabrics: [{id, name}], colours: [{id, name, tone}], fit_points: [{region, garment_max_cm}], size_label, size_note, lead_days, price: {amount_minor, currency} \| null, render_url, choice: {fabric_id, colour_id, saved_at} \| null}`; `title` falls back to the caption's first line, `lead_days` and `price` are the post's own terms, `render_url` is null until a draped render is stored; the post's visibility rules (`404` when hidden or blocked) |
+| `PUT /posts/{id}/try-on` | the post's designer describes the garment `{title, fabrics, colours, fit_points, size_label, size_note}`: at most 12 fabrics and colours with their own ids (`^[a-z0-9][a-z0-9-]{0,39}$`), `tone` one of `indigo \| rose \| sage \| ivory`, one fit point per region (`bust \| chest \| waist \| hips`, 20 to 300 cm); `403` for anyone else; answers the look |
+| `PUT /posts/{id}/try-on/choice` | saves the caller's `{fabric_id, colour_id}` (each one the garment offers, or null), `422` otherwise; answers `{fabric_id, colour_id, saved_at}` |
+| `GET /countries` | every ISO 3166 country CLDR names, `{items: [{code, name, currency}]}` by name: the ads audience picker and the app's own currency for the phone's region |
+| `GET /fx-rates` | `{base: "NGN", rates: [{currency, per_unit, as_of}]}`: the indicative rates the ads rate card is derived from (`ad_fx_rate`), the base at 1, until the daily rate lands (C37) |
 
 ## 3. Conventions **[Built]**
 

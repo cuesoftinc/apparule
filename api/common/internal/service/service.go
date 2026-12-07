@@ -94,6 +94,8 @@ type Services struct {
 	// Capabilities says which optional parts this deployment runs; nil means
 	// every part is on (tests, fakes), and app.New always sets it.
 	Capabilities *capability.Report
+	// banks keeps the provider's payout bank lists for a few hours.
+	banks bankCache
 }
 
 // mediaTTL is how long a signed image URL stays valid.

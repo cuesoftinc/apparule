@@ -676,22 +676,22 @@ func (s *Services) Earnings(ctx context.Context, p *Principal) (*model.Earnings,
 	return out, err
 }
 
-// banks is the seeded NG list (pages.md B8); the display name is what
-// payout surfaces show, never the CBN code.
-var banks = map[string]string{"058": "GTBank", "044": "Access Bank", "057": "Zenith Bank", "011": "First Bank", "033": "UBA"}
-
 // SubmitPayoutAccount starts verifying a bank account: commerce resolves
 // the name with Paystack and creates the transfer recipient, and the
-// profile reads pending until its outcome arrives (pages.md B8 states).
-func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCode, accountNumber string) (*model.PayoutAccount, error) {
+// profile reads pending until its outcome arrives (pages.md B8 states). The
+// bank is one the provider lists for countryCode (GET /designer/banks), or
+// for any country it pays out to when countryCode is empty; the stored name
+// is the provider's, never the code.
+func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, countryCode, bankCode, accountNumber string) (*model.PayoutAccount, error) {
 	designerID, err := requireDesigner(p, "Enable a designer profile first")
 	if err != nil {
 		return nil, err
 	}
-	bank, ok := banks[bankCode]
-	if !ok {
-		return nil, invalid("Pick your bank")
+	listed, err := s.payoutBank(ctx, countryCode, bankCode)
+	if err != nil {
+		return nil, err
 	}
+	bank := listed.Name
 	if len(accountNumber) != 10 || strings.Trim(accountNumber, "0123456789") != "" {
 		return nil, &Error{Status: http.StatusUnprocessableEntity, Code: "bank_resolution_failed", Message: "Could not resolve that account number"}
 	}

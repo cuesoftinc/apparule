@@ -244,8 +244,12 @@ func setup(t *testing.T) *env {
 			t.Errorf("storage %s while %d pooled connection(s) are held (the staging pool has one)", op, n)
 		}
 	}
-	// No test reaches Paystack: a hosted page that cannot be made is skipped.
+	// No test reaches Paystack: a hosted page that cannot be made is skipped,
+	// and the bank list is the fixture of paystackBankList.
 	noPaystack := &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet && r.URL.Path == "/bank" {
+			return paystackBankList(r), nil
+		}
 		return nil, errors.New("Paystack is not reachable in tests")
 	})}
 	return &env{db: db, store: store, contract: contract, s: &service.Services{
@@ -754,7 +758,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "post_unavailable" {
 		t.Fatalf("want post_unavailable, got %v", err)
 	}
-	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "058", "0123456789")
+	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "NG", "058", "0123456789")
 	if err != nil || pa.KYCState != "pending" {
 		t.Fatalf("payout account: %v %+v", err, pa)
 	}
