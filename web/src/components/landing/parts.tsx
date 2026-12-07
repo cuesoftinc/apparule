@@ -1,7 +1,7 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
-import { CONTROL, INK, MEASURE, STATE, ty } from "./landing-type";
+import { CONTROL, EDGE, INK, MEASURE, STATE, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 
 // The shared parts of the landing (spec C85 §1): Section, Container,
@@ -95,12 +95,15 @@ export function FitsYou() {
  * Button of the landing (§1.3, §1.6, C91): Primary (accent fill), Secondary
  * (raised fill) and Ghost (accent text), 12 px corners, 48 tall on phones and
  * 52 from 744; size "nav" is the nav bar's 40 tall button. Hover and press
- * change colours only.
+ * change colours only. A ghost button that starts a line takes `edge`: its
+ * text sits on the column edge and its fill reaches out past it by the
+ * padding (16 under 744, 20 from 744), as the geometry guard checks.
  */
 export function LandingButton({
   href,
   variant = "primary",
   size = "page",
+  edge = false,
   children,
   className,
   ...rest
@@ -108,12 +111,18 @@ export function LandingButton({
   href: string;
   variant?: "primary" | "secondary" | "ghost";
   size?: "page" | "nav";
+  /** The text on its column edge: true, or "stacked" where only the stacked layout under 744 starts the line. */
+  edge?: boolean | "stacked";
 }) {
   return (
     <a
       href={href}
+      data-variant={variant}
       className={clsx(
-        "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button) px-5",
+        "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button)",
+        variant === "ghost" ? "px-4 min-[744px]:px-5" : "px-5",
+        edge === true && EDGE.button,
+        edge === "stacked" && EDGE.buttonStacked,
         size === "nav"
           ? clsx("h-10", ty("navButton"))
           : clsx("h-12 min-[744px]:h-[52px]", ty("button")),

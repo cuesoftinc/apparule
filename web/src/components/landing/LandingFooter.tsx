@@ -2,13 +2,14 @@ import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
-import { CONTROL, STATE, ty } from "./landing-type";
+import { CONTROL, EDGE, STATE, ty } from "./landing-type";
 import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,
 // Help), a hairline, then the legal line (ruling C39). Nothing in the footer
-// moves; its links change colour only.
+// moves; its links change colour only. A link's text sits on its column
+// edge and its hover fill reaches 8 px past it (EDGE.link).
 export function LandingFooter() {
   const { legal } = FOOTER;
   const columns = isOpenSourceEdition()
@@ -30,16 +31,14 @@ export function LandingFooter() {
               {FOOTER.tagline}
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-x-4">
             {columns.map((column) => (
               <nav
                 key={column.heading}
                 aria-label={column.heading}
                 className="flex flex-col gap-1"
               >
-                <p className={clsx(ty("label"), "py-1 pl-2")}>
-                  {column.heading}
-                </p>
+                <p className={clsx(ty("label"), "py-1")}>{column.heading}</p>
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
                   {column.links.map((link) => (
                     <li key={link.label}>
@@ -48,6 +47,7 @@ export function LandingFooter() {
                         className={clsx(
                           ty("footerLink"),
                           "block rounded-lg px-2 py-3",
+                          EDGE.link,
                           CONTROL,
                           STATE.link,
                         )}

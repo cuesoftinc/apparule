@@ -42,6 +42,7 @@ export function SelfHostSection() {
             </div>
             <LandingButton
               variant="ghost"
+              edge
               href={GITBOOK_DEPLOYMENT_URL}
               target="_blank"
               rel="noreferrer"
