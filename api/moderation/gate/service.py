@@ -77,7 +77,7 @@ class Gate:
             "decision_id": str(uuid.uuid4()),
             "outcome": outcome,
             "reason": reason,
-            "message": message_for(outcome, decider.media),
+            "message": message_for(outcome, decider.media, kind),
             "gate_kind": kind,
             "checks": list(checks),
             "model_version": self.classifier.version,

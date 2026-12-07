@@ -22,8 +22,11 @@ bytes anywhere. The verdict's schema is
 | `post`, `product` | fashion + safety | images |
 | `video`, `show` | fashion + safety | images, videos (sampled frames) |
 | `avatar`, `attachment` | safety only | images |
+| `capture` (the two measurement photos) | safety only | images |
 
-The two measurement photos never reach this service. A batch is judged by its
+A measurement photo is never judged for fashion (ruling C25), only for safety:
+an unsafe one is `refused_unsafe` with its own retake sentence, and since a
+safety-only kind is never unsure, it is never held for review. A batch is judged by its
 worst file (unsafe, then not fashion, then unsure). An image is read for its
 size from its header, and one over `IMAGE_MAX_PIXELS` (50 Mpx, as `api/uploads`
 re-encodes under) is `413 file_too_large` before any pixel is decoded. A video is decoded end to

@@ -38,8 +38,29 @@ def test_profile_pictures_and_attachments_get_safety_only(gate, kind):
     assert refused["items"][0]["fashion_score"] is None
 
 
-def test_unknown_kind_and_capture_are_not_judged(gate):
-    for kind in ("capture", "nonsense", ""):
+@pytest.mark.parametrize("scenario", ["fashion", "not_fashion", "unsure"])
+def test_measurement_photos_get_safety_only_so_a_dressed_person_passes(gate, scenario):
+    # Two plain photos of a person are not fashion pictures; that never refuses them.
+    verdict = outcome(gate, "capture", scenario, scenario)
+    assert (verdict["outcome"], verdict["checks"], verdict["gate_kind"], verdict["message"]) == ("allowed", ["safety"], "capture", None)
+    assert [item["fashion_score"] for item in verdict["items"]] == [None, None]
+
+
+@pytest.mark.parametrize("scenario, reason", [("nudity", "nudity_sexual"), ("gore", "gore_violence"), ("hate", "hate_symbols")])
+def test_an_unsafe_measurement_photo_is_refused_with_a_retake_reason_naming_the_photo(gate, scenario, reason):
+    verdict = outcome(gate, "capture", "fashion", scenario)
+    assert (verdict["outcome"], verdict["reason"], verdict["index"]) == ("refused_unsafe", reason, 1)
+    assert verdict["message"] == "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes."
+
+
+def test_a_measurement_photo_is_never_a_video(gate):
+    with pytest.raises(GateError) as caught:
+        gate.moderate("capture", [video(["fashion"])])
+    assert caught.value.status == 415
+
+
+def test_unknown_kind_is_not_judged(gate):
+    for kind in ("nonsense", ""):
         with pytest.raises(GateError) as caught:
             outcome(gate, kind, "fashion")
         assert (caught.value.status, caught.value.code) == (422, "validation_failed")

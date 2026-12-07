@@ -14,8 +14,8 @@ UNSAFE = "refused_unsafe"
 # Worst first: one unsafe file refuses the upload however fashionable the rest.
 SEVERITY = (UNSAFE, NOT_FASHION, UNSURE, ALLOWED)
 
-# Routing by upload kind (ruling C25). The two measurement photos are not a
-# kind: the gateway never sends them here.
+# Routing by upload kind (ruling C25). The two measurement photos (`capture`)
+# get the safety check only: C25 lets them skip the fashion check, never safety.
 CHECKS: dict[str, tuple[str, ...]] = {
     "post": ("fashion", "safety"),
     "video": ("fashion", "safety"),
@@ -23,6 +23,7 @@ CHECKS: dict[str, tuple[str, ...]] = {
     "product": ("fashion", "safety"),
     "avatar": ("safety",),
     "attachment": ("safety",),
+    "capture": ("safety",),
 }
 # Kinds that may carry a video.
 VIDEO_KINDS = frozenset({"video", "show"})

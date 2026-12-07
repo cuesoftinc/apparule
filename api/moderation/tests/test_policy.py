@@ -84,7 +84,8 @@ def test_overall_takes_the_worst_item_and_the_earliest_among_equals():
 def test_every_kind_routes_to_the_checks_of_ruling_c25():
     assert {k: v for k, v in rules.CHECKS.items() if "fashion" in v} == {k: BOTH for k in ("post", "video", "show", "product")}
     assert rules.CHECKS["avatar"] == ("safety",) and rules.CHECKS["attachment"] == ("safety",)
-    assert "capture" not in rules.CHECKS
+    # C25 lets the measurement photos skip the fashion check, never the safety one.
+    assert rules.CHECKS["capture"] == ("safety",)
 
 
 def test_policy_version_follows_every_threshold():
