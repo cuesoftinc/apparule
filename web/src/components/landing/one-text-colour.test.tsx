@@ -18,6 +18,7 @@ import { RunwayVideo } from "./RunwayVideo";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
+import { ChildSafetyPage } from "./ChildSafetyPage";
 import { DeleteAccountPage } from "./DeleteAccountPage";
 import { PublicPage } from "./PublicPage";
 import { FactList, InfoCard, LinkList, Steps, TextLink } from "./PublicParts";
@@ -310,6 +311,7 @@ const PARTS: Record<string, ReactElement> = {
       ]}
     />
   ),
+  ChildSafetyPage: <ChildSafetyPage />,
   DeleteAccountPage: <DeleteAccountPage />,
   SupportPage: <SupportPage />,
 };

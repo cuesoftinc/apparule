@@ -1,4 +1,4 @@
-// The one support destination of every Apparule product (web, app, store listings) and the public deletion page.
+// The one support destination of every Apparule product (web, app, store listings), the public deletion page and the child safety standards.
 import { OPEN_SOURCE_URL, absoluteUrl } from "@/lib/site";
 
 export const SUPPORT_PATH = "/support";
@@ -6,6 +6,8 @@ export const SUPPORT_PATH = "/support";
 export const APP_SUPPORT_URL = `${OPEN_SOURCE_URL}${SUPPORT_PATH}`;
 export const DELETE_ACCOUNT_PATH = "/delete-account";
 export const DELETE_ACCOUNT_SCREEN = "/dashboard/settings/account/delete";
+// The child safety standards page the Google Play child safety form links to.
+export const CHILD_SAFETY_PATH = "/child-safety";
 
 // The Apparule Terms' contact line (terms.cuesoft.io/apparule/#contact).
 export const SUPPORT_EMAIL = "hello@cuesoft.io";

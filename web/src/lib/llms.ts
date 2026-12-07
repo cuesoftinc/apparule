@@ -23,6 +23,7 @@ import {
 import { isOpenSourceEdition } from "@/lib/edition";
 import { absoluteUrl, siteUrl } from "@/lib/site";
 import {
+  CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
   HELP_CENTRE_URL,
   SUPPORT_EMAIL,
@@ -104,6 +105,11 @@ function pages(): Entry[] {
       "Delete Your Account",
       absoluteUrl(DELETE_ACCOUNT_PATH),
       "how to delete an account and its data, and what is kept",
+    ],
+    [
+      "Child Safety Standards",
+      absoluteUrl(CHILD_SAFETY_PATH),
+      "the standards against child sexual abuse and exploitation, how to report and the child safety contact",
     ],
   ];
   return [...common, ...openSource, ...rest];

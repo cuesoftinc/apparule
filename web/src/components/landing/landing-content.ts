@@ -3,7 +3,11 @@
 // Motion). Sample designers, looks and prices are rulings D1 and D15; prices
 // show the currency symbol (C60). Fixed content: the landing makes no network
 // call.
-import { DELETE_ACCOUNT_PATH, SUPPORT_PATH } from "@/lib/support";
+import {
+  CHILD_SAFETY_PATH,
+  DELETE_ACCOUNT_PATH,
+  SUPPORT_PATH,
+} from "@/lib/support";
 import type { LandingPicture, PhoneScreen } from "./landing-pictures";
 import type { SceneId } from "./scenes/scene-math";
 
@@ -374,7 +378,7 @@ export const TRUST_CHECKS = [
 ] as const;
 
 // Footer links reuse the targets the site already links to (the legal
-// pages, the docs, the support and deletion pages).
+// pages, the docs, the support, deletion and child safety pages).
 export const FOOTER = {
   tagline: "Fashion that fits you, made to measure by designers.",
   columns: [
@@ -401,6 +405,7 @@ export const FOOTER = {
         { label: "Help centre", href: "https://cuesoft.gitbook.io/apparule" },
         { label: "Contact us", href: SUPPORT_PATH },
         { label: "Delete my account", href: DELETE_ACCOUNT_PATH },
+        { label: "Child safety", href: CHILD_SAFETY_PATH },
       ],
     },
   ],

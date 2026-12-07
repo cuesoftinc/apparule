@@ -4,13 +4,14 @@ import sitemap from "./sitemap";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("sitemap.xml", () => {
-  it("lists the home page, the API reference, support and account deletion on the open-source host", () => {
+  it("lists the home page, the API reference, support, account deletion and child safety on the open-source host", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     expect(sitemap().map(({ url }) => url)).toEqual([
       "https://apparule.cuesoft.io",
       "https://apparule.cuesoft.io/docs/api",
       "https://apparule.cuesoft.io/support",
       "https://apparule.cuesoft.io/delete-account",
+      "https://apparule.cuesoft.io/child-safety",
     ]);
   });
 
@@ -22,6 +23,7 @@ describe("sitemap.xml", () => {
       "https://apparule.com/docs/api",
       "https://apparule.com/support",
       "https://apparule.com/delete-account",
+      "https://apparule.com/child-safety",
     ]);
     expect(urls.join()).not.toContain("cuesoft.io");
   });

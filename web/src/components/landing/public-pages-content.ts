@@ -4,10 +4,12 @@
 // open-order block (repository.ActiveMoney), the purge or anonymising sweep
 // and the Apple revocation (api/common/internal/sweep/sweep.go).
 import {
+  CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
   HELP_CENTRE_URL,
   PRIVACY_NOTICE_URL,
   SUPPORT_EMAIL,
+  SUPPORT_PATH,
   TERMS_URL,
 } from "@/lib/support";
 import type { IconName } from "./parts";
@@ -174,6 +176,11 @@ export const SUPPORT_PAGE = {
         href: DELETE_ACCOUNT_PATH,
       },
       {
+        title: "Child safety",
+        body: "Our standards against child sexual abuse and exploitation, and how to report a concern.",
+        href: CHILD_SAFETY_PATH,
+      },
+      {
         title: "Report a post or a message",
         body: "In the app, choose Report in the menu of any post, comment, story or message.",
       },
@@ -186,6 +193,255 @@ export const SUPPORT_PAGE = {
         title: "Apparule terms",
         body: "The rules for using Apparule.",
         href: TERMS_URL,
+      },
+    ] satisfies PublicLink[],
+  },
+} as const;
+
+// Copy of the child safety standards page (Google Play Child Safety
+// Standards). Every statement about the product follows the code: the age step
+// (mobile/flutter/lib/l10n/app_en.arb ageSubtitle, glue_agebands.go), the
+// 13 to 17 rules (messaging.go directState and groupState, stories.go
+// storyAudience, social.go SuggestedDesigners, ads_slots.go, live.go
+// liveHostRefusal, events.go checkEventWrite), the report sheets
+// (safety_sheets.dart), the upload gate (api/uploads gate-kind.ts,
+// moderation.client.ts) and the staff actions (service/moderation.go).
+export const CHILD_SAFETY_SECTIONS = {
+  standards: "our-standards",
+  who: "who-can-use-apparule",
+  report: "how-to-report",
+  reports: "what-we-do-with-reports",
+  contact: "contact",
+} as const;
+
+export const CHILD_SAFETY_PAGE = {
+  title: "Apparule Child Safety Standards",
+  description:
+    "Apparule’s standards against child sexual abuse and exploitation (CSAE), who can use Apparule, how to report a concern in the app and what we do with reports.",
+  header: {
+    eyebrow: "Child Safety",
+    title: "Apparule Child Safety Standards",
+    subtitle:
+      "Apparule is a product of Cuesoft Inc., published on Google Play by Cuesoft. We do not tolerate child sexual abuse and exploitation (CSAE). This page sets out our standards, who can use Apparule, how to report a concern and what we do when you report.",
+  },
+  contents: {
+    title: "On This Page",
+    links: [
+      {
+        title: "Our standards",
+        body: "Zero tolerance for CSAE and what is prohibited.",
+        href: `#${CHILD_SAFETY_SECTIONS.standards}`,
+      },
+      {
+        title: "Who can use Apparule",
+        body: "Ages, parent or guardian agreement and the protections for under 18s.",
+        href: `#${CHILD_SAFETY_SECTIONS.who}`,
+      },
+      {
+        title: "How to report in the app",
+        body: "Report a post, story, Reel, live stream, event, message or chat.",
+        href: `#${CHILD_SAFETY_SECTIONS.report}`,
+      },
+      {
+        title: "What we do with reports",
+        body: "Review, removal, action on the account and reporting to the authorities.",
+        href: `#${CHILD_SAFETY_SECTIONS.reports}`,
+      },
+      {
+        title: "Contact",
+        body: "Our child safety point of contact.",
+        href: `#${CHILD_SAFETY_SECTIONS.contact}`,
+      },
+    ] satisfies PublicLink[],
+  },
+  standards: {
+    eyebrow: "Zero Tolerance",
+    title: "Our Standards",
+    subtitle:
+      "Apparule has zero tolerance for child sexual abuse and exploitation. All of the following is prohibited everywhere in Apparule: in posts, stories, Reels, live streams, events, comments, messages and profiles.",
+    facts: [
+      {
+        title: "Child sexual abuse material (CSAM)",
+        body: "Any image, video or text that shows or describes the sexual abuse or exploitation of a child, including drawn, edited or computer-made material, and any link to it, request for it or trade in it.",
+      },
+      {
+        title: "Sexualising children",
+        body: "Content that sexualises a person under 18, including sexual comments about a child’s body or clothes.",
+      },
+      {
+        title: "Grooming",
+        body: "Contacting a child to build trust for sexual contact or exploitation, or asking a child for sexual images.",
+      },
+      {
+        title: "Sextortion and trafficking",
+        body: "Threatening a child to get images, money or contact, and offering, buying or arranging access to a child.",
+      },
+    ] satisfies PublicLink[],
+  },
+  who: {
+    eyebrow: "Ages and Protections",
+    title: "Who Can Use Apparule",
+    subtitle:
+      "Apparule is for people 13 and over. If you are 13 to 17, a parent or guardian must agree before you use Apparule.",
+    ages: {
+      title: "Ages",
+      facts: [
+        {
+          title: "Everyone answers the age question",
+          body: "The last step of a first sign-in in the app asks your age: 18 or older, or 13 to 17.",
+        },
+        {
+          title: "Not for anyone under 13",
+          body: "The age question has no choice below 13. If we learn that an account belongs to someone under 13, we delete it.",
+        },
+        {
+          title: "A parent or guardian approves 13 to 17",
+          body: "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can look around but can’t post, comment, message, be measured or order.",
+        },
+        {
+          title: "An under 18 account stays one",
+          body: "An account that answered 13 to 17 can’t change itself to 18 or older.",
+        },
+      ] satisfies PublicFact[],
+    },
+    protections: {
+      title: "Protections for Under 18s",
+      body: "These apply to every account of 13 to 17, and to every account that hasn’t answered the age question yet.",
+      facts: [
+        {
+          title: "No messages from adults they don’t follow",
+          body: "An adult can’t start a chat with them unless they follow that adult or share an order with them.",
+        },
+        {
+          title: "No group chats from strangers",
+          body: "No one they don’t follow or share an order with can add them to a group chat.",
+        },
+        {
+          title: "Hard for adults to find",
+          body: "Adults can’t find them by name when starting a message, and they never appear in suggested designers.",
+        },
+        {
+          title: "Stories for followers only",
+          body: "Their stories are seen only by their followers.",
+        },
+        {
+          title: "No ads, live hosting or venues",
+          body: "They are never shown sponsored posts, can’t advertise or host a live stream, and can’t set a venue on an event.",
+        },
+      ] satisfies PublicFact[],
+    },
+  },
+  report: {
+    eyebrow: "In the App",
+    title: "How to Report in the App",
+    subtitle:
+      "You can report anything you can see in Apparule without leaving the app. Your report is private, and only our moderation staff see it.",
+    ways: [
+      {
+        icon: "shirt",
+        title: "A Post, Story or Reel",
+        body: "In the feed, a story or a Reel:",
+        steps: [
+          "Tap More (⋯) on the post, story or Reel.",
+          "On a post, choose Report Post.",
+          "Choose the reason that fits best.",
+          "Tap Submit Report.",
+        ],
+      },
+      {
+        icon: "camera",
+        title: "A Live Stream or Event",
+        body: "On a live stream or an event page:",
+        steps: [
+          "Tap More (⋯) at the top of the screen.",
+          "Choose the reason that fits best.",
+          "Tap Submit Report.",
+        ],
+      },
+      {
+        icon: "send",
+        title: "A Message or Chat",
+        body: "In Messages:",
+        steps: [
+          "Press and hold a message and choose Report.",
+          "Or open the chat’s More options (⋯) and choose Report.",
+          "In a group, open Group Info and choose Report Group.",
+          "Choose the reason and tap Submit Report.",
+        ],
+      },
+      {
+        icon: "user",
+        title: "Block Someone",
+        body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told.",
+        steps: [
+          "After a report, tap Block on the Report sent sheet.",
+          "Or open the chat’s More options (⋯) and choose Block.",
+        ],
+      },
+    ] satisfies {
+      icon: IconName;
+      title: string;
+      body: string;
+      steps: string[];
+    }[],
+    reason: {
+      title: "If It Involves a Child",
+      body: "Choose Nudity or sexual content as the reason, then email our child safety point of contact with what you saw and where.",
+    },
+  },
+  reports: {
+    eyebrow: "After You Report",
+    title: "What We Do with Reports",
+    facts: [
+      {
+        title: "Unsafe images are stopped at upload",
+        body: "Every photo and video in a post, story, Reel or ad, every event and live cover, and every picture sent in a message is checked before it is stored. Nudity and sexual content is refused, and if the check can’t run, the upload is refused too.",
+      },
+      {
+        title: "What you report is kept",
+        body: "A report keeps a copy of the reported photo or video, or of the reported messages and the ones around them, so it can be reviewed even if it is deleted.",
+      },
+      {
+        title: "Every report is reviewed",
+        body: "Our moderation staff review every report and decide what happens to what was reported and to the account behind it.",
+      },
+      {
+        title: "We remove it and act on the account",
+        body: "Staff remove the post, comment, story or event, end the live stream, stop the account from messaging or suspend it. An account that shares child sexual abuse material is removed for good.",
+      },
+      {
+        title: "We report it to the authorities",
+        body: "We report apparent child sexual abuse material and exploitation to the relevant authorities and child protection organisations as the law requires, and keep what the law asks us to keep.",
+      },
+    ] satisfies PublicFact[],
+  },
+  contact: {
+    eyebrow: "Point of Contact",
+    title: "Contact",
+    card: {
+      title: "Child Safety Point of Contact",
+      body: "Cuesoft’s child safety point of contact for Apparule answers questions about these standards and takes reports from anyone, with or without an account.",
+    },
+    emergency: {
+      title: "A Child in Danger",
+      body: "If a child is in immediate danger, call your local emergency number or the police first, then tell us.",
+    },
+    related: "Related Pages",
+    links: [
+      {
+        title: "Apparule terms",
+        body: "The rules for using Apparule, including what you may post.",
+        href: TERMS_URL,
+      },
+      {
+        title: "Privacy notice",
+        body: "What Apparule holds about you and why, including for under 18s.",
+        href: PRIVACY_NOTICE_URL,
+      },
+      {
+        title: "Apparule support",
+        body: "Help with an account, an order or the app.",
+        href: SUPPORT_PATH,
       },
     ] satisfies PublicLink[],
   },

@@ -8,6 +8,7 @@ import { HELP_HREF } from "@/components/dashboard/vault/MeasurementsPanel";
 import { SUPPORT_URL } from "@/controllers/use-payout-account";
 import {
   APP_SUPPORT_URL,
+  CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
   SUPPORT_PATH,
   supportUrl,
@@ -66,6 +67,7 @@ describe("the support link", () => {
       help?.links.find((entry) => entry.label === label)?.href;
     expect(link("Contact us")).toBe(SUPPORT_PATH);
     expect(link("Delete my account")).toBe(DELETE_ACCOUNT_PATH);
+    expect(link("Child safety")).toBe(CHILD_SAFETY_PATH);
     expect(SUPPORT_HREF).toBe(SUPPORT_PATH);
     expect(HELP_HREF).toBe(SUPPORT_PATH);
     expect(SUPPORT_URL).toBe(SUPPORT_PATH);
