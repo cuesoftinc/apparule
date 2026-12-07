@@ -185,7 +185,7 @@ void main() {
             }
           });
 
-          testWidgets('Skeleton kinds, tones and the ten row layouts', (
+          testWidgets('Skeleton kinds, tones and the nine row layouts', (
             tester,
           ) async {
             for (final row in SkeletonRowKind.values) {
