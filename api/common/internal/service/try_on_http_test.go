@@ -196,4 +196,7 @@ func TestReferenceDataServesCountriesRatesAndTheProvidersBanks(t *testing.T) {
 	if n := g.count(t, `SELECT count(*) FROM designer_profile WHERE id = $1 AND bank_code = '058' AND bank_name = 'Guaranty Trust Bank'`, *ada.DesignerID); n != 1 {
 		t.Fatalf("stored bank: %d", n)
 	}
+	if st, body := g.call(t, ada, "GET", "/designer/payout-account", nil); st != 200 || body["bank_code"] != "058" || body["bank_name"] != "Guaranty Trust Bank" {
+		t.Fatalf("the account reads back the submitted bank: %d %v", st, body)
+	}
 }

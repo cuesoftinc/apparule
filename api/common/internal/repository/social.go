@@ -20,7 +20,6 @@ type MediaURL func(key string) string
 
 type DesignerRow struct {
 	model.DesignerProfile
-	BankCode        *string
 	PayoutAttemptID *string
 }
 
@@ -38,7 +37,7 @@ func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	var location []byte
 	pa := &d.PayoutAccount
 	err := r.Scan(&d.ID, &d.AccountID, &d.Username, &d.DisplayName, &d.Bio, &d.AvatarURL, &d.Verified,
-		&pa.KYCState, &pa.Reason, &pa.ProviderRef, &d.BankCode, &pa.BankName, &pa.AccountLast4, &pa.AccountName,
+		&pa.KYCState, &pa.Reason, &pa.ProviderRef, &pa.BankCode, &pa.BankName, &pa.AccountLast4, &pa.AccountName,
 		&d.PayoutAttemptID, &location, &d.FollowersCount, &d.FollowingCount, &d.PostsCount)
 	if err != nil {
 		return nil, translate(err)
