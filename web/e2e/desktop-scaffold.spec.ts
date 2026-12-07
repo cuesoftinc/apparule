@@ -26,6 +26,12 @@ interface PageSpec {
   states: State[];
   /** A seeded persona other than the default buyer (a designer). */
   actor?: string;
+  /**
+   * The page is opened from a list on another page (New Event from Events'
+   * Host), so from 744 it leads with a back arrow; every other page is a
+   * destination and may not carry one.
+   */
+  drillIn?: true;
 }
 
 const DESIGNER = "tunde.o";
@@ -52,8 +58,13 @@ const PAGES: PageSpec[] = [
   { route: "/dashboard/create", actor: DESIGNER, states: ["default"] },
   { route: "/dashboard/live/go", states: ["no-access"] },
   { route: "/dashboard/live/go", actor: DESIGNER, states: ["default"] },
-  { route: "/dashboard/events/new", states: ["no-access"] },
-  { route: "/dashboard/events/new", actor: DESIGNER, states: ["default"] },
+  { route: "/dashboard/events/new", drillIn: true, states: ["no-access"] },
+  {
+    route: "/dashboard/events/new",
+    actor: DESIGNER,
+    drillIn: true,
+    states: ["default"],
+  },
 ];
 
 async function signIn(page: Page, actor?: string) {
@@ -74,7 +85,7 @@ async function holdState(page: Page, spec: PageSpec, state: State) {
       ? route.fulfill({ json: { items: [], next_cursor: null } })
       : route.fulfill({
           status: 500,
-          json: { error: { code: "internal", message: "boom" } },
+          json: { error: { code: "internal" } },
         }),
   );
 }
@@ -83,8 +94,8 @@ interface Reading {
   main: { left: number; right: number };
   column: { left: number; width: number } | null;
   title: { left: number } | null;
-  /** A drill-in page's back arrow: the glyph's left edge. */
-  back: { left: number } | null;
+  /** A back arrow on the page header: its glyph's left, its button's right. */
+  back: { left: number; right: number } | null;
   leaves: { left: number; right: number; count: number };
   states: {
     area: { top: number; bottom: number; left: number; right: number };
@@ -106,7 +117,10 @@ const read = (page: Page) =>
     const glyph = backButton?.querySelector("svg");
     const back =
       backButton && glyph && backButton.offsetParent !== null
-        ? { left: glyph.getBoundingClientRect().left }
+        ? {
+            left: glyph.getBoundingClientRect().left,
+            right: backButton.getBoundingClientRect().right,
+          }
         : null;
     const content = column?.getBoundingClientRect();
     // Painted leaves: text, pictures and controls, not their wrappers.
@@ -184,7 +198,12 @@ const read = (page: Page) =>
     };
   });
 
-function faults(width: number, state: State, r: Reading): string[] {
+function faults(
+  width: number,
+  state: State,
+  r: Reading,
+  drillIn = false,
+): string[] {
   const out: string[] = [];
   const expected = columnWidth(width);
   const mainWidth = r.main.right - r.main.left;
@@ -202,13 +221,20 @@ function faults(width: number, state: State, r: Reading): string[] {
       `content column starts ${leftBand} px in, expected ${expectedBand}`,
     );
   }
-  // A drill-in page leads with its back arrow, the glyph on the content edge.
+  // Only a drill-in page leads with a back arrow, its glyph on the content
+  // edge; a destination (anything the rail or the Create menu opens) has
+  // none, and its title starts on the content edge.
+  if (r.back && !drillIn)
+    out.push("a back arrow on a page that is not a drill-in");
+  if (!r.back && drillIn) out.push("a drill-in page with no back arrow");
   if (!r.title) out.push("no page title");
   else if (r.back) {
     if (Math.abs(r.back.left - r.column.left) > 1)
       out.push(
         `the back arrow starts ${r.back.left - r.column.left} px off the content edge`,
       );
+    if (r.title.left < r.back.right)
+      out.push("the title starts under the back arrow");
   } else if (Math.abs(r.title.left - r.column.left) > 1) {
     out.push(
       `the title starts ${r.title.left - r.column.left} px off the content edge`,
@@ -280,8 +306,17 @@ for (const width of WIDTHS) {
         if (state !== "default") {
           await expect(page.locator("[data-page-state] > *")).toBeVisible();
         }
+        // The state drawn is the one asked for: a failed list offers Try
+        // Again (a 500 once drew the vault's empty state).
+        const retry = page
+          .locator("[data-page-state]")
+          .getByRole("button", { name: "Try Again" });
+        if (state === "error") await expect(retry).toBeVisible();
+        if (state === "empty") await expect(retry).toHaveCount(0);
         await page.waitForTimeout(500);
-        expect(faults(width, state, await read(page))).toEqual([]);
+        expect(faults(width, state, await read(page), spec.drillIn)).toEqual(
+          [],
+        );
       });
     }
   }
@@ -305,4 +340,34 @@ test("the check fails a phone column centred in a wide window", async ({
   expect(found.join("\n")).toContain("content column 400 wide");
   expect(found.join("\n")).toContain("centred between empty bands");
   expect(found.join("\n")).toContain("off the centre of the space left");
+});
+
+test("the check fails a back arrow on a destination and its absence on a drill-in", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, DESIGNER);
+  await page.goto("/dashboard/live/go");
+  await expect(page.locator("[data-page-header] h1")).toBeVisible();
+  expect(faults(1280, "default", await read(page))).toEqual([]);
+  // Go Live given a back arrow, as on 7 Dec ("opened from runways")
+  await page.evaluate(() => {
+    const header = document.querySelector("[data-page-header]")!;
+    const button = document.createElement("button");
+    button.className = "grid size-10 place-items-center -ml-2";
+    button.innerHTML =
+      '<svg width="24" height="24" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>';
+    header.prepend(button);
+  });
+  const destination = faults(1280, "default", await read(page)).join("\n");
+  expect(destination).toContain(
+    "a back arrow on a page that is not a drill-in",
+  );
+  await page.goto("/dashboard/events/new");
+  await expect(page.locator("[data-page-header] h1")).toBeVisible();
+  await page.addStyleTag({
+    content: "[data-page-header] > button{display:none!important}",
+  });
+  const drill = faults(1280, "default", await read(page), true).join("\n");
+  expect(drill).toContain("a drill-in page with no back arrow");
 });

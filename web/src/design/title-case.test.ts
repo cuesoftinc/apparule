@@ -28,6 +28,8 @@ const LABEL_PROPS =
   "ctaLabel|retryLabel|confirmLabel|submitLabel|actionLabel|primaryLabel|secondaryLabel|buttonLabel|cancelLabel|cta|cta2";
 /** A menu item's label is chrome too. */
 const MENU_LABEL = /<MenuItem\b[^>]*?\blabel="([^"{}]+)"/g;
+/** So is a switch's: the toggle names a setting ("Allow Comments"). */
+const SWITCH_LABEL = /<Switch\b[^<]{0,400}?\baria-label="([^"{}]+)"/g;
 const PROP_VALUE = new RegExp(
   `\\b(?:${LABEL_PROPS})\\s*[=:]\\s*\\{?\\s*(["'\`])([^"'\`{}$]+)\\1`,
   "g",
@@ -116,6 +118,9 @@ function labelsIn(text: string): { label: string; line: number }[] {
   for (const m of text.matchAll(MENU_LABEL)) {
     found.push({ label: m[1]!.trim(), line: lineOf(m.index!) });
   }
+  for (const m of text.matchAll(SWITCH_LABEL)) {
+    found.push({ label: m[1]!.trim(), line: lineOf(m.index!) });
+  }
   for (const c of controlTexts(text)) {
     found.push({ label: c.label, line: lineOf(c.index) });
   }
@@ -154,12 +159,14 @@ describe("control labels are Title Case", () => {
       "<button type='button'>Try again</button>",
       "<Button onClick={() => go(1)} kind={a > b ? 'x' : 'y'}>Save to vault</Button>",
       '<MenuItem label="Copy link" onSelect={copy} />',
+      '<Switch\n  checked={on}\n  onCheckedChange={(v) => set(v)}\n  aria-label="Allow comments"\n/>',
     ].join("\n");
     const found = labelsIn(probe).map((l) => l.label);
     expect(found).toEqual([
       "Get measured",
       "Back to feed",
       "Copy link",
+      "Allow comments",
       "Go to vault",
       "Try again",
       "Save to vault",
