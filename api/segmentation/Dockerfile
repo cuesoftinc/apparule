@@ -23,7 +23,9 @@ RUN if [ "$WITH_ANNY" = "true" ]; then \
       SETUPTOOLS_SCM_PRETEND_VERSION_FOR_ANNY=0.6.2 pip install -r requirements-anny.txt; \
     fi
 COPY api/segmentation/anny_fit/weights.py ./fetch_anny_weights.py
-RUN if [ "$WITH_ANNY" = "true" ]; then python fetch_anny_weights.py "$ANNY_FIT_MODELS"; fi && rm fetch_anny_weights.py
+# Where the build fetches the pinned weights from; empty is the release folder in anny_fit/weights.py. Every file is checked against its pin.
+ARG ANNY_WEIGHTS_URL=
+RUN if [ "$WITH_ANNY" = "true" ]; then python fetch_anny_weights.py "$ANNY_FIT_MODELS" "$ANNY_WEIGHTS_URL"; fi && rm fetch_anny_weights.py
 
 COPY api/segmentation/ ./
 COPY api/common/contract/*.schema.json ./contract/

@@ -56,3 +56,18 @@ def test_check_names_a_missing_or_changed_file(tmp_path):
     (tmp_path / "meta.json").write_text("{}")
     with pytest.raises(weights.WeightsMismatch, match="meta.json, envelope.npz|envelope.npz"):
         weights.check(tmp_path, pins)
+
+
+@pytest.mark.parametrize(("args", "base"), [(["d"], weights.BASE_URL), (["d", ""], weights.BASE_URL), (["d", "http://host:8/w/"], "http://host:8/w")])
+def test_the_build_fetches_from_the_release_folder_unless_given_another_host(monkeypatch, args, base):
+    seen = []
+    monkeypatch.setattr(weights, "fetch", lambda dest, base_url: seen.append((str(dest), base_url)))
+    weights.main(args)
+    assert seen == [("d", base)]
+
+
+@pytest.mark.parametrize("args", [[], ["--check"], ["-x", "d"], ["d", "u", "extra"]])
+def test_a_wrong_command_line_fetches_nothing(monkeypatch, args):
+    monkeypatch.setattr(weights, "fetch", lambda *a: pytest.fail("fetched"))
+    with pytest.raises(SystemExit):
+        weights.main(args)

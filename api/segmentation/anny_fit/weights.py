@@ -1,8 +1,9 @@
 """The trained anny_fit_v1 files the service image carries, pinned by SHA-256, and the one step that downloads them.
 
 Standalone on purpose (standard library only, no imports from this service): the image build copies only this file to fetch the
-weights into ANNY_FIT_MODELS, so that layer is cached until a pin changes. `python weights.py DEST` fetches and checks every file;
-`python weights.py --check DEST` only checks a folder. A file whose hash differs is never kept.
+weights into ANNY_FIT_MODELS, so that layer is cached until a pin changes. `python weights.py DEST [BASE_URL]` fetches and checks
+every file (BASE_URL defaults to the release folder; another host serves the same pinned files); `python weights.py --check DEST` only
+checks a folder. A file whose hash differs is never kept.
 """
 
 import hashlib
@@ -53,13 +54,16 @@ def fetch(dest: Path, base_url: str = BASE_URL, files: dict[str, str] = FILES) -
     check(dest, files)
 
 
-if __name__ == "__main__":
-    args = sys.argv[1:]
+def main(args: list[str]) -> None:
     if args[:1] == ["--check"] and len(args) == 2:
         check(Path(args[1]))
         print(f"{args[1]}: {len(FILES)} anny_fit_v1 files match their pins")
-    elif len(args) == 1:
-        fetch(Path(args[0]))
+    elif len(args) in (1, 2) and not args[0].startswith("-"):
+        fetch(Path(args[0]), (args[1] if len(args) == 2 and args[1] else BASE_URL).rstrip("/"))
         print(f"fetched {len(FILES)} anny_fit_v1 files into {args[0]}")
     else:
-        sys.exit("usage: python weights.py [--check] DEST")
+        sys.exit("usage: python weights.py DEST [BASE_URL] | --check DEST")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
