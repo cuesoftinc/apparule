@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SignInGate } from "@/auth/SignInGate";
 import { SignInFailureNotice } from "@/auth/SignInFailureNotice";
+import { AuthFrame } from "@/components/auth/AuthFrame";
 import { AppleAuthButton } from "@/components/ui/AppleAuthButton";
 import { EmailCodeForm } from "@/components/ui/EmailCodeForm";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
@@ -13,7 +14,13 @@ import { signInProviders } from "@/lib/sign-in-providers";
 // flows/auth.md §2 reverse guard: a signed-in visitor is replaced to
 // /dashboard and never sees this screen. Apple's button shows only when the
 // API reports Sign in with Apple as configured (a deployment without Apple
-// keys shows Google and email, never a dead button).
+// keys shows Google and email, never a dead button). Apple comes first, as the
+// Figma Welcome masters and the phone app order it. AuthFrame lays the page
+// out for each width (the photograph beside or above the form on tablet and
+// desktop, the phone column under 744).
+const LEGAL_LINK =
+  "rounded-[4px] text-link underline underline-offset-2 transition-colors duration-120 ease-standard hover:text-text active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none";
+
 export function generateMetadata(): Metadata {
   return pageMetadata(
     "/signin",
@@ -36,13 +43,9 @@ export default async function SignInPage({
   const failureQuery = params.toString();
   const providers = await signInProviders();
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="flex flex-1 flex-col items-center justify-center px-6 py-16"
-    >
+    <AuthFrame>
       <SignInGate>
-        <div className="flex w-full max-w-sm flex-col items-stretch gap-8">
+        <div className="flex w-full flex-col items-stretch gap-8">
           <header className="flex flex-col items-center gap-2 text-center">
             <h1>
               <BrandWordmark className="block h-10 w-auto" />
@@ -55,8 +58,8 @@ export default async function SignInPage({
           <SignInFailureNotice query={failureQuery} />
 
           <div className="flex flex-col items-stretch gap-3">
-            <GoogleAuthButton />
             {providers.apple ? <AppleAuthButton /> : null}
+            <GoogleAuthButton />
           </div>
 
           <div
@@ -79,7 +82,7 @@ export default async function SignInPage({
               href="https://terms.cuesoft.io"
               target="_blank"
               rel="noreferrer"
-              className="text-link underline underline-offset-2"
+              className={LEGAL_LINK}
             >
               Terms
             </a>{" "}
@@ -88,7 +91,7 @@ export default async function SignInPage({
               href="https://privacy.cuesoft.io"
               target="_blank"
               rel="noreferrer"
-              className="text-link underline underline-offset-2"
+              className={LEGAL_LINK}
             >
               Privacy Policy
             </a>
@@ -96,6 +99,6 @@ export default async function SignInPage({
           </footer>
         </div>
       </SignInGate>
-    </main>
+    </AuthFrame>
   );
 }
