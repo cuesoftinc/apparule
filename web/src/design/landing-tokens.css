@@ -99,3 +99,26 @@
     display: block;
   }
 }
+
+/* Architecture map illustrations: the one that matches the page theme is shown. */
+.landing .landing-arch-icon[data-icon-theme="dark"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-arch-icon[data-icon-theme="light"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-arch-icon[data-icon-theme="dark"] {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-arch-icon[data-icon-theme="light"] {
+    display: none;
+  }
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-arch-icon[data-icon-theme="dark"] {
+    display: block;
+  }
+}

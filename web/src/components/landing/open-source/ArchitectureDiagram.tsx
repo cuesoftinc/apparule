@@ -6,7 +6,9 @@ import { webglAvailable } from "@/components/body-viewer/webgl";
 import { FOCUS, MOTION, TYPE } from "../landing-type";
 import { motionMode } from "../motion/env";
 import {
+  CARD_RESERVE,
   cardHeight,
+  cardSpot,
   layoutFor,
   layoutNodes,
   sectionProgress,
@@ -19,23 +21,64 @@ import {
   LINKS,
   LINK_KINDS,
   NODES,
+  ZONES,
   groupOf,
+  iconSrc,
   nodeById,
+  zoneOf,
   type ArchNode,
+  type GroupId,
   type LinkKind,
 } from "./architecture/services";
 
 type Status = "loading" | "ready" | "unavailable";
 
 const CARD_W = 232;
-const SWATCH: Record<LinkKind, string> = {
-  request: "bg-ln-accent",
-  event: "bg-ln-text",
-  data: "bg-ln-fits",
+/** Height of a tile's name under it, px. */
+const NAME_H = 28;
+const ARROW: Record<LinkKind, string> = {
+  request: "text-ln-accent",
+  event: "text-ln-text",
+  data: "text-ln-fits",
 };
 
 function describe(node: ArchNode): string {
-  return `${groupOf(node.group).label}. ${node.role}`;
+  const zone = zoneOf(node.group);
+  const where =
+    zone.groups.length > 1
+      ? `${zone.label}, ${groupOf(node.group).label}`
+      : zone.label;
+  return `${where}. ${node.role}`;
+}
+
+/** The component's illustration, in the theme the page shows (both are in the page; CSS shows one). */
+export function ArchIcon({
+  node,
+  className,
+}: {
+  node: ArchNode;
+  className?: string;
+}) {
+  return (
+    <>
+      {(["light", "dark"] as const).map((theme) => (
+        // eslint-disable-next-line @next/next/no-img-element -- a small static SVG, drawn as it is
+        <img
+          key={theme}
+          src={iconSrc(node.icon, theme === "dark")}
+          alt=""
+          aria-hidden="true"
+          width={96}
+          height={96}
+          loading="lazy"
+          decoding="async"
+          data-icon-theme={theme}
+          data-icon={node.icon}
+          className={clsx("landing-arch-icon", className)}
+        />
+      ))}
+    </>
+  );
 }
 
 // The connections as text: the map's links for a screen reader, and the whole picture when WebGL is missing.
@@ -59,29 +102,63 @@ function LinkList({ visible }: { visible: boolean }) {
   );
 }
 
-// No WebGL: the same services and connections as plain grouped lists.
+// No WebGL: the same zones, services and connections as plain grouped lists, each service with its illustration.
+function ServiceList({ group }: { group: GroupId }) {
+  return (
+    <ul className="mt-2 grid list-none gap-2 p-0 min-[744px]:grid-cols-2">
+      {NODES.filter((n) => n.group === group).map((node) => (
+        <li
+          key={node.id}
+          data-node={node.id}
+          className="flex items-start gap-3 rounded-xl border border-ln-line bg-ln-surface px-3 py-2"
+        >
+          <ArchIcon node={node} className="size-12 shrink-0" />
+          <div className="min-w-0">
+            <p className={TYPE.bodyStrong}>
+              {node.label} <span className={TYPE.caption}>{node.tech}</span>
+            </p>
+            <p className={TYPE.body}>{node.role}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ServiceLists() {
   return (
     <div className="flex flex-col gap-5 p-5">
-      {GROUPS.map((group) => (
-        <div key={group.id} role="group" aria-labelledby={`arch-g-${group.id}`}>
-          <h3 id={`arch-g-${group.id}`} className={TYPE.label}>
-            {group.label}
+      {ZONES.map((zone) => (
+        <div
+          key={zone.id}
+          role="group"
+          aria-labelledby={`arch-z-${zone.id}`}
+          data-zone={zone.id}
+          className={clsx(
+            zone.dashed &&
+              "rounded-2xl border border-dashed border-ln-line-strong p-4",
+          )}
+        >
+          <h3 id={`arch-z-${zone.id}`} className={TYPE.label}>
+            {zone.label}
           </h3>
-          <ul className="mt-2 grid list-none gap-2 p-0 min-[744px]:grid-cols-2">
-            {NODES.filter((n) => n.group === group.id).map((node) => (
-              <li
-                key={node.id}
-                data-node={node.id}
-                className="rounded-xl border border-ln-line bg-ln-surface px-3 py-2"
+          {zone.groups.length === 1 ? (
+            <ServiceList group={zone.groups[0]} />
+          ) : (
+            zone.groups.map((group) => (
+              <div
+                key={group}
+                className="mt-3"
+                role="group"
+                aria-labelledby={`arch-g-${group}`}
               >
-                <p className={TYPE.bodyStrong}>
-                  {node.label} <span className={TYPE.caption}>{node.tech}</span>
-                </p>
-                <p className={TYPE.body}>{node.role}</p>
-              </li>
-            ))}
-          </ul>
+                <h4 id={`arch-g-${group}`} className={TYPE.caption}>
+                  {groupOf(group).label}
+                </h4>
+                <ServiceList group={group} />
+              </div>
+            ))
+          )}
         </div>
       ))}
       <LinkList visible />
@@ -89,17 +166,41 @@ function ServiceLists() {
   );
 }
 
-// Open Source Self-Host architecture: every service as a glassy block on a soft stage, grouped by layer, with
-// requests and Kafka events running along the links as moving light. Hover, tap or focus a block for its role.
+// An arrow with its arrowhead, in the colour of its kind of link.
+function ArrowSwatch({ kind }: { kind: LinkKind }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 28 10"
+      className={clsx("h-2.5 w-7", ARROW[kind])}
+    >
+      <line
+        x1="1"
+        y1="5"
+        x2="20"
+        y2="5"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+      <polygon points="27,5 19,0.8 19,9.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+// Open Source Self-Host architecture: every component as a tile with its illustration and name, inside the zones it
+// runs in, with requests, Kafka events and data running along the arrows as moving light. Hover, tap or focus a tile
+// for its role.
 export function ArchitectureDiagram() {
   const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const chips = useRef(new Map<string, HTMLElement>());
-  const groupLabels = useRef(new Map<string, HTMLElement>());
+  const names = useRef(new Map<string, HTMLElement>());
+  const captions = useRef(new Map<string, HTMLElement>());
   const cardRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<MapScene | null>(null);
   const invalidate = useRef<() => void>(() => {});
   const projection = useRef<Projection | null>(null);
+  const modeRef = useRef<LayoutOptions["kind"]>("wide");
   const [status, setStatus] = useState<Status>("loading");
   const [height, setHeight] = useState<number | null>(null);
   const [mode, setMode] = useState<LayoutOptions["kind"]>("wide");
@@ -110,7 +211,7 @@ export function ArchitectureDiagram() {
   const active = pinned ?? hover ?? null;
   const activeRef = useRef<string | null>(null);
 
-  // Hover and focus lift a block; a pinned block keeps its card until it is dismissed.
+  // Hover and focus lift a tile; a pinned tile keeps its card until it is dismissed.
   useEffect(() => {
     activeRef.current = active;
     sceneRef.current?.setHover(active ?? focused);
@@ -121,16 +222,24 @@ export function ArchitectureDiagram() {
     const proj = projection.current;
     const frame = frameRef.current;
     if (!proj || !frame) return;
+    // For the crispness check: the illustration's size on screen and the size its texture is drawn at.
+    frame.dataset.iconPx = proj.icon.toFixed(1);
+    frame.dataset.iconTexture = String(sceneRef.current?.iconTexturePx() ?? 0);
     for (const point of proj.nodes) {
-      const chip = chips.current.get(point.id);
-      if (!chip) continue;
-      chip.style.transform = `translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px) translate(-50%, -50%)`;
-      chip.style.maxWidth = `${Math.max(140, point.w * 1.1).toFixed(0)}px`;
+      const name = names.current.get(point.id);
+      if (!name) continue;
+      // Placed by left and top, not a transform, so the pressed scale shrinks the name in place instead of pulling
+      // it toward the corner (which moved it out from under a finger and lost the tap).
+      name.style.left = `${point.x.toFixed(1)}px`;
+      name.style.top = `${(point.y + 3).toFixed(1)}px`;
+      // A name may take the tile's width plus the lane beside it.
+      name.style.maxWidth = `${Math.max(124, point.w * 1.7).toFixed(0)}px`;
     }
-    for (const point of proj.groups) {
-      const label = groupLabels.current.get(point.id);
-      if (label)
-        label.style.transform = `translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px) translate(-50%, -50%)`;
+    for (const point of [...proj.groups, ...proj.zones]) {
+      const label = captions.current.get(point.id);
+      if (!label) continue;
+      const centred = label.dataset.align === "centre";
+      label.style.transform = `translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px) translate(${centred ? "-50%" : "0"}, -50%)`;
     }
     const card = cardRef.current;
     const id = activeRef.current;
@@ -139,16 +248,14 @@ export function ArchitectureDiagram() {
       if (!point) {
         card.style.visibility = "hidden";
       } else {
-        const w = frame.clientWidth;
-        const h = card.offsetHeight || 84;
-        const left = Math.min(
-          Math.max(8, point.x - CARD_W / 2),
-          w - CARD_W - 8,
+        const spot = cardSpot(
+          { x: point.x, top: point.top, bottom: point.y + 3 + NAME_H },
+          { w: CARD_W, h: card.offsetHeight || 96 },
+          { w: frame.clientWidth, h: frame.clientHeight },
+          modeRef.current,
         );
-        const above = point.y - h - 26;
-        const top = above >= 8 ? above : point.y + 26;
         card.style.visibility = "visible";
-        card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
+        card.style.transform = `translate(${spot.left.toFixed(0)}px, ${spot.top.toFixed(0)}px)`;
       }
     }
   }, []);
@@ -221,15 +328,16 @@ export function ArchitectureDiagram() {
         if (changed) {
           layoutKey = key;
           layout = layoutNodes(options);
+          modeRef.current = options.kind;
           setMode(options.kind);
           scene?.setLayout(layout);
         }
         width = w;
-        if (layout) setHeight(cardHeight(w, layout, options.kind));
+        if (layout) setHeight(cardHeight(w, layout));
       }
       requestAnimationFrame(() => {
         if (disposed || !scene) return;
-        scene.resize(frame.clientWidth, frame.clientHeight);
+        scene.resize(canvas.clientWidth, canvas.clientHeight);
         request();
       });
     };
@@ -242,6 +350,7 @@ export function ArchitectureDiagram() {
         scene = mod.createMapScene(canvas, {
           lite: window.matchMedia("(max-width: 743px)").matches,
           motion,
+          onChange: () => invalidate.current(),
         });
         sceneRef.current = scene;
         scene.setTheme(readTheme(scope()));
@@ -313,7 +422,15 @@ export function ArchitectureDiagram() {
     };
   }, [pinned]);
 
-  const pickAt = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const nameAt = (x: number, y: number): string | null => {
+    for (const [id, el] of names.current) {
+      const r = el.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return id;
+    }
+    return null;
+  };
+
+  const pickAt = (event: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     return (
       sceneRef.current?.pick(
@@ -325,6 +442,8 @@ export function ArchitectureDiagram() {
 
   const shown = active ? nodeById(active) : null;
   const unavailable = status === "unavailable";
+  // The bands keep room under the last row for its card, which opens below the tile's name.
+  const reserve = mode === "bands" ? CARD_RESERVE : 0;
 
   return (
     <div
@@ -335,10 +454,13 @@ export function ArchitectureDiagram() {
     >
       <div
         ref={frameRef}
-        style={!unavailable && height ? { height } : undefined}
+        data-testid="architecture-frame"
+        style={
+          !unavailable && height ? { height: height + reserve } : undefined
+        }
         className={clsx(
           "relative w-full overflow-hidden rounded-[20px] border border-ln-line bg-ln-raised",
-          !unavailable && !height && "h-[640px] lg:h-[560px]",
+          !unavailable && !height && "h-[640px] lg:h-[620px]",
         )}
       >
         {unavailable ? (
@@ -349,8 +471,9 @@ export function ArchitectureDiagram() {
               ref={canvasRef}
               aria-hidden="true"
               data-testid="architecture-canvas"
+              style={height ? { height } : undefined}
               className={clsx(
-                "absolute inset-0 block size-full touch-pan-y",
+                "absolute inset-x-0 top-0 block h-full w-full touch-pan-y",
                 hover ? "cursor-pointer" : "cursor-default",
               )}
               onPointerMove={(event) => {
@@ -360,9 +483,14 @@ export function ArchitectureDiagram() {
               }}
               onPointerLeave={() => setHover(null)}
               onPointerUp={(event) => {
-                const id = pickAt(event);
-                setPinned((prev) => (id && prev !== id ? id : null));
                 if (event.pointerType === "touch") setHover(null);
+              }}
+              onClick={(event) => {
+                // A tap on a tile pins it; so does a tap the browser hands to the canvas from a tile's name (touch
+                // adjustment can retarget a tap on a small label to the large element under it).
+                const id =
+                  pickAt(event) ?? nameAt(event.clientX, event.clientY);
+                setPinned((prev) => (id && prev !== id ? id : null));
               }}
             />
             {status === "loading" ? (
@@ -375,12 +503,13 @@ export function ArchitectureDiagram() {
                 Loading the architecture map
               </p>
             ) : null}
-            {GROUPS.map((group) => (
+            {ZONES.map((zone) => (
               <span
-                key={group.id}
+                key={zone.id}
                 aria-hidden="true"
+                data-zone={zone.id}
                 ref={(el) => {
-                  if (el) groupLabels.current.set(group.id, el);
+                  if (el) captions.current.set(zone.id, el);
                 }}
                 className={clsx(
                   TYPE.label,
@@ -388,9 +517,28 @@ export function ArchitectureDiagram() {
                   status !== "ready" && "opacity-0",
                 )}
               >
-                {group.label}
+                {zone.label}
               </span>
             ))}
+            {GROUPS.filter((g) => zoneOf(g.id).groups.length > 1).map(
+              (group) => (
+                <span
+                  key={group.id}
+                  aria-hidden="true"
+                  data-group={group.id}
+                  ref={(el) => {
+                    if (el) captions.current.set(group.id, el);
+                  }}
+                  className={clsx(
+                    TYPE.caption,
+                    "pointer-events-none absolute left-0 top-0 whitespace-nowrap",
+                    status !== "ready" && "opacity-0",
+                  )}
+                >
+                  {group.label}
+                </span>
+              ),
+            )}
             <ul
               aria-label="Architecture services"
               className="pointer-events-none absolute inset-0 m-0 list-none p-0"
@@ -400,9 +548,10 @@ export function ArchitectureDiagram() {
                   <button
                     type="button"
                     ref={(el) => {
-                      if (el) chips.current.set(node.id, el);
+                      if (el) names.current.set(node.id, el);
                     }}
                     data-node={node.id}
+                    data-icon={node.icon}
                     aria-expanded={pinned === node.id}
                     aria-describedby={`${cardId}-${node.id}`}
                     onPointerEnter={(event) => {
@@ -418,11 +567,11 @@ export function ArchitectureDiagram() {
                       setPinned((prev) => (prev === node.id ? null : node.id))
                     }
                     className={clsx(
-                      TYPE.captionPrimary,
+                      TYPE.label,
                       FOCUS,
                       MOTION,
-                      "pointer-events-auto absolute left-0 top-0 h-7 cursor-pointer truncate rounded-full border border-ln-line bg-ln-surface px-2.5 hover:bg-ln-accent-tint active:scale-[0.97] active:bg-ln-pressed",
-                      node.external && "opacity-70",
+                      "pointer-events-auto absolute left-0 top-0 h-7 -translate-x-1/2 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:scale-[0.97] active:bg-ln-pressed",
+                      pinned === node.id && "bg-ln-accent-tint",
                       status !== "ready" && "opacity-0",
                     )}
                   >
@@ -443,17 +592,20 @@ export function ArchitectureDiagram() {
               aria-hidden={shown ? undefined : true}
               style={{ width: CARD_W, visibility: "hidden" }}
               className={clsx(
-                "pointer-events-none absolute left-0 top-0 rounded-2xl border border-ln-line bg-ln-surface p-3 shadow-lg",
+                "pointer-events-none absolute left-0 top-0 z-10 rounded-2xl border border-ln-line bg-ln-surface p-3 shadow-lg",
                 !shown && "hidden",
               )}
             >
               {shown ? (
                 <>
-                  <p className={TYPE.bodyStrong}>
-                    {shown.label}{" "}
-                    <span className={TYPE.caption}>{shown.tech}</span>
-                  </p>
-                  <p className={clsx(TYPE.body, "mt-1")}>{shown.role}</p>
+                  <div className="flex items-center gap-2.5">
+                    <ArchIcon node={shown} className="size-9 shrink-0" />
+                    <p className={TYPE.bodyStrong}>
+                      {shown.label}{" "}
+                      <span className={TYPE.caption}>{shown.tech}</span>
+                    </p>
+                  </div>
+                  <p className={clsx(TYPE.body, "mt-1.5")}>{shown.role}</p>
                 </>
               ) : null}
             </div>
@@ -470,16 +622,13 @@ export function ArchitectureDiagram() {
             key={kind}
             className={clsx(TYPE.caption, "flex items-center gap-2")}
           >
-            <span
-              aria-hidden="true"
-              className={clsx("h-1.5 w-5 rounded-full", SWATCH[kind])}
-            />
+            <ArrowSwatch kind={kind} />
             {LINK_KINDS[kind]}
           </li>
         ))}
         {unavailable ? null : (
           <li className={TYPE.caption}>
-            Hover or tap a block for what it does
+            Hover or tap a component for what it does
           </li>
         )}
       </ul>

@@ -1,10 +1,12 @@
 // Open-source edition, Self-Host: the architecture map in three.js. The commercial build has no such section, so there the spec
-// checks it is absent; on the open-source build (NEXT_PUBLIC_EDITION=open-source) it checks the canvas draws, a block shows its
-// role on hover, tap and Enter, Reduce Motion holds a still, and the layout stacks on an iPad in portrait and a phone.
+// checks it is absent; on the open-source build (NEXT_PUBLIC_EDITION=open-source) it checks the canvas draws its illustrated
+// tiles crisply, a tile shows its role on hover, tap and Enter, Reduce Motion holds a still, and the layout stacks on an iPad in
+// portrait and a phone with every name whole and the card never over the row above.
 import { expect, test, type Page } from "@playwright/test";
 import {
   LINKS,
   NODES,
+  ZONES,
 } from "../src/components/landing/open-source/architecture/services";
 import { motionOff, noWebGL } from "./slideshow-helpers";
 
@@ -52,6 +54,31 @@ async function colours(page: Page, shot: Buffer): Promise<number> {
   }, shot.toString("base64"));
 }
 
+// The illustrations are drawn at least as large as they show, so they are never magnified (blurred) at this width.
+async function crisp(page: Page) {
+  const frame = page.locator('[data-testid="architecture-frame"]');
+  await expect
+    .poll(async () => Number(await frame.getAttribute("data-icon-texture")))
+    .toBeGreaterThan(0);
+  const shown = Number(await frame.getAttribute("data-icon-px"));
+  const drawn = Number(await frame.getAttribute("data-icon-texture"));
+  const ratio = await page.evaluate(() => window.devicePixelRatio);
+  expect(shown).toBeGreaterThan(40);
+  expect(drawn).toBeGreaterThanOrEqual(Math.floor(shown * ratio));
+}
+
+// No name on the map is cut short.
+async function wholeNames(page: Page) {
+  const cut = await page
+    .locator(`${MAP} li > button`)
+    .evaluateAll((els) =>
+      els
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => el.textContent),
+    );
+  expect(cut).toEqual([]);
+}
+
 test.describe("Architecture map", () => {
   if (!OPEN_SOURCE) {
     test("is only in the open-source edition", async ({ page }) => {
@@ -80,6 +107,11 @@ function openSourceBuild() {
         150,
       );
       await expect(page.locator(MAP)).toHaveAttribute("data-layout", "wide");
+      await crisp(page);
+      for (const zone of ZONES)
+        await expect(
+          page.locator(`${MAP} [data-zone="${zone.id}"]`),
+        ).toHaveText(zone.label);
       await expect(page.locator(`${MAP} li > button`)).toHaveCount(
         NODES.length,
       );
@@ -116,7 +148,7 @@ function openSourceBuild() {
       await expect(page.locator(CARD)).toBeHidden();
     });
 
-    test("a click on the block itself, under the label, shows the role too", async ({
+    test("pointing at the tile itself, above its name, shows the role too", async ({
       page,
     }) => {
       await open(page, 1280, 900);
@@ -124,7 +156,7 @@ function openSourceBuild() {
       const box = (await page
         .getByRole("button", { name: "Kafka", exact: true })
         .boundingBox())!;
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height + 12);
+      await page.mouse.move(box.x + box.width / 2, box.y - 30);
       await expect(page.locator(CARD)).toContainText("The shared bus");
       await expect(
         page.locator('[data-testid="architecture-canvas"]'),
@@ -194,16 +226,44 @@ function openSourceBuild() {
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
         expect(overflow).toBeLessThanOrEqual(0);
-        const chip = page.getByRole("button", { name: "api/common" });
-        const box = (await chip.boundingBox())!;
-        await page.touchscreen.tap(
-          box.x + box.width / 2,
-          box.y + box.height / 2,
-        );
-        await expect(page.locator(CARD)).toContainText(COMMON_ROLE);
-        await expect(chip).toHaveAttribute("aria-expanded", "true");
-        await page.touchscreen.tap(8, height - 8);
-        await expect(chip).toHaveAttribute("aria-expanded", "false");
+        await crisp(page);
+        await wholeNames(page);
+        // A name far from the map's corner: the pressed scale must not pull it out from under the finger.
+        for (const [name, role] of [
+          ["api/common", COMMON_ROLE],
+          ["Kafka", "The shared bus"],
+          ["FCM", "Delivers push notifications."],
+        ] as const) {
+          const chip = page.getByRole("button", { name, exact: true });
+          await chip.evaluate((el) => el.scrollIntoView({ block: "center" }));
+          await page.waitForTimeout(300);
+          const box = (await chip.boundingBox())!;
+          await page.touchscreen.tap(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          );
+          await expect(page.locator(CARD)).toContainText(role);
+          await expect(chip).toHaveAttribute("aria-expanded", "true");
+          // The card opens below the tile's name: it never covers the row above, and stays inside the map.
+          const card = (await page.locator(CARD).boundingBox())!;
+          const after = (await chip.boundingBox())!;
+          const frame = (await page
+            .locator('[data-testid="architecture-frame"]')
+            .boundingBox())!;
+          expect(card.y).toBeGreaterThanOrEqual(after.y + after.height - 1);
+          expect(card.y + card.height).toBeLessThanOrEqual(
+            frame.y + frame.height + 1,
+          );
+          expect(card.x).toBeGreaterThanOrEqual(frame.x);
+          expect(card.x + card.width).toBeLessThanOrEqual(
+            frame.x + frame.width,
+          );
+          await page.touchscreen.tap(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          );
+          await expect(chip).toHaveAttribute("aria-expanded", "false");
+        }
         await context.close();
       });
     }
@@ -253,6 +313,27 @@ function openSourceBuild() {
         NODES.length,
       );
       await expect(page.getByText(COMMON_ROLE)).toBeVisible();
+      // Every service shows its illustration, loaded, in the page's theme.
+      const icons = page.locator(`${MAP} [data-node] img.landing-arch-icon`);
+      await expect(icons).toHaveCount(NODES.length * 2);
+      const shown = await icons.evaluateAll((imgs) =>
+        (imgs as HTMLImageElement[])
+          .filter((img) => getComputedStyle(img).display !== "none")
+          .map((img) => {
+            img.loading = "eager";
+            return img.getAttribute("src");
+          }),
+      );
+      expect(shown).toHaveLength(NODES.length);
+      for (const img of await icons.all())
+        if (await img.isVisible()) {
+          await img.scrollIntoViewIfNeeded();
+          await expect
+            .poll(() =>
+              img.evaluate((el) => (el as HTMLImageElement).naturalWidth),
+            )
+            .toBeGreaterThan(0);
+        }
       await expect(
         page.getByRole("list", { name: "Connections" }).getByRole("listitem"),
       ).toHaveCount(LINKS.length);

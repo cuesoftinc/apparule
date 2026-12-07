@@ -1,89 +1,247 @@
 import { describe, expect, it } from "vitest";
 import {
-  BLOCK,
+  CARD_RESERVE,
   FLOW,
-  bezierPoint,
-  boxExit,
+  ICON,
+  TILE,
   cardHeight,
-  curveLength,
+  captionRect,
+  cardSpot,
+  elevation,
   flowPhase,
+  iconTextureSize,
   layoutFor,
   layoutNodes,
-  linkControls,
+  nodeBox,
   orbit,
-  placeLinks,
+  routeLinks,
+  screenLength,
   sectionProgress,
+  tileDepth,
+  zoneLabelRect,
   type Layout,
+  type Point,
+  type Rect,
 } from "./layout";
-import { GROUPS, LINKS, NODES } from "./services";
+import { GROUPS, LINKS, NODES, ZONES } from "./services";
 
 const LAYOUTS = [
   ["wide", { kind: "wide" as const }],
-  ["bands of 4", { kind: "bands" as const, columns: 4 }],
-  ["bands of 2", { kind: "bands" as const, columns: 2 }],
+  ["bands of 4 (iPad)", { kind: "bands" as const, columns: 4 }],
+  ["bands of 2 (phone)", { kind: "bands" as const, columns: 2 }],
 ] as const;
 
-function overlap(a: { x: number; z: number }, b: { x: number; z: number }) {
-  return (
-    Math.abs(a.x - b.x) < BLOCK.w - 0.001 &&
-    Math.abs(a.z - b.z) < BLOCK.d - 0.001
-  );
+const overlaps = (a: Rect, b: Rect) =>
+  a.minX < b.maxX - 1e-6 &&
+  b.minX < a.maxX - 1e-6 &&
+  a.minZ < b.maxZ - 1e-6 &&
+  b.minZ < a.maxZ - 1e-6;
+
+const within = (inner: Rect, outer: Rect) =>
+  inner.minX >= outer.minX - 1e-6 &&
+  inner.maxX <= outer.maxX + 1e-6 &&
+  inner.minZ >= outer.minZ - 1e-6 &&
+  inner.maxZ <= outer.maxZ + 1e-6;
+
+/** Does the segment a-b pass through the inside of a rect (not just touch it)? */
+function crosses(a: Point, b: Point, r: Rect): boolean {
+  const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / Math.max(1, steps);
+    const x = a[0] + (b[0] - a[0]) * t;
+    const z = a[1] + (b[1] - a[1]) * t;
+    if (
+      x > r.minX + 1e-6 &&
+      x < r.maxX - 1e-6 &&
+      z > r.minZ + 1e-6 &&
+      z < r.maxZ - 1e-6
+    )
+      return true;
+  }
+  return false;
 }
 
 describe.each(LAYOUTS)("layout: %s", (_name, options) => {
   const layout: Layout = layoutNodes(options);
+  const boxes = NODES.map((n) => ({
+    id: n.id,
+    box: nodeBox(layout, layout.nodes[n.id]),
+  }));
 
-  it("places every service once and no two blocks overlap", () => {
+  it("places every component once and no two tiles or names overlap", () => {
     expect(Object.keys(layout.nodes).sort()).toEqual(
       NODES.map((n) => n.id).sort(),
     );
-    const placed = Object.values(layout.nodes);
-    expect(placed.length).toBe(NODES.length);
-    for (let i = 0; i < placed.length; i++)
-      for (let j = i + 1; j < placed.length; j++)
-        expect(overlap(placed[i], placed[j])).toBe(false);
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++)
+        expect(
+          overlaps(boxes[i].box, boxes[j].box),
+          `${boxes[i].id} ${boxes[j].id}`,
+        ).toBe(false);
   });
 
-  it("keeps every block inside the plate of its group", () => {
+  it("gives the illustration its own proportions on screen: the tile is deep enough for it", () => {
+    const k = Math.sin(elevation(layout.kind));
+    expect(layout.tileD).toBeCloseTo(tileDepth(layout.kind), 9);
+    expect((layout.tileD - TILE.pad * 2) * k).toBeCloseTo(ICON, 9);
+  });
+
+  it("keeps every tile inside its group's plate and every plate inside its zone", () => {
     for (const node of NODES) {
       const plate = layout.plates.find((p) => p.id === node.group)!;
-      const spot = layout.nodes[node.id];
-      expect(spot.x - BLOCK.w / 2).toBeGreaterThanOrEqual(
-        plate.x - plate.w / 2,
-      );
-      expect(spot.x + BLOCK.w / 2).toBeLessThanOrEqual(plate.x + plate.w / 2);
-      expect(spot.z - BLOCK.d / 2).toBeGreaterThanOrEqual(
-        plate.z - plate.d / 2,
-      );
-      expect(spot.z + BLOCK.d / 2).toBeLessThanOrEqual(plate.z + plate.d / 2);
+      expect(
+        within(nodeBox(layout, layout.nodes[node.id]), plate),
+        node.id,
+      ).toBe(true);
     }
+    for (const zone of ZONES)
+      for (const group of zone.groups) {
+        const plate = layout.plates.find((p) => p.id === group)!;
+        const box = layout.zones.find((z) => z.id === zone.id)!;
+        expect(within(plate, box), `${group} in ${zone.id}`).toBe(true);
+      }
   });
 
-  it("keeps the plates apart and the whole layout centred", () => {
+  it("draws three zones apart from each other, only the Cloud dashed, and centres the whole map", () => {
+    expect(layout.zones.map((z) => z.id)).toEqual([
+      "clients",
+      "cloud",
+      "providers",
+    ]);
+    expect(layout.zones.filter((z) => z.dashed).map((z) => z.id)).toEqual([
+      "cloud",
+    ]);
+    for (let i = 0; i < layout.zones.length; i++)
+      for (let j = i + 1; j < layout.zones.length; j++)
+        expect(overlaps(layout.zones[i], layout.zones[j])).toBe(false);
     for (let i = 0; i < layout.plates.length; i++)
-      for (let j = i + 1; j < layout.plates.length; j++) {
-        const a = layout.plates[i];
-        const b = layout.plates[j];
-        const apartX = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.001;
-        const apartZ = Math.abs(a.z - b.z) >= (a.d + b.d) / 2 - 0.001;
-        expect(apartX || apartZ).toBe(true);
-      }
+      for (let j = i + 1; j < layout.plates.length; j++)
+        expect(overlaps(layout.plates[i], layout.plates[j])).toBe(false);
     expect(layout.bounds.minX + layout.bounds.maxX).toBeCloseTo(0, 6);
     expect(layout.bounds.minZ + layout.bounds.maxZ).toBeCloseTo(0, 6);
+    expect(layout.plates.filter((p) => p.drawn).map((p) => p.id)).toEqual([
+      "gateway",
+      "data",
+      "workers",
+    ]);
+  });
+
+  describe("arrows", () => {
+    const routes = routeLinks(layout);
+
+    it("routes every link, once", () => {
+      expect(routes.map((r) => r.link.id)).toEqual(LINKS.map((l) => l.id));
+    });
+
+    it("runs only across and along, never on a slant", () => {
+      for (const { link, points } of routes) {
+        expect(points.length, link.id).toBeGreaterThanOrEqual(2);
+        for (let i = 1; i < points.length; i++) {
+          const dx = Math.abs(points[i][0] - points[i - 1][0]);
+          const dz = Math.abs(points[i][1] - points[i - 1][1]);
+          expect(Math.min(dx, dz), `${link.id} segment ${i}`).toBeLessThan(
+            1e-9,
+          );
+        }
+      }
+    });
+
+    it("starts at the edge of the source tile and ends at the edge of the target, pointing into it", () => {
+      for (const { link, points, toSide } of routes) {
+        const from = nodeBox(layout, layout.nodes[link.from]);
+        const to = nodeBox(layout, layout.nodes[link.to]);
+        const near = (p: Point, r: Rect) =>
+          p[0] >= r.minX - 0.1 &&
+          p[0] <= r.maxX + 0.1 &&
+          p[1] >= r.minZ - 0.1 &&
+          p[1] <= r.maxZ + 0.1;
+        expect(near(points[0], from), `${link.id} start`).toBe(true);
+        const end = points[points.length - 1];
+        const before = points[points.length - 2];
+        expect(near(end, to), `${link.id} end`).toBe(true);
+        const into = {
+          left: [1, 0],
+          right: [-1, 0],
+          back: [0, 1],
+          front: [0, -1],
+        }[toSide];
+        const dx = Math.sign(end[0] - before[0]);
+        const dz = Math.sign(end[1] - before[1]);
+        expect([dx, dz], `${link.id} points into ${link.to}`).toEqual(into);
+        // Long enough for its arrowhead.
+        expect(
+          Math.hypot(end[0] - before[0], end[1] - before[1]),
+        ).toBeGreaterThanOrEqual(0.4);
+      }
+    });
+
+    it("never runs under a tile or a name it does not connect", () => {
+      for (const { link, points } of routes)
+        for (const { id, box } of boxes) {
+          if (id === link.from || id === link.to) continue;
+          for (let i = 1; i < points.length; i++)
+            expect(
+              crosses(points[i - 1], points[i], box),
+              `${link.id} under ${id}`,
+            ).toBe(false);
+        }
+    });
+
+    it("never runs across a group it does not connect (no arrow crosses a band it has nothing to do with)", () => {
+      for (const { link, points } of routes) {
+        const groups = new Set([
+          NODES.find((n) => n.id === link.from)!.group,
+          NODES.find((n) => n.id === link.to)!.group,
+        ]);
+        for (const plate of layout.plates) {
+          if (groups.has(plate.id)) continue;
+          for (let i = 1; i < points.length; i++)
+            expect(
+              crosses(points[i - 1], points[i], plate),
+              `${link.id} across ${plate.id}`,
+            ).toBe(false);
+        }
+      }
+    });
+
+    it("keeps clear of every zone name and group caption", () => {
+      const labels = [
+        ...layout.zones.map((z) => ({ id: z.id, box: zoneLabelRect(z) })),
+        ...layout.plates
+          .filter((p) => p.drawn)
+          .map((p) => ({ id: p.id, box: captionRect(p) })),
+      ];
+      for (const { link, points } of routes)
+        for (const { id, box } of labels)
+          for (let i = 1; i < points.length; i++)
+            expect(
+              crosses(points[i - 1], points[i], box),
+              `${link.id} over the ${id} name`,
+            ).toBe(false);
+    });
+
+    it("leaves a tile's own path and never doubles back over itself", () => {
+      for (const { link, points } of routes)
+        expect(screenLength(points, layout.kind), link.id).toBeGreaterThan(0.4);
+    });
   });
 });
 
 describe("layout order", () => {
   it("runs the groups left to right in the wide layout", () => {
     const layout = layoutNodes({ kind: "wide" });
-    const xs = GROUPS.map((g) => layout.plates.find((p) => p.id === g.id)!.x);
+    const xs = GROUPS.map((g) => {
+      const p = layout.plates.find((q) => q.id === g.id)!;
+      return (p.minX + p.maxX) / 2;
+    });
     expect([...xs].sort((a, b) => a - b)).toEqual(xs);
   });
 
-  it("stacks the groups top to bottom in the bands layout", () => {
+  it("stacks the groups top to bottom in the bands, one group per band", () => {
     const layout = layoutNodes({ kind: "bands", columns: 2 });
-    const zs = GROUPS.map((g) => layout.plates.find((p) => p.id === g.id)!.z);
-    expect([...zs].sort((a, b) => a - b)).toEqual(zs);
+    const plates = GROUPS.map((g) => layout.plates.find((p) => p.id === g.id)!);
+    for (let i = 1; i < plates.length; i++)
+      expect(plates[i].minZ).toBeGreaterThan(plates[i - 1].maxZ);
   });
 
   it("picks the layout by width: wide only on a wide screen and a wide card", () => {
@@ -97,59 +255,59 @@ describe("layout order", () => {
   it("sizes the card from its width, taller when the layout is taller", () => {
     const wide = layoutNodes({ kind: "wide" });
     const bands = layoutNodes({ kind: "bands", columns: 2 });
-    expect(cardHeight(1200, wide, "wide")).toBeGreaterThan(380);
-    expect(cardHeight(1200, wide, "wide")).toBeGreaterThan(
-      cardHeight(900, wide, "wide"),
-    );
-    expect(cardHeight(361, bands, "bands")).toBeGreaterThan(
-      cardHeight(361, wide, "wide"),
-    );
+    expect(cardHeight(1200, wide)).toBeGreaterThan(380);
+    expect(cardHeight(1200, wide)).toBeGreaterThan(cardHeight(900, wide));
+    expect(cardHeight(361, bands)).toBeGreaterThan(cardHeight(361, wide));
   });
 });
 
-describe("links", () => {
-  const layout = layoutNodes({ kind: "wide" });
+describe("the card", () => {
+  const frame = { w: 360, h: 1400 };
+  const card = { w: 232, h: 110 };
 
-  it("leaves a block at its edge, not its middle", () => {
-    const a = { x: 0, z: 0 };
-    const b = { x: 10, z: 0 };
-    expect(boxExit(a, b, BLOCK.w / 2, BLOCK.d / 2)).toBeCloseTo(
-      BLOCK.w / 2 / 10,
-      6,
-    );
-    const c = { x: 0, z: 10 };
-    expect(boxExit(a, c, BLOCK.w / 2, BLOCK.d / 2)).toBeCloseTo(
-      BLOCK.d / 2 / 10,
-      6,
-    );
-    expect(boxExit(a, a, 1, 1)).toBe(0);
-  });
-
-  it("draws one curve per link, between the two blocks, arcing above them", () => {
-    const placed = placeLinks(layout);
-    expect(placed).toHaveLength(LINKS.length);
-    for (const { link, controls, length } of placed) {
-      const from = layout.nodes[link.from];
-      const to = layout.nodes[link.to];
-      const [p0, p1, p2, p3] = controls;
-      expect(Math.abs(p0[0] - from.x)).toBeLessThanOrEqual(BLOCK.w / 2 + 0.1);
-      expect(Math.abs(p3[0] - to.x)).toBeLessThanOrEqual(BLOCK.w / 2 + 0.1);
-      expect(p1[1]).toBeGreaterThan(p0[1]);
-      expect(p2[1]).toBeGreaterThan(p3[1]);
-      expect(length).toBeGreaterThan(
-        Math.hypot(p3[0] - p0[0], p3[2] - p0[2]) - 1e-6,
-      );
+  it("opens below the tile's name in the bands, so it never covers the row above", () => {
+    for (const anchor of [
+      { x: 90, top: 300, bottom: 420 },
+      { x: 270, top: 40, bottom: 160 },
+      { x: 180, top: 1200, bottom: 1290 - 20 },
+    ]) {
+      const spot = cardSpot(anchor, card, frame, "bands");
+      expect(spot.top).toBeGreaterThanOrEqual(anchor.bottom);
+      expect(spot.left).toBeGreaterThanOrEqual(8);
+      expect(spot.left + card.w).toBeLessThanOrEqual(frame.w - 8);
     }
+    // The room kept under the bands holds a card opened from the last row.
+    expect(CARD_RESERVE).toBeGreaterThanOrEqual(card.h + 6);
   });
 
-  it("walks a curve from its first point to its last", () => {
-    const [p0, p1, p2, p3] = linkControls({ x: 0, z: 0 }, { x: 8, z: 3 });
-    expect(bezierPoint([p0, p1, p2, p3], 0)).toEqual([...p0]);
-    const end = bezierPoint([p0, p1, p2, p3], 1);
-    end.forEach((v, i) => expect(v).toBeCloseTo(p3[i], 9));
-    expect(curveLength([p0, p1, p2, p3])).toBeGreaterThan(
-      Math.hypot(p3[0] - p0[0], p3[2] - p0[2]),
-    );
+  it("opens above the illustration on the wide map when there is room, otherwise below the name", () => {
+    expect(
+      cardSpot(
+        { x: 600, top: 300, bottom: 420 },
+        card,
+        { w: 1200, h: 700 },
+        "wide",
+      ).top,
+    ).toBe(300 - card.h - 10);
+    expect(
+      cardSpot(
+        { x: 600, top: 60, bottom: 180 },
+        card,
+        { w: 1200, h: 700 },
+        "wide",
+      ).top,
+    ).toBe(186);
+  });
+});
+
+describe("illustration textures", () => {
+  it("are drawn at least as large as they show on screen, at any pixel ratio", () => {
+    for (const px of [40, 61, 79, 96, 133])
+      for (const ratio of [1, 1.5, 2, 3]) {
+        const size = iconTextureSize(px, ratio);
+        expect(size).toBeGreaterThanOrEqual(Math.min(1024, px * ratio));
+        expect(size % 32).toBe(0);
+      }
   });
 });
 

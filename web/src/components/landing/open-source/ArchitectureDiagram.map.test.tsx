@@ -23,6 +23,7 @@ const scene = vi.hoisted(() => ({
     frame: vi.fn(() => false),
     pick: vi.fn((): string | null => null),
     project: vi.fn(),
+    iconTexturePx: vi.fn(() => 96),
     dispose: vi.fn(),
   },
 }));
@@ -36,7 +37,7 @@ vi.mock("./architecture/scene", () => ({
 }));
 
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
-import { GROUPS, NODES } from "./architecture/services";
+import { GROUPS, NODES, ZONES, zoneOf } from "./architecture/services";
 
 function stubBrowser(reduced: boolean) {
   vi.stubGlobal(
@@ -80,8 +81,16 @@ beforeEach(() => {
   });
   Object.values(scene.instance).forEach((fn) => fn.mockClear());
   scene.instance.project.mockImplementation(() => ({
-    nodes: NODES.map((n, i) => ({ id: n.id, x: 100 + i * 50, y: 200, w: 120 })),
+    nodes: NODES.map((n, i) => ({
+      id: n.id,
+      x: 100 + i * 50,
+      y: 200,
+      top: 120,
+      w: 120,
+    })),
     groups: GROUPS.map((g, i) => ({ id: g.id, x: 100 + i * 200, y: 60 })),
+    zones: ZONES.map((z, i) => ({ id: z.id, x: 20 + i * 300, y: 30 })),
+    icon: 80,
   }));
   scene.create.mockReset();
   scene.create.mockImplementation(() => scene.instance);
@@ -121,10 +130,33 @@ describe("ArchitectureDiagram with WebGL", () => {
       expect(describedBy).toBeTruthy();
       const description = document.getElementById(describedBy!);
       expect(description).toHaveTextContent(node.role);
-      expect(description).toHaveTextContent(
-        GROUPS.find((g) => g.id === node.group)!.label,
-      );
+      expect(description).toHaveTextContent(zoneOf(node.group).label);
+      expect(button).toHaveAttribute("data-icon", node.icon);
     }
+  });
+
+  it("names the three zones and the groups inside the Cloud on the map", async () => {
+    await ready();
+    const root = screen.getByTestId("architecture-diagram");
+    for (const zone of ZONES)
+      expect(root.querySelector(`[data-zone="${zone.id}"]`)).toHaveTextContent(
+        zone.label,
+      );
+    for (const label of ["API and Gateway", "Data and Events", "Workers"])
+      expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it("shows the tile's illustration in its card, in both themes", async () => {
+    await ready();
+    const user = userEvent.setup();
+    await user.hover(screen.getByRole("button", { name: "Postgres" }));
+    const card = screen.getByTestId("architecture-card");
+    await waitFor(() => expect(card).toHaveTextContent("system of record"));
+    const images = card.querySelectorAll("img");
+    expect([...images].map((i) => i.getAttribute("src"))).toEqual([
+      "/landing/architecture/icons/database.svg",
+      "/landing/architecture/icons/database-dark.svg",
+    ]);
   });
 
   it("keeps the connections as text for a screen reader", async () => {
@@ -172,7 +204,7 @@ describe("ArchitectureDiagram with WebGL", () => {
     await ready();
     const canvas = screen.getByTestId("architecture-canvas");
     scene.instance.pick.mockReturnValue("kafka");
-    fireEvent.pointerUp(canvas, { clientX: 300, clientY: 200 });
+    fireEvent.click(canvas, { clientX: 300, clientY: 200 });
     await waitFor(() =>
       expect(screen.getByTestId("architecture-card")).toHaveTextContent(
         "The shared bus",
@@ -183,7 +215,7 @@ describe("ArchitectureDiagram with WebGL", () => {
       "true",
     );
     scene.instance.pick.mockReturnValue(null);
-    fireEvent.pointerUp(canvas, { clientX: 5, clientY: 5 });
+    fireEvent.click(canvas, { clientX: 5, clientY: 5 });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Kafka" })).toHaveAttribute(
         "aria-expanded",
@@ -197,6 +229,7 @@ describe("ArchitectureDiagram with WebGL", () => {
     for (const node of NODES) {
       const cls = screen.getByRole("button", { name: node.label }).className;
       expect(cls).toContain("cursor-pointer");
+      expect(cls).toContain("truncate");
       expect(cls).toContain("hover:bg-ln-accent-tint");
       expect(cls).toContain("active:bg-ln-pressed");
       expect(cls).toContain("focus-visible:outline-2");

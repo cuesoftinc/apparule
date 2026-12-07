@@ -22,6 +22,13 @@ describe("ArchitectureDiagram without WebGL", () => {
       expect(item).not.toBeNull();
       expect(within(item).getByText(node.role)).toBeInTheDocument();
       expect(item).toHaveTextContent(node.label);
+      const icons = [...item.querySelectorAll("img")].map((i) =>
+        i.getAttribute("src"),
+      );
+      expect(icons).toEqual([
+        `/landing/architecture/icons/${node.icon}.svg`,
+        `/landing/architecture/icons/${node.icon}-dark.svg`,
+      ]);
     }
     const links = within(
       screen.getByRole("list", { name: "Connections" }),
