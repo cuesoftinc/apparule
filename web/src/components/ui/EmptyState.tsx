@@ -149,9 +149,10 @@ export function EmptyState({
       ) : null}
       <p
         className={clsx(
-          "text-text-2",
           master ? "w-[280px] max-w-full leading-[21px]" : "max-w-80",
-          title ? "text-body" : "font-display text-body-lg font-bold text-text",
+          title
+            ? "text-body text-text-2"
+            : "font-display text-body-lg font-bold text-text",
         )}
       >
         {line ?? spec.line}

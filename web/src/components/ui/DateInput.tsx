@@ -190,15 +190,21 @@ export function DatePickerPopover({
               aria-pressed={selected || undefined}
               className={clsx(
                 "tnum grid h-8 w-9 place-items-center rounded-pill text-caption",
-                selected
-                  ? "bg-accent-gradient font-semibold text-on-accent"
-                  : "text-text hover:bg-border/40",
+                selected && "bg-accent-gradient font-semibold",
                 today && !selected && "border border-border",
-                disabled && "cursor-not-allowed hover:bg-transparent",
+                disabled
+                  ? "cursor-not-allowed hover:bg-transparent"
+                  : !selected && "hover:bg-border/40",
                 // Today stays legible even when the min-date rule disables
                 // it (master: text-2 at full opacity); other disabled days
                 // fade to text-2/50.
-                disabled && (today ? "text-text-2" : "text-text-2/50"),
+                disabled
+                  ? today
+                    ? "text-text-2"
+                    : "text-text-2/50"
+                  : selected
+                    ? "text-on-accent"
+                    : "text-text",
               )}
             >
               {format(day, "d")}

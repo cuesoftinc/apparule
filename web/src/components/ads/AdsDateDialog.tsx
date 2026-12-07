@@ -111,10 +111,12 @@ function RangeCalendar({
                 className={clsx(
                   "tnum grid size-9 cursor-pointer place-items-center rounded-pill text-body",
                   "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                  outside && "text-text-2",
                   isStart || isEnd
                     ? "bg-accent font-semibold text-on-accent"
-                    : "text-text hover:bg-hover active:bg-pressed",
+                    : clsx(
+                        outside ? "text-text-2" : "text-text",
+                        "hover:bg-hover active:bg-pressed",
+                      ),
                   id === today && !(isStart || isEnd) && "border border-accent",
                   "disabled:cursor-not-allowed disabled:text-text-2 disabled:opacity-40 disabled:hover:bg-transparent",
                 )}

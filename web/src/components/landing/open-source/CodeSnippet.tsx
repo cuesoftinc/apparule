@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { copyText } from "@/lib/copy-text";
-import { FOCUS, MOTION, TYPE } from "../landing-type";
+import { FOCUS, INK, MOTION, TYPE, ty } from "../landing-type";
 
 export interface CodeSnippetTab {
   label: string;
@@ -18,9 +18,11 @@ const CHIP = clsx(
   FOCUS,
   "active:scale-[0.98] motion-reduce:active:scale-100",
 );
-const CHIP_OFF =
-  "border border-ln-line text-ln-text hover:bg-ln-accent-tint active:bg-ln-line";
-const CHIP_ON = "bg-ln-accent text-ln-on-accent hover:bg-ln-accent-pressed";
+const CHIP_OFF = clsx(
+  INK.text,
+  "border border-ln-line hover:bg-ln-accent-tint active:bg-ln-line",
+);
+const CHIP_ON = clsx(INK.onAccent, "bg-ln-accent hover:bg-ln-accent-pressed");
 
 /**
  * Code Snippet (Figma): tabs and a Copy chip on a raised card, the commands in Code below.
@@ -113,7 +115,7 @@ export function CodeSnippet({
           <code
             key={line}
             className={clsx(
-              TYPE.code,
+              ty("code"),
               "whitespace-pre-wrap [overflow-wrap:anywhere]",
             )}
           >

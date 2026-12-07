@@ -4,7 +4,7 @@ import { CheckMark } from "./landing-glyphs";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
 import { SECTION_COPY, TRUST_CHECKS, TRUST_PHONES } from "./landing-content";
-import { TYPE } from "./landing-type";
+import { ty } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
 
 // Trust: copy, two app screens (the vault and the age check) and the three
@@ -61,10 +61,10 @@ export function Trust() {
               >
                 <CheckMark className="text-ln-fits" />
               </span>
-              <span className={clsx(TYPE.bodyStrong, "min-w-0 flex-1")}>
+              <span className={clsx(ty("bodyStrong"), "min-w-0 flex-1")}>
                 {check.title}
               </span>
-              <span className={clsx(TYPE.caption, "whitespace-nowrap")}>
+              <span className={clsx(ty("caption"), "whitespace-nowrap")}>
                 {check.trailing}
               </span>
             </li>

@@ -344,10 +344,10 @@ export function PeopleDialog({
                   aria-pressed={designersOnly}
                   onClick={() => setDesignersOnly((v) => !v)}
                   className={clsx(
-                    "grid size-11 shrink-0 place-items-center rounded-pill text-text transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                    "grid size-11 shrink-0 place-items-center rounded-pill transition-colors duration-120 ease-standard motion-reduce:transition-none",
                     designersOnly
                       ? "bg-accent-tint text-accent-text"
-                      : "hover:bg-hover active:bg-pressed",
+                      : "text-text hover:bg-hover active:bg-pressed",
                   )}
                 >
                   <SlidersHorizontal size={20} aria-hidden />

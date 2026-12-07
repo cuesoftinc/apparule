@@ -1,12 +1,12 @@
 import clsx from "clsx";
-import { TYPE } from "../landing-type";
+import { ty } from "../landing-type";
 
 // Architecture Diagram (Figma): Diagram Node boxes and hairline connectors, clients to the Go API to Python CV to the stores.
 function Node({ children }: { children: string }) {
   return (
     <div
       className={clsx(
-        TYPE.captionPrimary,
+        ty("captionPrimary"),
         "flex h-9 items-center justify-center rounded-xl border border-ln-line bg-ln-surface px-2 text-center",
       )}
     >

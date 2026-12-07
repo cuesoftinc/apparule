@@ -171,11 +171,11 @@ export function InboxPane({
                 aria-pressed={unreadOnly}
                 onClick={() => onUnreadOnly(!unreadOnly)}
                 className={clsx(
-                  "grid size-11 shrink-0 place-items-center rounded-pill text-text",
+                  "grid size-11 shrink-0 place-items-center rounded-pill",
                   "transition-colors duration-120 ease-standard motion-reduce:transition-none",
                   unreadOnly
                     ? "bg-accent-tint text-accent-text"
-                    : "hover:bg-hover active:bg-pressed",
+                    : "text-text hover:bg-hover active:bg-pressed",
                 )}
               >
                 <SlidersHorizontal size={20} aria-hidden />

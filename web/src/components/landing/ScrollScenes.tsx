@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { SCENES, SECTION_COPY, type Scene } from "./landing-content";
-import { TYPE } from "./landing-type";
+import { ty } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
 import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 
@@ -72,7 +72,7 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
             {status === "loading" ? (
               <p
                 className={clsx(
-                  TYPE.caption,
+                  ty("caption"),
                   "pointer-events-none absolute inset-0 grid place-items-center",
                 )}
               >
@@ -81,15 +81,15 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
             ) : null}
             {status === "unavailable" ? (
               <div className="absolute inset-0 grid place-items-center bg-ln-surface p-6">
-                <p className={TYPE.bodyStrong}>
+                <p className={ty("bodyStrong")}>
                   This device cannot draw the 3D scene.
                 </p>
               </div>
             ) : null}
           </div>
           <div className={SCENE_TEXT_CLASS}>
-            <h3 className={TYPE.heading}>{scene.title}</h3>
-            <p className={TYPE.body}>{scene.description}</p>
+            <h3 className={ty("heading")}>{scene.title}</h3>
+            <p className={ty("body")}>{scene.description}</p>
           </div>
         </div>
       </div>
