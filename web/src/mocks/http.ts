@@ -35,10 +35,24 @@ export function errorResponse(error: MockApiError): NextResponse {
   );
 }
 
-/** Wrap a handler body: MockApiError → envelope; anything else → 500. */
+/** True only when NEXT_PUBLIC_TEST_MODE is exactly "true"; read on every call. */
+export function mockApiOpen(): boolean {
+  return process.env.NEXT_PUBLIC_TEST_MODE === "true";
+}
+
+/** What every mock route answers outside TEST_MODE: an empty 404. */
+export function mockApiClosed(): NextResponse {
+  return new NextResponse(null, { status: 404 });
+}
+
+/**
+ * Wrap a handler body: closed outside TEST_MODE (every method, every mock
+ * route); MockApiError → envelope; anything else → 500.
+ */
 export async function handle(
   fn: () => Promise<NextResponse> | NextResponse,
 ): Promise<NextResponse> {
+  if (!mockApiOpen()) return mockApiClosed();
   try {
     return await fn();
   } catch (e) {
