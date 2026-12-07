@@ -3250,5 +3250,6 @@
   "chatGoneTitle": "This chat is not available",
   "chatGoneBody": "It may have been removed, or it is not open to you.",
   "chatGoneAction": "Back to Messages",
-  "reportMoreLabel": "More"
+  "reportMoreLabel": "More",
+  "safetyReviewSeeDetails": "See Details"
 }

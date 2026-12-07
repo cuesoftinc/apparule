@@ -164,4 +164,36 @@ void main() {
       throwsA(isA<NoAccessError>()),
     );
   });
+
+  test('the list of items under review reads every row', () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(200, {
+        'items': [
+          {
+            'id': 'p1',
+            'kind': 'post',
+            'title': '',
+            'posted_at': '2026-12-06T10:00:00Z',
+            'thumb_url': null,
+            'step': 2,
+            'steps': 4,
+          },
+          {
+            'id': 's1',
+            'kind': 'story',
+            'title': 'Ivory set',
+            'posted_at': '2026-12-06T11:00:00Z',
+            'thumb_url': null,
+            'step': 2,
+            'steps': 4,
+          },
+        ],
+        'next_cursor': null,
+      }),
+    );
+    final items = await SafetyRepositoryApi(dio: rig.dio).underReview();
+    expect(rig.requests.first.options.path, '/api/v1/me/under-review');
+    expect(items.map((i) => i.id), <String>['p1', 's1']);
+    expect(items.map((i) => i.story), <bool>[false, true]);
+  });
 }

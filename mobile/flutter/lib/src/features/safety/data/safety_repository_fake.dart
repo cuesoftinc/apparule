@@ -51,6 +51,9 @@ class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
       restriction;
 
   @override
+  Future<List<ReviewItem>> underReview() async => reviewItems.values.toList();
+
+  @override
   Future<ReviewItem> reviewItem(String id) async {
     maybeFailNext();
     final item = reviewItems[id];

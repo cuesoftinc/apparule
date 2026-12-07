@@ -59,21 +59,28 @@ class SafetyRepositoryApi implements SafetyRepository {
       });
 
   @override
+  Future<List<ReviewItem>> underReview() => mapApiErrors(() async {
+    final rows = await fetchAll(_dio, '/api/v1/me/under-review');
+    return <ReviewItem>[for (final json in rows) _reviewItem(json)];
+  });
+
+  ReviewItem _reviewItem(Map<String, dynamic> json) => ReviewItem(
+    id: json['id'] as String,
+    title: json['title'] as String? ?? '',
+    postedAt: DateTime.parse(json['posted_at'] as String).toLocal(),
+    imageUrl: json['thumb_url'] as String?,
+    story: json['kind'] == 'story',
+    step: (json['step'] as num?)?.toInt() ?? 2,
+    steps: (json['steps'] as num?)?.toInt() ?? 4,
+  );
+
+  @override
   Future<ReviewItem> reviewItem(String id) => mapApiErrors(() async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         '/api/v1/me/under-review/$id',
       );
-      final json = response.data!;
-      return ReviewItem(
-        id: json['id'] as String,
-        title: json['title'] as String? ?? '',
-        postedAt: DateTime.parse(json['posted_at'] as String).toLocal(),
-        imageUrl: json['thumb_url'] as String?,
-        story: json['kind'] == 'story',
-        step: (json['step'] as num?)?.toInt() ?? 2,
-        steps: (json['steps'] as num?)?.toInt() ?? 4,
-      );
+      return _reviewItem(response.data!);
     } on DioException catch (error) {
       // Someone else's item and a missing one answer the same: not yours.
       if (error.response?.statusCode == 404) throw NoAccessError('not yours');
