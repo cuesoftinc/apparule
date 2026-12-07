@@ -194,6 +194,7 @@ erDiagram
         string caption
         json style_tags
         int base_price_cents "nullable = quote on request"
+        string currency "ISO 4217, the designer's own; null with no price, never assumed"
         int turnaround_days
         datetime created_at }
     REQUEST { uuid id PK
