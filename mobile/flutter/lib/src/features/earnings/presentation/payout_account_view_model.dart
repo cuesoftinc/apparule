@@ -53,9 +53,17 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
   }
 
   Future<void> _loadBanks() async {
-    final banks = await ref.read(earningsRepositoryProvider).banks();
-    state = state.copyWith(banks: banks);
+    try {
+      final banks = await ref.read(earningsRepositoryProvider).banks();
+      if (ref.mounted) state = state.copyWith(banks: banks);
+    } on Object {
+      // The picker stays closed on an empty list; a tap asks again.
+    }
   }
+
+  /// The bank picker's tap while no banks are loaded: asks the provider's
+  /// list again.
+  Future<void> reloadBanks() => _loadBanks();
 
   void setBank(BankOption bank) {
     state = state.copyWith(bank: bank);

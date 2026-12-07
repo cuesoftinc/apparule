@@ -15,11 +15,13 @@ void main() {
   late Map<String, Object?> me;
   late List<Map<String, Object?>> payoutReads;
 
-  EarningsRepositoryApi build() => EarningsRepositoryApi(
-    dio: dio,
-    pollInterval: Duration.zero,
-    pollAttempts: 3,
-  );
+  EarningsRepositoryApi build({String? country = 'NG'}) =>
+      EarningsRepositoryApi(
+        dio: dio,
+        country: country,
+        pollInterval: Duration.zero,
+        pollAttempts: 3,
+      );
 
   setUp(() {
     me = {
@@ -31,6 +33,7 @@ void main() {
     payoutReads = [
       {
         'kyc_state': 'verified',
+        'bank_code': '058',
         'bank_name': 'GTBank',
         'account_last4': '1234',
         'account_name': 'IYABO OJO',
@@ -52,6 +55,24 @@ void main() {
           return stubJson(202, {});
         case '/api/v1/designer-profile':
           return stubJson(201, {});
+        case '/api/v1/designer/banks':
+          return switch (options.queryParameters['country']) {
+            'GH' => stubJson(200, {
+              'items': [
+                {'code': '040100', 'name': 'GCB Bank', 'country': 'GH'},
+              ],
+            }),
+            _ => stubJson(200, {
+              'items': [
+                {
+                  'code': '058',
+                  'name': 'Guaranty Trust Bank',
+                  'country': 'NG',
+                },
+                {'code': '057', 'name': 'Zenith Bank', 'country': 'NG'},
+              ],
+            }),
+          };
         case '/api/v1/designer/earnings':
           return stubJson(200, {
             'balance_cents': 1200000,
@@ -156,10 +177,26 @@ void main() {
     expect(adapter.requests, isEmpty);
   });
 
-  test('banks are the five the API accepts', () async {
+  test("banks are the provider's for the phone's country", () async {
     final banks = await build().banks();
 
-    expect(banks.map((b) => b.code), ['058', '044', '057', '011', '033']);
+    expect(banks.map((b) => b.code), ['058', '057']);
+    expect(banks.first.name, 'Guaranty Trust Bank');
+    expect(
+      (await build(country: 'GH').banks()).map((b) => b.name),
+      ['GCB Bank'],
+    );
+    expect(
+      adapter.requests
+          .where((r) => r.options.path == '/api/v1/designer/banks')
+          .map((r) => r.options.queryParameters['country']),
+      ['NG', 'GH'],
+    );
+  });
+
+  test('no region lists no banks and calls nothing', () async {
+    expect(await build(country: null).banks(), isEmpty);
+    expect(adapter.requests, isEmpty);
   });
 
   group('resolveBank', () {
@@ -176,6 +213,7 @@ void main() {
         (r) => r.options.path.endsWith('/resolve'),
       );
       expect(jsonDecode(post.body), {
+        'country': 'NG',
         'bank_code': '058',
         'account_number': '0123456789',
       });
@@ -233,10 +271,12 @@ void main() {
           r.options.path == '/api/v1/designer/payout-account',
     );
     expect(jsonDecode(post.body), {
+      'country': 'NG',
       'bank_code': '058',
       'account_number': '0123456789',
     });
     expect(status.payoutAccount?.bankName, 'GTBank');
+    expect(status.payoutAccount?.bankCode, '058');
   });
 
   test('earnings maps balances and entry kinds', () async {

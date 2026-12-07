@@ -1371,6 +1371,7 @@
   "payoutIntro": "Requests pay out to this account. We confirm it with your bank through Paystack.",
   "payoutBankLabel": "Bank",
   "payoutBankHint": "Select your bank",
+  "payoutBanksUnavailable": "No banks are available for payouts in your country right now.",
   "payoutAccountNumberLabel": "Account Number",
   "payoutAccountNumberHint": "0123456789",
   "payoutResolving": "Checking with your bank…",

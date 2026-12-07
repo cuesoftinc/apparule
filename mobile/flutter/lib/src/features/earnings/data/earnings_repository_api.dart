@@ -12,12 +12,14 @@ import 'package:dio/dio.dart';
 /// The viewer's designer state and names come from `GET /me`. Verification is
 /// asynchronous server-side (the account reads `pending` until commerce
 /// resolves it with Paystack), so resolveBank and attachPayoutAccount
-/// poll the account a few times. What the API has no route for stays out:
-/// the bank list is the seeded set the API accepts, and [requestPayout] has
-/// no route (payouts settle server-side).
+/// poll the account a few times. The bank list is the payment provider's for
+/// [country] (`GET /designer/banks`), and the same country rides the submit
+/// so the API checks the bank against that list. [requestPayout] has no
+/// route (payouts settle server-side).
 class EarningsRepositoryApi implements EarningsRepository {
   EarningsRepositoryApi({
     required this._dio,
+    this.country,
     this.pollInterval = const Duration(milliseconds: 600),
     this.pollAttempts = 5,
   });
@@ -26,17 +28,13 @@ class EarningsRepositoryApi implements EarningsRepository {
   static const String _profilePath = '/api/v1/designer-profile';
   static const String _earningsPath = '/api/v1/designer/earnings';
   static const String _payoutPath = '/api/v1/designer/payout-account';
-
-  /// The five banks the API accepts (its seeded NG list).
-  static const List<BankOption> bankOptions = <BankOption>[
-    BankOption(code: '058', name: 'GTBank'),
-    BankOption(code: '044', name: 'Access Bank'),
-    BankOption(code: '057', name: 'Zenith Bank'),
-    BankOption(code: '011', name: 'First Bank'),
-    BankOption(code: '033', name: 'UBA'),
-  ];
+  static const String _banksPath = '/api/v1/designer/banks';
 
   final Dio _dio;
+
+  /// The phone's region (ISO 3166): where the designer is paid out; null
+  /// lists no banks.
+  final String? country;
   final Duration pollInterval;
   final int pollAttempts;
 
@@ -65,13 +63,9 @@ class EarningsRepositoryApi implements EarningsRepository {
     final state = json['kyc_state'] as String? ?? 'none';
     final bankName = json['bank_name'] as String?;
     if (state == 'none' || bankName == null) return null;
-    final code = bankOptions
-        .where((bank) => bank.name == bankName)
-        .map((bank) => bank.code)
-        .firstOrNull;
     return PayoutAccount(
       providerRef: json['provider_ref'] as String? ?? '',
-      bankCode: code ?? '',
+      bankCode: json['bank_code'] as String? ?? '',
       bankName: bankName,
       accountLast4: json['account_last4'] as String? ?? '',
       accountName: json['account_name'] as String? ?? '',
@@ -108,7 +102,24 @@ class EarningsRepositoryApi implements EarningsRepository {
   }
 
   @override
-  Future<List<BankOption>> banks() async => bankOptions;
+  Future<List<BankOption>> banks() async {
+    final region = country;
+    if (region == null || region.isEmpty) return const <BankOption>[];
+    final response = await _dio.get<Map<String, dynamic>>(
+      _banksPath,
+      queryParameters: <String, Object?>{'country': region},
+    );
+    return <BankOption>[
+      for (final bank
+          in (response.data?['items'] as List<dynamic>? ?? <dynamic>[])
+              .whereType<Map<String, dynamic>>())
+        if ((bank['code'], bank['name']) case (
+          final String code,
+          final String name,
+        ))
+          BankOption(code: code, name: name),
+    ];
+  }
 
   /// Polls the payout account until it leaves `pending` or carries a
   /// refusal reason.
@@ -135,6 +146,7 @@ class EarningsRepositoryApi implements EarningsRepository {
     await _dio.post<Map<String, dynamic>>(
       '$_payoutPath/resolve',
       data: <String, Object?>{
+        'country': ?country,
         'bank_code': bankCode,
         'account_number': accountNumber,
       },
@@ -162,6 +174,7 @@ class EarningsRepositoryApi implements EarningsRepository {
     await _dio.post<Map<String, dynamic>>(
       _payoutPath,
       data: <String, Object?>{
+        'country': ?country,
         'bank_code': bankCode,
         'account_number': accountNumber,
       },

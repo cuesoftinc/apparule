@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -56,6 +58,16 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     if (picked != null) {
       ref.read(payoutAccountViewModelProvider.notifier).setBank(picked);
     }
+  }
+
+  /// A tap while no banks are loaded asks for them again, and opens the
+  /// picker once they arrive.
+  Future<void> _reloadBanks() async {
+    await ref.read(payoutAccountViewModelProvider.notifier).reloadBanks();
+    if (!mounted) return;
+    final state = ref.read(payoutAccountViewModelProvider);
+    if (state.banks.isNotEmpty) return _pickBank(state);
+    showAppToast(context, context.l10n.payoutBanksUnavailable);
   }
 
   Future<void> _save() async {
@@ -199,7 +211,9 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
             label: l10n.payoutBankLabel,
             value: state.bank?.name,
             hintText: l10n.payoutBankHint,
-            onPressed: state.banks.isEmpty ? null : () => _pickBank(state),
+            onPressed: state.banks.isEmpty
+                ? () => unawaited(_reloadBanks())
+                : () => _pickBank(state),
           ),
           const SizedBox(height: AppSpaceTokens.s16),
           AppTextField(
