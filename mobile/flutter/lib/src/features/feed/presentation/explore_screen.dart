@@ -77,6 +77,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final FocusNode _searchFocus = FocusNode();
   String _query = '';
   ExploreFilters _filters = const ExploreFilters();
+  bool _openingFilters = false;
   _Scope _scope = _Scope.top;
   List<String> _recent = <String>[];
 
@@ -167,28 +168,25 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final cities = <String>{
       for (final post in posts ?? const <Post>[]) ?post.designer.locality,
     }.toList()..sort();
-    // The price row needs the rates and the viewer's currency: a failed
-    // read leaves the row out (each provider asks again on its own).
-    FxTable? rates;
+    if (_openingFilters) return;
+    _openingFilters = true;
     try {
-      await ref.read(countriesProvider.future);
-    } on Object {
-      // No countries: no viewer currency, so the row starts on the first.
+      // The price row needs the rates and the viewer's currency: a failed
+      // read leaves the row out (each provider asks again on its own).
+      await readReference(ref, countriesProvider);
+      final rates = await readReference(ref, fxRatesProvider);
+      if (!mounted) return;
+      final next = await showExploreFilterSheet(
+        context,
+        current: _filters,
+        cities: cities,
+        rates: rates,
+        viewerCurrency: ref.read(viewerCurrencyProvider),
+      );
+      if (next != null && mounted) setState(() => _filters = next);
+    } finally {
+      _openingFilters = false;
     }
-    try {
-      rates = await ref.read(fxRatesProvider.future);
-    } on Object {
-      rates = null;
-    }
-    if (!mounted) return;
-    final next = await showExploreFilterSheet(
-      context,
-      current: _filters,
-      cities: cities,
-      rates: rates,
-      viewerCurrency: ref.read(viewerCurrencyProvider),
-    );
-    if (next != null && mounted) setState(() => _filters = next);
   }
 
   void _retry() {

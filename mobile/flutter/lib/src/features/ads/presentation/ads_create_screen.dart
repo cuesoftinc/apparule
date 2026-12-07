@@ -20,6 +20,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
@@ -114,6 +115,7 @@ class AdsCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
+  bool _pickingCountry = false;
   static const int _steps = 4;
   static const String _stepLabels =
       'Creative|Audience|Budget and Dates|Review and Pay';
@@ -471,14 +473,24 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   }
 
   Future<void> _pickCountry() async {
-    final List<CountryInfo> countries;
+    if (_pickingCountry) return;
+    _pickingCountry = true;
     try {
-      countries = await ref.read(countriesProvider.future);
-    } on Object {
+      await _pickCountryOnce();
+    } finally {
+      _pickingCountry = false;
+    }
+  }
+
+  Future<void> _pickCountryOnce() async {
+    final countries = await readReference(ref, countriesProvider);
+    if (!mounted) return;
+    if (countries == null || countries.isEmpty) {
+      // A failed read is asked again now, not on the backoff.
       ref.invalidate(countriesProvider);
+      showAppToast(context, AdsText.countriesFailed, kind: ToastKind.error);
       return;
     }
-    if (!mounted || countries.isEmpty) return;
     final picked = await Sheet.show<String>(
       context,
       title: 'Location',

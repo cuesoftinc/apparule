@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -64,6 +65,35 @@ final FutureProvider<FxTable> fxRatesProvider = FutureProvider<FxTable>(
   (ref) => ref.watch(referenceRepositoryProvider).fxRates(),
   retry: referenceRetry,
 );
+
+/// How long a tap waits for a reference read still in flight.
+const Duration referenceWait = Duration(seconds: 10);
+
+/// What [provider] holds now, or what its read in flight brings within
+/// [wait]; null when the last read failed or nothing lands in time. A
+/// retrying provider's `.future` does not settle until a read succeeds,
+/// so a tap never awaits it: this answers at once and the provider keeps
+/// asking again on its own.
+Future<T?> readReference<T>(
+  WidgetRef ref,
+  FutureProvider<T> provider, {
+  Duration wait = referenceWait,
+}) async {
+  final settled = Completer<T?>();
+  final subscription = ref.listenManual<AsyncValue<T>>(provider, (_, next) {
+    if (settled.isCompleted) return;
+    if (next.hasValue) {
+      settled.complete(next.value);
+    } else if (next.hasError) {
+      settled.complete(null);
+    }
+  }, fireImmediately: true);
+  try {
+    return await settled.future.timeout(wait, onTimeout: () => null);
+  } finally {
+    subscription.close();
+  }
+}
 
 /// The country with ISO code [code] in [countries], or null.
 CountryInfo? countryByCode(Iterable<CountryInfo>? countries, String? code) {
