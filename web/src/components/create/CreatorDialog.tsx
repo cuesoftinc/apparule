@@ -46,7 +46,7 @@ export function CreatorDialog({
         <RadixDialog.Overlay
           className={clsx(
             "fixed inset-0 bg-black/50",
-            raised ? "z-[45]" : "z-30",
+            raised ? "z-[45]" : "z-40",
           )}
         />
         <RadixDialog.Content
