@@ -77,17 +77,74 @@ const pts = (list) => list.map((p) => P(...p).join(",")).join(" ");
 const poly = (list, fill, extra = "") =>
   `<polygon points="${pts(list)}" fill="${fill}"${extra}/>`;
 
-/** An SVG matrix that draws 2D art (u, v) onto a plane of the isometric world. */
-function plane(kind, at) {
-  const [ox, oy] =
-    kind === "top" ? P(0, 0, at) : kind === "left" ? P(0, at, 0) : P(at, 0, 0);
-  const ux = {
-    top: [C30 * S, 0.5 * S],
-    left: [C30 * S, 0.5 * S],
-    right: [-C30 * S, 0.5 * S],
-  }[kind];
-  const vy = { top: [-C30 * S, 0.5 * S], left: [0, -S], right: [0, -S] }[kind];
-  return `matrix(${[ux[0], ux[1], vy[0], vy[1], ox, oy].map(f).join(" ")})`;
+/** Maps 2D art (u, v) onto a plane of the isometric world: the top (z = at), the left face (y = at) or the right (x = at). */
+function planeMap(kind, at) {
+  return (u, v) =>
+    kind === "top" ? P(u, v, at) : kind === "left" ? P(u, at, v) : P(at, u, v);
+}
+
+const K = 0.5523;
+const num = (attrs, name, fallback = 0) => {
+  const m = attrs.match(new RegExp(`\\b${name}="([^"]+)"`));
+  return m ? Number(m[1]) : fallback;
+};
+const str = (attrs, name) =>
+  attrs.match(new RegExp(`\\b${name}="([^"]+)"`))?.[1];
+const paint = (attrs) =>
+  [
+    "fill",
+    "stroke",
+    "stroke-width",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "opacity",
+  ]
+    .map((name) => (str(attrs, name) ? ` ${name}="${str(attrs, name)}"` : ""))
+    .join("");
+
+/**
+ * Draws 2D art onto a plane with every point transformed, so the file has no matrix transforms or scaling strokes
+ * (Figma's SVG import and every browser read it the same). Understands rect, circle, line, polyline and polygon.
+ */
+function inPlane(kind, at, art) {
+  const map = planeMap(kind, at);
+  const pt = (u, v) => map(u, v).join(",");
+  const out = [];
+  for (const [, tag, attrs] of art.matchAll(
+    /<(rect|circle|line|polyline|polygon)\b([^>]*)\/>/g,
+  )) {
+    if (tag === "rect") {
+      const x = num(attrs, "x");
+      const y = num(attrs, "y");
+      const w = num(attrs, "width");
+      const h = num(attrs, "height");
+      const r = Math.min(num(attrs, "rx"), w / 2, h / 2);
+      const k = r * (1 - K);
+      out.push(
+        `<path d="M${pt(x + r, y)} L${pt(x + w - r, y)} C${pt(x + w - k, y)} ${pt(x + w, y + k)} ${pt(x + w, y + r)} L${pt(x + w, y + h - r)} C${pt(x + w, y + h - k)} ${pt(x + w - k, y + h)} ${pt(x + w - r, y + h)} L${pt(x + r, y + h)} C${pt(x + k, y + h)} ${pt(x, y + h - k)} ${pt(x, y + h - r)} L${pt(x, y + r)} C${pt(x, y + k)} ${pt(x + k, y)} ${pt(x + r, y)} Z"${paint(attrs)}/>`,
+      );
+    } else if (tag === "circle") {
+      const cx = num(attrs, "cx");
+      const cy = num(attrs, "cy");
+      const r = num(attrs, "r");
+      const c = r * K;
+      out.push(
+        `<path d="M${pt(cx + r, cy)} C${pt(cx + r, cy + c)} ${pt(cx + c, cy + r)} ${pt(cx, cy + r)} C${pt(cx - c, cy + r)} ${pt(cx - r, cy + c)} ${pt(cx - r, cy)} C${pt(cx - r, cy - c)} ${pt(cx - c, cy - r)} ${pt(cx, cy - r)} C${pt(cx + c, cy - r)} ${pt(cx + r, cy - c)} ${pt(cx + r, cy)} Z"${paint(attrs)}/>`,
+      );
+    } else if (tag === "line") {
+      out.push(
+        `<path d="M${pt(num(attrs, "x1"), num(attrs, "y1"))} L${pt(num(attrs, "x2"), num(attrs, "y2"))}"${paint(attrs)} fill="none"/>`,
+      );
+    } else {
+      const points = str(attrs, "points")
+        .trim()
+        .split(/\s+/)
+        .map((pair) => pt(...pair.split(",").map(Number)));
+      const close = tag === "polygon" ? " Z" : "";
+      out.push(`<path d="M${points.join(" L")}${close}"${paint(attrs)}/>`);
+    }
+  }
+  return out.join("");
 }
 
 function box([x0, y0, z0], [w, d, h], c) {
@@ -266,7 +323,11 @@ const DRAW = {
     const rail = box([-1.45, -0.55, 0], [2.9, 1.1, 0.26], neutral(c));
     const cube = (x, o) =>
       `<g opacity="${o}">${box([x, -0.4, 0.26], [0.78, 0.8, 0.8], violet(c))}</g>`;
-    const chevron = `<g transform="${plane("top", 0.26)}"><polyline points="1.02,-0.3 1.27,0 1.02,0.3" fill="none" stroke="${c.v3}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`;
+    const chevron = inPlane(
+      "top",
+      0.26,
+      `<polyline points="1.02,-0.3 1.27,0 1.02,0.3" fill="none" stroke="${c.v3}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+    );
     return (
       shadow(c, 1.6) +
       rail +
@@ -304,24 +365,24 @@ const DRAW = {
   // An alarm clock: two bells on top, a face with its hands, small feet.
   scheduler(c) {
     const y = 0.3;
-    const at = (art) => `<g transform="${plane("left", y)}">${art}</g>`;
+    const at = (art) => inPlane("left", y, art);
     const rim = at(
       `<circle cx="0" cy="1.3" r="1.08" fill="${c.v3}"/><circle cx="-0.72" cy="2.18" r="0.36" fill="${c.v3}"/><circle cx="0.72" cy="2.18" r="0.36" fill="${c.v3}"/>`,
     );
     const ticks = [0, 1, 2, 3]
       .map((i) => {
         const a = (i * Math.PI) / 2;
-        return `<line x1="${f(Math.sin(a) * 0.6)}" y1="${f(1.3 + Math.cos(a) * 0.6)}" x2="${f(Math.sin(a) * 0.72)}" y2="${f(1.3 + Math.cos(a) * 0.72)}" stroke="${c.v3}" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+        return `<line x1="${f(Math.sin(a) * 0.6)}" y1="${f(1.3 + Math.cos(a) * 0.6)}" x2="${f(Math.sin(a) * 0.72)}" y2="${f(1.3 + Math.cos(a) * 0.72)}" stroke="${c.v3}" stroke-width="2.2" stroke-linecap="round"/>`;
       })
       .join("");
     const front = at(`
-<line x1="-0.6" y1="0.42" x2="-0.82" y2="0.05" stroke="${c.v3}" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-<line x1="0.6" y1="0.42" x2="0.82" y2="0.05" stroke="${c.v3}" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+<line x1="-0.6" y1="0.42" x2="-0.82" y2="0.05" stroke="${c.v3}" stroke-width="3" stroke-linecap="round"/>
+<line x1="0.6" y1="0.42" x2="0.82" y2="0.05" stroke="${c.v3}" stroke-width="3" stroke-linecap="round"/>
 <circle cx="-0.72" cy="2.18" r="0.36" fill="${c.v2}"/><circle cx="0.72" cy="2.18" r="0.36" fill="${c.v2}"/>
 <circle cx="0" cy="1.3" r="1.08" fill="${c.v2}"/>
 <circle cx="0" cy="1.3" r="0.84" fill="${c.n1}"/>
 ${ticks}
-<polyline points="0,1.82 0,1.3 0.4,1.06" fill="none" stroke="${c.v3}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+<polyline points="0,1.82 0,1.3 0.4,1.06" fill="none" stroke="${c.v3}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="0" cy="1.3" r="0.1" fill="${c.v3}"/>`);
     return (
       shadow(c, 1.05, 0, 0.1) +
@@ -336,14 +397,18 @@ ${ticks}
     const w = 1.56;
     const y = 0.16;
     const body = box([x0, -0.08, 0], [w, 0.24, 2.7], neutral(c));
-    const screen = `<g transform="${plane("left", y)}">
+    const screen = inPlane(
+      "left",
+      y,
+      `
 <rect x="${f(x0 + 0.11)}" y="0.18" width="${f(w - 0.22)}" height="2.36" rx="0.14" fill="${c.screen}"/>
 <rect x="${f(x0 + 0.24)}" y="2.06" width="${f(w - 0.48)}" height="0.28" rx="0.1" fill="${c.v2}"/>
 <rect x="${f(x0 + 0.24)}" y="1.14" width="0.5" height="0.76" rx="0.1" fill="${c.v3}"/>
 <rect x="${f(x0 + 0.82)}" y="1.14" width="0.5" height="0.76" rx="0.1" fill="${c.v2}"/>
 <rect x="${f(x0 + 0.24)}" y="0.6" width="${f(w - 0.48)}" height="0.38" rx="0.1" fill="${c.v2}" opacity="0.6"/>
 <rect x="${f(-0.22)}" y="0.29" width="0.44" height="0.08" rx="0.04" fill="${c.ink}" opacity="0.5"/>
-</g>`;
+`,
+    );
     return shadow(c, 1.0) + body + screen;
   },
 
@@ -354,7 +419,10 @@ ${ticks}
     const y = 0.12;
     const frame = box([x0, -0.04, 0], [w, 0.16, 1.9], neutral(c));
     const third = (w - 0.4) / 3;
-    const page = `<g transform="${plane("left", y)}">
+    const page = inPlane(
+      "left",
+      y,
+      `
 <rect x="${x0}" y="1.5" width="${w}" height="0.4" fill="${c.v2}"/>
 ${[0, 1, 2].map((i) => `<circle cx="${f(x0 + 0.18 + i * 0.18)}" cy="1.7" r="0.06" fill="${c.n1}"/>`).join("")}
 <rect x="${f(x0 + 0.76)}" y="1.62" width="${f(w - 0.96)}" height="0.16" rx="0.08" fill="${c.n1}" opacity="0.85"/>
@@ -362,7 +430,8 @@ ${[0, 1, 2].map((i) => `<circle cx="${f(x0 + 0.18 + i * 0.18)}" cy="1.7" r="0.06
 <rect x="${f(x0 + 0.28)}" y="1.12" width="0.9" height="0.11" rx="0.055" fill="${c.v3}"/>
 <rect x="${f(x0 + 0.28)}" y="0.98" width="0.56" height="0.08" rx="0.04" fill="${c.v2}"/>
 ${[0, 1, 2].map((i) => `<rect x="${f(x0 + 0.14 + i * (third + 0.06))}" y="0.16" width="${f(third)}" height="0.6" rx="0.06" fill="${c.v1}"/>`).join("")}
-</g>`;
+`,
+    );
     return shadow(c, 1.45, 0, 0.1) + frame + page;
   },
 
@@ -388,11 +457,15 @@ ${[0, 1, 2].map((i) => `<rect x="${f(x0 + 0.14 + i * (third + 0.06))}" y="0.16" 
       left: c.v3,
       right: c.v3,
     });
-    const face = `<g transform="${plane("top", 0.12)}">
+    const face = inPlane(
+      "top",
+      0.12,
+      `
 <rect x="-1.35" y="-0.04" width="2.0" height="0.26" fill="${c.v3}"/>
 <rect x="-1.12" y="0.4" width="0.4" height="0.3" rx="0.05" fill="${c.v1}"/>
 <rect x="-1.12" y="0.84" width="1.05" height="0.09" rx="0.045" fill="${c.v1}" opacity="0.8"/>
-</g>`;
+`,
+    );
     return (
       `<defs>${sideGradient("g", c)}</defs>` +
       shadow(c, 1.55, -0.1, 0.1) +
@@ -408,13 +481,17 @@ ${[0, 1, 2].map((i) => `<rect x="${f(x0 + 0.14 + i * (third + 0.06))}" y="0.16" 
     const w = 2.4;
     const y = 0.14;
     const body = box([x0, -0.06, 0], [w, 0.2, 1.6], neutral(c));
-    const face = `<g transform="${plane("left", y)}">
-<polyline points="${x0},0 -0.34,0.78" fill="none" stroke="${c.n3}" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-<polyline points="${f(x0 + w)},0 0.34,0.78" fill="none" stroke="${c.n3}" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    const face = inPlane(
+      "left",
+      y,
+      `
+<polyline points="${x0},0 -0.34,0.78" fill="none" stroke="${c.n3}" stroke-width="1.4" stroke-linecap="round"/>
+<polyline points="${f(x0 + w)},0 0.34,0.78" fill="none" stroke="${c.n3}" stroke-width="1.4" stroke-linecap="round"/>
 <polygon points="${x0},1.6 ${f(x0 + w)},1.6 0,0.66" fill="${c.v1}"/>
-<polyline points="${x0},1.6 0,0.66 ${f(x0 + w)},1.6" fill="none" stroke="${c.v2}" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+<polyline points="${x0},1.6 0,0.66 ${f(x0 + w)},1.6" fill="none" stroke="${c.v2}" stroke-width="2.2" stroke-linejoin="round"/>
 <circle cx="0" cy="0.78" r="0.2" fill="${c.v3}"/>
-</g>`;
+`,
+    );
     return shadow(c, 1.4) + body + face;
   },
 
