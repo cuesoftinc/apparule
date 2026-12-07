@@ -17,6 +17,7 @@ import {
 export type SettingsPane =
   | "profile"
   | "account"
+  | "parent"
   | "notifications"
   | "privacy"
   | "location"
@@ -39,6 +40,7 @@ export interface SettingsNavSection {
 }
 
 export const SETTINGS_HOME = "/dashboard/settings";
+export const PARENT_APPROVAL_HREF = "/dashboard/settings/parent-approval";
 export const SUPPORT_HREF = "https://clients.cuesoft.io";
 
 export const ACCOUNT_SECTION: SettingsNavSection = {
@@ -124,6 +126,7 @@ export function paneForPath(pathname: string): SettingsPane {
   if (pathname.startsWith("/dashboard/earnings")) return "earnings";
   if (pathname.startsWith("/dashboard/designer/onboarding")) return "payout";
   const rest = pathname.replace(/^\/dashboard\/settings\/?/, "").split("/")[0];
+  if (rest === "parent-approval") return "parent";
   const known: SettingsPane[] = [
     "profile",
     "account",

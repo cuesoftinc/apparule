@@ -3,7 +3,8 @@
 // Dashboard shell (pages.md Part B chrome): left NavRail (the 72px icon rail
 // from 768px that opens to 244 over the content while hovered or focused),
 // the floating phone tab bar below 768px,
-// auth guard, the Messages unread dot (MI-16 — unread order notifications,
+// auth guard, the age step for an account that has not answered it, the
+// Messages unread dot (MI-16 — unread order notifications,
 // clears on tab visit), the creators (the rail's Create pillar opens the
 // Create menu: Story, Look, Reel), and the single <main> landmark every
 // screen renders into.
@@ -13,9 +14,12 @@ import { useAuth } from "@/auth/AuthContext";
 import { useNotifications } from "@/controllers/use-notifications";
 import { NavRail, DEFAULT_NAV_ITEMS } from "@/components/ui/NavRail";
 import { Spinner } from "@/components/ui/Spinner";
+import { AgeStep } from "@/components/parent-consent/AgeStep";
 import { CreatorsProvider } from "@/components/create/CreatorsProvider";
 import { PhoneTabBar } from "./PhoneChrome";
-import { ToastProvider } from "./toast-context";
+import { ToastProvider, useToasts } from "./toast-context";
+import { PARENT_APPROVAL_HREF } from "./settings/settings-nav";
+import { PARENT_CONSENT_PENDING } from "@/lib/api";
 import { ShellChromeProvider } from "./shell-chrome";
 import { useCreators } from "@/components/create/CreatorsProvider";
 import {
@@ -92,8 +96,26 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Says why a post, message, measurement or order was refused while a parent's approval is pending. */
+function useParentConsentRefusals() {
+  const { showToast } = useToasts();
+  const { refreshAccount } = useAuth();
+  useEffect(() => {
+    const onRefused = () => {
+      void refreshAccount();
+      showToast({
+        message: "Your parent or guardian needs to approve your account first.",
+        link: { href: PARENT_APPROVAL_HREF, label: "Settings" },
+      });
+    };
+    window.addEventListener(PARENT_CONSENT_PENDING, onRefused);
+    return () => window.removeEventListener(PARENT_CONSENT_PENDING, onRefused);
+  }, [showToast, refreshAccount]);
+}
+
 function ShellFrame({ children }: { children: ReactNode }) {
   const { status, account } = useAuth();
+  useParentConsentRefusals();
   const creators = useCreators();
   const router = useRouter();
   const pathname = usePathname();
@@ -162,6 +184,12 @@ function ShellFrame({ children }: { children: ReactNode }) {
         <span className="sr-only">Loading…</span>
       </main>
     );
+  }
+
+  // The age step comes before the app, as on the phone: an account the API
+  // has no band for (null; older mocks leave the field out) answers it first.
+  if (account && account.age_band === null) {
+    return <AgeStep />;
   }
 
   return (

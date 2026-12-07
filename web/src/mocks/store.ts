@@ -19,6 +19,7 @@ import type {
   NotificationPrefs,
   PrivacyPrefs,
   OrderStatus,
+  ParentConsentLink,
   Post,
   PublicProfile,
   Report,
@@ -479,6 +480,168 @@ export class MockStore {
     const account = this.accountByUsername(username);
     account.deletion_state = "deletion_pending";
     return deepClone(account);
+  }
+
+  // -- age band and parent consent (api.md parent consent) ------------------
+
+  setAgeBand(
+    username: string,
+    input: { band?: string; parent_consent?: boolean; parent_email?: string },
+  ): Account {
+    const account = this.accountByUsername(username);
+    if (input.band !== "13_17" && input.band !== "18_plus") {
+      throw new MockApiError(
+        "validation_failed",
+        "band must be 13_17 or 18_plus",
+        422,
+      );
+    }
+    if (account.age_band === "13_17" && input.band === "18_plus") {
+      throw new MockApiError(
+        "age_band_locked",
+        "This band can't be raised from the account; contact support",
+        409,
+      );
+    }
+    if (input.band === "18_plus") {
+      account.age_band = "18_plus";
+      account.parent_consent = null;
+      return deepClone(account);
+    }
+    if (!input.parent_consent) {
+      throw new MockApiError(
+        "parent_consent_required",
+        "An account of 13 to 17 needs a parent's consent",
+        422,
+      );
+    }
+    const sent = this.queueParentConsent(account, input.parent_email ?? "");
+    account.age_band = "13_17";
+    if (account.parent_consent?.state !== "approved")
+      account.parent_consent = sent;
+    return deepClone(account);
+  }
+
+  sendParentConsent(username: string, parentEmail: string): Account {
+    const account = this.accountByUsername(username);
+    if (
+      account.age_band !== "13_17" ||
+      account.parent_consent?.state === "approved"
+    ) {
+      throw new MockApiError(
+        "parent_consent_not_needed",
+        "Only an account of 13 to 17 needs a parent's approval",
+        409,
+      );
+    }
+    account.parent_consent = this.queueParentConsent(account, parentEmail);
+    return deepClone(account);
+  }
+
+  private queueParentConsent(account: Account, raw: string) {
+    const email = raw.trim().toLowerCase();
+    if (!email) {
+      throw new MockApiError(
+        "parent_email_required",
+        "Enter your parent or guardian's email",
+        422,
+      );
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new MockApiError(
+        "validation_failed",
+        "A valid parent or guardian email is required",
+        422,
+      );
+    }
+    if (email === account.email.toLowerCase()) {
+      throw new MockApiError(
+        "parent_email_own",
+        "Use your parent or guardian's email, not your own",
+        422,
+      );
+    }
+    const now = Date.now();
+    return {
+      state: "pending" as const,
+      parent_email: email,
+      sent_at: new Date(now).toISOString(),
+      expires_at: new Date(now + 7 * 86_400_000).toISOString(),
+      expired: false,
+    };
+  }
+
+  /** The parent's page in TEST_MODE: one link per state, `demo-pending` answerable. */
+  consentLinks: Record<string, ParentConsentLink> = (() => {
+    const child = { display_name: "Tobi Adeyemi", username: "tobi.makes" };
+    const expires = new Date(Date.now() + 6 * 86_400_000).toISOString();
+    const allows = [
+      "Post looks, stories and comments",
+      "Message other people",
+      "Measure their body with the phone camera",
+      "Order clothes from designers",
+    ];
+    const link = (state: ParentConsentLink["state"]): ParentConsentLink => ({
+      state,
+      child,
+      expires_at: expires,
+      decided_at:
+        state === "approved" || state === "declined"
+          ? new Date().toISOString()
+          : null,
+      allows,
+      product: { name: "Apparule", maker: "Cuesoft" },
+    });
+    return {
+      "demo-pending": link("pending"),
+      "demo-approved": link("approved"),
+      "demo-declined": link("declined"),
+      "demo-expired": link("expired"),
+      "demo-replaced": link("replaced"),
+    };
+  })();
+
+  consentLink(token: string): ParentConsentLink {
+    const link = this.consentLinks[token];
+    if (!link) throw new MockApiError("not_found", "Not found", 404);
+    return deepClone(link);
+  }
+
+  decideConsentLink(token: string, decision: string): ParentConsentLink {
+    const link = this.consentLinks[token];
+    if (!link) throw new MockApiError("not_found", "Not found", 404);
+    if (decision !== "approve" && decision !== "decline") {
+      throw new MockApiError(
+        "validation_failed",
+        "decision must be approve or decline",
+        422,
+      );
+    }
+    if (link.state === "approved" || link.state === "declined") {
+      throw new MockApiError(
+        "consent_already_decided",
+        "This link has already been used",
+        409,
+        { state: link.state },
+      );
+    }
+    if (link.state === "expired") {
+      throw new MockApiError(
+        "consent_link_expired",
+        "This link has expired",
+        410,
+      );
+    }
+    if (link.state === "replaced") {
+      throw new MockApiError(
+        "consent_link_replaced",
+        "A newer link was sent; use the newest email",
+        410,
+      );
+    }
+    link.state = decision === "approve" ? "approved" : "declined";
+    link.decided_at = new Date().toISOString();
+    return deepClone(link);
   }
 
   // -- social ---------------------------------------------------------------
