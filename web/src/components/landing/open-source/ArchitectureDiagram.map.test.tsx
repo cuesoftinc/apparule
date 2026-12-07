@@ -224,6 +224,25 @@ describe("ArchitectureDiagram with WebGL", () => {
     );
   });
 
+  it("pins a tile when the browser hands a tap on its name to the canvas", async () => {
+    await ready();
+    const canvas = screen.getByTestId("architecture-canvas");
+    const name = screen.getByRole("button", { name: "Redis" });
+    name.getBoundingClientRect = () =>
+      ({ left: 400, right: 450, top: 300, bottom: 328 }) as DOMRect;
+    scene.instance.pick.mockReturnValue(null);
+    fireEvent.click(canvas, { clientX: 420, clientY: 310 });
+    await waitFor(() => expect(name).toHaveAttribute("aria-expanded", "true"));
+  });
+
+  it("places names by left and top, so the pressed scale shrinks them in place", async () => {
+    await ready();
+    const name = screen.getByRole("button", { name: "Kafka" });
+    await waitFor(() => expect(name.style.left).not.toBe(""));
+    expect(name.style.transform).toBe("");
+    expect(name.className).toContain("-translate-x-1/2");
+  });
+
   it("makes every block a pointer-cursor control with the landing's focus ring and hover and pressed states", async () => {
     await ready();
     for (const node of NODES) {
