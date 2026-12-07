@@ -58,7 +58,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   Widget build(BuildContext context) {
     final windowClass = context.windowClass;
     if (windowClass.hasRail) {
-      return windowClass.isExpanded
+      return hasOrderPanes(context)
           ? const OrdersSplit()
           : const OrdersPadList();
     }

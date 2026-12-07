@@ -83,6 +83,37 @@ class SplitPanes extends StatelessWidget {
   }
 }
 
-/// Whether the window is wide enough for the iPad panes (expanded; a medium
-/// window shows one page at a time).
-bool hasPanes(BuildContext context) => context.windowClass.isExpanded;
+/// The width the two panes share in a window [windowWidth] wide: the room
+/// right of the split start, less the end gap and a docked rail's
+/// [leftInset].
+double panesWidth(double windowWidth, {double leftInset = 0}) =>
+    windowWidth -
+    AdaptiveMetrics.splitStart -
+    AdaptiveMetrics.splitEndGap -
+    leftInset;
+
+/// The narrowest a list pane or a detail pane gets beside the other.
+const double kPaneMin = 300;
+
+/// Whether the window holds a list beside its detail (C84): any medium or
+/// expanded window with room for two [kPaneMin] panes, portrait included
+/// (744 wide and up on iPad); a narrower tablet shows one page at a time
+/// across the whole region.
+bool hasPanes(BuildContext context) {
+  if (context.windowClass.isCompact) return false;
+  final leftInset = WindowInfo.maybeOf(context)?.leftInset ?? 0;
+  return panesWidth(context.windowSize.width, leftInset: leftInset) >=
+      2 * kPaneMin;
+}
+
+/// A list pane's width: [share] of the pair, never under [kPaneMin] nor
+/// over [max].
+double listPaneWidth(
+  double width, {
+  double share = 1 / 3,
+  double max = double.infinity,
+}) {
+  final want = (width * share).roundToDouble();
+  final capped = want > max ? max : want;
+  return capped < kPaneMin ? kPaneMin : capped;
+}

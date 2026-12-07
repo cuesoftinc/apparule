@@ -601,34 +601,3 @@ class PadSnapshotError extends StatelessWidget {
     );
   }
 }
-
-/// The confirmation after a request is sent: a check, what happens next and
-/// View Order, centred on the ground with no header.
-class PadRequestSent extends StatelessWidget {
-  const PadRequestSent({
-    required this.designer,
-    required this.onViewOrder,
-    super.key,
-  });
-
-  final String designer;
-  final VoidCallback onViewOrder;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Scaffold(
-      backgroundColor: context.appColors.bgGround,
-      body: Center(
-        child: StateMessage(
-          kind: StateMessageKind.empty,
-          icon: AppIcons.check,
-          title: l10n.padRequestSentTitle,
-          body: l10n.padRequestSentBody(designer),
-          actionLabel: l10n.requestViewOrder,
-          onAction: onViewOrder,
-        ),
-      ),
-    );
-  }
-}

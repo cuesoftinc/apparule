@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -24,8 +25,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Orders list's pane width beside an order on an expanded window.
+/// The Orders list's pane width beside an order: 380 of the 1006 beside the
+/// rail on the Figma landscape frames, 300 at the least (portrait).
 const double kOrdersListPane = 380;
+
+/// The list pane's share of the room the panes get.
+const double kOrdersListShare = 380 / 1006;
+
+/// The narrowest an order page gets beside the list: an order's timeline,
+/// actions and summary card need this much, so a narrower window shows the
+/// list and the order one at a time across the region.
+const double kOrderPaneMin = 400;
+
+/// The narrowest an order card gets in the list's columns across the region.
+const double kOrdersCardMin = 280;
+
+/// Whether the window holds the Orders list beside an order: the list at
+/// its widest beside an order of [kOrderPaneMin] (the 11 and 12.9 inch
+/// portrait windows and every landscape one).
+bool hasOrderPanes(BuildContext context) {
+  if (context.windowClass.isCompact) return false;
+  final leftInset = WindowInfo.maybeOf(context)?.leftInset ?? 0;
+  return panesWidth(context.windowSize.width, leftInset: leftInset) >=
+      kOrdersListPane + kOrderPaneMin;
+}
 
 /// The list filter the chips above the Orders list pick.
 enum OrdersFilter {
@@ -131,21 +154,45 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
           ),
         ),
       ),
-      AsyncData() => ListView.separated(
-        padding: const EdgeInsets.fromLTRB(
-          kPadInset,
-          AppSpaceTokens.s8,
-          kPadInset,
-          AppSpaceTokens.s32,
-        ),
-        itemCount: visible.length,
-        separatorBuilder: (context, index) =>
-            const SizedBox(height: AppSpaceTokens.s16),
-        itemBuilder: (context, index) => PadOrderCard(
-          order: visible[index],
-          disambiguate: disambiguate,
-          onPressed: () => _open(visible[index]),
-        ),
+      AsyncData() => LayoutBuilder(
+        builder: (context, box) {
+          // Across the region (no list beside an order) the cards stand in
+          // as many columns as fit, so the list uses the width (C84).
+          final columns = widget.inPanes
+              ? 1
+              : ((box.maxWidth - 2 * kPadInset + AppSpaceTokens.s16) /
+                        (kOrdersCardMin + AppSpaceTokens.s16))
+                    .floor()
+                    .clamp(1, 4);
+          final rows = (visible.length / columns).ceil();
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(
+              kPadInset,
+              AppSpaceTokens.s8,
+              kPadInset,
+              AppSpaceTokens.s32,
+            ),
+            itemCount: rows,
+            separatorBuilder: (context, index) =>
+                const SizedBox(height: AppSpaceTokens.s16),
+            itemBuilder: (context, row) => Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s16,
+              children: <Widget>[
+                for (var i = row * columns; i < (row + 1) * columns; i++)
+                  Expanded(
+                    child: i < visible.length
+                        ? PadOrderCard(
+                            order: visible[i],
+                            disambiguate: disambiguate,
+                            onPressed: () => _open(visible[i]),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
       AsyncError() => Center(
         child: Padding(
@@ -255,14 +302,16 @@ class _OrdersSkeleton extends StatelessWidget {
                 spacing: AppSpaceTokens.s12,
                 children: <Widget>[
                   AppBone(height: 64, width: 64),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpaceTokens.s8,
-                    children: <Widget>[
-                      AppBone(height: 10, width: 180),
-                      AppBone(height: 10, width: 120),
-                      AppBone(height: 10, width: 80),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        AppBone(height: 10, width: 180),
+                        AppBone(height: 10, width: 120),
+                        AppBone(height: 10, width: 80),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -328,10 +377,17 @@ class PadOrderCard extends StatelessWidget {
                   style: type.caption.copyWith(color: colors.textSecondary),
                 ),
                 const SizedBox(height: AppSpaceTokens.s4),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
+                // The price is never cut: the badge drops under it when the
+                // two do not fit on one line.
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpaceTokens.s8,
+                    runSpacing: AppSpaceTokens.s4,
+                    children: <Widget>[
+                      Text(
                         amount == null
                             ? ''
                             : formatMoney(
@@ -347,12 +403,12 @@ class PadOrderCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
-                    AppBadge(
-                      label: statusPillOf(order.status).label,
-                      kind: padBadgeOf(order.status),
-                    ),
-                  ],
+                      AppBadge(
+                        label: statusPillOf(order.status).label,
+                        kind: padBadgeOf(order.status),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -363,10 +419,12 @@ class PadOrderCard extends StatelessWidget {
   }
 }
 
-/// The Orders list beside an order (or its thread) on an expanded window:
-/// the list [kOrdersListPane] wide and the order, [secondary] or an empty
-/// pane to its right. Orders opened from another screen ([openId]) become
-/// the open one.
+/// The Orders list beside an order (or its thread) on an iPad window with
+/// room for two panes, portrait included: the list up to [kOrdersListPane]
+/// wide and the order or [secondary] to its right (the first order until
+/// another is chosen; the panes' bones while the list loads). Orders opened
+/// from another screen ([openId]) become the open one. With no orders
+/// (Empty, Error) the list stands alone across the region.
 class OrdersSplit extends ConsumerStatefulWidget {
   const OrdersSplit({this.openId, this.secondary, super.key});
 
@@ -406,22 +464,22 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
   Widget build(BuildContext context) {
     final orders = ref.watch(ordersViewModelProvider);
     final list = orders.value;
-    final solo = widget.secondary == null && (list == null || list.isEmpty);
+    final loading = list == null && !orders.hasError;
+    final solo =
+        widget.secondary == null && !loading && (list == null || list.isEmpty);
     if (solo) {
-      return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 561),
-          child: const OrdersPadList(),
-        ),
-      );
+      // Empty or Error: the list's header and filters across the region and
+      // the state centred in the room below (C84).
+      return const OrdersPadList();
     }
-    final open = widget.secondary == null
-        ? (ref.watch(selectedOrderProvider) ?? widget.openId ?? list!.first.id)
+    final open = widget.secondary == null && list != null
+        ? (ref.watch(selectedOrderProvider) ?? widget.openId ?? list.first.id)
         : null;
     return SplitPanes(
       divider: false,
       ground: context.appColors.bgGround,
-      primaryWidth: (width) => kOrdersListPane,
+      primaryWidth: (width) =>
+          listPaneWidth(width, share: kOrdersListShare, max: kOrdersListPane),
       primary: OrdersPadList(
         inPanes: true,
         onOpen: widget.secondary == null
@@ -430,7 +488,9 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
       ),
       secondary:
           widget.secondary ??
-          OrderDetailPad(key: ValueKey<String>(open!), orderId: open),
+          (open == null
+              ? const PadPage(title: '', body: PadOrderDetailSkeleton())
+              : OrderDetailPad(key: ValueKey<String>(open), orderId: open)),
     );
   }
 }

@@ -134,15 +134,16 @@ class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
             ),
           ),
         ),
-        _ => const _DetailSkeleton(),
+        _ => const PadOrderDetailSkeleton(),
       },
     );
   }
 }
 
-/// The loading state in the loaded layout: three card blocks.
-class _DetailSkeleton extends StatelessWidget {
-  const _DetailSkeleton();
+/// The loading state in the loaded layout: three card blocks (also the
+/// order pane beside a loading Orders list).
+class PadOrderDetailSkeleton extends StatelessWidget {
+  const PadOrderDetailSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -163,14 +164,16 @@ class _DetailSkeleton extends StatelessWidget {
                 spacing: AppSpaceTokens.s12,
                 children: <Widget>[
                   AppBone(height: 64, width: 64),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpaceTokens.s8,
-                    children: <Widget>[
-                      AppBone(height: 10, width: 180),
-                      AppBone(height: 10, width: 120),
-                      AppBone(height: 10, width: 80),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        AppBone(height: 10, width: 180),
+                        AppBone(height: 10, width: 120),
+                        AppBone(height: 10, width: 80),
+                      ],
+                    ),
                   ),
                 ],
               ),

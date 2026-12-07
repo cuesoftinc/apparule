@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -35,11 +35,20 @@ import 'package:material_ui/material_ui.dart';
 /// read in the repository, so the state persists to the next visit and clears
 /// the Orders-tab badge; this visit's snapshot keeps its unread dots.
 class NotificationsScreen extends ConsumerStatefulWidget {
-  const NotificationsScreen({this.inPanes = false, super.key});
+  const NotificationsScreen({
+    this.inPanes = false,
+    this.alone = false,
+    super.key,
+  });
 
-  /// The list pane of the expanded window: a post row opens beside the list
+  /// The list pane of the iPad panes: a post row opens beside the list
   /// instead of pushing, and the list's back goes home.
   final bool inPanes;
+
+  /// The list drawn alone across the iPad region with no post to open
+  /// beside it (Empty, Error): its header runs the width, the state is
+  /// centred below.
+  final bool alone;
 
   @override
   ConsumerState<NotificationsScreen> createState() =>
@@ -51,7 +60,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.inPanes && context.windowClass.isExpanded) {
+    if (!widget.inPanes && !widget.alone && hasPanes(context)) {
       return const NotificationsSplit();
     }
     final l10n = context.l10n;
@@ -72,15 +81,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       surface: true,
       heading: l10n.notificationsTitle,
       backLabel: l10n.settingsBack,
-      onBack: () {
-        if (widget.inPanes) {
-          const HomeRoute().go(context);
-        } else if (context.canPop()) {
-          context.pop();
-        } else {
-          const HomeRoute().go(context);
-        }
-      },
+      // On an iPad Notifications is a rail tab: its root draws no Back.
+      onBack: widget.inPanes || widget.alone
+          ? null
+          : () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                const HomeRoute().go(context);
+              }
+            },
       body: switch (state) {
         AsyncData(:final value) => _NotificationsBody(
           notifications: value,

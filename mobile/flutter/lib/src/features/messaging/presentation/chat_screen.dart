@@ -50,6 +50,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({
     required this.id,
     this.onBack,
+    this.showBack = true,
     this.ground,
     this.topCard,
     super.key,
@@ -65,6 +66,10 @@ class ChatScreen extends ConsumerStatefulWidget {
 
   /// Replaces leaving the route: the iPad panes close the open thread.
   final VoidCallback? onBack;
+
+  /// Whether the header draws its Back button; a thread beside its list in
+  /// the iPad panes draws none (C84).
+  final bool showBack;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -330,7 +335,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     };
     return AppHeader(
       style: group ? AppHeaderStyle.chatGroup : AppHeaderStyle.chat,
-      onBack: _leave,
+      onBack: widget.showBack ? _leave : null,
       backLabel: l10n.chatBackLabel,
       center: ChatHeaderIdentity(
         name: (summary?.title.isEmpty ?? true)

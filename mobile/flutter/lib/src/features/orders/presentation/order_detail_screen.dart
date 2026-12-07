@@ -49,7 +49,7 @@ class OrderDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final windowClass = context.windowClass;
-    if (windowClass.isExpanded) return OrdersSplit(openId: orderId);
+    if (hasOrderPanes(context)) return OrdersSplit(openId: orderId);
     if (windowClass.hasRail) return OrderDetailPad(orderId: orderId);
     final state = ref.watch(orderDetailViewModelProvider(orderId));
 

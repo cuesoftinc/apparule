@@ -40,7 +40,7 @@ class OrderThreadScreen extends ConsumerWidget {
         ground: context.appColors.bgGround,
         topCard: _ThreadCard(orderId: orderId),
       );
-      return windowClass.isExpanded ? OrdersSplit(secondary: chat) : chat;
+      return hasOrderPanes(context) ? OrdersSplit(secondary: chat) : chat;
     }
     final fallback = Scaffold(
       backgroundColor: pad
@@ -85,7 +85,7 @@ class OrderThreadScreen extends ConsumerWidget {
         ),
       ),
     );
-    return pad && windowClass.isExpanded
+    return pad && hasOrderPanes(context)
         ? OrdersSplit(secondary: fallback)
         : fallback;
   }
