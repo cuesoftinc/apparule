@@ -203,7 +203,7 @@ class MediaUploader {
         ? error['details'] as Map
         : const <String, Object?>{};
     return MediaRefusedException(
-      index: details['index'] is int ? details['index'] as int : 0,
+      index: details['index'] is int ? details['index'] as int : null,
       refusal: MediaRefusal(
         code: code,
         message: error['message'] as String? ?? '',

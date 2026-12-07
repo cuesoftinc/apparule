@@ -106,6 +106,26 @@ void main() {
     expect(posts.single.media.single.altText, 'Agbada');
   });
 
+  test('a post reads its price in the currency the server names, and '
+      'without one shows no price (no currency is assumed)', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          {..._post(), 'id': 'priced', 'currency': 'GBP'},
+          {..._post(), 'id': 'unnamed'}..remove('currency'),
+        ],
+        'next_cursor': null,
+      }),
+    );
+
+    final posts = await repository.homeFeed();
+
+    expect(posts.first.currency, 'GBP');
+    expect(posts.first.basePriceCents, 4500000);
+    expect(posts.last.basePriceCents, isNull);
+    expect(posts.last.currency, isNot('NGN'));
+  });
+
   test('a paged list follows next_cursor to the last page', () async {
     arrange((options, _) {
       final cursor = options.queryParameters['cursor'];
@@ -473,6 +493,33 @@ void main() {
         );
       },
     );
+
+    test('a refusal that names no photo carries no index', () async {
+      arrange((options, _) {
+        switch (options.path) {
+          case '/api/v1/media/tickets':
+            return ticket();
+          case uploadUrl:
+            return _json(422, {
+              'error': {
+                'code': 'refused_not_fashion',
+                'message': 'This upload does not show fashion.',
+                'details': {'outcome': 'refused_not_fashion'},
+              },
+            });
+        }
+        return _json(404, {'error': 'not_found'});
+      });
+
+      await expectLater(
+        repository.createPost(caption: 'x', media: media),
+        throwsA(
+          isA<MediaRefusedException>()
+              .having((e) => e.index, 'index', isNull)
+              .having((e) => e.refusal.code, 'code', 'refused_not_fashion'),
+        ),
+      );
+    });
 
     test('any other upload failure stays an API failure', () async {
       arrange((options, _) {

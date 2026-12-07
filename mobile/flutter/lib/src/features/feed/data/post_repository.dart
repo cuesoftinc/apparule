@@ -94,7 +94,8 @@ abstract class PostRepository {
   /// type/size; the repository re-asserts the count like the web store's
   /// `validation_failed`); [snapshotSessionId] is the vault's frozen
   /// measurement-snapshot ref when the attach toggle is ON (the fake keeps
-  /// it; the API has no field for it yet). Throws
+  /// it; the toggle is drawn only where the server reports
+  /// `posts_snapshot`, which the API does not yet). Throws
   /// [MediaRefusedException] when the upload gate refuses a photo
   /// (docs/flows/upload-gate.md): nothing is published.
   Future<Post> createPost({

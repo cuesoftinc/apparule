@@ -1,5 +1,6 @@
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
@@ -27,6 +28,21 @@ void main() {
   late PostRepositoryFake repository;
   late int homeRebuilds;
   late int trayRebuilds;
+
+  /// The designers of every post the live Home Following list shows, every
+  /// page loaded.
+  Future<Set<String>> homeDesigners() async {
+    final home = homeFeedListProvider(FeedTab.following);
+    var pages = await container.read(home.future);
+    while (pages.hasMore) {
+      await container.read(home.notifier).loadMore();
+      pages = container.read(home).requireValue;
+    }
+    return <String>{
+      for (final item in pages.items)
+        if (item is FeedPostItem) item.post.designer.username,
+    };
+  }
 
   setUp(() async {
     repository = PostRepositoryFake(now: () => DateTime.utc(2026, 7, 22, 12));
@@ -94,11 +110,8 @@ void main() {
     await container.read(homeStoryTrayProvider.future);
     expect(homeRebuilds, greaterThanOrEqualTo(1));
     expect(trayRebuilds, greaterThanOrEqualTo(1));
-    // iyabo's posts join the followed feed the list reads.
-    expect(
-      (await repository.homeFeed()).map((post) => post.designer.username),
-      contains(designer),
-    );
+    // iyabo's posts join the live Home list.
+    expect(await homeDesigners(), contains(designer));
 
     // C12: the designer's followers list gains the viewer.
     final followers = await container.read(
@@ -146,9 +159,6 @@ void main() {
       isFalse,
     );
     // …and the repository never mutated.
-    expect(
-      (await repository.homeFeed()).map((post) => post.designer.username),
-      isNot(contains(designer)),
-    );
+    expect(await homeDesigners(), isNot(contains(designer)));
   });
 }

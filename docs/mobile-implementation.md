@@ -271,7 +271,7 @@ post-detail screen in-app when the app is installed.
 | `/designer/onboarding`                                    | Designer onboarding & KYC                                                                                                                                           | C13                   |
 | `/designer/onboarding/payout`                             | Payout banking form (Paystack states) — a sibling under the prefix, not a child (the capture-guide precedent: re-verification entries must not stack a stale intro) | C13                   |
 | `/earnings`                                               | Earnings & payouts                                                                                                                                                  | C14                   |
-| `/create/post`                                            | Post composer (designer) — media grid over the `MediaPickerService` seam (image_picker live / bundled-sample fake), caption, snapshot-attach toggle                 | C15                   |
+| `/create/post`                                            | Post composer (designer) — media grid over the `MediaPickerService` seam (image_picker live / bundled-sample fake), caption, snapshot-attach toggle (drawn only when `GET /capabilities` reports `posts_snapshot`) | C15 |
 
 The ➕ tab is an entry **gesture**, not a shell branch: it opens the
 M-11 chooser sheet over the current tab ("Take measurements" →

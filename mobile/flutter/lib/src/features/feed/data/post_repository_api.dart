@@ -275,7 +275,9 @@ class PostRepositoryApi implements PostRepository {
   /// Uploads every photo in one composer batch (the gate judges them on the
   /// way in), then `POST /posts` with the ready media ids in order. A refused
   /// photo throws `MediaRefusedException` before anything is published.
-  /// The API has no field for [snapshotSessionId]; it is not sent.
+  /// The API has no field for [snapshotSessionId] and its capabilities
+  /// report does not offer `posts_snapshot`, so the composer never passes
+  /// one and nothing is sent.
   @override
   Future<Post> createPost({
     required String caption,
@@ -322,6 +324,8 @@ class PostRepositoryApi implements PostRepository {
 
   static Post _post(Map<String, dynamic> json) {
     final designer = json['designer'] as Map<String, dynamic>;
+    // A price is read only in the currency the server names; none is assumed.
+    final currency = json['currency'] as String? ?? '';
     return Post(
       id: json['id'] as String,
       designer: PostDesigner(
@@ -347,8 +351,10 @@ class PostRepositoryApi implements PostRepository {
       likeCount: json['like_count'] as int? ?? 0,
       commentCount: json['comment_count'] as int? ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String),
-      basePriceCents: json['base_price_cents'] as int?,
-      currency: json['currency'] as String? ?? 'NGN',
+      basePriceCents: currency.isEmpty
+          ? null
+          : json['base_price_cents'] as int?,
+      currency: currency,
       turnaroundDays: json['turnaround_days'] as int? ?? 0,
       liked: json['liked'] as bool? ?? false,
       saved: json['saved'] as bool? ?? false,

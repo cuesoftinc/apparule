@@ -16,6 +16,7 @@ import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/data/post_snapshots.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -225,6 +226,10 @@ List<Override> fakeRepositoryOverrides({
         // ignore: avoid_redundant_argument_values, an unset define hides nothing.
         hidden: const String.fromEnvironment('HIDE_SIGN_IN_PROVIDERS'),
       ),
+    ),
+  if (apiAuth)
+    postsAcceptSnapshotProvider.overrideWith(
+      (ref) => fetchPostsAcceptSnapshot(ref.watch(apiClientProvider)),
     ),
   ageConsentRepositoryProvider.overrideWith(
     (ref) => apiAuth

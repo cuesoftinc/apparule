@@ -1572,10 +1572,6 @@
   "@feedTabForYou": {
     "description": "Feed tab: all looks, nearest first (Figma Feed Tabs)."
   },
-  "feedTabRunways": "Runways",
-  "@feedTabRunways": {
-    "description": "Feed tab: runway looks (Figma Feed Tabs)."
-  },
   "feedFitTitle": "Fits You",
   "@feedFitTitle": {
     "description": "Fit Badge title on a feed look (Figma Fit Read-out)."
