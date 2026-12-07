@@ -63,7 +63,7 @@ function controlTexts(text: string): { label: string; index: number }[] {
     }
     if (text[i - 1] === "/") continue; // self-closing
     const rest = text.slice(i + 1);
-    const close = rest.match(/^([^<{}]*?)<\/(Button|button)>/s);
+    const close = rest.match(/^([^<{}]*?)<\/(Button|button)>/);
     if (!close) continue;
     const label = close[1]!.replace(/\s+/g, " ").trim();
     if (/[A-Za-z]/.test(label)) out.push({ label, index: m.index });
