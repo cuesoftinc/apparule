@@ -1,16 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import clsx from "clsx";
 import { webglAvailable } from "@/components/body-viewer/webgl";
 import { FOCUS, MOTION, TYPE } from "../landing-type";
 import { motionMode } from "../motion/env";
 import {
-  CARD_RESERVE,
+  CARD_INSET,
   cardHeight,
-  cardSpot,
   layoutFor,
   layoutNodes,
+  openDepth,
   sectionProgress,
   type Layout,
   type LayoutOptions,
@@ -33,9 +40,10 @@ import {
 
 type Status = "loading" | "ready" | "unavailable";
 
-const CARD_W = 232;
-/** Height of a tile's name under it, px. */
-const NAME_H = 28;
+/** The wide map's strip under the scene where the card docks, px: the card never covers the map. */
+const WIDE_STRIP = 76;
+/** A first guess at a card's height in the bands, px, before it is measured. */
+const CARD_GUESS = 120;
 const ARROW: Record<LinkKind, string> = {
   request: "text-ln-accent",
   event: "text-ln-text",
@@ -201,6 +209,10 @@ export function ArchitectureDiagram() {
   const invalidate = useRef<() => void>(() => {});
   const projection = useRef<Projection | null>(null);
   const modeRef = useRef<LayoutOptions["kind"]>("wide");
+  /** Bands: the tile whose card has ground opened under its row, and how deep. */
+  const openRef = useRef<{ id: string; depth: number } | null>(null);
+  const relayout = useRef<() => void>(() => {});
+  const canvasH = useRef(0);
   const [status, setStatus] = useState<Status>("loading");
   const [height, setHeight] = useState<number | null>(null);
   const [mode, setMode] = useState<LayoutOptions["kind"]>("wide");
@@ -209,14 +221,34 @@ export function ArchitectureDiagram() {
   const [pinned, setPinned] = useState<string | null>(null);
   const cardId = useId();
   const active = pinned ?? hover ?? null;
+  // The wide map docks the card in its strip for a hover too; the bands open ground for a pinned tile only.
+  const carded = mode === "wide" ? active : pinned;
   const activeRef = useRef<string | null>(null);
 
   // Hover and focus lift a tile; a pinned tile keeps its card until it is dismissed.
   useEffect(() => {
-    activeRef.current = active;
+    activeRef.current = carded;
     sceneRef.current?.setHover(active ?? focused);
     invalidate.current();
-  }, [active, focused, status]);
+  }, [active, carded, focused, status]);
+
+  // Bands: pinning a tile opens ground under its row for the card (sized once the card is measured); unpinning closes it.
+  useLayoutEffect(() => {
+    if (status !== "ready" || mode !== "bands") {
+      if (openRef.current) {
+        openRef.current = null;
+        relayout.current();
+      }
+      return;
+    }
+    const current = openRef.current?.id ?? null;
+    if (current === pinned) return;
+    const icon = projection.current?.icon ?? 60;
+    openRef.current = pinned
+      ? { id: pinned, depth: openDepth(CARD_GUESS, icon, "bands") }
+      : null;
+    relayout.current();
+  }, [pinned, mode, status]);
 
   const place = useCallback(() => {
     const proj = projection.current;
@@ -234,6 +266,9 @@ export function ArchitectureDiagram() {
       name.style.top = `${(point.y + 3).toFixed(1)}px`;
       // A name may take the tile's width plus the lane beside it.
       name.style.maxWidth = `${Math.max(124, point.w * 1.7).toFixed(0)}px`;
+      // The tile's extent on screen, for the checks that nothing covers it.
+      name.dataset.tileTop = point.top.toFixed(1);
+      name.dataset.tileW = point.w.toFixed(1);
     }
     for (const point of [...proj.groups, ...proj.zones]) {
       const label = captions.current.get(point.id);
@@ -244,18 +279,36 @@ export function ArchitectureDiagram() {
     const card = cardRef.current;
     const id = activeRef.current;
     if (card) {
-      const point = proj.nodes.find((p) => p.id === id);
-      if (!point) {
+      if (!id) {
         card.style.visibility = "hidden";
-      } else {
-        const spot = cardSpot(
-          { x: point.x, top: point.top, bottom: point.y + 3 + NAME_H },
-          { w: CARD_W, h: card.offsetHeight || 96 },
-          { w: frame.clientWidth, h: frame.clientHeight },
-          modeRef.current,
-        );
+      } else if (modeRef.current === "wide") {
+        // Docked in the strip under the scene, across the map.
+        card.style.width = `${Math.max(200, frame.clientWidth - 32)}px`;
         card.style.visibility = "visible";
-        card.style.transform = `translate(${spot.left.toFixed(0)}px, ${spot.top.toFixed(0)}px)`;
+        card.style.transform = `translate(16px, ${(canvasH.current + 8).toFixed(0)}px)`;
+      } else {
+        const open = proj.open;
+        if (!open || openRef.current?.id !== id) {
+          card.style.visibility = "hidden";
+        } else {
+          // On the ground opened under the tile's row, as wide as its band.
+          const w = Math.max(160, open.right - open.left - CARD_INSET * 2);
+          card.style.width = `${w.toFixed(0)}px`;
+          card.style.visibility = "visible";
+          card.style.transform = `translate(${(open.left + CARD_INSET).toFixed(0)}px, ${(open.top + CARD_INSET).toFixed(0)}px)`;
+          // Once measured at its real width, the ground is made exactly as deep as the card needs.
+          const need = card.offsetHeight + CARD_INSET * 2;
+          if (
+            card.offsetHeight > 0 &&
+            Math.abs(need - (open.bottom - open.top)) > 3
+          ) {
+            openRef.current = {
+              id,
+              depth: openDepth(card.offsetHeight, proj.icon, "bands"),
+            };
+            queueMicrotask(() => relayout.current());
+          }
+        }
       }
     }
   }, []);
@@ -318,6 +371,19 @@ export function ArchitectureDiagram() {
       scene?.setMotion(motion);
       request();
     };
+    let base: LayoutOptions | null = null;
+    // Lays the map out again (the bands with any ground opened for a card) and sizes the card to hold it.
+    const lay = () => {
+      if (!base) return;
+      const open = base.kind === "bands" ? openRef.current : null;
+      layout = layoutNodes(open ? { ...base, open } : base);
+      scene?.setLayout(layout);
+      const h = cardHeight(width, layout);
+      canvasH.current = h;
+      setHeight(h);
+      request();
+    };
+    relayout.current = lay;
     const measure = () => {
       const w = Math.round(frame.clientWidth);
       if (w < 2) return;
@@ -325,15 +391,19 @@ export function ArchitectureDiagram() {
       const key = `${options.kind}:${options.columns ?? 0}`;
       const changed = key !== layoutKey;
       if (changed || w !== width) {
+        width = w;
         if (changed) {
           layoutKey = key;
-          layout = layoutNodes(options);
+          base = options;
+          if (options.kind !== "bands") openRef.current = null;
           modeRef.current = options.kind;
           setMode(options.kind);
-          scene?.setLayout(layout);
+          lay();
+        } else if (layout) {
+          const h = cardHeight(w, layout);
+          canvasH.current = h;
+          setHeight(h);
         }
-        width = w;
-        if (layout) setHeight(cardHeight(w, layout));
       }
       requestAnimationFrame(() => {
         if (disposed || !scene) return;
@@ -402,6 +472,7 @@ export function ArchitectureDiagram() {
       scene?.dispose();
       sceneRef.current = null;
       invalidate.current = () => {};
+      relayout.current = () => {};
     };
   }, [place]);
 
@@ -440,10 +511,10 @@ export function ArchitectureDiagram() {
     );
   };
 
-  const shown = active ? nodeById(active) : null;
+  const shown = carded ? nodeById(carded) : null;
   const unavailable = status === "unavailable";
-  // The bands keep room under the last row for its card, which opens below the tile's name.
-  const reserve = mode === "bands" ? CARD_RESERVE : 0;
+  // The wide map keeps a strip under the scene for the card; the bands open ground inside the map instead.
+  const reserve = mode === "wide" ? WIDE_STRIP : 0;
 
   return (
     <div
@@ -590,13 +661,23 @@ export function ArchitectureDiagram() {
               role="group"
               aria-label={shown ? `${shown.label} details` : undefined}
               aria-hidden={shown ? undefined : true}
-              style={{ width: CARD_W, visibility: "hidden" }}
+              style={{ visibility: "hidden" }}
               className={clsx(
-                "pointer-events-none absolute left-0 top-0 z-10 rounded-2xl border border-ln-line bg-ln-surface p-3 shadow-lg",
+                "pointer-events-none absolute left-0 top-0 z-10 rounded-2xl border border-ln-line bg-ln-surface p-3",
+                mode === "wide" ? "py-2.5" : "shadow-lg",
                 !shown && "hidden",
               )}
             >
-              {shown ? (
+              {shown && mode === "wide" ? (
+                <div className="flex items-center gap-3">
+                  <ArchIcon node={shown} className="size-10 shrink-0" />
+                  <p className={clsx(TYPE.bodyStrong, "shrink-0")}>
+                    {shown.label}{" "}
+                    <span className={TYPE.caption}>{shown.tech}</span>
+                  </p>
+                  <p className={clsx(TYPE.body, "min-w-0")}>{shown.role}</p>
+                </div>
+              ) : shown ? (
                 <>
                   <div className="flex items-center gap-2.5">
                     <ArchIcon node={shown} className="size-9 shrink-0" />
@@ -609,6 +690,18 @@ export function ArchitectureDiagram() {
                 </>
               ) : null}
             </div>
+            {mode === "wide" && !shown && status === "ready" ? (
+              <p
+                data-testid="architecture-hint"
+                style={{ top: (height ?? 0) + 8, height: WIDE_STRIP - 16 }}
+                className={clsx(
+                  TYPE.caption,
+                  "pointer-events-none absolute inset-x-4 grid place-items-center rounded-2xl border border-dashed border-ln-line",
+                )}
+              >
+                Hover or tap a component for what it does
+              </p>
+            ) : null}
             <LinkList visible={false} />
           </>
         )}
@@ -626,10 +719,8 @@ export function ArchitectureDiagram() {
             {LINK_KINDS[kind]}
           </li>
         ))}
-        {unavailable ? null : (
-          <li className={TYPE.caption}>
-            Hover or tap a component for what it does
-          </li>
+        {unavailable || mode === "wide" ? null : (
+          <li className={TYPE.caption}>Tap a component for what it does</li>
         )}
       </ul>
     </div>
