@@ -82,7 +82,7 @@ class AnnyFitPipeline(CapturePipeline):
 
     def warm(self) -> None:
         if self._threads:
-            # Under a CPU quota torch still starts one thread per core it sees; at 1 vCPU that made a fit 6 times slower.
+            # torch starts a thread per core the host has, not per vCPU of the service's CPU quota.
             import torch
 
             torch.set_num_threads(self._threads)
