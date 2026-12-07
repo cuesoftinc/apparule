@@ -1,6 +1,5 @@
 "use client";
 
-import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { GITBOOK_DEPLOYMENT_URL, SELF_HOST } from "../open-source-content";
 import { TYPE } from "../landing-type";
@@ -9,7 +8,7 @@ import { LandingButton, Section, SectionHeader } from "../parts";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { CodeSnippet } from "./CodeSnippet";
 
-// Self-Host: header, the Docker Compose | Helm snippet with its notes and guide link, and the architecture card beside it from lg.
+// Self-Host: header, the Docker Compose | Helm snippet with its notes and guide link, then the architecture map across the full width.
 export function SelfHostSection() {
   const copy = SELF_HOST;
   return (
@@ -23,7 +22,7 @@ export function SelfHostSection() {
             titleId="self-host-heading"
           />
         </div>
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
+        <div className="flex min-w-0 flex-col gap-6 lg:gap-10">
           <div className="flex min-w-0 flex-col items-start gap-4">
             <div data-testid="selfhost-snippet" className="w-full">
               <CodeSnippet tabs={copy.tabs} />
@@ -50,11 +49,7 @@ export function SelfHostSection() {
               {copy.guide}
             </LandingButton>
           </div>
-          <Reveal
-            className={clsx(
-              "rounded-[20px] border border-ln-line bg-ln-raised p-6",
-            )}
-          >
+          <Reveal className="w-full">
             <ArchitectureDiagram />
           </Reveal>
         </div>

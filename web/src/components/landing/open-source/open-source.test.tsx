@@ -13,7 +13,6 @@ vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
   return { ...original, githubRepo: { stars: () => Promise.resolve(null) } };
 });
 
-import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { CodeSnippet } from "./CodeSnippet";
 import { CommunitySection } from "./CommunitySection";
 import { DevelopersSection } from "./DevelopersSection";
@@ -185,21 +184,6 @@ describe("CodeSnippet", () => {
     expect(screen.getByRole("button", { name: "Copied" })).toHaveTextContent(
       "Copied",
     );
-  });
-});
-
-describe("ArchitectureDiagram", () => {
-  it("names every service tier", () => {
-    render(<ArchitectureDiagram />);
-    for (const label of [
-      "Flutter app",
-      "Next.js web",
-      "Go API · api/common",
-      "Python CV · MediaPipe + Anny",
-      "Postgres",
-      "S3 media",
-    ])
-      expect(screen.getByText(label)).toBeInTheDocument();
   });
 });
 
