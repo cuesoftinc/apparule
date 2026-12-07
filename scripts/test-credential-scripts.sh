@@ -297,6 +297,7 @@ outer "$DATABASE_URL"
 EOF
 plant good-messages.sh <<'EOF'
 logger "minted token: release reaches commit"
+logger "refresh token: $attempt of 3"
 grep -c "Authorization: Bearer" requests.log
 EOF
 plant good-wrappers.sh <<'EOF'
