@@ -155,8 +155,19 @@ runs after a response: no background publisher, consumer loop or timer
   host, each free again at once. A probe that answered holds one more port
   for 120 s (`tcpTimeWaitTimeoutSec`) once per host, and so does every connect
   that completes TCP and then fails (TLS, SASL or API version error): with the
-  4 s backoff about 30 such ports are held at once per host. Startup gives up
-  after 150 s.
+  4 s backoff about 30 such ports are held at once per host.
+- A probe that answered does not carry the next connect: on 26 of 54
+  commerce cold starts (5 to 7 Dec 2026) the first connect after it lost its
+  first packets for 1.3 to 31.4 s, and 5 connects waited out the whole 40 s
+  `request_timeout_ms` and failed. The gate abandons a connect after 2 s, then
+  4 s, then 8 s and dials a fresh socket after the backoff, without another
+  probe, until the 40 s have passed: one call starts at most 5 connects (at 0,
+  2.5, 7.5, 17.5 and 29.5 s once the probe answered). A connect lost at its
+  SYN holds its port until 30 s after its last SYN (37 s at most), so at most
+  6 ports per host are held at once with the answered probe; if every one
+  completes TCP and is then lost (TLS or SASL), each holds 120 s and the
+  150 s startup starts at most 14 in any 120 s, 15 ports with the probe, under
+  the 30 above. Startup gives up after 150 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.
 

@@ -1,5 +1,6 @@
 import asyncio
 import errno
+import logging
 import socket
 import time
 from types import SimpleNamespace
@@ -262,13 +263,16 @@ async def test_connects_to_one_host_never_overlap_across_clients():
 
 
 @hard_timeout
-async def test_a_connect_that_times_out_is_probed_again_and_redialled_in_the_same_call():
+async def test_a_connect_that_times_out_is_redialled_in_the_same_call_without_another_probe(caplog):
     net = DroppedSyns(0)
     real = Connects(TimeoutError(), "c1")
     create = BrokerGate(net.dial, 0.05, (0.01,)).create_conn(real)
-    assert await create("b1", 9093, request_timeout_ms=5000) == "c1"
-    assert net.dials == [("b1", 9093), ("b1", 9093)]
+    with caplog.at_level(logging.INFO, logger=startup.__name__):
+        assert await create("b1", 9093, request_timeout_ms=5000) == "c1"
+    assert net.dials == [("b1", 9093)]  # an answered probe holds a NAT port for 120 s: one per host is enough
     assert real.calls == [("b1", 9093), ("b1", 9093)]
+    [line] = [r for r in caplog.records if r.getMessage() == "kafka connect redialled"]
+    assert line.broker == "b1:9093" and line.lost == 1
 
 
 @hard_timeout
@@ -320,6 +324,66 @@ def test_lost_connects_are_redialled_on_the_production_schedule_and_land_once_th
         assert runner.run(connect()) == "conn"
     # 2, 4, 8 and 8 s connects with the 0.5, 1, 2 and 4 s backoff between them; one 40 s connect would have failed.
     assert started == [0.0, 2.5, 7.5, 17.5, 29.5]
+
+
+def test_after_the_probes_failed_a_lost_connect_is_redialled_on_the_first_backoff_step_not_the_last(monkeypatch):
+    # The cold-start path: the network is down for 20 s, the probe answers, then the connects lose their packets.
+    dials: list[float] = []
+    started: list[float] = []
+
+    with asyncio.Runner(loop_factory=VirtualClockLoop) as runner:
+        loop = runner.get_loop()
+        monkeypatch.setattr(startup, "time", SimpleNamespace(monotonic=loop.time))
+
+        async def dial(host: str, port: int) -> None:
+            dials.append(loop.time())
+            if loop.time() < 20:
+                await asyncio.sleep(3600)
+
+        async def real(host, port, **kwargs):
+            started.append(loop.time())
+            if len(started) < 4:
+                await asyncio.sleep(3600)
+            return "conn"
+
+        async def connect():
+            async with asyncio.timeout(300):
+                g = BrokerGate(dial)
+                assert await g.wait_for_brokers(["b1:9093"], 150.0)
+                return await g.create_conn(real)("b1", 9093, request_timeout_ms=40000)
+
+        assert runner.run(connect()) == "conn"
+    answered = dials[-1]
+    assert dials == [0.0, 1.5, 3.5, 6.5, 11.5, 16.5, 21.5]  # probed once more only when the network answered
+    assert [round(t - answered, 1) for t in started] == [0.0, 2.5, 7.5, 17.5]
+
+
+def test_one_call_whose_connects_are_all_lost_starts_five_connects_and_no_second_probe(monkeypatch):
+    # The NAT bound in docs/deployment.md: each lost connect holds a port, an answered probe holds one for 120 s.
+    dials: list[float] = []
+    started: list[float] = []
+
+    with asyncio.Runner(loop_factory=VirtualClockLoop) as runner:
+        loop = runner.get_loop()
+        monkeypatch.setattr(startup, "time", SimpleNamespace(monotonic=loop.time))
+
+        async def dial(host: str, port: int) -> None:
+            dials.append(loop.time())
+
+        async def real(host, port, **kwargs):
+            started.append(loop.time())
+            await asyncio.sleep(3600)
+
+        async def connect():
+            async with asyncio.timeout(300):
+                with pytest.raises((TimeoutError, KafkaConnectionError)):
+                    await BrokerGate(dial).create_conn(real)("b1", 9093, request_timeout_ms=40000)
+            return loop.time()
+
+        ended = runner.run(connect())
+    assert dials == [0.0]
+    assert started == [0.0, 2.5, 7.5, 17.5, 29.5]
+    assert 37.5 <= ended <= 40.0
 
 
 @hard_timeout
@@ -379,16 +443,27 @@ async def test_a_connect_to_a_closed_port_through_aiokafka_is_not_a_lost_syn():
 
 
 @hard_timeout
-async def test_a_lost_syn_through_the_connect_resets_reached_but_a_fast_failure_after_it_does_not():
+async def test_a_lost_connect_keeps_the_host_reached_and_a_fast_failure_after_it_still_raises_at_once():
     net = DroppedSyns(0)
     real = Connects(TimeoutError(), ConnectionRefusedError(errno.ECONNREFUSED, "refused"), "c1")
     g = BrokerGate(net.dial, 0.05, (0.01,))
     create = g.create_conn(real)
-    with pytest.raises(ConnectionRefusedError):  # lost, probed again, answered, then refused at once
+    with pytest.raises(ConnectionRefusedError):  # lost, redialled, then refused at once
         await create("b1", 9093, request_timeout_ms=5000)
-    assert g._hosts[("b1", 9093)].reached
+    host = g._hosts[("b1", 9093)]
+    assert host.reached and host.failures == 2
     assert await create("b1", 9093, request_timeout_ms=5000) == "c1"
-    assert net.dials == [("b1", 9093), ("b1", 9093)]
+    assert net.dials == [("b1", 9093)]
+
+
+@hard_timeout
+async def test_an_answered_probe_clears_the_backoff_its_failed_probes_left():
+    net = DroppedSyns(0.2)
+    g = BrokerGate(net.dial, 0.02, (0.01, 0.02, 0.04))
+    assert await g.wait_for_brokers(["b1:9093"], time.monotonic() + 5)
+    host = g._hosts[("b1", 9093)]
+    assert len(net.dials) >= 3
+    assert host.reached and host.failures == 0 and host.next_at == 0.0
 
 
 @hard_timeout
