@@ -159,7 +159,7 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 	}
 	var out model.CaptureStarted
 	var template *string
-	replayed := false
+	replayID := ""
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		if err := s.requireConsent(ctx, tx, p); err != nil {
 			return err
@@ -175,18 +175,17 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 		}
 		if key != "" {
 			if id, err := repository.SessionByIdempotencyKey(ctx, tx, p.SelfCustomerID, key); err == nil {
-				// A retried create returns the same session and a fresh ticket.
-				replayed = true
-				return s.captureTicket(ctx, tx, p, id, poses, &out)
+				replayID = id
 			}
 		}
 		return nil
 	})
-	if err != nil || replayed {
+	if err != nil {
 		return &out, err
 	}
-	// The rate limit is a Valkey call: it runs between the two transactions so
-	// no connection waits on it.
+	// A retried create spends the same allowance as a new one: a ticket is a
+	// ticket. The rate limit is a Valkey call: it runs between the two
+	// transactions so no connection waits on it.
 	if err := s.take(ctx, p,
 		ratelimit.Rule{Name: "capture-min", Max: int64(s.Config.Limits.CapturesPerMin), Window: time.Minute},
 		ratelimit.Rule{Name: "capture-day", Max: int64(s.Config.Limits.CapturesPerDay), Window: 24 * time.Hour}); err != nil {
@@ -199,6 +198,9 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 		if err := s.checkQuota(ctx, tx, p); err != nil {
 			return err
 		}
+		if replayID != "" {
+			return s.replayCapture(ctx, tx, p, replayID, &out)
+		}
 		h := round1(heightCM)
 		id, err := repository.InsertSession(ctx, tx, repository.NewSession{
 			WorkspaceID: p.WorkspaceID, CustomerID: p.SelfCustomerID, Method: "mediapipe_2d_v2", HeightCM: &h,
@@ -210,6 +212,21 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 		return s.captureTicket(ctx, tx, p, id, poses, &out)
 	})
 	return &out, err
+}
+
+// replayCapture answers a retried create: the same session, with a fresh
+// ticket only while it still waits for its photos. Past that (uploaded,
+// measured, failed) it is the session as it stands, with no ticket.
+func (s *Services) replayCapture(ctx context.Context, tx pgx.Tx, p *Principal, id string, out *model.CaptureStarted) error {
+	row, err := repository.GetSession(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if row.Status != "awaiting_upload" {
+		*out = model.CaptureStarted{Session: view(row)}
+		return nil
+	}
+	return s.captureTicket(ctx, tx, p, id, poses, out)
 }
 
 // RetakeTicket issues a ticket for one pose of a failed_qc session; the
@@ -267,7 +284,7 @@ func (s *Services) captureTicket(ctx context.Context, tx pgx.Tx, p *Principal, s
 	if err != nil {
 		return err
 	}
-	*out = model.CaptureStarted{Session: view(row), Upload: *upload}
+	*out = model.CaptureStarted{Session: view(row), Upload: upload}
 	return nil
 }
 

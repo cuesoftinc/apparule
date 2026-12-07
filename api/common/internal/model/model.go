@@ -153,10 +153,11 @@ type Session struct {
 }
 
 // CaptureStarted answers POST /me/sessions for a capture: the session and
-// the ticket for its upload to api/uploads.
+// the ticket for its upload to api/uploads. A retried create of a session
+// that no longer waits for its photos carries no ticket.
 type CaptureStarted struct {
 	Session
-	Upload UploadTicket `json:"upload"`
+	Upload *UploadTicket `json:"upload,omitempty"`
 }
 
 type UploadTicket struct {
