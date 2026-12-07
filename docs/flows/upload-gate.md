@@ -61,7 +61,21 @@ Review, so a false refusal is retaken, or the person enters measurements by
 hand. A gate that is slow or down fails the capture closed (`503`), and a
 deployment without the gate takes no capture (`503 capability_unavailable`,
 `uploads_images`). Capture refusals count toward the pause of section 9, and
-a paused account gets no capture ticket either.
+a paused account gets no capture ticket either, not even by retrying an old
+create: a retried `POST /me/sessions` with the same `Idempotency-Key` meets
+the pause, the daily quota and the capture rate limit like a new one, and
+gets a fresh ticket only while that session is still `awaiting_upload`.
+
+Every answer a capture can get before the quality check has its own state in
+the app and on the web, never a silent return to an earlier step:
+
+| Answer | What the person sees | Ways on |
+| --- | --- | --- |
+| `422 refused_unsafe` | Photo Check: the failing photo's Fix row "It didn't pass the safety check" with the gateway's sentence as given; the other photo reads Not Checked Yet and no check is shown as passed, since the quality check never ran | Retake that photo, Enter Manually |
+| `503` with `details.reason: moderation_unavailable` | While the gate starts (section 7): "Starting the safety check", and the same photos are sent again with the same ticket every 15 s for up to 120 s; past that, "The safety check isn't answering", nothing was stored | Try Again, Enter Manually |
+| `429 uploads_paused` | "Photo uploads are paused" with the API's sentence, which names when it ends | Enter Manually |
+| `503 capability_unavailable` | "Photo uploads aren't available yet"; the capture entry is gated on `uploads_images` too, so this is rare | Enter Manually |
+| A lost connection or a pipeline failure | "Couldn't upload your photos" | Try Again, Enter Manually |
 
 ## 3. The path of one upload
 
@@ -220,9 +234,19 @@ to prove "under 1 % of fashion refused", thin Nigerian coverage, no lawful
 photographic nudity set) and the per-category table are in the model review.
 Re-tune the thresholds on the first labelled Apparule uploads.
 
-The first request after a cold start waits for the model (about 5 s), and
-uploads' `MODERATION_TIMEOUT_MS` is 10 s for photos, so the service keeps one
-instance warm (`min instances 1`) and its startup probe allows 60 s.
+The service scales to zero (owner ruling C50, `minInstances: 0` in the IaC),
+so the first request after about 15 idle minutes waits for a new instance
+to load both models. Measured on staging on 7 Dec 2026: an authenticated
+`GET /ready` on an idle service answered in 56.8, 62.5 and 61.8 s, and two
+rollout starts read from Cloud Logging took 52.2 and 60.3 s from "Starting
+new instance" to "Application startup complete"; a warm `GET /ready` answers
+in 0.42 to 0.64 s. Uploads' `MODERATION_TIMEOUT_MS` is 10 s for photos, so
+the first upload after idle is a `503 moderation_unavailable` while the
+instance keeps starting; the app and the web send the same photos again with
+the same ticket (single use is enforced only when common takes the upload)
+every 15 s for up to 120 s, about twice the slowest start, showing "Starting
+the safety check" meanwhile, and only then show that the check is not
+answering. Each try stays well inside every proxy timeout on the way.
 
 A video can take far longer than a photo: the gate waits up to
 `CLASSIFY_QUEUE_SECONDS` (8 s) for the one classify slot, then decodes (each
