@@ -395,8 +395,13 @@ whose refusal is not code 3 fails with no retry. Every `apphosting.<environment>
 `web/src/config/apphosting.test.ts` checks each one merged over the base.
 
 The Datadog monitor `[staging/apparule-website] App Hosting rollout refused by Cloud Run` (cuesoft-iac
-`stacks/datadog/monitors.yaml`) alerts on any refused rollout. It sees logs only while the export job runs, so a
-refusal from Friday 20:00Z to about Saturday 08:00Z is missed, and a failed build is not covered.
+`stacks/datadog/monitors.yaml`, applied after the capped `web/apphosting.yaml` has rolled out) counts Cloud Run's
+`UpdateService` errors for the website over the last 2 days, grouped by the rollout's revision. Each refused or
+failed rollout is its own group, so it alerts and notifies once when its log arrives and recovers 2 days later:
+three refusals in one day send three alerts. A second error for a revision already in alert sends nothing. It
+sees logs only while the export job runs, so a refusal from Friday 20:00Z to about Saturday 08:00Z is missed,
+and a failed build is not covered. Applied before the capped rollout, it alerts at once for each refusal of the
+last 2 days.
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
