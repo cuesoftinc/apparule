@@ -111,7 +111,6 @@ export function ChildSafetyPage() {
               title={page.report.reason.title}
               body={page.report.reason.body}
               headingLevel="h3"
-              className="min-[744px]:col-span-2"
             >
               <TextLink href={`mailto:${SUPPORT_EMAIL}`}>
                 {SUPPORT_EMAIL}

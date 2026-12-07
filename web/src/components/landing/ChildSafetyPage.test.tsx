@@ -82,8 +82,63 @@ describe("Apparule Child Safety Standards", () => {
   it("gives the in-app report path", () => {
     render(<ChildSafetyPage />);
     const text = document.body.textContent ?? "";
-    for (const label of ["Report Post", "Submit Report", "Report Group"])
+    for (const label of [
+      "Report Post",
+      "Submit Report",
+      "Press and hold the comment",
+      "Group Info",
+    ])
       expect(text).toContain(label);
+    expect(text).not.toContain("Report Group");
+    expect(text).not.toContain("anything you can see");
+    expect(text).not.toContain("Everyone answers");
+  });
+
+  it("names only report ways staff can act on beyond dismissing", () => {
+    const moderation = read("api/common/internal/service/moderation.go");
+    const block = moderation.match(
+      /var staffActions = map\[string\]\[\]string\{([\s\S]*?)\n\}/,
+    )?.[1];
+    expect(block).toBeDefined();
+    const actions = new Map<string, string[]>();
+    for (const [, action, kinds] of (block ?? "").matchAll(
+      /"(\w+)":\s*\{([^}]*)\}/g,
+    ))
+      actions.set(
+        action,
+        [...kinds.matchAll(/"(\w+)"/g)].map((k) => k[1]),
+      );
+    expect(actions.size).toBeGreaterThan(1);
+    const kinds = CHILD_SAFETY_PAGE.report.ways.flatMap((way) => way.kinds);
+    expect(kinds.length).toBeGreaterThan(0);
+    for (const kind of kinds) {
+      const acting = [...actions].filter(
+        ([action, list]) => action !== "dismiss" && list.includes(kind),
+      );
+      expect(acting.length, kind).toBeGreaterThan(0);
+      expect(actions.get("suspend_account"), kind).toContain(kind);
+    }
+  });
+
+  it("sends the subject kinds each report way names", () => {
+    const lib = "mobile/flutter/lib/src/features";
+    expect(read(`${lib}/safety/presentation/safety_sheets.dart`)).toContain(
+      "ReportSubject(ReportSubjectKind.comment, id)",
+    );
+    for (const file of [
+      "feed/presentation/comments_screen.dart",
+      "feed/presentation/comments_sheet.dart",
+      "reels/presentation/reel_comments_sheet.dart",
+    ])
+      expect(read(`${lib}/${file}`), file).toMatch(
+        /onLongPress: \(\) => unawaited\(\s+reportComment\(/,
+      );
+    expect(
+      read(`${lib}/messaging/presentation/group_info_screen.dart`),
+    ).toContain("ReportSubject(ReportSubjectKind.account, member.username)");
+    expect(read(`${lib}/messaging/presentation/chat_screen.dart`)).toContain(
+      "ReportSubject(ReportSubjectKind.message, message.id)",
+    );
   });
 
   it("links the Terms and the privacy notice", () => {
@@ -109,9 +164,9 @@ describe("Apparule Child Safety Standards", () => {
       '"reportSheetBlock": "Block {name}"',
       '"reportReasonNudity": "Nudity or sexual content"',
       '"chatActionReport": "Report"',
-      '"chatReportAction": "Report"',
       '"chatBlockAction": "Block"',
-      '"groupReport": "Report Group"',
+      '"chatMoreLabel": "More options"',
+      '"groupInfoTitle": "Group Info"',
       '"blockSheetBody": "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them."',
     ])
       expect(arb).toContain(label);

@@ -182,7 +182,7 @@ export const SUPPORT_PAGE = {
       },
       {
         title: "Report a post or a message",
-        body: "In the app, choose Report in the menu of any post, comment, story or message.",
+        body: "In the app, tap More (⋯) on a post, story or Reel, or press and hold a comment or a message.",
       },
       {
         title: "Privacy notice",
@@ -206,6 +206,8 @@ export const SUPPORT_PAGE = {
 // liveHostRefusal, events.go checkEventWrite), the report sheets
 // (safety_sheets.dart), the upload gate (api/uploads gate-kind.ts,
 // moderation.client.ts) and the staff actions (service/moderation.go).
+// Each report way names the subject kinds it sends; every kind must have a
+// staff action beyond dismiss in moderation.go staffActions.
 export const CHILD_SAFETY_SECTIONS = {
   standards: "our-standards",
   who: "who-can-use-apparule",
@@ -239,7 +241,7 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "How to report in the app",
-        body: "Report a post, story, Reel, live stream, event, message or chat.",
+        body: "Report a post, story, Reel, comment, live stream, event, message or person, and block someone.",
         href: `#${CHILD_SAFETY_SECTIONS.report}`,
       },
       {
@@ -287,8 +289,8 @@ export const CHILD_SAFETY_PAGE = {
       title: "Ages",
       facts: [
         {
-          title: "Everyone answers the age question",
-          body: "The last step of a first sign-in in the app asks your age: 18 or older, or 13 to 17.",
+          title: "The app asks your age",
+          body: "The first sign-in to the app on a phone or tablet asks your age: 18 or older, or 13 to 17. An account that hasn’t answered is treated as under 18.",
         },
         {
           title: "Not for anyone under 13",
@@ -335,7 +337,7 @@ export const CHILD_SAFETY_PAGE = {
     eyebrow: "In the App",
     title: "How to Report in the App",
     subtitle:
-      "You can report anything you can see in Apparule without leaving the app. Your report is private, and only our moderation staff see it.",
+      "You can report a post, story, Reel, comment, live stream, event or message, and a person in a group chat, without leaving the app. Your report is private, and only our moderation staff see it.",
     ways: [
       {
         icon: "shirt",
@@ -347,6 +349,18 @@ export const CHILD_SAFETY_PAGE = {
           "Choose the reason that fits best.",
           "Tap Submit Report.",
         ],
+        kinds: ["post", "story", "reel"],
+      },
+      {
+        icon: "pencil",
+        title: "A Comment",
+        body: "Under a post or a Reel:",
+        steps: [
+          "Press and hold the comment.",
+          "Choose the reason that fits best.",
+          "Tap Submit Report.",
+        ],
+        kinds: ["comment"],
       },
       {
         icon: "camera",
@@ -357,32 +371,35 @@ export const CHILD_SAFETY_PAGE = {
           "Choose the reason that fits best.",
           "Tap Submit Report.",
         ],
+        kinds: ["live", "event"],
       },
       {
         icon: "send",
-        title: "A Message or Chat",
+        title: "A Message or Person",
         body: "In Messages:",
         steps: [
           "Press and hold a message and choose Report.",
-          "Or open the chat’s More options (⋯) and choose Report.",
-          "In a group, open Group Info and choose Report Group.",
+          "In a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
           "Choose the reason and tap Submit Report.",
         ],
+        kinds: ["message", "account"],
       },
       {
         icon: "user",
         title: "Block Someone",
         body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told.",
         steps: [
-          "After a report, tap Block on the Report sent sheet.",
-          "Or open the chat’s More options (⋯) and choose Block.",
+          "When the Report sent sheet offers Block, tap it.",
+          "Or, in a one-to-one chat, open More options (⋯) and choose Block.",
         ],
+        kinds: [],
       },
     ] satisfies {
       icon: IconName;
       title: string;
       body: string;
       steps: string[];
+      kinds: string[];
     }[],
     reason: {
       title: "If It Involves a Child",
@@ -399,15 +416,15 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "What you report is kept",
-        body: "A report keeps a copy of the reported photo or video, or of the reported messages and the ones around them, so it can be reviewed even if it is deleted.",
+        body: "A report keeps a copy of the reported photo or video, or of the reported message and the ones around it, for 30 days, so it can be reviewed even if it is deleted.",
       },
       {
         title: "Every report is reviewed",
-        body: "Our moderation staff review every report and decide what happens to what was reported and to the account behind it.",
+        body: "Our moderation staff review every report made in the ways above and decide what happens to what was reported and to the account behind it.",
       },
       {
-        title: "We remove it and act on the account",
-        body: "Staff remove the post, comment, story or event, end the live stream, stop the account from messaging or suspend it. An account that shares child sexual abuse material is removed for good.",
+        title: "We take it down and act on the account",
+        body: "Staff hide the post, Reel, comment, story or event, end the live stream, stop the account from messaging or suspend it. An account that shares child sexual abuse material is removed for good.",
       },
       {
         title: "We report it to the authorities",
