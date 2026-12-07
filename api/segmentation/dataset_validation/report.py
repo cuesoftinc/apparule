@@ -198,6 +198,8 @@ def tables(run: Path, bench: tuple[dict, dict] | None) -> dict[str, str]:
                 f2(r["height"]["mae"]),
                 f2(r["height_weight"]["mae"]),
                 f2(r["height_weight_self"]["mae"]),
+                f2(r["height_typed"]["mae"]),
+                f2(r["height_weight_typed"]["mae"]),
                 f2(syn["height"]["mae"]) if syn else "none",
             ]
             if bench:
@@ -212,6 +214,8 @@ def tables(run: Path, bench: tuple[dict, dict] | None) -> dict[str, str]:
             "Height MAE",
             "Height and measured weight MAE",
             "Height and reported weight MAE",
+            "Reported height MAE",
+            "Reported height and weight MAE",
             "Same prior on synthetic MAE",
         ]
         if bench:

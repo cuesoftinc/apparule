@@ -255,7 +255,7 @@ def weight_ranges(prior_result: dict) -> dict:
     out: dict = {}
     for sex, d in prior_result["ansur"].items():
         out[sex] = {}
-        for model in ("height", "height_weight", "height_weight_self"):
+        for model in ("height", "height_weight", "height_weight_self", *(m for m in ("height_typed", "height_weight_typed") if m in next(iter(d["measures"].values())))):
             for group, test in (
                 ("girths", lambda n: n in CIRCUMFERENCES or n == "waist_navel"),
                 ("lengths", lambda n: not (n in CIRCUMFERENCES or n == "waist_navel") and n != "shoulder"),

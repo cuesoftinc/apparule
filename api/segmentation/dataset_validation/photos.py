@@ -243,19 +243,19 @@ def read_set(set_dir: Path) -> dict[str, dict]:
 
 
 def prior_guess(tables: dict[str, Table], truths: dict[str, dict]) -> dict[str, dict[str, dict[str, float]]]:
-    """Per subject, per measure: the height-and-weight guess fitted on every ANSUR subject of the sex outside the sample, from the measured
-    stature and weight (`exact`) and from the height and weight the person reported (`self`)."""
+    """Per subject, per measure: the height-and-weight guess fitted on every ANSUR subject of the sex outside the sample, on the measured
+    stature and weight (`exact`), or on the height and weight the people reported (`self`), the guess a customer's typed inputs give."""
     out: dict[str, dict[str, dict[str, float]]] = {"exact": {}, "self": {}}
     for sex, t in tables.items():
         ids = [k for k, v in truths.items() if v["sex"] == sex]
         rows = np.array([truths[k]["meta"]["ansur_row"] for k in ids], dtype=int)
         train = np.ones(t.n, dtype=bool)
         train[rows] = False
+        inputs = {"exact": (t.height_cm, t.weight_kg), "self": (t.height_self_cm, t.weight_self_kg)}
         for n in matched(sex):
-            ok = train & np.isfinite(t.cm[n]) & np.isfinite(t.weight_kg)
-            fitted = (t.height_cm[ok], t.weight_kg[ok], t.cm[n][ok])
-            for mode, (h, w) in {"exact": (t.height_cm[rows], t.weight_kg[rows]), "self": (t.height_self_cm[rows], t.weight_self_kg[rows])}.items():
-                pred = fit_predict("height_weight", fitted, (h, w))
+            for mode, (h, w) in inputs.items():
+                ok = train & np.isfinite(t.cm[n]) & np.isfinite(h) & np.isfinite(w)
+                pred = fit_predict("height_weight", (h[ok], w[ok], t.cm[n][ok]), (h[rows], w[rows]))
                 for k, p in zip(ids, pred, strict=True):
                     out[mode].setdefault(k, {})[n] = float(p)
     return out

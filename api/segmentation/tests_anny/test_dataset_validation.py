@@ -39,7 +39,7 @@ def test_a_fit_is_told_the_navel_girth_and_not_the_natural_waist():
 
 
 def fake_ansur(folder, rows=40):
-    cols = list(dict.fromkeys(list(measure_map.ansur_columns()) + list(ansur.SEGMENT_COLUMNS) + ["stature", "weightkg", "Weightlbs", "Age", "DODRace", "Gender"]))
+    cols = list(dict.fromkeys(list(measure_map.ansur_columns()) + list(ansur.SEGMENT_COLUMNS) + ["stature", "weightkg", "Weightlbs", "Heightin", "Age", "DODRace", "Gender"]))
     for sex, name in ansur.FILES.items():
         rng = np.random.default_rng(1 if sex == "men" else 2)
         with (folder / name).open("w", encoding="latin-1", newline="") as f:
@@ -47,7 +47,7 @@ def fake_ansur(folder, rows=40):
             w.writerow(cols)
             for _ in range(rows):
                 row = {c: 1000 + int(rng.integers(0, 50)) for c in cols}
-                row["stature"], row["weightkg"], row["Weightlbs"], row["Age"], row["DODRace"], row["Gender"] = 1700, 700, 154, 30, 2, sex
+                row["stature"], row["weightkg"], row["Weightlbs"], row["Heightin"], row["Age"], row["DODRace"], row["Gender"] = 1700, 700, 154, 67, 30, 2, sex
                 row["cervicaleheight"], row["chestheight"] = 1450, 1250
                 w.writerow([row[c] for c in cols])
 
@@ -59,6 +59,7 @@ def test_ansur_loader_derives_lengths_from_heights_in_centimetres(tmp_path):
     assert np.allclose(t["men"].cm["shoulder_to_bust_point"], 20.0)  # (1450 - 1250) mm
     assert np.allclose(t["men"].height_cm, 170.0) and np.allclose(t["men"].weight_kg, 70.0)
     assert np.allclose(t["men"].weight_self_kg, 154 * 0.45359237)  # the reported weight, in pounds in the file
+    assert np.allclose(t["men"].height_self_cm, 67 * 2.54)  # the reported height, in inches in the file
     assert "waist_navel" in t["men"].cm and "knee" in t["men"].cm and "gown_length" in t["women"].cm
 
 
@@ -220,4 +221,19 @@ def test_photo_guess_is_fitted_without_the_scored_subjects():
     guess = photos.prior_guess({"men": t}, truths)
     for i in range(5):
         assert guess["exact"][f"s{i}"]["chest"] == pytest.approx(0.5 * h[i] + 0.3 * w[i], abs=1.0)
-        assert guess["self"][f"s{i}"]["chest"] == pytest.approx(0.5 * (h[i] + 2.0) + 0.3 * (w[i] + 1.0), abs=1.0)
+        # fitted on the reported values, the guess learns their offset: the same body gets the same guess from either input
+        assert guess["self"][f"s{i}"]["chest"] == pytest.approx(0.5 * h[i] + 0.3 * w[i], abs=1.0)
+
+
+def test_typed_guess_is_fitted_and_predicted_on_the_reported_height():
+    rng = np.random.default_rng(9)
+    n = 600
+    h = rng.normal(170, 8, n)
+    w = rng.normal(70, 10, n)
+    reported = h + rng.normal(2.0, 2.0, n)  # people report a little tall, with scatter
+    t = ansur.Table("men", n, h, w, np.full(n, 30.0), np.full(n, 1.0), {k: 0.6 * h + rng.normal(0, 0.3, n) for k in measure_map.scored_names("men")}, w, {}, reported)
+    ok, errors = prior.cv_errors(t, "men")
+    e = errors["sleeve_length"]
+    assert ok.all()
+    assert np.mean(np.abs(e["height_typed"])) > 2 * np.mean(np.abs(e["height"]))  # the scatter of the reported height costs accuracy
+    assert abs(np.mean(e["height_typed"])) < 0.2  # but its offset is learned, not passed on as a bias

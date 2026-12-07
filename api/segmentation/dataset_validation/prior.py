@@ -12,12 +12,22 @@ from dataset_validation.measure_map import MAP, scored_names, target_of
 FOLDS = 5
 SEED = 20261205
 MODELS = ("sex_mean", "height", "height_weight", "height_weight_self", "height_weight_quadratic")  # `_self`: the weight the person reported, as a customer would type it
+# The guess a customer's typed inputs give: fitted and predicted on the height (Heightin) and weight (Weightlbs) the people reported.
+TYPED_MODELS = ("height_typed", "height_weight_typed")
 
 
 def design(model: str, height: np.ndarray, weight: np.ndarray) -> np.ndarray:
     """Centred features (height in dm, weight in 10 kg) so the fit is well conditioned; the first column is the constant."""
     h, w = (height - 170.0) / 10.0, (weight - 70.0) / 10.0
-    cols = {"sex_mean": [], "height": [h], "height_weight": [h, w], "height_weight_self": [h, w], "height_weight_quadratic": [h, w, w * w, h * w]}[model]
+    cols = {
+        "sex_mean": [],
+        "height": [h],
+        "height_typed": [h],
+        "height_weight": [h, w],
+        "height_weight_self": [h, w],
+        "height_weight_typed": [h, w],
+        "height_weight_quadratic": [h, w, w * w, h * w],
+    }[model]
     return np.column_stack([np.ones_like(h), *cols])
 
 
@@ -52,12 +62,17 @@ def summarise(err: np.ndarray, name: str) -> dict:
 
 
 def weight_of(t: Table, model: str) -> np.ndarray:
-    return t.weight_self_kg if model == "height_weight_self" else t.weight_kg
+    return t.weight_self_kg if model in ("height_weight_self", "height_weight_typed") else t.weight_kg
+
+
+def height_of(t: Table, model: str) -> np.ndarray:
+    return t.height_self_cm if model in TYPED_MODELS else t.height_cm
 
 
 def complete_rows(t: Table, sex: str) -> np.ndarray:
     """The subjects every model can score: height, both weights and every scored measure present."""
-    return t.complete(scored_names(sex)) & np.isfinite(t.weight_self_kg)
+    ok = t.complete(scored_names(sex)) & np.isfinite(t.weight_self_kg)
+    return ok & np.isfinite(t.height_self_cm) if t.height_self_cm is not None else ok
 
 
 def cv_errors(t: Table, sex: str) -> tuple[np.ndarray, dict[str, dict[str, np.ndarray]]]:
@@ -66,7 +81,8 @@ def cv_errors(t: Table, sex: str) -> tuple[np.ndarray, dict[str, dict[str, np.nd
     out: dict[str, dict[str, np.ndarray]] = {}
     for n in scored_names(sex):
         y = t.cm[n][ok]
-        out[n] = {model: cross_validate(model, t.height_cm[ok], weight_of(t, model)[ok], y) - y for model in MODELS}
+        models = MODELS + (TYPED_MODELS if t.height_self_cm is not None else ())
+        out[n] = {model: cross_validate(model, height_of(t, model)[ok], weight_of(t, model)[ok], y) - y for model in models}
     return ok, out
 
 
