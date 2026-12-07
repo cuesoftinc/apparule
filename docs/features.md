@@ -123,7 +123,7 @@ Social set (ruling C38, build order D64): starts after the phones carry the new 
 | F8-5 | `api/realtime` | Node WebSocket gateway on port 8086, `ws_ticket`, pointer pings, typing, Redis pub/sub | system-design.md §4, D70 | F8-2 |
 | F8-6 | Inbox | read-time union of conversations and order threads, unread counts, badge | api.md §2.8, D71 | F8-2, F4-5 |
 | F8-7 | Attachments and cards | image attachments through the `attachment` gate kind; shared look, Reel and story cards; story replies and reactions | api.md §2.8 | F8-2, F7-3 |
-| F8-8 | Message pushes | immediate push, never for muted or Requests, in-app row is the source | D82 | F8-2, F4-8 |
+| F8-8 | Message pushes | immediate push, never for muted or Requests, in-app row is the source; the Messages switch off writes neither | D82 | F8-2, F4-8 |
 | F8-9 | Chat UI (phone) | Inbox, Chat, New Message, New Group, Group Info, Request view | pages.md D-2 | F8-2, F8-5 |
 | F8-10 | Chat UI (web) | `/app/messages` two-pane | pages.md D-2 | F8-9 |
 | F8-11 | DM abuse controls | per-hour new-conversation caps, fan-out throttle, link and image holds, minors rules | flows/trust-safety.md §4 | F8-3, FX-9 |
