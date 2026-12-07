@@ -3,22 +3,23 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  figureDistance,
-  GRADE,
+  frontLight,
   placeVenueCamera,
   plateCover,
   screenY,
-  STILL_PROGRESS,
+  spotReach,
   VENUE,
-  venueLight,
+  venueExposure,
+  venueSpots,
   walkerDistance,
-  walkerFrame,
-  walkerKey,
+  walkTime,
 } from "./venue";
-import { WALKER } from "./walkerTrack";
+import RIG from "./venue-rig.json";
 
 const project = (camera: PerspectiveCamera, x: number, y: number, z: number) =>
   new Vector3(x, y, z).project(camera);
+// Candidate B in her heels, read from walker.glb (runwayWalker.test.ts checks the file).
+const HER_HEIGHT = 1.743;
 
 describe("venue camera", () => {
   const camera = new PerspectiveCamera();
@@ -42,97 +43,130 @@ describe("venue camera", () => {
     expect(project(camera, 1.2, 0, -5).x).toBeCloseTo(0.7464, 3);
   });
 
+  it("narrows to the band of the plate a wide canvas shows, so she still stands on its runway", () => {
+    const wide = new PerspectiveCamera();
+    const aspect = 2.1;
+    placeVenueCamera(wide, aspect);
+    wide.updateMatrixWorld(true);
+    const band = plateCover(aspect).y;
+    for (const [distance, height] of [
+      [5, 0],
+      [8, 1.78],
+      [12, 0.3],
+    ] as const) {
+      expect(project(wide, 0, height, -distance).y * band).toBeCloseTo(
+        screenY(height, distance),
+        4,
+      );
+    }
+  });
+
   it("is a horizon above the middle: the view looks down", () => {
     expect(project(camera, 0, VENUE.eye, -50).y).toBeGreaterThan(0.2);
   });
 });
 
-describe("walker distance", () => {
-  it("fills the frame height she is asked to", () => {
-    for (const fill of [VENUE.fillStart, VENUE.fillEnd]) {
-      const d = figureDistance(fill);
-      const span = (screenY(VENUE.humanHeight, d) - screenY(0, d)) / 2;
-      expect(span).toBeCloseTo(fill, 5);
-    }
-  });
-
-  it("walks towards the camera and ends big, with her feet inside the frame", () => {
-    expect(walkerDistance(0)).toBeGreaterThan(walkerDistance(0.5));
-    expect(walkerDistance(0.5)).toBeGreaterThan(walkerDistance(1));
+describe("her walk", () => {
+  it("walks towards the camera at an even pace and holds at both ends", () => {
+    expect(walkerDistance(0)).toBe(VENUE.walkFrom);
+    expect(walkerDistance(1)).toBe(VENUE.walkTo);
+    expect(walkerDistance(0.5)).toBeCloseTo(
+      (VENUE.walkFrom + VENUE.walkTo) / 2,
+      6,
+    );
     expect(walkerDistance(-1)).toBe(walkerDistance(0));
     expect(walkerDistance(2)).toBe(walkerDistance(1));
+  });
+
+  it("stands in the venue at the end, her head well under the frame's top and her feet in it", () => {
     const d = walkerDistance(1);
-    expect(screenY(0, d)).toBeGreaterThan(-1);
-    expect(screenY(VENUE.humanHeight, d)).toBeLessThan(1);
-    expect(VENUE.fillEnd).toBeGreaterThanOrEqual(0.85);
-  });
-});
-
-describe("clip", () => {
-  it("plays frames the matte has, from her first step, and the still is one of them", () => {
-    expect(VENUE.walkFrom).toBeGreaterThanOrEqual(0);
-    expect(VENUE.walkTo).toBeLessThanOrEqual(WALKER.frames - 1);
-    expect(VENUE.walkTo - VENUE.walkFrom).toBeGreaterThan(48);
-    expect(walkerFrame(0)).toBe(VENUE.walkFrom);
-    expect(walkerFrame(1)).toBe(VENUE.walkTo);
-    expect(STILL_PROGRESS).toBeGreaterThan(0);
-    expect(STILL_PROGRESS).toBeLessThan(1);
-    expect(walkerFrame(STILL_PROGRESS)).toBeCloseTo(VENUE.stillFrame, 6);
+    // the old walk ended with her head on the top edge and the doorway's lintel
+    expect(screenY(HER_HEIGHT, d)).toBeLessThan(0.76);
+    expect(screenY(0, d)).toBeGreaterThan(-0.9);
+    // she still fills over half the frame's height, up close
+    expect((screenY(HER_HEIGHT, d) - screenY(0, d)) / 2).toBeGreaterThan(0.6);
   });
 
-  it("starts where she steps: the clip before walkFrom has her standing", () => {
-    // her hem moves down the frame only once she walks towards the camera
-    const still = WALKER.hem.slice(0, VENUE.walkFrom - 6);
-    expect(Math.max(...still) - Math.min(...still)).toBeLessThanOrEqual(2);
-    const walking = WALKER.hem.slice(VENUE.walkFrom, VENUE.walkTo);
-    expect(Math.max(...walking) - Math.min(...walking)).toBeGreaterThan(20);
+  it("starts far enough down the runway to be seen walking, and big enough to read", () => {
+    const d = walkerDistance(0);
+    expect(VENUE.walkFrom - VENUE.walkTo).toBeGreaterThan(5);
+    expect((screenY(HER_HEIGHT, d) - screenY(0, d)) / 2).toBeGreaterThan(0.25);
+  });
+
+  it("advances the walk clip exactly as far as she moves, so the planted foot never slides", () => {
+    const stride = 1.745;
+    for (const [a, b] of [
+      [0, 0.25],
+      [0.3, 0.9],
+      [0.5, 0.51],
+    ]) {
+      const moved = walkerDistance(a) - walkerDistance(b);
+      expect((walkTime(b, stride) - walkTime(a, stride)) * stride).toBeCloseTo(
+        moved,
+        9,
+      );
+    }
+    expect(walkTime(0, stride)).toBe(0);
+  });
+
+  it("shows Reduce Motion one moment of the walk", () => {
+    expect(VENUE.stillProgress).toBeGreaterThan(0);
+    expect(VENUE.stillProgress).toBeLessThan(1);
   });
 });
 
 describe("rig", () => {
-  it("is the one the render reads", () => {
+  it("is the one the render reads, camera, exposure and lights", () => {
     const build = readFileSync(
       join(process.cwd(), "scripts/runway-venue/build.py"),
       "utf8",
     );
     expect(build).toContain("venue-rig.json");
     expect(build).not.toMatch(/CAM_FOV\s*=\s*\d/);
+    expect(build).toContain('RIG["exposure"][MODE]');
+    expect(build).toContain('SPOTS["watts"][MODE]');
+    expect(build).toContain('SPOTS["color"]');
+    expect(venueExposure("light")).toBe(RIG.exposure.light);
+    expect(venueExposure("dark")).toBe(RIG.exposure.dark);
   });
-});
 
-describe("walker key", () => {
-  const span = (mode: "light" | "dark") =>
-    Array.from({ length: 41 }, (_, i) =>
-      walkerKey(walkerDistance(i / 40), mode),
-    );
-
-  it("rises in a spot's pool and falls between pools, within a graded clip's range", () => {
+  it("gives her the plate's twelve spots at the render's power", () => {
     for (const mode of ["light", "dark"] as const) {
-      const keys = span(mode);
-      const gains = keys.map((k) => k.gain);
-      expect(Math.max(...gains) - Math.min(...gains)).toBeGreaterThan(0.08);
-      for (const k of keys) {
-        // a graded clip takes about a sixth of a stop either way before she looks pumped
-        expect(Math.abs(k.gain - 1)).toBeLessThanOrEqual(0.15);
-        expect(k.fall).toBeGreaterThanOrEqual(0);
-        expect(k.fall).toBeLessThan(1);
+      const spots = venueSpots(mode);
+      expect(spots).toHaveLength(2 * RIG.spots.ys.length);
+      for (const spot of spots) {
+        expect(spot.intensity).toBeCloseTo(
+          RIG.spots.watts[mode] / (4 * Math.PI),
+          6,
+        );
+        expect(spot.position[1]).toBeCloseTo(RIG.spots.z, 6);
+        // every spot aims down at the lacquer, away from the camera
+        expect(spot.target[1]).toBe(0);
+        expect(spot.target[2]).toBeLessThan(spot.position[2]);
       }
+      expect(frontLight(mode).intensity).toBeCloseTo(
+        RIG.front.watts[mode] / Math.PI,
+        6,
+      );
     }
   });
 
-  it("never jumps between two neighbouring scroll steps", () => {
-    for (const mode of ["light", "dark"] as const) {
-      const keys = span(mode);
-      for (let i = 1; i < keys.length; i++)
-        expect(Math.abs(keys[i].gain - keys[i - 1].gain)).toBeLessThan(0.05);
+  it("keys her front from the pools she walks into: the brightest spot is nearer the camera than her", () => {
+    let lit = 0;
+    const steps = 40;
+    for (let i = 0; i <= steps; i++) {
+      const d = walkerDistance(i / steps);
+      const chest: [number, number, number] = [0, 1.3, -d];
+      const ranked = venueSpots("dark")
+        .map((spot) => ({ spot, reach: spotReach(spot, chest, [0, 0, 1]) }))
+        .sort((a, b) => b.reach - a.reach);
+      if (ranked[0].reach <= 0) continue;
+      lit += 1;
+      expect(ranked[0].spot.position[2]).toBeGreaterThan(-d);
     }
-  });
-
-  it("only spots nearer the camera than her light her front", () => {
-    // straight under the last spot a camera-facing surface catches none of its beam
-    expect(venueLight(3.4, 1.5, "dark")).toBeLessThan(
-      venueLight(4.7, 1.5, "dark"),
-    );
+    // she walks through pools and the dark between them, never all lit nor all dark
+    expect(lit).toBeGreaterThan(steps * 0.3);
+    expect(lit).toBeLessThan(steps);
   });
 });
 
@@ -143,17 +177,5 @@ describe("plate cover", () => {
     expect(plateCover(16 / 9).x).toBeGreaterThan(0.85);
     expect(plateCover(0.9).y).toBe(1);
     expect(plateCover(2.4)).toEqual({ x: 1, y: VENUE.plateAspect / 2.4 });
-  });
-});
-
-describe("grade", () => {
-  it("has a look for both themes with no channel past its range", () => {
-    for (const look of Object.values(GRADE)) {
-      for (const v of [...look.tint, ...look.lift, ...look.rim, ...look.haze]) {
-        expect(v).toBeGreaterThanOrEqual(0);
-        expect(v).toBeLessThanOrEqual(1.2);
-      }
-      expect(look.reflection).toBeLessThan(0.6);
-    }
   });
 });

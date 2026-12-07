@@ -1,8 +1,9 @@
 // The Runway Walk venue: a Blender render (web/scripts/runway-venue/build.py)
 // drawn as the backdrop, and the numbers that put the walker into it. The
-// camera, the plate size and the lights come from venue-rig.json, which the
-// render reads too, so a point on the runway at distance d lands on the same
-// pixel in the plate and in the scene, and her key follows the plate's spots.
+// camera, the plate size, the exposure and the lights come from venue-rig.json,
+// which the render reads too, so a point on the runway at distance d lands on
+// the same pixel in the plate and in the scene, and the spots that pool on the
+// plate's lacquer are the lights that key her.
 import type { PerspectiveCamera } from "three";
 import { clamp01, lerp } from "./scene-math";
 import RIG from "./venue-rig.json";
@@ -14,6 +15,13 @@ export const VENUE = {
     light: "/landing/runway/venue-light.webp",
     dark: "/landing/runway/venue-dark.webp",
   },
+  /** The venue round her walk, as she sees it: her ambient light and reflections. */
+  env: {
+    light: "/landing/runway/venue-light-env.hdr",
+    dark: "/landing/runway/venue-dark-env.hdr",
+  },
+  /** Candidate B with her catwalk and her simulated skirt (pack_walker.py). */
+  walker: "/landing/runway/walker.glb",
   /** Vertical field of view of the render, in degrees. */
   fov: RIG.camera.fov,
   /** Camera height above the runway, in metres. */
@@ -22,42 +30,27 @@ export const VENUE = {
   shiftY: RIG.camera.shiftY,
   /** Width over height of the plate. */
   plateAspect: RIG.plate.width / RIG.plate.height,
-  /** The clip frames the scroll plays: her first step, and her last frame. */
-  walkFrom: 54,
-  walkTo: 137,
-  /** The frame the matted still stands for. */
-  stillFrame: 110,
-  /** The model's height in metres. */
-  humanHeight: 1.78,
-  /** Share of the frame height she fills at the start and at the end of the scroll. */
-  fillStart: 0.42,
-  fillEnd: 0.9,
+  /** Her distance from the camera at the start and at the end of the scroll, in metres. */
+  walkFrom: 12,
+  walkTo: 5.2,
+  /** The scroll progress Reduce Motion shows her at, mid-stride. */
+  stillProgress: 0.62,
 } as const;
 
 const TAN = Math.tan((VENUE.fov * Math.PI) / 360);
 
-/** Distance from the camera at which the model fills `fill` of the frame height. */
-export function figureDistance(fill: number): number {
-  return VENUE.humanHeight / (2 * TAN * fill);
-}
-
 /** Her distance from the camera at scroll progress p: she walks at an even pace. */
 export function walkerDistance(p: number): number {
-  return lerp(
-    figureDistance(VENUE.fillStart),
-    figureDistance(VENUE.fillEnd),
-    clamp01(p),
-  );
-}
-
-/** The clip frame shown at scroll progress p: she steps as she comes closer, never glides. */
-export function walkerFrame(p: number): number {
   return lerp(VENUE.walkFrom, VENUE.walkTo, clamp01(p));
 }
 
-/** The scroll progress the matted still stands for. */
-export const STILL_PROGRESS =
-  (VENUE.stillFrame - VENUE.walkFrom) / (VENUE.walkTo - VENUE.walkFrom);
+/**
+ * The walk clip's time at scroll progress p: the clip's root moves `stride` metres a second,
+ * so her planted foot stays where it is on the lacquer while the scroll moves her.
+ */
+export function walkTime(p: number, stride: number): number {
+  return (VENUE.walkFrom - walkerDistance(p)) / stride;
+}
 
 /** Vertical position, in normalised device coordinates, of a point `height` m above the runway at distance d. */
 export function screenY(height: number, distance: number): number {
@@ -75,176 +68,97 @@ export function plateCover(aspect: number): { x: number; y: number } {
     : { x: 1, y: plate / aspect };
 }
 
-type Vec = [number, number, number];
-const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const len = (a: Vec) => Math.hypot(a[0], a[1], a[2]);
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const smoothstep01 = (t: number) => {
-  const x = clamp01(t);
-  return x * x * (3 - 2 * x);
-};
+/** The render's exposure, in stops: the scene's tone mapping takes the same. */
+export function venueExposure(mode: VenueMode): number {
+  return RIG.exposure[mode];
+}
 
-/**
- * Light reaching a camera-facing surface (her front) on the runway's centre line, `height` m up
- * and `distance` m from the camera, from the plate's spots and front light, in the render's own
- * units and coordinates (Blender's: x across, y down the runway, z up). The spots all aim away
- * from the camera, so only those nearer the camera than her reach her front.
- */
-export function venueLight(
-  distance: number,
-  height: number,
-  mode: VenueMode,
-): number {
+type Vec = [number, number, number];
+
+export interface Spot {
+  /** Lamp and aim point, in three.js's axes (x across, y up, z towards the camera). */
+  position: Vec;
+  target: Vec;
+  /** Radiant intensity in the render's units (its watts over 4 pi), so she takes its light. */
+  intensity: number;
+  /** Half the cone, in radians, and the share of it that fades. */
+  angle: number;
+  penumbra: number;
+  color: Vec;
+}
+
+// Blender's axes (x across, y down the runway, z up) to three.js's.
+const toThree = (x: number, y: number, z: number): Vec => [x, z, -y];
+
+/** The plate's twelve spots, as the render places and aims them. */
+export function venueSpots(mode: VenueMode): Spot[] {
   const s = RIG.spots;
-  const p: Vec = [0, distance, height];
-  const cosHalf = Math.cos((s.angle * Math.PI) / 360);
-  let light = 0;
+  const out: Spot[] = [];
   for (const side of [-1, 1]) {
     s.ys.forEach((y, i) => {
-      const lamp: Vec = [side * s.x, y, s.z];
-      const target: Vec = [
-        -side * s.inset + (i % 2 ? s.spread : -s.spread),
-        y + s.reach,
-        0,
-      ];
-      const ray = sub(p, lamp);
-      const r = len(ray);
-      const aim = sub(target, lamp);
-      // Cycles' spot mask: a smoothstep over the blend share of the cone's edge.
-      const along = dot(ray, aim) / (r * len(aim));
-      const mask = smoothstep01((along - cosHalf) / ((1 - cosHalf) * s.blend));
-      const facing = Math.max(0, (distance - y) / r);
-      light += (s.watts[mode] * mask * facing) / (4 * Math.PI * r * r);
+      const spread = i % 2 ? s.spread : -s.spread;
+      out.push({
+        position: toThree(side * s.x, y, s.z),
+        target: toThree(-side * s.inset + spread, y + s.reach, 0),
+        intensity: s.watts[mode] / (4 * Math.PI),
+        angle: (s.angle * Math.PI) / 360,
+        penumbra: s.blend,
+        color: s.color as Vec,
+      });
     });
   }
-  const f = RIG.front;
-  const lamp: Vec = [0, f.y, f.z];
-  const ray = sub(p, lamp);
-  const r = len(ray);
-  const aim = sub(f.aim as Vec, lamp);
-  const out = Math.max(0, dot(ray, aim) / (r * len(aim)));
-  light += ((f.watts[mode] / Math.PI) * out * ((distance - f.y) / r)) / (r * r);
-  return light;
-}
-
-// Her shoulders and her hem, sampled over her body and her stride so a pool's edge rolls over
-// her instead of switching on.
-const UPPER = [1.25, 1.45, 1.65];
-const LOWER = [0.12, 0.32, 0.52];
-const DEPTH = Array.from({ length: 19 }, (_, i) => (i - 9) * 0.1);
-const DEPTH_WEIGHT = DEPTH.map((dz) => Math.exp(-0.5 * (dz / 0.45) ** 2));
-const DEPTH_TOTAL = DEPTH_WEIGHT.reduce((a, b) => a + b, 0);
-
-function bodyLight(distance: number, heights: number[], mode: VenueMode) {
-  let sum = 0;
-  DEPTH.forEach((dz, i) => {
-    for (const h of heights)
-      sum += DEPTH_WEIGHT[i] * venueLight(distance + dz, h, mode);
-  });
-  return sum / (DEPTH_TOTAL * heights.length);
-}
-
-const WALK_SAMPLES = 32;
-const WALK_AVERAGE = Object.fromEntries(
-  (["light", "dark"] as const).map((mode) => {
-    let sum = 0;
-    for (let i = 0; i < WALK_SAMPLES; i++)
-      sum += bodyLight(walkerDistance(i / (WALK_SAMPLES - 1)), UPPER, mode);
-    return [mode, sum / WALK_SAMPLES];
-  }),
-) as Record<VenueMode, number>;
-
-export interface Key {
-  /** Exposure of her front against her average over the walk. */
-  gain: number;
-  /** How much darker her hem is than her shoulders, 0 to 1. */
-  fall: number;
+  return out;
 }
 
 /**
- * The key the venue gives her at distance d: brighter in a spot's pool, dimmer between them,
- * her hem darker than her shoulders where the light comes steeply from above. The bounce and
- * haze of the room (`ambient`, a share of her average) soften it, and it is held within a graded
- * video's range, so she walks through the light and never pumps or burns.
+ * The front light behind the camera, as a spot: an area light of power P throws P / pi
+ * along its axis and falls off with the cosine, which a wide, fully soft cone follows.
  */
-export function walkerKey(distance: number, mode: VenueMode): Key {
-  const ambient = GRADE[mode].ambient * WALK_AVERAGE[mode];
-  const upper = bodyLight(distance, UPPER, mode) + ambient;
-  const lower = bodyLight(distance, LOWER, mode) + ambient;
-  const ratio = Math.sqrt(upper / (WALK_AVERAGE[mode] + ambient));
+export function frontLight(mode: VenueMode): Spot {
+  const f = RIG.front;
   return {
-    gain: 1 + KEY_SWING * Math.tanh((ratio - 1) / KEY_SWING),
-    fall: clamp01(1 - lower / upper),
+    position: toThree(0, f.y, f.z),
+    target: toThree(f.aim[0], f.aim[1], f.aim[2]),
+    intensity: f.watts[mode] / Math.PI,
+    angle: (75 * Math.PI) / 180,
+    penumbra: 1,
+    color: f.color as Vec,
   };
 }
 
-/** The most her exposure may move either way over the walk. */
-export const KEY_SWING = 0.14;
+const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const len = (a: Vec) => Math.hypot(a[0], a[1], a[2]);
+const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-export interface Grade {
-  /** Multiplies her colour: exposure and white balance. */
-  tint: [number, number, number];
-  /** Pulls her darks towards the venue's black. */
-  lift: [number, number, number];
-  saturation: number;
-  /** Colour and strength of the edge light the lamps behind her give. */
-  rim: [number, number, number];
-  rimStrength: number;
-  /** Colour her far distance fades into. */
-  haze: [number, number, number];
-  hazeStrength: number;
-  /** Extra gain at her shoulders from the spots overhead, and the most her hem may fall off. */
-  keyTop: number;
-  keyFall: number;
-  /** The room's bounce and haze, as a share of her average key, that softens the pools. */
-  ambient: number;
-  /** How strongly the lacquer shows her upside down, and how soft it is. */
-  reflection: number;
-  /** Opacity of her contact shadow. */
-  shadow: number;
+/**
+ * How much of a spot reaches a point (three.js axes) facing `normal`: its cone, with three.js's
+ * penumbra, its inverse square and the cosine. Used to pick the spots that light her now.
+ */
+export function spotReach(spot: Spot, point: Vec, normal: Vec): number {
+  const ray = sub(point, spot.position);
+  const r = len(ray);
+  const aim = sub(spot.target, spot.position);
+  const cos = dot(ray, aim) / (r * len(aim));
+  const outer = Math.cos(spot.angle);
+  const inner = Math.cos(spot.angle * (1 - spot.penumbra));
+  const t = clamp01((cos - outer) / Math.max(1e-6, inner - outer));
+  const cone = t * t * (3 - 2 * t);
+  const facing = Math.max(0, -dot(ray, normal) / r);
+  return (spot.intensity * cone * facing) / (r * r);
 }
-
-export const GRADE: Record<VenueMode, Grade> = {
-  light: {
-    tint: [1.0, 0.97, 0.93],
-    lift: [0.012, 0.011, 0.01],
-    saturation: 0.97,
-    rim: [1.0, 0.88, 0.74],
-    rimStrength: 0.5,
-    haze: [0.62, 0.55, 0.5],
-    hazeStrength: 0.1,
-    keyTop: 0.08,
-    keyFall: 0.22,
-    ambient: 0.9,
-    reflection: 0.26,
-    shadow: 0.55,
-  },
-  dark: {
-    tint: [0.88, 0.84, 0.82],
-    lift: [0.006, 0.005, 0.005],
-    saturation: 0.95,
-    rim: [1.0, 0.82, 0.66],
-    rimStrength: 0.7,
-    haze: [0.06, 0.05, 0.05],
-    hazeStrength: 0.14,
-    keyTop: 0.12,
-    keyFall: 0.38,
-    ambient: 0.8,
-    reflection: 0.22,
-    shadow: 0.72,
-  },
-};
 
 /**
  * Puts the camera where the render's was: on the runway's centre line at eye height, looking
  * straight down it, with the render's lens shift (the view looks down so the near runway fits).
+ * A canvas wider than the plate shows a band of it (`plateCover`), so the lens narrows to that band.
  */
 export function placeVenueCamera(camera: PerspectiveCamera, aspect: number) {
-  camera.fov = VENUE.fov;
+  const band = plateCover(aspect).y;
+  camera.fov = (2 * Math.atan(TAN * band) * 180) / Math.PI;
   camera.aspect = aspect;
   camera.position.set(0, VENUE.eye, 0);
   camera.lookAt(0, VENUE.eye, -10);
   camera.updateProjectionMatrix();
-  camera.projectionMatrix.elements[9] = 2 * VENUE.shiftY;
+  camera.projectionMatrix.elements[9] = (2 * VENUE.shiftY) / band;
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 }

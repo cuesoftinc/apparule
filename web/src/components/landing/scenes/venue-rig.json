@@ -1,6 +1,13 @@
 {
-  "camera": { "fov": 30, "eye": 1.15, "shiftY": -0.127 },
-  "plate": { "width": 1536, "height": 1280 },
+  "camera": {
+    "fov": 30,
+    "eye": 1.15,
+    "shiftY": -0.127
+  },
+  "plate": {
+    "width": 1536,
+    "height": 1280
+  },
   "spots": {
     "x": 2.3,
     "z": 4.9,
@@ -10,13 +17,25 @@
     "spread": 0.35,
     "angle": 22,
     "blend": 0.4,
-    "watts": { "light": 5200, "dark": 7000 }
+    "watts": {
+      "light": 5200,
+      "dark": 7000
+    },
+    "color": [1.0, 0.89, 0.76]
   },
   "front": {
     "y": -2.6,
     "z": 4.2,
     "aim": [0, 7.0, 1.1],
     "size": [5.0, 1.2],
-    "watts": { "light": 900, "dark": 260 }
+    "watts": {
+      "light": 900,
+      "dark": 260
+    },
+    "color": [1.0, 0.93, 0.85]
+  },
+  "exposure": {
+    "light": 0.1,
+    "dark": -0.5
   }
 }
