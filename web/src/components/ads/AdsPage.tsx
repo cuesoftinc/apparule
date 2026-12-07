@@ -76,7 +76,7 @@ export function AdsBody({
       className={clsx(
         wide
           ? "lg:grid lg:grid-cols-1"
-          : "md:max-w-[640px] lg:grid lg:max-w-none lg:items-start lg:gap-x-12",
+          : "md:max-w-[640px] lg:grid lg:max-w-none lg:content-start lg:items-start lg:gap-x-12",
         !wide &&
           (aside
             ? "lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]"

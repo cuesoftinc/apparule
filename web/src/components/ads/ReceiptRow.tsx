@@ -28,7 +28,7 @@ export function ReceiptTableHead() {
   return (
     <div
       aria-hidden
-      className={`hidden border-b border-border px-3 pb-2 text-caption font-semibold text-text-2 ${TABLE} lg:items-end`}
+      className={`hidden border-b border-border pb-2 text-caption font-semibold text-text-2 ${TABLE} lg:items-end`}
     >
       <span className="pl-[52px]">Campaign</span>
       <span>Date</span>
@@ -53,7 +53,7 @@ export function ReceiptRow({
     <Link
       href={href}
       data-testid="receipt-row"
-      className={`flex cursor-pointer items-center gap-3 rounded-card px-3 py-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none ${TABLE} lg:items-center lg:rounded-none lg:border-b lg:border-border lg:py-3`}
+      className={`flex cursor-pointer items-center gap-3 rounded-card px-3 py-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none ${TABLE} lg:items-center lg:rounded-none lg:border-b lg:border-border lg:px-0 lg:py-3`}
     >
       <span className="flex min-w-0 flex-1 items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-raised text-text">

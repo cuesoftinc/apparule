@@ -45,7 +45,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
     <CampaignRow
       campaign={campaign}
       href={`${ADS_HOME}/${campaign.id}`}
-      className="px-0"
+      className="px-0 md:-ml-3"
     />
   );
   if (campaign.status === "in_review" || campaign.status === "draft") {

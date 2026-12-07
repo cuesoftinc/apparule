@@ -194,7 +194,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
           <CampaignRow
             campaign={campaign}
             href={`${ADS_HOME}/${campaign.id}`}
-            className="px-0"
+            className="px-0 md:-ml-3"
           />
         </AdsBody>
       ) : (
@@ -226,7 +226,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
           <CampaignRow
             campaign={campaign}
             href={`${ADS_HOME}/${campaign.id}`}
-            className="px-0"
+            className="px-0 md:-ml-3"
           />
           <LineInput
             className="mt-6"

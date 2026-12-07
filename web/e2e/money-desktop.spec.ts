@@ -45,8 +45,8 @@ test.describe("ads manager", () => {
         "ready",
       );
       const left = await contentLeft(page);
-      const title = await box(page, "[data-page-header] h1");
-      expect(Math.abs(title.x - left)).toBeLessThanOrEqual(1);
+      const arrow = await box(page, "[data-page-header] > a svg");
+      expect(Math.abs(arrow.x - left)).toBeLessThanOrEqual(1);
       const list = await box(page, 'section[aria-label="Your campaigns"]');
       const detail = await box(page, 'section[aria-label="Campaign detail"]');
       const expected = width >= 1280 ? 400 : width >= 1024 ? 360 : 320;
@@ -109,8 +109,9 @@ test.describe("console pages", () => {
     const edges = new Set<number>();
     for (let i = 0; i < n; i++) {
       const r = await rows.nth(i).boundingBox();
-      // each row spans the column, its amount ends on one right edge
-      expect(Math.abs(r!.width - (content.width + 24))).toBeLessThanOrEqual(1);
+      // each row spans the column edge to edge, its amount on one right edge
+      expect(Math.abs(r!.x - content.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(r!.width - content.width)).toBeLessThanOrEqual(1);
       const amount = await rows
         .nth(i)
         .locator("span.tnum.font-semibold")
@@ -168,9 +169,9 @@ test.describe("console pages", () => {
     await page.goto("/dashboard/ads/new/creative");
     const left = await contentLeft(page);
     const rail = await box(page, 'nav[aria-label="New campaign steps"]');
-    const step = await box(page, "[data-step] h1");
+    const arrow = await box(page, "[data-page-header] > a svg");
     expect(Math.abs(rail.x - left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(step.x - left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(arrow.x - left)).toBeLessThanOrEqual(1);
     const bars = await box(page, "text=Step 1 of 4 · Creative");
     expect(bars.x).toBeGreaterThan(rail.x + rail.width + 40);
   });

@@ -41,7 +41,7 @@ function Notice({
   body: string;
 }) {
   return (
-    <div className="flex items-center gap-3 border-b border-border px-3 pb-3">
+    <div className="flex items-center gap-3 border-b border-border px-3 pb-3 md:px-0">
       <Icon
         size={22}
         aria-hidden
@@ -205,7 +205,7 @@ export function CampaignDetailPane({
       )}
       <div className="flex flex-1 flex-col gap-4 px-2 pb-4 md:mt-4 md:px-0 min-[880px]:min-h-0 min-[880px]:overflow-y-auto">
         <CampaignRow
-          className="md:-mx-1"
+          className="md:-mx-3"
           campaign={campaign}
           href={`${ADS_HOME}/${campaign.id}/review`}
           metaOverride={

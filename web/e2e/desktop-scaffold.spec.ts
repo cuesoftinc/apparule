@@ -3,10 +3,11 @@
 // 1024 and wider, a dashboard page on the scaffold (components/dashboard/
 // page-scaffold.tsx) fails here when its content column is narrower than the
 // scaffold's width, when its content is a narrow column centred between empty
-// bands (the phone screen lifted into a wide window), when its title is not
-// at the content edge, or when an empty, error or no-access state is not
-// centred on both axes in the space left under the header. To add a page:
-// put it on the scaffold, then add its route and its states to PAGES.
+// bands (the phone screen lifted into a wide window), when its title (or a
+// drill-in page's back arrow) is not at the content edge, or when an empty,
+// error or no-access state is not centred on both axes in the space left
+// under the header. To add a page: put it on the scaffold, then add its route
+// and its states to PAGES.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const WIDTHS = [1024, 1280, 1440] as const;
@@ -115,6 +116,8 @@ interface Reading {
   main: { left: number; right: number };
   column: { left: number; width: number } | null;
   title: { left: number } | null;
+  /** A drill-in page's back arrow: its glyph starts the header row. */
+  back: { left: number } | null;
   leaves: { left: number; right: number; count: number };
   states: {
     area: { top: number; bottom: number; left: number; right: number };
@@ -130,6 +133,10 @@ const read = (page: Page) =>
     const main = document.querySelector("main")!.getBoundingClientRect();
     const column = document.querySelector("[data-page-content]");
     const title = document.querySelector("[data-page-header] h1");
+    const arrow = document.querySelector(
+      "[data-page-header] > a svg, [data-page-header] > button svg",
+    );
+    const arrowBox = arrow?.getBoundingClientRect();
     const content = column?.getBoundingClientRect();
     // Painted leaves: text, pictures and controls, not their wrappers.
     let left = Infinity;
@@ -199,6 +206,12 @@ const read = (page: Page) =>
       main: { left: main.left, right: main.right },
       column: content ? { left: content.left, width: content.width } : null,
       title: title ? { left: title.getBoundingClientRect().left } : null,
+      back:
+        arrowBox &&
+        arrowBox.width > 0 &&
+        arrowBox.left < (title?.getBoundingClientRect().left ?? 0)
+          ? { left: arrowBox.left }
+          : null,
       leaves: { left, right, count },
       states,
       strayStates,
@@ -224,7 +237,14 @@ function faults(width: number, state: State, r: Reading): string[] {
     );
   }
   if (!r.title) out.push("no page title");
-  else if (Math.abs(r.title.left - r.column.left) > 1) {
+  else if (r.back) {
+    // a drill-in page: the back arrow's glyph sits on the content edge
+    if (Math.abs(r.back.left - r.column.left) > 1) {
+      out.push(
+        `the back arrow starts ${r.back.left - r.column.left} px off the content edge`,
+      );
+    }
+  } else if (Math.abs(r.title.left - r.column.left) > 1) {
     out.push(
       `the title starts ${r.title.left - r.column.left} px off the content edge`,
     );

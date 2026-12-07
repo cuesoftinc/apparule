@@ -116,7 +116,7 @@ export function AdReceiptsScreen() {
         {visible.length > 0 ? <ReceiptTableHead /> : null}
         <ul
           aria-label="Receipts"
-          className="mt-4 flex flex-col gap-1 md:-mx-3 md:mt-0 lg:gap-0"
+          className="mt-4 flex flex-col gap-1 md:-mx-3 md:mt-0 lg:mx-0 lg:gap-0"
         >
           {visible.map((r) => (
             <li key={r.id}>
