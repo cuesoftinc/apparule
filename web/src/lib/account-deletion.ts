@@ -25,12 +25,12 @@ export const DELETED = {
   photos: {
     title: "Photos and measurements",
     short: "Body photos, measurements and your 3D body model.",
-    body: "Every capture’s photos, your measurements and your 3D body model.",
+    body: "Every capture’s photos, your measurements, including the copy on each order you placed, and your 3D body model.",
   },
   activity: {
     title: "Posts and activity",
     short: "Posts, stories, likes, saves, comments and who you follow.",
-    body: "Your looks, stories, comments, likes, saves, reposts, follows and blocks, the reports you made, your notifications, your event replies and the events you hosted.",
+    body: "Your looks and stories with their photos and videos, your live recordings, comments, likes, saves, reposts, follows and blocks, the reports you made, your notifications, your event replies and the events you hosted.",
   },
   messages: {
     title: "Messages you sent",
@@ -41,16 +41,16 @@ export const DELETED = {
 
 /** The one kept line of the Delete Account pane and the app screen. */
 export const KEPT_NOTE =
-  "Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, for as long as the law requires.";
+  "Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, without your address or measurements, for as long as the law requires.";
 
 export const KEPT = {
   records: {
     title: "Orders and payment records",
-    body: "Orders you placed or received, with their delivery details, measurement copy, payments and payouts, and the charges, receipts and ledger lines of sponsored posts you paid for, are kept as transaction records for as long as tax and company law require.",
+    body: "Orders you placed or received, with their amounts, dates and the country they were sent to, their payments and payouts, and the charges, receipts and ledger lines of sponsored posts you paid for, are kept as transaction records for as long as tax and company law require. On an order you placed, the recipient’s name, phone and address, your measurements, your notes and the tracking number are erased.",
   },
   anonymous: {
     title: "Deleted user on those records",
-    body: "If you have such records, your account stays on them as an anonymous record named Deleted user, with nothing else on it.",
+    body: "If you have such records, your account stays on them as an anonymous record named Deleted user, which keeps nothing about you but the date the account was made.",
   },
   threads: {
     title: "Order messages",
@@ -58,10 +58,18 @@ export const KEPT = {
   },
   reports: {
     title: "Safety reports",
-    body: "Reports other people made about you stay as safety records, without your name or what you posted.",
+    body: "Reports other people made about you stay as safety records, without your name or what you posted. The copies a report holds as evidence are deleted within 30 days of the report.",
   },
   copies: {
     title: "Short-lived copies",
     body: "Server logs are kept for no more than 30 days, and deleted files stay in our storage provider’s recovery copy for up to 7 more days.",
   },
 } as const satisfies Record<string, { title: string; body: string }>;
+
+/** How long saved capture photos are kept; the app's privacyRetentionBody opens with it. */
+export const CAPTURE_PHOTOS_NOTE =
+  "Capture photos are deleted automatically 30 days after a session is saved.";
+
+/** What withdrawing a request does to its measurement copy; the app's withdrawSheetBody. */
+export const WITHDRAW_NOTE =
+  "The designer will be notified and your snapshot deleted after 30 days.";

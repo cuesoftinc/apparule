@@ -1346,7 +1346,7 @@
   "deleteAccountActivityDetail": "Posts, stories, likes, saves, comments and who you follow.",
   "deleteAccountMessagesTitle": "Messages you sent",
   "deleteAccountMessagesDetail": "Their words and photos are erased from every chat.",
-  "deleteAccountRetentionNote": "Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, for as long as the law requires.",
+  "deleteAccountRetentionNote": "Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, without your address or measurements, for as long as the law requires.",
   "deleteAccountDelete": "Delete My Account",
   "deleteAccountKeep": "Keep My Account",
   "deleteAccountLoadFailedTitle": "Couldn’t load your account",

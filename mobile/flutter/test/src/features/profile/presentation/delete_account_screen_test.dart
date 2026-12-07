@@ -63,7 +63,7 @@ void main() {
           'Their words and photos are erased from every chat.',
           // The shared kept note: one line keeps it greppable.
           // ignore: lines_longer_than_80_chars
-          'Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, for as long as the law requires.',
+          'Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, without your address or measurements, for as long as the law requires.',
           'Delete My Account',
           'Keep My Account',
         ]) {

@@ -232,7 +232,9 @@ describe("PrivacyPane", () => {
     render(<PrivacyPane />);
     expect(screen.getByText("No consent records yet.")).toBeInTheDocument();
     expect(
-      screen.getByText(/Capture photos are deleted after processing/),
+      screen.getByText(
+        /Capture photos are deleted automatically 30 days after a session is saved\. Measurements stay in your vault/,
+      ),
     ).toBeInTheDocument();
   });
 });
