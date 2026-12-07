@@ -70,8 +70,11 @@ type Options struct {
 	// avatar is a Firebase download URL. Run refuses it with DetectAccounts or
 	// ReelsDir set.
 	Sandbox bool
-	Now     func() time.Time
-	Logf    func(format string, args ...any)
+	// ReviewEmail is REVIEW_SIGNIN_EMAIL, normalized: when set, the load makes
+	// the store review account (review.go).
+	ReviewEmail string
+	Now         func() time.Time
+	Logf        func(format string, args ...any)
 }
 
 type Result struct {
@@ -89,6 +92,8 @@ type Result struct {
 	Social, SocialTotals SocialCounts
 	// Live is what the live and event set holds afterwards (live_events.go).
 	Live LiveCounts
+	// Review is what the load wrote for the store review account; nil when off.
+	Review *ReviewSeed
 }
 
 type photo struct {
@@ -210,6 +215,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			if err := r.chats(tx, w, walkers); err != nil {
 				return fmt.Errorf("walker %s: %w", w.username, err)
 			}
+		}
+		if err := r.review(tx); err != nil {
+			return err
 		}
 		if err := r.designerNotes(tx); err != nil {
 			return err
@@ -786,7 +794,8 @@ type walkerAccount struct {
 }
 
 // walkers are the test user and, when asked, every account the seed did not
-// make: the one a phone signed in with.
+// make: the one a phone signed in with. The store review account keeps its own
+// smaller world (review.go).
 func (r *run) walkers(tx pgx.Tx) ([]walkerAccount, error) {
 	if r.o.Sandbox {
 		return nil, nil // the test user stays a quiet, marked shopper; no real account is ever a walker
@@ -796,7 +805,7 @@ func (r *run) walkers(tx pgx.Tx) ([]walkerAccount, error) {
 		return out, nil
 	}
 	rows, err := tx.Query(r.ctx, `SELECT id::text, username FROM account WHERE deletion_state = 'active' AND suspended_at IS NULL
-		AND (email IS NULL OR email NOT LIKE '%@'||$1) ORDER BY created_at`, EmailDomain)
+		AND NOT review_account AND (email IS NULL OR email NOT LIKE '%@'||$1) ORDER BY created_at`, EmailDomain)
 	if err != nil {
 		return nil, err
 	}

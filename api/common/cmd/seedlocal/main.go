@@ -45,11 +45,11 @@ func run(cfg *localseed.Config) error {
 		return err
 	}
 	res, err := localseed.Run(ctx, db, store, localseed.Options{ImagesDir: cfg.ImagesDir, ReelsDir: cfg.ReelsDir, MediaBaseURL: cfg.MediaBaseURL,
-		DetectAccounts: cfg.DetectAccounts, Logf: logf})
+		DetectAccounts: cfg.DetectAccounts, ReviewEmail: cfg.ReviewEmail, Logf: logf})
 	if err != nil {
 		return err
 	}
-	return printJSON(map[string]any{"created_this_run": res.Created, "seed_totals": res.Totals, "retired_earlier_seed": res.Retired, "walkers": res.Walkers, "posts_skipped_no_photograph": res.PostsSkipped, "social_created_this_run": res.Social, "social_totals": res.SocialTotals, "live_and_events": res.Live})
+	return printJSON(map[string]any{"created_this_run": res.Created, "seed_totals": res.Totals, "retired_earlier_seed": res.Retired, "walkers": res.Walkers, "posts_skipped_no_photograph": res.PostsSkipped, "social_created_this_run": res.Social, "social_totals": res.SocialTotals, "live_and_events": res.Live, "review_account": res.Review})
 }
 
 func logf(f string, a ...any) { fmt.Printf(f+"\n", a...) }
@@ -77,25 +77,29 @@ func runSandbox(ctx context.Context, cfg *localseed.Config, db *repository.DB) e
 	if err != nil {
 		return err
 	}
+	review, err := localseed.PlanReview(ctx, db, cfg.ReviewEmail)
+	if err != nil {
+		return err
+	}
 	if !write {
 		plan, err := localseed.PlanLoad(ctx, db, cfg.ImagesDir)
 		if err != nil {
 			return err
 		}
-		return printJSON(map[string]any{"mode": cfg.Mode, "action": cfg.Action, "would_write": plan, "to_write_run": "make seed-sandbox CONFIRM=sandbox"})
+		return printJSON(map[string]any{"mode": cfg.Mode, "action": cfg.Action, "would_write": plan, "review_account": review, "to_write_run": "make seed-sandbox CONFIRM=sandbox"})
 	}
 	blockers, _, _, err := localseed.Preflight(ctx, db, spec)
 	if err != nil {
 		return err
 	}
-	if len(blockers) > 0 {
+	if blockers = append(blockers, review.Blockers...); len(blockers) > 0 {
 		return fmt.Errorf("the sandbox is not ready for the seed: %v", blockers)
 	}
 	store, err := openSandboxStore(ctx, cfg)
 	if err != nil {
 		return err
 	}
-	res, err := localseed.Run(ctx, db, store, localseed.Options{ImagesDir: cfg.ImagesDir, Sandbox: true, Logf: logf})
+	res, err := localseed.Run(ctx, db, store, localseed.Options{ImagesDir: cfg.ImagesDir, Sandbox: true, ReviewEmail: cfg.ReviewEmail, Logf: logf})
 	if err != nil {
 		return err
 	}
@@ -104,12 +108,22 @@ func runSandbox(ctx context.Context, cfg *localseed.Config, db *repository.DB) e
 		return err
 	}
 	out := map[string]any{"mode": cfg.Mode, "action": cfg.Action, "created_this_run": res.Created, "seed_totals": res.Totals,
-		"posts_skipped_no_photograph": res.PostsSkipped, "social_created_this_run": res.Social, "live_and_events": res.Live, "read_back": rb}
+		"posts_skipped_no_photograph": res.PostsSkipped, "social_created_this_run": res.Social, "live_and_events": res.Live, "read_back": rb,
+		"review_account": res.Review}
+	problems := rb.Problems
+	if cfg.ReviewEmail != "" {
+		rrb, err := localseed.CheckReviewReadBack(ctx, db, store, cfg.ReviewEmail)
+		if err != nil {
+			return err
+		}
+		out["review_read_back"] = rrb
+		problems = append(problems, rrb.Problems...)
+	}
 	if err := printJSON(out); err != nil {
 		return err
 	}
-	if len(rb.Problems) > 0 {
-		return fmt.Errorf("the seed does not read back through the API shapes: %v", rb.Problems)
+	if len(problems) > 0 {
+		return fmt.Errorf("the seed does not read back through the API shapes: %v", problems)
 	}
 	return nil
 }

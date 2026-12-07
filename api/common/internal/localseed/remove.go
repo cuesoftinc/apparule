@@ -27,7 +27,7 @@ type RemoveOptions struct {
 }
 
 // Remove deletes exactly the accounts marked seed_set (and, for the seed's own
-// domain, only those) with their content, orders, events, fashion weeks and
+// domain, only those) and the store review account, with their content, orders, events, fashion weeks and
 // media. It is idempotent: a second run finds nothing. It refuses, deleting
 // nothing, when a real account has an order, a conversation or a comment that
 // involves the seed, because those cannot go without taking real data with them.
@@ -39,7 +39,8 @@ func Remove(ctx context.Context, db *repository.DB, store storage.Store, o Remov
 	out := &Removed{}
 	var keys []string
 	err := db.AsSystem(ctx, func(tx pgx.Tx) error {
-		accounts, err := textColumn(r, tx, `SELECT id::text FROM account WHERE seed_set = $1 AND lower(email) LIKE '%@' || $2`, SeedSet, EmailDomain)
+		// The store review account is the seed's too (review.go): it goes with it.
+		accounts, err := textColumn(r, tx, `SELECT id::text FROM account WHERE (seed_set = $1 AND lower(email) LIKE '%@' || $2) OR review_account`, SeedSet, EmailDomain)
 		if err != nil {
 			return err
 		}
