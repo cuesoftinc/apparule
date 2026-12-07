@@ -14,7 +14,6 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
-import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -25,7 +24,6 @@ import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
-import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -53,15 +51,19 @@ class PublicProfileScreen extends ConsumerStatefulWidget {
 class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   ProfileTab _tab = ProfileTab.looks;
 
-  Future<void> _report(PublicProfile profile) => showReportSheet(
-    context,
-    ReportSubject(ReportSubjectKind.account, profile.username),
-    blockName: profile.displayName,
-    blockLocation: profile.locality,
-    blockImage: seedMediaImageOrNull(profile.avatarUrl),
-  );
+  // A blocked profile reads as unavailable both ways, so the screen leaves,
+  // whether the block came straight from the menu or after a report.
+  Future<void> _report(PublicProfile profile) async {
+    final blocked = await showReportSheet(
+      context,
+      ReportSubject(ReportSubjectKind.account, profile.username),
+      blockName: profile.displayName,
+      blockLocation: profile.locality,
+      blockImage: seedMediaImageOrNull(profile.avatarUrl),
+    );
+    if (blocked && mounted) leaveScreen(context);
+  }
 
-  // A blocked profile reads as unavailable both ways, so the screen leaves.
   Future<void> _block(PublicProfile profile) async {
     final blocked = await showBlockSheet(
       context,
@@ -70,14 +72,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       location: profile.locality,
       image: seedMediaImageOrNull(profile.avatarUrl),
     );
-    if (!blocked || !mounted) return;
-    ref.invalidate(blockedAccountsProvider);
-    showAppToast(
-      context,
-      context.l10n.blockedToast('@${profile.username}'),
-      kind: ToastKind.success,
-    );
-    leaveScreen(context);
+    if (blocked && mounted) leaveScreen(context);
   }
 
   @override

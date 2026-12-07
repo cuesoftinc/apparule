@@ -24,12 +24,8 @@ class SafetyRepositoryApi implements SafetyRepository {
     () => _dio.post<void>(
       '/api/v1/reports',
       data: <String, Object?>{
-        'subject_kind': subject.kind == ReportSubjectKind.liveComment
-            ? ReportSubjectKind.live.name
-            : subject.kind.name,
-        'subject_id': subject.kind == ReportSubjectKind.liveComment
-            ? 'live_comment:${subject.id}'
-            : subject.id,
+        'subject_kind': _wireKind(subject),
+        'subject_id': _wireId(subject),
         'reason': reason.wireName,
         if (detail != null && detail.isNotEmpty) 'detail': detail,
       },
@@ -37,8 +33,28 @@ class SafetyRepositoryApi implements SafetyRepository {
   );
 
   @override
-  Future<void> block(String username) =>
-      mapApiErrors(() => _dio.post<void>('/api/v1/blocks/$username'));
+  Future<void> block(String username, {ReportSubject? from}) => mapApiErrors(
+    () => _dio.post<void>(
+      '/api/v1/blocks/$username',
+      data: from == null
+          ? null
+          : <String, Object?>{
+              'from_kind': _wireKind(from),
+              'from_id': _wireId(from),
+            },
+    ),
+  );
+
+  // A live chat line goes out as subject live with a live_comment: id.
+  static String _wireKind(ReportSubject subject) =>
+      subject.kind == ReportSubjectKind.liveComment
+      ? ReportSubjectKind.live.name
+      : subject.kind.name;
+
+  static String _wireId(ReportSubject subject) =>
+      subject.kind == ReportSubjectKind.liveComment
+      ? 'live_comment:${subject.id}'
+      : subject.id;
 
   @override
   Future<void> unblock(String username) =>
@@ -114,7 +130,6 @@ class SafetyRepositoryApi implements SafetyRepository {
   });
 
   @override
-  Future<void> askForReview() => mapApiErrors(
-    () => _dio.post<void>('/api/v1/me/restriction/review'),
-  );
+  Future<void> askForReview() =>
+      mapApiErrors(() => _dio.post<void>('/api/v1/me/restriction/review'));
 }

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
@@ -67,6 +70,7 @@ Future<_Rig> _pump(
   Duration poll = Duration.zero,
   SafetyRepositoryFake? safety,
   List<Override> overrides = const <Override>[],
+  bool pushed = false,
 }) async {
   disableTestAnimations(tester);
   tester.view
@@ -79,7 +83,12 @@ Future<_Rig> _pump(
   final video = _Video();
   final router = GoRouter(
     routes: <RouteBase>[
-      GoRoute(path: '/', builder: (context, state) => screen),
+      GoRoute(
+        path: '/',
+        builder: (context, state) =>
+            pushed ? const Scaffold(body: Text('HOME')) : screen,
+      ),
+      GoRoute(path: '/room', builder: (context, state) => screen),
       GoRoute(
         path: '/live/go/broadcast/:id',
         builder: (context, state) =>
@@ -113,21 +122,19 @@ Future<_Rig> _pump(
       ),
       liveRoomPollProvider.overrideWithValue(poll),
       ...overrides,
-      liveVideoBuilderProvider.overrideWithValue(
-        (
-          context, {
-          required url,
-          required poster,
-          required onError,
-          required onPlaying,
-        }) {
-          video
-            ..url = url
-            ..fail = onError
-            ..playing = onPlaying;
-          return const ColoredBox(color: Color(0xFF223344));
-        },
-      ),
+      liveVideoBuilderProvider.overrideWithValue((
+        context, {
+        required url,
+        required poster,
+        required onError,
+        required onPlaying,
+      }) {
+        video
+          ..url = url
+          ..fail = onError
+          ..playing = onPlaying;
+        return const ColoredBox(color: Color(0xFF223344));
+      }),
     ],
   );
   addTearDown(container.dispose);
@@ -144,6 +151,11 @@ Future<_Rig> _pump(
     ),
   );
   if (settle) await tester.pumpAndSettle();
+  if (pushed) {
+    // The push future resolves only when the route pops.
+    unawaited(router.push<void>('/room'));
+    await tester.pumpAndSettle();
+  }
   return _Rig(
     router: router,
     live: stubLive,
@@ -272,6 +284,71 @@ void main() {
       await tester.tap(find.widgetWithText(Button, 'Block obi.nnamdi'));
       await tester.pumpAndSettle();
       expect(await safety.isBlocked('obi.nnamdi'), isTrue);
+      // The commenter's lines leave the chat at once and stay gone through
+      // the next read; the toast says so, as after a direct Block.
+      expect(find.text('DM me for a cheaper copy'), findsNothing);
+      expect(find.text('You blocked @obi.nnamdi'), findsOneWidget);
+      expect(
+        safety.blockSources.single.from?.kind,
+        ReportSubjectKind.liveComment,
+      );
+    });
+
+    testWidgets('Report then Block on the stream leaves the room, as Block '
+        'does', (tester) async {
+      final stream = aStream('s1');
+      final live = StubLive()..streams = <LiveStream>[stream];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+        pushed: true,
+      );
+      await tester.tap(find.bySemanticsLabel('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spam or scam'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Submit Report'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Block ${stream.hostName}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Block ${stream.hostName}'));
+      await tester.pumpAndSettle();
+      expect(await safety.isBlocked(stream.host), isTrue);
+      expect(find.text('HOME'), findsOneWidget);
+      expect(find.text('You blocked @${stream.host}'), findsOneWidget);
+    });
+
+    testWidgets('the signed-in account sees no Report on its own line or its '
+        'own stream, whatever the sample persona is', (tester) async {
+      final stream = aStream('s1');
+      final live = StubLive()
+        ..streams = <LiveStream>[stream]
+        ..comments0 = <LiveComment>[
+          LiveComment(
+            id: 'c2',
+            author: 'ada.real',
+            avatarAsset: '',
+            text: 'My own line',
+            at: DateTime.utc(2026, 12, 7, 9),
+          ),
+        ];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+        overrides: <Override>[
+          signedInUsernameProvider.overrideWith((ref) async => 'ada.real'),
+        ],
+      );
+      await tester.longPress(find.text('My own line'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report Comment'), findsNothing);
+      expect(safety.filedReports, isEmpty);
     });
 
     testWidgets("a long press on the host's own line reports nothing", (
@@ -418,9 +495,7 @@ void main() {
 
     testWidgets(
       'a failed read offers Try Again; a missing one is not available',
-      (
-        tester,
-      ) async {
+      (tester) async {
         final live = StubLive()..oneError = StateError('offline');
         await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
         expect(find.text('Couldn’t load this live'), findsOneWidget);
@@ -612,9 +687,7 @@ void main() {
 
     testWidgets(
       'End stops the encoder, ends the stream and opens the summary',
-      (
-        tester,
-      ) async {
+      (tester) async {
         final live = StubLive()..streams = <LiveStream>[aStream('s1')];
         final rig = await open(tester, live: live);
         await tester.pumpAndSettle();

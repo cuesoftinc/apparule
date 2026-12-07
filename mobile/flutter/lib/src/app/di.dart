@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
@@ -300,6 +301,12 @@ List<Override> fakeRepositoryOverrides({
   // interface so the real API slots in later. [viewerPersona] switches the
   // phone to the designer (`--dart-define=SAMPLE_VIEWER=designer`), so
   // designer-only screens open on a device.
+  // Own-item checks read the signed-in account: GET /me where the social set
+  // talks to the API, the persona on the fakes.
+  if (apiSocial)
+    signedInUsernameProvider.overrideWith(
+      (ref) async => (await ref.watch(apiViewerProvider).me()).username,
+    ),
   viewerPersonaProvider.overrideWith(
     (ref) =>
         viewerPersona ??
@@ -403,13 +410,12 @@ List<Override> fakeRepositoryOverrides({
 /// Integrity on Android, App Attest on iPhone); the fake set sends none,
 /// like web's TEST_MODE. [fakeRepositoryOverrides] builds the same
 /// repository when `apiAuth` is set.
-Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
-  (ref) {
-    final dio = ref.watch(apiClientProvider);
-    return AuthRepositoryApi(
-      dio: dio,
-      persistenceService: ref.watch(persistenceServiceProvider),
-      integrity: platformAppIntegrity(dio),
-    );
-  },
-);
+Override apiAuthRepositoryOverride() =>
+    authRepositoryProvider.overrideWith((ref) {
+      final dio = ref.watch(apiClientProvider);
+      return AuthRepositoryApi(
+        dio: dio,
+        persistenceService: ref.watch(persistenceServiceProvider),
+        integrity: platformAppIntegrity(dio),
+      );
+    });

@@ -2,6 +2,7 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -25,8 +26,6 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/reel_video_pool.dart';
-import 'package:apparule/src/features/ads/domain/ads_models.dart';
-import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
@@ -210,17 +209,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         .setFollow(reel.designer, follow: true);
   }
 
-  /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel.
+  /// A Reel's ⋯: Report on someone else's Reel, Boost Reel on the signed-in
+  /// designer's own. A block from the report's Sent state drops the Reel
+  /// through the post-block step.
   Future<void> _menu(Reel reel) async {
-    AdViewer? viewer;
-    try {
-      viewer = await ref.read(adsViewerProvider.future);
-    } on Object {
-      viewer = null;
-    }
+    final own = await isSignedInAccount(
+      ProviderScope.containerOf(context),
+      reel.designer,
+    );
     if (!mounted) return;
-    final own =
-        viewer != null && viewer.isDesigner && viewer.username == reel.designer;
     if (own) {
       final boost = await Sheet.show<bool>(
         context,

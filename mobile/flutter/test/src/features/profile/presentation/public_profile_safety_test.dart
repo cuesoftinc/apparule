@@ -110,6 +110,32 @@ void main() {
     expect(find.text('You blocked @maisonadaora'), findsOneWidget);
   });
 
+  testWidgets('Report then Block ends exactly like Block: the toast, and the '
+      'profile leaves', (tester) async {
+    await pump(tester, 'maisonadaora');
+    await openMenu(tester);
+    await tester.tap(find.text('Report Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spam or scam'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Button, 'Submit Report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Block Maison Adaora'));
+    await tester.pumpAndSettle();
+    expect(find.text('Block Maison Adaora?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(Button, 'Block Maison Adaora'));
+    await tester.pumpAndSettle();
+
+    expect(await safety.isBlocked('maisonadaora'), isTrue);
+    expect(find.text('You blocked @maisonadaora'), findsOneWidget);
+    expect(find.text('HOME'), findsOneWidget);
+    // The staff signal names the report's subject as where the block came
+    // from.
+    final from = safety.blockSources.single.from!;
+    expect(from.kind, ReportSubjectKind.account);
+    expect(from.id, 'maisonadaora');
+  });
+
   testWidgets('Cancel on Block Confirm blocks nobody', (tester) async {
     await pump(tester, 'maisonadaora');
     await openMenu(tester);

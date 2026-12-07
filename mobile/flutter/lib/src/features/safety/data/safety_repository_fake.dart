@@ -35,10 +35,16 @@ class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
     filedReports.add((subject: subject, reason: reason, detail: detail));
   }
 
+  /// What each block was made from, in order, as the API's staff signal
+  /// would name it.
+  final List<({String username, ReportSubject? from})> blockSources =
+      <({String username, ReportSubject? from})>[];
+
   @override
-  Future<void> block(String username) async {
+  Future<void> block(String username, {ReportSubject? from}) async {
     maybeFailNext();
     _blocked.putIfAbsent(username, DateTime.now);
+    blockSources.add((username: username, from: from));
   }
 
   @override

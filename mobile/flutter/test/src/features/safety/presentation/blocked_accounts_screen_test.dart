@@ -37,9 +37,7 @@ void main() {
     expect(find.widgetWithText(Button, 'Unblock'), findsNWidgets(2));
   });
 
-  testWidgets('Unblock unblocks the account and drops its row', (
-    tester,
-  ) async {
+  testWidgets('Unblock unblocks the account and drops its row', (tester) async {
     await safety.block('noor');
     await safety.block('kente.house');
     await pump(tester);

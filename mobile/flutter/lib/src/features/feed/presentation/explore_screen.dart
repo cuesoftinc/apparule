@@ -45,7 +45,7 @@ enum _Scope { top, looks, designers, reels, live }
 /// The Reels a search matches.
 // The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
-final _discoverReelsProvider = FutureProvider.autoDispose
+final discoverReelsProvider = FutureProvider.autoDispose
     .family<List<Reel>, String>((ref, query) async {
       final needle = query.trim().toLowerCase();
       final all = await ref.watch(reelRepositoryProvider).reels();
@@ -177,7 +177,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     ref
       ..invalidate(exploreViewModelProvider)
       ..invalidate(runwayRailProvider)
-      ..invalidate(_discoverReelsProvider);
+      ..invalidate(discoverReelsProvider);
   }
 
   Future<void> _refresh() => runAction(context, () {
@@ -420,9 +420,7 @@ class _DiscoverSkeleton extends StatelessWidget {
 }
 
 /// The phone's three 172 high columns, or the iPad frames' 3 or 4 squarer ones.
-SliverGridDelegate _gridDelegateOf(
-  BuildContext context,
-) {
+SliverGridDelegate _gridDelegateOf(BuildContext context) {
   final windowClass = context.windowClass;
   if (windowClass.isCompact) {
     return photoGridDelegate(columns: 3, tileHeight: 172);
@@ -532,7 +530,7 @@ class _Results extends ConsumerWidget {
           _designerList(designers),
         ]);
       case _Scope.reels:
-        final reels = ref.watch(_discoverReelsProvider(query));
+        final reels = ref.watch(discoverReelsProvider(query));
         return switch (reels) {
           AsyncValue(:final value?) when value.isEmpty => empty(),
           AsyncValue(:final value?) => scroll(<Widget>[
@@ -558,7 +556,7 @@ class _Results extends ConsumerWidget {
               title: l10n.discoverErrorTitle,
               body: l10n.discoverErrorBody,
               actionLabel: l10n.discoverErrorAction,
-              onAction: () => ref.invalidate(_discoverReelsProvider),
+              onAction: () => ref.invalidate(discoverReelsProvider),
             ),
           ),
           _ => const _DiscoverSkeleton(),

@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/block_actions.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -103,13 +104,14 @@ class _BlockedRowState extends ConsumerState<_BlockedRow> {
     final handle = '@${widget.account.username}';
     setState(() => _working = true);
     try {
-      await ref.read(safetyRepositoryProvider).unblock(widget.account.username);
+      await ref
+          .read(blockActionsProvider.notifier)
+          .unblock(widget.account.username);
       showAppToastOn(
         messenger,
         l10n.unblockedToast(handle),
         kind: ToastKind.success,
       );
-      ref.invalidate(blockedAccountsProvider);
     } on Object {
       if (mounted) setState(() => _working = false);
       showAppToastOn(

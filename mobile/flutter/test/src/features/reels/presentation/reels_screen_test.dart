@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -61,6 +62,10 @@ void main() {
       const ReelsScreen(),
       reelRepository: ReelRepositoryFake(),
       adsRepository: _DesignerAds(first.designer),
+      // Own is the signed-in account, never the sample persona.
+      overrides: [
+        signedInUsernameProvider.overrideWith((ref) async => first.designer),
+      ],
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.bySemanticsLabel('More options').first);

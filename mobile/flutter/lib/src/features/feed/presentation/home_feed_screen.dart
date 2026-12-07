@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 import 'dart:math' show min;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -825,6 +826,11 @@ Future<void> _shareCard(
   String? authorName,
 }) async {
   final l10n = context.l10n;
+  final own = await isSignedInAccount(
+    ProviderScope.containerOf(context),
+    authorUsername,
+  );
+  if (!context.mounted) return;
   final choice = await Sheet.show<_ShareChoice>(
     context,
     title: l10n.shareLookTitle,
@@ -854,13 +860,14 @@ Future<void> _shareCard(
               label: l10n.shareLinkWithMeasurements,
               onPressed: () => pick(_ShareChoice.measurements),
             ),
-            MenuItem(
-              dense: true,
-              icon: LucideIcons.flag,
-              label: l10n.shareReport,
-              kind: MenuItemKind.destructive,
-              onPressed: () => pick(_ShareChoice.report),
-            ),
+            if (!own)
+              MenuItem(
+                dense: true,
+                icon: LucideIcons.flag,
+                label: l10n.shareReport,
+                kind: MenuItemKind.destructive,
+                onPressed: () => pick(_ShareChoice.report),
+              ),
           ],
         );
       },

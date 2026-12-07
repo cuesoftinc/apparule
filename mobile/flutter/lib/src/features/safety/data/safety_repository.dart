@@ -10,7 +10,9 @@ abstract class SafetyRepository {
     String? detail,
   });
 
-  Future<void> block(String username);
+  /// Blocks [username]. [from] is the content the block was made from; the
+  /// API files it with the block's staff signal (Apple guideline 1.2).
+  Future<void> block(String username, {ReportSubject? from});
 
   Future<void> unblock(String username);
 

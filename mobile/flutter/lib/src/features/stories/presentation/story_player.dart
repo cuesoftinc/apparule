@@ -198,14 +198,18 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     if (widget.own) {
       unawaited(_openViewers());
     } else {
-      unawaited(
-        showReportSheet(
-          context,
-          ReportSubject(ReportSubjectKind.story, _item.id),
-          blockUsername: widget.group.username,
-        ),
-      );
+      unawaited(_report());
     }
+  }
+
+  // A blocked author's stories leave with the viewer, as after a direct block.
+  Future<void> _report() async {
+    final blocked = await showReportSheet(
+      context,
+      ReportSubject(ReportSubjectKind.story, _item.id),
+      blockUsername: widget.group.username,
+    );
+    if (blocked && mounted) widget.onClose();
   }
 
   @override

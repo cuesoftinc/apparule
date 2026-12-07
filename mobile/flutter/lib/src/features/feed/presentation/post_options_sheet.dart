@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -5,14 +6,17 @@ import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The PostCard ⋯ overflow sheet (design.md §3 Popover/MenuItem context
 /// "PostCard ⋯ overflow (report/share)"; web sibling `PostOptionsSheet`):
 /// copy link (the MI-9 copy target — the ActionRow share button owns the
-/// native sheet) and the SOC-009 report flow behind it.
-Future<void> showPostOptionsSheet(
+/// native sheet) and the SOC-009 report flow behind it. Report is left out on
+/// the signed-in account's own post. Returns whether the author was blocked
+/// from the report's Sent state.
+Future<bool> showPostOptionsSheet(
   BuildContext context, {
   required String postId,
   String? authorUsername,
@@ -21,15 +25,21 @@ Future<void> showPostOptionsSheet(
   VoidCallback? onBoost,
 }) async {
   final l10n = context.l10n;
+  final own = await isSignedInAccount(
+    ProviderScope.containerOf(context),
+    authorUsername,
+  );
+  if (!context.mounted) return false;
   final action = await Sheet.show<_PostOption>(
     context,
     title: l10n.postOptionsTitle,
     child: _OptionsMenu(
       canRequest: onRequest != null,
       canBoost: onBoost != null,
+      canReport: !own,
     ),
   );
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   switch (action) {
     case _PostOption.request:
       onRequest?.call();
@@ -38,7 +48,7 @@ Future<void> showPostOptionsSheet(
     case _PostOption.copyLink:
       await _copyPermalink(context, postId);
     case _PostOption.report:
-      await showReportSheet(
+      return showReportSheet(
         context,
         ReportSubject(ReportSubjectKind.post, postId),
         blockUsername: authorUsername,
@@ -47,6 +57,7 @@ Future<void> showPostOptionsSheet(
     case null:
       break;
   }
+  return false;
 }
 
 /// Copies the post's permalink and confirms with the snack.
@@ -66,10 +77,15 @@ Future<void> _copyPermalink(BuildContext context, String postId) async {
 enum _PostOption { request, boost, copyLink, report }
 
 class _OptionsMenu extends StatelessWidget {
-  const _OptionsMenu({required this.canRequest, required this.canBoost});
+  const _OptionsMenu({
+    required this.canRequest,
+    required this.canBoost,
+    required this.canReport,
+  });
 
   final bool canRequest;
   final bool canBoost;
+  final bool canReport;
 
   @override
   Widget build(BuildContext context) {
@@ -94,12 +110,13 @@ class _OptionsMenu extends StatelessWidget {
           icon: LucideIcons.copy,
           onTap: () => Navigator.of(context).pop(_PostOption.copyLink),
         ),
-        _MenuRow(
-          label: l10n.postOptionsReport,
-          icon: LucideIcons.flag,
-          destructive: true,
-          onTap: () => Navigator.of(context).pop(_PostOption.report),
-        ),
+        if (canReport)
+          _MenuRow(
+            label: l10n.postOptionsReport,
+            icon: LucideIcons.flag,
+            destructive: true,
+            onTap: () => Navigator.of(context).pop(_PostOption.report),
+          ),
       ],
     );
   }

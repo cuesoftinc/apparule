@@ -64,6 +64,7 @@ class PostFeedCard extends ConsumerStatefulWidget {
     required this.ring,
     this.repostedBy,
     this.onRequest,
+    this.onAuthorBlocked,
     this.part = FeedPostPart.full,
     this.ad,
     super.key,
@@ -79,6 +80,11 @@ class PostFeedCard extends ConsumerStatefulWidget {
 
   /// Adds Request This Outfit to the post's ⋯ sheet.
   final VoidCallback? onRequest;
+
+  /// Runs once the author was blocked from the ⋯ sheet's report (a screen
+  /// that is only this post leaves; a list drops it through the post-block
+  /// step).
+  final VoidCallback? onAuthorBlocked;
 
   final Post post;
   final String? repostedBy;
@@ -216,7 +222,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                 onBoost: own
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,
-              )
+              ).then((blocked) {
+                if (blocked) widget.onAuthorBlocked?.call();
+              })
             : showAdMenu(
                 context,
                 serveId: ad.serveId,
@@ -263,9 +271,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     switch (ad.cta) {
       case 'view_profile':
         unawaited(
-          PublicProfileRoute(username: ad.advertiserUsername).push<void>(
-            context,
-          ),
+          PublicProfileRoute(
+            username: ad.advertiserUsername,
+          ).push<void>(context),
         );
       default:
         unawaited(PostDetailRoute(id: post.id).push<void>(context));
