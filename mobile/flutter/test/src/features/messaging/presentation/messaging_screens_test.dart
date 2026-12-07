@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
 import 'package:apparule/src/core/ui/header.dart';
@@ -14,6 +15,9 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,6 +104,7 @@ void main() {
     required _Repo repo,
     required ScreenVariant variant,
     bool settle = true,
+    SafetyRepository? safety,
   }) async {
     final ios = variant.platform == TargetPlatform.iOS;
     tester.view
@@ -111,6 +116,7 @@ void main() {
       reducedMotion: true,
       onPlatform(variant.platform, screen),
       conversationRepository: repo,
+      safetyRepository: safety,
       themeMode: variant.mode,
     );
     if (settle) {
@@ -290,6 +296,52 @@ void main() {
         );
         expect(find.text('You’re no longer in this group'), findsOneWidget);
         expect(find.text('4 members'), findsOneWidget);
+        // Chat · No Access: a line in the thread says why.
+        expect(find.text('You were removed from this group'), findsOneWidget);
+      });
+
+      testWidgets('a restricted account sees Messaging Restricted and can ask '
+          'for a review', (tester) async {
+        final safety = SafetyRepositoryFake(
+          restriction: MessagingRestriction(until: DateTime(2026, 12, 12)),
+        );
+        await pump(
+          tester,
+          const ChatScreen(id: 'conv-obi'),
+          repo: _Repo(),
+          variant: variant,
+          safety: safety,
+        );
+        expect(find.text('Messaging is restricted'), findsNWidgets(2));
+        expect(
+          find.text(
+            'You cannot send messages until 12 Dec after reports from other '
+            'members. You can still read your chats.',
+          ),
+          findsOneWidget,
+        );
+        final composer = tester.widget<ChatComposer>(find.byType(ChatComposer));
+        expect(composer.state, ChatComposerState.disabled);
+        await tester.tap(find.text('Ask for Review'));
+        await tester.pumpAndSettle();
+        expect(safety.reviewRequests, 1);
+        // Asked once: the button is off.
+        expect(
+          tester
+              .widget<Button>(find.widgetWithText(Button, 'Ask for Review'))
+              .onPressed,
+          isNull,
+        );
+      });
+
+      testWidgets('without a restriction the strip is absent', (tester) async {
+        await pump(
+          tester,
+          const ChatScreen(id: 'conv-obi'),
+          repo: _Repo(),
+          variant: variant,
+        );
+        expect(find.text('Ask for Review'), findsNothing);
       });
 
       testWidgets('a request shows the banner and accepting opens the chat', (

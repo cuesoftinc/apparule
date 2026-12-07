@@ -48,6 +48,7 @@ List<RouteBase> get $appRoutes => [
   $eventsRoute,
   $eventCreateRoute,
   $eventRoute,
+  $underReviewRoute,
   $eventAttendeesRoute,
   $fashionWeeksRoute,
   $fashionWeekRoute,
@@ -1532,6 +1533,36 @@ mixin $EventRoute on GoRouteData {
   @override
   String get location =>
       GoRouteData.$location('/events/${Uri.encodeComponent(_self.id)}');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $underReviewRoute => GoRouteData.$route(
+  path: '/under-review/:id',
+  hasOverriddenOnExit: false,
+  factory: $UnderReviewRoute._fromState,
+);
+
+mixin $UnderReviewRoute on GoRouteData {
+  static UnderReviewRoute _fromState(GoRouterState state) =>
+      UnderReviewRoute(id: state.pathParameters['id']!);
+
+  UnderReviewRoute get _self => this as UnderReviewRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/under-review/${Uri.encodeComponent(_self.id)}');
 
   @override
   void go(BuildContext context) => context.go(location);

@@ -58,6 +58,7 @@ class ChatThreadView extends StatelessWidget {
     this.typing = false,
     this.composerState = ChatComposerState.empty,
     this.banner,
+    this.aboveComposer,
     this.onLongPress,
     this.deliveryLabels,
     this.composerHint = 'Message',
@@ -86,6 +87,9 @@ class ChatThreadView extends StatelessWidget {
 
   /// A strip over the list, such as a Request Banner.
   final Widget? banner;
+
+  /// A strip between the list and the composer, such as Messaging Restricted.
+  final Widget? aboveComposer;
 
   /// Long press on a message, by its id.
   final ValueChanged<String>? onLongPress;
@@ -195,6 +199,7 @@ class ChatThreadView extends StatelessWidget {
                   ),
                 ),
         ),
+        ?aboveComposer,
         if (showComposer)
           ChatComposer(
             controller: controller,

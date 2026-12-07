@@ -38,3 +38,32 @@ class MessagingRestriction {
 
   final DateTime until;
 }
+
+/// An own item held back for a person to check (Under Review): what it is,
+/// when it went up and how far the check has got.
+@immutable
+class ReviewItem {
+  const ReviewItem({
+    required this.id,
+    required this.title,
+    required this.postedAt,
+    this.imageUrl,
+    this.story = false,
+    this.step = 2,
+    this.steps = 4,
+  });
+
+  final String id;
+  final String title;
+  final DateTime postedAt;
+
+  /// A picture of the item; a plain ground when null.
+  final String? imageUrl;
+
+  /// A story rather than a post.
+  final bool story;
+
+  /// The 1-based stage of the check, of [steps].
+  final int step;
+  final int steps;
+}

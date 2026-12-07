@@ -18,6 +18,13 @@ abstract class SafetyRepository {
 
   /// The viewer's messaging restriction, if one is active.
   Future<MessagingRestriction?> restrictionFor(String username);
+
+  /// The own item [id] under review. Throws `NoAccessError` for an item that
+  /// is not the viewer's.
+  Future<ReviewItem> reviewItem(String id);
+
+  /// Asks a person to look at the viewer's messaging restriction again.
+  Future<void> askForReview();
 }
 
 /// Overridden per entrypoint (di.dart).
