@@ -10,13 +10,9 @@ import { AlertCircle, Check } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { useDesignerApplication } from "@/controllers/use-designer-application";
 import { Button } from "@/components/ui/Button";
-import {
-  LineField,
-  lineInputClass,
-  ListSkeleton,
-  PaneHeader,
-} from "./PaneParts";
+import { LineField, lineInputClass, ListSkeleton } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { WidePaneHeader } from "./WidePaneHeader";
 
 function Sent({ line, onBack }: { line: string; onBack: () => void }) {
   return (
@@ -59,7 +55,7 @@ export function BecomeDesignerPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="designer-pane"
     >
-      <PaneHeader title="Become a Designer" onBack={back} hideBackOnWide />
+      <WidePaneHeader title="Become a Designer" onBack={back} />
       {application.phase === "submitted" ? (
         <Sent
           line="We will email you in 2 business days with a decision."
@@ -72,7 +68,7 @@ export function BecomeDesignerPane() {
         />
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:max-w-[528px] md:pt-6"
           onSubmit={(e) => {
             e.preventDefault();
             if (!canSubmit) return;

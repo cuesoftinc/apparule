@@ -15,8 +15,9 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
-import { Bone, LineField, lineInputClass, PaneHeader } from "./PaneParts";
+import { Bone, LineField, lineInputClass } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { WidePaneHeader } from "./WidePaneHeader";
 
 export const BANKS = [
   { value: "058", label: "Guaranty Trust Bank" },
@@ -91,10 +92,9 @@ export function PayoutAccountPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="payout-pane"
     >
-      <PaneHeader
+      <WidePaneHeader
         title="Payout Account"
         onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
       />
       {!designer ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
@@ -111,7 +111,7 @@ export function PayoutAccountPane() {
         </div>
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:max-w-[528px] md:pt-6"
           onSubmit={(e) => {
             e.preventDefault();
             if (resolution.phase === "resolved") void confirm();

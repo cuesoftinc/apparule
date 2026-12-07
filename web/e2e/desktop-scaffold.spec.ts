@@ -23,6 +23,8 @@ interface PageSpec {
   /** The API path the page lists from, to draw its empty and error states. */
   api?: string;
   states: State[];
+  /** The seeded account to sign in as (a designer for the ads console). */
+  actor?: string;
 }
 
 const PAGES: PageSpec[] = [
@@ -41,9 +43,55 @@ const PAGES: PageSpec[] = [
     api: "**/api/mock/v1/notifications",
     states: ["default", "empty", "error"],
   },
+  {
+    route: "/dashboard/ads",
+    api: "**/api/mock/v1/ads/campaigns",
+    states: ["default", "empty", "error"],
+    actor: "amara.designs",
+  },
+  {
+    route: "/dashboard/ads/receipts",
+    api: "**/api/mock/v1/ads/receipts",
+    states: ["default", "empty", "error"],
+    actor: "amara.designs",
+  },
+  {
+    route: "/dashboard/ads/camp-ankara-suit/review",
+    api: "**/api/mock/v1/ads/campaigns/camp-ankara-suit",
+    states: ["default", "error"],
+    actor: "amara.designs",
+  },
+  {
+    route: "/dashboard/ads/camp-ankara-suit/pay",
+    api: "**/api/mock/v1/ads/campaigns/camp-ankara-suit",
+    states: ["default", "error"],
+    actor: "amara.designs",
+  },
+  {
+    route: "/dashboard/ads/camp-ankara-suit/end",
+    api: "**/api/mock/v1/ads/campaigns/camp-ankara-suit",
+    states: ["default", "error"],
+    actor: "amara.designs",
+  },
+  {
+    route: "/dashboard/ads/camp-ankara-suit/budget",
+    api: "**/api/mock/v1/ads/campaigns/camp-ankara-suit",
+    states: ["default", "error"],
+    actor: "amara.designs",
+  },
+  {
+    route: "/dashboard/ads/new/budget",
+    states: ["default"],
+    actor: "amara.designs",
+  },
 ];
 
-async function signIn(page: Page) {
+async function signIn(page: Page, actor?: string) {
+  if (actor) {
+    await page.addInitScript((who) => {
+      window.sessionStorage.setItem("apparule.testmode.actor", who);
+    }, actor);
+  }
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");
@@ -52,12 +100,14 @@ async function signIn(page: Page) {
 async function holdState(page: Page, spec: PageSpec, state: State) {
   if (state === "default" || !spec.api) return;
   await page.route(spec.api, (route: Route) =>
-    state === "empty"
-      ? route.fulfill({ json: { items: [], next_cursor: null } })
-      : route.fulfill({
-          status: 500,
-          json: { error: { code: "internal", message: "boom" } },
-        }),
+    route.request().method() !== "GET"
+      ? route.continue()
+      : state === "empty"
+        ? route.fulfill({ json: { items: [], next_cursor: null } })
+        : route.fulfill({
+            status: 500,
+            json: { error: { code: "internal", message: "boom" } },
+          }),
   );
 }
 
@@ -237,7 +287,7 @@ for (const width of WIDTHS) {
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
-        await signIn(page);
+        await signIn(page, spec.actor);
         await holdState(page, spec, state);
         await page.goto(spec.route);
         await expect(page.locator("[data-page-header] h1")).toBeVisible();

@@ -16,10 +16,16 @@ import {
 } from "lucide-react";
 import { useAdReview } from "@/controllers/use-ads";
 import type { AdCampaign, AdRejectionReason } from "@/models/entities/ads";
-import { AdsHeader } from "./AdsHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
-import { AdsPage, ButtonLink, IconList, ResultHeader } from "./AdsPage";
+import {
+  AdsBody,
+  AdsPage,
+  AdsState,
+  ButtonLink,
+  IconList,
+  ResultHeader,
+} from "./AdsPage";
 import { CampaignRow } from "./CampaignRow";
 import { formatClock, formatDayMonth } from "./ads-format";
 
@@ -44,7 +50,36 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
   );
   if (campaign.status === "in_review" || campaign.status === "draft") {
     return (
-      <>
+      <AdsBody
+        aside={
+          <IconList
+            className="mt-6 lg:mt-0"
+            title="What We Check"
+            items={[
+              {
+                icon: <Shirt size={20} aria-hidden />,
+                text: "The post shows fashion work",
+              },
+              {
+                icon: <Eye size={20} aria-hidden />,
+                text: "The picture and words are clear and honest",
+              },
+              {
+                icon: <Users size={20} aria-hidden />,
+                text: "The audience follows our ad rules",
+              },
+            ]}
+          />
+        }
+        actions={
+          <div className="mt-8">
+            {" "}
+            <ButtonLink href={ADS_HOME} kind="tonal">
+              Back to Campaigns
+            </ButtonLink>
+          </div>
+        }
+      >
         {row}
         <ResultHeader
           tone="accent"
@@ -52,35 +87,42 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           title="Under review"
           body="We check every ad before it runs. This takes up to a day."
         />
-        <IconList
-          title="What We Check"
-          items={[
-            {
-              icon: <Shirt size={20} aria-hidden />,
-              text: "The post shows fashion work",
-            },
-            {
-              icon: <Eye size={20} aria-hidden />,
-              text: "The picture and words are clear and honest",
-            },
-            {
-              icon: <Users size={20} aria-hidden />,
-              text: "The audience follows our ad rules",
-            },
-          ]}
-        />
-        <div className="mt-8">
-          <ButtonLink href={ADS_HOME} kind="tonal">
-            Back to Campaigns
-          </ButtonLink>
-        </div>
-      </>
+      </AdsBody>
     );
   }
   if (campaign.status === "rejected") {
     const reason = campaign.creative.rejection_reason;
     return (
-      <>
+      <AdsBody
+        aside={
+          <IconList
+            className="mt-6 lg:mt-0"
+            title="How to Fix It"
+            items={[
+              {
+                icon: <Pencil size={20} aria-hidden />,
+                text: "Use a picture of your own work",
+              },
+              {
+                icon: <Eye size={20} aria-hidden />,
+                text: "Remove logos you do not own",
+              },
+              {
+                icon: <Send size={20} aria-hidden />,
+                text: "Send the ad again for review",
+              },
+            ]}
+          />
+        }
+        actions={
+          <div className="mt-8">
+            {" "}
+            <ButtonLink href={ADS_HOME} kind="tonal">
+              Back to Campaigns
+            </ButtonLink>
+          </div>
+        }
+      >
         {row}
         <ResultHeader
           tone="error"
@@ -102,34 +144,41 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
             </ButtonLink>
           </div>
         </ResultHeader>
-        <IconList
-          title="How to Fix It"
-          items={[
-            {
-              icon: <Pencil size={20} aria-hidden />,
-              text: "Use a picture of your own work",
-            },
-            {
-              icon: <Eye size={20} aria-hidden />,
-              text: "Remove logos you do not own",
-            },
-            {
-              icon: <Send size={20} aria-hidden />,
-              text: "Send the ad again for review",
-            },
-          ]}
-        />
-        <div className="mt-8">
-          <ButtonLink href={ADS_HOME} kind="tonal">
-            Back to Campaigns
-          </ButtonLink>
-        </div>
-      </>
+      </AdsBody>
     );
   }
   if (campaign.status === "approved" && !campaign.paid) {
     return (
-      <>
+      <AdsBody
+        aside={
+          <IconList
+            className="mt-6 lg:mt-0"
+            title="What Happens Next"
+            items={[
+              {
+                icon: <Calendar size={20} aria-hidden />,
+                text: "Pay the budget once to start your ad",
+              },
+              {
+                icon: <Megaphone size={20} aria-hidden />,
+                text: "People see it labelled Sponsored",
+              },
+              {
+                icon: <ChartNoAxesColumn size={20} aria-hidden />,
+                text: "Results appear here every day",
+              },
+            ]}
+          />
+        }
+        actions={
+          <div className="mt-8">
+            {" "}
+            <ButtonLink href={`${ADS_HOME}/${campaign.id}/pay`}>
+              Pay Now
+            </ButtonLink>
+          </div>
+        }
+      >
         {row}
         <ResultHeader
           tone="success"
@@ -137,12 +186,19 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           title="Approved"
           body="Your ad passed our check. Pay to schedule it to run."
         />
+      </AdsBody>
+    );
+  }
+  return (
+    <AdsBody
+      aside={
         <IconList
+          className="mt-6 lg:mt-0"
           title="What Happens Next"
           items={[
             {
               icon: <Calendar size={20} aria-hidden />,
-              text: "Pay the budget once to start your ad",
+              text: `Your ad goes live on ${formatDayMonth(campaign.starts_at)} at ${formatClock(campaign.starts_at)}`,
             },
             {
               icon: <Megaphone size={20} aria-hidden />,
@@ -154,16 +210,16 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
             },
           ]}
         />
+      }
+      actions={
         <div className="mt-8">
-          <ButtonLink href={`${ADS_HOME}/${campaign.id}/pay`}>
-            Pay Now
+          {" "}
+          <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
+            View Campaign
           </ButtonLink>
         </div>
-      </>
-    );
-  }
-  return (
-    <>
+      }
+    >
       {row}
       <ResultHeader
         tone="success"
@@ -171,83 +227,59 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         title="Approved"
         body="Your ad passed our check and is scheduled to run."
       />
-      <IconList
-        title="What Happens Next"
-        items={[
-          {
-            icon: <Calendar size={20} aria-hidden />,
-            text: `Your ad goes live on ${formatDayMonth(campaign.starts_at)} at ${formatClock(campaign.starts_at)}`,
-          },
-          {
-            icon: <Megaphone size={20} aria-hidden />,
-            text: "People see it labelled Sponsored",
-          },
-          {
-            icon: <ChartNoAxesColumn size={20} aria-hidden />,
-            text: "Results appear here every day",
-          },
-        ]}
-      />
-      <div className="mt-8">
-        <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
-          View Campaign
-        </ButtonLink>
-      </div>
-    </>
+    </AdsBody>
   );
 }
 
 export function CampaignReviewScreen({ id }: { id: string }) {
   const { state, campaign, reload } = useAdReview(id);
-  const back = (
-    <AdsHeader
-      title="Campaign Review"
-      backHref={ADS_HOME}
-      backLabel="Back to campaigns"
-    />
-  );
+  const page = {
+    title: "Campaign Review",
+    backHref: ADS_HOME,
+    backLabel: "Back to campaigns",
+  };
 
   if (state.status === "loading") {
     return (
-      <AdsPage testId="campaign-review" state="loading">
-        {back}
-        <div className="mt-4">
+      <AdsPage testId="campaign-review" state="loading" {...page}>
+        <AdsBody>
           <ReviewSkeleton />
-        </div>
+        </AdsBody>
       </AdsPage>
     );
   }
   if (state.status === "error") {
     return (
-      <AdsPage testId="campaign-review" state="error">
-        {back}
-        <AdsStateMessage
-          kind={state.offline ? "offline" : "error"}
-          title="Couldn’t load the review"
-          body="Check your connection and try again."
-          actionLabel="Try Again"
-          onAction={reload}
-        />
+      <AdsPage testId="campaign-review" state="error" {...page}>
+        <AdsState>
+          <AdsStateMessage
+            kind={state.offline ? "offline" : "error"}
+            title="Couldn’t load the review"
+            body="Check your connection and try again."
+            actionLabel="Try Again"
+            onAction={reload}
+          />
+        </AdsState>
       </AdsPage>
     );
   }
   if (state.status === "denied" || !campaign) {
     return (
-      <AdsPage testId="campaign-review" state="denied">
-        {back}
-        <AdsStateMessage
-          kind="denied"
-          title="This campaign isn’t available"
-          body="It may have been removed, or it belongs to another account."
-          actionLabel="Back to Campaigns"
-          actionHref={ADS_HOME}
-        />
+      <AdsPage testId="campaign-review" state="denied" {...page}>
+        <AdsState>
+          <AdsStateMessage
+            kind="denied"
+            title="This campaign isn’t available"
+            body="It may have been removed, or it belongs to another account."
+            actionLabel="Back to Campaigns"
+            actionHref={ADS_HOME}
+          />
+        </AdsState>
       </AdsPage>
     );
   }
   return (
-    <AdsPage testId="campaign-review" state={campaign.status}>
-      {back}
+    <AdsPage testId="campaign-review" state={campaign.status} {...page}>
       <ReviewBody campaign={campaign} />
     </AdsPage>
   );

@@ -41,7 +41,7 @@ export function AdPayBox({
       aria-labelledby="pay-heading"
       data-testid="pay-box"
       data-state={state.status}
-      className="mx-auto flex w-full max-w-[336px] flex-col gap-3"
+      className="mx-auto flex w-full max-w-[336px] flex-col gap-3 lg:max-w-none lg:rounded-card lg:border lg:border-border lg:p-5"
     >
       <h3 id="pay-heading" className="text-body-lg font-bold text-text">
         Pay for Ad

@@ -10,8 +10,9 @@ import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
 import { Button } from "@/components/ui/Button";
 import { formatMoney, moneyOptionsFor } from "@/lib/format";
-import { Bone, PaneError, PaneHeader } from "./PaneParts";
+import { Bone, PaneError } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { WidePaneHeader } from "./WidePaneHeader";
 
 const PAYOUT_HREF = "/dashboard/settings/payout";
 
@@ -86,11 +87,11 @@ function EarningsSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Loading"
-      className="flex flex-col gap-4 px-4 pt-5"
+      className="flex flex-col gap-4 px-4 pt-5 md:pt-6"
     >
       <div className="flex gap-3">
-        <Bone className="h-[72px] flex-1 rounded-xl" />
-        <Bone className="h-[72px] flex-1 rounded-xl" />
+        <Bone className="h-[72px] flex-1 rounded-xl md:h-[98px]" />
+        <Bone className="h-[72px] flex-1 rounded-xl md:h-[98px]" />
       </div>
       <Bone className="h-[108px] rounded-xl" />
       <Bone className="h-3.5 w-36 rounded-pill" />
@@ -133,10 +134,9 @@ export function EarningsPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="earnings-pane"
     >
-      <PaneHeader
+      <WidePaneHeader
         title="Earnings"
         onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
       />
       {loading ? (
         <EarningsSkeleton />
@@ -159,7 +159,7 @@ export function EarningsPane() {
           onRetry={() => void reload()}
         />
       ) : (
-        <div className="flex flex-col gap-4 px-4 pb-8 pt-5">
+        <div className="flex flex-col gap-4 px-4 pb-8 pt-5 md:pt-6">
           {lapsed ? (
             <div
               role="alert"
@@ -175,14 +175,20 @@ export function EarningsPane() {
               payouts wait until you do.
             </div>
           ) : null}
-          <div className="grid grid-cols-2 gap-4 px-3">
-            <div data-testid="balance-card" className="flex flex-col">
+          <div className="grid grid-cols-2 gap-4 px-3 md:px-0">
+            <div
+              data-testid="balance-card"
+              className="flex flex-col md:rounded-card md:border md:border-border md:p-5"
+            >
               <span className="text-caption text-text-2">Released</span>
               <span className="tnum font-display text-title font-bold text-text">
                 {formatMoney(earnings.balance_cents, earnings.currency, money)}
               </span>
             </div>
-            <div data-testid="pending-card" className="flex flex-col">
+            <div
+              data-testid="pending-card"
+              className="flex flex-col md:rounded-card md:border md:border-border md:p-5"
+            >
               <span className="text-caption text-text-2">Held in Escrow</span>
               <span className="tnum font-display text-title font-bold text-text">
                 {formatMoney(earnings.pending_cents, earnings.currency, money)}
@@ -207,7 +213,7 @@ export function EarningsPane() {
               </Link>
             ) : null}
           </div>
-          <h2 className="px-3 pt-2 text-body-lg font-semibold text-text">
+          <h2 className="px-3 pt-2 text-body-lg font-semibold text-text md:px-0 md:pt-4 md:font-display md:text-title">
             Transactions
           </h2>
           {earnings.transactions.length === 0 ? (
@@ -226,7 +232,10 @@ export function EarningsPane() {
               </p>
             </div>
           ) : (
-            <ul data-testid="transactions-list" className="flex flex-col">
+            <ul
+              data-testid="transactions-list"
+              className="flex flex-col md:-mx-3"
+            >
               {earnings.transactions.map((entry) => (
                 <TransactionLine
                   key={entry.id}

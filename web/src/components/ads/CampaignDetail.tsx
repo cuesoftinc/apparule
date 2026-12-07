@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/Button";
 import { useAdCampaign } from "@/controllers/use-ads";
 import { formatCount } from "@/lib/format";
 import type { AdCampaign, AdReport } from "@/models/entities/ads";
-import { AdsHeader, AdsHeaderAction } from "./AdsHeader";
+import { AdsHeaderAction } from "./AdsHeader";
+import { AdsPageHeader } from "./AdsPageHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { CampaignDetailSkeleton } from "./AdsSkeleton";
 import { AdStats } from "./AdStats";
@@ -114,18 +115,24 @@ export function CampaignDetailPane({
   );
 
   const header = (action?: ReactNode) => (
-    <AdsHeader
+    <AdsPageHeader
       title="Campaign Detail"
       backHref={ADS_HOME}
       backLabel="Back to campaigns"
       action={action}
-      className="px-2"
+      headingLevel={2}
+      hideBackFrom="split"
+      className="px-2 md:px-0"
     />
   );
 
   if (state.status === "loading") {
     return (
-      <div data-testid="campaign-detail" data-state="loading">
+      <div
+        data-testid="campaign-detail"
+        data-state="loading"
+        className="flex min-h-full flex-1 flex-col"
+      >
         {header()}
         <CampaignDetailSkeleton />
       </div>
@@ -133,9 +140,14 @@ export function CampaignDetailPane({
   }
   if (state.status === "error") {
     return (
-      <div data-testid="campaign-detail" data-state="error">
+      <div
+        data-testid="campaign-detail"
+        data-state="error"
+        className="flex min-h-full flex-1 flex-col"
+      >
         {header()}
         <AdsStateMessage
+          className="md:my-auto"
           kind={state.offline ? "offline" : "error"}
           title={
             state.offline ? "You are offline" : "Couldn’t load this campaign"
@@ -149,9 +161,14 @@ export function CampaignDetailPane({
   }
   if (state.status === "denied") {
     return (
-      <div data-testid="campaign-detail" data-state="denied">
+      <div
+        data-testid="campaign-detail"
+        data-state="denied"
+        className="flex min-h-full flex-1 flex-col"
+      >
         {header()}
         <AdsStateMessage
+          className="md:my-auto"
           kind="denied"
           title="This campaign isn’t available"
           body="It may have been removed, or it belongs to another account."
@@ -177,7 +194,7 @@ export function CampaignDetailPane({
       data-testid="campaign-detail"
       data-state="ready"
       data-status={campaign.status}
-      className="flex min-h-full flex-col"
+      className="flex min-h-full flex-1 flex-col min-[880px]:min-h-0"
     >
       {header(
         canEnd ? (
@@ -186,8 +203,9 @@ export function CampaignDetailPane({
           </AdsHeaderAction>
         ) : undefined,
       )}
-      <div className="flex flex-1 flex-col gap-4 px-2 pb-4">
+      <div className="flex flex-1 flex-col gap-4 px-2 pb-4 md:mt-4 md:px-0 min-[880px]:min-h-0 min-[880px]:overflow-y-auto">
         <CampaignRow
+          className="md:-mx-1"
           campaign={campaign}
           href={`${ADS_HOME}/${campaign.id}/review`}
           metaOverride={
@@ -212,15 +230,15 @@ export function CampaignDetailPane({
             body="Add budget to keep your ad running."
           />
         ) : null}
-        <div className="px-3">
+        <div className="px-3 md:px-0">
           <SpendBar
             spentMinor={campaign.spent_minor}
             budgetMinor={campaign.budget_minor}
             currency={campaign.currency}
           />
         </div>
-        <AdStats items={stats} />
-        <section aria-labelledby="reach-heading" className="px-3">
+        <AdStats items={stats} className="md:px-0" />
+        <section aria-labelledby="reach-heading" className="px-3 md:px-0">
           <h2
             id="reach-heading"
             className="text-body-lg font-semibold text-text"
@@ -242,11 +260,11 @@ export function CampaignDetailPane({
         <section aria-labelledby="details-heading">
           <h2
             id="details-heading"
-            className="px-3 text-body font-semibold text-text"
+            className="px-3 text-body font-semibold text-text md:px-0"
           >
             Details
           </h2>
-          <ul className="mt-2 flex flex-col">
+          <ul className="mt-2 flex flex-col md:-mx-3">
             <DetailRow
               icon={Megaphone}
               label="Placement"
@@ -262,7 +280,7 @@ export function CampaignDetailPane({
           </ul>
         </section>
       </div>
-      <div className="sticky bottom-0 flex flex-col gap-2 bg-bg px-2 pb-4 pt-2 max-md:bottom-24">
+      <div className="sticky bottom-0 flex shrink-0 flex-col gap-2 bg-bg px-2 pb-4 pt-2 max-md:bottom-24 md:px-0 min-[880px]:static min-[880px]:pb-0 min-[880px]:pt-4">
         {actionError ? (
           <p role="alert" className="text-center text-caption text-error">
             {actionError}
