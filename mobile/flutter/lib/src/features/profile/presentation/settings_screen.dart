@@ -12,7 +12,6 @@ import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
-import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -208,7 +207,7 @@ class _SettingsBody extends ConsumerWidget {
             onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
-        if (ref.watch(adsViewerProvider).value?.canAdvertise ?? false)
+        if (ref.watch(signedInViewerProvider).value?.canAdvertise ?? false)
           AppFlatRow(
             icon: AppIcons.megaphone,
             title: 'Ads',

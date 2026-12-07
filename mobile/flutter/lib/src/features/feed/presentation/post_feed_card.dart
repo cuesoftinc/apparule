@@ -15,7 +15,6 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
-import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
@@ -27,6 +26,7 @@ import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart'
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -135,11 +135,11 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     final l10n = context.l10n;
     final post = widget.post;
     final ad = widget.ad;
-    final viewer = ref.watch(adsViewerProvider).value;
+    final viewer = ref.watch(signedInViewerProvider).value;
     final own =
         viewer != null &&
         viewer.canAdvertise &&
-        viewer.username == post.designer.username;
+        viewer.owns(post.designer.username);
     final city = ref
         .watch(designerLocalityProvider(post.designer.username))
         .value;

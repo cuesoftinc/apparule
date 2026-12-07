@@ -6,6 +6,7 @@ import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show EditableText, ListView;
 
@@ -13,12 +14,13 @@ import '../../../helpers/boot_app.dart';
 import '../../adaptive/adaptive_helpers.dart' show useWindow;
 
 /// Boots the app signed in as the designer, over one shared ads fake, at the
-/// phone width, and opens [path].
+/// phone width, and opens [path]. [viewer] stands in for `/me`.
 Future<AdsRepositoryFake> open(
   WidgetTester tester,
   String path, {
   AdsRepositoryFake? ads,
   ViewerPersona persona = ViewerPersona.designer,
+  SignedInViewer? viewer,
 }) async {
   useWindow(tester, const Size(393, 852));
   final fake = ads ?? AdsRepositoryFake(viewer: persona.username);
@@ -28,6 +30,7 @@ Future<AdsRepositoryFake> open(
       initialSession: AuthRepositoryFake.seedSession,
     ),
     viewerPersona: persona,
+    signedInViewer: viewer,
     reducedMotion: true,
     preferences: <String, Object>{'capture_guide_seen': true},
     adsRepository: fake,

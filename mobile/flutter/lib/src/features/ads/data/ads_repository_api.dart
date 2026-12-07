@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
-import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -12,18 +11,13 @@ import 'package:dio/dio.dart';
 /// estimate, campaigns and their review, the hosted checkout, pause and end,
 /// the report and receipts, and the serve calls (why, hide, report, events).
 class AdsRepositoryApi implements AdsRepository {
-  AdsRepositoryApi({
-    required this._dio,
-    MediaUploader? uploader,
-    ApiViewer? viewer,
-  }) : _uploader = uploader ?? MediaUploader(_dio),
-       _account = viewer ?? ApiViewer(_dio);
+  AdsRepositoryApi({required this._dio, MediaUploader? uploader})
+    : _uploader = uploader ?? MediaUploader(_dio);
 
   static const String _ads = '/api/v1/ads';
 
   final Dio _dio;
   final MediaUploader _uploader;
-  final ApiViewer _account;
 
   @override
   Future<String> uploadCreative(
@@ -48,16 +42,6 @@ class AdsRepositoryApi implements AdsRepository {
       options: Options(headers: headers),
     );
     return response.data ?? const <String, dynamic>{};
-  }
-
-  @override
-  Future<AdViewer> viewer() async {
-    final me = await mapApiErrors(_account.me);
-    return AdViewer(
-      username: me.username,
-      isDesigner: me.isDesigner,
-      isAdult: me.isAdult,
-    );
   }
 
   @override

@@ -25,12 +25,11 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/reel_video_pool.dart';
-import 'package:apparule/src/features/ads/domain/ads_models.dart';
-import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
@@ -212,17 +211,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   /// A Reel's ⋯: Report, and Boost Reel on an advertiser's own Reel.
   Future<void> _menu(Reel reel) async {
-    AdViewer? viewer;
+    SignedInViewer? viewer;
     try {
-      viewer = await ref.read(adsViewerProvider.future);
+      viewer = await ref.read(signedInViewerProvider.future);
     } on Object {
       viewer = null;
     }
     if (!mounted) return;
     final own =
-        viewer != null &&
-        viewer.canAdvertise &&
-        viewer.username == reel.designer;
+        viewer != null && viewer.canAdvertise && viewer.owns(reel.designer);
     if (own) {
       final boost = await Sheet.show<bool>(
         context,

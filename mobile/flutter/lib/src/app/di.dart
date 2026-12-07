@@ -344,10 +344,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         adsRepository ??
         (apiSocial
-            ? AdsRepositoryApi(
-                dio: _socialDio(ref),
-                viewer: ref.watch(apiViewerProvider),
-              )
+            ? AdsRepositoryApi(dio: _socialDio(ref))
             : AdsRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
               )),

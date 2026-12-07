@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/data/height_unit_controller.dart'
+    show deviceRegionProvider;
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -32,6 +34,7 @@ Future<void> _pump(
   DateTime? now,
   SafetyRepositoryFake? safety,
   SignedInViewer? viewer,
+  String? region,
 }) async {
   tester.view
     ..physicalSize = const Size(393, 1400)
@@ -52,6 +55,7 @@ Future<void> _pump(
     safetyRepository: safety,
     signedInViewer: viewer,
     overrides: <Override>[
+      if (region != null) deviceRegionProvider.overrideWithValue(region),
       if (now != null)
         clockProvider.overrideWith(
           (ref) =>
@@ -516,6 +520,54 @@ void main() {
       expect(events.created!['country'], 'GH');
     });
 
+    testWidgets("with no profile country the venue takes the phone's region", (
+      tester,
+    ) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        events,
+        viewer: _viewer(designer: true, country: ''),
+        region: 'KE',
+        now: DateTime(2026, 12, 6, 12),
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Kitenge Night');
+      await tester.enterText(
+        find.byType(EditableText).at(1),
+        'Sarit Centre, Nairobi',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish Event'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(events.created!['online'], isFalse);
+      expect(events.created!['country'], 'KE');
+    });
+
+    testWidgets("the account's own country wins over the phone's region", (
+      tester,
+    ) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        events,
+        viewer: _viewer(designer: true),
+        region: 'KE',
+        now: DateTime(2026, 12, 6, 12),
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Kente Night');
+      await tester.enterText(find.byType(EditableText).at(1), 'Hall 2, Accra');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish Event'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(events.created!['country'], 'GH');
+    });
+
     testWidgets('a valid form publishes the event', (tester) async {
       final events = StubEvents()..list = <Event>[event('made')];
       await _pump(
@@ -591,11 +643,12 @@ void main() {
   });
 }
 
-/// A signed-in account from `/me`, in Ghana.
+/// A signed-in account from `/me`, in Ghana unless [country] says otherwise.
 SignedInViewer _viewer({
   required bool designer,
   bool adult = true,
   bool staff = false,
+  String country = 'GH',
 }) => SignedInViewer(
   id: 'acct-kofi',
   username: 'kofi.mensah',
@@ -603,5 +656,5 @@ SignedInViewer _viewer({
   isDesigner: designer,
   isAdult: adult,
   isStaff: staff,
-  country: 'GH',
+  country: country,
 );

@@ -43,13 +43,6 @@ class AdsRepositoryFake implements AdsRepository {
   Iterable<Campaign> get _mine => _all.where((c) => c.owner == _viewerName);
 
   @override
-  Future<AdViewer> viewer() async => AdViewer(
-    username: _viewerName,
-    isDesigner: _viewerName == 'maisonadaora' || _mine.isNotEmpty,
-    isAdult: true,
-  );
-
-  @override
   Future<List<Campaign>> campaigns({CampaignStatus? status}) async =>
       <Campaign>[
         for (final c in _mine)

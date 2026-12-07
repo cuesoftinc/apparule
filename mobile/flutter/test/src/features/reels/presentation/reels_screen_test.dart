@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
-import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -19,18 +19,16 @@ Future<void> _pump(WidgetTester tester, ReelRepository repository) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// An ads fake whose signed-in account is the designer [username], aged 18
-/// and over unless [adult] is false.
-class _DesignerAds extends AdsRepositoryFake {
-  _DesignerAds(this.username, {this.adult = true});
-
-  final String username;
-  final bool adult;
-
-  @override
-  Future<AdViewer> viewer() async =>
-      AdViewer(username: username, isDesigner: true, isAdult: adult);
-}
+/// The `/me` account [username]: a designer, aged 18 and over unless
+/// [adult] is false.
+SignedInViewer _designer(String username, {bool adult = true}) =>
+    SignedInViewer(
+      id: 'acct-$username',
+      username: username,
+      displayName: username,
+      isDesigner: true,
+      isAdult: adult,
+    );
 
 void main() {
   testWidgets('draws the first Reel, toggles sound and likes', (tester) async {
@@ -62,7 +60,8 @@ void main() {
     await tester.pumpApp(
       const ReelsScreen(),
       reelRepository: ReelRepositoryFake(),
-      adsRepository: _DesignerAds(first.designer),
+      adsRepository: AdsRepositoryFake(viewer: first.designer),
+      signedInViewer: _designer(first.designer),
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.bySemanticsLabel('More options').first);
@@ -86,7 +85,8 @@ void main() {
     await tester.pumpApp(
       const ReelsScreen(),
       reelRepository: ReelRepositoryFake(),
-      adsRepository: _DesignerAds(first.designer, adult: false),
+      adsRepository: AdsRepositoryFake(viewer: first.designer),
+      signedInViewer: _designer(first.designer, adult: false),
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.bySemanticsLabel('More options').first);
