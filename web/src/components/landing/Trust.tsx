@@ -5,22 +5,29 @@ import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
 import { SECTION_COPY, TRUST_CHECKS, TRUST_PHONES } from "./landing-content";
 import { ty } from "./landing-type";
-import { Section, SectionHeader } from "./parts";
+import {
+  PHONE_GAP,
+  PHONE_SIZES,
+  PHONE_SLOT,
+  Section,
+  SectionHeader,
+} from "./parts";
 
 // Trust: copy, two app screens (the vault and the age check) and the three
-// checks on a three-track row (400, 342, the rest); stacked on phones and
-// tablets. The checks card hugs its three rows, as the master draws it: top
+// checks on a three-track row (400, the two phones' 368, the rest); stacked
+// on phones; on tablets the screens' column is the pair and the checks take
+// the rest. The checks card hugs its three rows, as the master draws it: top
 // of the row from 1280, centred beside the phones on tablets.
 export function Trust() {
   return (
     <Section id="trust" tone="ground" labelledBy="trust-heading">
-      <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-10 xl:grid-cols-[400px_342px_minmax(0,1fr)]">
+      <div className="grid gap-8 min-[744px]:grid-cols-[auto_minmax(0,1fr)] min-[744px]:gap-10 xl:grid-cols-[400px_368px_minmax(0,1fr)]">
         <div className="min-[744px]:col-span-2 xl:col-span-1">
           <SectionHeader {...SECTION_COPY.trust} titleId="trust-heading" />
         </div>
         <ul
           data-grid="trust-screens"
-          className="m-0 mx-auto flex w-full max-w-[342px] list-none justify-center gap-4 p-0 max-[743px]:max-w-[287px] max-[743px]:gap-[13px]"
+          className={clsx("m-0 flex w-full list-none p-0", PHONE_GAP)}
         >
           {TRUST_PHONES.map((phone, index) => (
             <Reveal
@@ -30,13 +37,9 @@ export function Trust() {
               style={
                 { "--ln-fr": `${(index * 2 - 1) * 5}deg` } as CSSProperties
               }
-              className="min-w-0 flex-1"
+              className={PHONE_SLOT}
             >
-              <LivePhone
-                {...phone}
-                index={index}
-                sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
-              />
+              <LivePhone {...phone} index={index} sizes={PHONE_SIZES} />
             </Reveal>
           ))}
         </ul>

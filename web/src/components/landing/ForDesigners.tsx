@@ -5,6 +5,7 @@ import {
   SECTION_COPY,
   SPONSORED,
 } from "./landing-content";
+import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
@@ -12,6 +13,9 @@ import {
   FeatureCard,
   LandingButton,
   LookCard,
+  PHONE_GAP,
+  PHONE_SIZES,
+  PHONE_SLOT,
   Section,
   SectionHeader,
 } from "./parts";
@@ -20,7 +24,7 @@ const SPONSORED_SIZES =
   "(min-width: 1280px) 226px, (min-width: 640px) 390px, 311px";
 
 // For Designers: copy, the join button and two app screens beside a
-// two-column feature grid; the promoted-posts card spans both columns and
+// two-column feature grid (on tablets the screens sit beside the copy); the promoted-posts card spans both columns and
 // holds three equal cards, their pictures in the master's 220:120 proportion
 // at least.
 export function ForDesigners() {
@@ -28,19 +32,18 @@ export function ForDesigners() {
   return (
     <Section id="designers" tone="ground" labelledBy="designers-heading">
       <div className="grid gap-8 min-[744px]:gap-10 xl:grid-cols-[400px_minmax(0,1fr)]">
-        <div className="flex flex-col items-start gap-6 xl:self-start">
-          <SectionHeader {...copy} titleId="designers-heading" />
-          <Reveal className="max-xl:w-full min-[744px]:max-xl:w-auto">
-            <LandingButton
-              href="/signin"
-              className="max-xl:w-full min-[744px]:max-xl:w-auto"
-            >
-              {cta}
-            </LandingButton>
-          </Reveal>
+        <div className="flex flex-col items-start gap-6 min-[744px]:max-xl:grid min-[744px]:max-xl:grid-cols-[minmax(0,1fr)_auto] min-[744px]:max-xl:items-center min-[744px]:max-xl:gap-10 xl:self-start">
+          <div className="flex w-full flex-col items-start gap-6">
+            <SectionHeader {...copy} titleId="designers-heading" />
+            <Reveal className="max-[743px]:w-full">
+              <LandingButton href="/signin" className="max-[743px]:w-full">
+                {cta}
+              </LandingButton>
+            </Reveal>
+          </div>
           <ul
             data-strip="designers"
-            className="m-0 flex w-full list-none justify-center gap-4 p-0 xl:justify-start"
+            className={clsx("m-0 flex w-full list-none p-0", PHONE_GAP)}
           >
             {DESIGNER_PHONES.map((phone, index) => (
               <Reveal
@@ -50,13 +53,9 @@ export function ForDesigners() {
                 style={
                   { "--ln-fr": `${(index * 2 - 1) * 5}deg` } as CSSProperties
                 }
-                className="w-[45%] max-w-[183px]"
+                className={PHONE_SLOT}
               >
-                <LivePhone
-                  {...phone}
-                  index={index}
-                  sizes="(min-width: 744px) 183px, 162px"
-                />
+                <LivePhone {...phone} index={index} sizes={PHONE_SIZES} />
               </Reveal>
             ))}
           </ul>

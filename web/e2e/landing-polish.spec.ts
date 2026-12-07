@@ -1,4 +1,4 @@
-// "Make it all better": the page-wide quality rules of the apparule.com landing, measured in a real browser at every width in both themes (744 and 834 with touch and an iPad user agent first, 393 and 360 on an iPhone one). Each rule reads the live page and lists every offender: card text blocks have no slack, no line runs past 110 characters (the master's longest), no paragraph ends on one word, post headers and card badges never truncate or wrap, section leads run no wider than the master's 900 px header, phone pairs are centred when stacked, the trust card hugs its checks, no look card picture is cropped wider than the master's 220:120, every paragraph of two lines fills at least 65% of its box, and every control shows a pointer, a hover change and a focus ring. The scroll scenes and the fashion weeks section are other lanes' and are left out.
+// "Make it all better": the page-wide quality rules of the apparule.com landing, measured in a real browser at every width in both themes (744 and 834 with touch and an iPad user agent first, 393 and 360 on an iPhone one). Each rule reads the live page and lists every offender: card text blocks have no slack, no line runs past 110 characters (the master's longest), no paragraph ends on one short word or leaves a short line between two long ones, post headers and card badges never truncate or wrap, no words are joined by a no-break space, a text-style button's text lines up with the text it sits with, section leads run no wider than the master's 900 px header, every phone is one width and at least 150 px, a phone pair sits on an edge of its column, the Save hanger keeps 12 px clear of the counts, every row of the step, feature and footer grids starts and ends on the grid's edges, the trust card hugs its checks, no look card picture is cropped wider than the master's 220:120, every paragraph of two lines fills at least 65% of its box, and every control shows a pointer, a hover change and a focus ring. The scroll scenes and the fashion weeks section are other lanes' and are left out.
 import { expect, test, type Page } from "@playwright/test";
 import { motionOff } from "./slideshow-helpers";
 
@@ -66,7 +66,12 @@ function measure({ maxLine, tol }: { maxLine: number; tol: number }) {
     .filter((el) => el.children.length === 0 || el.hasAttribute("data-words"));
   let readLines = 0;
   for (const el of text) {
-    const rects: { top: number; chars: number }[] = [];
+    const rects: {
+      top: number;
+      chars: number;
+      left: number;
+      right: number;
+    }[] = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let node: Node | null;
     while ((node = walker.nextNode())) {
@@ -77,17 +82,33 @@ function measure({ maxLine, tol }: { maxLine: number; tol: number }) {
         const r = document.createRange();
         r.setStart(node, m.index);
         r.setEnd(node, m.index + m[0].length);
-        const box = r.getClientRects()[0];
-        if (box)
-          rects.push({ top: Math.round(box.top / 6), chars: m[0].length });
+        // a hyphenated word broken across two lines ("function-named") counts on each line it touches
+        const parts = [...r.getClientRects()].filter((box) => box.width > 0);
+        for (const box of parts)
+          rects.push({
+            top: Math.round(box.top / 6),
+            chars: Math.round(m[0].length / parts.length),
+            left: box.left,
+            right: box.right,
+          });
       }
     }
     if (rects.length === 0) continue;
-    const lines = new Map<number, { words: number; chars: number }>();
+    const lines = new Map<
+      number,
+      { words: number; chars: number; left: number; right: number }
+    >();
     for (const w of rects) {
-      const l = lines.get(w.top) ?? { words: 0, chars: -1 };
+      const l = lines.get(w.top) ?? {
+        words: 0,
+        chars: -1,
+        left: w.left,
+        right: w.right,
+      };
       l.words += 1;
       l.chars += w.chars + 1;
+      l.left = Math.min(l.left, w.left);
+      l.right = Math.max(l.right, w.right);
       lines.set(w.top, l);
     }
     const list = [...lines.entries()]
@@ -98,14 +119,58 @@ function measure({ maxLine, tol }: { maxLine: number; tol: number }) {
     for (const l of list)
       if (l.chars > maxLine)
         out.push(`"${label}" has a line of ${l.chars} characters`);
+    // a last line of one word is a real word's width, a quarter of the widest line at least (the master itself ends the For Designers lead on "measurements."); and no ragged middle in running text (headings balance): every line of a paragraph but the last runs at least half the widest, so a forced break (a joined pair of words) never leaves a short line between two long ones
+    const widths = list.map((l) => l.right - l.left);
+    const widest = Math.max(...widths);
     if (
       list.length > 1 &&
       rects.length >= 4 &&
-      list[list.length - 1].words === 1
+      list[list.length - 1].words === 1 &&
+      widths[widths.length - 1] < widest * 0.25
     )
-      out.push(`"${label}" ends on a single word`);
+      out.push(`"${label}" ends on a single short word`);
+    widths.slice(0, -1).forEach((w, i) => {
+      if (el.tagName === "P" && list.length > 2 && w < widest * 0.5)
+        out.push(
+          `"${label}" line ${i + 1} runs ${w.toFixed(0)} of the widest ${widest.toFixed(0)}px`,
+        );
+    });
   }
   if (readLines < 40) out.push(`only ${readLines} text lines read`);
+  // 3b. no words are joined to force a break (a no-break space between words makes the browser rag the lines before it)
+  for (const el of text)
+    if (/[A-Za-z]\u00a0[A-Za-z]/.test(el.textContent ?? ""))
+      out.push(
+        `"${(el.textContent ?? "").trim().slice(0, 28)}" joins words with a no-break space`,
+      );
+  // 3c. a text-style (ghost) button that starts its row puts its text on the edge of the text it sits with: its text lines up with a heading or paragraph of its section
+  for (const btn of landing.querySelectorAll<HTMLElement>(
+    "a[data-variant='ghost']",
+  )) {
+    if (skip(btn) || btn.getBoundingClientRect().height === 0) continue;
+    const b = btn.getBoundingClientRect();
+    const firstInRow = ![...(btn.parentElement?.children ?? [])].some((o) => {
+      const r = o.getBoundingClientRect();
+      return (
+        o !== btn &&
+        r.right <= b.left + 1 &&
+        r.bottom > b.top &&
+        r.top < b.bottom
+      );
+    });
+    if (!firstInRow) continue;
+    const textLeft = b.left + parseFloat(getComputedStyle(btn).paddingLeft);
+    const section = btn.closest("[data-section]");
+    const lefts = [
+      ...(section?.querySelectorAll<HTMLElement>("h2, h3, p") ?? []),
+    ]
+      .filter((t) => !btn.contains(t) && t.getBoundingClientRect().height > 0)
+      .map((t) => t.getBoundingClientRect().left);
+    if (!lefts.some((l) => Math.abs(l - textLeft) <= tol))
+      out.push(
+        `text button "${(btn.textContent ?? "").trim().slice(0, 24)}" starts its text at ${textLeft.toFixed(0)}, in line with no text`,
+      );
+  }
 
   // 4. post headers and the Fits You badge never truncate or wrap
   const heads = [
@@ -133,22 +198,99 @@ function measure({ maxLine, tol }: { maxLine: number; tol: number }) {
     ))
       if (
         el.getBoundingClientRect().height > 0 &&
-        el.scrollWidth > el.clientWidth + 1
+        el.scrollWidth > el.clientWidth
       )
         out.push(`card line "${el.textContent}" is cut short at ${width}px`);
 
-  // 5. the phone pair of For Designers is centred while stacked
-  const strip = landing.querySelector<HTMLElement>("[data-strip='designers']");
-  if (!strip) out.push("designer phones not found");
-  else if (width < 1280) {
-    const parent = strip.getBoundingClientRect();
-    const items = [...strip.children].map((c) => c.getBoundingClientRect());
-    const left = items[0].left - parent.left;
-    const right = parent.right - items[items.length - 1].right;
-    if (Math.abs(left - right) > tol)
+  // 5. like phones are one size: every phone of the page has the same width, never under 150 px (a smaller screen cannot be read), and a pair of phones sits on an edge of its column, never floating in its middle
+  const phones = [...landing.querySelectorAll<HTMLElement>(".ln-live")]
+    .filter((p) => !skip(p))
+    .map((p) => p.getBoundingClientRect())
+    .filter((r) => r.width > 0);
+  if (phones.length !== 10) out.push(`${phones.length} phones read, not 10`);
+  const phoneWidths = phones.map((r) => Math.round(r.width));
+  if (Math.max(...phoneWidths) - Math.min(...phoneWidths) > 1)
+    out.push(`phones are drawn at ${[...new Set(phoneWidths)].join(", ")}px`);
+  if (Math.min(...phoneWidths) < 150)
+    out.push(`a phone is ${Math.min(...phoneWidths)}px wide, under 150`);
+  for (const sel of [
+    "[data-strip='designers']",
+    "[data-grid='trust-screens']",
+  ]) {
+    const pair = landing.querySelector<HTMLElement>(sel);
+    if (!pair) {
+      out.push(`${sel} not found`);
+      continue;
+    }
+    const box = pair.getBoundingClientRect();
+    const items = [...pair.children].map((c) => c.getBoundingClientRect());
+    const left = items[0].left - box.left;
+    const right = box.right - items[items.length - 1].right;
+    if (left > tol && right > tol)
       out.push(
-        `designer phones sit off-centre (left ${left.toFixed(0)}, right ${right.toFixed(0)})`,
+        `${sel} phones float in their column (${left.toFixed(0)} px left, ${right.toFixed(0)} px right)`,
       );
+  }
+
+  // 5b. the Save hanger of a feed post keeps clear of the counts: at least 12 px after the last count
+  for (const post of landing.querySelectorAll<HTMLElement>(
+    "article[aria-label^='Sample post']",
+  )) {
+    // measured between the share count and the hanger (the spacer itself is empty, so it has no height)
+    const spacer = post.querySelector<HTMLElement>("[data-spacer]");
+    const share = spacer?.previousElementSibling;
+    const hanger = spacer?.nextElementSibling;
+    if (!spacer || !share || !hanger) continue;
+    const gap =
+      hanger.getBoundingClientRect().left - share.getBoundingClientRect().right;
+    if (gap < 12)
+      out.push(
+        `the Save hanger of a feed post sits ${gap.toFixed(0)} px from its share count`,
+      );
+  }
+
+  // 5c. every row of a card grid starts and ends on the grid's edges, so no row is centred under a fuller one
+  for (const grid of landing.querySelectorAll<HTMLElement>(
+    "[data-grid='steps'], [data-grid='features'], [data-links='footer']",
+  )) {
+    const box = grid.getBoundingClientRect();
+    const rows = new Map<number, { left: number; right: number }>();
+    for (const c of grid.children) {
+      const r = c.getBoundingClientRect();
+      if (r.height === 0) continue;
+      const row = rows.get(Math.round(r.top)) ?? {
+        left: r.left,
+        right: r.right,
+      };
+      row.left = Math.min(row.left, r.left);
+      row.right = Math.max(row.right, r.right);
+      rows.set(Math.round(r.top), row);
+    }
+    const name = grid.dataset.grid ?? "footer-links";
+    const list = [...rows.values()];
+    if (name === "footer-links") {
+      // the link columns sit on one row, or rows of equal count
+      const counts = [...rows.keys()].map(
+        (top) =>
+          [...grid.children].filter(
+            (c) => Math.round(c.getBoundingClientRect().top) === top,
+          ).length,
+      );
+      if (width >= 744 && rows.size > 1)
+        out.push(`footer link columns wrap onto ${rows.size} rows`);
+      if (
+        width < 744 &&
+        counts.length > 1 &&
+        Math.max(...counts) - Math.min(...counts) > 1
+      )
+        out.push(`footer link rows hold ${counts.join(" and ")} columns`);
+      continue;
+    }
+    for (const row of list)
+      if (row.left - box.left > tol || box.right - row.right > tol)
+        out.push(
+          `a row of ${name} runs ${(row.left - box.left).toFixed(0)} to ${(row.right - box.left).toFixed(0)} in a ${box.width.toFixed(0)} px grid`,
+        );
   }
 
   // 6. the trust card hugs its checks: nothing empty below the last one, no row stretched past its content
@@ -394,7 +536,7 @@ test.describe("master geometry at 1440", () => {
         "app screen": box("[data-grid='faces'] > li"),
       };
     });
-    // Desktop frame values: Hero Copy 520 and Hero Art 640; Marketplace Copy 315, Feed Post 365, look card 224 × 343 with the Designer Card's 130 info; Feature 227.2; Designers Copy 400, Designer Features 760; Trust Copy 400, Trust Photo 343.2, Trust Checks 376.8 × 194; Phone Mockup 204.5.
+    // Desktop frame values: Hero Copy 520 and Hero Art 640; Marketplace Copy 315, Feed Post 365, look card 224 × 343 with the Designer Card's 130 info; Feature 227.2; Designers Copy 400, Designer Features 760; Trust Copy 400, Trust Checks 194 tall. The phones are the one deliberate change: every phone is 176 px (the frame draws them at 244, 204.5, 183 and 163), so the Trust Photo pair is 368 and the checks take the rest, 352, each check still on one line.
     const want: Record<string, { w: number; h?: number }> = {
       "hero copy": { w: 520 },
       "hero art": { w: 640 },
@@ -406,9 +548,9 @@ test.describe("master geometry at 1440", () => {
       "designers copy": { w: 400 },
       "designer features": { w: 760 },
       "trust copy": { w: 400 },
-      "trust screens": { w: 342 },
-      "trust checks": { w: 378, h: 194 },
-      "app screen": { w: 204.3 },
+      "trust screens": { w: 368 },
+      "trust checks": { w: 352, h: 194 },
+      "app screen": { w: 176 },
     };
     const bad: string[] = [];
     for (const [name, size] of Object.entries(want)) {

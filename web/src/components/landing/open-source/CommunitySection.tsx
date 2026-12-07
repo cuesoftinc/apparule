@@ -45,6 +45,7 @@ export function CommunitySection() {
           <div className="flex flex-col items-start gap-1">
             <LandingButton
               variant="ghost"
+              className="-ml-5"
               href={GITBOOK_ROADMAP_URL}
               target="_blank"
               rel="noreferrer"

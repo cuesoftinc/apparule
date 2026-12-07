@@ -310,29 +310,52 @@ export interface Scene {
   id: SceneId;
   title: string;
   description: string;
+  /** A second line beside the canvas (C88: the text column is filled with more copy), told in the page's own words. */
+  detail: string;
+  /** Three short facts of the scene, from the page's own copy. */
+  points: readonly [string, string, string];
 }
 
 // The three scenes in the order a person meets the product: a garment from a
-// sketch, a body from two photos, a runway walk. Each shows its title and one
-// sentence.
+// sketch, a body from two photos, a runway walk. Each shows its title, its
+// sentence, a second line and three short facts.
 export const SCENES: readonly Scene[] = [
   {
     id: "garment",
     title: "Sketch to 3D Garment",
     description:
       "A flat designer sketch lifts off the page and becomes a draped 3D garment in the colour and fabric you pick.",
+    detail:
+      "Designers draw a look in the Sketch Pad and it becomes a 3D garment people can try on.",
+    points: [
+      "Draped in 3D",
+      "Priced by the designer",
+      "Made to your measurements",
+    ],
   },
   {
     id: "body",
     title: "A Body Forming from 2 Photos",
     description:
       "Your front and side photos become a 3D body you can see from the front, side and back, with your measurements drawn on.",
+    detail: "Each designer cuts the look you order to your numbers.",
+    points: [
+      "No tape measure",
+      "You check every figure",
+      "Kept in your private vault",
+    ],
   },
   {
     id: "runway",
     title: "A Runway Walk",
     description:
       "One model walks a look down the runway so you see how the cloth moves.",
+    detail: "See how each look fits you before you order it made to measure.",
+    points: [
+      "One model, one look",
+      "Every area of the fit read out",
+      "Paid securely in the app",
+    ],
   },
 ];
 

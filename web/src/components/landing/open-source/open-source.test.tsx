@@ -94,11 +94,9 @@ describe("DevelopersSection", () => {
     );
   });
 
-  it("holds the star count's room before the count arrives", () => {
+  it("holds no empty room for a star count that has not arrived", () => {
     render(<DevelopersSection />);
-    const slot = screen.getByTestId("dev-star-count");
-    expect(slot).toBeEmptyDOMElement();
-    expect(slot).toHaveClass("min-w-[6ch]");
+    expect(screen.queryByTestId("dev-star-count")).toBeNull();
   });
 
   it("fires github_click and contribute_click on the links", async () => {

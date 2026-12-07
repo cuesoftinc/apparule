@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { CheckMark } from "./landing-glyphs";
 import { SCENES, SECTION_COPY, type Scene } from "./landing-content";
 import { ty } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
@@ -26,7 +27,9 @@ export const SCENE_SCRUB_CLASS =
   "h-[140svh] min-[744px]:h-[200svh] motion-reduce:hidden";
 
 // One scene: a tall track whose scroll position plays a three.js scene in a
-// sticky canvas. Only the title and the caption of the moment show.
+// sticky canvas. Beside it, the title, the sentence, a second line and three
+// short facts (C88: the text column is filled with more copy); stacked under
+// the canvas below 1024, the title and the sentence.
 function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -91,6 +94,26 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
           <div className={SCENE_TEXT_CLASS}>
             <h3 className={ty("section")}>{scene.title}</h3>
             <p className={ty("lead")}>{scene.description}</p>
+            {/* the second line and the facts fill the text column beside the canvas; stacked under it (below 1024) the card must fit the window */}
+            <p className={clsx(ty("lead"), "max-[1023px]:hidden")}>
+              {scene.detail}
+            </p>
+            <ul className="m-0 flex list-none flex-col p-0 max-[1023px]:hidden">
+              {scene.points.map((point, index) => (
+                <li
+                  key={point}
+                  className={clsx(
+                    "flex items-center gap-3 py-3",
+                    index > 0 && "border-t border-ln-line",
+                  )}
+                >
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint">
+                    <CheckMark className="text-ln-fits" />
+                  </span>
+                  <span className={ty("heading")}>{point}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>

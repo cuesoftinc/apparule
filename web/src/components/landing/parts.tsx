@@ -137,12 +137,6 @@ const LEAD_MEASURE = "max-w-[900px]";
 /** A card's line stops at the master's longest drawn line (about 106 characters), so a full-width card on a tablet never runs longer. */
 const BODY_MEASURE = "max-w-[46em]";
 
-/** Joins the last two words, so a lead or card line never ends on one word alone. */
-export function keepLastWords(text: string): string {
-  const at = text.lastIndexOf(" ");
-  return at > 0 ? `${text.slice(0, at)}\u00a0${text.slice(at + 1)}` : text;
-}
-
 export function SectionHeader({
   eyebrow,
   title,
@@ -171,9 +165,7 @@ export function SectionHeader({
         <SplitWords text={title} />
       </Heading>
       {subtitle ? (
-        <p className={clsx(ty("lead"), LEAD_MEASURE)}>
-          {keepLastWords(subtitle)}
-        </p>
+        <p className={clsx(ty("lead"), LEAD_MEASURE)}>{subtitle}</p>
       ) : null}
     </Reveal>
   );
@@ -215,10 +207,13 @@ function StoryRing({
 
 // Media Action, Inline (Figma 465:5080): 44 px target, 10 px padding, a 24 px
 // glyph, a 4 px gap, the count in Count (Space Grotesk 500, 14/20, tabular).
+// In a post narrower than 352 px (a tablet or small-phone column) the row and
+// its actions pad 4 px and the count sits 2 px from its glyph, so the Save
+// hanger keeps clear of the counts.
 // Display only: no hover, pressed, pointer or focus.
 function Action({ glyph, count }: { glyph: GlyphName; count?: string }) {
   return (
-    <span className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full p-2.5">
+    <span className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full p-2.5 @max-[352px]:gap-0.5 @max-[352px]:px-1">
       <Glyph name={glyph} />
       {count ? <Counter text={count} className={ty("count")} /> : null}
     </span>
@@ -247,7 +242,10 @@ export function FeedPost({
     <article
       data-span={span || undefined}
       aria-label={`Sample post by ${post.designer}`}
-      className={clsx("flex min-w-0 flex-col bg-ln-surface", className)}
+      className={clsx(
+        "@container flex min-w-0 flex-col bg-ln-surface",
+        className,
+      )}
     >
       <header className="flex items-center gap-2 py-0.5 pr-1 pl-3">
         <span className="grid size-11 shrink-0 place-items-center">
@@ -287,12 +285,15 @@ export function FeedPost({
 function PostFooter({ post }: { post: FeedPostContent }) {
   return (
     <>
-      <div aria-hidden="true" className="flex items-center px-1.5">
+      <div
+        aria-hidden="true"
+        className="flex items-center px-1.5 @max-[352px]:px-1"
+      >
         <Action glyph="heart" count={post.likes} />
         <Action glyph="comment" count={post.comments} />
         <Action glyph="repost" count={post.reposts} />
         <Action glyph="share" count={post.shares} />
-        <span className="flex-1" />
+        <span data-spacer="" className="flex-1" />
         <Action glyph="hanger" />
       </div>
       <div className="flex items-center gap-2 px-4 pt-1 pb-2">
@@ -463,15 +464,30 @@ export function FeatureCard({
         <p className={clsx(ty("eyebrow"), "w-full")}>{eyebrow}</p>
       ) : null}
       <h3 className={clsx(ty("heading"), "w-full")}>{title}</h3>
-      <p className={clsx(ty("body"), BODY_MEASURE, "w-full")}>
-        {keepLastWords(body)}
-      </p>
+      <p className={clsx(ty("body"), BODY_MEASURE, "w-full")}>{body}</p>
       {children}
     </article>
   );
 }
 
-/** Content column of every section: 1200 px, 16 px gutter on phones, 32 from tablets. */
+/**
+ * Every phone of the landing is the Phone Mockup at one width, so like phones
+ * are one size on every screen: two fill the content width on phones (13 px
+ * apart), two fill a half column on tablets (16 px apart, beside a 40 px
+ * gutter); from 1280 they are 176 px, the most the Trust row holds beside
+ * its 400 px copy while each check stays on one line, as the master draws
+ * it. `cqw` reads the section's content column (Container).
+ */
+export const PHONE_SLOT =
+  "w-[min(200px,calc((100cqw-13px)/2))] shrink-0 grow-0 min-[744px]:w-[min(200px,calc((100cqw-72px)/4))] xl:w-[176px]";
+export const PHONE_SIZES = "(min-width: 1280px) 176px, 200px";
+/** The gap between two phones side by side. */
+export const PHONE_GAP = "gap-[13px] min-[744px]:gap-4";
+/** A row of three phones: centred from tablets; on phones, where three readable phones cannot fit, a row that scrolls sideways edge to edge. */
+export const PHONE_RAIL =
+  "m-0 flex list-none justify-center p-0 max-[743px]:-mx-4 max-[743px]:snap-x max-[743px]:snap-mandatory max-[743px]:justify-start max-[743px]:overflow-x-auto max-[743px]:overscroll-x-contain max-[743px]:px-4 max-[743px]:[scroll-padding-inline:16px] max-[743px]:[scrollbar-width:none]";
+
+/** Content column of every section: 1200 px, 16 px gutter on phones, 32 from tablets; a size container, so phones size from it. */
 export function Container({
   children,
   className,
@@ -482,7 +498,7 @@ export function Container({
   return (
     <div
       className={clsx(
-        "mx-auto w-full max-w-[1264px] px-4 min-[744px]:px-8",
+        "mx-auto w-full max-w-[1264px] px-4 [container-type:inline-size] min-[744px]:px-8",
         className,
       )}
     >

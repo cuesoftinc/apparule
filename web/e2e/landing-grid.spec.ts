@@ -1,7 +1,8 @@
 // "The grids should be perfect grids": every card set of the apparule.com
 // landing is a real grid at every width and in both themes. For each
 // `[data-grid]` container that is on screen it measures its children and
-// requires: nothing overlaps, nothing leaves the container, one gap
+// requires: nothing overlaps, nothing leaves the container (a row that
+// scrolls sideways is measured over its scroll width), one gap
 // everywhere (the same between columns and rows), rows hold cards of equal height, a column's cards are
 // equally wide in every row, every card picture is equally tall, every column ends on the grid's bottom edge, and
 // no row is left ragged (it fills the width, or sits centred).
@@ -34,14 +35,18 @@ async function measureGrids(page: Page): Promise<Measured[]> {
     for (const grid of document.querySelectorAll<HTMLElement>("[data-grid]")) {
       if (grid.getBoundingClientRect().height === 0) continue;
       const box = grid.getBoundingClientRect();
+      // a row that scrolls sideways (three phones on a phone) is measured over its whole scroll width
+      const scrolls =
+        /auto|scroll/.test(getComputedStyle(grid).overflowX) &&
+        grid.scrollWidth > grid.clientWidth;
       out.push({
         name: grid.dataset.grid ?? "grid",
         columnGap: parseFloat(getComputedStyle(grid).columnGap) || 0,
         rowGap: parseFloat(getComputedStyle(grid).rowGap) || 0,
         parent: {
-          left: box.left,
+          left: scrolls ? box.left - grid.scrollLeft : box.left,
           top: box.top,
-          width: box.width,
+          width: scrolls ? grid.scrollWidth : box.width,
           height: box.height,
         },
         cells: [...grid.children]

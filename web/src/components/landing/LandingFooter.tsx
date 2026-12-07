@@ -8,7 +8,7 @@ import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,
-// Help), a hairline, then the legal line (ruling C39) and the price note.
+// Help; the open-source edition adds a fourth, all on one row from tablets), a hairline, then the legal line (ruling C39) and the price note.
 export function LandingFooter() {
   const { legal } = FOOTER;
   const columns = isOpenSourceEdition()
@@ -30,7 +30,15 @@ export function LandingFooter() {
               {FOOTER.tagline}
             </p>
           </Reveal>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
+          <div
+            data-links="footer"
+            className={clsx(
+              "grid grid-cols-2 gap-x-8 gap-y-6 lg:flex lg:gap-0",
+              columns.length > 3
+                ? "min-[744px]:grid-cols-4"
+                : "min-[744px]:grid-cols-3",
+            )}
+          >
             {columns.map((column) => (
               <Reveal
                 as="nav"

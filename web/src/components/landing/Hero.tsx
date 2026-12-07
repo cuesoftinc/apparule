@@ -5,13 +5,7 @@ import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
 import { ty } from "./landing-type";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
-import {
-  DesignerCard,
-  FeedPost,
-  LandingButton,
-  Section,
-  keepLastWords,
-} from "./parts";
+import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
 
 // Runway Tile: the walk picture with a real Runway Walk clip over it and its
 // Motion Cue (RunwayVideo).
@@ -54,7 +48,7 @@ export function Hero() {
             {HERO.headline}
           </Reveal>
           <Reveal as="p" on="load" index={3} className={ty("lead")}>
-            {keepLastWords(HERO.lead)}
+            {HERO.lead}
           </Reveal>
           <Reveal on="load" index={4}>
             <StoreBadges />
