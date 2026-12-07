@@ -129,7 +129,7 @@ class AdsRepositoryFake implements AdsRepository {
     }
     if (!_currencies.any((c) => c.code == code)) {
       throw ApiFailure(
-        "That currency isn't available for ads",
+        'That currency isn’t available for ads',
         status: 422,
         code: 'currency_unsupported',
       );
