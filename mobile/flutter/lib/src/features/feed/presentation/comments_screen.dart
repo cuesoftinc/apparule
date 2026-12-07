@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -399,12 +400,13 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
           );
         },
       ),
-      AsyncError(:final error) when isNotFound(error) => Center(
-        child: EmptyState(
-          kind: EmptyStateKind.postUnavailable,
-          onCta: () => const HomeRoute().go(context),
+      AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
+        Center(
+          child: EmptyState(
+            kind: EmptyStateKind.postUnavailable,
+            onCta: () => const HomeRoute().go(context),
+          ),
         ),
-      ),
       AsyncError() => Center(
         child: StateMessage(
           kind: StateMessageKind.error,

@@ -1,6 +1,8 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
@@ -12,6 +14,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
+
+/// A fake whose post read is refused (blocked, removed or made private).
+class _Closed extends PostRepositoryFake {
+  @override
+  Future<Post> post(String id) async => throw NoAccessError('closed');
+}
 
 /// Post Detail over the seeded fake: the Feed Post card, like mutation shared
 /// with the repository, comments entry and composer, Request in the ⋯ sheet
@@ -36,6 +44,20 @@ void main() {
     routerOf(tester).go(PostDetailRoute(id: postId).location);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a post the engine refuses shows Post · No Access', (
+    tester,
+  ) async {
+    await bootToPost(tester, postRepository: _Closed());
+
+    expect(find.text('This post is not available'), findsOneWidget);
+    expect(
+      find.text('It may have been removed or made private.'),
+      findsOneWidget,
+    );
+    expect(find.text('Back to Home'), findsOneWidget);
+    expect(find.text('Try Again'), findsNothing);
+  });
 
   testWidgets('renders the post anatomy from seed', (tester) async {
     await bootToPost(tester);

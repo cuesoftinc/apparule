@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
@@ -123,7 +124,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onTab: (tab) => setState(() => _tab = tab),
                 ),
                 AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-                AsyncError(:final error) when isNotFound(error) =>
+                AsyncError(:final error)
+                    when isNotFound(error) || isNoAccess(error) =>
                   NotFoundState(
                     kind: EmptyStateKind.profileUnavailable,
                     onBack: () => leaveScreen(context),

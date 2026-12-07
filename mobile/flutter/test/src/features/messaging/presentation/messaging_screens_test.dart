@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
@@ -33,6 +34,7 @@ class _Repo extends ConversationRepositoryFake {
   bool emptyRequests = false;
   bool failPeople = false;
   bool canSend = true;
+  bool gone = false;
   bool requestSent = false;
   bool emptyThread = false;
   int failThreadAfter = -1;
@@ -59,6 +61,7 @@ class _Repo extends ConversationRepositoryFake {
   @override
   Future<ConversationThread> thread(String id) async {
     await hold?.future;
+    if (gone) throw NoAccessError('gone');
     if (failThreadAfter >= 0 && _threadReads++ >= failThreadAfter) {
       throw StateError('thread');
     }
@@ -332,6 +335,20 @@ void main() {
               .onPressed,
           isNull,
         );
+      });
+
+      testWidgets('a chat the engine no longer shows is not a failed read', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          const ChatScreen(id: 'conv-obi'),
+          repo: _Repo()..gone = true,
+          variant: variant,
+        );
+        expect(find.text('This chat is not available'), findsOneWidget);
+        expect(find.text('Back to Messages'), findsOneWidget);
+        expect(find.text('Couldn’t load this chat'), findsNothing);
       });
 
       testWidgets('without a restriction the strip is absent', (tester) async {

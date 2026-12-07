@@ -1,5 +1,7 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
@@ -74,6 +76,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final FocusNode _focus = FocusNode();
   ConversationThread? _thread;
   bool _loadFailed = false;
+  bool _gone = false;
   bool _refreshFailed = false;
   final List<Message> _pending = <Message>[];
   int _sequence = 0;
@@ -147,11 +150,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ..invalidate(messagesUnreadCountProvider)
         ..invalidate(inboxProvider)
         ..invalidate(requestsProvider);
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         if (_thread == null) {
-          _loadFailed = true;
+          // A chat the engine no longer shows this person (blocked, or never
+          // theirs) is gone, not a failed read.
+          _gone = isNotFound(error) || isNoAccess(error);
+          _loadFailed = !_gone;
         } else {
           _refreshFailed = true;
         }
@@ -239,6 +245,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             Expanded(
               child: thread != null
                   ? _body(context, thread)
+                  : _gone
+                  ? Center(
+                      child: SingleChildScrollView(
+                        child: StateMessage(
+                          kind: StateMessageKind.empty,
+                          icon: AppIcons.lock,
+                          title: l10n.chatGoneTitle,
+                          body: l10n.chatGoneBody,
+                          actionLabel: l10n.chatGoneAction,
+                          onAction: _leave,
+                        ),
+                      ),
+                    )
                   : _loadFailed
                   ? Center(
                       child: SingleChildScrollView(

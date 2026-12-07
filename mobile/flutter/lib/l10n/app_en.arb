@@ -3246,5 +3246,8 @@
   "safetyReviewRetry": "Try Again",
   "safetyReviewNoAccessTitle": "This item is not available",
   "safetyReviewNoAccessBody": "It may have been removed, or it is not yours to see.",
-  "chatRemovedLine": "You were removed from this group"
+  "chatRemovedLine": "You were removed from this group",
+  "chatGoneTitle": "This chat is not available",
+  "chatGoneBody": "It may have been removed, or it is not open to you.",
+  "chatGoneAction": "Back to Messages"
 }
