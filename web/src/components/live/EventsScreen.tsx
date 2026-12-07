@@ -1,13 +1,23 @@
 "use client";
 
 // Events (LV11 with LV6, pages.md D-7 `/app/events`): the list on the left,
-// the chosen event on the right. Phone width shows one at a time. A list that
-// is loading, empty or failed shows as a single centred column.
+// the chosen event on the right. On the desktop scaffold the two sit side by
+// side from 880 (the split-page threshold); under it one shows at a time, the
+// event on its own route. A list that is loading, empty or failed takes the
+// whole body, its state centred in the space left.
 import clsx from "clsx";
 import { Calendar } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
-import { AdsHeader, AdsHeaderAction } from "@/components/ads/AdsHeader";
+import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+  PageToolbar,
+} from "@/components/dashboard/page-scaffold";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import {
@@ -19,7 +29,8 @@ import {
 } from "@/controllers/use-events";
 import type { EventItem } from "@/models/entities/live";
 import { EventDetail, RsvpChips } from "./EventDetail";
-import { EventCard, EventRow, LiveColumn } from "./live-parts";
+import { EventCard, EventRow } from "./live-parts";
+import { HeaderAction, SPLIT_LIST } from "./live-page";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -50,7 +61,7 @@ function Chips({
     <div
       role="group"
       aria-label="Filter events"
-      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]"
+      className="-mt-1.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
     >
       {[
         ...(filter.kind === "fashionWeek"
@@ -78,7 +89,7 @@ const HOST = (
 
 function ListSkeleton() {
   return (
-    <div aria-hidden data-testid="events-skeleton" className="mt-4">
+    <div aria-hidden data-testid="events-skeleton" className="mt-4 md:mt-0">
       <Skeleton kind="media" className="h-[189px] rounded-2xl" />
       <SkeletonBlock className="mt-4 h-2.5 w-[120px] rounded-pill" />
       <SkeletonBlock className="mt-3 h-2 w-[80px] rounded-pill" />
@@ -124,128 +135,164 @@ export function EventsScreen({
 
   const ready = list.state.status === "ready" ? list.state.data : null;
   const single = !ready || ready.length === 0;
-
-  if (single && !selectedId) {
-    return (
-      <LiveColumn testId="events" state={ready ? "empty" : list.state.status}>
-        <AdsHeader
-          title="Events"
-          backHref="/dashboard/live"
-          backLabel="Back to runways"
-          action={HOST}
-        />
-        {list.state.status === "loading" ? (
-          <>
-            <Chips filter={filter} onChange={setFilter} disabled />
-            <ListSkeleton />
-          </>
-        ) : null}
-        {list.state.status === "error" ? (
-          <AdsStateMessage
-            bodyClassName="max-w-[280px]"
-            kind={list.state.offline ? "offline" : "error"}
-            className="my-auto"
-            title="Couldn't load events"
-            body="Check your connection and try again."
-            actionLabel="Try Again"
-            onAction={list.reload}
-          />
-        ) : null}
-        {ready ? (
-          <AdsStateMessage
-            bodyClassName="max-w-[280px]"
-            kind="empty"
-            icon={Calendar}
-            className="my-auto"
-            title="No events yet"
-            body="Events from designers you follow show up here."
-            actionLabel="Browse Fashion Weeks"
-            actionHref="/dashboard/fashion-weeks"
-          />
-        ) : null}
-      </LiveColumn>
-    );
-  }
+  const listless = single && !selectedId;
+  const router = useRouter();
 
   const [featured, ...rest] = ready ?? [];
   return (
-    <div
-      data-testid="events"
-      data-state="ready"
-      className="flex min-h-screen w-full"
-    >
-      <section
-        aria-label="Events"
-        className={clsx(
-          "flex w-full flex-col px-4 md:w-[339px] md:shrink-0 min-[1264px]:w-[382px]",
-          selectedId && "hidden md:flex",
-        )}
+    <AppPage fill={!listless}>
+      <div
+        data-testid="events"
+        data-state={ready ? (listless ? "empty" : "ready") : list.state.status}
+        className="flex min-h-0 flex-1 flex-col"
       >
-        <AdsHeader
-          title="Events"
-          backHref="/dashboard/live"
-          backLabel="Back to runways"
-          action={HOST}
-        />
-        <Chips filter={filter} onChange={setFilter} />
-        {list.state.status === "loading" ? <ListSkeleton /> : null}
-        {list.state.status === "error" ? (
-          <AdsStateMessage
-            bodyClassName="max-w-[280px]"
-            kind={list.state.offline ? "offline" : "error"}
-            className="mt-16"
-            title="Couldn't load events"
-            body="Check your connection and try again."
-            actionLabel="Try Again"
-            onAction={list.reload}
+        {/* On an event's own route under 880 the event is the page. */}
+        <div
+          className={clsx(
+            "relative flex shrink-0 flex-col",
+            selectedId && "hidden min-[880px]:flex",
+          )}
+        >
+          <PageHeader
+            title="Events"
+            back={{
+              label: "Back to runways",
+              onBack: () => router.push("/dashboard/live"),
+            }}
           />
+          <HeaderAction>{HOST}</HeaderAction>
+          <PageToolbar>
+            <Chips
+              filter={filter}
+              onChange={setFilter}
+              disabled={list.state.status === "loading"}
+            />
+          </PageToolbar>
+        </div>
+        {listless && list.state.status === "loading" ? (
+          <PageBody className="px-4 md:px-0">
+            <ListSkeleton />
+          </PageBody>
         ) : null}
-        {ready && single ? (
-          <p className="px-2 py-16 text-center text-body text-text-2">
-            No events match this filter
-          </p>
+        {listless && list.state.status === "error" ? (
+          <PageState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind={list.state.offline ? "offline" : "error"}
+              title="Couldn't load events"
+              body="Check your connection and try again."
+              actionLabel="Try Again"
+              onAction={list.reload}
+            />
+          </PageState>
         ) : null}
-        {ready && !single ? (
-          <>
-            <div className="mt-4">
-              <EventCard
-                event={featured}
-                href={`${EVENTS_HOME}/${featured.id}`}
-                selected={featured.id === detailId}
-                actions={
-                  <RsvpChips
-                    event={featured}
-                    onRsvp={(e, next) => void actions.rsvp(e, next)}
-                  />
-                }
+        {listless && ready && filter.kind !== "all" ? (
+          <PageState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind="empty"
+              icon={Calendar}
+              title="No events match this filter"
+              body="Try another city or week."
+              actionLabel="Show All Events"
+              onAction={() => setFilter({ kind: "all" })}
+            />
+          </PageState>
+        ) : null}
+        {listless && ready && filter.kind === "all" ? (
+          <PageState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind="empty"
+              icon={Calendar}
+              title="No events yet"
+              body="Events from designers you follow show up here."
+              actionLabel="Browse Fashion Weeks"
+              actionHref="/dashboard/fashion-weeks"
+            />
+          </PageState>
+        ) : null}
+        {listless ? null : (
+          <div className="flex min-h-0 w-full flex-1 md:mt-6 min-[880px]:gap-8">
+            <section
+              aria-label="Events"
+              data-testid="events-list-pane"
+              className={clsx(
+                "w-full px-4 md:px-0",
+                SPLIT_LIST,
+                selectedId && "hidden min-[880px]:block",
+              )}
+            >
+              {list.state.status === "loading" ? <ListSkeleton /> : null}
+              {list.state.status === "error" ? (
+                <AdsStateMessage
+                  bodyClassName="max-w-[280px]"
+                  kind={list.state.offline ? "offline" : "error"}
+                  className="mt-16"
+                  title="Couldn't load events"
+                  body="Check your connection and try again."
+                  actionLabel="Try Again"
+                  onAction={list.reload}
+                />
+              ) : null}
+              {ready && single ? (
+                <p className="px-2 py-16 text-center text-body text-text-2">
+                  No events match this filter
+                </p>
+              ) : null}
+              {ready && !single ? (
+                <>
+                  <div className="mt-4 md:mt-0">
+                    <EventCard
+                      event={featured}
+                      href={`${EVENTS_HOME}/${featured.id}`}
+                      selected={featured.id === detailId}
+                      actions={
+                        <RsvpChips
+                          event={featured}
+                          onRsvp={(e, next) => void actions.rsvp(e, next)}
+                        />
+                      }
+                    />
+                  </div>
+                  <ul
+                    className="mt-5 flex flex-col"
+                    aria-label="Upcoming events"
+                  >
+                    {rest.map((event) => (
+                      <li key={event.id}>
+                        <EventRow
+                          event={event}
+                          href={`${EVENTS_HOME}/${event.id}`}
+                          selected={event.id === detailId}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </section>
+            <section
+              aria-label="Event detail"
+              data-testid="event-pane"
+              className={clsx(
+                "min-w-0 flex-1 min-[880px]:overflow-y-auto",
+                selectedId
+                  ? "flex flex-col"
+                  : "hidden min-[880px]:flex min-[880px]:flex-col",
+              )}
+            >
+              <EventDetail
+                state={detail.state}
+                onRetry={detail.reload}
+                onRsvp={(e, next) => void actions.rsvp(e, next)}
+                onFollow={(e, on) => void actions.follow(e, on)}
+                failure={actions.failed}
               />
-            </div>
-            <ul className="mt-5 flex flex-col" aria-label="Upcoming events">
-              {rest.map((event) => (
-                <li key={event.id}>
-                  <EventRow
-                    event={event}
-                    href={`${EVENTS_HOME}/${event.id}`}
-                    selected={event.id === detailId}
-                  />
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </section>
-      <section
-        aria-label="Event detail"
-        className={clsx("min-w-0 flex-1", !selectedId && "hidden md:block")}
-      >
-        <EventDetail
-          state={detail.state}
-          onRetry={detail.reload}
-          onRsvp={(e, next) => void actions.rsvp(e, next)}
-          onFollow={(e, on) => void actions.follow(e, on)}
-          failure={actions.failed}
-        />
-      </section>
-    </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </AppPage>
   );
 }

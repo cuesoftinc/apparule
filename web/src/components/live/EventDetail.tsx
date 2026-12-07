@@ -37,6 +37,10 @@ import { DateBlock } from "./live-parts";
 
 const EVENTS_HOME = "/dashboard/events";
 
+/** The pane fills the page on a phone and the split pane's height from 880. */
+const PANE =
+  "flex min-h-screen flex-col min-[880px]:min-h-0 min-[880px]:shrink-0 min-[880px]:grow";
+
 const FOOT =
   "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-[15px] font-bold transition-colors duration-120 ease-standard motion-reduce:transition-none";
 
@@ -104,7 +108,7 @@ function Banner({
 
 function PaneHeader({ title }: { title: string }) {
   return (
-    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4">
+    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4 min-[880px]:hidden">
       <Link
         href={EVENTS_HOME}
         aria-label="Back to events"
@@ -112,7 +116,7 @@ function PaneHeader({ title }: { title: string }) {
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>
-      <h1 className="text-body-lg font-bold text-text">{title}</h1>
+      <h2 className="text-body-lg font-bold text-text">{title}</h2>
       <span />
     </header>
   );
@@ -120,15 +124,18 @@ function PaneHeader({ title }: { title: string }) {
 
 export function EventDetailSkeleton() {
   return (
-    <div data-testid="event-skeleton" className="flex min-h-screen flex-col">
-      <Skeleton kind="media" className="h-[220px] rounded-t-[32px]" />
-      <div className="flex flex-1 flex-col px-4 pt-5">
+    <div data-testid="event-skeleton" className={PANE}>
+      <Skeleton
+        kind="media"
+        className="h-[220px] rounded-t-[32px] min-[880px]:h-[280px] min-[880px]:rounded-2xl"
+      />
+      <div className="flex flex-1 flex-col px-4 pt-5 min-[880px]:px-0 min-[880px]:pt-6">
         <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
         <SkeletonBlock className="mt-5 h-2.5 rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
-        <div className="mt-6 md:mb-14 md:mt-auto">
+        <div className="mt-6 md:mb-14 md:mt-auto min-[880px]:mb-0">
           <Button kind="tonal" className="h-[52px] w-full" disabled>
             Add to Calendar
           </Button>
@@ -173,12 +180,8 @@ function EventBody({
   const { when, people } = infoLines(event, phase);
   const city = event.venue?.city ?? "Online";
   return (
-    <article
-      data-testid="event-detail"
-      data-phase={phase}
-      className="flex min-h-screen flex-col"
-    >
-      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-[32px] bg-raised">
+    <article data-testid="event-detail" data-phase={phase} className={PANE}>
+      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-[32px] bg-raised min-[880px]:h-[280px] min-[880px]:rounded-2xl">
         {event.cover_url ? (
           <Image
             src={event.cover_url}
@@ -196,12 +199,12 @@ function EventBody({
         <Link
           href={EVENTS_HOME}
           aria-label="Back to events"
-          className="absolute left-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+          className="absolute left-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media min-[880px]:hidden transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
         >
           <ChevronLeft size={24} aria-hidden />
         </Link>
       </div>
-      <div className="flex flex-1 flex-col px-4 pt-5">
+      <div className="flex flex-1 flex-col px-4 pt-5 min-[880px]:px-0 min-[880px]:pt-6">
         <div className="flex items-center gap-4">
           <DateBlock
             iso={event.starts_at}
@@ -209,9 +212,9 @@ function EventBody({
             className="w-11"
           />
           <div className="min-w-0">
-            <h1 className="font-display text-[26px] font-bold leading-8 text-text">
+            <h2 className="font-display text-[26px] font-bold leading-8 text-text">
               {event.title}
-            </h1>
+            </h2>
             <p className="text-body-lg text-text-2">
               Hosted by {event.host.display_name}
             </p>
@@ -294,7 +297,7 @@ function EventBody({
             </button>
           )}
         </div>
-        <div className="mt-6 pb-28 md:mt-auto md:pb-14 md:pt-6">
+        <div className="mt-6 pb-28 md:mt-auto md:pb-14 md:pt-6 min-[880px]:pb-0">
           {phase === "live" && event.live ? (
             <Link
               href={`/dashboard/live/${event.live.stream_id}`}
@@ -365,11 +368,7 @@ export function EventDetail({
   if (state.status === "loading") return <EventDetailSkeleton />;
   if (state.status === "error") {
     return (
-      <div
-        data-testid="event-detail"
-        data-state="error"
-        className="flex min-h-screen flex-col"
-      >
+      <div data-testid="event-detail" data-state="error" className={PANE}>
         <PaneHeader title="Event" />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
@@ -385,11 +384,7 @@ export function EventDetail({
   }
   if (state.status === "denied" || !state.data) {
     return (
-      <div
-        data-testid="event-detail"
-        data-state="denied"
-        className="flex min-h-screen flex-col"
-      >
+      <div data-testid="event-detail" data-state="denied" className={PANE}>
         <PaneHeader title="Event" />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"

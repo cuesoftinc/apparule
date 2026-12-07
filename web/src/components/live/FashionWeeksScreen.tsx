@@ -1,15 +1,24 @@
 "use client";
 
 // Fashion Weeks (LV9 with LV10, pages.md D-7 `/app/fashion-weeks`): the weeks
-// on the left, the chosen week with its runways and events on the right.
-// Phone width shows one at a time. A list that is loading, empty or failed
-// shows as a single centred column.
+// on the left, the chosen week with its runways and events on the right. On
+// the desktop scaffold the two sit side by side from 880 (the split-page
+// threshold); under it one shows at a time, the week on its own route. A
+// list that is loading, empty or failed takes the whole body, its state
+// centred in the space left.
 import clsx from "clsx";
 import { Calendar, ChevronLeft } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+  PageToolbar,
+} from "@/components/dashboard/page-scaffold";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useFashionWeek, useFashionWeeks } from "@/controllers/use-events";
@@ -18,11 +27,11 @@ import type { FashionWeek } from "@/models/entities/live";
 import {
   EventRow,
   FashionWeekCard,
-  LiveColumn,
   LiveTile,
   SectionHead,
   TileGrid,
 } from "./live-parts";
+import { SPLIT_LIST } from "./live-page";
 
 const HOME = "/dashboard/fashion-weeks";
 
@@ -55,7 +64,7 @@ function Chips({
     <div
       role="group"
       aria-label="Filter fashion weeks"
-      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]"
+      className="-mt-1.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
     >
       {FILTERS.map((f) => (
         <ChoiceChip
@@ -74,7 +83,11 @@ function Chips({
 
 function ListSkeleton() {
   return (
-    <div aria-hidden data-testid="fashion-weeks-skeleton" className="mt-4">
+    <div
+      aria-hidden
+      data-testid="fashion-weeks-skeleton"
+      className="mt-4 md:mt-0"
+    >
       {[0, 1].map((i) => (
         <div key={i} className={i ? "mt-6" : undefined}>
           <Skeleton kind="media" className="h-[140px] rounded-2xl" />
@@ -88,7 +101,7 @@ function ListSkeleton() {
 
 function PaneHeader({ title }: { title: string }) {
   return (
-    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center pt-4">
+    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center pt-4 min-[880px]:hidden">
       <Link
         href={HOME}
         aria-label="Back to fashion weeks"
@@ -96,7 +109,7 @@ function PaneHeader({ title }: { title: string }) {
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>
-      <h1 className="text-body-lg font-bold text-text">{title}</h1>
+      <h2 className="text-body-lg font-bold text-text">{title}</h2>
       <span />
     </header>
   );
@@ -104,13 +117,25 @@ function PaneHeader({ title }: { title: string }) {
 
 function PaneSkeleton() {
   return (
-    <div aria-hidden data-testid="fashion-week-skeleton" className="mt-2">
-      <Skeleton kind="media" className="h-[140px] rounded-2xl" />
+    <div
+      aria-hidden
+      data-testid="fashion-week-skeleton"
+      className="mt-2 min-[880px]:mt-0"
+    >
+      <Skeleton kind="media" className="h-[140px] rounded-2xl md:h-[240px]" />
       <SkeletonBlock className="mt-3 h-2.5 w-[120px] rounded-pill" />
       <SkeletonBlock className="mt-3 h-2 w-[86px] rounded-pill" />
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        <Skeleton kind="media" className="h-[260px] rounded-2xl" />
-        <Skeleton kind="media" className="h-[260px] rounded-2xl" />
+      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(212px,1fr))] md:grid-rows-[auto] md:gap-x-4 md:gap-y-0 md:overflow-hidden md:[grid-auto-rows:0]">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton
+            key={i}
+            kind="media"
+            className={clsx(
+              "h-[260px] rounded-2xl md:aspect-[4/5] md:h-auto",
+              i > 1 && "max-md:hidden",
+            )}
+          />
+        ))}
       </div>
     </div>
   );
@@ -143,7 +168,7 @@ function WeekPane({
     <div
       data-testid="fashion-week"
       data-state={state.status === "ready" && !week ? "denied" : state.status}
-      className="flex min-h-screen flex-col px-4"
+      className="flex min-h-screen flex-col px-4 min-[880px]:min-h-0 min-[880px]:shrink-0 min-[880px]:grow min-[880px]:px-0"
     >
       <PaneHeader title="Fashion Week" />
       {state.status === "loading" ? <PaneSkeleton /> : null}
@@ -172,7 +197,11 @@ function WeekPane({
       ) : null}
       {week ? (
         <>
-          <FashionWeekCard week={week} onShowRunways={() => go("runways")} />
+          <FashionWeekCard
+            week={week}
+            tall
+            onShowRunways={() => go("runways")}
+          />
           {(week.runways?.length ?? 0) + (week.events?.length ?? 0) === 0 ? (
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -264,117 +293,138 @@ export function FashionWeeksScreen({
   const slug = selectedSlug ?? shown[0]?.slug ?? null;
   const detail = useFashionWeek(slug);
 
-  if (weeks && weeks.length === 0 && !selectedSlug) {
-    return (
-      <LiveColumn testId="fashion-weeks" state="empty">
-        <AdsHeader
-          title="Fashion Weeks"
-          backHref="/dashboard/live"
-          backLabel="Back to runways"
-        />
-        <AdsStateMessage
-          bodyClassName="max-w-[280px]"
-          kind="empty"
-          icon={Calendar}
-          className="my-auto"
-          title="No fashion weeks listed yet"
-          body="We are adding Nigerian and African fashion weeks. Check back soon."
-          actionLabel="Browse Events"
-          actionHref="/dashboard/events"
-        />
-      </LiveColumn>
-    );
-  }
-  if (list.state.status !== "ready" && !selectedSlug) {
-    return (
-      <LiveColumn testId="fashion-weeks" state={list.state.status}>
-        <AdsHeader
-          title="Fashion Weeks"
-          backHref="/dashboard/live"
-          backLabel="Back to runways"
-        />
-        {list.state.status === "loading" ? (
-          <>
-            <Chips filter="all" onChange={() => undefined} disabled />
-            <ListSkeleton />
-          </>
-        ) : null}
-        {list.state.status === "error" ? (
-          <AdsStateMessage
-            bodyClassName="max-w-[280px]"
-            kind={list.state.offline ? "offline" : "error"}
-            className="my-auto"
-            title="Couldn't load fashion weeks"
-            body="Check your connection and try again."
-            actionLabel="Try Again"
-            onAction={list.reload}
-          />
-        ) : null}
-      </LiveColumn>
-    );
-  }
+  const listless = list.state.status !== "ready" || weeks?.length === 0;
+  const alone = listless && !selectedSlug;
+  const router = useRouter();
 
   return (
-    <div
-      data-testid="fashion-weeks"
-      data-state="ready"
-      className="flex min-h-screen w-full"
-    >
-      <section
-        aria-label="Fashion weeks"
-        className={clsx(
-          "flex w-full flex-col px-4 md:w-[339px] md:shrink-0 min-[1264px]:w-[382px]",
-          selectedSlug && "hidden md:flex",
-        )}
+    <AppPage fill={!alone}>
+      <div
+        data-testid="fashion-weeks"
+        data-state={
+          weeks ? (weeks.length === 0 ? "empty" : "ready") : list.state.status
+        }
+        className="flex min-h-0 flex-1 flex-col"
       >
-        <AdsHeader
-          title="Fashion Weeks"
-          backHref="/dashboard/live"
-          backLabel="Back to runways"
-        />
-        <Chips filter={filter} onChange={setFilter} />
-        {list.state.status === "loading" ? <ListSkeleton /> : null}
-        {list.state.status === "error" ? (
-          <AdsStateMessage
-            bodyClassName="max-w-[280px]"
-            kind={list.state.offline ? "offline" : "error"}
-            className="mt-16"
-            title="Couldn't load fashion weeks"
-            body="Check your connection and try again."
-            actionLabel="Try Again"
-            onAction={list.reload}
+        {/* On a week's own route under 880 the week is the page. */}
+        <div
+          className={clsx(
+            "flex shrink-0 flex-col",
+            selectedSlug && "hidden min-[880px]:flex",
+          )}
+        >
+          <PageHeader
+            title="Fashion Weeks"
+            back={{
+              label: "Back to runways",
+              onBack: () => router.push("/dashboard/live"),
+            }}
           />
+          {weeks?.length === 0 && !selectedSlug ? null : (
+            <PageToolbar>
+              <Chips
+                filter={list.state.status === "ready" ? filter : "all"}
+                onChange={setFilter}
+                disabled={list.state.status !== "ready"}
+              />
+            </PageToolbar>
+          )}
+        </div>
+        {alone && list.state.status === "loading" ? (
+          <PageBody className="px-4 md:px-0">
+            <ListSkeleton />
+          </PageBody>
         ) : null}
-        {weeks ? (
-          <>
-            <ul className="mt-4 flex flex-col gap-4" aria-label="Fashion weeks">
-              {shown.map((week) => (
-                <li key={week.id}>
-                  <FashionWeekCard
-                    week={week}
-                    href={`${HOME}/${week.slug}`}
-                    selected={week.slug === slug}
-                  />
-                </li>
-              ))}
-            </ul>
-            {shown.length === 0 ? (
-              <p className="px-2 py-16 text-center text-body text-text-2">
-                No fashion weeks match this filter
-              </p>
-            ) : null}
-            <p className="mt-6 px-1 text-micro text-text-2">
-              Dates come from each organiser&rsquo;s public calendar.
-            </p>
-          </>
+        {alone && list.state.status === "error" ? (
+          <PageState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind={list.state.offline ? "offline" : "error"}
+              title="Couldn't load fashion weeks"
+              body="Check your connection and try again."
+              actionLabel="Try Again"
+              onAction={list.reload}
+            />
+          </PageState>
         ) : null}
-      </section>
-      <section
-        aria-label="Fashion week detail"
-        className={clsx("min-w-0 flex-1", !selectedSlug && "hidden md:block")}
-      >
-        <WeekPane state={detail.state} onRetry={detail.reload} />
-      </section>
-    </div>
+        {alone && weeks?.length === 0 ? (
+          <PageState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind="empty"
+              icon={Calendar}
+              title="No fashion weeks listed yet"
+              body="We are adding Nigerian and African fashion weeks. Check back soon."
+              actionLabel="Browse Events"
+              actionHref="/dashboard/events"
+            />
+          </PageState>
+        ) : null}
+        {alone ? null : (
+          <div className="flex min-h-0 w-full flex-1 md:mt-6 min-[880px]:gap-8">
+            <section
+              aria-label="Fashion weeks"
+              data-testid="fashion-weeks-list-pane"
+              className={clsx(
+                "w-full px-4 md:px-0",
+                SPLIT_LIST,
+                selectedSlug && "hidden min-[880px]:block",
+              )}
+            >
+              {list.state.status === "loading" ? <ListSkeleton /> : null}
+              {list.state.status === "error" ? (
+                <AdsStateMessage
+                  bodyClassName="max-w-[280px]"
+                  kind={list.state.offline ? "offline" : "error"}
+                  className="mt-16"
+                  title="Couldn't load fashion weeks"
+                  body="Check your connection and try again."
+                  actionLabel="Try Again"
+                  onAction={list.reload}
+                />
+              ) : null}
+              {weeks ? (
+                <>
+                  <ul
+                    className="mt-4 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-2 min-[880px]:flex"
+                    aria-label="Fashion weeks"
+                  >
+                    {shown.map((week) => (
+                      <li key={week.id}>
+                        <FashionWeekCard
+                          week={week}
+                          href={`${HOME}/${week.slug}`}
+                          selected={week.slug === slug}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                  {shown.length === 0 ? (
+                    <p className="px-2 py-16 text-center text-body text-text-2">
+                      No fashion weeks match this filter
+                    </p>
+                  ) : null}
+                  <p className="mt-6 px-1 pb-6 text-micro text-text-2">
+                    Dates come from each organiser&rsquo;s public calendar.
+                  </p>
+                </>
+              ) : null}
+            </section>
+            <section
+              aria-label="Fashion week detail"
+              data-testid="fashion-week-pane"
+              className={clsx(
+                "min-w-0 flex-1 min-[880px]:overflow-y-auto",
+                selectedSlug
+                  ? "flex flex-col"
+                  : "hidden min-[880px]:flex min-[880px]:flex-col",
+              )}
+            >
+              <WeekPane state={detail.state} onRetry={detail.reload} />
+            </section>
+          </div>
+        )}
+      </div>
+    </AppPage>
   );
 }

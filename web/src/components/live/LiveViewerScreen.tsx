@@ -18,7 +18,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Avatar } from "@/components/ui/Avatar";
@@ -29,7 +28,8 @@ import { formatMoney } from "@/lib/format";
 import type { LiveStream } from "@/models/entities/live";
 import styles from "./live.module.css";
 import { formatClock, formatDay } from "./live-format";
-import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
+import { LiveBadge, ViewerCount } from "./live-parts";
+import { StatePage } from "./live-page";
 import {
   REACTIONS,
   RoomBanner,
@@ -41,6 +41,7 @@ import {
 } from "./LiveRoom";
 
 const RUNWAYS = "/dashboard/live";
+const BACK = { label: "Back to runways", href: RUNWAYS };
 
 function useLeave() {
   const router = useRouter();
@@ -391,13 +392,11 @@ function Upcoming({ stream }: { stream: LiveStream }) {
     ? `${formatDay(stream.scheduled_at)} at ${formatClock(stream.scheduled_at)}`
     : null;
   return (
-    <LiveColumn testId="live-upcoming" state="upcoming">
-      <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
+    <StatePage title="Live" back={BACK} testId="live-upcoming" state="upcoming">
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind="empty"
         icon={Radio}
-        className="my-auto"
         title={`${stream.host.display_name} is not live yet`}
         body={
           when
@@ -424,7 +423,7 @@ function Upcoming({ stream }: { stream: LiveStream }) {
           });
         }}
       />
-    </LiveColumn>
+    </StatePage>
   );
 }
 
@@ -453,58 +452,54 @@ export function LiveViewerScreen({ id }: { id: string }) {
   if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;
   if (state.phase === "ended") {
     return (
-      <LiveColumn testId="live-ended-page" state="ended">
-        <AdsHeader
-          title="Live"
-          backHref={RUNWAYS}
-          backLabel="Back to runways"
-        />
+      <StatePage
+        title="Live"
+        back={BACK}
+        testId="live-ended-page"
+        state="ended"
+      >
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="empty"
           icon={Check}
-          className="my-auto"
           title="This live has ended"
           body="You can watch the replay once the host posts it."
           actionLabel="Back to Runways"
           actionHref={RUNWAYS}
         />
-      </LiveColumn>
+      </StatePage>
     );
   }
   if (state.phase === "unavailable") {
     return (
-      <LiveColumn testId="live-unavailable" state="denied">
-        <AdsHeader
-          title="Live"
-          backHref={RUNWAYS}
-          backLabel="Back to runways"
-        />
+      <StatePage
+        title="Live"
+        back={BACK}
+        testId="live-unavailable"
+        state="denied"
+      >
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="my-auto"
           title="This stream isn't available"
           body="It may have ended, or the host has stopped sharing it with you."
           actionLabel="Browse Runways"
           actionHref={RUNWAYS}
         />
-      </LiveColumn>
+      </StatePage>
     );
   }
   return (
-    <LiveColumn testId="live-error" state="error">
-      <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
+    <StatePage title="Live" back={BACK} testId="live-error" state="error">
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind={state.offline ? "offline" : "error"}
-        className="my-auto"
         title="Couldn't load this live"
         body="Check your connection and try again."
         actionLabel="Try Again"
         onAction={retry}
       />
-    </LiveColumn>
+    </StatePage>
   );
 }
