@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
-import 'package:apparule/src/features/capabilities/data/post_snapshots.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
@@ -468,8 +468,10 @@ void main() {
       tester,
       postRepository: postRepository,
       overrides: <Override>[
-        postsAcceptSnapshotProvider.overrideWith(
-          (ref) => fetchPostsAcceptSnapshot(dio),
+        // The store build's wiring (di.dart): the one capabilities report.
+        capabilitiesProvider.overrideWith((ref) => fetchCapabilities(dio)),
+        postsSnapshotAllowedProvider.overrideWith(
+          (ref) => postsSnapshotAllowed(ref.watch(capabilitiesProvider)),
         ),
       ],
     );
@@ -517,8 +519,10 @@ void main() {
     await bootToComposer(
       tester,
       overrides: <Override>[
-        postsAcceptSnapshotProvider.overrideWith(
-          (ref) => fetchPostsAcceptSnapshot(dio),
+        // The store build's wiring (di.dart): the one capabilities report.
+        capabilitiesProvider.overrideWith((ref) => fetchCapabilities(dio)),
+        postsSnapshotAllowedProvider.overrideWith(
+          (ref) => postsSnapshotAllowed(ref.watch(capabilitiesProvider)),
         ),
       ],
     );

@@ -18,6 +18,20 @@ enum Capability {
   final String wire;
 }
 
+/// Whether a new post may carry the vault's measurement snapshot
+/// (docs/pages.md C15): only a report that answers `posts_snapshot: true`
+/// says yes, and nothing is offered while the report is loading or could not
+/// be read. The fakes take one; `API_URL` runs read [capabilitiesProvider]
+/// through [postsSnapshotAllowed] (di.dart).
+final Provider<bool> postsSnapshotAllowedProvider = Provider<bool>(
+  (ref) => true,
+);
+
+/// The answer of [postsSnapshotAllowedProvider] for a run that reads the
+/// server's report.
+bool postsSnapshotAllowed(AsyncValue<Capabilities> report) =>
+    report.value?.postsSnapshot ?? false;
+
 /// Which optional parts the server runs. Only a part the server says is off
 /// (`false`) is off; a missing key reads as on.
 @immutable
@@ -29,6 +43,7 @@ class Capabilities {
     this.live = true,
     this.adsMedia = true,
     this.realtime = true,
+    this.postsSnapshot = false,
   });
 
   factory Capabilities.fromJson(Map<String, dynamic> json) => Capabilities(
@@ -38,11 +53,17 @@ class Capabilities {
     live: json['live'] != false,
     adsMedia: json['ads_media'] != false,
     realtime: json['realtime'] != false,
+    postsSnapshot: json['posts_snapshot'] == true,
   );
 
   /// Every part on: the fakes, an unreachable server (the typed
   /// `capability_unavailable` error still guards each call) and tests.
   static const Capabilities all = Capabilities();
+
+  /// `posts_snapshot`: a post may carry a measurement snapshot. Unlike the
+  /// parts above it is on only where the server says `true`; a report that
+  /// leaves it out (every server today) takes none.
+  final bool postsSnapshot;
 
   final bool uploadsImages;
   final bool uploadsVideo;
@@ -68,11 +89,19 @@ class Capabilities {
       other.reels == reels &&
       other.live == live &&
       other.adsMedia == adsMedia &&
-      other.realtime == realtime;
+      other.realtime == realtime &&
+      other.postsSnapshot == postsSnapshot;
 
   @override
-  int get hashCode =>
-      Object.hash(uploadsImages, uploadsVideo, reels, live, adsMedia, realtime);
+  int get hashCode => Object.hash(
+    uploadsImages,
+    uploadsVideo,
+    reels,
+    live,
+    adsMedia,
+    realtime,
+    postsSnapshot,
+  );
 }
 
 /// The capabilities the screens read; the default is every part on (the

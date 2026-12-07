@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/capabilities/data/post_snapshots.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -153,8 +153,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   Future<void> _post() async {
     final l10n = context.l10n;
     // The toggle's value goes out only where the toggle was drawn.
-    final snapshotOffered =
-        ref.read(postsAcceptSnapshotProvider).value ?? false;
+    final snapshotOffered = ref.read(postsSnapshotAllowedProvider);
     setState(() => _posting = true);
     // The gate's refusal is an answer, not a failure: it is kept out of
     // the toast and shown on the photo it names.
@@ -235,8 +234,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final typography = theme.extension<AppTypography>()!;
 
     // The snapshot toggle waits on the server (docs/pages.md C15).
-    final snapshotOffered =
-        ref.watch(postsAcceptSnapshotProvider).value ?? false;
+    final snapshotOffered = ref.watch(postsSnapshotAllowedProvider);
 
     // A refused photo has to leave before the post can go out.
     final canPost =
