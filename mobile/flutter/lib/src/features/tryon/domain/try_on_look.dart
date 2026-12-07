@@ -104,6 +104,21 @@ class TryOnLook {
   String? get initialColourId => colours.any((c) => c.id == savedColourId)
       ? savedColourId
       : colours.firstOrNull?.id;
+
+  /// Whether the look offers a fabric or colour to choose (and so to save).
+  bool get hasOptions => fabrics.isNotEmpty || colours.isNotEmpty;
+
+  /// Whether Try On draws the draped render: the server serves renders
+  /// ([rendersServed], its `try_on_render` capability) and this look has one.
+  bool drawsRender({required bool rendersServed}) =>
+      rendersServed && renderUrl != null;
+
+  /// Whether Try On has anything for this look: the render, a fit point to
+  /// read against the body, or a fabric or colour to choose.
+  bool offersTryOn({required bool rendersServed}) =>
+      drawsRender(rendersServed: rendersServed) ||
+      fitPoints.isNotEmpty ||
+      hasOptions;
 }
 
 /// One fit read-out: the customer's measurement at a region and whether the

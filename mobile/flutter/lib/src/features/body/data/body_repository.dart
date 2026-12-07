@@ -1,12 +1,14 @@
 import 'package:apparule/src/core/data/api_client.dart';
+import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The signed-in person's 3D body (the Your Body screen and the Try On fit
-/// read). The measurements come from the vault's newest scan; the API stores
-/// no rendered views or model yet, so a served body draws none.
+/// read). The measurements come from the vault's newest scan; the views come
+/// from the session's `views` once the server stores them (`body_views` in
+/// its capabilities report), and until then a served body draws none.
 abstract class BodyRepository {
   /// The body built from the newest saved scan, or null before the first.
   Future<BodyProfile?> currentBody();
@@ -20,11 +22,12 @@ typedef BodySource = ({
 });
 
 /// The newest scan that carries a height and every measure the body shows;
-/// a manual session has no photos, so it never builds a body. [renders] are
-/// the views it is drawn with.
+/// a manual session has no photos, so it never builds a body. [renders] and
+/// [modelUrl] are the views it is drawn with.
 BodyProfile? bodyFromSessions(
   Iterable<BodySource> newestFirst, {
   BodyRenders renders = BodyRenders.none,
+  String? modelUrl,
 }) {
   for (final source in newestFirst) {
     final height = source.heightCm;
@@ -53,47 +56,16 @@ BodyProfile? bodyFromSessions(
       shoulderCm: shoulder,
       trouserLengthCm: trouser,
       renders: renders,
+      modelUrl: modelUrl,
     );
   }
   return null;
 }
 
-/// The dev bundle's stand-in views, drawn over the sample vault (C35).
-const BodyRenders kSampleBodyRenders = BodyRenders(
-  front: '/demo/body-render-front.jpg',
-  side: '/demo/body-render-side.jpg',
-  back: '/demo/body-render-back.jpg',
-);
-
-/// Reads the vault through [MeasurementRepository], the same source the
-/// vault screen uses, on the dev set (no `API_URL`): the sample vault drawn
-/// with the dev bundle's stand-in views.
-class BodyRepositoryVault implements BodyRepository {
-  const BodyRepositoryVault(this._measurements);
-
-  final MeasurementRepository _measurements;
-
-  @override
-  Future<BodyProfile?> currentBody() async {
-    final sessions = await _measurements.vaultSessions();
-    return bodyFromSessions(
-      sessions.map(
-        (session) => (
-          method: session.method,
-          heightCm: session.inputHeightCm,
-          measurementsCm: <String, double>{
-            for (final measurement in session.measurements)
-              measurement.name: measurement.valueCm,
-          },
-        ),
-      ),
-      renders: kSampleBodyRenders,
-    );
-  }
-}
-
 /// `GET /api/v1/me/sessions` (own vault, newest first) over the shared Dio
-/// client; the bearer token rides the client's interceptor.
+/// client; the bearer token rides the client's interceptor. A session's
+/// `views` (`{front_url, side_url, back_url, model_url}`, null until the
+/// server stores body views) are the views the body is drawn with.
 class BodyRepositoryApi implements BodyRepository {
   const BodyRepositoryApi(this._dio);
 
@@ -105,10 +77,28 @@ class BodyRepositoryApi implements BodyRepository {
   Future<BodyProfile?> currentBody() async {
     final response = await _dio.get<Map<String, dynamic>>(sessionsPath);
     final items = (response.data?['items'] as List<dynamic>?) ?? <dynamic>[];
-    return bodyFromSessions(
-      items.whereType<Map<String, dynamic>>().where(_isSaved).map(_source),
-    );
+    for (final session in items.whereType<Map<String, dynamic>>().where(
+      _isSaved,
+    )) {
+      final views = session['views'] is Map<String, dynamic>
+          ? session['views'] as Map<String, dynamic>
+          : const <String, dynamic>{};
+      final body = bodyFromSessions(
+        <BodySource>[_source(session)],
+        renders: BodyRenders(
+          front: _url(views['front_url']),
+          side: _url(views['side_url']),
+          back: _url(views['back_url']),
+        ),
+        modelUrl: _url(views['model_url']),
+      );
+      if (body != null) return body;
+    }
+    return null;
   }
+
+  static String? _url(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
 
   static bool _isSaved(Map<String, dynamic> session) =>
       session['status'] == 'complete';
@@ -124,29 +114,6 @@ class BodyRepositoryApi implements BodyRepository {
           row['name'] as String: (row['value_cm'] as num).toDouble(),
     },
   );
-}
-
-/// Fixed body for tests and previews: Figma file A's Your Body numbers.
-class BodyRepositoryFake implements BodyRepository {
-  const BodyRepositoryFake({this.body = figmaBody});
-
-  /// The Your Body frame: bust 36.5, waist 29.0, hips 41.0, height 5 ft 8 in,
-  /// shoulder 15.0 and trouser length 40.0 inches, within 0.6 in.
-  static const BodyProfile figmaBody = BodyProfile(
-    heightCm: 172.7,
-    torsoCm: 92.71,
-    waistCm: 73.66,
-    hipCm: 104.14,
-    shoulderCm: 38.1,
-    trouserLengthCm: 101.6,
-    accuracyCm: 1.52,
-    renders: kSampleBodyRenders,
-  );
-
-  final BodyProfile? body;
-
-  @override
-  Future<BodyProfile?> currentBody() async => body;
 }
 
 /// The body repository: the API when `API_URL` is defined (dev and prod

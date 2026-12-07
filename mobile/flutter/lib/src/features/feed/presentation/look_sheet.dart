@@ -13,12 +13,14 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,18 +28,21 @@ import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The title of the look behind a post, where the caller has none.
-final FutureProviderFamily<String, String> _lookTitleProvider = FutureProvider
+/// The look behind a post: its title where the caller has none, and whether
+/// Try On has anything for it.
+final FutureProviderFamily<TryOnLook, String> _lookProvider = FutureProvider
     .autoDispose
-    .family<String, String>(
-      (ref, postId) async =>
-          (await ref.watch(tryOnRepositoryProvider).look(postId)).title,
+    .family<TryOnLook, String>(
+      (ref, postId) => ref.watch(tryOnRepositoryProvider).look(postId),
     );
 
 /// The Look Sheet card of medium and expanded windows (Figma Look Sheet, its
 /// Try On, Loading and Error states): the look's picture, its designer with
 /// Follow, the price, the fit read-out and the two ways on, Request This
-/// Look and Try On. [tryOn] makes Try On the primary button.
+/// Look and Try On. [tryOn] makes Try On the primary button. Try On shows
+/// once the look is known to offer something to try (a render the server
+/// serves, a fit point or a fabric or colour); otherwise Request This Look
+/// stands alone as the primary button.
 class LookSheet extends ConsumerStatefulWidget {
   const LookSheet({
     required this.postId,
@@ -77,14 +82,22 @@ class _LookSheetState extends ConsumerState<LookSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final post = ref.watch(postDetailViewModelProvider(widget.postId));
-    final fallback = ref.watch(_lookTitleProvider(widget.postId)).value;
-    final title = widget.title ?? fallback ?? '';
+    final look = ref.watch(_lookProvider(widget.postId)).value;
+    final title = widget.title ?? look?.title ?? '';
     return Sheet(
       title: title,
       compactHead: true,
       bodyPadding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
       child: switch (post) {
-        AsyncValue(:final value?) => _body(context, value),
+        AsyncValue(:final value?) => _body(
+          context,
+          value,
+          tryable:
+              look?.offersTryOn(
+                rendersServed: ref.capabilityOn(Capability.tryOnRender),
+              ) ??
+              false,
+        ),
         AsyncError() => StateMessage(
           kind: StateMessageKind.error,
           icon: LucideIcons.circleAlert,
@@ -101,7 +114,7 @@ class _LookSheetState extends ConsumerState<LookSheet> {
     );
   }
 
-  Widget _body(BuildContext context, Post post) {
+  Widget _body(BuildContext context, Post post, {required bool tryable}) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
@@ -219,20 +232,25 @@ class _LookSheetState extends ConsumerState<LookSheet> {
         Row(
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
-            action(l10n.lookSheetRequest, _request, main: !widget.tryOn),
             action(
-              l10n.tryOnTitle,
-              () => _go(
-                () => unawaited(
-                  Navigator.of(widget.outer).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => TryOnScreen(postId: post.id),
+              l10n.lookSheetRequest,
+              _request,
+              main: !(widget.tryOn && tryable),
+            ),
+            if (tryable)
+              action(
+                l10n.tryOnTitle,
+                () => _go(
+                  () => unawaited(
+                    Navigator.of(widget.outer).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TryOnScreen(postId: post.id),
+                      ),
                     ),
                   ),
                 ),
+                main: widget.tryOn,
               ),
-              main: widget.tryOn,
-            ),
           ],
         ),
         const SizedBox(height: AppSpaceTokens.s8),

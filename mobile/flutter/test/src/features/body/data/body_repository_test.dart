@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -203,6 +204,35 @@ void main() {
       expect(body?.renders.side, isNull);
       expect(body?.renders.back, isNull);
       expect(body?.modelUrl, isNull);
+    });
+
+    test("a session's served views draw the body it measures", () async {
+      final adapter = _StubAdapter(
+        page(<Map<String, dynamic>>[
+          // A manual session builds no body, so its views are not used.
+          <String, dynamic>{
+            ...wire('complete', 'manual', 172.7, _women),
+            'views': <String, dynamic>{'front_url': 'https://cdn/x.jpg'},
+          },
+          <String, dynamic>{
+            ...wire('complete', 'mediapipe_2d_v2', 172.7, _women),
+            'views': <String, dynamic>{
+              'front_url': 'https://cdn/front.jpg',
+              'side_url': '',
+              'back_url': 'https://cdn/back.jpg',
+              'model_url': 'https://cdn/body.glb',
+            },
+          },
+        ]),
+      );
+      final body = await BodyRepositoryApi(
+        Dio()..httpClientAdapter = adapter,
+      ).currentBody();
+      expect(body?.renders.front, 'https://cdn/front.jpg');
+      expect(body?.renders.side, isNull);
+      expect(body?.renders.back, 'https://cdn/back.jpg');
+      expect(body?.modelUrl, 'https://cdn/body.glb');
+      expect(body?.hasViews, isTrue);
     });
 
     test('an empty vault is a null body', () async {
