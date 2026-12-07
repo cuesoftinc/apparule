@@ -2,16 +2,23 @@
 
 // The right pane at /dashboard/messages: the "Your messages" prompt, or the
 // chat skeleton while the inbox is still loading.
+import clsx from "clsx";
 import { Composer } from "./Composer";
 import { ChatSkeleton } from "./ChatStates";
 import { NoChatSelected } from "./InboxPane";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { useMessages } from "./messages-context";
 
 export function MessagesHome() {
   const { openCompose, inboxLoading } = useMessages();
   if (inboxLoading) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col pt-6">
+      <div
+        className={clsx(
+          "flex min-h-0 flex-1 flex-col pt-2",
+          MESSAGES_FRAME.paneTop,
+        )}
+      >
         <header
           aria-hidden="true"
           className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4"

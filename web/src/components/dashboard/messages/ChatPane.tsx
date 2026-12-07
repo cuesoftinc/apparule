@@ -27,6 +27,7 @@ import { ChatIntro, ChatSkeleton, StaleBanner } from "./ChatStates";
 import { Composer } from "./Composer";
 import { GroupInfoPanel } from "./GroupInfoPanel";
 import { MessageActionsDialog } from "./MessageActionsDialog";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
@@ -179,11 +180,18 @@ export function ChatPane({ id }: { id: string }) {
     body = (
       <>
         <header className="flex h-14 shrink-0 items-center border-b border-border pl-1">
-          <RoundButton label="Back" onClick={back}>
+          <RoundButton
+            label="Back"
+            className={MESSAGES_FRAME.backToInbox}
+            onClick={back}
+          >
             <ChevronLeft size={24} aria-hidden />
           </RoundButton>
         </header>
-        <div className="flex flex-1 items-center justify-center">
+        <div
+          data-messages-state=""
+          className="flex flex-1 items-center justify-center"
+        >
           <ErrorState
             title="Couldn’t load this chat"
             onRetry={() => void chat.reload()}
@@ -317,8 +325,9 @@ export function ChatPane({ id }: { id: string }) {
       <section
         aria-label="Conversation"
         className={clsx(
-          "flex min-w-0 flex-1 flex-col pt-2 md:pt-6",
-          infoOpen && "hidden min-[1264px]:flex",
+          "flex min-w-0 flex-1 flex-col pt-2",
+          MESSAGES_FRAME.paneTop,
+          infoOpen && "hidden xl:flex",
         )}
       >
         {body}
@@ -326,7 +335,7 @@ export function ChatPane({ id }: { id: string }) {
       {infoOpen ? (
         <aside
           aria-label="Group"
-          className="flex min-w-0 flex-1 flex-col border-border min-[1264px]:w-[360px] min-[1264px]:flex-none min-[1264px]:border-l"
+          className="flex min-w-0 flex-1 flex-col border-border xl:w-[360px] xl:flex-none xl:border-l"
         >
           <GroupInfoPanel
             conversation={conversation}

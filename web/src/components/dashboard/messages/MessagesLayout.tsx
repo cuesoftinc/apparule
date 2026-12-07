@@ -1,16 +1,21 @@
 "use client";
 
-// /dashboard/messages — pages.md D-7: DM1 and DM3 as two panes from 744 px
-// (inbox 340, or 400 beside the wide rail, then the open chat or the "Your
-// messages" prompt), one pane below it (the inbox, or the open chat). When
-// the list has nothing to show (no conversation, or an empty, loading or
-// failed Requests folder) the inbox takes the centre as one column.
+// /dashboard/messages — pages.md D-7, laid out as the Figma Web Messages
+// master and Instagram's web inbox: the Messages frame (see
+// messages-frame.ts) is edge to edge beside the rail, not the scaffold's
+// 1200 px column. Under 744 one pane at a time (the phone screens); from
+// 744 to 879 one pane at a time beside the rail (the inbox, or the open
+// chat with its back arrow); from 880 the inbox (340, 400 from 1280) beside
+// the open chat or the "Your messages" prompt. With no conversation at all
+// the page is its title and the "No messages yet" state centred in the
+// space left; every other state sits in its own pane.
 import clsx from "clsx";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { useInbox } from "@/controllers/use-inbox";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { InboxPane } from "./InboxPane";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { MessagesContext } from "./messages-context";
 import { PeopleDialog } from "./PeopleDialog";
 
@@ -30,11 +35,13 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
   const inbox = useInbox(folder);
 
   const empty = !inbox.loading && !inbox.error && inbox.items.length === 0;
-  const bare = folder === "primary" && empty && selectedId === null;
-  const centred =
+  // Bare only when nothing waits in Requests either: the folder tabs stay
+  // while a request is unread, so it is never out of reach.
+  const bare =
+    folder === "primary" &&
+    empty &&
     selectedId === null &&
-    (bare ||
-      (folder === "requests" && (inbox.loading || inbox.error || empty)));
+    inbox.unread.requests === 0;
 
   const ctx = useMemo(
     () => ({
@@ -69,32 +76,34 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
     <MessagesContext.Provider value={ctx}>
       <div
         data-testid="messages"
-        data-layout={centred ? "single" : "panes"}
+        data-messages-frame=""
+        data-layout={bare ? "single" : "panes"}
         className={clsx(
           "flex min-h-0",
           selectedId === null ? "h-[calc(100dvh-6rem)] md:h-dvh" : "h-dvh",
         )}
       >
-        {centred ? (
-          <div className="flex min-w-0 flex-1 justify-center px-8 max-md:px-0">
-            <div className="flex min-w-0 max-w-[680px] flex-1 flex-col">
-              {inboxPane}
-            </div>
-          </div>
+        {bare ? (
+          <div className="flex min-w-0 flex-1 flex-col">{inboxPane}</div>
         ) : (
           <>
             <div
+              data-messages-list=""
               className={clsx(
-                "min-w-0 flex-col md:flex md:w-[340px] md:shrink-0 min-[1264px]:w-[400px]",
-                selectedId === null ? "flex flex-1 md:flex-none" : "hidden",
+                "min-w-0 flex-col",
+                MESSAGES_FRAME.list,
+                selectedId === null
+                  ? "flex flex-1 min-[880px]:flex-none"
+                  : "hidden min-[880px]:flex",
               )}
             >
               {inboxPane}
             </div>
             <div
+              data-messages-detail=""
               className={clsx(
-                "min-w-0 flex-1 flex-col md:flex",
-                selectedId === null ? "hidden" : "flex",
+                "min-w-0 flex-1 flex-col",
+                selectedId === null ? "hidden min-[880px]:flex" : "flex",
               )}
             >
               {children}
