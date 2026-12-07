@@ -27,6 +27,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
@@ -37,6 +38,15 @@ func main() {
 		slog.Error("exiting", "error", err)
 		os.Exit(1)
 	}
+}
+
+// prepareStore readies the database before the server takes traffic: it
+// applies the migrations, then refuses a review address another account holds.
+func prepareStore(ctx context.Context, db *repository.DB, a config.Auth) error {
+	if err := migrations.Apply(ctx, db.Pool); err != nil {
+		return err
+	}
+	return service.CheckReviewAddress(ctx, db, a)
 }
 
 func run() error {
@@ -63,10 +73,7 @@ func run() error {
 	}
 	defer a.Close()
 
-	if err := migrations.Apply(ctx, a.DB.Pool); err != nil {
-		return err
-	}
-	if err := service.CheckReviewAddress(ctx, a.DB, cfg.Auth); err != nil {
+	if err := prepareStore(ctx, a.DB, cfg.Auth); err != nil {
 		return err
 	}
 
