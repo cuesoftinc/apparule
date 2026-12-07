@@ -322,6 +322,12 @@ describe("Apparule Child Safety Standards", () => {
     expect(lines.length).toBeGreaterThan(35);
     for (const line of lines)
       expect(line.className, line.textContent ?? "").toContain("text-pretty");
+    const titles = [...container.querySelectorAll("[data-words]")];
+    expect(titles.length).toBe(6);
+    for (const title of titles)
+      expect(title.className, title.textContent ?? "").toContain(
+        "text-balance",
+      );
   });
 
   it("names no country, nationality or currency", () => {

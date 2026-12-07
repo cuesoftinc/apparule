@@ -149,7 +149,7 @@ export function SectionHeader({
   center?: boolean;
   titleId?: string;
   headingLevel?: "h1" | "h2";
-  /** The public pages' wrap: the subtitle never ends on a lone word. */
+  /** The public pages' wrap: the title and subtitle never end on a lone word. */
   prose?: boolean;
 }) {
   return (
@@ -161,7 +161,11 @@ export function SectionHeader({
       )}
     >
       <p className={ty("eyebrow")}>{eyebrow}</p>
-      <Heading id={titleId} data-words="" className={ty("section")}>
+      <Heading
+        id={titleId}
+        data-words=""
+        className={clsx(ty("section"), prose && "text-balance")}
+      >
         <SplitWords text={title} />
       </Heading>
       {subtitle ? (
