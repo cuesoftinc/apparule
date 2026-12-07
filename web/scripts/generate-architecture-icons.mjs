@@ -46,6 +46,8 @@ export const PALETTES = {
     screen: "#ece9fd",
     shadow: "#1e2433",
     shadowOpacity: 0.14,
+    // The silhouette's rim: at least 3:1 on the white tile, so no drawing washes out.
+    edge: mix("#a296f4", "#6d5be8", 0.5),
   },
   dark: {
     v1: mix("#a296f4", "#ece9fd", 0.55),
@@ -60,6 +62,7 @@ export const PALETTES = {
     screen: "#342f66",
     shadow: "#0e1220",
     shadowOpacity: 0.32,
+    edge: "#a296f4",
   },
 };
 
@@ -207,7 +210,7 @@ const sideGradient = (id, c) =>
 /** A soft contact shadow on the ground under a footprint of radius r. */
 function shadow(c, r = 1.2, cx = 0, cy = 0) {
   const [x, y] = P(cx, cy, 0);
-  return `<radialGradient id="s" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="${c.shadow}" stop-opacity="${c.shadowOpacity}"/><stop offset="0.7" stop-color="${c.shadow}" stop-opacity="${f(c.shadowOpacity * 0.6)}"/><stop offset="1" stop-color="${c.shadow}" stop-opacity="0"/></radialGradient><ellipse cx="${x}" cy="${f(y + 1)}" rx="${f(r * RX)}" ry="${f(r * RY)}" fill="url(#s)"/>`;
+  return `<!--s--><radialGradient id="s" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="${c.shadow}" stop-opacity="${c.shadowOpacity}"/><stop offset="0.7" stop-color="${c.shadow}" stop-opacity="${f(c.shadowOpacity * 0.6)}"/><stop offset="1" stop-color="${c.shadow}" stop-opacity="0"/></radialGradient><ellipse cx="${x}" cy="${f(y + 1)}" rx="${f(r * RX)}" ry="${f(r * RY)}" fill="url(#s)"/><!--/s-->`;
 }
 
 const violet = (c) => ({ top: c.v1, left: c.v2, right: c.v3 });
@@ -273,92 +276,153 @@ const DRAW = {
     );
   },
 
-  // A low disc with a lightning bolt over it: fast memory.
+  // A memory module standing in its slot, a lightning badge on it: fast, in memory.
   cache(c) {
-    const r = 1.05;
-    const h = 0.62;
-    const [bx, by] = P(0, 0, h + 0.3);
-    const bolt = `<polygon points="${[
-      [bx + 4, by - 40],
-      [bx - 9, by - 15],
-      [bx - 1, by - 15],
-      [bx - 5, by + 2],
-      [bx + 10, by - 24],
-      [bx + 2, by - 24],
-      [bx + 8, by - 40],
-    ]
-      .map((p) => p.map(f).join(","))
-      .join(" ")}" fill="${c.v3}"/>`;
-    const boltFace = `<polygon points="${[
-      [bx + 4, by - 40],
-      [bx - 9, by - 15],
-      [bx - 1, by - 15],
-      [bx - 5, by + 2],
-      [bx + 10, by - 24],
-      [bx + 2, by - 24],
-      [bx + 8, by - 40],
-    ]
-      .map((p) => p.map(f).join(","))
-      .join(" ")}" fill="${c.v2}"/>`;
-    return (
-      `<defs>${sideGradient("g", c)}</defs>` +
-      shadow(c, 1.4) +
-      side(0, 0, 0, h, r, r, "url(#g)") +
-      ellipse(0, 0, h, r, c.v1) +
-      ellipse(
-        0,
-        0,
-        h,
-        r * 0.66,
-        "none",
-        ` stroke="${c.v2}" stroke-width="1.4"`,
-      ) +
-      extrude(bolt, 3.2, 1.6) +
-      boltFace
-    );
-  },
-
-  // An event stream: messages in order on a rail, the newest leaving at the front.
-  stream(c) {
-    const rail = box([-1.45, -0.55, 0], [2.9, 1.1, 0.26], neutral(c));
-    const cube = (x, o) =>
-      `<g opacity="${o}">${box([x, -0.4, 0.26], [0.78, 0.8, 0.8], violet(c))}</g>`;
-    const chevron = inPlane(
-      "top",
-      0.26,
-      `<polyline points="1.02,-0.3 1.27,0 1.02,0.3" fill="none" stroke="${c.v3}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
-    );
-    return (
-      shadow(c, 1.6) +
-      rail +
-      chevron +
-      cube(-1.3, 0.4) +
-      cube(-0.4, 0.7) +
-      cube(0.5 - 0.02, 1)
-    );
-  },
-
-  // An open bucket, wider at the rim, with a band around it.
-  bucket(c) {
-    const r0 = 0.74;
-    const r1 = 1.02;
-    const h = 1.75;
-    return (
-      `<defs>${sideGradient("g", c)}</defs>` +
-      shadow(c, 1.1) +
-      side(0, 0, 0, h, r0, r1, "url(#g)") +
-      band(0, 0, h * 0.62, r0 + (r1 - r0) * 0.62, c.v1, 2.4) +
-      band(0, 0, h * 0.3, r0 + (r1 - r0) * 0.3, c.v1, 1.6) +
-      ellipse(0, 0, h, r1, c.v1) +
-      ellipse(0, 0, h - 0.02, r1 * 0.84, c.vMid) +
-      ellipse(
-        0,
-        0,
-        h - 0.02,
-        r1 * 0.84,
-        "none",
-        ` stroke="${c.v3}" stroke-width="1"`,
+    const x0 = -1.35;
+    const w = 2.7;
+    const y0 = -0.06;
+    const d = 0.14;
+    const zb = 0.3;
+    const h = 1.15;
+    const slot = box([x0 - 0.12, y0 - 0.16, 0], [w + 0.24, d + 0.32, zb], {
+      top: c.v2,
+      left: c.v3,
+      right: c.v3,
+    });
+    const board = box([x0, y0, zb], [w, d, h], violet(c));
+    const fy = y0 + d;
+    const chips = [0, 1, 2, 3]
+      .map(
+        (i) =>
+          `<rect x="${f(x0 + 0.2 + i * 0.6)}" y="${f(zb + 0.42)}" width="0.44" height="0.5" rx="0.05" fill="${c.v3}"/>`,
       )
+      .join("");
+    const pins = Array.from({ length: 11 }, (_, i) => i)
+      .filter((i) => i !== 6)
+      .map(
+        (i) =>
+          `<rect x="${f(x0 + 0.16 + i * 0.22)}" y="${f(zb + 0.06)}" width="0.12" height="0.2" rx="0.03" fill="${c.v1}"/>`,
+      )
+      .join("");
+    const face = inPlane("left", fy, chips + pins);
+    // The badge stands just in front of the board's top right corner.
+    const [bx, by] = P(x0 + w - 0.15, fy + 0.02, zb + h - 0.05);
+    const bolt = [
+      [bx + 1.6, by - 6.4],
+      [bx - 3.4, by + 0.8],
+      [bx - 0.2, by + 0.8],
+      [bx - 1.6, by + 6.4],
+      [bx + 3.4, by - 0.8],
+      [bx + 0.2, by - 0.8],
+    ]
+      .map((p) => p.map(f).join(","))
+      .join(" ");
+    const badge =
+      `<circle cx="${f(bx)}" cy="${f(by)}" r="9.5" fill="${c.v3}" stroke="${c.glow}" stroke-width="2.4"/>` +
+      `<polygon points="${bolt}" fill="${c.glow}" stroke="${c.glow}" stroke-width="0.6" stroke-linejoin="round"/>`;
+    return shadow(c, 1.55) + slot + board + face + badge;
+  },
+
+  // An event stream: three partitions side by side, each a run of events in order heading the way its arrow points.
+  stream(c) {
+    const h = 0.3;
+    const L = 0.5;
+    const G = 0.2;
+    const D = 0.48;
+    const lanes = [
+      { y: -1.1, start: -1.35, cells: 2 },
+      { y: 0, start: -1.85, cells: 3 },
+      { y: 1.1, start: -1.6, cells: 2 },
+    ];
+    let out = "";
+    // Back lanes first, so the nearer ones overlap them.
+    for (const { y, start, cells } of lanes) {
+      for (let i = 0; i < cells; i++) {
+        const last = i === cells - 1;
+        out += box([start + i * (L + G), y - D / 2, 0], [L, D, h], {
+          top: last ? c.v2 : c.v1,
+          left: last ? c.v3 : c.vMid,
+          right: c.v3,
+        });
+      }
+      // The arrowhead: a low prism pointing along x.
+      const tx = start + cells * (L + G);
+      const tip = tx + 0.58;
+      const w = D / 2 + 0.12;
+      out +=
+        poly(
+          [
+            [tx, y + w, 0],
+            [tip, y, 0],
+            [tip, y, h],
+            [tx, y + w, h],
+          ],
+          c.v3,
+        ) +
+        poly(
+          [
+            [tx, y - w, h],
+            [tip, y, h],
+            [tx, y + w, h],
+          ],
+          c.v2,
+        );
+    }
+    return shadow(c, 1.75, -0.2, 0) + out;
+  },
+
+  // An object storage bucket: a pail with its handle, objects (a picture, a file) inside it.
+  bucket(c) {
+    const r0 = 0.72;
+    const r1 = 1.0;
+    const h = 1.45;
+    // A pail in the soft neutrals (the database is solid violet), its rim and handle in violet.
+    const pale = c.n1;
+    const grad = `<linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c.n1}"/><stop offset="1" stop-color="${c.n2}"/></linearGradient>`;
+    const handle = inPlane(
+      "right",
+      0,
+      `<polyline points="${Array.from({ length: 25 }, (_, i) => {
+        const t = Math.PI - (i / 24) * Math.PI;
+        return `${f(Math.cos(t) * r1 * 0.98)},${f(h + Math.sin(t) * 0.95)}`;
+      }).join(
+        " ",
+      )}" fill="none" stroke="${c.v3}" stroke-width="2.6" stroke-linecap="round"/>`,
+    );
+    const lugs = [-1, 1]
+      .map((s) => {
+        const [x, y] = P(0, s * r1 * 0.98, h);
+        return `<circle cx="${x}" cy="${y}" r="2.6" fill="${c.v3}"/>`;
+      })
+      .join("");
+    // A picture and a file standing up in the bucket; the rim's front lip hides their feet.
+    const picture = inPlane(
+      "left",
+      0.05,
+      `<rect x="-0.62" y="${f(h - 0.2)}" width="0.7" height="0.78" rx="0.07" fill="${c.n1}"/>
+<rect x="-0.54" y="${f(h - 0.12)}" width="0.54" height="0.62" rx="0.04" fill="${c.v2}"/>
+<polygon points="-0.54,${f(h - 0.12)} -0.3,${f(h + 0.18)} -0.16,${f(h + 0.02)} -0.04,${f(h + 0.14)} 0,${f(h - 0.12)}" fill="${c.v3}"/>
+<circle cx="-0.18" cy="${f(h + 0.34)}" r="0.07" fill="${c.n1}"/>`,
+    );
+    const file = inPlane(
+      "left",
+      -0.25,
+      `<polygon points="0.02,${f(h - 0.2)} 0.62,${f(h - 0.2)} 0.62,${f(h + 0.62)} 0.24,${f(h + 0.62)} 0.02,${f(h + 0.42)}" fill="${c.n1}"/>
+<polygon points="0.02,${f(h + 0.42)} 0.24,${f(h + 0.42)} 0.24,${f(h + 0.62)}" fill="${c.v2}"/>
+<rect x="0.12" y="${f(h + 0.2)}" width="0.4" height="0.07" rx="0.035" fill="${c.v2}"/>
+<rect x="0.12" y="${f(h + 0.04)}" width="0.4" height="0.07" rx="0.035" fill="${c.v2}"/>`,
+    );
+    return (
+      `<defs>${grad}</defs>` +
+      shadow(c, 1.15) +
+      side(0, 0, 0, h, r0, r1, "url(#g)") +
+      ellipse(0, 0, h, r1, pale) +
+      ellipse(0, 0, h, r1 * 0.86, c.v3) +
+      file +
+      picture +
+      band(0, 0, h, r1 * 0.93, pale, 4.2) +
+      handle +
+      lugs
     );
   },
 
@@ -396,17 +460,18 @@ ${ticks}
     const x0 = -0.78;
     const w = 1.56;
     const y = 0.16;
-    const body = box([x0, -0.08, 0], [w, 0.24, 2.7], neutral(c));
+    const body = box([x0, -0.08, 0], [w, 0.24, 2.7], violet(c));
     const screen = inPlane(
       "left",
       y,
       `
-<rect x="${f(x0 + 0.11)}" y="0.18" width="${f(w - 0.22)}" height="2.36" rx="0.14" fill="${c.screen}"/>
-<rect x="${f(x0 + 0.24)}" y="2.06" width="${f(w - 0.48)}" height="0.28" rx="0.1" fill="${c.v2}"/>
-<rect x="${f(x0 + 0.24)}" y="1.14" width="0.5" height="0.76" rx="0.1" fill="${c.v3}"/>
-<rect x="${f(x0 + 0.82)}" y="1.14" width="0.5" height="0.76" rx="0.1" fill="${c.v2}"/>
-<rect x="${f(x0 + 0.24)}" y="0.6" width="${f(w - 0.48)}" height="0.38" rx="0.1" fill="${c.v2}" opacity="0.6"/>
-<rect x="${f(-0.22)}" y="0.29" width="0.44" height="0.08" rx="0.04" fill="${c.ink}" opacity="0.5"/>
+<rect x="${f(x0 + 0.12)}" y="0.2" width="${f(w - 0.24)}" height="2.3" rx="0.14" fill="${c.screen}"/>
+<rect x="${f(x0 + 0.24)}" y="2.02" width="${f(w - 0.48)}" height="0.28" rx="0.1" fill="${c.v3}"/>
+<rect x="${f(x0 + 0.24)}" y="1.12" width="0.5" height="0.76" rx="0.1" fill="${c.v3}"/>
+<rect x="${f(x0 + 0.82)}" y="1.12" width="0.5" height="0.76" rx="0.1" fill="${c.v2}"/>
+<rect x="${f(x0 + 0.24)}" y="0.6" width="${f(w - 0.48)}" height="0.38" rx="0.1" fill="${c.v2}"/>
+<rect x="-0.24" y="0.32" width="0.48" height="0.09" rx="0.045" fill="${c.v3}"/>
+<rect x="-0.16" y="2.58" width="0.32" height="0.06" rx="0.03" fill="${c.v1}"/>
 `,
     );
     return shadow(c, 1.0) + body + screen;
@@ -417,19 +482,19 @@ ${ticks}
     const x0 = -1.3;
     const w = 2.6;
     const y = 0.12;
-    const frame = box([x0, -0.04, 0], [w, 0.16, 1.9], neutral(c));
-    const third = (w - 0.4) / 3;
+    const frame = box([x0, -0.04, 0], [w, 0.16, 1.9], violet(c));
+    const third = (w - 0.48) / 3;
     const page = inPlane(
       "left",
       y,
       `
-<rect x="${x0}" y="1.5" width="${w}" height="0.4" fill="${c.v2}"/>
-${[0, 1, 2].map((i) => `<circle cx="${f(x0 + 0.18 + i * 0.18)}" cy="1.7" r="0.06" fill="${c.n1}"/>`).join("")}
-<rect x="${f(x0 + 0.76)}" y="1.62" width="${f(w - 0.96)}" height="0.16" rx="0.08" fill="${c.n1}" opacity="0.85"/>
-<rect x="${f(x0 + 0.14)}" y="0.9" width="${f(w - 0.28)}" height="0.48" rx="0.06" fill="${c.screen}"/>
-<rect x="${f(x0 + 0.28)}" y="1.12" width="0.9" height="0.11" rx="0.055" fill="${c.v3}"/>
-<rect x="${f(x0 + 0.28)}" y="0.98" width="0.56" height="0.08" rx="0.04" fill="${c.v2}"/>
-${[0, 1, 2].map((i) => `<rect x="${f(x0 + 0.14 + i * (third + 0.06))}" y="0.16" width="${f(third)}" height="0.6" rx="0.06" fill="${c.v1}"/>`).join("")}
+<rect x="${f(x0 + 0.1)}" y="0.1" width="${f(w - 0.2)}" height="1.36" rx="0.06" fill="${c.screen}"/>
+${[0, 1, 2].map((i) => `<circle cx="${f(x0 + 0.2 + i * 0.18)}" cy="1.68" r="0.06" fill="${c.n1}"/>`).join("")}
+<rect x="${f(x0 + 0.76)}" y="1.61" width="${f(w - 0.92)}" height="0.15" rx="0.075" fill="${c.v1}"/>
+<rect x="${f(x0 + 0.24)}" y="0.88" width="${f(w - 0.48)}" height="0.44" rx="0.06" fill="${c.v2}"/>
+<rect x="${f(x0 + 0.36)}" y="1.1" width="0.9" height="0.11" rx="0.055" fill="${c.v3}"/>
+<rect x="${f(x0 + 0.36)}" y="0.96" width="0.56" height="0.08" rx="0.04" fill="${c.v1}"/>
+${[0, 1, 2].map((i) => `<rect x="${f(x0 + 0.24 + i * (third + 0.0))}" y="0.24" width="${f(third - 0.1)}" height="0.52" rx="0.06" fill="${i === 1 ? c.v3 : c.v2}"/>`).join("")}
 `,
     );
     return shadow(c, 1.45, 0, 0.1) + frame + page;
@@ -475,21 +540,26 @@ ${[0, 1, 2].map((i) => `<rect x="${f(x0 + 0.14 + i * (third + 0.06))}" y="0.16" 
     );
   },
 
-  // An envelope standing up, its flap folded down, a stamp in the corner.
+  // An envelope standing up, its flap folded down, a seal on it.
   email(c) {
     const x0 = -1.2;
     const w = 2.4;
     const y = 0.14;
-    const body = box([x0, -0.06, 0], [w, 0.2, 1.6], neutral(c));
+    const body = box([x0, -0.06, 0], [w, 0.2, 1.6], {
+      top: c.v1,
+      left: c.v1,
+      right: c.v3,
+    });
     const face = inPlane(
       "left",
       y,
       `
-<polyline points="${x0},0 -0.34,0.78" fill="none" stroke="${c.n3}" stroke-width="1.4" stroke-linecap="round"/>
-<polyline points="${f(x0 + w)},0 0.34,0.78" fill="none" stroke="${c.n3}" stroke-width="1.4" stroke-linecap="round"/>
-<polygon points="${x0},1.6 ${f(x0 + w)},1.6 0,0.66" fill="${c.v1}"/>
-<polyline points="${x0},1.6 0,0.66 ${f(x0 + w)},1.6" fill="none" stroke="${c.v2}" stroke-width="2.2" stroke-linejoin="round"/>
-<circle cx="0" cy="0.78" r="0.2" fill="${c.v3}"/>
+<polyline points="${f(x0 + 0.06)},0.06 -0.3,0.78" fill="none" stroke="${c.v2}" stroke-width="2" stroke-linecap="round"/>
+<polyline points="${f(x0 + w - 0.06)},0.06 0.3,0.78" fill="none" stroke="${c.v2}" stroke-width="2" stroke-linecap="round"/>
+<polygon points="${x0},1.6 ${f(x0 + w)},1.6 0,0.62" fill="${c.v2}"/>
+<polyline points="${f(x0 + 0.04)},1.58 0,0.62 ${f(x0 + w - 0.04)},1.58" fill="none" stroke="${c.v3}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="0" cy="0.72" r="0.22" fill="${c.v3}"/>
+<circle cx="0" cy="0.72" r="0.09" fill="${c.v1}"/>
 `,
     );
     return shadow(c, 1.4) + body + face;
@@ -516,24 +586,50 @@ ${[0, 1, 2].map((i) => `<rect x="${f(x0 + 0.14 + i * (third + 0.06))}" y="0.16" 
 
 /** Scale and offset that centre each drawing in the 96 box at one visual size (from its measured bounds). */
 const FIT = {
-  service: [1.1061, -5.09, -11.85],
-  database: [1.0837, -4.02, -2.36],
-  cache: [1.0101, -0.48, 2.34],
-  stream: [1.0717, -3.44, -12.78],
-  bucket: [1.2125, -10.2, -9.68],
-  scheduler: [1.0095, 1.29, 6.38],
-  mobile: [1.0291, -1.4, 6.56],
-  browser: [1.0824, -2.08, -5.64],
-  payments: [1.0916, -0.07, -19.98],
-  email: [1.2232, -10.72, -15.73],
-  push: [1.041, -1.97, 4.88],
+  service: [1.0079, -0.38, -6.91],
+  database: [1.0423, -2.03, -0.34],
+  cache: [1.024, -1.15, -7.74],
+  stream: [0.9935, 10.74, -9.64],
+  bucket: [1.1008, -4.84, -2.89],
+  scheduler: [1, 2, 5],
+  mobile: [0.9867, 1.63, 8],
+  browser: [1.0725, -2.94, -3.8],
+  payments: [1.057, 2.55, -17.89],
+  email: [1.1828, -7.59, -12.36],
+  push: [1.1031, -7.71, 6.39],
 };
+
+/** The drawing again in the rim colour, a little fatter, so it shows as an outline round the silhouette only. */
+function rim(art, edge, width) {
+  return art
+    .replace(/<defs>.*?<\/defs>/g, "")
+    .replace(/<g opacity="[^"]*">/g, "<g>")
+    .replace(
+      /<(path|polygon|ellipse|circle|rect|line|polyline)\b([^>]*?)\/>/g,
+      (_, tag, attrs) => {
+        const stroked = attrs.match(/stroke-width="([^"]+)"/);
+        const rest = attrs
+          .replace(
+            /\s(opacity|stroke|stroke-width|stroke-linecap|stroke-linejoin)="[^"]*"/g,
+            "",
+          )
+          .replace(/fill="(?!none)[^"]*"/g, `fill="${edge}"`);
+        const w = f((stroked ? Number(stroked[1]) : 0) + width);
+        return `<${tag}${rest} stroke="${edge}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      },
+    );
+}
 
 export function iconSvg(kind, theme) {
   const c = PALETTES[theme];
   const label = `${kind[0].toUpperCase()}${kind.slice(1)}`;
   const [k, tx, ty] = FIT[kind];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="${label}"><g transform="matrix(${k} 0 0 ${k} ${tx} ${ty})">${DRAW[kind](c)}</g></svg>\n`;
+  const drawn = DRAW[kind](c);
+  const shade = drawn.match(/<!--s-->(.*?)<!--\/s-->/)?.[1] ?? "";
+  const art = drawn.replace(/<!--s-->.*?<!--\/s-->/, "");
+  const defs = art.match(/<defs>.*?<\/defs>/g)?.join("") ?? "";
+  const body = art.replace(/<defs>.*?<\/defs>/g, "");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="${label}">${defs}<g transform="matrix(${k} 0 0 ${k} ${tx} ${ty})">${shade}${rim(body, c.edge, 2.6)}${body}</g></svg>\n`;
 }
 
 export function iconFile(kind, theme) {
