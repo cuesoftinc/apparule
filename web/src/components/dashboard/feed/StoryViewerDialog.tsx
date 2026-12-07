@@ -298,7 +298,7 @@ function ViewerBody({
               alt={story.text_overlay ?? "Story"}
               fill
               priority
-              sizes="(max-width: 768px) 100vw, 420px"
+              sizes="(max-width: 743px) 100vw, 420px"
               className="object-cover"
             />
             <div

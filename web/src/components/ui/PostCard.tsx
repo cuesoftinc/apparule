@@ -59,7 +59,7 @@ export function PostCard({
   post,
   skeleton = false,
   mediaPriority = false,
-  mediaSizes = "(max-width: 768px) 100vw, 630px",
+  mediaSizes = "(max-width: 743px) 100vw, 630px",
   authorHref,
   storyRing = false,
   onToggleLike,

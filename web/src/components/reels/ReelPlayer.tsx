@@ -269,7 +269,7 @@ export function ReelPlayer({
     <div
       data-testid="reel-player"
       data-playing={playing || undefined}
-      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-[767px]:rounded-none"
+      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-md:rounded-none"
     >
       <div
         key={reel.id}
@@ -403,7 +403,7 @@ export function ReelPlayer({
         <div className="absolute bottom-[112px] right-2">{rail}</div>
       ) : null}
 
-      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-[767px]:max-w-[300px]">
+      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-md:max-w-[300px]">
         {reel.reposted_by ? (
           <p className="mb-1 flex items-center gap-1.5 px-4 text-caption text-on-media-soft">
             Reposted by {reel.reposted_by.account.display_name}
@@ -499,7 +499,7 @@ export function ReelPlayer({
       </div>
 
       {notice ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center max-[767px]:bottom-[110px]">
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center max-md:bottom-[110px]">
           {notice}
         </div>
       ) : null}

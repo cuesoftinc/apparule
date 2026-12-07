@@ -1,8 +1,8 @@
 "use client";
 
 // Dashboard shell (pages.md Part B chrome): left NavRail (the 72px icon rail
-// from 768px that opens to 244 over the content while hovered or focused),
-// the floating phone tab bar below 768px,
+// from 744px, md, that opens to 244 over the content while hovered or
+// focused), the floating phone tab bar below 744px,
 // auth guard, the Messages unread dot (MI-16 — unread order notifications,
 // clears on tab visit), the creators (the rail's Create pillar opens the
 // Create menu: Story, Look, Reel), and the single <main> landmark every

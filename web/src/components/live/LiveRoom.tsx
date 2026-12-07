@@ -107,7 +107,7 @@ export function RoomMedia({
             alt=""
             fill
             priority
-            sizes="(max-width: 768px) 100vw, 462px"
+            sizes="(max-width: 743px) 100vw, 462px"
             className="object-cover"
           />
         ) : null}

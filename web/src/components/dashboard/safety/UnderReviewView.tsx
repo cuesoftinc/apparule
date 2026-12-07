@@ -167,7 +167,7 @@ export function UnderReviewView({ postId }: { postId: string }) {
   return (
     <div
       data-testid="under-review"
-      className="mx-auto min-h-screen w-full max-w-[640px] px-5 pb-28 min-[640px]:px-0 min-[768px]:pb-10"
+      className="mx-auto min-h-screen w-full max-w-[640px] px-5 pb-28 min-[640px]:px-0 md:pb-10"
     >
       <header className="relative flex h-[67px] items-end justify-center pb-2.5">
         <button

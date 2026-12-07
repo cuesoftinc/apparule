@@ -2,7 +2,7 @@
 
 // Centred dialog card of the creators (Figma "Story Creator", "New Reel",
 // "Posting", "Publishing", "Not Accepted"): a header with the title and a
-// close control over a body. 544 wide from 768 px, 16 px off the edges below.
+// close control over a body. 544 wide from 744 px, 16 px off the edges below.
 // Radix dialog supplies the focus trap and ARIA.
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -23,7 +23,7 @@ export interface CreatorDialogProps {
   className?: string;
   /** Stacked over another dialog (the look picker): sits one layer higher. */
   raised?: boolean;
-  /** Width from 768 px: 544 for the creators, 480 for the outfit dialogs. */
+  /** Width from 744 px: 544 for the creators, 480 for the outfit dialogs. */
   width?: "md" | "sm";
 }
 

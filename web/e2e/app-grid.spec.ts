@@ -1,6 +1,6 @@
 // "The grids should be perfect grids", in the app: every tile grid has one
 // gap between columns and rows, equal tiles, and square tiles on Discover from
-// 768. The painted tile is measured, not its list item, so space under a tile
+// 744 (md). The painted tile is measured, not its list item, so space under a tile
 // counts as gap.
 import { expect, test, type Page } from "@playwright/test";
 import { holdMockStore } from "./store-lock";
@@ -108,7 +108,7 @@ for (const theme of THEMES) {
       await page.goto("/dashboard/profile");
       const profile = await measure(page, "profile-grid");
       expect([
-        ...findings("looks-grid", looks, width >= 768),
+        ...findings("looks-grid", looks, width >= 744),
         ...findings("profile-grid", profile, false),
       ]).toEqual([]);
     });

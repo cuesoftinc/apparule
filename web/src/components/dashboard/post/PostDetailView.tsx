@@ -123,7 +123,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
           alt={media[index]?.alt_text ?? ""}
           fill
           priority
-          sizes="(max-width: 768px) 100vw, 660px"
+          sizes="(max-width: 743px) 100vw, 660px"
           className="object-cover"
         />
         {media.length > 1 ? (
@@ -237,7 +237,7 @@ export function PostDetailView({
   const detail = usePost(postId);
   const { account } = useAuth();
   const { showToast } = useToasts();
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useMediaQuery("(min-width: 744px)");
   const me: CommentAuthorSeed | null = account
     ? {
         id: account.id,
