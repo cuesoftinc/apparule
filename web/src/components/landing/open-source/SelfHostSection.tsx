@@ -15,14 +15,12 @@ export function SelfHostSection() {
   return (
     <Section id="self-host" tone="surface" labelledBy="self-host-heading">
       <div className="flex flex-col gap-10">
-        <div className="max-w-[720px]">
-          <SectionHeader
-            eyebrow={copy.eyebrow}
-            title={copy.title}
-            subtitle={copy.subtitle}
-            titleId="self-host-heading"
-          />
-        </div>
+        <SectionHeader
+          eyebrow={copy.eyebrow}
+          title={copy.title}
+          subtitle={copy.subtitle}
+          titleId="self-host-heading"
+        />
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
           <div className="flex min-w-0 flex-col items-start gap-4">
             <div data-testid="selfhost-snippet" className="w-full">
