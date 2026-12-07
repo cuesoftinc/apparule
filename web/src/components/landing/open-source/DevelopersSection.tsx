@@ -45,7 +45,7 @@ export function DevelopersSection() {
             </Reveal>
           ))}
         </ul>
-        <Reveal className="flex flex-col items-start gap-2 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:items-center min-[744px]:gap-4">
+        <Reveal className="flex flex-col items-start gap-2 min-[1180px]:flex-row min-[1180px]:flex-wrap min-[1180px]:items-center min-[1180px]:gap-4">
           <LandingButton
             variant="ghost"
             edge

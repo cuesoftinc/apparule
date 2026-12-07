@@ -135,11 +135,11 @@ export const STATE = {
  * the control's own padding, so the text sits on the column line and the
  * hover fill reaches out past it. `button` for a ghost LandingButton (16
  * under 744, 20 from 744), `buttonStacked` for one that starts a line only
- * in the stacked layout under 744, `link` for the footer's 8 px link rows.
+ * where its row stacks (under 1180), `link` for the footer's 8 px link rows.
  */
 export const EDGE = {
   button: "-ms-4 min-[744px]:-ms-5",
-  buttonStacked: "max-[743px]:-ms-4",
+  buttonStacked: "max-[743px]:-ms-4 min-[744px]:max-[1179px]:-ms-5",
   link: "-mx-2",
 } as const;
 

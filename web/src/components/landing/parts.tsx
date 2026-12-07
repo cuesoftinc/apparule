@@ -111,7 +111,7 @@ export function LandingButton({
   href: string;
   variant?: "primary" | "secondary" | "ghost";
   size?: "page" | "nav";
-  /** The text on its column edge: true, or "stacked" where only the stacked layout under 744 starts the line. */
+  /** The text on its column edge: true, or "stacked" where it starts a line only while its row stacks (under 1180). */
   edge?: boolean | "stacked";
 }) {
   return (
