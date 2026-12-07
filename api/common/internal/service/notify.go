@@ -31,7 +31,7 @@ func prefFor(kind string, p model.NotificationPrefs) bool {
 		return p.LiveStarted
 	case "event_reminder":
 		return p.EventReminders
-	case "story_reply":
+	case "message", "message_request", "story_reply":
 		return p.Messages
 	}
 	return true

@@ -144,6 +144,56 @@ func TestRequestsSkipPushButKeepTheInAppRow(t *testing.T) {
 	}
 }
 
+// The Messages switch off writes no in-app row and queues no push for a
+// message or a request; the message itself still arrives.
+func TestMessagesSwitchSilencesMessageRowsAndPushes(t *testing.T) {
+	c := newChat(t)
+	kiki, nneka, tolu := c.user(t, "kiki"), c.user(t, "nneka"), c.user(t, "tolu")
+	designer := c.designer(t, "amara")
+	c.sql(t, `INSERT INTO device_token (token, account_id, platform) VALUES ('tok-nneka', $1, 'ios'), ('tok-tolu', $2, 'ios')`, nneka.AccountID, tolu.AccountID)
+	setMessages := func(u *chatUser, on bool) {
+		t.Helper()
+		if status, out := c.do(t, u, "PATCH", "/me", map[string]any{"notification_prefs": map[string]bool{"messages": on}}); status != http.StatusOK {
+			t.Fatalf("messages %v: %d %v", on, status, out)
+		}
+	}
+	rows := func(u *chatUser) int {
+		t.Helper()
+		var n int
+		c.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM notification WHERE account_id = $1 AND kind IN ('message', 'message_request')`, u.AccountID).Scan(&n)
+		})
+		return n
+	}
+	setMessages(nneka, false)
+	setMessages(tolu, false)
+
+	c.open(t, kiki, nneka, "About a dress")
+	if n := rows(nneka); n != 0 {
+		t.Fatalf("a request wrote %d rows with Messages off", n)
+	}
+	c.follow(t, tolu, designer)
+	conv := c.open(t, designer, tolu, "Your fitting is ready")
+	if n := rows(tolu); n != 0 {
+		t.Fatalf("a message wrote %d rows with Messages off", n)
+	}
+	if got := messagePushes(c.outbox(t, kafka.EventNotificationsCreated)); len(got) != 0 {
+		t.Fatalf("pushed with Messages off: %v", got)
+	}
+	if _, msgs := c.do(t, tolu, "GET", "/conversations/"+conv+"/messages", nil); len(items(t, msgs)) != 1 {
+		t.Fatalf("the message itself must still arrive: %v", msgs)
+	}
+
+	setMessages(tolu, true)
+	c.say(t, designer, conv, "Second message")
+	if n := rows(tolu); n != 1 {
+		t.Fatalf("Messages back on: %d rows", n)
+	}
+	if got := messagePushes(c.outbox(t, kafka.EventNotificationsCreated)); len(got) != 1 || got[0]["account_id"] != tolu.AccountID {
+		t.Fatalf("Messages back on: pushes %v", got)
+	}
+}
+
 func TestFollowedSenderGoesToPrimaryAndOrdersCountAsKnown(t *testing.T) {
 	c := newChat(t)
 	amara, nneka, tolu := c.designer(t, "amara"), c.user(t, "nneka"), c.user(t, "tolu")

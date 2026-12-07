@@ -49,6 +49,25 @@ func TestMessagesSwitchGatesStoryReplies(t *testing.T) {
 	}
 }
 
+// A direct message and a message request answer to the Messages switch.
+func TestMessagesSwitchGatesDirectMessages(t *testing.T) {
+	p := model.DefaultNotificationPrefs()
+	for _, kind := range []string{"message", "message_request"} {
+		if !prefFor(kind, p) {
+			t.Fatalf("%s is silenced with every switch on", kind)
+		}
+	}
+	p.Messages = false
+	for _, kind := range []string{"message", "message_request"} {
+		if prefFor(kind, p) {
+			t.Errorf("%s still goes out with Messages off", kind)
+		}
+	}
+	if !prefFor("status_change", p) || !prefFor("follow", p) {
+		t.Fatal("Messages off silenced an order update or a follow")
+	}
+}
+
 // New Requests off drops a designer's new request and keeps every later
 // order update.
 func TestNewRequestsSwitchGatesOnlyTheNewRequest(t *testing.T) {
