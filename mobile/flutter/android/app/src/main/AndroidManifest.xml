@@ -12,7 +12,7 @@
     <!-- The camera plugin's storage write (API 28 and below) implies a read the app never makes: photos and videos come from the system photo picker. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
     <!-- Measurements can be typed in, so devices without a camera (Chromebooks, some tablets) still install the app. -->
-    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" tools:replace="android:required"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
