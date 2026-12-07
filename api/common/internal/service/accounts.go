@@ -122,6 +122,9 @@ func (s *Services) freeUsername(ctx context.Context, tx pgx.Tx, hint string, att
 	if attempt > 0 {
 		candidate = base + "_" + randomHex(2)
 	}
+	if usernameReserved(candidate) {
+		return base + "_" + randomHex(2), nil
+	}
 	taken, err := repository.UsernameTaken(ctx, tx, candidate)
 	if err != nil || !taken {
 		return candidate, err
@@ -183,7 +186,7 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 			if err != nil {
 				return err
 			}
-			if taken {
+			if taken || usernameReserved(name) {
 				return conflict("name_taken", "That username is taken")
 			}
 			patch.Username = &name
