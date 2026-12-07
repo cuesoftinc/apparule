@@ -31,6 +31,8 @@ const OPAQUE_CLIP = readFileSync(
 const SLAB_MAX_SHARE = 0.002;
 // Her red gown: enough of it in the canvas to know she was drawn.
 const WALKER_MIN_SHARE = 0.01;
+// Near the end of the scroll she walks up to the camera and fills the frame.
+const WALKER_NEAR_SHARE = 0.05;
 
 test.setTimeout(120_000);
 
@@ -143,7 +145,9 @@ async function openRunway(
   const page = await context.newPage();
   const requested: string[] = [];
   page.on("request", (request) => {
-    const match = /\/landing\/runway\/(walker[^?]*)/.exec(request.url());
+    const match = /\/landing\/runway\/((?:walker|venue)[^?]*)/.exec(
+      request.url(),
+    );
     if (match) requested.push(match[1]);
   });
   if (opaque) {
@@ -210,7 +214,15 @@ for (const view of VIEWS) {
           SLAB_MAX_SHARE,
         );
         expect(sample?.red ?? 0).toBeGreaterThan(WALKER_MIN_SHARE);
+        if (progress > 0.9)
+          expect(sample?.red ?? 0, "she should fill the frame").toBeGreaterThan(
+            WALKER_NEAR_SHARE,
+          );
       }
+      expect(
+        requested.some((name) => /^venue-(light|dark)\.webp$/.test(name)),
+        "the rendered venue plate was never loaded",
+      ).toBe(true);
       const verdicts: string[] = [];
       let usable = false;
       for (const src of CLIPS[browserName as keyof typeof CLIPS]) {

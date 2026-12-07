@@ -26,7 +26,7 @@ SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes og og-check web-glyph walker-clip ankara-print \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes og og-check web-glyph walker-clip runway-venue ankara-print \
         test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -164,6 +164,16 @@ WALKER_PY   ?= python
 
 walker-clip: ## Cut the runway model out of the clip (WALKER_SRC, WALKER_WORK, WALKER_PY with torch and cv2): matte, VP9 and HEVC alpha, walkerTrack.ts
 	web/scripts/walker-clip/build.sh $(WALKER_SRC) $(CURDIR)/web $(WALKER_WORK) $(WALKER_PY)
+
+VENUE_BPY ?= $(HOME)/work/venvs/apparule-bpy/bin/python
+VENUE_WORK ?= $(HOME)/work/runway-venue
+
+runway-venue: ## Render the Runway Walk venue plates in Blender Cycles (VENUE_BPY with bpy, numpy, Pillow; cwebp on PATH): light and dark WebP
+	mkdir -p $(VENUE_WORK)
+	for mode in light dark; do \
+	  $(VENUE_BPY) web/scripts/runway-venue/build.py $$mode $(VENUE_WORK)/$$mode.png && \
+	  $(VENUE_BPY) web/scripts/runway-venue/post.py $$mode $(VENUE_WORK)/$$mode.png web/public/landing/runway/venue-$$mode.webp; \
+	done
 
 ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scene dress (WALKER_PY with numpy and cv2)
 	$(WALKER_PY) web/scripts/ankara-print/make_print.py web/public/landing/models/ankara-print.webp
