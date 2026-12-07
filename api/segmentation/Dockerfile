@@ -14,17 +14,24 @@ COPY api/segmentation/requirements.txt api/segmentation/requirements-anny.txt ./
 RUN pip install -r requirements.txt
 
 # WITH_ANNY=true adds the Anny fit (MEASURE_METHOD=anny_fit_v1): torch from the CPU wheel index, then requirements-anny.txt (Anny and its
-# CC0 assets). The trained weights stay outside the image: mount them and set ANNY_FIT_MODELS. WITH_ANNY=false builds the light image.
+# CC0 assets), then the trained weights pinned in anny_fit/weights.py into ANNY_FIT_MODELS (a mounted folder there wins, as in compose).
+# WITH_ANNY=false builds the light image.
 ARG WITH_ANNY=false
+ENV ANNY_FIT_MODELS=/models/anny_fit_v1 ANNY_CACHE_DIR=/app/.anny-cache
 RUN if [ "$WITH_ANNY" = "true" ]; then \
       pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu && \
       SETUPTOOLS_SCM_PRETEND_VERSION_FOR_ANNY=0.6.2 pip install -r requirements-anny.txt; \
     fi
+COPY api/segmentation/anny_fit/weights.py ./fetch_anny_weights.py
+RUN if [ "$WITH_ANNY" = "true" ]; then python fetch_anny_weights.py "$ANNY_FIT_MODELS"; fi && rm fetch_anny_weights.py
 
 COPY api/segmentation/ ./
 COPY api/common/contract/*.schema.json ./contract/
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
 USER appuser
+# Anny builds its model data on first use and caches it in ANNY_CACHE_DIR: built here, a cold start reads it instead of building it into
+# Cloud Run's in-memory disk.
+RUN if [ "$WITH_ANNY" = "true" ]; then python -c "from anny_fit.estimate import AnnyFit; f = AnnyFit(); f.builder, f.refine_config"; fi
 
 ENV PORT=8081
 EXPOSE 8081

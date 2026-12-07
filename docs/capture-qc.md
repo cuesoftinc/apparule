@@ -235,7 +235,9 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
 
 The service runs it when `MEASURE_METHOD=anny_fit_v1` (default `mediapipe_2d_v2`): `make up-measure` builds the image with torch and
 Anny (`SEGMENTATION_WITH_ANNY=true`, `requirements-anny.txt`) and mounts the weights from `ANNY_FIT_MODELS_DIR`; the service loads the
-body at start and stops there when the weights are missing. A measured result carries its `method`, and common stores it on the session.
+body at start and stops there when the weights are missing. An image built with `WITH_ANNY=true` (the release image) carries the weights
+pinned by SHA-256 in `anny_fit/weights.py`, fetched at build into `ANNY_FIT_MODELS` and refused on any other hash, and Anny's model cache
+built at build time (`ANNY_CACHE_DIR`). A measured result carries its `method`, and common stores it on the session.
 
 - **Features** (`anny_fit/features.py`): from each photo's 33 landmarks and person mask, in units of the person's own mask
   height: the landmarks, and the first, central and last run of mask pixels on 56 rows spread over the body and on 54 rows anchored between

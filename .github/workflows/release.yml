@@ -29,7 +29,7 @@ env:
       {"service":"common","image":"cuesoft/apparule-api-common","context":"api/common","file":"api/common/Dockerfile","paths":["api/common"]},
       {"service":"moderation","image":"cuesoft/apparule-api-moderation","context":".","file":"api/moderation/Dockerfile","paths":["api/moderation","api/common/contract"]},
       {"service":"uploads","image":"cuesoft/apparule-api-uploads","context":".","file":"api/uploads/Dockerfile","paths":["api/uploads","api/common/contract"]},
-      {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"]},
+      {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"],"build_args":"WITH_ANNY=true"},
       {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]}
     ]
 
@@ -127,6 +127,7 @@ jobs:
           tags: |
             ${{ matrix.image }}:${{ needs.changes.outputs.sha }}
             ${{ matrix.image }}:latest
+          build-args: ${{ matrix.build_args }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
