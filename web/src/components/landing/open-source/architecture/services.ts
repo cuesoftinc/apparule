@@ -3,6 +3,25 @@
 
 export type GroupId = "clients" | "gateway" | "data" | "workers" | "outside";
 export type LinkKind = "request" | "event" | "data";
+export type ZoneId = "clients" | "cloud" | "providers";
+
+/** One Apparule illustration per kind of component (public/landing/architecture/icons, made by scripts/generate-architecture-icons.mjs). */
+export type IconKind =
+  | "service"
+  | "database"
+  | "cache"
+  | "stream"
+  | "bucket"
+  | "scheduler"
+  | "mobile"
+  | "browser"
+  | "payments"
+  | "email"
+  | "push";
+
+export function iconSrc(kind: IconKind, dark: boolean): string {
+  return `/landing/architecture/icons/${kind}${dark ? "-dark" : ""}.svg`;
+}
 
 export interface ArchGroup {
   id: GroupId;
@@ -14,13 +33,19 @@ export interface ArchGroup {
 export interface ArchNode {
   id: string;
   label: string;
+  /** The illustration drawn on its tile. */
+  icon: IconKind;
   /** What it is built with, shown under the label in the list. */
   tech: string;
   group: GroupId;
   /** One line, from the docs. */
   role: string;
-  /** Row of the wide layout (a fractional row sits between two). */
+  /** Row of the wide layout, top to bottom (a fractional row sits between two). */
   row: number;
+  /** Order inside its band when the groups stack (phone and iPad); the row when absent. */
+  band?: number;
+  /** Order inside its band on a phone (two tiles a row), when it differs from `band`. */
+  phone?: number;
   /** docker-compose.yml service names this node stands for. */
   compose?: readonly string[];
   /** A provider outside the stack: drawn faint. */
@@ -38,6 +63,25 @@ export interface ArchLink {
   label: string;
 }
 
+export interface ArchZone {
+  id: ZoneId;
+  label: string;
+  groups: readonly GroupId[];
+  /** Drawn as a dashed boundary (what runs in the cloud); the others are solid boxes. */
+  dashed: boolean;
+}
+
+export const ZONES: readonly ArchZone[] = [
+  { id: "clients", label: "Clients", groups: ["clients"], dashed: false },
+  {
+    id: "cloud",
+    label: "Cloud",
+    groups: ["gateway", "data", "workers"],
+    dashed: true,
+  },
+  { id: "providers", label: "Providers", groups: ["outside"], dashed: false },
+];
+
 export const GROUPS: readonly ArchGroup[] = [
   { id: "clients", label: "Clients", column: 0 },
   { id: "gateway", label: "API and Gateway", column: 1 },
@@ -50,50 +94,59 @@ export const NODES: readonly ArchNode[] = [
   {
     id: "flutter",
     label: "Flutter app",
+    icon: "mobile",
     tech: "Dart",
     group: "clients",
-    row: 1.5,
+    row: 1.25,
     role: "The app: guided two-pose capture, feed, orders.",
   },
   {
     id: "web",
     label: "Next.js web",
+    icon: "browser",
     tech: "Next.js",
     group: "clients",
-    row: 3.5,
+    row: 2.75,
     role: "Landing, docs hub and dashboard; proxies /api/v1.",
     compose: ["web"],
   },
   {
     id: "sweeps",
     label: "Sweeps",
+    icon: "scheduler",
     tech: "Go · cmd/jobs",
     group: "gateway",
-    row: 0.5,
+    row: 0,
+    phone: 2,
     role: "Scheduled sweeps: captures, orders, reconcile and retention.",
     compose: ["jobs"],
   },
   {
     id: "common",
     label: "api/common",
+    icon: "service",
     tech: "Go",
     group: "gateway",
-    row: 2.5,
+    row: 1.25,
+    phone: 0,
     role: "The whole product API: auth, social, orders; authorizes every upload and stores every decision.",
     compose: ["common"],
   },
   {
     id: "uploads",
     label: "api/uploads",
+    icon: "service",
     tech: "NestJS",
     group: "gateway",
-    row: 4.5,
+    row: 2.75,
+    phone: 1,
     role: "Thin gateway: verifies tickets, checks and cleans images, hands off by pointer.",
     compose: ["uploads"],
   },
   {
     id: "postgres",
     label: "Postgres",
+    icon: "database",
     tech: "Database",
     group: "data",
     row: 0,
@@ -103,69 +156,80 @@ export const NODES: readonly ArchNode[] = [
   {
     id: "redis",
     label: "Redis",
+    icon: "cache",
     tech: "Cache",
     group: "data",
-    row: 1.5,
+    row: 1,
     role: "Holds the rate-limit windows.",
     compose: ["redis"],
   },
   {
     id: "kafka",
     label: "Kafka",
+    icon: "stream",
     tech: "Event bus",
     group: "data",
-    row: 3,
+    row: 2,
     role: "The shared bus: cuelabs.uploads, cuelabs.requests and cuelabs.results.",
     compose: ["kafka", "kafka-init"],
   },
   {
     id: "objects",
     label: "Object storage",
+    icon: "bucket",
     tech: "S3-compatible",
     group: "data",
-    row: 4.5,
+    row: 3,
     role: "Holds the images: tmp, captures, media, attachments and exports.",
     compose: ["seaweedfs"],
   },
   {
     id: "commerce",
     label: "api/commerce",
+    icon: "service",
     tech: "Python",
     group: "workers",
-    row: 1.5,
+    row: 1,
+    band: 3,
     role: "Every money decision, plus push and email delivery.",
     compose: ["commerce"],
   },
   {
     id: "segmentation",
     label: "api/segmentation",
+    icon: "service",
     tech: "Python · MediaPipe, Anny",
     group: "workers",
-    row: 3,
+    row: 0,
     role: "Pose QC and body measurements from the two photos.",
     compose: ["segmentation"],
   },
   {
     id: "media",
     label: "api/media",
+    icon: "service",
     tech: "Python",
     group: "workers",
-    row: 4.5,
+    row: 2,
+    band: 1,
     role: "Video transcoding and live channels.",
     compose: ["media", "mediamtx", "liveprovider"],
   },
   {
     id: "moderation",
     label: "api/moderation",
+    icon: "service",
     tech: "Python",
     group: "workers",
-    row: 6,
+    row: 3,
+    band: 2,
     role: "The upload gate: fashion and safety verdicts on images and video frames.",
     compose: ["moderation"],
   },
   {
     id: "paystack",
     label: "Paystack",
+    icon: "payments",
     tech: "Payments",
     group: "outside",
     row: 0,
@@ -176,9 +240,10 @@ export const NODES: readonly ArchNode[] = [
   {
     id: "stripe",
     label: "Stripe",
+    icon: "payments",
     tech: "Payments",
     group: "outside",
-    row: 1.2,
+    row: 1,
     role: "Payment provider for the currencies Paystack does not serve.",
     external: true,
     compose: ["stripe-emulator"],
@@ -186,18 +251,20 @@ export const NODES: readonly ArchNode[] = [
   {
     id: "brevo",
     label: "Brevo",
+    icon: "email",
     tech: "Email",
     group: "outside",
-    row: 2.4,
+    row: 2,
     role: "Delivers the money emails.",
     external: true,
   },
   {
     id: "fcm",
     label: "FCM",
+    icon: "push",
     tech: "Push",
     group: "outside",
-    row: 3.6,
+    row: 3,
     role: "Delivers push notifications.",
     external: true,
   },
@@ -381,6 +448,12 @@ export function nodeById(id: string): ArchNode {
   const node = NODES.find((n) => n.id === id);
   if (!node) throw new Error(`Unknown node ${id}`);
   return node;
+}
+
+export function zoneOf(group: GroupId): ArchZone {
+  const zone = ZONES.find((z) => z.groups.includes(group));
+  if (!zone) throw new Error(`No zone for ${group}`);
+  return zone;
 }
 
 export function groupOf(id: GroupId): ArchGroup {

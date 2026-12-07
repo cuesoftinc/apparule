@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GROUPS, LINKS, NODES, nodeById } from "./services";
+import { GROUPS, LINKS, NODES, ZONES, nodeById, zoneOf } from "./services";
 
 const REPO = resolve(process.cwd(), "..");
 const read = (path: string) => readFileSync(resolve(REPO, path), "utf8");
@@ -52,6 +52,34 @@ describe("services list", () => {
       expect(LINKS.some((l) => l.from === node.id || l.to === node.id)).toBe(
         true,
       );
+  });
+
+  it("draws each component as what it is, the way architecture diagrams do", () => {
+    const want: Record<string, string> = {
+      flutter: "mobile",
+      web: "browser",
+      sweeps: "scheduler",
+      postgres: "database",
+      redis: "cache",
+      kafka: "stream",
+      objects: "bucket",
+      paystack: "payments",
+      stripe: "payments",
+      brevo: "email",
+      fcm: "push",
+    };
+    for (const node of NODES)
+      expect(node.icon, node.id).toBe(
+        node.label.startsWith("api/") ? "service" : want[node.id],
+      );
+  });
+
+  it("puts every group in exactly one zone: clients, the Cloud, providers", () => {
+    for (const group of GROUPS)
+      expect(ZONES.filter((z) => z.groups.includes(group.id))).toHaveLength(1);
+    expect(zoneOf("gateway").id).toBe("cloud");
+    expect(zoneOf("clients").dashed).toBe(false);
+    expect(zoneOf("data").dashed).toBe(true);
   });
 
   it("names no country, nationality or currency", () => {
