@@ -81,3 +81,25 @@ func TestTheLevelFloorFollowsLogLevel(t *testing.T) {
 		}
 	}
 }
+
+func TestLinesCarryTheReleaseWhenDDVersionIsSet(t *testing.T) {
+	t.Setenv("DD_VERSION", "sha-1a2b3c4")
+	var out bytes.Buffer
+	New(&out, "info").WithGroup("job").Info("ran", "id", 7)
+	var rec map[string]any
+	if err := json.Unmarshal(out.Bytes(), &rec); err != nil {
+		t.Fatal(err)
+	}
+	if rec["dd.version"] != "sha-1a2b3c4" {
+		t.Fatalf("dd.version missing from the top level: %q", out.String())
+	}
+}
+
+func TestLinesCarryNoReleaseWhenDDVersionIsEmpty(t *testing.T) {
+	t.Setenv("DD_VERSION", " ")
+	var out bytes.Buffer
+	New(&out, "info").Info("ran")
+	if bytes.Contains(out.Bytes(), []byte("dd.version")) {
+		t.Fatalf("dd.version present without a release: %q", out.String())
+	}
+}

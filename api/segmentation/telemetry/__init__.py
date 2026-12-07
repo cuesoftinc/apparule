@@ -6,6 +6,7 @@ heights. Log ids, codes and counts only.
 
 import json
 import logging
+import os
 import sys
 from datetime import UTC, datetime
 
@@ -22,6 +23,8 @@ class JSONFormatter(logging.Formatter):
             "message": record.getMessage(),
         }
         entry.update({k: v for k, v in record.__dict__.items() if k not in _RESERVED})
+        if version := os.environ.get("DD_VERSION", "").strip():
+            entry["dd.version"] = version
         if record.exc_info:
             entry["exception"] = self.formatException(record.exc_info)
         return json.dumps(entry, default=str)

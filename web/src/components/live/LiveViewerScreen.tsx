@@ -1,0 +1,510 @@
+"use client";
+
+// Live Viewer (LV2, pages.md D-7 `/app/live/{id}`): the room as a dark card
+// over the immersive ground. Connecting, live, ended and the reconnecting
+// banner are the room; "not live yet", "couldn't load" and "isn't available"
+// are pages with the rail.
+import clsx from "clsx";
+import {
+  Check,
+  ChevronRight,
+  Heart,
+  Lock,
+  Radio,
+  Send,
+  Shirt,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AdsHeader } from "@/components/ads/AdsHeader";
+import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
+import { useToasts } from "@/components/dashboard/toast-context";
+import { Avatar } from "@/components/ui/Avatar";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { useLiveViewer } from "@/controllers/use-live";
+import { ApiError } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
+import type { LiveStream } from "@/models/entities/live";
+import styles from "./live.module.css";
+import { formatClock, formatDay } from "./live-format";
+import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
+import {
+  REACTIONS,
+  RoomBanner,
+  RoomCard,
+  RoomComments,
+  RoomDialog,
+  RoomMedia,
+  useHearts,
+} from "./LiveRoom";
+
+const RUNWAYS = "/dashboard/live";
+
+function useLeave() {
+  const router = useRouter();
+  return () => {
+    if (window.history.length > 1) router.back();
+    else router.push(RUNWAYS);
+  };
+}
+
+function HostHeader({
+  stream,
+  leading,
+  onFollow,
+  onClose,
+}: {
+  stream: LiveStream;
+  leading: "live" | "replay";
+  onFollow: (on: boolean) => void;
+  onClose: () => void;
+}) {
+  return (
+    <header className="absolute inset-x-4 top-5 z-20 flex items-center gap-2">
+      <Avatar
+        size={32}
+        name={stream.host.display_name}
+        src={stream.host.avatar_url}
+      />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-display text-caption font-bold text-on-media">
+          {stream.host.display_name}
+        </p>
+        <p className="truncate text-caption text-on-media-soft">
+          {stream.title}
+        </p>
+      </div>
+      {!stream.followed && leading === "live" ? (
+        <button
+          type="button"
+          onClick={() => onFollow(true)}
+          className="inline-flex h-7 cursor-pointer items-center rounded-pill border border-on-media-soft px-3 text-micro font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+        >
+          Follow
+        </button>
+      ) : null}
+      {leading === "live" ? (
+        <LiveBadge />
+      ) : (
+        <span className="inline-flex items-center gap-1.5 text-micro font-semibold text-on-media">
+          <span
+            aria-hidden
+            className="size-1.5 rounded-pill bg-on-media-soft"
+          />
+          Replay
+        </span>
+      )}
+      <ViewerCount count={stream.viewers} plain className="px-1" />
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+      >
+        <X size={22} aria-hidden />
+      </button>
+    </header>
+  );
+}
+
+function ConnectingRoom({ onClose }: { onClose: () => void }) {
+  return (
+    <RoomDialog label="Live" onClose={onClose}>
+      <RoomCard loading>
+        <div data-testid="live-connecting" aria-busy="true">
+          <div
+            className="absolute inset-x-4 top-4 flex items-center gap-2"
+            aria-hidden
+          >
+            <SkeletonBlock onMedia className="rounded-pill size-8" />
+            <div className="flex flex-1 flex-col gap-2">
+              <SkeletonBlock onMedia className="h-2 w-[72px] rounded-pill" />
+              <SkeletonBlock onMedia className="h-2 w-[110px] rounded-pill" />
+            </div>
+            <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
+            <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
+            <SkeletonBlock onMedia className="rounded-pill size-6" />
+          </div>
+          <RoomBanner>Connecting to the live…</RoomBanner>
+          <div
+            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3 md:bottom-[190px]"
+            aria-hidden
+          >
+            <SkeletonBlock onMedia className="h-7 w-[136px] rounded-pill" />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-3">
+                <SkeletonBlock onMedia className="rounded-pill size-6" />
+                <div className="flex flex-col gap-2">
+                  <SkeletonBlock
+                    onMedia
+                    className="h-2 w-[56px] rounded-pill"
+                  />
+                  <SkeletonBlock
+                    onMedia
+                    className="h-2 w-[150px] rounded-pill"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div
+            className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7 md:bottom-[132px]"
+            aria-hidden
+          >
+            <SkeletonBlock onMedia className="h-10 flex-1 rounded-pill" />
+            <SkeletonBlock onMedia className="rounded-pill size-6" />
+            <SkeletonBlock onMedia className="rounded-pill size-6" />
+          </div>
+        </div>
+      </RoomCard>
+    </RoomDialog>
+  );
+}
+
+function EndedRoom({
+  stream,
+  onClose,
+}: {
+  stream: LiveStream;
+  onClose: () => void;
+}) {
+  return (
+    <RoomDialog label="Live ended" onClose={onClose}>
+      <RoomCard>
+        <RoomMedia poster={stream.cover_url} dim />
+        <HostHeader
+          stream={stream}
+          leading="replay"
+          onFollow={() => undefined}
+          onClose={onClose}
+        />
+        <div
+          data-testid="live-ended"
+          className="absolute inset-x-4 top-[88px] z-20 flex flex-col gap-3"
+        >
+          <p
+            role="status"
+            className="flex h-10 items-center gap-2 rounded-xl bg-immersive-card/95 px-3 text-caption text-on-media"
+          >
+            <Check size={16} aria-hidden />
+            This live has ended
+          </p>
+          <Link
+            href={RUNWAYS}
+            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+          >
+            Back to Runways
+          </Link>
+        </div>
+      </RoomCard>
+    </RoomDialog>
+  );
+}
+
+function LiveRoom({
+  stream,
+  comments,
+  reconnecting,
+  onSend,
+  onReact,
+  onFollow,
+  onClose,
+}: {
+  stream: LiveStream;
+  comments: ReturnType<typeof useLiveViewer>["state"]["comments"];
+  reconnecting: boolean;
+  onSend: (body: string) => Promise<void>;
+  onReact: (kind: "heart" | "applause" | "fire") => void;
+  onFollow: (on: boolean) => void;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const hearts = useHearts();
+
+  const send = async () => {
+    const body = text.trim();
+    if (!body || sending) return;
+    setSending(true);
+    setProblem(null);
+    try {
+      await onSend(body);
+      setText("");
+    } catch (error) {
+      setProblem(
+        error instanceof ApiError && error.code === "comments_off"
+          ? "The host turned comments off"
+          : error instanceof ApiError && error.status === 429
+            ? "Slow down a little"
+            : "Couldn't send your comment",
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const look = stream.look;
+  return (
+    <RoomDialog
+      label={`${stream.host.display_name}: ${stream.title}`}
+      onClose={onClose}
+    >
+      <RoomCard>
+        <RoomMedia
+          poster={stream.cover_url}
+          manifest={stream.playback?.manifest_url}
+        />
+        <HostHeader
+          stream={stream}
+          leading="live"
+          onFollow={onFollow}
+          onClose={onClose}
+        />
+        {reconnecting ? <RoomBanner>Reconnecting…</RoomBanner> : null}
+        <div className="absolute right-4 top-[76px] z-20 flex flex-col gap-2">
+          {REACTIONS.map((r) => (
+            <button
+              key={r.kind}
+              type="button"
+              aria-label={r.label}
+              onClick={() => {
+                onReact(r.kind);
+                if (r.kind === "heart") hearts.add();
+              }}
+              className="grid size-9 cursor-pointer place-items-center rounded-pill text-[18px] transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
+            >
+              <span aria-hidden>{r.glyph}</span>
+            </button>
+          ))}
+        </div>
+        {look ? (
+          <Link
+            href={`/p/${look.post_id}`}
+            data-testid="live-look"
+            className="absolute bottom-[258px] left-4 z-20 md:bottom-[360px] inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
+          >
+            <Shirt size={16} aria-hidden />
+            <span className="truncate">
+              {look.title}
+              {look.price_minor !== null
+                ? ` · ${formatMoney(look.price_minor, look.currency)}`
+                : ""}
+            </span>
+            <ChevronRight size={14} aria-hidden />
+          </Link>
+        ) : null}
+        {comments.length === 0 ? (
+          <p
+            data-testid="live-empty"
+            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media md:bottom-[208px]"
+          >
+            Be the first to say hi
+          </p>
+        ) : (
+          <RoomComments
+            comments={comments}
+            hostUsername={stream.host.username}
+            className="bottom-[96px] md:bottom-[196px]"
+          />
+        )}
+        <form
+          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7 md:bottom-[132px]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          {problem ? (
+            <p role="alert" className="mb-2 text-caption text-on-media">
+              {problem}
+            </p>
+          ) : null}
+          <div className="flex items-center gap-3">
+            {stream.comments_enabled ? (
+              <input
+                type="text"
+                aria-label="Add a comment"
+                placeholder="Add a comment"
+                value={text}
+                maxLength={200}
+                onChange={(e) => setText(e.target.value)}
+                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none transition-colors duration-120 ease-standard placeholder:text-on-media-soft focus-visible:border-on-media motion-reduce:transition-none"
+              />
+            ) : (
+              <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
+                Comments are off
+              </p>
+            )}
+            <span className="relative">
+              <button
+                type="button"
+                aria-label="Send a heart"
+                onClick={() => {
+                  onReact("heart");
+                  hearts.add();
+                }}
+                className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+              >
+                <Heart size={22} aria-hidden />
+              </button>
+              {hearts.bursts.map((b) => (
+                <Heart
+                  key={b}
+                  size={20}
+                  aria-hidden
+                  className={clsx(styles.heart, "fill-accent text-accent")}
+                />
+              ))}
+            </span>
+            <button
+              type="submit"
+              aria-label="Send comment"
+              disabled={
+                text.trim() === "" || sending || !stream.comments_enabled
+              }
+              className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent motion-reduce:transition-none"
+            >
+              <Send size={22} aria-hidden />
+            </button>
+          </div>
+        </form>
+      </RoomCard>
+    </RoomDialog>
+  );
+}
+
+const REMIND_KEY = (id: string) => `apparule.live.remind.${id}`;
+
+function Upcoming({ stream }: { stream: LiveStream }) {
+  const { showToast } = useToasts();
+  const [reminded, setReminded] = useState(() => {
+    try {
+      return window.localStorage.getItem(REMIND_KEY(stream.id)) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const when = stream.scheduled_at
+    ? `${formatDay(stream.scheduled_at)} at ${formatClock(stream.scheduled_at)}`
+    : null;
+  return (
+    <LiveColumn testId="live-upcoming" state="upcoming">
+      <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
+      <AdsStateMessage
+        bodyClassName="max-w-[280px]"
+        kind="empty"
+        icon={Radio}
+        className="my-auto"
+        title={`${stream.host.display_name} is not live yet`}
+        body={
+          when
+            ? `The runway show starts ${when}. We will remind you when it begins.`
+            : "We will remind you when it begins."
+        }
+        actionLabel={reminded ? "Reminder Set" : "Remind Me"}
+        onAction={() => {
+          const next = !reminded;
+          setReminded(next);
+          try {
+            window.localStorage.setItem(
+              REMIND_KEY(stream.id),
+              next ? "1" : "0",
+            );
+          } catch {
+            // The reminder stays for this visit only.
+          }
+          showToast({
+            kind: "success",
+            message: next
+              ? "We'll remind you when it begins"
+              : "Reminder removed",
+          });
+        }}
+      />
+    </LiveColumn>
+  );
+}
+
+export function LiveViewerScreen({ id }: { id: string }) {
+  const leave = useLeave();
+  const { state, retry, send, react, setFollow } = useLiveViewer(id);
+  const stream = state.stream;
+
+  if (state.phase === "loading") return <ConnectingRoom onClose={leave} />;
+  if (state.phase === "live" && stream) {
+    return (
+      <LiveRoom
+        stream={stream}
+        comments={state.comments}
+        reconnecting={state.reconnecting}
+        onSend={send}
+        onReact={react}
+        onFollow={(on) => void setFollow(stream.host.username, on)}
+        onClose={leave}
+      />
+    );
+  }
+  if (state.phase === "ended" && stream) {
+    return <EndedRoom stream={stream} onClose={leave} />;
+  }
+  if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;
+  if (state.phase === "ended") {
+    return (
+      <LiveColumn testId="live-ended-page" state="ended">
+        <AdsHeader
+          title="Live"
+          backHref={RUNWAYS}
+          backLabel="Back to runways"
+        />
+        <AdsStateMessage
+          bodyClassName="max-w-[280px]"
+          kind="empty"
+          icon={Check}
+          className="my-auto"
+          title="This live has ended"
+          body="You can watch the replay once the host posts it."
+          actionLabel="Back to Runways"
+          actionHref={RUNWAYS}
+        />
+      </LiveColumn>
+    );
+  }
+  if (state.phase === "unavailable") {
+    return (
+      <LiveColumn testId="live-unavailable" state="denied">
+        <AdsHeader
+          title="Live"
+          backHref={RUNWAYS}
+          backLabel="Back to runways"
+        />
+        <AdsStateMessage
+          bodyClassName="max-w-[280px]"
+          kind="denied"
+          icon={Lock}
+          className="my-auto"
+          title="This stream isn't available"
+          body="It may have ended, or the host has stopped sharing it with you."
+          actionLabel="Browse Runways"
+          actionHref={RUNWAYS}
+        />
+      </LiveColumn>
+    );
+  }
+  return (
+    <LiveColumn testId="live-error" state="error">
+      <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
+      <AdsStateMessage
+        bodyClassName="max-w-[280px]"
+        kind={state.offline ? "offline" : "error"}
+        className="my-auto"
+        title="Couldn't load this live"
+        body="Check your connection and try again."
+        actionLabel="Try Again"
+        onAction={retry}
+      />
+    </LiveColumn>
+  );
+}

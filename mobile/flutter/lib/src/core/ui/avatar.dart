@@ -2,11 +2,14 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Avatar` set's `size` axis (42:189): 32/44/56/96. `s64` is
+/// The Figma `Avatar` size axis (274:860): XS 24, S 32, M 44, L 64, XL 96
+/// (s56 is the old story rail geometry, kept for existing callers). `s64` is
 /// the StoryRailItem frame geometry ([Decided 2026-07-19]: 64px ring
 /// wrapping a 56px photo) — mastered inside that set, carried here so both
 /// modules share one ring implementation (web sibling parity).
 enum AvatarSize {
+  /// The Figma `XS` size (24), the You tab and Look Tag glyph.
+  xs(24),
   s32(32),
   s44(44),
   s56(56),
@@ -17,6 +20,27 @@ enum AvatarSize {
 
   /// Outer frame size in px.
   final double dimension;
+}
+
+/// The photo layer over an avatar's initials: nothing until the first frame
+/// is ready, and nothing when the picture fails, so the initials show.
+class AvatarPhoto extends StatelessWidget {
+  const AvatarPhoto({required this.image, super.key});
+
+  final ImageProvider<Object> image;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image(
+      image: image,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, synchronous) =>
+          frame == null && !synchronous ? const SizedBox.shrink() : child,
+      errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+    );
+  }
 }
 
 /// The `ring` axis — MI-8 story ring and MI-11 vault-freshness ring share
@@ -39,6 +63,7 @@ class Avatar extends StatelessWidget {
     this.ring = AvatarRing.none,
     this.badge = AvatarBadge.none,
     this.image,
+    this.hairline = false,
     super.key,
   });
 
@@ -51,6 +76,10 @@ class Avatar extends StatelessWidget {
 
   /// Avatar photo; `null` renders the initials fallback.
   final ImageProvider<Object>? image;
+
+  /// Draws the 1 px line/hairline stroke the Figma Avatar carries inside
+  /// its frame.
+  final bool hairline;
 
   /// MI-11 freshness → ring mapping (design.md §2) — one mapping for every
   /// own-avatar surface. `null` freshness (no measurements) reads gray.
@@ -84,36 +113,51 @@ class Avatar extends StatelessWidget {
     // Figma master: solid border-token fill, text-2 initials
     // (12px at 32 → 28px at 96).
     final initialsStyle = switch (size) {
-      AvatarSize.s96 => typography.title24Bold.copyWith(fontSize: 28),
-      AvatarSize.s64 || AvatarSize.s56 => typography.body16SemiBold,
-      AvatarSize.s44 => typography.body14.copyWith(
+      AvatarSize.s96 => typography.title.copyWith(fontSize: 28),
+      AvatarSize.s64 || AvatarSize.s56 => typography.bodyStrong,
+      AvatarSize.s44 => typography.bodyStrong,
+      AvatarSize.s32 => typography.caption.copyWith(
         fontWeight: FontWeight.w600,
       ),
-      AvatarSize.s32 => typography.micro12.copyWith(
+      AvatarSize.xs => typography.caption.copyWith(
+        fontSize: 9,
         fontWeight: FontWeight.w600,
       ),
     };
 
+    // Initials sit under the photo, so a photo that is slow or fails to load
+    // leaves the person's initials, never a blank circle.
     Widget photo = Container(
       width: photoDimension,
       height: photoDimension,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.border,
-        shape: BoxShape.circle,
-        image: image == null
-            ? null
-            : DecorationImage(image: image!, fit: BoxFit.cover),
-      ),
-      // Presentational — the enclosing Semantics announces [name].
-      child: image == null
-          ? ExcludeSemantics(
-              child: Text(
-                _initials(name),
-                style: initialsStyle.copyWith(color: colors.text2),
-              ),
+      clipBehavior: Clip.antiAlias,
+      foregroundDecoration: hairline
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: colors.lineHairline),
             )
           : null,
+      decoration: BoxDecoration(
+        color: colors.lineHairline,
+        shape: BoxShape.circle,
+      ),
+      // Presentational — the enclosing Semantics announces [name].
+      child: Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.center,
+        children: <Widget>[
+          Center(
+            child: ExcludeSemantics(
+              child: Text(
+                _initials(name),
+                style: initialsStyle.copyWith(color: colors.textSecondary),
+              ),
+            ),
+          ),
+          if (image != null) AvatarPhoto(image: image!),
+        ],
+      ),
     );
 
     if (ringed) {
@@ -123,10 +167,10 @@ class Avatar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: ring == AvatarRing.gradient ? colors.accentGradient : null,
           color: switch (ring) {
-            AvatarRing.amber => colors.warn,
-            AvatarRing.gray => colors.border,
+            AvatarRing.gradient => colors.accentDefault,
+            AvatarRing.amber => colors.stateTight,
+            AvatarRing.gray => colors.lineHairline,
             _ => null,
           },
         ),
@@ -135,7 +179,10 @@ class Avatar extends StatelessWidget {
           width: dimension - 2 * stroke,
           height: dimension - 2 * stroke,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: colors.bgGround,
+            shape: BoxShape.circle,
+          ),
           child: photo,
         ),
       );
@@ -170,14 +217,14 @@ class Avatar extends StatelessWidget {
                 height: disc,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  gradient: colors.accentGradient,
+                  color: colors.accentDefault,
                   shape: BoxShape.circle,
-                  border: Border.all(color: colors.bg, width: 2),
+                  border: Border.all(color: colors.bgGround, width: 2),
                 ),
                 child: Icon(
                   LucideIcons.check,
                   size: glyph,
-                  color: colors.onAccent,
+                  color: colors.textOnAccent,
                 ),
               ),
             ),

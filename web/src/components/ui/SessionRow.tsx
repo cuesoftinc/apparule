@@ -48,19 +48,25 @@ export function SessionRow({
     .map((m) => `${humanizeMeasureName(m.name)} ${formatCm(m.value_cm)}`)
     .join(" · ");
 
+  const cmValues = session.measurements
+    .slice(0, 2)
+    .map(
+      (m) =>
+        `${humanizeMeasureName(m.name).toLowerCase()} ${m.value_cm.toFixed(1)}`,
+    )
+    .join(" · ");
+
   const body = (
     <>
       {context === "picker" ? (
         <span
           data-testid="picker-radio"
           className={clsx(
-            "grid size-5 shrink-0 place-items-center rounded-pill border-2",
-            selected ? "border-accent-start" : "border-border",
+            "grid size-6 shrink-0 place-items-center rounded-pill border-2",
+            selected ? "border-accent" : "border-line-strong",
           )}
         >
-          {selected ? (
-            <span className="size-2.5 rounded-pill bg-accent-gradient" />
-          ) : null}
+          {selected ? <span className="size-3 rounded-pill bg-accent" /> : null}
         </span>
       ) : null}
       <div className="min-w-0 flex-1">
@@ -75,25 +81,24 @@ export function SessionRow({
               year: "numeric",
             })}
           </time>
-          <span className="rounded-pill border border-border px-2 py-0.5 text-micro font-semibold text-text-2">
-            {METHOD_LABEL[session.method] ?? session.method}
-          </span>
-          {context === "picker" ? <StatusPill status={freshness} /> : null}
+          {context === "picker" ? null : (
+            <span className="rounded-pill border border-border px-2 py-0.5 text-micro font-semibold text-text-2">
+              {METHOD_LABEL[session.method] ?? session.method}
+            </span>
+          )}
         </div>
-        <p className="tnum mt-0.5 truncate text-caption text-text-2">
-          {values}
-        </p>
-        {context === "picker" && freshness !== "fresh" ? (
-          <p
-            data-testid="freshness-warning"
-            className="mt-1 text-micro text-warn-text"
-          >
-            {freshness === "aging"
-              ? "Measured over a month ago — consider retaking"
-              : "Over 90 days old — retake recommended before ordering"}
+        {context === "picker" ? (
+          <p className="tnum mt-0.5 text-micro text-text-2">
+            {METHOD_LABEL[session.method] ?? session.method} ·{" "}
+            {session.measurements.length} measurements · {cmValues}
           </p>
-        ) : null}
+        ) : (
+          <p className="tnum mt-0.5 truncate text-caption text-text-2">
+            {values}
+          </p>
+        )}
       </div>
+      {context === "picker" ? <StatusPill status={freshness} /> : null}
     </>
   );
 
@@ -106,9 +111,9 @@ export function SessionRow({
         onClick={onSelect}
         data-context={context}
         className={clsx(
-          "flex w-full items-center gap-3 rounded-card border p-4 text-left",
+          "flex w-full cursor-pointer items-center gap-3 border-b border-border px-4 py-3.5 text-left",
           "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-          selected ? "border-accent-start" : "border-border",
+          selected ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
           className,
         )}
       >

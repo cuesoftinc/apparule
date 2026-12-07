@@ -286,6 +286,39 @@ class MeasurementRepositoryFake
   }
 
   @override
+  Future<MeasurementSession> correctMeasurement({
+    required String sessionId,
+    required String name,
+    required double valueCm,
+  }) async {
+    maybeFailNext();
+    final vault = await _ensureVault();
+    MeasurementSession corrected(MeasurementSession session) {
+      return session.copyWith(
+        measurements: <Measurement>[
+          for (final measurement in session.measurements)
+            if (measurement.name == name)
+              Measurement(
+                id: measurement.id,
+                name: name,
+                valueCm: valueCm,
+                source: 'manual_correction',
+              )
+            else
+              measurement,
+        ],
+      );
+    }
+
+    if (_pending[sessionId] case final pending?) {
+      return _pending[sessionId] = corrected(pending);
+    }
+    final index = vault.indexWhere((session) => session.id == sessionId);
+    if (index < 0) throw StateError('No session $sessionId to correct');
+    return vault[index] = corrected(vault[index]);
+  }
+
+  @override
   Future<void> deleteSession(String sessionId) async {
     maybeFailNext();
     final vault = await _ensureVault();

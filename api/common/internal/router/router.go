@@ -5,6 +5,7 @@ package router
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"time"
 
@@ -53,6 +54,9 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"DELETE /api/v1/posts/{id}/save":            h.Save(false),
 		"GET /api/v1/posts/{id}/comments":           h.Comments,
 		"POST /api/v1/posts/{id}/comments":          h.AddComment,
+		"POST /api/v1/posts/{id}/share":             h.Share,
+		"POST /api/v1/comments/{id}/like":           h.CommentLike(true),
+		"DELETE /api/v1/comments/{id}/like":         h.CommentLike(false),
 		"POST /api/v1/follows/{designer}":           h.Follow(true),
 		"DELETE /api/v1/follows/{designer}":         h.Follow(false),
 		"POST /api/v1/blocks/{account}":             h.Block(true),
@@ -65,6 +69,20 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"GET /api/v1/designers/suggested":           h.SuggestedDesigners,
 		"POST /api/v1/media/tickets":                h.StartPostMedia,
 		"GET /api/v1/media/batches/{id}":            h.MediaBatch,
+		"POST /api/v1/media/appeals":                h.AskForReview,
+
+		// Stories and Reels (docs/api.md §2.6, §2.7).
+		"POST /api/v1/stories":                    h.CreateStory,
+		"GET /api/v1/stories/tray":                h.StoryTray,
+		"POST /api/v1/stories/views":              h.StoryViews,
+		"GET /api/v1/stories/{id}/viewers":        h.StoryViewers,
+		"DELETE /api/v1/stories/{id}":             h.DeleteStory,
+		"POST /api/v1/stories/{id}/reply":         h.ReplyToStory,
+		"GET /api/v1/profiles/{username}/stories": h.ProfileStories,
+		"GET /api/v1/profiles/{username}/reels":   h.ProfileReels,
+		"GET /api/v1/reels":                       h.ForYouReels,
+		"GET /api/v1/reels/following":             h.FollowingReels,
+		"POST /api/v1/posts/{id}/views":           h.ReelViews,
 
 		// Orders (order-lifecycle.md).
 		"GET /api/v1/requests":                           h.Orders,
@@ -96,6 +114,67 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
+
+		// Live, events and fashion weeks (api.md §2.9). The event page, its
+		// calendar and the fashion weeks are readable without signing in
+		// (middleware.Authenticate lets those reads through).
+		"GET /api/v1/live":                       h.LiveList,
+		"POST /api/v1/live":                      h.CreateLive,
+		"POST /api/v1/live/{id}/ingest":          h.LiveIngest,
+		"POST /api/v1/live/{id}/start":           h.StartLive,
+		"POST /api/v1/live/{id}/end":             h.EndLive,
+		"GET /api/v1/live/{id}":                  h.Live,
+		"GET /api/v1/live/{id}/summary":          h.LiveSummary,
+		"POST /api/v1/live/{id}/join":            h.JoinLive,
+		"GET /api/v1/live/{id}/comments":         h.LiveComments,
+		"POST /api/v1/live/{id}/comments":        h.PostLiveComment,
+		"POST /api/v1/live/{id}/pin":             h.PinLiveComment,
+		"POST /api/v1/live/{id}/reactions":       h.LiveReact,
+		"POST /api/v1/live/{id}/slow-mode":       h.LiveSlowMode,
+		"POST /api/v1/live/{id}/replay":          h.PublishReplay,
+		"POST /api/v1/moderation/live/{id}/cut":  h.CutLive,
+		"GET /api/v1/events":                     h.Events,
+		"POST /api/v1/events":                    h.CreateEvent,
+		"GET /api/v1/events/{id}":                h.Event, // also {id}.ics
+		"PATCH /api/v1/events/{id}":              h.UpdateEvent,
+		"DELETE /api/v1/events/{id}":             h.DeleteEvent,
+		"POST /api/v1/events/{id}/rsvp":          h.SetRsvp,
+		"DELETE /api/v1/events/{id}/rsvp":        h.ClearRsvp,
+		"GET /api/v1/events/{id}/attendees":      h.Attendees,
+		"GET /api/v1/fashion-weeks":              h.FashionWeeks,
+		"GET /api/v1/fashion-weeks/{slug}":       h.FashionWeek,
+		"POST /api/v1/staff/fashion-weeks":       h.CreateFashionWeek,
+		"PATCH /api/v1/staff/fashion-weeks/{id}": h.UpdateFashionWeek,
+		// Ads (flows/ads.md, api.md §2.10).
+		"GET /api/v1/ads/rate-card":                          h.AdRateCard,
+		"POST /api/v1/ads/estimate":                          h.AdEstimate,
+		"POST /api/v1/ads/audience-size":                     h.AdAudienceSize,
+		"POST /api/v1/ads/campaigns":                         h.CreateAdCampaign,
+		"GET /api/v1/ads/campaigns":                          h.AdCampaigns,
+		"GET /api/v1/ads/campaigns/{id}":                     h.AdCampaign,
+		"PATCH /api/v1/ads/campaigns/{id}":                   h.PatchAdCampaign,
+		"DELETE /api/v1/ads/campaigns/{id}":                  h.DeleteAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/submit":             h.SubmitAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/pay":                h.PayAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/verify-payment":     h.VerifyAdPayment,
+		"POST /api/v1/ads/campaigns/{id}/pause":              h.PauseAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/appeal":             h.AppealAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/resume":             h.ResumeAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/end":                h.EndAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/cancel":             h.CancelAdCampaign,
+		"GET /api/v1/ads/campaigns/{id}/report":              h.AdCampaignReport,
+		"GET /api/v1/ads/receipts":                           h.AdReceipts,
+		"GET /api/v1/ads/receipts/{id}":                      h.AdReceipt,
+		"POST /api/v1/ads/events":                            h.AdEvents,
+		"GET /api/v1/ads/preferences":                        h.AdPreferences,
+		"PUT /api/v1/ads/preferences":                        h.SetAdPreferences,
+		"POST /api/v1/ads/serves/{serve_id}/hide":            h.HideAd,
+		"GET /api/v1/ads/serves/{serve_id}/why":              h.WhyAd,
+		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,
+	}
+	maps.Copy(routes, messagingRoutes(h))
+	for pattern, fn := range glueRoutes(h) {
+		routes[pattern] = fn
 	}
 	for pattern, fn := range routes {
 		api.Handle(pattern, fn)
@@ -117,10 +196,20 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		}
 		_, _ = w.Write([]byte(`{"status":"ready"}`))
 	})
+	// Which optional parts this deployment runs: public, booleans only.
+	root.HandleFunc("GET /api/v1/capabilities", h.Capabilities)
 	// Sign-in is public: the session does not exist yet.
 	if sso != nil {
 		root.HandleFunc("GET /api/v1/auth/sso/google", sso.GoogleLogin)
 		root.HandleFunc("GET /api/v1/auth/sso/google/callback", sso.GoogleCallback)
+		root.HandleFunc("GET /api/v1/auth/sso/apple", sso.AppleLogin)
+		root.HandleFunc("POST /api/v1/auth/sso/apple/callback", sso.AppleCallback)
+		root.HandleFunc("POST /api/v1/auth/proof/challenge", sso.ProofChallenge)
+		root.HandleFunc("POST /api/v1/auth/proof/attest", sso.ProofAttest)
+		root.HandleFunc("POST /api/v1/auth/email/code", sso.EmailCodeRequest)
+		root.HandleFunc("POST /api/v1/auth/email/verify", sso.EmailCodeVerify)
+		root.HandleFunc("GET /api/v1/auth/client-address", sso.ClientAddressCheck)
+		root.HandleFunc("GET /api/v1/auth/providers", sso.Providers)
 		root.HandleFunc("POST /api/v1/auth/sso/exchange", sso.ExchangeSSOHandoff)
 		root.HandleFunc("POST /api/v1/auth/logout", sso.Logout)
 	}

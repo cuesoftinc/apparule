@@ -1,0 +1,593 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/broadcast_parts.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/live_badge.dart';
+import 'package:apparule/src/core/ui/live_chat_parts.dart';
+import 'package:apparule/src/core/ui/look_tag_chip.dart';
+import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/viewer_count_chip.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/live_events/presentation/live_video.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Live Viewer (Figma 419:8198 and its Ended, Loading, Empty, Error and No
+/// Access frames): the live picture full bleed, the host, the Live badge and
+/// the viewer count over it, the reaction rail, the chat and the composer.
+/// A stream that has not started shows when it will; an ended one says so and
+/// offers the way back; a stream that cannot be read says why.
+class LiveViewerScreen extends ConsumerStatefulWidget {
+  const LiveViewerScreen({required this.id, super.key});
+
+  final String id;
+
+  @override
+  ConsumerState<LiveViewerScreen> createState() => _LiveViewerScreenState();
+}
+
+class _Floating {
+  _Floating(this.id, this.kind);
+
+  final int id;
+  final LiveReactionKind kind;
+}
+
+class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
+  static const int _shownComments = 4;
+
+  final TextEditingController _composer = TextEditingController();
+  LiveStream? _stream;
+  List<LiveComment> _comments = const <LiveComment>[];
+  Object? _error;
+  bool _loading = true;
+  bool _ended = false;
+  bool _playerFailed = false;
+  bool _playing = false;
+  bool _reminded = false;
+  bool _polling = false;
+  Timer? _timer;
+  Map<String, int> _seen = const <String, int>{};
+  final List<_Floating> _floating = <_Floating>[];
+  int _floatId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _composer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    await _read(first: true);
+    if (!mounted) return;
+    _timer?.cancel();
+    final every = ref.read(liveRoomPollProvider);
+    if (every > Duration.zero) {
+      _timer = Timer.periodic(every, (_) => unawaited(_read()));
+    }
+  }
+
+  Future<void> _read({bool first = false}) async {
+    if (_polling) return;
+    _polling = true;
+    try {
+      final repo = ref.read(liveRepositoryProvider);
+      final stream = await repo.stream(widget.id);
+      final live = stream.state == LiveState.live;
+      final comments = live || first && !_endedState(stream)
+          ? await repo.comments(widget.id)
+          : _comments;
+      if (!mounted) return;
+      final newHearts = _newReactions(stream);
+      setState(() {
+        _stream = stream;
+        _comments = comments;
+        _loading = false;
+        _error = null;
+        _ended = _endedState(stream);
+        newHearts.forEach(_spawn);
+      });
+      if (_ended) _timer?.cancel();
+    } on Object catch (error) {
+      if (!mounted) return;
+      if (_isEnded(error)) {
+        setState(() {
+          _loading = false;
+          _ended = true;
+          _error = null;
+        });
+        _timer?.cancel();
+      } else if (first || _stream == null) {
+        setState(() {
+          _loading = false;
+          _error = error;
+        });
+        _timer?.cancel();
+      }
+    } finally {
+      _polling = false;
+    }
+  }
+
+  bool _endedState(LiveStream s) =>
+      s.state == LiveState.ended || s.state == LiveState.replay;
+
+  bool _isEnded(Object error) =>
+      error is ApiFailure &&
+      (error.status == 410 || error.code == 'live_ended');
+
+  /// The reactions other people sent since the last read, a few at most.
+  List<LiveReactionKind> _newReactions(LiveStream stream) {
+    final out = <LiveReactionKind>[];
+    for (final kind in LiveReactionKind.values) {
+      final now = stream.reactions[kind.name] ?? 0;
+      final before = _seen[kind.name] ?? now;
+      for (var i = 0; i < (now - before).clamp(0, 3); i++) {
+        out.add(kind);
+      }
+    }
+    _seen = Map<String, int>.of(stream.reactions);
+    return out;
+  }
+
+  void _spawn(LiveReactionKind kind) {
+    final entry = _Floating(_floatId++, kind);
+    _floating.add(entry);
+    Timer(LiveReaction.life, () {
+      if (mounted) setState(() => _floating.remove(entry));
+    });
+  }
+
+  Future<void> _send(String text) async {
+    final id = widget.id;
+    final ok = await runAction(context, () async {
+      final comment = await ref
+          .read(liveRepositoryProvider)
+          .sendComment(id, text);
+      if (mounted) {
+        setState(() => _comments = <LiveComment>[..._comments, comment]);
+      }
+    });
+    if (ok && mounted) _composer.clear();
+  }
+
+  void _react(LiveReactionKind kind) {
+    setState(() => _spawn(kind));
+    unawaited(
+      ref
+          .read(liveRepositoryProvider)
+          .react(widget.id, kind.name)
+          .catchError((Object _) {}),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final error = _error;
+    if (error != null) {
+      return LivePage(
+        title: l10n.liveViewerTitle,
+        body: isNotFound(error) || isNoAccess(error)
+            ? LiveStateView.noAccess(
+                title: l10n.liveViewerNoAccessTitle,
+                body: l10n.liveViewerNoAccessBody,
+                actionLabel: l10n.liveViewerBack,
+                onAction: () =>
+                    unawaited(const RunwaysRoute().push<void>(context)),
+              )
+            : LiveLoadFailed(
+                title: l10n.liveViewerErrorTitle,
+                onRetry: () => unawaited(_load()),
+              ),
+      );
+    }
+    final stream = _stream;
+    if (!_loading && stream != null && stream.state == LiveState.upcoming) {
+      return LivePage(
+        title: l10n.liveViewerTitle,
+        body: LiveStateView.empty(
+          icon: AppIcons.radio,
+          title: l10n.liveViewerNotLiveTitle(stream.hostName),
+          body: _reminded
+              ? l10n.liveViewerReminded
+              : stream.startsAt == null
+              ? l10n.liveViewerNotLiveBodyNoTime
+              : l10n.liveViewerNotLiveBody(
+                  '${liveDay(stream.startsAt!)} at '
+                  '${liveTime(stream.startsAt!)}',
+                ),
+          actionLabel: stream.eventId == null ? null : l10n.liveViewerRemind,
+          onAction: stream.eventId == null || _reminded
+              ? null
+              : () => unawaited(_remind(stream.eventId!)),
+        ),
+      );
+    }
+    return _stage(context, stream);
+  }
+
+  Future<void> _remind(String eventId) async {
+    final ok = await runAction(
+      context,
+      () => ref.read(eventRepositoryProvider).rsvp(eventId, Rsvp.interested),
+    );
+    if (ok && mounted) setState(() => _reminded = true);
+  }
+
+  Widget _stage(BuildContext context, LiveStream? stream) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final ended = _ended;
+    final video = ref.watch(liveVideoBuilderProvider);
+    final poster = stream == null ? null : livePicture(stream.posterAsset);
+    final shown = _comments.length > _shownComments
+        ? _comments.sublist(_comments.length - _shownComments)
+        : _comments;
+    final connecting =
+        _loading ||
+        (!ended &&
+            stream != null &&
+            !_playing &&
+            !_playerFailed &&
+            stream.manifestUrl != null);
+    return Scaffold(
+      backgroundColor: colors.bgImmersive,
+      resizeToAvoidBottomInset: true,
+      body: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (stream != null && !_loading)
+            if (!ended && stream.manifestUrl != null)
+              video(
+                context,
+                url: stream.manifestUrl!,
+                poster: poster,
+                onError: () {
+                  if (mounted) setState(() => _playerFailed = true);
+                },
+                onPlaying: () {
+                  if (mounted) setState(() => _playing = true);
+                },
+              )
+            else
+              AppPhoto(image: poster),
+          const Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 140,
+            child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
+          ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 360,
+            child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s8,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s16,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _header(context, stream),
+                  const Spacer(),
+                  if (_loading || connecting || _playerFailed || ended)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppSpaceTokens.s12,
+                      ),
+                      child: StreamStatusBanner(
+                        kind: ended
+                            ? StreamStatusKind.ended
+                            : _playerFailed
+                            ? StreamStatusKind.reconnecting
+                            : StreamStatusKind.connecting,
+                        label: ended
+                            ? l10n.liveViewerEnded
+                            : _playerFailed
+                            ? l10n.liveViewerReconnecting
+                            : l10n.liveViewerConnecting,
+                      ),
+                    ),
+                  if (ended)
+                    Button(
+                      label: l10n.liveViewerBack,
+                      expand: true,
+                      onPressed: () => unawaited(
+                        const RunwaysRoute().push<void>(context),
+                      ),
+                    )
+                  else ...<Widget>[
+                    if (stream?.lookPostId case final look?)
+                      _LookChip(postId: look),
+                    _chat(context, shown),
+                    const SizedBox(height: AppSpaceTokens.s12),
+                    if (_loading)
+                      const _ComposerSkeleton()
+                    else
+                      LiveComposer(
+                        controller: _composer,
+                        enabled: stream?.commentsEnabled ?? true,
+                        hint: (stream?.commentsEnabled ?? true)
+                            ? l10n.liveViewerComment
+                            : l10n.liveViewerCommentsOff,
+                        onSend: (text) => unawaited(_send(text)),
+                        onHeart: () => _react(LiveReactionKind.heart),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (!ended && !_loading)
+            Positioned(
+              right: AppSpaceTokens.s16,
+              bottom: 150,
+              child: Column(
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  for (final kind in LiveReactionKind.values)
+                    LiveReaction(kind: kind, onPressed: () => _react(kind)),
+                ],
+              ),
+            ),
+          for (final f in _floating)
+            Positioned(
+              key: ValueKey<int>(f.id),
+              right: AppSpaceTokens.s16,
+              bottom: 150 + (f.id % 3) * 52.0,
+              child: IgnorePointer(
+                child: LiveReaction(kind: f.kind, floating: true),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, LiveStream? stream) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    if (stream == null) {
+      return Row(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          const Skeleton.block(width: 32, height: 32, round: true),
+          const Skeleton.block(width: 110, height: 28, radius: 8),
+          const Spacer(),
+          _closeButton(context),
+        ],
+      );
+    }
+    return Row(
+      children: <Widget>[
+        Avatar(
+          name: stream.hostName,
+          size: AvatarSize.s32,
+          image: livePicture(stream.hostAvatarAsset),
+        ),
+        const SizedBox(width: AppSpaceTokens.s8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                stream.hostName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.label.copyWith(color: colors.textOnMedia),
+              ),
+              Text(
+                stream.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.caption.copyWith(color: colors.textOnMediaSoft),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpaceTokens.s8),
+        if (_ended)
+          LiveBadge(
+            kind: LiveBadgeKind.replay,
+            label: l10n.liveViewerReplay,
+          )
+        else
+          const LiveBadge(),
+        const SizedBox(width: AppSpaceTokens.s8),
+        ViewerCountChip(count: formatCount(stream.watching)),
+        if (stream.host != ref.read(viewerPersonaProvider).username)
+          _reportButton(context, stream),
+        _closeButton(context),
+      ],
+    );
+  }
+
+  Widget _reportButton(BuildContext context, LiveStream stream) => AppTapArea(
+    onPressed: () => unawaited(
+      showReportSheet(
+        context,
+        ReportSubject(ReportSubjectKind.live, stream.id),
+      ),
+    ),
+    radius: BorderRadius.circular(context.appRadii.full),
+    semanticLabel: context.l10n.reportMoreLabel,
+    builder: (context, state) => SizedBox.square(
+      dimension: 44,
+      child: Icon(
+        AppIcons.more,
+        size: 24,
+        color: context.appColors.textOnMedia,
+      ),
+    ),
+  );
+
+  Widget _closeButton(BuildContext context) => AppTapArea(
+    onPressed: () => leaveScreen(context),
+    radius: BorderRadius.circular(context.appRadii.full),
+    semanticLabel: context.l10n.liveViewerClose,
+    builder: (context, state) => SizedBox.square(
+      dimension: 44,
+      child: Icon(
+        AppIcons.close,
+        size: 24,
+        color: context.appColors.textOnMedia,
+      ),
+    ),
+  );
+
+  Widget _chat(BuildContext context, List<LiveComment> shown) {
+    final l10n = context.l10n;
+    if (_loading) {
+      return const _ChatSkeleton();
+    }
+    if (shown.isEmpty) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 72),
+          child: Text(
+            l10n.liveViewerEmpty,
+            style: context.appType.body.copyWith(
+              color: context.appColors.textOnMediaSoft,
+            ),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(right: 56),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          for (final c in shown)
+            LiveCommentRow(
+              key: ValueKey<String>(c.id),
+              name: c.author,
+              image: livePicture(c.avatarAsset),
+              text: c.text,
+              kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChatSkeleton extends StatelessWidget {
+  const _ChatSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: AppSpaceTokens.s12,
+    children: <Widget>[
+      Skeleton.block(width: 140, height: 28, radius: 14),
+      _SkeletonComment(),
+      _SkeletonComment(),
+    ],
+  );
+}
+
+class _SkeletonComment extends StatelessWidget {
+  const _SkeletonComment();
+
+  @override
+  Widget build(BuildContext context) => const Row(
+    spacing: AppSpaceTokens.s8,
+    children: <Widget>[
+      Skeleton.block(width: 24, height: 24, round: true),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s4,
+        children: <Widget>[
+          Skeleton.block(width: 80, height: 10),
+          Skeleton.block(width: 220, height: 12),
+        ],
+      ),
+    ],
+  );
+}
+
+class _ComposerSkeleton extends StatelessWidget {
+  const _ComposerSkeleton();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Row(
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Skeleton.block(width: box.maxWidth - 108, height: 44, radius: 22),
+        const Skeleton.block(width: 44, height: 44, round: true),
+        const Skeleton.block(width: 44, height: 44, round: true),
+      ],
+    ),
+  );
+}
+
+/// The look the host pinned: its name and price over the stream; it opens the
+/// Look Sheet.
+class _LookChip extends ConsumerWidget {
+  const _LookChip({required this.postId});
+
+  final String postId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final look = ref.watch(lookProvider(postId)).value;
+    if (look == null) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+        child: LookTagChip(
+          label: lookLabel(look),
+          onPressed: () => unawaited(
+            showLookSheet(context, postId: postId, title: look.caption),
+          ),
+        ),
+      ),
+    );
+  }
+}

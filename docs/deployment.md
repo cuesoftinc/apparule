@@ -14,6 +14,7 @@
 | `api/uploads` (Node) | Cloud Run service `apparule-api-uploads` | infrastructure-as-code stack |
 | `api/segmentation` (Python) | Cloud Run service `apparule-api-segmentation` | infrastructure-as-code stack |
 | `api/commerce` (Python) | Cloud Run service `apparule-api-commerce` | infrastructure-as-code stack |
+| `api/moderation` (Python) | Cloud Run service `apparule-api-moderation`, authenticated only, no ingress; called only by `api/uploads` | infrastructure-as-code stack |
 | `web` (Next.js) | **Firebase App Hosting** | App Hosting backend |
 | Postgres, Valkey | a managed Postgres instance and a managed Valkey instance (database `apparule`; keys `apparule:*`) | infrastructure-as-code |
 | Kafka | a shared managed Kafka service (X-11); three lanes; SASL user `apparule` with topic ACLs | infrastructure-as-code; a sibling product keeps it awake |
@@ -106,12 +107,56 @@ runs after a response: no background publisher, consumer loop or timer
   has drained its consumer group within its budget (`caught_up` says whether it
   finished). `common` settles `segmentation` or `commerce`; `uploads` settles
   `common` after each upload. Base URLs come from `WAKE_<TARGET>_URL`; a call
-  waits at most 25 s (uploads: 30 s) and a failed one is only logged.
+  waits at most 25 s (uploads: 30 s). A target that is still starting does not
+  answer in that time, and the design relies on Cloud Run finishing a request
+  after its caller gave up, so a call that was sent and timed out is logged as
+  `settle dispatched` (information); a call that could not be sent (including
+  a failed ID token fetch) is `settle failed` (warning). That Cloud Run keeps
+  running the request is observed, not a documented guarantee: on staging on
+  5 Dec 2026 `common` gave up on a cold `commerce` after 25 s (05:15:32Z; the
+  event this code logs as `settle dispatched`) and `commerce`'s request log
+  shows that request finishing with 200 after 104.5 s (`settled` at
+  05:16:52Z); none of the apparule services has a 499 in 30 days of request
+  logs.
+- `common` keeps in the outbox (`settled_at`) which published rows a settle has
+  covered: an answer with `caught_up` after the rows were published covers
+  them. Every settle pass ends by settling again the target of any row still
+  uncovered 45 s after it was published (`settling again what no settle has
+  confirmed`), and warns `published rows still unhandled` for rows uncovered
+  after 10 minutes. The record is in Postgres, so it survives `common` scaling
+  to zero. The pass reserves the last 10 s of its budget for this recheck, so a
+  deep backlog cannot starve it. A pass runs for every upload (uploads settles
+  `common`) and for every `captures` run, so the durable retry waits for the
+  next of those: about a minute where `captures` runs every minute, and up to
+  15 minutes on staging, where it runs at `*/15`.
 - `POST /internal/settle` on `common` drains its own consumers, publishes the
   outbox and settles downstream, for up to four rounds in 40 s, so the
-  results a settle caused are handled in the same call.
-- The `captures` job runs a settle after its sweep, so work stuck anywhere
-  drains within a minute.
+  results a settle caused are handled in the same call. It runs to its budget
+  even when the caller stops waiting.
+- The `captures` job (and `payments`, where it is scheduled) runs a settle
+  after its work, so work stuck anywhere drains at the next pass. On staging
+  Cloud Scheduler gives each job a 60 s attempt deadline and runs `captures`
+  at `*/15`, `orders` at `0 * * * *` and `reconcile` at `15 * * * *`; there is
+  no `payments` job there.
+- `commerce` and `segmentation` reach the Kafka brokers through a small gate
+  (`kafka/startup.py`): Direct VPC egress through Cloud NAT can delay the
+  first connections of a new instance by a minute or more, and an unanswered
+  connect holds one of the instance's NAT ports (64 by default) for about 30 s
+  (`tcpTransitoryIdleTimeoutSec` 30 on `static-egress-us-central1`). Before
+  the first connect to a host the gate probes it with 1 s TCP connects. At
+  most one probe or connect to a host is outstanding, and after each failed
+  attempt the next waits 0.5, 1, 2, then 4 s. Every aiokafka connect goes
+  through it, including the ones to the brokers the cluster advertises after
+  the bootstrap. The bound is per host, and the gate probes every bootstrap
+  host: N hosts hold N times it (staging has one). Worst case, 8 ports per
+  host are held in the first 30 s and 6 in each 30 s after. A refused connect
+  frees its port at once, so it costs only its attempts: at most 10 attempts in
+  30 s (at 0, 0.5, 1.5, 3.5 and 7.5 s, then every 4 s), 16 % of the 64 per
+  host, each free again at once. A probe that answered holds one more port
+  for 120 s (`tcpTimeWaitTimeoutSec`) once per host, and so does every connect
+  that completes TCP and then fails (TLS, SASL or API version error): with the
+  4 s backoff about 30 such ports are held at once per host. Startup gives up
+  after 150 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.
 
@@ -129,7 +174,7 @@ or, when either is unset, 503.
 
 | Job | Schedule |
 | --- | --- |
-| `captures` | every minute |
+| `captures` | every minute (staging: every 15 minutes) |
 | `orders` | hourly |
 | `reconcile` | hourly |
 | `retention` | daily |

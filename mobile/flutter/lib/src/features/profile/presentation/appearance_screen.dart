@@ -1,0 +1,120 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/theme_mode_controller.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// B7 sub-screen — Appearance: the theme (System, Light, Dark), the language
+/// and the measurement set as flat choice rows under section heads. The
+/// Figma Settings frame shows the Appearance row with its current value and
+/// draws no frame for the page, so it takes the Settings row style.
+class AppearanceScreen extends ConsumerWidget {
+  const AppearanceScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final state = ref.watch(settingsViewModelProvider);
+
+    return AppHeaderPage(
+      surface: true,
+      heading: l10n.appearanceTitle,
+      backLabel: l10n.settingsBack,
+      onBack: () {
+        if (PaneBack.close(context)) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const SettingsRoute().go(context);
+        }
+      },
+      body: switch (state) {
+        AsyncData(:final value?) => _AppearanceBody(profile: value),
+        AsyncData() => Center(child: Text(l10n.profileSignedOut)),
+        AsyncError() => Center(
+          child: StateMessage(
+            kind: StateMessageKind.error,
+            icon: AppIcons.alertCircle,
+            title: l10n.settingsLoadFailedTitle,
+            body: l10n.settingsLoadFailedBody,
+            actionLabel: l10n.settingsLoadFailedRetry,
+            onAction: () => ref.invalidate(settingsViewModelProvider),
+          ),
+        ),
+        _ => const SingleChildScrollView(
+          physics: NeverScrollableScrollPhysics(),
+          child: AppFlatSkeleton(),
+        ),
+      },
+    );
+  }
+}
+
+class _AppearanceBody extends ConsumerWidget {
+  const _AppearanceBody({required this.profile});
+
+  final Profile profile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final themeMode = ref.watch(themeModeControllerProvider);
+    final template = profile.measurementTemplate ?? MeasurementTemplate.women;
+
+    void setTheme(ThemeMode mode) =>
+        ref.read(themeModeControllerProvider.notifier).set(mode);
+
+    void setTemplate(MeasurementTemplate value) => unawaited(
+      ref
+          .read(settingsViewModelProvider.notifier)
+          .setMeasurementTemplate(value),
+    );
+
+    return ListView(
+      padding: appScrollPadding(context, EdgeInsets.zero),
+      children: <Widget>[
+        AppSectionHead(l10n.appearanceThemeSection),
+        for (final (mode, label) in <(ThemeMode, String)>[
+          (ThemeMode.system, l10n.settingsThemeSystem),
+          (ThemeMode.light, l10n.settingsThemeLight),
+          (ThemeMode.dark, l10n.settingsThemeDark),
+        ])
+          AppFlatRow.choice(
+            title: label,
+            selected: themeMode == mode,
+            onSelect: () => setTheme(mode),
+          ),
+        AppSectionHead(l10n.appearanceLanguageSection),
+        AppFlatRow.choice(
+          title: l10n.settingsLanguageEnglish,
+          selected: true,
+          onSelect: () {},
+        ),
+        AppSectionHead(l10n.settingsMeasurementSet),
+        for (final (value, label) in <(MeasurementTemplate, String)>[
+          (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
+          (MeasurementTemplate.men, l10n.manualTemplateMenShort),
+        ])
+          AppFlatRow.choice(
+            title: label,
+            detail: value == MeasurementTemplate.women
+                ? l10n.settingsMeasurementSetMeta
+                : null,
+            selected: template == value,
+            onSelect: () => setTemplate(value),
+          ),
+      ],
+    );
+  }
+}

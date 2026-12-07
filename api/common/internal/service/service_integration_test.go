@@ -118,6 +118,9 @@ var (
 
 func TestMain(m *testing.M) {
 	exit := m.Run()
+	if embedded == nil && templateName != "" {
+		_ = superExec(context.Background(), `DROP DATABASE IF EXISTS `+templateName+` WITH (FORCE)`)
+	}
 	if embedded != nil {
 		_ = embedded.Stop()
 	}
@@ -159,6 +162,9 @@ func superExec(ctx context.Context, stmts ...string) error {
 func buildTemplate() error {
 	ctx := context.Background()
 	superURL = os.Getenv("TEST_DATABASE_URL")
+	if strings.HasSuffix(strings.SplitN(superURL, "?", 2)[0], "/apparule") {
+		return fmt.Errorf("TEST_DATABASE_URL names the local stack's apparule database: tests never write there")
+	}
 	if superURL == "" {
 		port, err := freePort()
 		if err != nil {
@@ -209,11 +215,18 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
-	pool, err := pgxpool.New(ctx, appURL(dbName))
+	// The staging pool is one connection (pool_max_conns=1): a code path that holds a
+	// connection while it acquires another waits on itself, so the tests run on one too.
+	pool, err := pgxpool.New(ctx, appURL(dbName)+"&pool_max_conns=1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(pool.Close)
+	t.Cleanup(func() {
+		pool.Close()
+		if embedded == nil {
+			_ = superExec(context.Background(), `DROP DATABASE IF EXISTS `+dbName+` WITH (FORCE)`)
+		}
+	})
 	db := &repository.DB{Pool: pool}
 
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
@@ -223,16 +236,20 @@ func setup(t *testing.T) *env {
 	}
 	cfg := &config.Config{UploadsURL: "/api/v1/uploads", Paystack: config.Paystack{SecretKey: paystackSecret, PublicKey: "pk_test"},
 		Limits: config.Limits{ImageMaxBytes: 10 << 20, UploadBytesDay: 100 << 20, CapturesPerMin: 10, CapturesPerDay: 100,
-			SocialPerMin: 60, CommentsPerMin: 10, RequestsPerDay: 20, OpenRequests: 10, PostsPerDay: 20,
-			ProcessingResend: time.Minute, ProcessingFail: 3 * time.Minute}}
+			SocialPerMin: 60, PublicReadsPerMin: 120, CommentsPerMin: 10, RequestsPerDay: 20, OpenRequests: 10, PostsPerDay: 20,
+			ProcessingResend: time.Minute, ProcessingFail: 3 * time.Minute, RefusalsPerHour: 5, RefusalPause: time.Hour}}
 	store := &memStore{objects: map[string][]byte{}}
 	store.probe = func(op string) {
 		if n := pool.Stat().AcquiredConns(); n != 0 {
 			t.Errorf("storage %s while %d pooled connection(s) are held (the staging pool has one)", op, n)
 		}
 	}
+	// No test reaches Paystack: a hosted page that cannot be made is skipped.
+	noPaystack := &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		return nil, errors.New("Paystack is not reachable in tests")
+	})}
 	return &env{db: db, store: store, contract: contract, s: &service.Services{
-		DB: db, Store: store, Tickets: ticket.NewSigner("test", key, 5*time.Minute), Config: cfg, Now: time.Now}}
+		DB: db, Store: store, Tickets: ticket.NewSigner("test", key, 5*time.Minute), Config: cfg, Now: time.Now, PaystackHTTPClient: noPaystack}}
 }
 
 func (e *env) signIn(t *testing.T, uid, email string) *service.Principal {
@@ -448,7 +465,7 @@ func TestCaptureFlow(t *testing.T) {
 
 	// A stale result for attempt 1 is ignored; attempt 2 measures.
 	measured := func(attempt int) map[string]any {
-		return map[string]any{"session_id": started.ID, "attempt": attempt, "status": "measured", "method": "mediapipe_2d_v2",
+		return map[string]any{"session_id": started.ID, "attempt": attempt, "status": "measured", "method": "anny_fit_v1",
 			"thresholds_version": "qc-test", "poses": map[string]string{"front": "accepted", "side": "accepted"},
 			"measurements": []map[string]any{{"name": "bust", "value_cm": 91.24, "confidence": 0.74}, {"name": "waist", "value_cm": 74.8, "confidence": 0.71}},
 			"meta":         map[string]any{"height_suspect": false, "ms": 1800}}
@@ -459,7 +476,7 @@ func TestCaptureFlow(t *testing.T) {
 	}
 	e.deliver(t, kafka.EventCaptureMeasured, measured(2), e.s.OnCaptureMeasured)
 	s, _ = e.s.Session(ctx, kiki, started.ID)
-	if s.Status != "pending_save" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
+	if s.Status != "pending_save" || s.Method != "anny_fit_v1" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
 		t.Fatalf("measured: %+v", s)
 	}
 	// One silent push per result: the failed check, then the measurements.
@@ -714,7 +731,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if err := e.s.SetFollow(ctx, customer, designer.Username, true); err != nil {
 		t.Fatal(err)
 	}
-	feed, err := e.s.Feed(ctx, customer, "", 10)
+	feed, err := e.s.Feed(ctx, customer, "following", "", 10)
 	if err != nil || len(feed.Items) != 1 || feed.Items[0].ID != post.ID {
 		t.Fatalf("feed: %v %+v", err, feed)
 	}

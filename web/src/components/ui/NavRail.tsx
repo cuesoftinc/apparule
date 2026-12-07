@@ -1,19 +1,28 @@
+// NavRail + NavRailItem — Figma "Web Rail" (1063:77788): the 72 px icon rail
+// from 768 px (the one rail for tablet and desktop); below 768 the phone top
+// bar and bottom bar take over (PhoneTabBar). With `hoverExpand` the rail
+// rests at 72 and opens to 244 (icons and labels) as an overlay while the
+// pointer is on it or keyboard focus is inside it — the 72 px slot never
+// changes, so the content does not shift. Items: Home · Explore · Reels ·
+// Messages · Notifications · Create · Orders · Vault · Profile; footer:
+// Settings · Appearance (theme cycle) · Help and Support. State default /
+// active / hover / pressed / focus.
 "use client";
 
-// NavRail + NavRailItem — design.md §8.2b (as built: decomposed into the
-// rail + child item set): width collapsed 72 / expanded 244 (≥1264px) ·
-// item ×7 (Home / Explore / Create / Orders / Vault / Profile / Settings) ·
-// state default / active / hover · footer slot: theme toggle + support link.
 import clsx from "clsx";
+import { useEffect, useState, type FocusEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import {
+  Bell,
+  CircleHelp,
+  Compass,
   Home,
-  Info,
-  Package,
   Plus,
   Ruler,
-  Search,
+  Send,
   Settings,
+  ShoppingBag,
+  SquarePlay,
   User,
   type LucideIcon,
 } from "lucide-react";
@@ -23,6 +32,8 @@ import {
   themeToggleLabel,
 } from "@/components/ui/ThemeToggle";
 import { useTheme } from "@/design/ThemeProvider";
+import { BrandMark, BrandWordmark } from "@/components/ui/BrandWordmark";
+import { HomeFilled } from "@/components/icons/HomeFilled";
 
 export interface NavRailItemSpec {
   key: string;
@@ -31,40 +42,72 @@ export interface NavRailItemSpec {
   icon: LucideIcon;
   /** Orders badge (MI-16): unread count, clears on tab visit. */
   badge?: number;
+  /** Unread dot (Messages, Notifications). */
+  dot?: boolean;
   /**
-   * Action items (M-11: Create opens the two-option chooser) render as a
-   * button firing this instead of a Link — the href stays as the fallback
-   * for decorative rails (marketing thumbs) that pass no handler.
+   * Action items (Create opens its menu) render as a button firing this
+   * with the pressed element instead of a Link — the href stays as the
+   * fallback for decorative rails (marketing thumbs) that pass no handler.
    */
-  onSelect?: () => void;
+  onSelect?: (anchor: HTMLElement) => void;
 }
 
-// Figma master (84:1046): explore = search glyph, create = plain plus.
 export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
   { key: "home", label: "Home", href: "/dashboard", icon: Home },
   {
     key: "explore",
     label: "Explore",
     href: "/dashboard/explore",
-    icon: Search,
+    icon: Compass,
+  },
+  {
+    key: "reels",
+    label: "Reels",
+    href: "/dashboard/reels",
+    icon: SquarePlay,
+  },
+  {
+    key: "messages",
+    label: "Messages",
+    href: "/dashboard/messages",
+    icon: Send,
+  },
+  {
+    key: "notifications",
+    label: "Notifications",
+    href: "/dashboard/notifications",
+    icon: Bell,
   },
   { key: "create", label: "Create", href: "/dashboard/create", icon: Plus },
-  { key: "orders", label: "Orders", href: "/dashboard/orders", icon: Package },
+  {
+    key: "orders",
+    label: "Orders",
+    href: "/dashboard/orders",
+    icon: ShoppingBag,
+  },
   { key: "vault", label: "Vault", href: "/dashboard/vault", icon: Ruler },
   { key: "profile", label: "Profile", href: "/dashboard/profile", icon: User },
-  {
-    key: "settings",
-    label: "Settings",
-    href: "/dashboard/settings",
-    icon: Settings,
-  },
 ];
+
+const SETTINGS_ITEM: NavRailItemSpec = {
+  key: "settings",
+  label: "Settings",
+  href: "/dashboard/settings",
+  icon: Settings,
+};
 
 export interface NavRailProps {
   items?: NavRailItemSpec[];
   activeKey: string;
-  /** collapsed 72 / expanded 244; page shells expand at ≥1264px. */
+  /** Pinned open: 244 with labels, in flow (the gallery's expanded demo). */
   expanded?: boolean;
+  /**
+   * The app rail: a 72 px slot in flow; the 244 px panel opens over the
+   * content while hovered or keyboard-focused and closes on leave.
+   */
+  hoverExpand?: boolean;
+  /** Keeps a hover rail open while its Create menu is up. */
+  hold?: boolean;
   supportHref?: string;
   /** Landmark label — instances on one page must be distinct (landmark
    * rules; 2026-07-21 audit: duplicate "Primary" landmarks). */
@@ -72,39 +115,90 @@ export interface NavRailProps {
   className?: string;
 }
 
+/** Keyboard focus only: a tap or click on a control never opens the rail. */
+function isKeyboardFocus(target: EventTarget): boolean {
+  try {
+    return (target as Element).matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
+
 export function NavRail({
   items = DEFAULT_NAV_ITEMS,
   activeKey,
-  expanded = false,
+  expanded: pinned = false,
+  hoverExpand = false,
+  hold = false,
   supportHref = "https://clients.cuesoft.io",
   ariaLabel = "Primary",
   className,
 }: NavRailProps) {
   const { preference, setPreference } = useTheme();
+  const [pointerInside, setPointerInside] = useState(false);
+  const [focusInside, setFocusInside] = useState(false);
+  const expanded =
+    pinned || (hoverExpand && (pointerInside || focusInside || hold));
+  // Escape dismisses the open panel (WCAG 1.4.13), hovered or focused.
+  const open = hoverExpand && (pointerInside || focusInside);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setPointerInside(false);
+      setFocusInside(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+  // Touch never hovers: only a mouse or pen opens the rail.
+  const onPointerEnter = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") setPointerInside(true);
+  };
+  const onFocus = (event: FocusEvent) => {
+    if (isKeyboardFocus(event.target)) setFocusInside(true);
+  };
+  const onBlur = (event: FocusEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setFocusInside(false);
+    }
+  };
   // Tri-state cycle (theme contract 2026-07-20): light → dark → system.
   const ThemeIcon = THEME_ICONS[preference];
-  return (
+  const rail = (
     <nav
       data-expanded={expanded}
+      data-hover-expand={hoverExpand || undefined}
       aria-label={ariaLabel}
+      onPointerEnter={hoverExpand ? onPointerEnter : undefined}
+      onPointerLeave={hoverExpand ? () => setPointerInside(false) : undefined}
+      onFocus={hoverExpand ? onFocus : undefined}
+      onBlur={hoverExpand ? onBlur : undefined}
       className={clsx(
-        "flex h-full flex-col border-r border-border bg-bg px-3 py-4",
+        "flex flex-col gap-1 border-r border-border bg-bg px-3 pb-4 pt-5",
         expanded ? "w-[244px]" : "w-[72px]",
+        hoverExpand
+          ? clsx(
+              "absolute inset-y-0 left-0 z-40 overflow-x-clip transition-[width,box-shadow] duration-120 ease-standard motion-reduce:transition-none",
+              expanded && "shadow-[8px_0_24px_rgba(0,0,0,0.08)]",
+            )
+          : "h-full",
         className,
       )}
     >
-      {/* Figma master (84:1046): gradient brandmark heads the rail */}
       <div
         className={clsx(
-          "flex h-12 items-center pb-2",
-          expanded ? "px-3" : "justify-center",
+          "flex h-16 items-center pb-6 pt-2",
+          expanded ? "pl-3" : "justify-center",
         )}
       >
-        <span className="bg-accent-gradient bg-clip-text text-title font-bold text-transparent">
-          {expanded ? "Apparule" : "A"}
-        </span>
+        {expanded ? (
+          <BrandWordmark className="block h-[29.5px] w-auto" />
+        ) : (
+          <BrandMark className="block size-8" />
+        )}
       </div>
-      <ul className="flex flex-1 flex-col gap-1">
+      <ul className="flex flex-col gap-1">
         {items.map((item) => (
           <li key={item.key}>
             <NavRailItem
@@ -115,37 +209,64 @@ export function NavRail({
           </li>
         ))}
       </ul>
-      <div className="flex flex-col gap-1 pt-3">
-        <button
-          type="button"
-          onClick={() => setPreference(THEME_CYCLE[preference])}
-          aria-label={themeToggleLabel(preference)}
-          className={itemClasses(false, expanded)}
-        >
-          <ThemeIcon size={24} />
-          {expanded ? <span>Theme</span> : null}
-        </button>
-        <a
-          href={supportHref}
-          target="_blank"
-          rel="noreferrer"
-          className={itemClasses(false, expanded)}
-        >
-          <Info size={24} />
-          {expanded ? <span>Support</span> : null}
-        </a>
-      </div>
+      <div className="flex-1" />
+      <ul className="flex flex-col gap-1">
+        <li>
+          <NavRailItem
+            item={SETTINGS_ITEM}
+            expanded={expanded}
+            active={activeKey === "settings"}
+          />
+        </li>
+        <li>
+          <button
+            type="button"
+            onClick={() => setPreference(THEME_CYCLE[preference])}
+            aria-label={themeToggleLabel(preference)}
+            className={itemClasses(false, expanded)}
+          >
+            <ThemeIcon size={24} />
+            {expanded ? (
+              <span className="flex-1 truncate text-left">Appearance</span>
+            ) : null}
+          </button>
+        </li>
+        <li>
+          <a
+            href={supportHref}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Help and Support"
+            className={itemClasses(false, expanded)}
+          >
+            <CircleHelp size={24} />
+            {expanded ? (
+              <span className="flex-1 truncate">Help and Support</span>
+            ) : null}
+          </a>
+        </li>
+      </ul>
     </nav>
+  );
+  // The slot keeps 72 px in flow so the open panel overlays the content.
+  return hoverExpand ? (
+    <div data-testid="nav-rail-slot" className="relative h-full w-[72px]">
+      {rail}
+    </div>
+  ) : (
+    rail
   );
 }
 
-// Figma master (84:902): 48px items, 14px labels; default reads text-2,
-// active binds to text with a semibold label + accent dot; hover tints.
+// Figma "Web Rail Item" (1063:77610): 48px, radius md, gap 16, label 14px;
+// active = accent tint + semibold ink; hover and pressed use the overlay
+// tokens; focus ring 2px focus/ring.
 function itemClasses(active: boolean, expanded: boolean): string {
   return clsx(
-    "relative flex h-12 items-center gap-3 rounded-card px-3 text-body",
-    "transition-colors duration-120 ease-standard hover:bg-border/30 motion-reduce:transition-none",
-    active ? "font-semibold text-text" : "text-text-2 hover:text-text",
+    "relative flex h-12 w-full items-center gap-4 rounded-card px-3 text-body text-text",
+    "cursor-pointer transition-colors duration-120 ease-standard motion-reduce:transition-none",
+    "hover:bg-hover active:bg-pressed",
+    active ? "bg-accent-tint font-semibold" : "font-normal",
     !expanded && "justify-center px-0",
   );
 }
@@ -162,14 +283,12 @@ export function NavRailItem({
   const Icon = item.icon;
   const content = (
     <>
-      <span className="relative">
-        {active ? (
-          <span
-            data-testid="nav-active-dot"
-            className="absolute -left-2 top-1/2 size-1 -translate-y-1/2 rounded-pill bg-accent-gradient"
-          />
-        ) : null}
-        <Icon size={24} />
+      <span className="relative shrink-0">
+        {active && item.key === "home" ? (
+          <HomeFilled size={24} />
+        ) : (
+          <Icon size={24} />
+        )}
         {item.badge ? (
           <span
             data-testid="nav-badge"
@@ -178,17 +297,33 @@ export function NavRailItem({
             {item.badge}
           </span>
         ) : null}
+        {item.dot && !expanded ? (
+          <span
+            data-testid="nav-dot"
+            className="absolute -right-0.5 -top-0.5 size-2 rounded-pill bg-accent"
+          />
+        ) : null}
       </span>
-      {expanded ? <span>{item.label}</span> : null}
+      {expanded ? (
+        <span className="flex-1 truncate text-left">{item.label}</span>
+      ) : null}
+      {item.dot && expanded ? (
+        <span
+          data-testid="nav-dot"
+          aria-label="Unread"
+          className="size-2 shrink-0 rounded-pill bg-accent"
+        />
+      ) : null}
     </>
   );
   if (item.onSelect) {
-    // Action pillar (M-11: Create → chooser dialog), not navigation.
+    // Action pillar (Create → its menu), not navigation.
     return (
       <button
         type="button"
-        onClick={item.onSelect}
-        aria-haspopup="dialog"
+        onClick={(event) => item.onSelect?.(event.currentTarget)}
+        aria-haspopup="menu"
+        aria-label={expanded ? undefined : item.label}
         data-state={active ? "active" : "default"}
         className={clsx("w-full", itemClasses(active, expanded))}
       >
@@ -204,6 +339,7 @@ export function NavRailItem({
       // the live landing (W2.1 live-QA).
       prefetch={false}
       aria-current={active ? "page" : undefined}
+      aria-label={expanded ? undefined : item.label}
       data-state={active ? "active" : "default"}
       className={itemClasses(active, expanded)}
     >

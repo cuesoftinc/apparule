@@ -1,15 +1,23 @@
-// TEST_MODE smoke: the X-1 journey — /signin single CTA → dashboard.
+// TEST_MODE smoke: the X-1 journey — /signin → dashboard with Google, Apple or an emailed code.
 import { expect, test } from "@playwright/test";
 
 test.describe("TEST_MODE auth smoke", () => {
   test("signin → dashboard redirect", async ({ page }) => {
     await page.goto("/signin");
 
-    // Exactly one auth CTA (X-1, flows/auth.md) — scoped to the screen
-    // content (the Next dev-tools overlay adds its own button in dev).
+    // Three ways in (flows/auth.md): Google, Apple and the emailed code —
+    // scoped to the screen content (the Next dev-tools overlay adds its own
+    // button in dev). No password field anywhere (X-1).
     const cta = page.getByRole("button", { name: /continue with google/i });
     await expect(cta).toBeVisible();
-    expect(await page.locator("main").getByRole("button").count()).toBe(1);
+    await expect(
+      page.getByRole("button", { name: /continue with apple/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /continue with email/i }),
+    ).toBeVisible();
+    expect(await page.locator("main").getByRole("button").count()).toBe(3);
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
     await cta.click();
     await page.waitForURL("**/dashboard");
@@ -20,6 +28,21 @@ test.describe("TEST_MODE auth smoke", () => {
     await expect(page.locator('nav[aria-label="Primary"]:visible')).toHaveCount(
       1,
     );
+  });
+
+  test("emailed code → dashboard", async ({ page }) => {
+    await page.goto("/signin");
+    await page.getByLabel("Email address").fill("kiki.adeyemi@example.com");
+    await page.getByRole("button", { name: /continue with email/i }).click();
+    // TEST_MODE accepts 123456 for any address.
+    await page.getByLabel("Six-digit code").fill("000000");
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /wrong or has expired/ }),
+    ).toBeVisible();
+    await page.getByLabel("Six-digit code").fill("123456");
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.waitForURL("**/dashboard");
   });
 
   test("legal links point at the canonical Cuesoft policies", async ({

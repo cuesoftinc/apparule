@@ -21,7 +21,7 @@ void main() {
           child: SizedBox(
             width: 390,
             child: PostCard(
-              username: 'eniola.stitches',
+              username: 'aisha.garba.atelier',
               verified: true,
               media: <ImageProvider<Object>>[grayPixelImage],
               liked: false,
@@ -40,7 +40,7 @@ void main() {
           child: SizedBox(
             width: 390,
             child: PostCard(
-              username: 'eniola.stitches',
+              username: 'aisha.garba.atelier',
               verified: true,
               media: <ImageProvider<Object>>[
                 grayPixelImage,

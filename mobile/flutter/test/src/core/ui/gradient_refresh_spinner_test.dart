@@ -28,9 +28,7 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
-  Widget host({
-    required Future<void> Function() onRefresh,
-  }) => Scaffold(
+  Widget host({required Future<void> Function() onRefresh}) => Scaffold(
     body: GradientRefreshSpinner(
       onRefresh: onRefresh,
       child: ListView(

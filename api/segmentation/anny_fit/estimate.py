@@ -62,7 +62,7 @@ class CaptureFit:
     body: "FittedBody | None" = field(default=None, repr=False)
 
     def write_body(self, folder: Path, faces: np.ndarray) -> dict[str, Path]:
-        """body.obj and body.glb (rest pose, metres; z up for the obj and y up for the glb) and fit.json; returns the paths."""
+        """body.obj, body.glb (rest pose, metres; z up for the obj, y up for the glb) and fit.json (method and measure sources only); returns the paths."""
         from anny_fit.export import triangles, write_glb, write_obj
 
         if self.body is None or self.shape is None:
@@ -78,10 +78,7 @@ class CaptureFit:
                 {
                     "method": METHOD,
                     "label": "Anny body fitted to two photos; not a scan",
-                    "sex": self.sex,
-                    "height_cm": self.height_cm,
-                    "phenotype": {k: round(v, 5) for k, v in self.shape.items()},
-                    "measures_cm": {k: round(v, 2) for k, v in self.measures.items()},
+                    "measure_names": list(self.measures),
                     "source": self.source,
                 },
                 indent=2,

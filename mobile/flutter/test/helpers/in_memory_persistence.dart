@@ -41,11 +41,8 @@ class InMemoryPersistenceService extends PersistenceService {
 
   @override
   Future<({List<String>? liked, List<String>? saved, List<String>? follows})>
-  readFakeEngagement() async => (
-    liked: fakeLikedPostIds,
-    saved: fakeSavedPostIds,
-    follows: fakeFollows,
-  );
+  readFakeEngagement() async =>
+      (liked: fakeLikedPostIds, saved: fakeSavedPostIds, follows: fakeFollows);
 
   @override
   Future<void> writeFakeLikedPostIds(List<String> ids) async =>

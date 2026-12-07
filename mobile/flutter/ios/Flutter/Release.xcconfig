@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+
+// libsrt and libdatachannel ship arm64-only simulator slices, so the simulator builds arm64 and devices are unchanged.
+ARCHS[sdk=iphonesimulator*] = arm64

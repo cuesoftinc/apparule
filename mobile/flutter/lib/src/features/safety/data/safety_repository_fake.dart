@@ -1,0 +1,69 @@
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/features/feed/domain/report_reason.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+
+/// The TEST_MODE safety fake: in-memory sets.
+class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
+  SafetyRepositoryFake({this.restriction});
+
+  /// A restriction to show the Messaging Restricted banner.
+  final MessagingRestriction? restriction;
+
+  final Set<String> _blocked = <String>{};
+
+  /// The own items under review, by id.
+  final Map<String, ReviewItem> reviewItems = <String, ReviewItem>{};
+
+  /// How many times the viewer asked for a restriction review.
+  int reviewRequests = 0;
+
+  /// The reports filed, in order.
+  final List<({ReportSubject subject, ReportReason reason, String? detail})>
+  filedReports =
+      <({ReportSubject subject, ReportReason reason, String? detail})>[];
+
+  @override
+  Future<void> report(
+    ReportSubject subject,
+    ReportReason reason, {
+    String? detail,
+  }) async {
+    maybeFailNext();
+    filedReports.add((subject: subject, reason: reason, detail: detail));
+  }
+
+  @override
+  Future<void> block(String username) async {
+    maybeFailNext();
+    _blocked.add(username);
+  }
+
+  @override
+  Future<void> unblock(String username) async => _blocked.remove(username);
+
+  @override
+  Future<bool> isBlocked(String username) async => _blocked.contains(username);
+
+  @override
+  Future<MessagingRestriction?> restrictionFor(String username) async =>
+      restriction;
+
+  @override
+  Future<List<ReviewItem>> underReview() async => reviewItems.values.toList();
+
+  @override
+  Future<ReviewItem> reviewItem(String id) async {
+    maybeFailNext();
+    final item = reviewItems[id];
+    if (item == null) throw NoAccessError('not your item');
+    return item;
+  }
+
+  @override
+  Future<void> askForReview() async {
+    maybeFailNext();
+    reviewRequests++;
+  }
+}

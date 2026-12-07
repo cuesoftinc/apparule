@@ -31,3 +31,10 @@ def test_thresholds_match_capture_qc():
     assert (QC.min_short_edge_px, QC.min_luma, QC.max_luma, QC.min_laplacian_var) == (480, 40, 215, 60)
     assert (QC.frontal_ratio_min, QC.frontal_ratio_max, QC.shoulder_z_delta) == (0.9, 2.2, 0.15)
     assert (QC.max_tilt_degrees, QC.arms_clearance, QC.min_body_height_fraction) == (15, 0.05, 0.4)
+
+
+def test_measure_method_defaults_to_production_and_reads_the_environment(monkeypatch):
+    monkeypatch.delenv("MEASURE_METHOD", raising=False)
+    assert Settings().measure_method == "mediapipe_2d_v2"
+    monkeypatch.setenv("MEASURE_METHOD", "anny_fit_v1")
+    assert Settings().measure_method == "anny_fit_v1"

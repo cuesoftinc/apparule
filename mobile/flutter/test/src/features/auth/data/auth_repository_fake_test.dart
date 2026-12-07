@@ -1,4 +1,5 @@
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,10 +31,44 @@ void main() {
         final session = await repository.signInWithGoogle();
 
         expect(session, AuthRepositoryFake.seedSession);
-        expect(session.uid, 'test-uid-kiki');
+        expect(session.uid, 'test-uid-temi');
         expect(await repository.restoreSession(), session);
         await pumpEventQueue();
         expect(emissions, <AuthSession?>[session]);
+      },
+    );
+
+    test('signInWithApple lands the same seeded session', () async {
+      final repository = AuthRepositoryFake();
+      expect(
+        await repository.signInWithApple(),
+        AuthRepositoryFake.seedSession,
+      );
+    });
+
+    test(
+      'the emailed code is accepted only when it is the known one',
+      () async {
+        final repository = AuthRepositoryFake();
+        final sent = await repository.requestEmailCode('a@b.co');
+        expect(sent.resendAfter, const Duration(seconds: 30));
+        await expectLater(
+          repository.verifyEmailCode('a@b.co', '000000'),
+          throwsA(
+            isA<AuthException>().having(
+              (e) => e.code,
+              'code',
+              AuthErrorCode.codeInvalid,
+            ),
+          ),
+        );
+        expect(
+          await repository.verifyEmailCode(
+            'a@b.co',
+            AuthRepositoryFake.fakeEmailCode,
+          ),
+          AuthRepositoryFake.seedSession,
+        );
       },
     );
 
@@ -81,10 +116,7 @@ void main() {
         ..sessionToken = AuthRepositoryFake.fakeSessionToken;
       final relaunched = AuthRepositoryFake(persistenceService: persistence);
 
-      expect(
-        await relaunched.restoreSession(),
-        AuthRepositoryFake.seedSession,
-      );
+      expect(await relaunched.restoreSession(), AuthRepositoryFake.seedSession);
     });
 
     test('restore is null over empty persistence — first-ever launch is '

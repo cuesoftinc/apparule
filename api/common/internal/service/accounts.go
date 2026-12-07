@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -38,29 +39,45 @@ func (s *Services) SignInGoogle(ctx context.Context, id *auth.Identity) (string,
 		return repository.BindGoogleSub(ctx, tx, accountID, id.Sub)
 	})
 	if errors.Is(err, repository.ErrNotFound) {
-		return s.createAccount(ctx, id)
+		return s.createAccount(ctx, newAccount{GoogleSub: id.Sub, Email: id.Email, Name: id.Name, Picture: id.Picture},
+			func(tx pgx.Tx) (string, error) { return repository.FindAccountBySub(ctx, tx, id.Sub) })
 	}
-	return accountID, err
+	if err != nil {
+		return "", err
+	}
+	return accountID, s.admitSignIn(ctx, accountID)
 }
 
-func (s *Services) createAccount(ctx context.Context, id *auth.Identity) (string, error) {
-	display := strings.TrimSpace(id.Name)
+// newAccount is the identity a first sign-in brings. Exactly the subject of the
+// method used is set; an email-code account has none.
+type newAccount struct {
+	GoogleSub string
+	AppleSub  string
+	Email     string
+	Name      string
+	Picture   string
+}
+
+// createAccount makes the account; racing is the lookup that finds the row a
+// concurrent first sign-in of the same identity made.
+func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(pgx.Tx) (string, error)) (string, error) {
+	display := strings.TrimSpace(n.Name)
 	if display == "" {
-		display, _, _ = strings.Cut(id.Email, "@")
+		display, _, _ = strings.Cut(n.Email, "@")
 	}
 	var avatar *string
-	if id.Picture != "" {
-		avatar = &id.Picture
+	if n.Picture != "" {
+		avatar = &n.Picture
 	}
 	for attempt := 0; attempt < 5; attempt++ {
 		var accountID string
 		err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-			username, err := s.freeUsername(ctx, tx, id.Email, attempt)
+			username, err := s.freeUsername(ctx, tx, usernameHint(n), attempt)
 			if err != nil {
 				return err
 			}
 			accountID, err = repository.CreateAccount(ctx, tx, repository.NewAccount{
-				GoogleSub: id.Sub, Email: id.Email, Username: username, DisplayName: display, AvatarURL: avatar,
+				GoogleSub: n.GoogleSub, AppleSub: n.AppleSub, Email: n.Email, Username: username, DisplayName: display, AvatarURL: avatar,
 			})
 			return err
 		})
@@ -69,7 +86,7 @@ func (s *Services) createAccount(ctx context.Context, id *auth.Identity) (string
 			// username was taken between check and insert.
 			var existing string
 			if s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-				existing, err = repository.FindAccountBySub(ctx, tx, id.Sub)
+				existing, err = racing(tx)
 				return err
 			}) == nil {
 				return existing, nil
@@ -81,10 +98,19 @@ func (s *Services) createAccount(ctx context.Context, id *auth.Identity) (string
 	return "", errors.New("could not allocate a username")
 }
 
-// freeUsername derives a default username from the email (claimable later,
-// data-model.md §2).
-func (s *Services) freeUsername(ctx context.Context, tx pgx.Tx, email string, attempt int) (string, error) {
-	local, _, _ := strings.Cut(strings.ToLower(email), "@")
+// usernameHint is what a default username is made from: the email, or the
+// name for an Apple account that keeps no address.
+func usernameHint(n newAccount) string {
+	if n.Email != "" {
+		return n.Email
+	}
+	return n.Name
+}
+
+// freeUsername derives a default username from the email or name hint
+// (claimable later, data-model.md §2).
+func (s *Services) freeUsername(ctx context.Context, tx pgx.Tx, hint string, attempt int) (string, error) {
+	local, _, _ := strings.Cut(strings.ToLower(hint), "@")
 	base := regexp.MustCompile(`[^a-z0-9._]`).ReplaceAllString(local, "")
 	if len(base) > 24 {
 		base = base[:24]
@@ -124,9 +150,11 @@ func (s *Services) Me(ctx context.Context, p *Principal) (*model.Account, error)
 type MePatch struct {
 	Username            *string          `json:"username"`
 	DisplayName         *string          `json:"display_name"`
+	Bio                 *string          `json:"bio"`
 	ProfileLocation     *model.Location  `json:"profile_location"`
 	ClearLocation       bool             `json:"-"`
 	NotificationPrefs   *map[string]bool `json:"notification_prefs"`
+	PrivacyPrefs        *map[string]bool `json:"privacy_prefs"`
 	MeasurementTemplate *string          `json:"measurement_template"`
 	TemplateSet         bool             `json:"-"`
 }
@@ -167,6 +195,13 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 			}
 			patch.DisplayName = &name
 		}
+		if in.Bio != nil {
+			bio := strings.TrimSpace(*in.Bio)
+			if utf8.RuneCountInString(bio) > 300 {
+				return invalid("bio is at most 300 characters")
+			}
+			patch.Bio = &bio
+		}
 		if in.ProfileLocation != nil || in.ClearLocation {
 			loc := in.ProfileLocation
 			if loc != nil && (loc.City == "" || loc.State == "" || loc.Country == "") {
@@ -186,11 +221,35 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 					prefs.Social = v
 				case "payouts":
 					prefs.Payouts = v
+				case "new_requests":
+					prefs.NewRequests = v
+				case "new_followers":
+					prefs.NewFollowers = v
+				case "fresh_outfits":
+					prefs.FreshOutfits = v
+				case "freshness_reminders":
+					prefs.FreshnessReminders = v
+				case "email_digest":
+					prefs.EmailDigest = v
 				default:
 					return invalid("unknown notification preference " + k)
 				}
 			}
 			patch.NotificationPrefs = &prefs
+		}
+		if in.PrivacyPrefs != nil {
+			prefs := current.PrivacyPrefs
+			for k, v := range *in.PrivacyPrefs {
+				switch k {
+				case "ai_processing":
+					prefs.AIProcessing = v
+				case "nearby_recommendations":
+					prefs.NearbyRecommendations = v
+				default:
+					return invalid("unknown privacy preference " + k)
+				}
+			}
+			patch.PrivacyPrefs = &prefs
 		}
 		if in.TemplateSet {
 			// A-10: settable and editable, never cleared back to null.
@@ -283,27 +342,6 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 	}
 	out["orders"] = orderOut
 	return out, nil
-}
-
-// RequestDeletion flags the account (flows/auth.md §4); the retention sweep
-// purges it once nothing is in flight.
-func (s *Services) RequestDeletion(ctx context.Context, p *Principal) (*model.Account, error) {
-	var out *model.Account
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		busy, err := repository.ActiveMoney(ctx, tx, p.AccountID)
-		if err != nil {
-			return err
-		}
-		if busy {
-			return conflict("account_has_active_orders", "Finish or cancel your open orders before deleting your account")
-		}
-		if err := repository.RequestDeletion(ctx, tx, p.AccountID); err != nil {
-			return err
-		}
-		out, err = repository.GetAccount(ctx, tx, p.AccountID)
-		return err
-	})
-	return out, err
 }
 
 // ── Designer profile (flows/designer.md §1) ─────────────────────────────

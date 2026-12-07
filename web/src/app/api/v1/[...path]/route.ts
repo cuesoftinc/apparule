@@ -11,6 +11,10 @@
  */
 
 import { serverEnv } from "@/config/env";
+import {
+  CLIENT_ADDRESS_HEADER,
+  clientAddressHeader,
+} from "@/lib/client-address";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +57,13 @@ const proxy = async (
   { params }: { params: Promise<{ path: string[] }> },
 ) => {
   const { path } = await params;
-  const { apiUrl, uploadsUrl } = serverEnv();
+  const {
+    apiUrl,
+    uploadsUrl,
+    trustedProxyHops,
+    clientAddressSecret,
+    originProofSecret,
+  } = serverEnv();
   const base = path[0] === "uploads" ? uploadsUrl : apiUrl;
   if (!base) return backendUnavailable();
   const incoming = new URL(request.url);
@@ -67,6 +77,18 @@ const proxy = async (
 
   // The uploads gateway authenticates by ticket and never sees the session cookie.
   if (path[0] === "uploads") headers.delete("cookie");
+
+  // Common sees this server's egress as the caller, so it is told the real
+  // address, signed. A browser can never send this header: it is not in
+  // FORWARD_REQUEST.
+  const caller = clientAddressHeader(
+    request.headers,
+    trustedProxyHops,
+    clientAddressSecret,
+    originProofSecret,
+  );
+  if (caller && path[0] !== "uploads")
+    headers.set(CLIENT_ADDRESS_HEADER, caller);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   let upstream: Response;

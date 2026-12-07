@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/media.uploaded.schema.json",
   "title": "apparule.media.uploaded",
-  "description": "uploads -> common, on cuelabs.uploads. Post media (a designer's draft upload batch) or a thread attachment, stored in tmp/. Key: target id.",
+  "description": "uploads -> common, on cuelabs.uploads. Post media (a designer's draft upload batch), a thread or message attachment, a story, a Reel, an ad creative or an event or live cover, stored in tmp/. A story photo or an image batch carries `images`; a video (a story clip, a Reel, a story ad) carries `video`. Key: target id. 1.1 added the new target kinds and `video`.",
   "type": "object",
-  "required": ["ticket_id", "account_id", "target", "images"],
+  "required": ["ticket_id", "account_id", "target"],
   "additionalProperties": false,
   "properties": {
     "ticket_id": { "type": "string", "minLength": 1 },
@@ -14,7 +14,7 @@
       "required": ["kind", "id"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "enum": ["post_media", "attachment"] },
+        "kind": { "$ref": "defs.schema.json#/$defs/upload_target_kind" },
         "id": { "$ref": "defs.schema.json#/$defs/id" }
       }
     },
@@ -23,6 +23,11 @@
       "minItems": 1,
       "maxItems": 10,
       "items": { "$ref": "defs.schema.json#/$defs/image_ref" }
-    }
-  }
+    },
+    "video": { "$ref": "defs.schema.json#/$defs/video_ref" }
+  },
+  "oneOf": [
+    { "required": ["images"], "not": { "required": ["video"] } },
+    { "required": ["video"], "not": { "required": ["images"] } }
+  ]
 }

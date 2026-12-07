@@ -1,0 +1,231 @@
+"use client";
+
+// Event Attendees (LV8): the host's guest list, Going or Interested, with a
+// search field and a role filter. Only the host reads it.
+import clsx from "clsx";
+import { Lock, Search, SlidersHorizontal, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AdsHeader } from "@/components/ads/AdsHeader";
+import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
+import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { useToasts } from "@/components/dashboard/toast-context";
+import { Avatar } from "@/components/ui/Avatar";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { useAttendees, useEvent } from "@/controllers/use-events";
+import { formatCount } from "@/lib/format";
+import type { Attendee, RsvpState } from "@/models/entities/live";
+import { LiveColumn } from "./live-parts";
+import { copyText } from "@/lib/copy-text";
+
+type Role = "all" | "designers" | "shoppers";
+
+const ROLES: { key: Role; label: string }[] = [
+  { key: "all", label: "Everyone" },
+  { key: "designers", label: "Designers" },
+  { key: "shoppers", label: "Shoppers" },
+];
+
+function Skeletons() {
+  return (
+    <ul aria-hidden data-testid="attendees-skeleton" className="mt-4">
+      {Array.from({ length: 8 }, (_, i) => (
+        <li key={i} className="flex items-center gap-3 py-2.5">
+          <Skeleton kind="avatar" />
+          <div className="flex flex-1 flex-col gap-2">
+            <SkeletonBlock className="h-2.5 rounded-pill" />
+            <SkeletonBlock className="h-2 w-[56px] rounded-pill" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Row({
+  attendee,
+  onFollow,
+}: {
+  attendee: Attendee;
+  onFollow: (username: string) => void;
+}) {
+  const { account } = attendee;
+  const role = account.is_designer ? "Designer" : "Shopper";
+  return (
+    <li data-testid="attendee-row" className="flex items-center gap-3 py-2.5">
+      <Avatar size={44} name={account.display_name} src={account.avatar_url} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-display text-body font-bold text-text">
+          {account.display_name}
+        </p>
+        <p className="truncate text-caption text-text-2">
+          {[attendee.city, role].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+      {account.is_designer && !attendee.followed ? (
+        <button
+          type="button"
+          aria-label={`Follow ${account.display_name}`}
+          onClick={() => onFollow(account.username)}
+          className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border bg-bg px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        >
+          Follow
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+export function AttendeesScreen({ id }: { id: string }) {
+  const [tab, setTab] = useState<RsvpState>("going");
+  const [query, setQuery] = useState("");
+  const [role, setRole] = useState<Role>("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const event = useEvent(id);
+  const list = useAttendees(id, tab);
+  const { showToast } = useToasts();
+  const ev = event.state.status === "ready" ? event.state.data : null;
+
+  const rows = useMemo(() => {
+    if (list.state.status !== "ready") return [];
+    const q = query.trim().toLowerCase();
+    return list.state.data.filter(
+      (a) =>
+        (role === "all" ||
+          (role === "designers") === Boolean(a.account.is_designer)) &&
+        (q === "" ||
+          a.account.display_name.toLowerCase().includes(q) ||
+          (a.city ?? "").toLowerCase().includes(q)),
+    );
+  }, [list.state, query, role]);
+
+  const share = async () => {
+    const url = `${window.location.origin}${ev?.share_url ?? `/e/${id}`}`;
+    try {
+      await copyText(url);
+      showToast({ kind: "success", message: "Link copied" });
+    } catch {
+      showToast({ kind: "error", message: "Couldn't copy the link" });
+    }
+  };
+
+  const state = list.state;
+  const empty = state.status === "ready" && state.data.length === 0;
+  return (
+    <LiveColumn testId="attendees" state={empty ? "empty" : state.status}>
+      <AdsHeader
+        title="Attendees"
+        backHref={`/dashboard/events/${id}`}
+        backLabel="Back to the event"
+      />
+      {state.status === "denied" ? (
+        <AdsStateMessage
+          bodyClassName="max-w-[280px]"
+          kind="denied"
+          icon={Lock}
+          className="my-auto"
+          title="This event isn't available"
+          body="Only the host reads the guest list."
+          actionLabel="Browse Events"
+          actionHref="/dashboard/events"
+        />
+      ) : (
+        <>
+          <div role="group" aria-label="Guest list" className="mt-1 flex gap-2">
+            <ChoiceChip
+              label={`Going${ev ? ` ${formatCount(ev.going_count)}` : ""}`}
+              selected={tab === "going"}
+              onClick={() => setTab("going")}
+            />
+            <ChoiceChip
+              label={`Interested${ev ? ` ${formatCount(ev.interested_count)}` : ""}`}
+              selected={tab === "interested"}
+              onClick={() => setTab("interested")}
+            />
+          </div>
+          {state.status === "ready" && !empty ? (
+            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1">
+              <Search size={18} className="shrink-0 text-text-2" aria-hidden />
+              <input
+                type="search"
+                aria-label="Search attendees"
+                placeholder="Search attendees"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-body-lg text-text outline-none placeholder:text-text-2"
+              />
+              <button
+                type="button"
+                aria-label="Filter attendees"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((v) => !v)}
+                className={clsx(
+                  "grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+                  (filtersOpen || role !== "all") && "bg-accent-tint",
+                )}
+              >
+                <SlidersHorizontal size={18} aria-hidden />
+              </button>
+            </div>
+          ) : null}
+          {filtersOpen && state.status === "ready" && !empty ? (
+            <div role="group" aria-label="Show" className="mt-3 flex gap-2">
+              {ROLES.map((r) => (
+                <ChoiceChip
+                  key={r.key}
+                  label={r.label}
+                  selected={role === r.key}
+                  onClick={() => setRole(r.key)}
+                />
+              ))}
+            </div>
+          ) : null}
+          {state.status === "loading" ? <Skeletons /> : null}
+          {state.status === "error" ? (
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind={state.offline ? "offline" : "error"}
+              className="my-auto"
+              title="Couldn't load attendees"
+              body="Check your connection and try again."
+              actionLabel="Try Again"
+              onAction={list.reload}
+            />
+          ) : null}
+          {empty ? (
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind="empty"
+              icon={Users}
+              className="my-auto"
+              title={
+                tab === "going"
+                  ? "No one has said Going yet"
+                  : "No one is interested yet"
+              }
+              body="Share the event so people can RSVP."
+              actionLabel="Share Event"
+              onAction={() => void share()}
+            />
+          ) : null}
+          {state.status === "ready" && !empty ? (
+            rows.length === 0 ? (
+              <p className="px-2 py-16 text-center text-body text-text-2">
+                No attendees match
+              </p>
+            ) : (
+              <ul className="mt-4" aria-label="Attendees">
+                {rows.map((a) => (
+                  <Row
+                    key={a.account.id}
+                    attendee={a}
+                    onFollow={(u) => void list.follow(u)}
+                  />
+                ))}
+              </ul>
+            )
+          ) : null}
+        </>
+      )}
+    </LiveColumn>
+  );
+}

@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/measurements/data/capture_guide_flag.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
@@ -32,56 +34,58 @@ Future<void> launchCaptureFlow(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// The A-10 one-time chooser as a modal sheet — the pick persists to the
-/// profile (editable later in Settings) and refreshes [manualTemplate].
+/// The A-10 one-time chooser as a Sheet: the pick persists to the profile
+/// (editable later in Settings) and refreshes [manualTemplate].
 Future<bool?> _chooseTemplate(BuildContext context, WidgetRef ref) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) {
-      final l10n = sheetContext.l10n;
-      final theme = Theme.of(sheetContext);
-      final colors = theme.extension<AppColors>()!;
-      final typography = theme.extension<AppTypography>()!;
-      Future<void> pick(MeasurementTemplate template) async {
-        await ref
-            .read(profileRepositoryProvider)
-            .setMeasurementTemplate(
-              template,
-            );
-        ref.invalidate(manualTemplateProvider);
-        if (sheetContext.mounted) Navigator.of(sheetContext).pop(true);
-      }
+  return Sheet.show<bool>(
+    context,
+    title: context.l10n.manualTemplateTitle,
+    child: Builder(
+      builder: (sheetContext) {
+        final l10n = sheetContext.l10n;
+        final theme = Theme.of(sheetContext);
+        final colors = theme.extension<AppColors>()!;
+        final typography = theme.extension<AppTypography>()!;
+        Future<void> pick(MeasurementTemplate template) async {
+          await ref
+              .read(profileRepositoryProvider)
+              .setMeasurementTemplate(template);
+          ref.invalidate(manualTemplateProvider);
+          if (sheetContext.mounted) Navigator.of(sheetContext).pop(true);
+        }
 
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s4,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s20,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpaceTokens.s12,
             children: <Widget>[
               Text(
                 l10n.manualTemplateBody,
-                style: typography.caption13.copyWith(color: colors.text2),
+                style: typography.caption.copyWith(color: colors.textSecondary),
               ),
-              const SizedBox(height: 16),
               Button(
                 label: l10n.manualTemplateWomen,
-                kind: ButtonKind.quiet,
+                kind: ButtonKind.secondary,
                 expand: true,
                 onPressed: () => pick(MeasurementTemplate.women),
               ),
-              const SizedBox(height: 12),
               Button(
                 label: l10n.manualTemplateMen,
-                kind: ButtonKind.quiet,
+                kind: ButtonKind.secondary,
                 expand: true,
                 onPressed: () => pick(MeasurementTemplate.men),
               ),
             ],
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }

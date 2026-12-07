@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How long the silent restore may run before the boot frame admits a
@@ -10,14 +11,26 @@ import 'package:material_ui/material_ui.dart';
 /// milliseconds, so the spinner is a slow-network Firebase contingency).
 const Duration kBootSpinnerDelay = Duration(milliseconds: 300);
 
-/// The in-app boot state — the frame between the native splash and the
+/// The splash mark's size (Figma Splash 234:970: the standalone mark at
+/// 112 px, centred).
+const double kBootMarkSize = 112;
+
+const double _kSpinnerSlot = 20;
+
+/// The in-app boot state, the frame between the native splash and the
 /// router while the silent session restore runs (mobile-implementation.md
-/// §9). A minimal branded surface: the
-/// gradient wordmark centered on the token background — the same brand
-/// construction as the native splash and C1, so cold start reads as one
-/// continuous surface and a signed-out boot never flashes C1 chrome.
+/// §9). It is the Splash of the first-run design (C36, C44): the standalone
+/// mark centred on bg/ground, animating in over 720 ms (see [SplashMark]) and
+/// then holding until the app is ready. The native launch screen is the bare
+/// Mist or #1B2130 ground (flutter_native_splash.yaml), the first animation
+/// frame, so the hand-over shows no flash and a signed-out boot never flashes
+/// C1 chrome.
 class BootScreen extends StatefulWidget {
-  const BootScreen({super.key});
+  const BootScreen({this.restoring = true, super.key});
+
+  /// False once the session restore has landed and the splash is only
+  /// finishing its animation: the spinner is never admitted then.
+  final bool restoring;
 
   @override
   State<BootScreen> createState() => _BootScreenState();
@@ -31,7 +44,7 @@ class _BootScreenState extends State<BootScreen> {
   void initState() {
     super.initState();
     _spinnerTimer = Timer(kBootSpinnerDelay, () {
-      setState(() => _showSpinner = true);
+      if (mounted) setState(() => _showSpinner = true);
     });
   }
 
@@ -45,35 +58,26 @@ class _BootScreenState extends State<BootScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final spacing = theme.extension<AppSpacing>()!;
-    final typography = theme.extension<AppTypography>()!;
     return Scaffold(
+      backgroundColor: colors.bgGround,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            // The C1 wordmark construction (design.md §2 accent gradient,
-            // the one gradient role) — brand continuity from splash to
-            // sign-in.
-            ShaderMask(
-              shaderCallback: (bounds) => LinearGradient(
-                colors: <Color>[colors.accentStart, colors.accentEnd],
-              ).createShader(bounds),
-              child: Text(
-                context.l10n.appTitle,
-                style: typography.display32Bold.copyWith(color: Colors.white),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            SizedBox(height: spacing.s8),
-            // Reserved slot: the wordmark must not shift when the spinner
+            // Mirrors the spinner slot below so the mark sits exactly at
+            // the centre of the screen.
+            const SizedBox(height: AppSpaceTokens.s2 + _kSpinnerSlot),
+            // The Story mark (design.md §2), fading in from the bare ground.
+            const SplashMark(size: kBootMarkSize),
+            const SizedBox(height: AppSpaceTokens.s2),
+            // Reserved slot: the mark must not shift when the spinner
             // arrives.
             SizedBox.square(
-              dimension: 20,
-              child: _showSpinner
+              dimension: _kSpinnerSlot,
+              child: _showSpinner && widget.restoring
                   ? CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: colors.text2,
+                      color: colors.textSecondary,
                     )
                   : null,
             ),

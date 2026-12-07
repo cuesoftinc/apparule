@@ -5,7 +5,11 @@
 // failure (the view layer re-toasts with Retry).
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Post } from "@/models";
-import { feedRepo, type ExploreFilters } from "@/models/repositories/feed-repo";
+import {
+  feedRepo,
+  type ExploreFilters,
+  type FeedTab,
+} from "@/models/repositories/feed-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
 
 export interface FeedState {
@@ -41,6 +45,8 @@ export const FEED_PAGE_SIZE = 4;
 export function useFeed(
   mode: "feed" | "explore" = "feed",
   filters?: ExploreFilters,
+  tab: FeedTab = "following",
+  enabled = true,
 ) {
   const [state, setState] = useState<FeedState>({
     posts: [],
@@ -60,7 +66,7 @@ export function useFeed(
   const load = useCallback(() => {
     const request =
       mode === "feed"
-        ? feedRepo.feed(undefined, FEED_PAGE_SIZE)
+        ? feedRepo.feed(undefined, FEED_PAGE_SIZE, tab)
         : feedRepo.explore(JSON.parse(filtersKey));
     return request.then(
       (page) => {
@@ -82,11 +88,11 @@ export function useFeed(
         }));
       },
     );
-  }, [mode, filtersKey]);
+  }, [mode, filtersKey, tab]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (enabled) void load();
+  }, [load, enabled]);
 
   /** Event-handler refresh: shows the skeleton again, then refetches. */
   const reload = useCallback(() => {
@@ -104,7 +110,7 @@ export function useFeed(
     try {
       const page =
         mode === "feed"
-          ? await feedRepo.feed(cursor, FEED_PAGE_SIZE)
+          ? await feedRepo.feed(cursor, FEED_PAGE_SIZE, tab)
           : await feedRepo.explore(JSON.parse(filtersKey), cursor);
       cursorRef.current = page.next_cursor;
       setState((s) => ({
@@ -121,7 +127,7 @@ export function useFeed(
     } finally {
       loadingMoreRef.current = false;
     }
-  }, [mode, filtersKey]);
+  }, [mode, filtersKey, tab]);
 
   /**
    * Re-sync one rendered item from the server — the in-app post modal
@@ -171,20 +177,61 @@ export function useFeed(
   /** Optimistic save toggle (MI-3 + MI-18 rollback). */
   const toggleSave = useCallback(async (post: Post) => {
     const saved = !post.saved;
+    const delta = saved ? 1 : -1;
     setState((s) => ({
       ...s,
-      posts: togglePost(s.posts, post.id, (p) => ({ ...p, saved })),
+      posts: togglePost(s.posts, post.id, (p) => ({
+        ...p,
+        saved,
+        save_count: Math.max(0, (p.save_count ?? 0) + delta),
+      })),
     }));
     try {
       await (saved ? postsRepo.save(post.id) : postsRepo.unsave(post.id));
     } catch {
       setState((s) => ({
         ...s,
-        posts: togglePost(s.posts, post.id, (p) => ({ ...p, saved: !saved })),
+        posts: togglePost(s.posts, post.id, (p) => ({
+          ...p,
+          saved: !saved,
+          save_count: Math.max(0, (p.save_count ?? 0) - delta),
+        })),
       }));
       throw new Error("save_failed");
     }
   }, []);
 
-  return { ...state, reload, loadMore, syncPost, toggleLike, toggleSave };
+  /** Optimistic repost toggle (C43 + MI-18 rollback). */
+  const toggleRepost = useCallback(async (post: Post) => {
+    const reposted = !post.reposted;
+    const delta = reposted ? 1 : -1;
+    const apply = (on: boolean, d: number) =>
+      setState((s) => ({
+        ...s,
+        posts: togglePost(s.posts, post.id, (p) => ({
+          ...p,
+          reposted: on,
+          repost_count: (p.repost_count ?? 0) + d,
+        })),
+      }));
+    apply(reposted, delta);
+    try {
+      await (reposted
+        ? postsRepo.repost(post.id)
+        : postsRepo.unrepost(post.id));
+    } catch {
+      apply(!reposted, -delta);
+      throw new Error("repost_failed");
+    }
+  }, []);
+
+  return {
+    ...state,
+    reload,
+    loadMore,
+    syncPost,
+    toggleLike,
+    toggleSave,
+    toggleRepost,
+  };
 }

@@ -6,7 +6,7 @@
 // writes are generated output and never hand-edited. Run from
 // mobile/flutter/:
 //
-//   dart run tool/gen_tokens.dart
+//   dart tool/gen_tokens.dart
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,6 +25,7 @@ void main(List<String> args) {
   Directory(_outDir).createSync(recursive: true);
 
   _write('color_tokens.dart', _colorTokens(_section(tokens, 'color')));
+  _write('type_tokens.dart', _typeTokens(_section(tokens, 'type')));
   _write('spacing_tokens.dart', _spacingTokens(_section(tokens, 'space')));
   _write('radius_tokens.dart', _radiusTokens(_section(tokens, 'radius')));
   _write('motion_tokens.dart', _motionTokens(_section(tokens, 'duration')));
@@ -39,23 +40,31 @@ String _header(String source) =>
     '''
 // GENERATED CODE — do not modify by hand.
 //
-// Source: design/tokens/apparule.tokens.json ($source), pulled from the
-// Figma variable collection `apparule/tokens` (docs/design.md §2/§7).
-// Regenerate from mobile/flutter/ with: dart run tool/gen_tokens.dart
+// Source: design/tokens/apparule.tokens.json ($source), read from the
+// Figma file A Foundations frames.
+// Regenerate from mobile/flutter/ with: dart tool/gen_tokens.dart
 ''';
 
-/// `bg-elev` → `bgElev`, `text-2-text` → `text2Text`, `1` → `s1`.
-String _fieldName(String token) {
+/// `bg-ground` → `bgGround`, `4` → `s4`, `2xl` → `r2xl` (digit-leading names
+/// take [digitPrefix]).
+String _fieldName(String token, {String digitPrefix = 's'}) {
   final parts = token.split('-');
   final buffer = StringBuffer(parts.first);
   for (final part in parts.skip(1)) {
     buffer.write(part[0].toUpperCase() + part.substring(1));
   }
   final name = buffer.toString();
-  return RegExp('^[0-9]').hasMatch(name) ? 's$name' : name;
+  return RegExp('^[0-9]').hasMatch(name) ? '$digitPrefix$name' : name;
 }
 
-String _colorHex(String hex) => '0xFF${hex.substring(1).toUpperCase()}';
+/// `#RRGGBB` → `0xFFRRGGBB`; `#RRGGBBAA` → `0xAARRGGBB`.
+String _colorHex(String hex) {
+  final digits = hex.substring(1).toUpperCase();
+  if (digits.length == 8) {
+    return '0x${digits.substring(6)}${digits.substring(0, 6)}';
+  }
+  return '0xFF$digits';
+}
 
 String _colorTokens(Map<String, dynamic> colors) {
   final buffer = StringBuffer(_header('color'))
@@ -67,7 +76,7 @@ String _colorTokens(Map<String, dynamic> colors) {
     buffer
       ..writeln(
         '/// ${mode[0].toUpperCase()}${mode.substring(1)}-mode color '
-        'tokens (design.md §2).',
+        'tokens (Figma file A Foundations).',
       )
       ..writeln('abstract final class $className {');
     colors.forEach((token, value) {
@@ -87,8 +96,7 @@ String _colorTokens(Map<String, dynamic> colors) {
 String _spacingTokens(Map<String, dynamic> space) {
   final buffer = StringBuffer(_header('space'))
     ..writeln(
-      '/// Spacing scale — 4px base grid, no off-scale values '
-      '(design.md §2).',
+      '/// Spacing scale — the Figma space/N variables, named by pixel value.',
     )
     ..writeln('abstract final class AppSpaceTokens {');
   space.forEach((token, value) {
@@ -100,13 +108,39 @@ String _spacingTokens(Map<String, dynamic> space) {
 
 String _radiusTokens(Map<String, dynamic> radius) {
   final buffer = StringBuffer(_header('radius'))
-    ..writeln(
-      '/// Radii — 8px cards/sheets, full-round avatars/pills '
-      '(design.md §2).',
-    )
+    ..writeln('/// Radii — the Figma radius/* variables.')
     ..writeln('abstract final class AppRadiusTokens {');
   radius.forEach((token, value) {
-    buffer.writeln('  static const double ${_fieldName(token)} = $value;');
+    buffer.writeln(
+      '  static const double ${_fieldName(token, digitPrefix: 'r')} = $value;',
+    );
+  });
+  buffer.writeln('}');
+  return buffer.toString();
+}
+
+String _typeTokens(Map<String, dynamic> type) {
+  final buffer = StringBuffer(_header('type'))
+    ..writeln("import 'package:flutter/painting.dart';")
+    ..writeln()
+    ..writeln(
+      '/// Text styles — the Figma text styles; colour is applied by the',
+    )
+    ..writeln('/// consumer, letter spacing is 0 everywhere.')
+    ..writeln('abstract final class AppTypeTokens {');
+  type.forEach((token, value) {
+    final style = value as Map<String, dynamic>;
+    final size = style['size'];
+    final line = style['line'];
+    buffer
+      ..writeln('  static const TextStyle ${_fieldName(token)} = TextStyle(')
+      ..writeln("    fontFamily: '${style['family']}',")
+      ..writeln('    fontSize: $size,')
+      ..writeln('    fontWeight: FontWeight.w${style['weight']},')
+      ..writeln('    height: $line / $size,')
+      ..writeln('    letterSpacing: 0,')
+      ..writeln('    leadingDistribution: TextLeadingDistribution.even,')
+      ..writeln('  );');
   });
   buffer.writeln('}');
   return buffer.toString();
@@ -115,8 +149,7 @@ String _radiusTokens(Map<String, dynamic> radius) {
 String _motionTokens(Map<String, dynamic> duration) {
   final buffer = StringBuffer(_header('duration'))
     ..writeln(
-      '/// Motion durations — MI specs quote exact values '
-      '(design.md §2).',
+      '/// Motion durations, kept from the previous design.',
     )
     ..writeln('abstract final class AppDurationTokens {');
   duration.forEach((token, value) {
@@ -132,8 +165,7 @@ String _motionTokens(Map<String, dynamic> duration) {
 String _zTokens(Map<String, dynamic> z) {
   final buffer = StringBuffer(_header('z'))
     ..writeln(
-      '/// Z-index layers — nothing renders outside these six '
-      '(design.md §2).',
+      '/// Z-index layers, kept from the previous design.',
     )
     ..writeln('abstract final class AppZTokens {');
   z.forEach((token, value) {

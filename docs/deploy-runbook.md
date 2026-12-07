@@ -23,19 +23,28 @@ So: merge, check the site still works in TEST_MODE, and only remove the
 flag in §9. The Flutter app stays on its fake repositories until its
 remote set ships.
 
+One landing serves both deployments. **`NEXT_PUBLIC_EDITION=open-source`**
+(build variable) appends the open-source sections after the landing on
+apparule.cuesoft.io; apparule.com leaves it unset and shows the landing alone.
+A build variable is read at build time, so changing it needs a new rollout.
+The edition also picks the host every canonical, sitemap entry, link card, JSON-LD
+node and `/llms.txt` link names, and apparule.com refuses every crawler in
+`robots.txt` until `COMMERCIAL_LIVE` in `web/src/lib/site.ts` is set to `true`.
+
 ## 1. What runs where
 
-| Unit                                             | Runs on                                                   | Image / source                      | Notes                                                                                                                                                     |
-| ------------------------------------------------ | --------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web`                                            | Firebase App Hosting                                      | `web/` from `main`                  | Proxies `/api/v1/*` to `apparule-api-common` (no load balancer, no browser CORS); uploads is reached at its `run.app` URL                                 |
-| `apparule-api-common`                            | Cloud Run service                                         | `cuesoft/apparule-api-common`       | Go. The only Postgres client; receives Paystack webhooks. Serves the `/internal/jobs/<name>` sweeps. Kafka consumers + outbox run while an instance is up |
-| `apparule-api-uploads`                           | Cloud Run service                                         | `cuesoft/apparule-api-uploads`      | Node upload gateway (`POST /api/v1/uploads`)                                                                                                              |
-| `apparule-api-segmentation`                      | Cloud Run service                                         | `cuesoft/apparule-api-segmentation` | Python, MediaPipe. Kafka only; reached only by settle calls                                                                                                 |
-| `apparule-api-commerce`                          | Cloud Run service                                         | `cuesoft/apparule-api-commerce`     | Python. Paystack, FCM, Brevo. Kafka only                                                                                                                  |
-| `apparule-{captures,orders,payments,reconcile,retention}` | Cloud Scheduler jobs                               | n/a                                 | `POST /internal/jobs/<name>` on `apparule-api-common` with an OIDC token; created paused until the handlers are deployed                                  |
-| Postgres, Valkey                                 | a managed Postgres instance and a managed Valkey instance | n/a                                 | database `apparule`; keys `apparule:*`                                                                                                                    |
-| Kafka                                            | a shared managed Kafka service                            | n/a                                 | shared with the sibling products (X-11); SASL user `apparule` with topic ACLs                                                                             |
-| Object storage                                   | your storage bucket                                       | n/a                                 | prefix `apparule/stg/`; media by signed URL only                                                                                                          |
+| Unit                                                      | Runs on                                                   | Image / source                      | Notes                                                                                                                                                     |
+| --------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web`                                                     | Firebase App Hosting                                      | `web/` from `main`                  | Proxies `/api/v1/*` to `apparule-api-common` (no load balancer, no browser CORS); uploads is reached at its `run.app` URL                                 |
+| `apparule-api-common`                                     | Cloud Run service                                         | `cuesoft/apparule-api-common`       | Go. The only Postgres client; receives Paystack webhooks. Serves the `/internal/jobs/<name>` sweeps. Kafka consumers + outbox run while an instance is up |
+| `apparule-api-uploads`                                    | Cloud Run service                                         | `cuesoft/apparule-api-uploads`      | Node upload gateway (`POST /api/v1/uploads`)                                                                                                              |
+| `apparule-api-segmentation`                               | Cloud Run service                                         | `cuesoft/apparule-api-segmentation` | Python, MediaPipe. Kafka only; reached only by settle calls                                                                                               |
+| `apparule-api-commerce`                                   | Cloud Run service                                         | `cuesoft/apparule-api-commerce`     | Python. Paystack, FCM, Brevo. Kafka only                                                                                                                  |
+| `apparule-api-moderation`                                 | Cloud Run service                                         | `cuesoft/apparule-api-moderation`   | Python. The upload gate (docs/flows/upload-gate.md). No Kafka, no database; called only by uploads. Refuses to start without a classifier                 |
+| `apparule-{captures,orders,payments,reconcile,retention}` | Cloud Scheduler jobs                                      | n/a                                 | `POST /internal/jobs/<name>` on `apparule-api-common` with an OIDC token; created paused until the handlers are deployed                                  |
+| Postgres, Valkey                                          | a managed Postgres instance and a managed Valkey instance | n/a                                 | database `apparule`; keys `apparule:*`                                                                                                                    |
+| Kafka                                                     | a shared managed Kafka service                            | n/a                                 | shared with the sibling products (X-11); SASL user `apparule` with topic ACLs                                                                             |
+| Object storage                                            | your storage bucket                                       | n/a                                 | prefix `apparule/stg/`; media by signed URL only                                                                                                          |
 
 Images are built and deployed by `.github/workflows/release.yml` on every merge
 to `main` that touches `api/**` (§8). **Your infrastructure code creates the resources;
@@ -63,10 +72,10 @@ publishes its outbox before it answers, and each consumer drains inside a
 settle (deployment.md §4). `common`'s settle also drains its own consumers
 after settling downstream, so a result is applied in the same call. Cloud Run
 retires an idle instance after about 15 minutes. The `captures` sweep is the
-safety net: every minute it re-sends an overdue capture once, then runs a
-settle (drain, publish, settle segmentation and commerce). The first capture
-after a quiet period takes longer (cold start, MediaPipe load, consumer-group
-join); later ones take a few seconds.
+safety net: every minute (staging: every 15 minutes) it re-sends an overdue
+capture once, then runs a settle (drain, publish, settle segmentation and
+commerce). The first capture after a quiet period takes longer (cold start,
+MediaPipe load, consumer-group join); later ones take a few seconds.
 
 ## 2. Google sign-in and push
 
@@ -138,6 +147,40 @@ the keys `apparule:*` only: `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`,
 default). Only `common` uses it, for rate
 limits and the upload quota; if it is unreachable the limits fail open.
 
+Without `REDIS_HOST` (compose, a local run) the per-source emailed-code verify
+limit (`EMAIL_VERIFY_SOURCE_HOURLY_LIMIT`, 60 an hour) is counted in each
+instance's own memory, so it is per instance: N instances admit up to N times
+the limit from one source. Cloud Run needs Redis for it to be one limit.
+
+### 3.4 Human proof for the emailed code
+
+The code request carries a proof that the caller is a person or our own app
+([flows/auth.md](flows/auth.md#proof-of-a-person-emailed-code-request)). Each
+platform has a mode and its own release gate; the stack sets all three modes
+(an unset mode stops common from starting on Cloud Run).
+
+| Platform | Account side                                                                                                                                           | Where it lives                                                                                                                                                                                                                                                                                                      | Mode set in the stack |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| Web      | a Cloudflare Turnstile widget for `apparule.cuesoft.io`                                                                                                | created by the cloudflare stack; its secret key and site key are written to the Doppler `apparule` stg config by the doppler stack as `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; the web build inlines the site key at build time (a Docker build argument, or the App Hosting build environment) | `TURNSTILE_MODE`      |
+| Android  | the app `io.cuesoft.apparule` linked to the Google Cloud project `cuesoft-website` (the Play-linked project Cueprise already uses) in the Play Console | common impersonates `play-integrity-verifier@cuesoft-website.iam.gserviceaccount.com` as `apparule-common@sandbox-e306a.iam.gserviceaccount.com`; the app is built with `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=761227574628` in `env/prod.json`                                                              | `PLAY_INTEGRITY_MODE` |
+| iPhone   | the App Attest capability on the App ID `io.cuesoft.apparule`                                                                                          | `APP_ATTEST_APP_ID` (`<team id>.io.cuesoft.apparule`) declared in the doppler stack's `apparule` stg config; the prod target signs with `ios/Runner/Runner.entitlements`                                                                                                                                            | `APP_ATTEST_MODE`     |
+
+Release order (each step is a deploy of the stack or a client release; none needs a code change to roll back, set the mode to `monitor` or `off` in the stack):
+
+1. Apply the cloudflare stack, then the doppler stack, then deploy common with all three modes at `monitor`. The doppler stack writes `APP_ATTEST_APP_ID` (`<team id>.io.cuesoft.apparule`, declared in the doppler stack's apparule stg config) and the Turnstile keys. Monitor checks and logs and refuses nothing, so clients that send no proof still sign in.
+2. Ship the clients, only once the API from step 1 is live: the web build with the site key (the Turnstile site key reaches web only after this API rollout; start no web build or release between the doppler apply and the API going live), the Android build with `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` in `env/prod.json`, and the iOS build with App Attest.
+3. Read `event:human_proof.checked` in Datadog by `platform`, `outcome` and `reason`: a platform's real traffic should be passing before it enforces; every `failed` and `unverified` has a reason (`token_missing` is a client that sends no proof, an old build).
+4. Move all three platforms to `enforce` together, only after the client version that sends each proof is the one in users' hands (the email code flow has never shipped, so there is no older client; a build that sends no proof is refused `403 human_proof_required`, with Google and Apple sign-in still available to it). The platform is the caller's own claim, so enforcing one platform alone protects nothing; common warns at start while the modes differ. Until launch every mode stays at `monitor`. A platform in `enforce` on Cloud Run needs `REDIS_HOST`; common refuses to start without it.
+
+Facts to know before enforcing:
+
+- Google's Play Integrity decode quota belongs to the project, which is `cuesoft-website`, shared with Cueprise's apps; `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` caps what one source can spend of it.
+- Turnstile tokens, Play tokens and App Attest challenges are single use and remembered in Redis (in process without it, capped at 10,000 entries, and common refuses to start on Cloud Run with any platform in `enforce` and no `REDIS_HOST`); if Redis is configured but unreachable, a check cannot be recorded and answers `503 human_proof_unavailable` instead of passing (this guard fails closed, unlike the rate limits above).
+- Google or Cloudflare being unreachable is `503 human_proof_unavailable` under `enforce` and a logged pass under `monitor`.
+- Apple's attestation root is embedded in the image (valid until 15 Mar 2045).
+- A person on a rooted phone, or with no Play services, is refused under `enforce` on Android and can use Google or Apple sign-in instead.
+- Steps no API can do (a person must do them in the account): linking the app to the Cloud project in the Play Console, enabling App Attest on the App ID in the Apple Developer account, and giving the Cloudflare deploy token the Account Turnstile Edit permission.
+
 ## 4. Cloud Storage
 
 1. Use the shared bucket your storage bucket with
@@ -148,14 +191,15 @@ limits and the upload quota; if it is unreachable the limits fail open.
 
 ## 5. Service accounts and IAM
 
-| Service account         | Used by              | Roles                                                                                                                                                                                         |
-| ----------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Service account         | Used by              | Roles                                                                                                                                                                                           |
+| ----------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apparule-common`       | common               | `roles/storage.objectAdmin` on the bucket, condition (A); `roles/iam.serviceAccountTokenCreator` **on itself** (signed URLs); `roles/run.invoker` on segmentation and commerce (to settle them) |
-| `apparule-uploads`      | uploads              | `roles/storage.objectCreator`, condition (B)                                                                                                                                                  |
-| `apparule-segmentation` | segmentation         | `roles/storage.objectViewer`, condition (C); `roles/storage.objectCreator`, condition (D)                                                                                                     |
-| `apparule-commerce`     | commerce             | `roles/storage.objectAdmin`, condition (D); `roles/firebasecloudmessaging.admin` on the project                                                                                               |
-| `scheduler-invoker`     | Cloud Scheduler      | OIDC token on `POST /internal/jobs/<name>`; audience is the common service URL                                                                                                                |
-| `apparule-deploy`       | GitHub Actions (WIF) | `roles/run.developer` on the project; `roles/iam.serviceAccountUser` on the runtime accounts                                                                                                  |
+| `apparule-uploads`      | uploads              | `roles/storage.objectCreator`, condition (B); `roles/run.invoker` on moderation (the gate)                                                                                                      |
+| `apparule-segmentation` | segmentation         | `roles/storage.objectViewer`, condition (C); `roles/storage.objectCreator`, condition (D)                                                                                                       |
+| `apparule-moderation`   | moderation           | none (reads and writes nothing in storage)                                                                                                                                                      |
+| `apparule-commerce`     | commerce             | `roles/storage.objectAdmin`, condition (D); `roles/firebasecloudmessaging.admin` on the project                                                                                                 |
+| `scheduler-invoker`     | Cloud Scheduler      | OIDC token on `POST /internal/jobs/<name>`; audience is the common service URL                                                                                                                  |
+| `apparule-deploy`       | GitHub Actions (WIF) | `roles/run.developer` on the project; `roles/iam.serviceAccountUser` on the runtime accounts                                                                                                    |
 
 IAM conditions (`B` = the bucket name):
 
@@ -181,33 +225,146 @@ make ticketkey KEY_ID=2026-10
 # UPLOAD_TICKET_PUBLIC_KEYS=2026-10:…   → uploads only
 ```
 
-| Variable                                                                                          | common                 | uploads | segmentation | commerce      |
-| ------------------------------------------------------------------------------------------------- | ---------------------- | ------- | ------------ | ------------- |
-| `DATABASE_URL` 🔒                                                                                 | ✓                      |         |              |               |
-| `GOOGLE_CLOUD_PROJECT`                                                                            |                        |         |              | ✓ (push)      |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` 🔒                                                     | ✓                      |         |              |               |
-| `GOOGLE_REDIRECT_URI` (the web origin plus `/api/v1/auth/sso/google/callback`)                    | ✓                      |         |              |               |
-| `WEB_URL` (the website origin)                                                                    | ✓                      |         |              |               |
-| `JWT_SECRET` 🔒, `SESSION_SECRET` 🔒                                                              | ✓                      |         |              |               |
-| `JWT_ACCESS_TTL`, `SESSION_COOKIE_NAME`, `OAUTH_STATE_COOKIE` (optional)                          | ✓                      |         |              |               |
-| `UPLOAD_TICKET_PRIVATE_KEY` 🔒                                                                    | ✓                      |         |              |               |
-| `UPLOAD_TICKET_PUBLIC_KEYS`                                                                       |                        | ✓       |              |               |
-| `UPLOADS_URL` (the uploads `run.app` URL plus `/api/v1/uploads`)                                  | ✓                      |         |              |               |
-| `SCHEDULER_AUDIENCE` (the common `run.app` URL)                                                   | ✓                      |         |              |               |
-| `SCHEDULER_INVOKER_EMAIL` (`scheduler-invoker@<project-id>.iam.gserviceaccount.com`)              | ✓                      |         |              |               |
-| `SETTLE_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`)                 | ✓                      |         |              |               |
-| `INTERNAL_AUDIENCE` (the service's own `run.app` URL)                                             |                        |         | ✓            | ✓             |
-| `INTERNAL_INVOKERS` (`apparule-common@<project-id>.iam.gserviceaccount.com`)                      |                        |         | ✓            | ✓             |
-| `KAFKA_BROKERS`, `KAFKA_SSL_CA`                                                                   | ✓                      | ✓       | ✓            | ✓             |
-| `KAFKA_USERNAME`, `KAFKA_PASSWORD` 🔒                                                             | ✓ `apparule`           | ✓       | ✓            | ✓             |
-| `REDIS_HOST/PORT/USERNAME`, `REDIS_PASSWORD` 🔒, `REDIS_TLS=true`, `REDIS_DB`, `REDIS_KEY_PREFIX` | ✓                      |         |              |               |
-| `STORAGE_DRIVER=gcs`, `STORAGE_BUCKET`, `STORAGE_PREFIX=apparule/stg`                             | ✓                      | ✓       | ✓            | ✓             |
-| `PAYSTACK_SECRET_KEY` 🔒                                                                          | ✓ (webhook signatures) |         |              | ✓ (API calls) |
-| `PAYSTACK_PUBLIC_KEY`                                                                             | ✓ (checkout)           |         |              |               |
-| `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                         |                        |         |              | ✓             |
-| `CORS_ORIGINS` (the website origin)                                                               | ✓                      | ✓       |              |               |
-| `WAKE_COMMON_URL` (the common URL)                                                                |                        | ✓       |              |               |
-| `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                      | ✓                      |         |              |               |
+| Variable                                                                                                                                                                                                              | common                 | uploads | segmentation | commerce      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------- | ------------ | ------------- |
+| `DATABASE_URL` 🔒                                                                                                                                                                                                     | ✓                      |         |              |               |
+| `GOOGLE_CLOUD_PROJECT`                                                                                                                                                                                                |                        |         |              | ✓ (push)      |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` 🔒                                                                                                                                                                         | ✓                      |         |              |               |
+| `GOOGLE_REDIRECT_URI` (the web origin plus `/api/v1/auth/sso/google/callback`)                                                                                                                                        | ✓                      |         |              |               |
+| `WEB_URL` (the website origin)                                                                                                                                                                                        | ✓                      |         |              |               |
+| `JWT_SECRET` 🔒, `SESSION_SECRET` 🔒 (each 32+ characters and different from each other; common refuses to start on Cloud Run otherwise)                                                                              | ✓                      |         |              |               |
+| `JWT_ACCESS_TTL`, `SESSION_COOKIE_NAME`, `OAUTH_STATE_COOKIE` (optional)                                                                                                                                              | ✓                      |         |              |               |
+| `UPLOAD_TICKET_PRIVATE_KEY` 🔒                                                                                                                                                                                        | ✓                      |         |              |               |
+| `UPLOAD_TICKET_PUBLIC_KEYS`                                                                                                                                                                                           |                        | ✓       |              |               |
+| `UPLOADS_URL` (the uploads `run.app` URL plus `/api/v1/uploads`)                                                                                                                                                      | ✓                      |         |              |               |
+| `SCHEDULER_AUDIENCE` (the common `run.app` URL)                                                                                                                                                                       | ✓                      |         |              |               |
+| `SCHEDULER_INVOKER_EMAIL` (`scheduler-invoker@<project-id>.iam.gserviceaccount.com`)                                                                                                                                  | ✓                      |         |              |               |
+| `SETTLE_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`)                                                                                                                                           | ✓                      |         |              |               |
+| `INTERNAL_AUDIENCE` (the service's own `run.app` URL)                                                                                                                                                                 |                        |         | ✓            | ✓             |
+| Moderation (its own table): `INTERNAL_AUDIENCE`, `INTERNAL_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`), `CLASSIFIER=classifier.siglip:create`, `TEST_MODE=false`, `MODEL_THREADS=2`           |                        |         |              |               |
+| `MODERATION_URL` (the moderation `run.app` URL; empty means moderation is not deployed, see Capabilities below)                                                                                                       | ✓                      | ✓       |              |               |
+| `MODERATION_TIMEOUT_MS`, `MODERATION_VIDEO_TIMEOUT_MS`, `REVIEW_RETENTION_HOURS`                                                                                                                                      |                        | ✓       |              |               |
+| `VIDEO_UPLOADS_ENABLED` (`false` turns clips off; unset is on; the same value on both)                                                                                                                                | ✓                      | ✓       |              |               |
+| `TRANSCODER` (`ffmpeg` or `gcp`; empty means api/media is not deployed), `LIVE_PROVIDER` (`mediamtx` or `gcp`; empty means no live provider)                                                                          | ✓                      |         |              |               |
+| `REALTIME_URL` (the api/realtime wss URL; empty means no sockets)                                                                                                                                                     | ✓                      |         |              |               |
+| `INTERNAL_INVOKERS` (`apparule-common@<project-id>.iam.gserviceaccount.com`)                                                                                                                                          |                        |         | ✓            | ✓             |
+| `KAFKA_BROKERS`, `KAFKA_SSL_CA`                                                                                                                                                                                       | ✓                      | ✓       | ✓            | ✓             |
+| `KAFKA_USERNAME`, `KAFKA_PASSWORD` 🔒                                                                                                                                                                                 | ✓ `apparule`           | ✓       | ✓            | ✓             |
+| `REDIS_HOST/PORT/USERNAME`, `REDIS_PASSWORD` 🔒, `REDIS_TLS=true`, `REDIS_DB`, `REDIS_KEY_PREFIX`                                                                                                                     | ✓                      |         |              |               |
+| `STORAGE_DRIVER=gcs`, `STORAGE_BUCKET`, `STORAGE_PREFIX=apparule/stg`                                                                                                                                                 | ✓                      | ✓       | ✓            | ✓             |
+| `PAYSTACK_SECRET_KEY` 🔒                                                                                                                                                                                              | ✓ (webhook signatures) |         |              | ✓ (API calls) |
+| `PAYSTACK_PUBLIC_KEY`                                                                                                                                                                                                 | ✓ (checkout)           |         |              |               |
+| `BREVO_API_KEY` 🔒, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`                                                                                                                                                             | ✓ (sign-in codes)      |         |              | ✓             |
+| `TRUSTED_PROXY_HOPS` (common: `1`, Cloud Run's own front end; web app: read first, below), `CLIENT_ADDRESS_SECRET` 🔒 (32+ characters)                                                                                | ✓                      |         |              |               |
+| `TURNSTILE_MODE`, `PLAY_INTEGRITY_MODE`, `APP_ATTEST_MODE` (`off`, `monitor` or `enforce`; none may be unset on Cloud Run; all three `monitor` until launch, then `enforce` together, which needs `REDIS_HOST`; §3.4) | ✓                      |         |              |               |
+| `TURNSTILE_SECRET_KEY` 🔒, `TURNSTILE_HOSTNAMES`                                                                                                                                                                      | ✓                      |         |              |               |
+| `PLAY_INTEGRITY_SERVICE_ACCOUNT`, `PLAY_INTEGRITY_PACKAGE_NAME`                                                                                                                                                       | ✓                      |         |              |               |
+| `APP_ATTEST_APP_ID` (`<team id>.<bundle id>`), `APP_ATTEST_ENVIRONMENT` (`production`)                                                                                                                                | ✓                      |         |              |               |
+| `HUMAN_PROOF_SOURCE_HOURLY_LIMIT` (optional, 120)                                                                                                                                                                     | ✓                      |         |              |               |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (a web build setting, public, inlined at build time)                                                                                                                                 | web app                |         |              |               |
+| `CORS_ORIGINS` (the website origin)                                                                                                                                                                                   | ✓                      | ✓       |              |               |
+| `WAKE_COMMON_URL` (the common URL)                                                                                                                                                                                    |                        | ✓       |              |               |
+| `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                                                                                                                                          | ✓                      |         |              |               |
+
+#### Capabilities: which switch turns which part on
+
+`GET /api/v1/capabilities` (public, `Cache-Control: public, max-age=60`) answers `{uploads_images, uploads_video, reels, live, ads_media, realtime}` as booleans, derived from the settings below when common starts and never from a client. A part that is off answers `503 capability_unavailable` with `details.capability` naming it, so a client hides its entry point and a stale one fails with a typed error instead of a hang or a 500. A deployment that leaves api/moderation, api/media and a live provider out (the staging ship's step 1) sets none of them and everything else works: sign-in, captures, the vault, orders, the feed, messaging, events and fashion weeks.
+
+| Capability       | On when                                                     | Set on                              | Off means                                                                                                                                                                                                                                                                                                                                                |
+| ---------------- | ----------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uploads_images` | `MODERATION_URL` is set                                     | common and uploads                  | `POST /media/tickets` (every kind), `POST /requests/{id}/attachments/tickets` and `POST /uploads` for post media, attachments, stories, event and live covers answer `503 capability_unavailable`; the two measurement photos still upload (they skip the gate), so no post, story or attachment can be uploaded: the gate never fails open (ruling C25) |
+| `uploads_video`  | `uploads_images` and `VIDEO_UPLOADS_ENABLED` is not `false` | common and uploads                  | a clip on a story or ad ticket answers `503 capability_unavailable` (`uploads_video`); photos are unaffected                                                                                                                                                                                                                                             |
+| `reels`          | `uploads_video` and `TRANSCODER` is set                     | common (uploads for the video half) | a Reel ticket, `POST /posts` with kind reel and `POST /live/{id}/replay` answer `503 capability_unavailable` (`reels`)                                                                                                                                                                                                                                   |
+| `live`           | `LIVE_PROVIDER` is set                                      | common                              | `POST /live`, `/live/{id}/ingest` and `/live/{id}/start` answer `503 capability_unavailable` (`live`); reads and events are unaffected                                                                                                                                                                                                                   |
+| `ads_media`      | `MODERATION_URL` is set                                     | common and uploads                  | an ad creative ticket or upload answers `503 capability_unavailable` (`ads_media`); an ad submit already answered `503 moderation_unavailable` without the policy                                                                                                                                                                                        |
+| `realtime`       | `REALTIME_URL` is set                                       | common                              | `POST /realtime/ticket` answers `503 realtime_unavailable` (unchanged); apps poll                                                                                                                                                                                                                                                                        |
+
+Compose sets `TRANSCODER=ffmpeg`, `LIVE_PROVIDER=mediamtx` and `VIDEO_UPLOADS_ENABLED=true` for its own stack, and the chart leaves `TRANSCODER` and `LIVE_PROVIDER` unset (it deploys neither) with clips on only under `values-video-sandbox.yaml`. Turning a part on later is a settings change on the services in the table, then a restart; common and uploads must carry the same `MODERATION_URL` and `VIDEO_UPLOADS_ENABLED`.
+
+`TRUSTED_PROXY_HOPS` and `CLIENT_ADDRESS_SECRET` are release gates for common
+and for the web app, and their IaC change must land before either release. On
+Cloud Run each service refuses to start without them (the web app also refuses
+when common does not accept its secret), and nothing in this repo sets them. The
+cuesoft-iac stack that deploys `apparule-api-common` must carry, in every
+environment, `TRUSTED_PROXY_HOPS: "1"` (Cloud Run's front end is the one proxy;
+there is no load balancer, §1) and `CLIENT_ADDRESS_SECRET` (a Secret Manager
+secret of 32 or more random characters, `openssl rand -base64 48`). The same
+secret goes to the web app's App Hosting backend, next to its own
+`TRUSTED_PROXY_HOPS`, `4` on staging behind Cloudflare (see "Reading the web
+app's hop count" below). Both land before the
+releases merge. If a release rolls first, the new revision fails to
+start and the deploy fails (the running revision keeps serving), so the release
+cannot ship email sign-in until the apply lands. The web app asks common at
+start (`GET /api/v1/auth/client-address`) whether it accepts the signature, so a
+secret that differs between the two stops the web rollout; a common that does not
+answer (an older release) only draws a warning.
+
+A wrong `TRUSTED_PROXY_HOPS` on the web app turns every web caller into one
+source (too low), so one flood of wrong codes, 60 an hour, answers every web
+person's email verify `429` until the hour ends (a lockout, not a bypass). Read
+the value as described below before setting it, and check it after each change.
+
+The two services read a caller differently. A direct caller (an app) is read
+from `X-Forwarded-For`: too low a hop count makes every caller share one limit,
+too high lets a caller write the address it is counted under. The web app
+reaches common through its own egress, so common alone would see every web
+person as the web server; the web proxy sends the person's address in a header
+signed with `CLIENT_ADDRESS_SECRET`, and common believes it only when the
+signature is valid, so a direct caller cannot spoof it (flows/auth.md). A
+secret or hop count missing from the web app stops its start; a hop count that
+is wrong but at least 1 is not detected at start. Too low (it reads one of
+Google's own addresses) and every web caller is one source: that source gets 20
+code requests an hour and 4 per address a day for the whole web audience, so one
+attacker's 4 requests shut an address to every web user for the day, and 60
+wrong codes an hour from anyone answer email verify `429` for every web user
+until the hour ends. Too high and a web caller picks its own source, which
+removes the per-source limits for the web path. The guess caps (5 a code, 20 a
+day a binding) are in the database and do not depend on the source either way.
+The web proxy logs an error (at most one a minute, "TRUSTED_PROXY_HOPS=N looks
+wrong") when the address it read is internal, is in Google's 130.211.0.0/22 or
+35.191.0.0/16, or differs from `x-fah-client-ip`; search the web app's logs for
+it after every deploy. It cannot see a hop count that is too high.
+
+Reading the web app's hop count (a release gate for the web app, owner question
+R11). Staging reading, 7 Dec 2026, from the web app's own "looks wrong" log line
+and the Cloud Run request log: the entries from the right of `X-Forwarded-For`
+are Cloud Run's own peer (a Google address, the request log's `remoteIp`), App
+Hosting's load balancer (a 35.219.200.x address, the same entry on every
+request), the address the load balancer saw (`x-fah-client-ip`), and what that
+peer appended. Behind Cloudflare, which proxies `apparule.cuesoft.io`, the third
+entry is Cloudflare's edge and the visitor is fourth, so the count is `4`; through
+the backend's `hosted.app` address, which skips Cloudflare, the visitor is third.
+The count is read only on a request carrying `X-Origin-Proof` (the edge's stamp,
+`ORIGIN_PROOF_SECRET` on the web app, referenced from `cuesoft-website`'s `stg`
+value by the IaC's shared names), and Cloudflare's `CF-Connecting-IP` is preferred
+there; every other request is counted by `x-fah-client-ip`, so the `hosted.app`
+address cannot be used to pick a source. Rollout order: apply the cloudflare stack
+(stamp), run `make doppler-names-apply CONFIG=apparule/stg` in cuesoft-iac, then
+release the web app; a web app released before the secret exists starts with a
+warning and counts every caller by Cloudflare's edge address. The documents do not give it: App Hosting serves through Google's load
+balancer with Cloud CDN, and the external Application Load Balancer appends the
+client's address and then its own forwarding rule's address, which would make
+the client second from the right (value `2`), but nothing says what App Hosting
+adds or removes. Steps, on a deployed backend that is not yet the live site's
+traffic (a preview or the staging backend): (1) deploy the web app with
+`TRUSTED_PROXY_HOPS` set to `2` and a temporary diagnostic that logs the
+request's `X-Forwarded-For` and `x-fah-client-ip` (removed straight after);
+(2) request `/api/v1/health` from a network whose public address is known, and
+once more with a forged `X-Forwarded-For: 198.51.100.77` sent by the caller;
+(3) read both log lines: the entry counted from the right that equals the known
+address, in both requests, is the value, and the forged request must not change
+the entry read; (4) if the web app's run.app URL answers a call that skips the
+load balancer, repeat (2) against it, and if the forged value is then read, say
+so to the owner, since the count is then spoofable on that path. After the apply
+with the read value, request a code for one address three times from one network,
+then once from a second network (mobile data): the fourth must be accepted, not
+`429`; and there must be no "looks wrong" line in the web app's logs. If it is
+refused, the web shares one source: check `CLIENT_ADDRESS_SECRET` on both
+services and the web's `TRUSTED_PROXY_HOPS`. The same read confirms common's
+`1` from its own `X-Forwarded-For`. Outside Cloud Run the server logs a warning when `TRUSTED_PROXY_HOPS` is
+unset, compose sets it to 0, and the Helm chart
+(`services.common.env.TRUSTED_PROXY_HOPS`, default 1) refuses to render without
+it; the chart and compose need no secret.
 
 The `WAKE_*` values are the services' own `https://…run.app` URLs, without a
 path: common settles segmentation and commerce, uploads settles common.
@@ -224,11 +381,13 @@ the money flow has run end to end on the sandbox.
 
 **Website (App Hosting, `web/`):**
 
-| Variable                | Available at | Value                               |
-| ----------------------- | ------------ | ----------------------------------- |
-| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove        |
-| `API_URL`               | runtime      | the common URL (`https://…run.app`) |
-| `UPLOADS_URL`           | runtime      | the uploads URL                     |
+| Variable                | Available at | Value                                                             |
+| ----------------------- | ------------ | ----------------------------------------------------------------- |
+| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                      |
+| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com |
+| `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own |
+| `API_URL`               | runtime      | the common URL (`https://…run.app`)                               |
+| `UPLOADS_URL`           | runtime      | the uploads URL                                                   |
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
@@ -241,15 +400,19 @@ Docker Hub, because every release replaces it by digest.
 | `apparule-api-uploads`      | service | `apparule-uploads`      | 8082 | 0–5       | 1 / 1 GiB, concurrency 20, timeout 60 s        | request-based  | all · no IAM check (auth is the upload ticket)                                                                      |
 | `apparule-api-segmentation` | service | `apparule-segmentation` | 8081 | **0**–2   | 2 / 2 GiB, concurrency 2, startup probe ≥ 60 s | request-based  | all · **authenticated only** (invoker: `apparule-common`)                                                           |
 | `apparule-api-commerce`     | service | `apparule-commerce`     | 8083 | **0**–2   | 1 / 512 MiB                                    | request-based  | all · **authenticated only** (invoker: `apparule-common`)                                                           |
+| `apparule-api-moderation`   | service | `apparule-moderation`   | 8084 | **1**–2   | 2 / 2 GiB, startup probe ≥ 60 s                | request-based  | all · **authenticated only** (invoker: `apparule-uploads`)                                                          |
 
 Every service has the URL `https://<service>-<project-number>.us-central1.run.app`.
 Cloud Scheduler POSTs `/internal/jobs/<name>` on `apparule-api-common` for
-`captures` (`* * * * *`), `orders` (`7 * * * *`), `reconcile`
-(`13 * * * *`), `payments` (`*/5 * * * *`) and `retention` (`17 3 * * *`), with an OIDC token from
-`scheduler-invoker` whose audience is the common URL; the jobs are created
-paused and resumed once this release is deployed. There is no load balancer:
-the web proxies `/api/v1/*` to common. The `captures` job (60 s attempt
-deadline) runs the sweep and then a settle of up to 40 s.
+`captures`, `orders`, `reconcile` and `retention` (`17 3 * * *`), with an OIDC
+token from `scheduler-invoker` whose audience is the common URL; the jobs are
+created paused and resumed once this release is deployed. Staging runs
+`captures` at `*/15`, `orders` at `0 * * * *` and `reconcile` at `15 * * * *`,
+each with a 60 s attempt deadline, and has no `payments` job; the design
+assumes `captures` every minute, and a slower cadence only delays the retry of
+a settle that got no answer (up to 15 minutes at `*/15`). There is no load
+balancer: the web proxies `/api/v1/*` to common. The `captures` job runs the
+sweep and then a settle of up to 40 s, so the pair fits the 60 s deadline.
 
 Payment settlement does not depend on Paystack delivering `charge.success` to
 Apparule. After checkout succeeds, the authenticated customer return flow asks
@@ -275,7 +438,7 @@ them over their `run.app` URLs; requiring authentication keeps them
 private (the settle calls carry an ID token, which they also check themselves).
 
 **Idle.** While nobody uses the app nothing runs. Each settle keeps an
-instance for up to ~15 minutes. The managed Postgres, Valkey and Kafka services stay up; the `captures` job calls common for a short run every minute.
+instance for up to ~15 minutes. The managed Postgres, Valkey and Kafka services stay up; the `captures` job calls common for a short run on its schedule (every minute by design, every 15 minutes on staging).
 
 ## 8. GitHub (release workflow)
 
@@ -313,18 +476,44 @@ On `cuesoftinc/apparule`:
 7. Leave the app alone for 20 minutes and check that every service shows
    0 instances. Then capture again: it should work, slower the first time.
 
+### 9.1 Seeding the sandbox (ruling C76)
+
+The sandbox (apparule.cuesoft.io) may hold the international seed (C47) so nobody starts empty, while real people
+sign in beside it. Run it once, from a workstation on the office address (the sandbox database allows it), after §9
+step 4 has applied every migration and the seed photographs are in `dev/seed/images` (`make seed-images`).
+
+1. `gcloud auth application-default login` with an account that may write the bucket `sandbox-e306a.firebasestorage.app`
+   (or `--impersonate-service-account=apparule-common@sandbox-e306a.iam.gserviceaccount.com`).
+2. `make seed-sandbox` plans: it reads the sandbox database read-only and the photographs, prints what it would write
+   and what blocks it (migrations behind, a real account on a seed username, a fashion week the seed did not make), and writes nothing.
+3. `make seed-sandbox CONFIRM=sandbox` writes, then reads the seeded profile, post, comments and order back through the
+   service shapes the apps read and fails if any differ from the spec.
+4. `make seed-sandbox-remove` plans the removal; `CONFIRM=sandbox` deletes exactly the accounts marked `account.seed_set`
+   with their posts, orders, events, fashion weeks and media, and refuses (deleting nothing) when a real account has an order,
+   a conversation, a comment or a report on them. Both are safe to rerun.
+
+The guard refuses anything but `sandbox-e306a`: the Aiven `sandbox-db` host, database `apparule`, role `cuesoft`, TLS,
+bucket `sandbox-e306a.firebasestorage.app`, prefix `apparule/stg`, and no variable that names `apparule-website` or
+`apparule.com`. A write needs the typed confirmation `SEED_CONFIRM=write-sandbox-e306a` (the target sets it from `CONFIRM=sandbox`).
+
+What the sandbox seed does not do: it never follows, orders or notifies for a real account; it writes no ad charge or ledger
+line, no live stream and no Reel (those wait for the media and live services, step 2); and its accounts have no sign-in link and
+an address on the reserved `.test` domain, so nobody can sign in as one, and no email, push or payment is ever sent for one
+(the mail senders drop reserved addresses and the orders sweep skips orders of marked accounts). An avatar is the object key `apparule/stg/media/seed/avatars/<username>.jpg`, signed by the API on read like every other picture, so the bucket stays private; a rerun fills the avatars of accounts an earlier run left bare.
+
 ## 10. Day-2
 
-| Task                            | How                                                                                                                                                                                                                                                       |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Roll back                       | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image docker.io/cuesoft/apparule-api-<svc>@sha256:…`                                                                                      |
-| Rotate the ticket key           | Generate a new pair with a new kid; **add** its public key to `UPLOAD_TICKET_PUBLIC_KEYS` (comma-separated) and deploy uploads; switch `UPLOAD_TICKET_PRIVATE_KEY` and deploy common; after 5 minutes, drop the old public key                            |
-| Run migrations alone            | `make jobs JOB=migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                              |
-| A capture stuck in "processing" | The `captures` sweep re-sends it after 60 s and fails it with `pipeline_busy` after 180 s; check segmentation's logs and the `settle` lines for `settle failed`                                                                                               |
-| Kafka powered off (idle)        | a sibling product's reaper powers it back on; uploads answer 503 meanwhile and overdue captures are re-sent from Postgres. Nothing is lost from Postgres                                                                                                  |
-| A money outcome needs a human   | `payments.outcome` rows of kind `mismatch`, `charge_rejected`, `payout_failed` or `refund_failed` are logged at error level (`money needs attention`) and kept in `payment_outcome` with `resolved_at` empty; resolve in Paystack, then set `resolved_at` |
-| First deploy of the outbox lease | The previous revision's publisher ignores `lease_until`, so while both revisions run it can send a batch the new one is sending: users may see one repeated message, never a lost one. Consumers dedupe by key and the notifier by `notification_id`. Keep `maxScale` 1 and let the old revision drain (traffic moves at once; its instance ends within minutes) |
-| Resolve a dispute               | A staff account calls `POST /api/v1/moderation/requests/{id}/resolve` with `delivered` or `refunded`                                                                                                                                                      |
+| Task                                | How                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Roll back                           | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image docker.io/cuesoft/apparule-api-<svc>@sha256:…`. **Not once an Apple-only or email-code account exists**: migrations 0008 and 0009 drop `NOT NULL` on `account.google_sub` and `account.email`, and a common image from before them fails to scan those rows (`500` on `/me`). From then on restore a database backup (losing every sign-up and write since it) or ship a forward fix                                                                                                                                                                                                                                                                            |
+| Rotate the ticket key               | Generate a new pair with a new kid; **add** its public key to `UPLOAD_TICKET_PUBLIC_KEYS` (comma-separated) and deploy uploads; switch `UPLOAD_TICKET_PRIVATE_KEY` and deploy common; after 5 minutes, drop the old public key                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Check migrations before the sandbox | `make sandbox-migrate-preflight` (read-only) prints applied against pending and exits 3 when an applied migration's file differs from `DEPLOYED_REF` (default `origin/main`; pass the commit the sandbox last ran). Migrations are forward-only and the runner records the file name only, never a checksum. Before applying, confirm the Aiven Backups tab shows a recent daily backup. While the database holds no real accounts, roll back with `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` and let the previous image re-run its migrations; once real accounts exist, restore from backup or ship a forward fix                                                                                                                                                          |
+| Run migrations alone                | `make jobs JOB=migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| A capture stuck in "processing"     | The `captures` sweep re-sends it after 60 s and fails it with `pipeline_busy` after 180 s (it runs at `*/15` on staging, so allow up to 15 minutes). Read the `settle` lines on `apparule-api-common`: `settle dispatched` (information) means the request was sent and the target is still working on it (a cold start); `settle failed` (warning) means it was not sent or was refused, so read its `error`; `settling again what no settle has confirmed` is a pass repeating one; `published rows still unhandled` (warning, with `target`, `rows`, `oldest_s`, `events`) means rows published over 10 minutes ago are still not confirmed by a settle, so read that target's logs (`kafka network still unreachable` at its startup means Direct VPC egress never reached Kafka) |
+| Kafka powered off (idle)            | a sibling product's reaper powers it back on; uploads answer 503 meanwhile and overdue captures are re-sent from Postgres. Nothing is lost from Postgres                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| A money outcome needs a human       | `payments.outcome` rows of kind `mismatch`, `charge_rejected`, `payout_failed` or `refund_failed` are logged at error level (`money needs attention`) and kept in `payment_outcome` with `resolved_at` empty; resolve in Paystack, then set `resolved_at`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| First deploy of the outbox lease    | The previous revision's publisher ignores `lease_until`, so while both revisions run it can send a batch the new one is sending: users may see one repeated message, never a lost one. Consumers dedupe by key and the notifier by `notification_id`. Keep `maxScale` 1 and let the old revision drain (traffic moves at once; its instance ends within minutes)                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Resolve a dispute                   | A staff account calls `POST /api/v1/moderation/requests/{id}/resolve` with `delivered` or `refunded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## 11. Not built yet
 

@@ -7,6 +7,7 @@ for it and at the end of every captures pass, and it handles what is waiting
 inside POST /internal/settle (shared-messaging.md, "Scale to zero").
 """
 
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -16,11 +17,12 @@ from fastapi import FastAPI
 import settle
 from app.config import QC, get_settings
 from contract import Contract
+from estimators import build_pipeline
 from health import router as health_router
 from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
-from pipeline import CapturePipeline
+from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from pose.detector import PoseAnalyzer
 from storage import from_settings
 from telemetry import configure as configure_logging
@@ -32,13 +34,17 @@ log = logging.getLogger("segmentation")
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
-    log.info("starting", extra={"thresholds_version": QC.version, "pose_model": settings.pose_model_path, "segmentation_model": settings.segmentation_model_path})
+    log.info(
+        "starting",
+        extra={"method": settings.measure_method, "thresholds_version": QC.version, "pose_model": settings.pose_model_path, "segmentation_model": settings.segmentation_model_path},
+    )
 
     contract = Contract(settings.contract_dir)
     store = from_settings(settings)
     producer = Producer(settings, contract, store)
     analyzer = PoseAnalyzer(settings.pose_model_path, settings.segmentation_model_path)
-    pipeline = CapturePipeline(store, analyzer)
+    pipeline = build_pipeline(settings.measure_method, store, analyzer)
+    await asyncio.to_thread(pipeline.warm)  # a missing model or body asset stops the start, not the first capture
 
     def request_of(msg: dict, request_id: str | None) -> str:
         # The result carries its request's id; older requests had none.
@@ -72,15 +78,26 @@ async def lifespan(app: FastAPI):
         return {"caught_up": await consumer.drain(budget)}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
-    await producer.start()
-    await consumer.start()
-    app.state.consumers = [consumer]
+
+    gate = BrokerGate()
+    restore_connects = gate.install()
+
+    async def brokers_ready(until: float) -> bool:
+        return await gate.wait_for_brokers(settings.kafka_broker_list, until)
+
     try:
-        yield
+        deadline = time.monotonic() + BUDGET_SECONDS
+        await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
+        await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
+        app.state.consumers = [consumer]
+        try:
+            yield
+        finally:
+            await consumer.stop()
+            await producer.stop()
+            analyzer.close()
     finally:
-        await consumer.stop()
-        await producer.stop()
-        analyzer.close()
+        restore_connects()
 
 
 app = FastAPI(title="apparule-api-segmentation", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

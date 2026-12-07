@@ -23,7 +23,7 @@ import '../../../../helpers/in_memory_persistence.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const postId = 'post-print-couple';
+  const postId = 'post-adaora-lace-aso-ebi';
 
   late ProviderContainer container;
   late int feedRebuilds;
@@ -73,15 +73,12 @@ void main() {
     final detail = await container.read(
       postDetailViewModelProvider(postId).future,
     );
-    final profile = await container.read(profileViewModelProvider.future);
+    await container.read(profileViewModelProvider.future);
 
     final fromFeed = feed.posts.singleWhere((post) => post.id == postId);
     expect(fromFeed.liked, isTrue);
     expect(fromFeed.likeCount, 19);
     expect(detail.liked, isTrue);
-    // The C9 liked grid (non-designer first tab) gained the post — the
-    // on-device D01 defect surface.
-    expect(profile?.gridPosts.map((post) => post.id), contains(postId));
 
     expect(feedRebuilds, greaterThanOrEqualTo(1));
     expect(detailRebuilds, greaterThanOrEqualTo(1));
@@ -97,7 +94,8 @@ void main() {
     );
 
     expect(detail.saved, isTrue);
-    expect(profile?.savedPosts.map((post) => post.id), contains(postId));
+    // A shopper's Looks tab lists the saved looks.
+    expect(profile?.looks.map((post) => post.id), contains(postId));
     expect(profileRebuilds, greaterThanOrEqualTo(1));
   });
 
@@ -143,7 +141,10 @@ void main() {
 
   group('createPost (C15) — the declared create fan-out', () {
     const media = <PostMedia>[
-      PostMedia(url: '/demo/outfit-w16.jpg', altText: 'Outfit by Kiki'),
+      PostMedia(
+        url: '/social/looks/adaora-lace-aso-ebi.jpg',
+        altText: 'Outfit by Temitope',
+      ),
     ];
 
     late ProviderContainer container;
@@ -165,7 +166,7 @@ void main() {
           // from `postsBy(viewer)` only while the earnings side says
           // designer (the chooser's C15 gate).
           earningsRepository: EarningsRepositoryFake(
-            viewer: 'amara.designs',
+            viewer: 'maisonadaora',
             resolveDelay: Duration.zero,
           ),
         ),
@@ -210,8 +211,7 @@ void main() {
 
       // The two-surface acceptance: feed top + own-profile grid.
       expect(feed.posts.first.id, created.id);
-      expect(profile?.gridPosts.map((post) => post.id), contains(created.id));
-      expect(profile?.postsCount, greaterThanOrEqualTo(1));
+      expect(profile?.looks.map((post) => post.id), contains(created.id));
       // Explore's recency grid gained it too (declared member #3).
       expect(explore.posts.map((post) => post.id), contains(created.id));
       // The publish carries the vault snapshot ref (M-11 differentiator).

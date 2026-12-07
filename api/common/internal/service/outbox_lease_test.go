@@ -12,6 +12,8 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
 // sender is an outbox.Sender that fails the test when it is called while the
@@ -167,12 +169,120 @@ func TestOutboxOwnerTokenGuardsReleaseAndMark(t *testing.T) {
 	if again := lease("third"); len(again) != 0 {
 		t.Fatalf("a late release freed another pass's lease: %+v", again)
 	}
-	e.system(t, func(ctx context.Context, tx pgx.Tx) error { return repository.MarkPublished(ctx, tx, ids, "old") })
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error { return repository.MarkPublished(ctx, tx, ids, "old", true) })
 	if got := e.unsent(t); got != 1 {
 		t.Fatalf("a late mark published another pass's row: %d unsent", got)
 	}
-	e.system(t, func(ctx context.Context, tx pgx.Tx) error { return repository.MarkPublished(ctx, tx, ids, "new") })
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error { return repository.MarkPublished(ctx, tx, ids, "new", true) })
 	if got := e.unsent(t); got != 0 {
 		t.Fatalf("the owner's mark did not publish: %d unsent", got)
+	}
+}
+
+// The outbox is the durable record of which published rows a settle has covered: a row published for a
+// consumer that runs on request-based CPU stays unsettled until a settle is confirmed, a row published for
+// one that always runs is settled at once, and the ledger reads and records it for the wake dispatcher.
+func TestOutboxLedgerKeepsPublishedRowsUnsettledUntilConfirmed(t *testing.T) {
+	e := setup(t)
+	ledger := outbox.Ledger{DB: e.db}
+	publish := func(owner string, awaitSettle bool) []int64 {
+		var ids []int64
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			rows, err := repository.LeaseOutbox(ctx, tx, 10, time.Minute, owner)
+			for _, r := range rows {
+				ids = append(ids, r.ID)
+			}
+			return err
+		})
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return repository.MarkPublished(ctx, tx, ids, owner, awaitSettle)
+		})
+		return ids
+	}
+	unsettled := func(minAge time.Duration) []wake.Row {
+		rows, err := ledger.Unsettled(context.Background(), minAge)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+
+	e.enqueue(t, "always-running")
+	if ids := publish("a", false); len(ids) != 1 || len(unsettled(0)) != 0 {
+		t.Fatalf("published %v, unsettled %+v; a consumer that always runs needs no settle", ids, unsettled(0))
+	}
+
+	e.enqueue(t, "x", "y")
+	ids := publish("b", true)
+	rows := unsettled(0)
+	if len(ids) != 2 || len(rows) != 2 || rows[0].Event != "test.event" || rows[0].Age < 0 {
+		t.Fatalf("published %v, unsettled %+v; want both rows waiting for a settle", ids, rows)
+	}
+	if aged := unsettled(time.Hour); len(aged) != 0 {
+		t.Fatalf("rows younger than the age asked for were listed: %+v", aged)
+	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE outbox SET published_at = now() - interval '2 hours' WHERE id = $1`, ids[0])
+		return err
+	})
+	if aged := unsettled(time.Hour); len(aged) != 1 || aged[0].ID != ids[0] || aged[0].Age < time.Hour {
+		t.Fatalf("unsettled(1h) = %+v; want only the old row, with its age", aged)
+	}
+
+	if err := ledger.Settled(context.Background(), []int64{ids[0]}); err != nil {
+		t.Fatal(err)
+	}
+	if left := unsettled(0); len(left) != 1 || left[0].ID != ids[1] {
+		t.Fatalf("unsettled = %+v; want only the row no settle covered", left)
+	}
+	if err := ledger.Settled(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A row that was never published is not waiting for a settle.
+func TestOutboxLedgerIgnoresRowsNotYetPublished(t *testing.T) {
+	e := setup(t)
+	e.enqueue(t, "queued")
+	rows, err := outbox.Ledger{DB: e.db}.Unsettled(context.Background(), 0)
+	if err != nil || len(rows) != 0 {
+		t.Fatalf("unsettled = %+v, %v; want none before the row is published", rows, err)
+	}
+}
+
+// Every job that publishes for a consumer ends with the settle that also settles again what no answer confirmed
+// (the payments job is covered by TestPaymentVerificationSweepAndConcurrentSettlement).
+func TestCapturesPassEndsWithASettle(t *testing.T) {
+	e := setup(t)
+	settles := 0
+	job := &sweep.Sweeper{DB: e.db, Store: e.store, Services: e.s, Now: time.Now, Limits: e.s.Config.Limits, Settle: func(context.Context) { settles++ }}
+	if err := job.Captures(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if settles != 1 {
+		t.Fatalf("the captures pass settled %d times; want once, after its sweep", settles)
+	}
+}
+
+// Rows a publisher with a wake sends wait for a confirmed settle; rows a publisher without one sends (the
+// consumers run all the time) never do.
+func TestPublisherLeavesRowsUnsettledOnlyWhenItWakesConsumers(t *testing.T) {
+	for _, wakes := range []bool{true, false} {
+		e := setup(t)
+		pub := &outbox.Publisher{DB: e.db, Producer: &sender{e: e, t: t}, Interval: time.Hour}
+		if wakes {
+			pub.Wake = func(context.Context, []string) {}
+		}
+		e.enqueue(t, "a", "b")
+		if n, err := pub.Flush(context.Background()); err != nil || n != 2 {
+			t.Fatalf("wakes=%v: flush = %d, %v", wakes, n, err)
+		}
+		rows, err := outbox.Ledger{DB: e.db}.Unsettled(context.Background(), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waiting := len(rows) == 2; waiting != wakes || (!wakes && len(rows) != 0) {
+			t.Fatalf("wakes=%v: %d rows wait for a settle", wakes, len(rows))
+		}
 	}
 }

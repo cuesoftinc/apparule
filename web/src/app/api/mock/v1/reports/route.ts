@@ -9,13 +9,29 @@ import {
 import { getStore } from "@/mocks/store";
 import type { ReportReason, ReportSubjectKind } from "@/models";
 
-const KINDS: ReportSubjectKind[] = ["post", "comment", "account"];
+const KINDS: ReportSubjectKind[] = [
+  "post",
+  "comment",
+  "account",
+  "story",
+  "reel",
+  "live",
+  "event",
+  "message",
+  "conversation",
+  "ad",
+];
 const REASONS: ReportReason[] = [
   "spam",
   "inappropriate",
   "counterfeit",
   "harassment",
   "other",
+  "intellectual_property",
+  "scam",
+  "minor_safety",
+  "impersonation",
+  "misleading_ad",
 ];
 
 export async function POST(request: Request) {

@@ -50,6 +50,9 @@ class CapturePipeline:
         self._cal = calibration
         self._models = model_names
 
+    def warm(self) -> None:
+        """Load what the estimator needs before the first capture; the production estimator needs nothing."""
+
     async def run(self, msg: dict) -> dict:
         start = time.monotonic()
         base = self._base(msg)

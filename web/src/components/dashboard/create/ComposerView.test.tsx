@@ -1,0 +1,156 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn() }),
+}));
+
+type Account = {
+  username: string;
+  display_name: string;
+  designer: { enabled: boolean; kyc_complete: boolean };
+};
+let auth: { account: Account | null; status: string };
+vi.mock("@/auth/AuthContext", () => ({ useAuth: () => auth }));
+
+const showToast = vi.fn();
+vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
+
+const uploadMedia = vi.fn();
+vi.mock("@/models/repositories/posts-repo", () => ({
+  postsRepo: {
+    uploadMedia: (...a: unknown[]) => uploadMedia(...a),
+    create: vi.fn(),
+    askForReview: vi.fn(),
+  },
+  GATE_REFUSALS: ["refused_unsure"],
+}));
+
+import { ApiError } from "@/lib/api";
+import { ComposerView } from "./ComposerView";
+
+const designer = (kyc = true): Account => ({
+  username: "amara",
+  display_name: "Amara",
+  designer: { enabled: true, kyc_complete: kyc },
+});
+
+const jpeg = (name = "a.jpg") =>
+  new File([new ArrayBuffer(10)], name, { type: "image/jpeg" });
+
+beforeEach(() => {
+  push.mockReset();
+  showToast.mockReset();
+  uploadMedia.mockReset();
+  window.localStorage.clear();
+  vi.stubGlobal(
+    "URL",
+    Object.assign(URL, { createObjectURL: () => "blob:mock" }),
+  );
+  auth = { account: designer(), status: "ready" };
+});
+
+describe("ComposerView", () => {
+  it("shows the loading state until the account is known", () => {
+    auth = { account: null, status: "loading" };
+    render(<ComposerView />);
+    expect(screen.getByTestId("composer-loading")).toBeInTheDocument();
+  });
+
+  it("a non-designer sees the upsell, not the form", () => {
+    auth = {
+      account: {
+        ...designer(),
+        designer: { enabled: false, kyc_complete: false },
+      },
+      status: "ready",
+    };
+    render(<ComposerView />);
+    expect(screen.getByTestId("become-designer")).toHaveAttribute(
+      "href",
+      "/dashboard/designer/onboarding",
+    );
+    expect(screen.queryByTestId("composer-publish")).toBeNull();
+  });
+
+  it("a designer sees the dropzone and a disabled Publish", () => {
+    render(<ComposerView />);
+    expect(screen.getByTestId("composer-dropzone")).toBeInTheDocument();
+    expect(screen.getByTestId("composer-publish")).toBeDisabled();
+  });
+
+  it("a designer with no verified payout account sees the banner", async () => {
+    auth = { account: designer(false), status: "ready" };
+    render(<ComposerView />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Finish verification" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/designer/onboarding");
+  });
+
+  it("Publish needs a photo, a caption and a turnaround", async () => {
+    render(<ComposerView />);
+    await userEvent.upload(screen.getByTestId("media-input"), jpeg());
+    await userEvent.type(screen.getByLabelText("Caption"), "Gown");
+    expect(screen.getByTestId("composer-publish")).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Turnaround"), "14");
+    expect(screen.getByTestId("composer-publish")).toBeEnabled();
+  });
+
+  it("Quote on Request disables the price", async () => {
+    render(<ComposerView />);
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Quote on Request" }),
+    );
+    expect(screen.getByLabelText("Base Price")).toBeDisabled();
+  });
+
+  it("style tags toggle and report pressed", async () => {
+    render(<ComposerView />);
+    const tag = screen.getByRole("button", { name: /^Adire$/ });
+    expect(tag).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(tag);
+    expect(tag).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("Save Draft says so", async () => {
+    render(<ComposerView />);
+    await userEvent.click(screen.getByRole("button", { name: "Save Draft" }));
+    expect(showToast).toHaveBeenCalledWith({
+      kind: "success",
+      message: "Draft saved",
+    });
+  });
+
+  it("a refused photo opens Not Accepted", async () => {
+    uploadMedia.mockRejectedValue(
+      new ApiError("refused_unsure", "Not sure about this one.", 422, {
+        appeal_token: "t",
+      }),
+    );
+    render(<ComposerView />);
+    await userEvent.upload(screen.getByTestId("media-input"), jpeg());
+    await userEvent.type(screen.getByLabelText("Caption"), "Gown");
+    await userEvent.type(screen.getByLabelText("Turnaround"), "14");
+    await userEvent.click(screen.getByTestId("composer-publish"));
+    const dialog = await screen.findByTestId("not-accepted-dialog");
+    expect(dialog).toHaveTextContent("This post was not accepted");
+    expect(dialog).toHaveTextContent("Not sure about this one.");
+    expect(
+      screen.getByRole("button", { name: "Ask for Review" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a server failure shows the banner and keeps the form", async () => {
+    uploadMedia.mockRejectedValue(new ApiError("upload_failed", "x", 503));
+    render(<ComposerView />);
+    await userEvent.upload(screen.getByTestId("media-input"), jpeg());
+    await userEvent.type(screen.getByLabelText("Caption"), "Gown");
+    await userEvent.type(screen.getByLabelText("Turnaround"), "14");
+    await userEvent.click(screen.getByTestId("composer-publish"));
+    expect(await screen.findByTestId("composer-error")).toBeVisible();
+    expect(screen.getByLabelText("Caption")).toHaveValue("Gown");
+  });
+});

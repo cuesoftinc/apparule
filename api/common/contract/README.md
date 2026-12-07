@@ -43,6 +43,7 @@ skip, without validating, anything that isn't an Apparule event they handle.
 | ---------------------------------------------------------------------- | ------------------ | --------------------- | ------------------------------ |
 | [capture.uploaded](capture.uploaded.schema.json)                       | `cuelabs.uploads`  | session id            | uploads → common               |
 | [media.uploaded](media.uploaded.schema.json)                           | `cuelabs.uploads`  | target id             | uploads → common               |
+| [moderation.decided](moderation.decided.schema.json)                   | `cuelabs.uploads`  | target id             | uploads → common               |
 | [capture.ready](capture.ready.schema.json)                             | `cuelabs.requests` | session id            | common (outbox) → segmentation |
 | [orders.transition](orders.transition.schema.json)                     | `cuelabs.requests` | request id            | common (outbox) → commerce     |
 | [payments.provider_event](payments.provider_event.schema.json)         | `cuelabs.requests` | provider event id     | common (outbox) → commerce     |
@@ -51,6 +52,21 @@ skip, without validating, anything that isn't an Apparule event they handle.
 | [notifications.created](notifications.created.schema.json)             | `cuelabs.requests` | account id            | common (outbox) → commerce     |
 | [capture.measured](capture.measured.schema.json)                       | `cuelabs.results`  | session id            | segmentation → common          |
 | [payments.outcome](payments.outcome.schema.json)                       | `cuelabs.results`  | request / designer id | commerce → common              |
+| [media.transcode_requested](media.transcode_requested.schema.json)     | `cuelabs.requests` | job id                | common (outbox) → media        |
+| [media.transcode_result](media.transcode_result.schema.json)           | `cuelabs.results`  | job id                | media → common                 |
+| [live.requested](live.requested.schema.json)                           | `cuelabs.requests` | stream id             | common (outbox) → media        |
+| [live.state](live.state.schema.json)                                   | `cuelabs.results`  | stream id             | media → common                 |
+| [ads.spend_batch](ads.spend_batch.schema.json)                         | `cuelabs.requests` | campaign id           | common (counters_flush) → commerce |
+| [ads.campaign_state](ads.campaign_state.schema.json)                   | `cuelabs.results`  | campaign id           | commerce → common              |
+| [ads.refund_requested](ads.refund_requested.schema.json)               | `cuelabs.requests` | campaign id           | common (outbox) → commerce     |
+
+The social set (docs/social-contract.md) also widens three existing events,
+all additive and sent only after common accepts them: `media.uploaded` and
+`moderation.decided` 1.1 take the new upload target kinds (`media.uploaded` may
+carry `video` instead of `images`), `payments.outcome` takes the `ad_*` kinds,
+and `payments.provider_event` takes `provider: stripe` (L22) and an `ad_charge`
+lookup beside `order`. Social-set money uses `money_any` (any ISO 4217 code,
+C37); `money` stays NGN-only for the order events until L22.
 
 There are no compacted topics (X-11): the measurement template travels inside
 `capture.ready`, and the ledger slice to reconcile inside
@@ -62,7 +78,18 @@ Shared types (ids, poses, QC codes, money, object refs, ledger lines) are in
 units (kobo) with its currency.
 
 The upload ticket the gateway verifies is specified in
-[upload-ticket.md](upload-ticket.md).
+[upload-ticket.md](upload-ticket.md). The upload gate's HTTP answer (not an
+event: `api/uploads` waits for it before it stores anything) is
+[moderation.verdict.schema.json](moderation.verdict.schema.json); the decision
+it becomes is `moderation.decided`.
+
+## Currency table
+
+[currency/currencies.json](currency/currencies.json) is the one table of ISO
+code, symbol, disambiguated symbol and minor-unit exponent (ruling C60). Go
+embeds it; `make gen-currencies` writes the web and Flutter copies and
+[currency/golden.json](currency/golden.json), the cases every platform's tests
+format and compare. `make check-currencies` fails when a generated file drifts.
 
 ## Changing a schema
 

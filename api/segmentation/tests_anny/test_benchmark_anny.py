@@ -147,3 +147,14 @@ def test_the_arm_pose_hangs_the_arm_straight_at_the_requested_angle(bodies):
         for a, b in (("shoulder", "elbow"), ("elbow", "wrist")):
             d = body.joints[f"{b}_{s}"] - body.joints[f"{a}_{s}"]
             assert np.degrees(np.arccos(-d[2] / np.linalg.norm(d))) == pytest.approx(30.0, abs=1.0)
+
+
+def test_the_generator_logs_only_the_folder_it_wrote_and_keeps_the_truth_on_disk(tmp_path, capsys):
+    from benchmark.dataset import load_dataset
+    from benchmark.synth.generate import main
+
+    assert main([str(tmp_path / "set"), "--count", "2", "--size", "240x320"]) == 0
+    logged = [line for line in capsys.readouterr().err.splitlines() if not line.startswith("  resampling")]
+    assert logged == ["wrote subject_001_women", "wrote subject_002_men"]
+    subjects = load_dataset(tmp_path / "set")
+    assert [s.sex for s in subjects] == ["women", "men"] and all(s.truth_cm for s in subjects)

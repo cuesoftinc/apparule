@@ -34,6 +34,8 @@ ATTEMPTS = 3
 BACKOFF_SECONDS = 1.0
 # drain waits this long for a record before it looks at the lag again.
 IDLE_SECONDS = 1.0
+# A capture fit runs for tens of seconds on a loaded host: a stalled heartbeat must not drop the member and redeliver the capture mid-fit.
+SESSION_TIMEOUT_MS = 45_000
 
 
 def _decode(value: bytes) -> object:
@@ -125,6 +127,7 @@ class Consumer:
             group_id=settings.kafka_group,
             enable_auto_commit=False,
             auto_offset_reset="earliest",
+            session_timeout_ms=SESSION_TIMEOUT_MS,
             value_deserializer=_decode,
             **connection_kwargs(settings),
         )

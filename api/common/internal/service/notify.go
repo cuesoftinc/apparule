@@ -19,8 +19,10 @@ func prefFor(kind string, p model.NotificationPrefs) bool {
 		return p.Quotes
 	case "status_change":
 		return p.OrderStatus
-	case "like", "follow", "comment":
+	case "like", "comment":
 		return p.Social
+	case "follow":
+		return p.Social && p.NewFollowers
 	case "payout":
 		return p.Payouts
 	}
@@ -71,7 +73,7 @@ func notify(ctx context.Context, tx pgx.Tx, n note) error {
 			tokens = []string{}
 		}
 		recipient := map[string]any{"push_tokens": tokens, "display_name": to.DisplayName}
-		if n.Email {
+		if n.Email && to.Email != "" {
 			recipient["email"] = to.Email
 		}
 		msg := map[string]any{

@@ -189,6 +189,7 @@ type SessionUpdate struct {
 	ClearProcessing bool
 	ResentAt        *time.Time
 	Saved           bool
+	Method          *string
 }
 
 func UpdateSession(ctx context.Context, tx pgx.Tx, id string, u SessionUpdate) error {
@@ -201,10 +202,11 @@ func UpdateSession(ctx context.Context, tx pgx.Tx, id string, u SessionUpdate) e
 			pipeline_meta = coalesce($8, pipeline_meta),
 			processing_since = CASE WHEN $10 THEN NULL ELSE coalesce($9, processing_since) END,
 			resent_at = CASE WHEN $10 THEN NULL ELSE coalesce($11, resent_at) END,
-			saved_at = CASE WHEN $12 THEN now() ELSE saved_at END
+			saved_at = CASE WHEN $12 THEN now() ELSE saved_at END,
+			method = coalesce($13, method)
 		WHERE id = $1`,
 		id, u.Status, u.Attempt, u.QCCode, u.QCPose, u.ClearQC, u.ErrorCode, nilIfEmpty(u.PipelineMeta),
-		u.ProcessingSince, u.ClearProcessing, u.ResentAt, u.Saved)
+		u.ProcessingSince, u.ClearProcessing, u.ResentAt, u.Saved, u.Method)
 	return err
 }
 

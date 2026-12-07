@@ -1,0 +1,200 @@
+import 'dart:convert';
+
+import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _women = <String, double>{
+  'shoulder': 38.1,
+  'bust': 92.7,
+  'waist': 73.7,
+  'hip': 104.1,
+  'trouser_length': 101.6,
+};
+
+class _StubAdapter implements HttpClientAdapter {
+  _StubAdapter(this.body);
+
+  final Map<String, dynamic> body;
+  RequestOptions? last;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    last = options;
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      200,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _StubMeasurements extends Fake implements MeasurementRepository {
+  _StubMeasurements(this.sessions);
+
+  final List<MeasurementSession> sessions;
+
+  @override
+  Future<List<MeasurementSession>> vaultSessions() async => sessions;
+}
+
+MeasurementSession _session(
+  String id,
+  String method,
+  Map<String, double> cm, {
+  double? height = 172.7,
+}) => MeasurementSession(
+  id: id,
+  method: method,
+  status: SessionStatus.complete,
+  createdAt: DateTime(2026, 12, 4),
+  inputHeightCm: height,
+  measurements: <Measurement>[
+    for (final entry in cm.entries)
+      Measurement(
+        id: '$id-${entry.key}',
+        name: entry.key,
+        valueCm: entry.value,
+      ),
+  ],
+);
+
+void main() {
+  group('bodyFromSessions', () {
+    test('builds the body from the newest scan with every measure', () {
+      final body = bodyFromSessions(<BodySource>[
+        (method: 'mediapipe_2d_v2', heightCm: 172.7, measurementsCm: _women),
+      ]);
+      expect(body, isNotNull);
+      expect(body!.torsoRegion, BodyRegion.bust);
+      expect(body.torsoCm, 92.7);
+      expect(body.hipCm, 104.1);
+      expect(body.heightCm, 172.7);
+      expect(body.photoCount, 2);
+      expect(body.accuracyCm, isNull);
+    });
+
+    test('a manual session never builds a body', () {
+      expect(
+        bodyFromSessions(<BodySource>[
+          (method: 'manual', heightCm: 172.7, measurementsCm: _women),
+        ]),
+        isNull,
+      );
+    });
+
+    test('skips a scan without a height or a measure, takes the next', () {
+      final body = bodyFromSessions(<BodySource>[
+        (method: 'mediapipe_2d_v2', heightCm: null, measurementsCm: _women),
+        (
+          method: 'mediapipe_2d_v2',
+          heightCm: 170,
+          measurementsCm: <String, double>{'bust': 90},
+        ),
+        (method: 'mediapipe_2d', heightCm: 168, measurementsCm: _women),
+      ]);
+      expect(body?.heightCm, 168);
+    });
+
+    test('the men template reads the chest into the torso slot', () {
+      final body = bodyFromSessions(<BodySource>[
+        (
+          method: 'mediapipe_2d_v2',
+          heightCm: 180,
+          measurementsCm: <String, double>{
+            'shoulder': 47,
+            'chest': 101.5,
+            'waist': 86.5,
+            'hip': 100,
+            'trouser_length': 104,
+          },
+        ),
+      ]);
+      expect(body?.torsoRegion, BodyRegion.chest);
+      expect(body?.measurementAt(BodyRegion.chest), 101.5);
+      expect(body?.measurementAt(BodyRegion.bust), isNull);
+    });
+  });
+
+  group('BodyRepositoryVault', () {
+    test('reads the newest scan through the measurement repository', () async {
+      final repo = BodyRepositoryVault(
+        _StubMeasurements(<MeasurementSession>[
+          _session('manual', 'manual', _women, height: null),
+          _session('scan', 'mediapipe_2d_v2', _women),
+        ]),
+      );
+      expect((await repo.currentBody())?.torsoCm, 92.7);
+    });
+
+    test('is null while the vault holds no scan', () async {
+      final repo = BodyRepositoryVault(
+        _StubMeasurements(<MeasurementSession>[]),
+      );
+      expect(await repo.currentBody(), isNull);
+    });
+  });
+
+  group('BodyRepositoryApi', () {
+    Map<String, dynamic> page(List<Map<String, dynamic>> items) =>
+        <String, dynamic>{'items': items, 'next_cursor': null};
+
+    Map<String, dynamic> wire(
+      String status,
+      String method,
+      double? height,
+      Map<String, double> cm,
+    ) => <String, dynamic>{
+      'id': '$status-$method',
+      'status': status,
+      'method': method,
+      'input_height_cm': height,
+      'measurements': <Map<String, dynamic>>[
+        for (final entry in cm.entries)
+          <String, dynamic>{'name': entry.key, 'value_cm': entry.value},
+      ],
+    };
+
+    test('GETs /api/v1/me/sessions and maps the newest saved scan', () async {
+      final adapter = _StubAdapter(
+        page(<Map<String, dynamic>>[
+          wire('pending_save', 'mediapipe_2d_v2', 190, _women),
+          wire('complete', 'mediapipe_2d_v2', 172.7, _women),
+        ]),
+      );
+      final dio = Dio()..httpClientAdapter = adapter;
+      final body = await BodyRepositoryApi(dio).currentBody();
+      expect(adapter.last?.method, 'GET');
+      expect(adapter.last?.path, '/api/v1/me/sessions');
+      expect(body?.heightCm, 172.7);
+      expect(body?.waistCm, 73.7);
+    });
+
+    test('an empty vault is a null body', () async {
+      final dio = Dio()
+        ..httpClientAdapter = _StubAdapter(page(<Map<String, dynamic>>[]));
+      expect(await BodyRepositoryApi(dio).currentBody(), isNull);
+    });
+  });
+
+  group('BodyRepositoryFake', () {
+    test('serves the Figma Your Body numbers', () async {
+      final body = await const BodyRepositoryFake().currentBody();
+      expect((body!.torsoCm / 2.54).toStringAsFixed(1), '36.5');
+      expect((body.waistCm / 2.54).toStringAsFixed(1), '29.0');
+      expect((body.hipCm / 2.54).toStringAsFixed(1), '41.0');
+    });
+  });
+}

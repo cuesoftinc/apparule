@@ -40,15 +40,11 @@ class ProcessingConstellation extends StatelessWidget {
 
     final (IconData? icon, Color statusColor, String status) = switch (state) {
       ProcessingState.processing => (null, colors.text2, 'Measuring…'),
-      ProcessingState.success => (
-        LucideIcons.check,
-        colors.success,
-        'Done',
-      ),
+      ProcessingState.success => (LucideIcons.check, colors.success, 'Done'),
       ProcessingState.failed => (
         LucideIcons.x,
         colors.error,
-        "Couldn't measure — retake",
+        'Couldn’t measure — retake',
       ),
     };
 

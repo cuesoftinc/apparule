@@ -1,0 +1,21 @@
+{
+  "decision_id": "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e",
+  "outcome": "refused_unsure",
+  "reason": "unsure",
+  "message": "We couldn't tell if this is a fashion photo. You can ask our team to take a look.",
+  "gate_kind": "post",
+  "checks": ["fashion", "safety"],
+  "model_version": "fake-1",
+  "policy_version": "gate-2026-12-03",
+  "index": 0,
+  "items": [
+    {
+      "index": 0,
+      "media": "image",
+      "frames": 1,
+      "outcome": "refused_unsure",
+      "fashion_score": 0.5,
+      "unsafe_scores": { "nudity_sexual": 0.01, "gore_violence": 0.0, "hate_symbols": 0.0 }
+    }
+  ]
+}

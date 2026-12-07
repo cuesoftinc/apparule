@@ -6,9 +6,21 @@
 !api/common/contract/*.schema.json
 
 api/segmentation/tests
-api/segmentation/benchmark
+# The Anny fit reads the benchmark's template names and body tape at run time, so those few files ship.
+api/segmentation/benchmark/*
+!api/segmentation/benchmark/__init__.py
+!api/segmentation/benchmark/fields.py
+!api/segmentation/benchmark/body_truth.py
+!api/segmentation/benchmark/slicing.py
+!api/segmentation/benchmark/synth
+api/segmentation/benchmark/synth/*
+!api/segmentation/benchmark/synth/__init__.py
+!api/segmentation/benchmark/synth/anny_body.py
 api/segmentation/tests_anny
 api/segmentation/requirements-benchmark.txt
+api/segmentation/tests_body3d
+api/segmentation/body3d
+api/segmentation/requirements-body3d.txt
 api/segmentation/**/__pycache__
 api/segmentation/.pytest_cache
 api/segmentation/.ruff_cache

@@ -20,3 +20,15 @@ class CaptureQcException implements Exception {
   @override
   String toString() => 'CaptureQcException($code, pose: ${pose.wireName})';
 }
+
+/// A capture that could not be measured for a reason no QC hint names: the
+/// network or the pipeline was away. The photos stay on the phone and the
+/// capture offers the retry.
+class CaptureUnavailableException implements Exception {
+  const CaptureUnavailableException([this.reason]);
+
+  final String? reason;
+
+  @override
+  String toString() => 'CaptureUnavailableException($reason)';
+}

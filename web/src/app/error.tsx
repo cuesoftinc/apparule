@@ -5,6 +5,7 @@
 // unstyled default). Retry re-renders the segment; the quiet link goes home.
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
+import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
 
 export default function ErrorPage({
@@ -19,9 +20,7 @@ export default function ErrorPage({
       tabIndex={-1}
       className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg px-6 text-center"
     >
-      <span className="bg-accent-gradient bg-clip-text text-title font-bold text-transparent">
-        Apparule
-      </span>
+      <BrandWordmark className="block h-7 w-auto" />
       <span className="grid size-14 place-items-center rounded-pill border border-border text-warn">
         <AlertTriangle size={28} aria-hidden />
       </span>

@@ -12,11 +12,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -64,11 +67,33 @@ type Services struct {
 	Tickets *ticket.Signer
 	Limiter *ratelimit.Limiter
 	Config  *config.Config
-	Now     func() time.Time
+	// Mailer sends the sign-in code; nil where no sender is configured.
+	Mailer mail.Sender
+	// Apple revokes Apple authorizations on account deletion; nil where Apple
+	// sign-in is off.
+	Apple AppleRevoker
+	// Pings sends the realtime pointer after a message; nil where there is no Redis.
+	Pings Pinger
+	// Presence counts live viewers and carries pings to api/realtime; nil uses a
+	// process-local one (no Redis).
+	Presence Presence
+	// Slotter is the ads domain's feed seam; nil serves no sponsored cards.
+	Slotter Slotter
+	// ServeCampaign turns an ad's serve id into its campaign id for a report;
+	// nil accepts campaign and creative ids only.
+	ServeCampaign func(ctx context.Context, viewerID, serveID string) (string, error)
+	Now           func() time.Time
 	// PaystackHTTPClient and PaystackBaseURL allow deterministic provider
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client
 	PaystackBaseURL    string
+	// StripeHTTPClient is the same seam for Stripe.
+	StripeHTTPClient *http.Client
+	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
+	Ads AdsDeps
+	// Capabilities says which optional parts this deployment runs; nil means
+	// every part is on (tests, fakes), and app.New always sets it.
+	Capabilities *capability.Report
 }
 
 // mediaTTL is how long a signed image URL stays valid.
@@ -77,6 +102,10 @@ const mediaTTL = time.Hour
 // mediaURL signs post images: every object is private (system-design.md I-8).
 func (s *Services) mediaURL(ctx context.Context) func(string) string {
 	return func(key string) string {
+		// The local seed stores public avatar URLs where a key goes.
+		if strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
+			return key
+		}
 		u, err := s.Store.SignedURL(ctx, key, mediaTTL)
 		if err != nil {
 			slog.WarnContext(ctx, "media url not signed", "key", key, "error", err)
@@ -227,4 +256,14 @@ func page[T any](items []T, p Paging) (out struct {
 	}
 	out.Items = items
 	return out
+}
+
+// Constructors for the handler tests, which cannot reach the unexported ones.
+
+func NewValidationError(message string) *Error { return invalid(message) }
+
+func NewRateLimitError(wait time.Duration) *Error { return rateLimited(wait, "Too many requests") }
+
+func NewUnavailableError() *Error {
+	return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now")
 }

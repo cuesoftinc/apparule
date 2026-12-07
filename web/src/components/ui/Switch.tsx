@@ -30,7 +30,7 @@ export function Switch({
       className={clsx(
         "relative h-6 w-11 shrink-0 rounded-pill transition-colors duration-200 ease-standard",
         "motion-reduce:transition-none",
-        checked ? "bg-accent-gradient" : "bg-border",
+        checked ? "bg-accent-gradient" : "bg-line-strong",
         disabled && "opacity-50 cursor-not-allowed",
         className,
       )}

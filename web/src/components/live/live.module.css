@@ -1,0 +1,25 @@
+/* One heart floats up and fades in 1.2 s (SI-4); reduced motion shows none. */
+.heart {
+  position: absolute;
+  bottom: 8px;
+  right: 6px;
+  pointer-events: none;
+  animation: float 1.2s ease-out forwards;
+}
+
+@keyframes float {
+  from {
+    transform: translateY(0) scale(0.8);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-120px) scale(1.2);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heart {
+    display: none;
+  }
+}

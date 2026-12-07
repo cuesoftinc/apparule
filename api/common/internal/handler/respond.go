@@ -67,12 +67,13 @@ func paging(r *http.Request) service.Paging {
 	return service.Paging{Offset: service.DecodeOffset(r.URL.Query().Get("cursor")), Limit: min(limit, 100)}
 }
 
-func respond(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
+// respond writes a service result, signing every avatar key in it first.
+func (h *Handlers) respond(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	writeJSON(w, status, v)
+	writeJSON(w, status, h.S.SignAvatars(r.Context(), v))
 }
 
 func noContent(w http.ResponseWriter, r *http.Request, err error) {
@@ -81,4 +82,10 @@ func noContent(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// decodeQuiet reads a JSON body into v and reports whether it could, for the
+// routes that answer 204 whatever the body says.
+func decodeQuiet(r *http.Request, v any) bool {
+	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v) == nil
 }

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -246,7 +247,8 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 		msg["quote"] = money{Amount: *o.QuoteCents, Currency: o.Currency}
 	}
 	if o.Payment != nil && o.Reference != nil && o.Payment.State != "pending" {
-		pay := map[string]any{"reference": *o.Reference, "amount": money{Amount: o.Payment.AmountCents, Currency: o.Payment.Currency}}
+		pay := map[string]any{"reference": *o.Reference, "provider": o.Payment.Provider,
+			"amount": money{Amount: o.Payment.AmountCents, Currency: o.Payment.Currency}}
 		if o.ProviderRef != nil {
 			pay["provider_transaction_id"] = *o.ProviderRef
 		}
@@ -343,30 +345,96 @@ func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status strin
 	})
 }
 
-// Pay starts the Paystack checkout of a quoted order. The order becomes
-// paid only when commerce settles the charge from Paystack's webhook
-// (§6.3), never on the client's word.
-func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Order, error) {
-	if s.Config.Paystack.PublicKey == "" {
-		return nil, newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
+// orderProvider is the provider an order's currency settles through: Paystack
+// for the currencies it takes, Stripe for the rest, and whichever is
+// configured when only one is. Empty means payments are not configured.
+func (s *Services) orderProvider(cur string) string {
+	paystack := s.Config.Paystack.PublicKey != ""
+	stripe := s.Config.Ads.Stripe.SecretKey != ""
+	switch {
+	case paystack && s.Config.Ads.PaystackTakes(cur):
+		return "paystack"
+	case stripe:
+		return "stripe"
+	case paystack:
+		return "paystack"
 	}
-	return s.orderActionWith(ctx, p, id, func(tx pgx.Tx, o *repository.OrderRow, out *model.Order) error {
+	return ""
+}
+
+// Pay starts the hosted checkout of a quoted order, through Paystack or
+// Stripe by currency. The order becomes paid only when commerce settles the
+// charge from the provider's webhook or a verified return (§6.3), never on
+// the client's word.
+func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Order, error) {
+	var orderNumber string
+	o, err := s.orderActionWith(ctx, p, id, func(tx pgx.Tx, o *repository.OrderRow, out *model.Order) error {
 		if o.Status != "quoted" || o.QuoteCents == nil {
 			return conflict("invalid_transition", "Only a quoted order can be paid")
+		}
+		provider := s.orderProvider(o.Currency)
+		if provider == "" {
+			return newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
 		}
 		attempts, err := repository.CountPaymentAttempts(ctx, tx, o.ID)
 		if err != nil {
 			return err
 		}
-		// A new reference per checkout: Paystack never sees one twice.
+		// A new reference per checkout: a provider never sees one twice.
 		reference := fmt.Sprintf("apr_%s_%d", strings.ReplaceAll(o.ID, "-", ""), attempts+1)
-		ref, err := repository.StartPayment(ctx, tx, o.ID, reference, o.Currency, *o.QuoteCents)
+		ref, err := repository.StartPaymentVia(ctx, tx, o.ID, reference, o.Currency, *o.QuoteCents, provider)
 		if err != nil {
 			return err
 		}
-		out.Checkout = &model.Checkout{Provider: "paystack", Reference: ref, AmountCents: *o.QuoteCents, Currency: o.Currency,
-			Email: p.Email, PublicKey: s.Config.Paystack.PublicKey}
+		orderNumber = o.OrderNumber
+		checkout := &model.Checkout{Provider: provider, Reference: ref, AmountCents: *o.QuoteCents, Currency: o.Currency, Email: p.Email}
+		if provider == "paystack" {
+			checkout.PublicKey = s.Config.Paystack.PublicKey
+		}
+		out.Checkout = checkout
 		return nil
+	})
+	if err != nil || o == nil || o.Checkout == nil {
+		return o, err
+	}
+	// The provider call runs after the order's transaction closed.
+	c := o.Checkout
+	if c.Provider == "stripe" {
+		if err := s.startStripeOrderCheckout(ctx, p, o, orderNumber); err != nil {
+			return nil, err
+		}
+		return o, nil
+	}
+	if s.Config.Paystack.SecretKey == "" {
+		return o, nil
+	}
+	page, err := s.paystackInitialize(ctx, p.Email, c.AmountCents, c.Currency, c.Reference, s.Config.Ads.PublicWebURL+"/orders/paid")
+	if err != nil {
+		// The inline popup (public key) still works without the hosted page.
+		slog.WarnContext(ctx, "Paystack hosted page not created", "step", "pay", "reference", c.Reference, "error", err)
+		return o, nil
+	}
+	c.URL = page
+	return o, s.as(ctx, p, func(tx pgx.Tx) error {
+		return repository.SetPaymentCheckout(ctx, tx, c.Reference, c.Reference, page)
+	})
+}
+
+// startStripeOrderCheckout opens Stripe's hosted page for the checkout just
+// recorded and keeps its session beside the reference, so a return can be
+// verified from the session.
+func (s *Services) startStripeOrderCheckout(ctx context.Context, p *Principal, o *model.Order, orderNumber string) error {
+	c := o.Checkout
+	web := s.Config.Ads.PublicWebURL
+	se, err := s.createStripeCheckoutTo(ctx, c.Reference, p.Email, "Apparule order #"+orderNumber, c.Currency, c.AmountCents,
+		web+"/orders/paid?ref="+url.QueryEscape(c.Reference), web+"/orders/cancelled?ref="+url.QueryEscape(c.Reference))
+	if err != nil {
+		slog.WarnContext(ctx, "Stripe checkout not created", "step", "pay", "reference", c.Reference, "error", err)
+		return newErr(http.StatusBadGateway, "provider_unavailable", "Payment could not be started")
+	}
+	c.URL = se.URL
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		return repository.SetPaymentCheckout(ctx, tx, c.Reference, se.ID, se.URL)
 	})
 }
 
@@ -701,8 +769,16 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 		if err != nil || !stored {
 			return err // a redelivery: already handed off
 		}
-		var order any
-		if data.Reference != "" {
+		var order, adCharge any
+		if strings.HasPrefix(data.Reference, "adc_") {
+			c, err := adChargeLookup(ctx, tx, data.Reference)
+			if err != nil {
+				return err
+			}
+			if c != nil {
+				adCharge = c
+			}
+		} else if data.Reference != "" {
 			if o, err := repository.OrderByReference(ctx, tx, data.Reference); err == nil && o.QuoteCents != nil {
 				amount, currency, err := repository.PaymentAttemptAmount(ctx, tx, data.Reference)
 				if err != nil {
@@ -718,10 +794,14 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 		if len(payload) == 0 || payload[0] != '{' {
 			payload = json.RawMessage(`{}`)
 		}
-		return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, map[string]any{
+		msg := map[string]any{
 			"provider_event_id": id, "provider": "paystack", "event": evt.Event,
 			"received_at": received.UTC().Format(time.RFC3339Nano), "payload": payload, "order": order,
-		})
+		}
+		if adCharge != nil {
+			msg["ad_charge"] = adCharge
+		}
+		return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, msg)
 	})
 }
 
@@ -746,6 +826,11 @@ type outcomeMsg struct {
 		Last4         string `json:"last4"`
 	} `json:"recipient"`
 	Reason *string `json:"reason"`
+	// The ad_* kinds name a campaign and carry the amount in its currency.
+	CampaignID *string `json:"campaign_id"`
+	AdAmount   *money  `json:"ad_amount"`
+	// AdVat is the VAT inside an ad charge or refund (C67), apart from AdAmount.
+	AdVat *money `json:"ad_vat"`
 }
 
 // OnPaymentOutcome stores a money decision as made (S-6), once.
@@ -760,6 +845,9 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			if first, err := s.firstResult(ctx, tx, kafka.EventPaymentsOutcome); err != nil || !first {
 				return err
 			}
+		}
+		if strings.HasPrefix(m.Kind, "ad_") {
+			return s.onAdOutcome(ctx, tx, m, raw)
 		}
 		if m.Kind == "charge_duplicate" {
 			if m.ProviderEventID == nil || m.RequestID == nil || m.Reference == nil || m.ProviderRef == nil || m.Amount == nil {
@@ -861,7 +949,11 @@ func (s *Services) settleCharge(ctx context.Context, tx pgx.Tx, o *repository.Or
 	if err := repository.AppendLedger(ctx, tx, m.OutcomeID, o.ID, m.Amount.Currency, m.Ledger); err != nil {
 		return err
 	}
-	o.Payment = &model.Payment{State: "held", AmountCents: m.Amount.Amount, Currency: m.Amount.Currency}
+	provider := "paystack"
+	if o.Payment != nil && o.Payment.Provider != "" {
+		provider = o.Payment.Provider
+	}
+	o.Payment = &model.Payment{Provider: provider, State: "held", AmountCents: m.Amount.Amount, Currency: m.Amount.Currency}
 	o.ProviderRef = m.ProviderRef
 	if m.Reference != nil {
 		o.Reference = m.Reference
@@ -907,6 +999,11 @@ func (s *Services) OnPaymentOutcomeFailed(ctx context.Context, raw json.RawMessa
 		// Acknowledgements are not payment outcomes. Keep the provider event
 		// unprocessed for operational recovery, without inventing an outcome row.
 		return nil
+	}
+	if strings.HasPrefix(m.Kind, "ad_") && m.CampaignID != nil {
+		return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+			return repository.RecordUnappliedAdOutcome(ctx, tx, m.OutcomeID, m.Kind, *m.CampaignID, m.Reason, raw)
+		})
 	}
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		return repository.RecordUnappliedOutcome(ctx, tx, m.OutcomeID, m.Kind, m.RequestID, m.DesignerID, m.Reason, raw)

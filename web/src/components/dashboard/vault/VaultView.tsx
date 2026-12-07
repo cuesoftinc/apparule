@@ -1,51 +1,109 @@
 "use client";
 
-// B4 — Measurement vault: freshness-ring header (MI-11) + Retake CTA →
-// capture options (photo upload / manual entry MI-13 — upload-only, M-12) ·
-// MeasurementCard grid with history sparklines · history sheet (SessionRow
-// + delete) · consent/retention notice with the rights links (resolve at B7
-// Account & data). Picking photo upload takes over the page with the
-// two-photo UploadMeasurementsView (Figma 549:2). Render-only over useVault.
+// B4 — Measurement vault (Figma file A, Web pages 07): the 3D Body column and
+// the Measurements column with the capture flow, manual entry, history and
+// height cards on top. Render-only over useVault, useCapture and useUnits.
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { formatAgoPhrase } from "@/lib/format";
-import type { MeasurementSession } from "@/models";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
-import { accountRepo } from "@/models/repositories/account-repo";
+import { useCapture } from "@/controllers/use-capture";
+import { useUnits } from "@/controllers/use-units";
 import { useVault } from "@/controllers/use-vault";
-import { measurementsShareText } from "./measurements-share";
-import { Avatar, freshnessRing } from "@/components/ui/Avatar";
+import { accountRepo } from "@/models/repositories/account-repo";
+import type { MeasurementSession } from "@/models";
+import { freshnessOf } from "@/models";
+import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { MeasurementCard } from "@/components/ui/MeasurementCard";
-import { SessionRow } from "@/components/ui/SessionRow";
-import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { CaptureOptionsSheet, ManualEntrySheet } from "./CaptureSheets";
-import { UploadMeasurementsView } from "./UploadMeasurementsView";
 import { useToasts } from "../toast-context";
+import { BodyPanel } from "./BodyPanel";
+import { CaptureFlow, type CaptureStage } from "./CaptureFlow";
+import { CaptureOptionsDialog } from "./CaptureOptionsDialog";
+import { EditHeightDialog } from "./HeightDialogs";
+import { HistoryDialog } from "./HistoryDialog";
+import { ManualEntryDialog } from "./ManualEntryDialog";
+import { measurementsShareText } from "./measurements-share";
+import { MeasurementsHeader, MeasurementsPanel } from "./MeasurementsPanel";
+import { VaultSkeleton } from "./VaultSkeleton";
+import {
+  completeSessions,
+  latestByName,
+  LOW_CONFIDENCE,
+  measuredPhrase,
+} from "./vault-data";
+
+type Card = null | "options" | "manual" | "history" | "edit-height";
 
 export interface VaultViewProps {
-  /** M-11: the Create chooser hands off with the options sheet open. */
+  /** M-11: the Create chooser hands off with the options card open. */
   initialSheet?: "options" | null;
 }
 
 export function VaultView({ initialSheet = null }: VaultViewProps) {
   const { account, refreshAccount } = useAuth();
+  const router = useRouter();
   const vault = useVault();
+  const units = useUnits();
   const { showToast } = useToasts();
-  const [sheet, setSheet] = useState<null | "options" | "manual" | "history">(
-    initialSheet,
+  const [card, setCard] = useState<Card>(initialSheet);
+  const [stage, setStage] = useState<CaptureStage>(null);
+  const [tab, setTab] = useState<MeasurementTemplate | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [savingPending, setSavingPending] = useState(false);
+
+  const capture = useCapture(() => {
+    showToast({ kind: "success", message: "Saved to your vault" });
+    void vault.refresh();
+  });
+  const pending = capture.pending;
+
+  const complete = useMemo(
+    () => completeSessions(vault.sessions),
+    [vault.sessions],
   );
-  const [uploading, setUploading] = useState(false);
+  const template: MeasurementTemplate =
+    tab ?? account?.measurement_template ?? "women";
+  const selected = complete.find((s) => s.id === viewId) ?? null;
+  const onShow: MeasurementSession | null =
+    pending ?? selected ?? complete[0] ?? null;
 
-  const sessionById = useMemo(() => {
-    const map = new Map<string, MeasurementSession>();
-    for (const session of vault.sessions) map.set(session.id, session);
-    return map;
-  }, [vault.sessions]);
+  // The page shows the pending scan, a chosen session, or the newest value
+  // of every field across the vault.
+  const values = useMemo(
+    () => latestByName(pending ? [pending] : selected ? [selected] : complete),
+    [pending, selected, complete],
+  );
+  const bodySession =
+    onShow && onShow.method !== "manual"
+      ? onShow
+      : (complete.find((s) => s.method !== "manual") ?? null);
+  const lastScanHeight =
+    complete.find((s) => s.method !== "manual" && s.input_height_cm !== null)
+      ?.input_height_cm ?? null;
+  const knownHeight = units.heightCm ?? lastScanHeight;
 
-  /** F2-9: fetch the export URL, then hand it to the browser as a save. */
+  const confidence =
+    onShow && onShow.method !== "manual"
+      ? {
+          lowCount: onShow.measurements.filter(
+            (m) => m.confidence !== null && m.confidence < LOW_CONFIDENCE,
+          ).length,
+        }
+      : null;
+
+  /** A scan or a tape session reads against the profile's measurement set. */
+  const ensureTemplate = async (): Promise<boolean> => {
+    if (account?.measurement_template === template) return true;
+    try {
+      await accountRepo.updateMe({ measurement_template: template });
+      await refreshAccount();
+      return true;
+    } catch {
+      showToast({ kind: "error", message: "Couldn’t save your choice" });
+      return false;
+    }
+  };
+
   const exportSession = (session: MeasurementSession, format: "csv" | "pdf") =>
     vault.exportSession(session.id, format).then(
       ({ url }) => {
@@ -65,233 +123,198 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
       () =>
         showToast({
           kind: "error",
-          message: "Couldn't export the session",
+          message: "Couldn’t export the session",
           onRetry: () => void exportSession(session, format),
         }),
     );
 
-  /** Oldest → newest values per metric for the sparkline. */
-  const historyFor = (name: string): number[] =>
-    [...vault.sessions]
-      .filter((s) => s.status === "complete")
-      .sort(
-        (a, b) =>
-          new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-      )
-      .flatMap((s) =>
-        s.measurements.filter((m) => m.name === name).map((m) => m.value_cm),
-      );
+  const retake = async () => {
+    if (pending) await capture.retake();
+    setCard("options");
+  };
 
-  const latestComplete = vault.sessions.find((s) => s.status === "complete");
+  const back = () => router.back();
+  const accountName = account?.display_name ?? "You";
+  const measuredLabel = onShow ? measuredPhrase(onShow.created_at) : "";
+  const freshness = complete[0] ? freshnessOf(complete[0].created_at) : null;
 
-  // Height prefill for the upload flow: the latest capture session's
-  // input_height_cm (manual sessions carry null — never fabricate one).
-  const prefillHeightCm =
-    vault.sessions.find(
-      (s) => s.method !== "manual" && s.input_height_cm !== null,
-    )?.input_height_cm ?? null;
-
-  if (uploading) {
-    return (
-      <UploadMeasurementsView
-        prefillHeightCm={prefillHeightCm}
-        onBack={() => setUploading(false)}
-        onSaved={() => {
-          showToast({ kind: "success", message: "Saved to your vault" });
-          setUploading(false);
-          void vault.reload();
-        }}
-        // A-10b: capture is template-gated like manual entry (a scan maps
-        // the customer's full field set).
-        template={account?.measurement_template ?? null}
-        onTemplateChange={async (template) => {
-          await accountRepo.updateMe({ measurement_template: template });
-          await refreshAccount();
+  const dialogs = (
+    <>
+      <CaptureOptionsDialog
+        open={card === "options"}
+        onOpenChange={(open) => setCard(open ? "options" : null)}
+        onPick={(mode) => {
+          void ensureTemplate().then((ok) => {
+            if (!ok) return;
+            if (mode === "manual-entry") setCard("manual");
+            else {
+              setCard(null);
+              setStage("photos");
+            }
+          });
         }}
       />
+      {card === "manual" ? (
+        <ManualEntryDialog
+          open
+          onOpenChange={(open) => setCard(open ? "manual" : null)}
+          template={template}
+          system={units.system}
+          onSystemChange={units.setSystem}
+          initialValuesCm={Object.fromEntries(
+            [...values].map(([name, m]) => [name, m.value_cm]),
+          )}
+          initialHeightCm={knownHeight}
+          onSave={async ({ measurements, heightCm }) => {
+            await vault.addManualSession(measurements);
+            if (heightCm !== null) units.setHeightCm(heightCm);
+            setViewId(null);
+            showToast({ kind: "success", message: "Saved to your vault" });
+          }}
+        />
+      ) : null}
+      <CaptureFlow
+        stage={stage}
+        onStageChange={setStage}
+        capture={capture}
+        system={units.system}
+        onSystemChange={units.setSystem}
+        initialHeightCm={knownHeight}
+        onHeightChosen={units.setHeightCm}
+      />
+      <HistoryDialog
+        open={card === "history"}
+        onOpenChange={(open) => setCard(open ? "history" : null)}
+        sessions={complete}
+        loading={vault.refreshing}
+        selectedId={viewId ?? complete[0]?.id ?? null}
+        onSelect={(id) => setViewId(id === complete[0]?.id ? null : id)}
+        onDelete={(session) =>
+          vault.deleteSession(session.id).then(
+            () => {
+              if (viewId === session.id) setViewId(null);
+              showToast({ kind: "neutral", message: "Session deleted" });
+            },
+            () =>
+              showToast({
+                kind: "error",
+                message: "Couldn’t delete the session",
+              }),
+          )
+        }
+        onExport={(session, format) => void exportSession(session, format)}
+      />
+      {card === "edit-height" ? (
+        <EditHeightDialog
+          open
+          onOpenChange={(open) => setCard(open ? "edit-height" : null)}
+          system={units.system}
+          onSystemChange={units.setSystem}
+          initialCm={knownHeight}
+          onSave={(cm) => {
+            units.setHeightCm(cm);
+            setCard(null);
+            showToast({ kind: "success", message: "Height saved" });
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  if (vault.loading) {
+    return (
+      <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-[18px] max-[899px]:pb-32">
+        <VaultSkeleton />
+        {dialogs}
+      </div>
+    );
+  }
+
+  if (vault.error || (complete.length === 0 && !pending)) {
+    return (
+      <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-6">
+        {vault.error ? (
+          <EmptyState
+            context="vault"
+            line="The vault couldn’t load — try again."
+            ctaLabel="Retry"
+            onCta={() => void vault.reload()}
+          />
+        ) : (
+          <EmptyState
+            context="vault"
+            ctaLabel="Get measured"
+            onCta={() => setCard("options")}
+          />
+        )}
+        {dialogs}
+      </div>
     );
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6">
-      {/* Figma 180:657: ring avatar · "Measured Nd ago" headline · freshness
-          + count + privacy subline · quiet Retake beneath the text. */}
-      <header className="flex items-start gap-4">
-        <Avatar
-          size={96}
-          name={account?.display_name ?? "You"}
-          ring={freshnessRing(vault.freshness)}
+    <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-[18px] max-[899px]:pb-32">
+      <MeasurementsHeader onBack={back} className="flex min-[900px]:hidden" />
+      <div className="grid gap-x-9 gap-y-4 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]">
+        <BodyPanel
+          accountName={accountName}
+          avatarSrc={null}
+          freshness={pending ? "fresh" : freshness}
+          measuredLabel={measuredLabel}
+          built={
+            bodySession
+              ? {
+                  valuesCm: Object.fromEntries(
+                    bodySession.measurements.map((m) => [m.name, m.value_cm]),
+                  ),
+                  heightCm: knownHeight,
+                  photoCount: 2,
+                }
+              : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
+          }
+          system={units.system}
+          onBack={back}
+          onRetake={() => void retake()}
+          onEditHeight={() => setCard("edit-height")}
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
-          <h1 className="text-title-lg font-bold text-text">
-            {latestComplete
-              ? `Measured ${formatAgoPhrase(latestComplete.created_at)}`
-              : "No measurements yet"}
-          </h1>
-          <p className="text-body text-text-2">
-            {latestComplete && vault.freshness
-              ? `${vault.freshness[0].toUpperCase()}${vault.freshness.slice(1)} — ${vault.latest.length} measurement${vault.latest.length === 1 ? "" : "s"} on file · vault is private to you`
-              : "Capture two photos or enter values by hand — private to you."}
-          </p>
-          <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-col gap-3">
+          <MeasurementsPanel
+            template={template}
+            onTemplateChange={setTab}
+            system={units.system}
+            onSystemChange={units.setSystem}
+            values={values}
+            confidence={confidence}
+            onRowClick={() => {
+              setCard("history");
+              void vault.refresh();
+            }}
+            canSave={pending !== null}
+            saving={savingPending || capture.phase === "saving"}
+            onSave={() => {
+              setSavingPending(true);
+              void capture.save().finally(() => setSavingPending(false));
+            }}
+            onBack={back}
+          />
+          {values.size > 0 ? (
             <Button
-              kind="quiet"
-              onClick={() => setSheet("options")}
-              data-testid="vault-retake"
+              kind="link"
+              data-testid="vault-share"
+              className="self-start"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(measurementsShareText([...values.values()]))
+                  .catch(() => {});
+                showToast({ kind: "neutral", message: "Measurements copied" });
+              }}
             >
-              {latestComplete ? "Retake" : "Get measured"}
+              Share Measurements
             </Button>
-            {/* A-11: share the latest values as text + link — the
-                WhatsApp-to-tailor flow. Deliberate tap; nothing shares
-                body data by default. */}
-            {vault.latest.length > 0 ? (
-              <Button
-                kind="quiet"
-                data-testid="vault-share"
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(measurementsShareText(vault.latest))
-                    .catch(() => {});
-                  showToast({
-                    kind: "neutral",
-                    message: "Measurements copied",
-                  });
-                }}
-              >
-                Share measurements
-              </Button>
-            ) : null}
-          </div>
+          ) : null}
         </div>
-      </header>
-
-      {vault.loading ? (
-        <div aria-busy="true" className="grid grid-cols-2 gap-4">
-          <Skeleton kind="card" />
-          <Skeleton kind="card" />
-        </div>
-      ) : vault.error ? (
-        <EmptyState
-          context="vault"
-          line="The vault couldn't load — try again."
-          ctaLabel="Retry"
-          onCta={() => void vault.reload()}
-        />
-      ) : vault.latest.length === 0 ? (
-        <EmptyState
-          context="vault"
-          ctaLabel="Get measured"
-          onCta={() => setSheet("options")}
-        />
-      ) : (
-        <section aria-labelledby="vault-metrics-h">
-          <h2 id="vault-metrics-h" className="sr-only">
-            Latest measurements
-          </h2>
-          <ul
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3"
-            data-testid="vault-grid"
-          >
-            {vault.latest.map((measurement) => {
-              const session = sessionById.get(measurement.session_id);
-              return (
-                <li key={measurement.name}>
-                  <MeasurementCard
-                    name={measurement.name}
-                    valueCm={measurement.value_cm}
-                    source={session?.method === "manual" ? "manual" : "scan"}
-                    confidence={measurement.confidence}
-                    history={historyFor(measurement.name)}
-                    updatedAt={session?.created_at ?? null}
-                    onClick={() => setSheet("history")}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {/* Figma 180:657: plain retention/consent line + rights links (the
-          links resolve at Settings › Account & data, pages.md B7). */}
-      <footer className="flex flex-col gap-2">
-        <p className="text-body text-text-2">
-          Sessions are kept until you delete them. A snapshot is shared only
-          when you send a request.
-        </p>
-        <p className="text-body">
-          <Link
-            href="/dashboard/settings/account"
-            className="font-semibold text-link"
-          >
-            Download my data
-          </Link>
-          <Link
-            href="/dashboard/settings/account"
-            className="pl-6 font-semibold text-error"
-          >
-            Delete all measurements
-          </Link>
-        </p>
-      </footer>
-
-      <CaptureOptionsSheet
-        open={sheet === "options"}
-        onOpenChange={(open) => setSheet(open ? "options" : null)}
-        onPick={(mode) => {
-          setSheet(mode === "manual-entry" ? "manual" : null);
-          if (mode === "photo-upload") setUploading(true);
-        }}
-      />
-      <ManualEntrySheet
-        open={sheet === "manual"}
-        onOpenChange={(open) => setSheet(open ? "manual" : null)}
-        onSave={async (measurements) => {
-          await vault.addManualSession(measurements);
-          showToast({ kind: "success", message: "Saved to your vault" });
-        }}
-        // A-10: the account's template selects the field set; a null
-        // template makes the sheet interpose its one-time chooser.
-        template={account?.measurement_template ?? null}
-        onTemplateChange={async (template) => {
-          await accountRepo.updateMe({ measurement_template: template });
-          await refreshAccount();
-        }}
-      />
-      <Sheet
-        open={sheet === "history"}
-        onOpenChange={(open) => setSheet(open ? "history" : null)}
-        title="Measurement history"
-      >
-        {vault.sessions.length === 0 ? (
-          <p className="text-body text-text-2">No sessions yet.</p>
-        ) : (
-          <ul className="flex flex-col" data-testid="history-list">
-            {vault.sessions.map((session) => (
-              <li key={session.id}>
-                <SessionRow
-                  session={session}
-                  onExport={(format) => void exportSession(session, format)}
-                  onDelete={() =>
-                    vault.deleteSession(session.id).then(
-                      () =>
-                        showToast({
-                          kind: "neutral",
-                          message: "Session deleted",
-                        }),
-                      () =>
-                        showToast({
-                          kind: "error",
-                          message: "Couldn't delete the session",
-                        }),
-                    )
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Sheet>
+      </div>
+      {dialogs}
     </div>
   );
 }

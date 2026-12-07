@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  OrderRepositoryFake fake({String viewer = 'kiki.adeyemi'}) =>
+  OrderRepositoryFake fake({String viewer = 'temi.adeyemi'}) =>
       OrderRepositoryFake(
         now: () => DateTime.utc(2026, 7, 22, 12),
         viewer: viewer,
@@ -101,10 +101,12 @@ void main() {
       final order = await fake().order('req-apr-1058');
 
       expect(order.snapshot.method, 'manual');
-      expect(
-        order.snapshot.measurements.map((m) => m.valueCm),
-        <double>[28, 60.5, 55, 45],
-      );
+      expect(order.snapshot.measurements.map((m) => m.valueCm), <double>[
+        28,
+        60.5,
+        55,
+        45,
+      ]);
     });
 
     test('the dispute narrative carries reason + detail', () async {
@@ -206,13 +208,14 @@ void main() {
     });
   });
 
-  group('designer actions (viewer=tunde.o over the same seed)', () {
+  group('designer actions (viewer=iyabo.asooke over the same seed)', () {
     test('the designer sees their side of the narrative', () async {
-      final orders = await fake(viewer: 'tunde.o').orders();
-      expect(
-        orders.map((order) => order.id).toSet(),
-        <String>{'req-apr-1031', 'req-apr-1044', 'req-apr-1018'},
-      );
+      final orders = await fake(viewer: 'iyabo.asooke').orders();
+      expect(orders.map((order) => order.id).toSet(), <String>{
+        'req-apr-1031',
+        'req-apr-1044',
+        'req-apr-1018',
+      });
       expect(
         orders.every((order) => order.viewerRole == OrderRole.designer),
         isTrue,
@@ -220,7 +223,7 @@ void main() {
     });
 
     test('quote moves requested → quoted with amount + due date', () async {
-      final repository = fake(viewer: 'tunde.o');
+      final repository = fake(viewer: 'iyabo.asooke');
       final dueAt = DateTime.utc(2026, 8, 22);
       final quoted = await repository.quote(
         'req-apr-1031',
@@ -234,7 +237,7 @@ void main() {
 
     test('decline records the required reason', () async {
       final declined = await fake(
-        viewer: 'tunde.o',
+        viewer: 'iyabo.asooke',
       ).decline('req-apr-1031', DeclineReason.timelineTooTight);
       expect(declined.status, OrderStatus.declined);
       expect(declined.declineReason, DeclineReason.timelineTooTight);
@@ -242,7 +245,7 @@ void main() {
 
     test('ship carries optional tracking; the walk paid → shipped is '
         'legal only in order', () async {
-      final repository = fake(viewer: 'tunde.o');
+      final repository = fake(viewer: 'iyabo.asooke');
       // 1044 is shipped — shipping again is illegal.
       expect(() => repository.ship('req-apr-1044'), throwsStateError);
     });
@@ -258,11 +261,11 @@ void main() {
 
         final order = await repository.submitRequest(
           post: const OrderPostSummary(
-            id: 'post-agbada',
+            id: 'post-iyabo-agbada-royal',
             caption: 'Ceremonial robe set',
-            thumbUrl: '/demo/outfit-w17.jpg',
+            thumbUrl: '/social/looks/iyabo-agbada-royal.jpg',
           ),
-          designer: const OrderParty(id: 'des-tunde', username: 'tunde.o'),
+          designer: const OrderParty(id: 'des-iyabo', username: 'iyabo.asooke'),
           snapshot: OrderSnapshot(
             method: 'mediapipe_2d_v2',
             measuredAt: DateTime.utc(2026, 7, 10),
@@ -294,9 +297,9 @@ void main() {
       final messages = await fake().messages('req-apr-1042');
       expect(messages, hasLength(3));
       expect(messages.first.id, 'msg-1042-1');
-      expect(messages.first.own, isTrue); // kiki authored it
-      expect(messages.last.own, isFalse); // amara's progress shot
-      expect(messages.last.imageUrl, '/demo/outfit-w10.jpg');
+      expect(messages.first.own, isTrue); // temi authored it
+      expect(messages.last.own, isFalse); // adaora's progress shot
+      expect(messages.last.imageUrl, '/social/looks/adaora-corset-gown.jpg');
     });
 
     test('sendMessage triggers ONE scripted counterparty reply per '

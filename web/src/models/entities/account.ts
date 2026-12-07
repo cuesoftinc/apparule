@@ -9,7 +9,7 @@ export interface ProfileLocation {
 }
 
 export interface ConsentRecord {
-  document: "tos" | "privacy";
+  document: "tos" | "privacy" | "capture";
   version: string;
   accepted_at: string;
 }
@@ -22,8 +22,23 @@ export interface ConsentRecord {
 export interface NotificationPrefs {
   quotes: boolean;
   order_status: boolean;
-  social: boolean;
   payouts: boolean;
+  likes: boolean;
+  comments: boolean;
+  new_followers: boolean;
+  messages: boolean;
+  live_started: boolean;
+  event_reminders: boolean;
+  ads_and_offers: boolean;
+}
+
+/**
+ * Privacy toggles (C-rulings 6 Nov 2026): both off until switched on, both
+ * withdrawable. Carried on the account the way notification_prefs is.
+ */
+export interface PrivacyPrefs {
+  model_training: boolean;
+  share_links: boolean;
 }
 
 export interface Account {
@@ -33,6 +48,14 @@ export interface Account {
   /** unique (case-insensitive), 3-30 chars [a-z0-9._]; rename max 1x/30d */
   username: string;
   display_name: string;
+  /** At most 300 characters (api.md PATCH /me); absent on older mocks. */
+  bio?: string;
+  /** How the account signs in; absent on older mocks. */
+  sign_in_method?: "google" | "apple" | "email";
+  /** Set by the staff action restrict_messaging (data-model.md §2); null or absent when free. */
+  messaging_restricted_until?: string | null;
+  /** Set by PUT /me/age-band; null until answered; absent on older mocks. */
+  age_band?: "13_17" | "18_plus" | null;
   avatar_url: string | null;
   profile_location: ProfileLocation | null;
   deletion_state: "active" | "deletion_pending";
@@ -50,6 +73,7 @@ export interface Account {
    */
   measurement_template: MeasurementTemplate | null;
   notification_prefs: NotificationPrefs;
+  privacy_prefs: PrivacyPrefs;
   consent: ConsentRecord[];
   created_at: string;
 }

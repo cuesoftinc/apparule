@@ -25,6 +25,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -34,11 +35,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> scrollToSave(WidgetTester tester) => tester.scrollUntilVisible(
-    find.text('Save to vault'),
-    120,
-    scrollable: find.byType(Scrollable).first,
-  );
+  Future<void> scrollToSave(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text('Save to Vault'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Save to Vault'));
+    await tester.pump();
+  }
 
   testWidgets('renders the seeded women template and disables save until '
       'a value exists', (tester) async {
@@ -53,14 +58,11 @@ void main() {
     expect(find.text('Chest girth'), findsNothing);
 
     // Every women row exists in the virtualized list (18 measures).
-    expect(
-      kManualTemplates[MeasurementTemplate.women],
-      hasLength(18),
-    );
+    expect(kManualTemplates[MeasurementTemplate.women], hasLength(18));
 
     // No value yet → the save CTA is the disabled Button state.
     await scrollToSave(tester);
-    await tester.tap(find.text('Save to vault'));
+    await tester.tap(find.text('Save to Vault'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultScreen), findsNothing);
   });
@@ -74,14 +76,17 @@ void main() {
     await tester.pump();
 
     await scrollToSave(tester);
-    await tester.tap(find.text('Save to vault'));
+    await tester.tap(find.text('Save to Vault'));
     await tester.pumpAndSettle();
 
     expect(find.byType(VaultScreen), findsOneWidget);
-    // The shoulder card re-derives to the just-saved manual value.
-    expect(find.text('Measured today'), findsOneWidget);
+    // The shoulder row re-derives to the just-saved manual value, and the
+    // History sheet lists the manual session first.
+    expect(find.text('Measured Today'), findsOneWidget);
     expect(find.text('21.0 in'), findsOneWidget);
-    expect(find.text('Manual'), findsWidgets);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Manual Entry'), findsWidgets);
   });
 
   testWidgets('out-of-range values prompt a double-check, never a block', (
@@ -103,7 +108,7 @@ void main() {
 
     // Advisory only: the save still goes through (bodies vary).
     await scrollToSave(tester);
-    await tester.tap(find.text('Save to vault'));
+    await tester.tap(find.text('Save to Vault'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultScreen), findsOneWidget);
     expect(find.text('90.0 in'), findsOneWidget);
@@ -115,20 +120,17 @@ void main() {
     await bootToManualEntry(tester, profileRepository: profileRepository);
 
     // Chooser replaces the rows — no measure inputs, no save CTA yet.
-    expect(find.text('Save to vault'), findsNothing);
+    expect(find.text('Save to Vault'), findsNothing);
     expect(find.text('Shoulder'), findsNothing);
 
-    await tester.tap(find.text('Men’s measurements'));
+    await tester.tap(find.text('Men’s Measurements'));
     await tester.pumpAndSettle();
 
     // The men template renders in place (14 measures; neck is men-only).
     expect(find.text('Shoulder'), findsOneWidget);
     expect(find.text('Chest'), findsOneWidget);
     expect(find.text('Bust'), findsNothing);
-    expect(
-      kManualTemplates[MeasurementTemplate.men],
-      hasLength(14),
-    );
+    expect(kManualTemplates[MeasurementTemplate.men], hasLength(14));
 
     // Persisted (the PATCH /me analogue): the profile now carries it.
     final me = await profileRepository.me();

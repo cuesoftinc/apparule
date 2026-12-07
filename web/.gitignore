@@ -52,3 +52,6 @@ next-env.d.ts
 
 # Written by `next dev` on every run; not part of the repo.
 AGENTS.md
+
+# og-card tool dependencies (installed only to render the link cards)
+/tools/og-card/node_modules

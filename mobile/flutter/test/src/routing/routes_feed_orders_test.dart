@@ -40,17 +40,17 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpBootedApp(tester, authRepository: signedIn());
     final router = routerOf(tester)
-      ..go(const PostDetailRoute(id: 'post-agbada').location);
+      ..go(const PostDetailRoute(id: 'post-iyabo-agbada-royal').location);
     await tester.pumpAndSettle();
     expect(find.byType(PostDetailScreen), findsOneWidget);
 
     // A comments deep link stacks C4 beneath the sheet.
-    router.go(const PostCommentsRoute(id: 'post-agbada').location);
+    router.go(const PostCommentsRoute(id: 'post-iyabo-agbada-royal').location);
     await tester.pumpAndSettle();
     expect(find.byType(CommentsScreen), findsOneWidget);
     expect(find.byType(PostDetailScreen), findsOneWidget);
 
-    router.go(const RequestRoute(postId: 'post-agbada').location);
+    router.go(const RequestRoute(postId: 'post-iyabo-agbada-royal').location);
     await tester.pumpAndSettle();
     expect(find.byType(RequestStepperScreen), findsOneWidget);
 

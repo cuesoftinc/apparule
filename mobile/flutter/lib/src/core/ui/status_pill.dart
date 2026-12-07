@@ -9,7 +9,7 @@ enum StatusPillValue {
   requested('Requested'),
   quoted('Quoted'),
   paid('Paid'),
-  inProgress('In progress'),
+  inProgress('In Progress'),
   shipped('Shipped'),
   delivered('Delivered'),
   refunded('Refunded'),
@@ -22,16 +22,14 @@ enum StatusPillValue {
 
   const StatusPillValue(this.label);
 
-  /// Figma masters label pills in sentence case ("In progress").
+  /// Pill labels are Title Case, as the Figma badges are ("Fits You").
   final String label;
 }
 
-/// StatusPill — the Figma `StatusPill` set (47:135); web sibling
-/// `StatusPill.tsx`. Borderless pills: a 14% tint of the status token
-/// behind a 12px semibold label; the label binds the AA `-text` variants
-/// where the base hue misses 4.5:1 on its own tint (design.md §2 contrast
-/// canon). `fresh` tints and clips the accent gradient. MI-14: status
-/// changes pulse once (scale 1→1.06→1) with a color crossfade.
+/// StatusPill — an order-state or freshness pill in the Figma `Badge`
+/// language (the Figma file draws no order states): a borderless 24 px pill
+/// on the state's tint token with a Label-style label in the state colour.
+/// Status changes pulse once (scale 1, 1.06, 1) with a colour crossfade.
 class StatusPill extends StatefulWidget {
   const StatusPill({required this.status, super.key});
 
@@ -83,43 +81,26 @@ class _StatusPillState extends State<StatusPill>
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    // [Decided 2026-07-16] order-state → token mapping: quoted/shipped →
-    // link · paid/delivered → success · in_progress/refunded → warn ·
-    // declined/disputed → error · requested/cancelled → text-2; freshness
-    // rides the same ladder (aging → warn, stale → text-2).
+    // Quoted and shipped read the accent, paid and delivered the fits
+    // green, in progress, refunded and aging the tight amber, declined and
+    // disputed the danger red; requested, cancelled and stale stay quiet.
     final (Color tint, Color label) = switch (widget.status) {
       StatusPillValue.quoted ||
-      StatusPillValue.shipped => (colors.link, colors.link),
+      StatusPillValue.shipped ||
+      StatusPillValue.fresh => (colors.accentTint, colors.accentPressed),
       StatusPillValue.paid ||
-      StatusPillValue.delivered => (colors.success, colors.successText),
+      StatusPillValue.delivered => (colors.stateFitsTint, colors.stateFits),
       StatusPillValue.inProgress ||
       StatusPillValue.refunded ||
-      StatusPillValue.aging => (colors.warn, colors.warnText),
-      StatusPillValue.declined ||
-      StatusPillValue.disputed => (colors.error, colors.error),
+      StatusPillValue.aging => (colors.stateTightTint, colors.stateTight),
+      StatusPillValue.declined || StatusPillValue.disputed => (
+        colors.stateDanger.withValues(alpha: 0.14),
+        colors.stateDanger,
+      ),
       StatusPillValue.requested ||
       StatusPillValue.cancelled ||
-      StatusPillValue.stale => (colors.text2, colors.text2Text),
-      StatusPillValue.fresh => (colors.accentStart, colors.accentText),
+      StatusPillValue.stale => (colors.bgRaised, colors.textSecondary),
     };
-
-    final fresh = widget.status == StatusPillValue.fresh;
-    final labelStyle = typography.micro12.copyWith(
-      fontWeight: FontWeight.w600,
-      color: label,
-    );
-
-    Widget text = Text(widget.status.label, style: labelStyle);
-    if (fresh) {
-      // Figma master: the fresh label clips the accent gradient.
-      text = ShaderMask(
-        shaderCallback: (bounds) => colors.accentGradient.createShader(bounds),
-        child: Text(
-          widget.status.label,
-          style: labelStyle.copyWith(color: colors.onAccent),
-        ),
-      );
-    }
 
     return ScaleTransition(
       scale: _scale,
@@ -127,24 +108,17 @@ class _StatusPillState extends State<StatusPill>
         duration: motion.base,
         curve: motion.standardEasing,
         height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radii.pill),
-          // 14% tint of the status token; fresh tints both gradient stops
-          // (Figma cannot bind a gradient stop to a variable — two stops,
-          // design.md §7).
-          color: fresh ? null : tint.withValues(alpha: 0.14),
-          gradient: fresh
-              ? LinearGradient(
-                  colors: <Color>[
-                    colors.accentStart.withValues(alpha: 0.14),
-                    colors.accentEnd.withValues(alpha: 0.14),
-                  ],
-                )
-              : null,
+          borderRadius: BorderRadius.circular(radii.full),
+          color: tint,
         ),
-        child: text,
+        child: Text(
+          widget.status.label,
+          maxLines: 1,
+          style: typography.label.copyWith(color: label),
+        ),
       ),
     );
   }

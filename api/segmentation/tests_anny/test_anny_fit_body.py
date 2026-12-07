@@ -82,7 +82,10 @@ def test_the_fit_writes_the_obj_glb_and_json(builder, tmp_path):
     paths = result.write_body(tmp_path / "out", builder.bodies.faces)
     assert all(p.is_file() and p.stat().st_size > 0 for p in paths.values())
     meta = json.loads(paths["json"].read_text())
-    assert meta["method"] == "anny_fit_v1" and meta["height_cm"] == 165.0 and "weight" in meta["phenotype"]
+    assert meta["method"] == "anny_fit_v1" and meta["measure_names"] == list(taped) and meta["source"] == {n: "mesh" for n in taped}
+    # ruling C71: nothing of the person's body goes to disk in clear text but the mesh itself
+    assert not {"sex", "height_cm", "phenotype", "measures_cm"} & meta.keys()
+    assert not any(str(v) in paths["json"].read_text() for v in (165.0, *taped.values()))
     with pytest.raises(ValueError, match="no body"):
         CaptureFit("women", 165.0, {}, {}, {}, {}, None, {}, 1.0).write_body(tmp_path / "none", builder.bodies.faces)
 

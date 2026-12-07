@@ -4,8 +4,10 @@ import 'package:apparule/src/features/earnings/presentation/designer_onboarding_
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
+import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
+import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/privacy_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
@@ -28,16 +30,16 @@ void main() {
   test('typed routes carry their paths', () {
     expect(const EditProfileRoute().location, '/profile/edit');
     expect(
-      const PublicProfileRoute(username: 'amara.designs').location,
-      '/profile/amara.designs',
+      const PublicProfileRoute(username: 'maisonadaora').location,
+      '/profile/maisonadaora',
     );
     expect(
-      const FollowersRoute(username: 'amara.designs').location,
-      '/profile/amara.designs/followers',
+      const FollowersRoute(username: 'maisonadaora').location,
+      '/profile/maisonadaora/followers',
     );
     expect(
-      const FollowingRoute(username: 'kiki.adeyemi').location,
-      '/profile/kiki.adeyemi/following',
+      const FollowingRoute(username: 'temi.adeyemi').location,
+      '/profile/temi.adeyemi/following',
     );
     expect(const SettingsRoute().location, '/settings');
     expect(
@@ -46,14 +48,10 @@ void main() {
     );
     expect(const PrivacySettingsRoute().location, '/settings/privacy');
     expect(const AccountDataRoute().location, '/settings/account');
-    expect(
-      const DesignerOnboardingRoute().location,
-      '/designer/onboarding',
-    );
-    expect(
-      const PayoutAccountRoute().location,
-      '/designer/onboarding/payout',
-    );
+    expect(const AppearanceRoute().location, '/settings/appearance');
+    expect(const HelpSupportRoute().location, '/settings/help');
+    expect(const DesignerOnboardingRoute().location, '/designer/onboarding');
+    expect(const PayoutAccountRoute().location, '/designer/onboarding/payout');
     expect(const EarningsRoute().location, '/earnings');
   });
 
@@ -63,7 +61,11 @@ void main() {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await pumpBootedApp(tester, authRepository: signedIn());
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: signedIn(),
+    );
     final router = routerOf(tester)
       // The literal /profile/edit segment must win over :username.
       ..go(const EditProfileRoute().location);
@@ -71,18 +73,16 @@ void main() {
     expect(find.byType(EditProfileScreen), findsOneWidget);
     expect(find.byType(PublicProfileScreen), findsNothing);
 
-    router.go(
-      const PublicProfileRoute(username: 'amara.designs').location,
-    );
+    router.go(const PublicProfileRoute(username: 'maisonadaora').location);
     await tester.pumpAndSettle();
     expect(find.byType(PublicProfileScreen), findsOneWidget);
 
     // A C12 deep link stacks the profile beneath the list.
-    router.go(const FollowersRoute(username: 'amara.designs').location);
+    router.go(const FollowersRoute(username: 'maisonadaora').location);
     await tester.pumpAndSettle();
     expect(find.byType(FollowListScreen), findsOneWidget);
 
-    // Settings subs stack the root beneath.
+    // Settings subs are full-screen siblings of the Settings root.
     router.go(const NotificationSettingsRoute().location);
     await tester.pumpAndSettle();
     expect(find.byType(NotificationSettingsScreen), findsOneWidget);
@@ -94,6 +94,14 @@ void main() {
     router.go(const AccountDataRoute().location);
     await tester.pumpAndSettle();
     expect(find.byType(AccountDataScreen), findsOneWidget);
+
+    router.go(const AppearanceRoute().location);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppearanceScreen), findsOneWidget);
+
+    router.go(const HelpSupportRoute().location);
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpSupportScreen), findsOneWidget);
 
     router.go(const SettingsRoute().location);
     await tester.pumpAndSettle();
@@ -115,6 +123,7 @@ void main() {
     );
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: signedIn(),
       earningsRepository: earnings,
     );
@@ -122,20 +131,21 @@ void main() {
     await tester.pumpAndSettle();
 
     // Intro (canvas 204:1140): headline, bullets, prefilled form.
+    expect(find.text('Brand Name'), findsOneWidget);
     expect(
-      find.text('Post outfits. Get commissioned. Get paid.'),
+      find.text(
+        'Tell us about your brand. Your designer profile opens as soon as '
+        'you create it.',
+      ),
       findsOneWidget,
     );
+    expect(find.widgetWithText(TextField, 'temi.adeyemi'), findsOneWidget);
     expect(
-      find.widgetWithText(TextField, 'kiki.adeyemi'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Your page: apparule.cuesoft.io/kiki.adeyemi'),
+      find.text('Your page: apparule.cuesoft.io/temi.adeyemi'),
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Create designer profile'));
+    await tester.tap(find.text('Create Designer Profile'));
     await tester.pumpAndSettle();
 
     // B8: intro hands off to the banking form.
@@ -151,19 +161,13 @@ void main() {
     // A resolvable number confirms the holder name (uppercased).
     await tester.enterText(find.byType(TextField), '0123454521');
     await tester.pumpAndSettle();
-    expect(find.text('KIKI ADEYEMI'), findsOneWidget);
-    expect(
-      find.text('Account name matches your profile'),
-      findsOneWidget,
-    );
+    expect(find.text('TEMITOPE ADEYEMI'), findsOneWidget);
+    expect(find.text('Account name matches your profile'), findsOneWidget);
 
-    await tester.tap(find.text('Save payout account'));
+    await tester.tap(find.text('Save Payout Account'));
     await tester.pumpAndSettle();
     expect(find.text('Payout account saved'), findsOneWidget);
-    expect(
-      (await earnings.status()).payoutAccount?.accountLast4,
-      '4521',
-    );
+    expect((await earnings.status()).payoutAccount?.accountLast4, '4521');
   });
 
   testWidgets('the C13 failed state offers retry + the support link', (
@@ -180,12 +184,13 @@ void main() {
     // run outside the FakeAsync test zone.
     await tester.runAsync(
       () => earnings.enableDesigner(
-        username: 'kiki.adeyemi',
-        displayName: 'Kiki Adeyemi',
+        username: 'temi.adeyemi',
+        displayName: 'Temitope Adeyemi',
       ),
     );
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: signedIn(),
       earningsRepository: earnings,
     );
@@ -202,12 +207,12 @@ void main() {
     await tester.enterText(find.byType(TextField), '0012345678');
     await tester.pumpAndSettle();
 
-    expect(find.text("We couldn't verify that account"), findsOneWidget);
+    expect(find.text('We couldn’t verify that account'), findsOneWidget);
     expect(
       find.text('Check the bank and account number, then try again.'),
       findsOneWidget,
     );
-    expect(find.text('Retry verification'), findsOneWidget);
+    expect(find.text('Retry Verification'), findsOneWidget);
     expect(
       find.text('Still stuck after a few tries? Contact support'),
       findsOneWidget,

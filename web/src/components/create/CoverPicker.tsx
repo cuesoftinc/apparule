@@ -1,0 +1,87 @@
+"use client";
+
+// Cover Picker (Figma "Reel Creator · Details"): four frames of the clip and
+// an upload tile. The chosen frame carries a violet check.
+import clsx from "clsx";
+import { Check, Plus } from "lucide-react";
+import { useRef } from "react";
+
+export function CoverPicker({
+  frames,
+  selected,
+  uploaded,
+  onSelect,
+  onUpload,
+}: {
+  frames: string[];
+  selected: number;
+  /** An uploaded cover takes the place of the chosen frame. */
+  uploaded: string | null;
+  onSelect: (index: number) => void;
+  onUpload: (file: File) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const tiles = uploaded ? [uploaded, ...frames.slice(1)] : frames;
+  return (
+    <div data-testid="cover-picker" className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between">
+        <span id="cover-label" className="text-micro font-semibold text-text">
+          Cover
+        </span>
+        <span className="text-micro text-text-2">Pick a frame or upload</span>
+      </div>
+      <div
+        role="radiogroup"
+        aria-labelledby="cover-label"
+        className="flex gap-2"
+      >
+        {tiles.slice(0, 4).map((url, index) => (
+          <button
+            key={`${index}-${url}`}
+            type="button"
+            role="radio"
+            aria-checked={selected === index}
+            aria-label={`Cover ${index + 1}`}
+            onClick={() => onSelect(index)}
+            className={clsx(
+              "relative h-[86px] w-[62px] shrink-0 cursor-pointer overflow-hidden rounded-[8px] bg-raised transition-shadow duration-120 ease-standard motion-reduce:transition-none",
+              "hover:shadow-[0_0_0_2px_var(--ap-line-strong)]",
+              selected === index && "ring-2 ring-accent",
+            )}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- local blob frames */}
+            <img src={url} alt="" className="size-full object-cover" />
+            {selected === index ? (
+              <span
+                aria-hidden
+                className="absolute bottom-1 right-1 grid size-[18px] place-items-center rounded-pill bg-accent text-on-accent"
+              >
+                <Check size={11} strokeWidth={3} />
+              </span>
+            ) : null}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-label="Upload a cover"
+          onClick={() => input.current?.click()}
+          className="grid h-[86px] w-[62px] shrink-0 cursor-pointer place-items-center rounded-[8px] border border-dashed border-line-strong text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        >
+          <Plus size={20} aria-hidden />
+        </button>
+        <input
+          ref={input}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          data-testid="cover-input"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) onUpload(file);
+            event.target.value = "";
+          }}
+        />
+      </div>
+    </div>
+  );
+}

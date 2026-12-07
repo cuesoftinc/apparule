@@ -1,9 +1,14 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
@@ -12,6 +17,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -55,18 +61,16 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     );
     final active = _kind == FollowListKind.followers ? followers : following;
 
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: widget.username,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const ProfileRoute().go(context);
-          }
-        },
-      ),
+    return AppHeaderPage(
+      heading: widget.username,
+      backLabel: l10n.settingsBack,
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const ProfileRoute().go(context);
+        }
+      },
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -100,13 +104,29 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 rows: value,
                 kind: _kind,
               ),
-              AsyncError(:final error) => Center(child: Text('$error')),
+              AsyncError(:final error)
+                  when isNotFound(error) || isNoAccess(error) =>
+                NotFoundState(
+                  kind: EmptyStateKind.profileUnavailable,
+                  onBack: () => leaveScreen(context),
+                ),
+              AsyncError() => AppLoadFailed(
+                message: l10n.screenLoadFailed,
+                retryLabel: l10n.screenRetry,
+                onRetry: () => ref.invalidate(
+                  followListProvider(username: widget.username, kind: _kind),
+                ),
+              ),
               _ => ListView(
-                padding: const EdgeInsets.all(16),
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.all(AppSpaceTokens.s16),
+                ),
                 children: const <Widget>[
-                  Skeleton(),
-                  SizedBox(height: 12),
-                  Skeleton(),
+                  _RowSkeleton(),
+                  _RowSkeleton(),
+                  _RowSkeleton(),
+                  _RowSkeleton(),
                 ],
               ),
             },
@@ -126,18 +146,12 @@ class _FollowList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     if (rows.isEmpty) {
-      return Center(
-        child: Text(
-          kind == FollowListKind.followers
-              ? l10n.followListNoFollowers
-              : l10n.followListNoFollowing,
-          style: typography.body14.copyWith(color: colors.text2),
-        ),
+      return EmptyStateBody(
+        kind: kind == FollowListKind.followers
+            ? EmptyStateKind.followers
+            : EmptyStateKind.following,
       );
     }
 
@@ -146,7 +160,10 @@ class _FollowList extends ConsumerWidget {
     // graph lands behind it.
     final overlay = ref.watch(followGraphControllerProvider);
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+      ),
       itemCount: rows.length,
       itemBuilder: (context, index) {
         final row = rows[index];
@@ -195,6 +212,25 @@ class _FollowList extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// The loading drawing of a [UserRow]: avatar and two lines.
+class _RowSkeleton extends StatelessWidget {
+  const _RowSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+      child: Row(
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Skeleton(kind: SkeletonKind.avatar),
+          Expanded(child: Skeleton()),
+        ],
+      ),
     );
   }
 }

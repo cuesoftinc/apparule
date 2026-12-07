@@ -22,16 +22,75 @@ type Consent struct {
 	AcceptedAt time.Time `json:"accepted_at"`
 }
 
+// NotificationPrefs are the Settings notification switches. A key missing from
+// the stored row reads as its default, so an older row keeps what it had.
 type NotificationPrefs struct {
-	Quotes      bool `json:"quotes"`
-	OrderStatus bool `json:"order_status"`
-	Social      bool `json:"social"`
-	Payouts     bool `json:"payouts"`
+	Quotes             bool `json:"quotes"`
+	OrderStatus        bool `json:"order_status"`
+	Social             bool `json:"social"`
+	Payouts            bool `json:"payouts"`
+	NewRequests        bool `json:"new_requests"`
+	NewFollowers       bool `json:"new_followers"`
+	FreshOutfits       bool `json:"fresh_outfits"`
+	FreshnessReminders bool `json:"freshness_reminders"`
+	EmailDigest        bool `json:"email_digest"`
+}
+
+// DefaultNotificationPrefs is the state of an account that never opened Settings.
+func DefaultNotificationPrefs() NotificationPrefs {
+	return NotificationPrefs{Quotes: true, OrderStatus: true, Social: true, Payouts: true,
+		NewRequests: true, NewFollowers: true, FreshOutfits: true, FreshnessReminders: true}
+}
+
+func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
+	type plain NotificationPrefs
+	v := plain(DefaultNotificationPrefs())
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*p = NotificationPrefs(v)
+	return nil
+}
+
+// PrivacyPrefs are the Privacy & Data switches of Settings.
+type PrivacyPrefs struct {
+	AIProcessing          bool `json:"ai_processing"`
+	NearbyRecommendations bool `json:"nearby_recommendations"`
+}
+
+func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
+	type plain PrivacyPrefs
+	v := plain{AIProcessing: true, NearbyRecommendations: true}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*p = PrivacyPrefs(v)
+	return nil
 }
 
 type DesignerFlags struct {
 	Enabled     bool `json:"enabled"`
 	KYCComplete bool `json:"kyc_complete"`
+}
+
+// Sign-in methods an account is keyed on.
+const (
+	SignInGoogle = "google"
+	SignInApple  = "apple"
+	SignInEmail  = "email"
+)
+
+// SignInMethodFor names how the account signs in: the provider subject it
+// holds, else the code-verified email.
+func SignInMethodFor(googleSub string, hasAppleSub bool) string {
+	switch {
+	case googleSub != "":
+		return SignInGoogle
+	case hasAppleSub:
+		return SignInApple
+	default:
+		return SignInEmail
+	}
 }
 
 type Account struct {
@@ -40,15 +99,22 @@ type Account struct {
 	Email               string            `json:"email"`
 	Username            string            `json:"username"`
 	DisplayName         string            `json:"display_name"`
+	SignInMethod        string            `json:"sign_in_method"`
 	AvatarURL           *string           `json:"avatar_url"`
 	ProfileLocation     *Location         `json:"profile_location"`
+	Bio                 string            `json:"bio"`
 	DeletionState       string            `json:"deletion_state"`
 	Designer            DesignerFlags     `json:"designer"`
 	IsStaff             bool              `json:"is_staff"`
 	MeasurementTemplate *string           `json:"measurement_template"`
 	NotificationPrefs   NotificationPrefs `json:"notification_prefs"`
+	PrivacyPrefs        PrivacyPrefs      `json:"privacy_prefs"`
 	Consent             []Consent         `json:"consent"`
-	CreatedAt           time.Time         `json:"created_at"`
+	// MessagingRestrictedUntil is null unless staff restricted messaging and the day has not come.
+	MessagingRestrictedUntil *time.Time `json:"messaging_restricted_until"`
+	// AgeBand is null until PUT /me/age-band; null is held to the 13_17 rules (D72).
+	AgeBand   *string   `json:"age_band"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // ── The vault ───────────────────────────────────────────────────────────
@@ -110,11 +176,30 @@ type Export struct {
 // ── Media ───────────────────────────────────────────────────────────────
 
 type MediaBatch struct {
-	ID     string        `json:"id"`
-	Kind   string        `json:"kind"`
-	Status string        `json:"status"`
-	Items  []MediaItem   `json:"items"`
-	Upload *UploadTicket `json:"upload,omitempty"`
+	ID         string           `json:"id"`
+	Kind       string           `json:"kind"`
+	Status     string           `json:"status"`
+	Items      []MediaItem      `json:"items"`
+	Upload     *UploadTicket    `json:"upload,omitempty"`
+	Moderation *BatchModeration `json:"moderation,omitempty"`
+}
+
+// BatchModeration is the upload gate's last word on a batch that was refused:
+// the message the person saw and where an appeal stands.
+type BatchModeration struct {
+	Outcome string  `json:"outcome"`
+	Message *string `json:"message"`
+	// Appeal is available, in_review, approved, dismissed or expired; null when
+	// the refusal can't be appealed.
+	Appeal    *string `json:"appeal"`
+	CanAppeal bool    `json:"can_appeal"`
+}
+
+// Appeal answers POST /media/appeals.
+type Appeal struct {
+	BatchID string `json:"batch_id"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
 }
 
 type MediaItem struct {
@@ -155,6 +240,8 @@ type Post struct {
 	Media          []PostMedia  `json:"media"`
 	LikeCount      int          `json:"like_count"`
 	CommentCount   int          `json:"comment_count"`
+	SaveCount      int          `json:"save_count"`
+	ShareCount     int          `json:"share_count"`
 	Liked          bool         `json:"liked"`
 	Saved          bool         `json:"saved"`
 	CreatedAt      time.Time    `json:"created_at"`
@@ -169,6 +256,7 @@ type CommentAuthor struct {
 type Comment struct {
 	ID                 string        `json:"id"`
 	PostID             string        `json:"post_id"`
+	ParentID           *string       `json:"parent_id"`
 	Author             CommentAuthor `json:"author"`
 	Body               string        `json:"body"`
 	LikeCount          int           `json:"like_count"`
@@ -214,9 +302,14 @@ type UserSummary struct {
 }
 
 type ProfileAccount struct {
-	Username    string  `json:"username"`
-	DisplayName string  `json:"display_name"`
-	AvatarURL   *string `json:"avatar_url"`
+	Username       string    `json:"username"`
+	DisplayName    string    `json:"display_name"`
+	AvatarURL      *string   `json:"avatar_url"`
+	Bio            string    `json:"bio"`
+	Location       *Location `json:"location"`
+	FollowersCount int       `json:"followers_count"`
+	FollowingCount int       `json:"following_count"`
+	PostsCount     int       `json:"posts_count"`
 }
 
 // PublicProfile is the designer or user form of GET /profiles/{username}.
@@ -324,8 +417,10 @@ type Order struct {
 	Checkout *Checkout `json:"checkout,omitempty"`
 }
 
-// Checkout is what a client needs to open Paystack's checkout for an order.
-// The charge settles by webhook (§6.3), never by the client's word.
+// Checkout is what a client needs to open a provider's checkout for an order;
+// URL is the provider's hosted page when it has one. The charge settles from
+// the provider's webhook or a verified return (§6.3), never by the client's
+// word.
 type Checkout struct {
 	Provider    string `json:"provider"`
 	Reference   string `json:"reference"`
@@ -333,6 +428,7 @@ type Checkout struct {
 	Currency    string `json:"currency"`
 	Email       string `json:"email"`
 	PublicKey   string `json:"public_key"`
+	URL         string `json:"url,omitempty"`
 }
 
 type ThreadMessage struct {
@@ -394,8 +490,10 @@ type Ref struct {
 }
 
 type Report struct {
-	ID             string        `json:"id"`
-	Reporter       Ref           `json:"reporter"`
+	ID string `json:"id"`
+	// Reporter is null for a system report (a fan-out flag, an unsure ad text
+	// check, a live frame).
+	Reporter       *Ref          `json:"reporter"`
 	SubjectKind    string        `json:"subject_kind"`
 	SubjectID      string        `json:"subject_id"`
 	SubjectPreview ReportPreview `json:"subject_preview"`
@@ -403,9 +501,18 @@ type Report struct {
 	Detail         *string       `json:"detail"`
 	Status         string        `json:"status"`
 	Action         *string       `json:"action"`
+	ActionDays     *int          `json:"action_days,omitempty"`
 	ActionedBy     *Ref          `json:"actioned_by"`
 	ActionedAt     *time.Time    `json:"actioned_at"`
 	CreatedAt      time.Time     `json:"created_at"`
+	// Source is user or system; DueAt is the D86 review target.
+	Source string     `json:"source"`
+	DueAt  *time.Time `json:"due_at"`
+	// The queue adds the distinct reporters on the subject, the subject as staff
+	// see it and when the evidence hold ends.
+	ReportCount       *int          `json:"report_count,omitempty"`
+	Preview           *QueuePreview `json:"preview,omitempty"`
+	EvidenceHoldUntil *time.Time    `json:"evidence_hold_until,omitempty"`
 }
 
 type InstanceRequest struct {

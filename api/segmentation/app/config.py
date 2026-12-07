@@ -29,6 +29,9 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("SEGMENTATION_MODEL_PATH"),
     )
 
+    # The estimator behind capture.ready (estimators.METHODS): mediapipe_2d_v2, or anny_fit_v1 (needs the ML image and ANNY_FIT_MODELS).
+    measure_method: str = Field(default="mediapipe_2d_v2", validation_alias=AliasChoices("MEASURE_METHOD"))
+
     kafka_brokers: str = Field(min_length=1)
     kafka_username: str = ""
     kafka_password: str = ""

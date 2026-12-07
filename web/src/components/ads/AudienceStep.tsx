@@ -1,0 +1,187 @@
+"use client";
+
+// AD8 · Audience: who sees the ad. Everyone, followers or people with an
+// interest in the picked styles, in one country and an age range.
+import clsx from "clsx";
+import { Bell } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Select } from "@/components/ui/Select";
+import {
+  AGE_RANGES,
+  COUNTRIES,
+  STYLE_TAGS,
+  useAdDraft,
+  useAdEstimate,
+} from "@/controllers/use-ad-draft";
+import type { AdAudienceKind } from "@/models/entities/ads";
+import { AdsContinue } from "./AdsContinue";
+import { FieldShell } from "./AdsFields";
+import { AdsStepFrame } from "./AdsStepFrame";
+import { Bone } from "./AdsSkeleton";
+import { ChoiceChip } from "./ChoiceChip";
+import { formatReach } from "./ads-format";
+import { stepHref } from "./StepRail";
+
+const KINDS: { kind: AdAudienceKind; title: string; body: string }[] = [
+  {
+    kind: "everyone",
+    title: "Everyone",
+    body: "Anyone who uses Apparule in your area.",
+  },
+  {
+    kind: "followers",
+    title: "Followers",
+    body: "People who already follow you.",
+  },
+  {
+    kind: "interests",
+    title: "Interests",
+    body: "People who like what you make, like Ankara or Aso Oke.",
+  },
+];
+
+export function AudienceStep() {
+  const router = useRouter();
+  const { draft, update } = useAdDraft();
+  const { state, retry } = useAdEstimate(draft, { needBudget: false });
+  const interests = draft.audienceKind === "interests";
+  const valid = !interests || draft.styleTags.length > 0;
+
+  const toggleTag = (tag: string) =>
+    update({
+      styleTags: draft.styleTags.includes(tag)
+        ? draft.styleTags.filter((t) => t !== tag)
+        : [...draft.styleTags, tag],
+    });
+
+  const size =
+    state.status === "ready" ? (state.estimate.audience_size ?? null) : null;
+
+  return (
+    <AdsStepFrame error={state.status === "error"} onRetry={retry}>
+      <div data-testid="audience-step">
+        <h2 className="mt-9 text-title font-bold text-text">
+          Who Should See It
+        </h2>
+        <p className="text-body text-text-2">
+          Choose the people most likely to love your work.
+        </p>
+        <div
+          role="radiogroup"
+          aria-label="Audience"
+          className="mt-2 flex flex-col"
+        >
+          {KINDS.map((k) => {
+            const selected = draft.audienceKind === k.kind;
+            return (
+              <button
+                key={k.kind}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => update({ audienceKind: k.kind })}
+                className="flex min-h-[70px] cursor-pointer items-center gap-3 border-b border-border text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              >
+                <span
+                  aria-hidden
+                  className={clsx(
+                    "grid size-[22px] shrink-0 place-items-center rounded-pill border-2",
+                    selected ? "border-accent" : "border-line-strong",
+                  )}
+                >
+                  {selected ? (
+                    <span className="size-2.5 rounded-pill bg-accent" />
+                  ) : null}
+                </span>
+                <span className="flex flex-col">
+                  <span className="text-body font-semibold text-text">
+                    {k.title}
+                  </span>
+                  <span className="text-caption text-text-2">{k.body}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {interests ? (
+          <div
+            role="group"
+            aria-label="Styles"
+            className="mt-3 flex flex-wrap gap-2"
+          >
+            {STYLE_TAGS.map((tag) => (
+              <ChoiceChip
+                key={tag}
+                label={tag}
+                selected={draft.styleTags.includes(tag)}
+                onClick={() => toggleTag(tag)}
+              />
+            ))}
+          </div>
+        ) : null}
+        {interests && draft.styleTags.length === 0 ? (
+          <p role="alert" className="mt-2 text-caption text-error">
+            Pick at least one style
+          </p>
+        ) : null}
+        <div className="mt-3 grid grid-cols-2 gap-x-1">
+          <FieldShell label="Location">
+            <Select
+              variant="line"
+              aria-label="Location"
+              options={COUNTRIES}
+              value={draft.country}
+              onValueChange={(v) => update({ country: v })}
+            />
+          </FieldShell>
+          <FieldShell label="Age Range">
+            <Select
+              variant="line"
+              aria-label="Age Range"
+              options={AGE_RANGES.map((a) => ({
+                value: a.value,
+                label: a.label,
+              }))}
+              value={draft.ageRange}
+              onValueChange={(v) => update({ ageRange: v })}
+            />
+          </FieldShell>
+        </div>
+        <div
+          className="mt-3 flex items-center gap-3 border-b border-border px-3 pb-3"
+          data-testid="audience-size"
+        >
+          <Bell size={22} className="text-accent" aria-hidden />
+          {state.status === "ready" ? (
+            <div className="flex flex-col">
+              <p className="text-body font-semibold text-text">
+                {size === null
+                  ? "Your audience is ready"
+                  : size < 1000
+                    ? "Under 1,000 people can see this"
+                    : `About ${formatReach(size)} people can see this`}
+              </p>
+              <p className="text-caption text-text-2">
+                Narrow your audience to reach people most likely to order.
+              </p>
+            </div>
+          ) : (
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label="Estimating the audience"
+              className="flex flex-col gap-2"
+            >
+              <Bone className="h-3 w-48" />
+              <Bone className="h-2.5 w-72" />
+            </div>
+          )}
+        </div>
+        <AdsContinue
+          disabled={!valid}
+          onClick={() => router.push(stepHref("budget"))}
+        />
+      </div>
+    </AdsStepFrame>
+  );
+}

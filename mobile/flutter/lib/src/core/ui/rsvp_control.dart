@@ -1,0 +1,82 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Figma `RSVP Control` axis (282:1886).
+enum Rsvp { notGoing, interested, going }
+
+/// RsvpControl — the Figma `RSVP Control` (282:1886): Interested and
+/// Going as two compact pills; the chosen one fills and swaps its label in
+/// 150 ms (SI-5), choosing it again returns to Not Going.
+class RsvpControl extends StatelessWidget {
+  const RsvpControl({
+    required this.value,
+    required this.onChanged,
+    this.interestedLabel = 'Interested',
+    this.goingLabel = 'Going',
+    super.key,
+  });
+
+  final Rsvp value;
+  final ValueChanged<Rsvp> onChanged;
+  final String interestedLabel;
+  final String goingLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final duration = context.reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 150);
+    Widget pill(Rsvp target, String label) {
+      final on = value == target;
+      return AppTapArea(
+        onPressed: () => onChanged(on ? Rsvp.notGoing : target),
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: label,
+        selected: on,
+        builder: (context, state) => ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(
+            child: AnimatedContainer(
+              duration: duration,
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: on ? colors.accentDefault : null,
+                borderRadius: BorderRadius.circular(context.appRadii.full),
+                border: Border.all(
+                  color: on ? colors.accentDefault : colors.lineStrong,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (on) ...<Widget>[
+                    Icon(AppIcons.check, size: 14, color: colors.textOnAccent),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    label,
+                    style: context.appType.label.copyWith(
+                      color: on ? colors.textOnAccent : colors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        pill(Rsvp.interested, interestedLabel),
+        const SizedBox(width: 4),
+        pill(Rsvp.going, goingLabel),
+      ],
+    );
+  }
+}

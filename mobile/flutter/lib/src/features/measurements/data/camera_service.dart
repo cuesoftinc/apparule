@@ -25,7 +25,10 @@ class CameraPermissionDeniedException implements Exception {
 abstract class CameraService {
   /// Acquires the (front) camera. Throws
   /// [CameraPermissionDeniedException] when access is denied.
-  Future<void> initialize();
+  ///
+  /// [audio] also opens the microphone, for a recording that keeps the
+  /// original sound (Reels and stories); measurement captures never do.
+  Future<void> initialize({bool audio = false});
 
   /// Whether [initialize] completed and the preview/capture are usable.
   bool get isReady;
@@ -41,6 +44,31 @@ abstract class CameraService {
 
   /// Releases the camera (screen dispose).
   Future<void> release();
+}
+
+/// A clip the camera recorded: the file on the device and how long it ran.
+class RecordedClip {
+  const RecordedClip({required this.path, required this.duration});
+
+  final String path;
+  final Duration duration;
+}
+
+/// A camera that can also record: story and Reel creators check for it.
+abstract interface class VideoCamera {
+  /// Starts recording; the preview keeps running.
+  Future<void> startVideo();
+
+  /// Stops recording and returns the clip.
+  Future<RecordedClip> stopVideo();
+}
+
+extension CameraVideo on CameraService {
+  /// This camera as a recorder, or null when it only takes photos.
+  VideoCamera? get recorder {
+    final camera = this;
+    return camera is VideoCamera ? camera as VideoCamera : null;
+  }
 }
 
 /// Overridden per entrypoint (di.dart): fakes carry `CameraServiceFake`;

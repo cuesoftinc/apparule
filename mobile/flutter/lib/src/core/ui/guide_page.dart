@@ -71,10 +71,7 @@ class GuidePage extends StatelessWidget {
         const SizedBox(height: 12),
         for (final (index, bullet) in bullets.indexed) ...<Widget>[
           if (index > 0) const SizedBox(height: 8),
-          Text(
-            bullet,
-            style: typography.body14.copyWith(color: colors.text2),
-          ),
+          Text(bullet, style: typography.body14.copyWith(color: colors.text2)),
         ],
       ],
     );
@@ -108,7 +105,7 @@ class _Illustration extends StatelessWidget {
         ),
         ...switch (step) {
           GuideStep.intro => <Widget>[
-            const _DiagramChip(left: 241, top: 119, label: 'Your height'),
+            const _DiagramChip(left: 241, top: 119, label: 'Your Height'),
           ],
           GuideStep.ready => <Widget>[
             const _DiagramChip(left: 233, top: 39, label: 'Tie hair back'),
@@ -242,9 +239,7 @@ void _paintFrontSilhouette(
 }) {
   Offset at(double x, double y) => offset + Offset(x * scale, y * scale);
   final head = Path()
-    ..addOval(
-      Rect.fromCircle(center: at(45.65, 16.43), radius: 10.96 * scale),
-    );
+    ..addOval(Rect.fromCircle(center: at(45.65, 16.43), radius: 10.96 * scale));
   final trunk = Path()
     ..moveTo(at(31.04, 42).dx, at(31.04, 42).dy)
     ..cubicTo(
@@ -297,10 +292,7 @@ void _paintFrontSilhouette(
     ..moveTo(at(52.96, 117.78).dx, at(52.96, 117.78).dy)
     ..lineTo(at(55.7, 196.3).dx, at(55.7, 196.3).dy);
   for (final path in <Path>[head, trunk, limbs]) {
-    canvas.drawPath(
-      _dashPath(path, dash: 5 * scale, gap: 4 * scale),
-      paint,
-    );
+    canvas.drawPath(_dashPath(path, dash: 5 * scale, gap: 4 * scale), paint);
   }
 }
 
