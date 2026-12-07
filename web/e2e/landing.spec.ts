@@ -71,7 +71,10 @@ test.describe("Landing — structure", () => {
   test("the old open-source landing is gone from /", async ({ page }) => {
     await open(page);
     await expect(page.getByText("Two photos. A perfect fit.")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Self Host" })).toHaveCount(0);
+    // the open-source edition's Final call keeps its one Self Host button
+    await expect(page.getByRole("link", { name: "Self Host" })).toHaveCount(
+      process.env.NEXT_PUBLIC_EDITION === "open-source" ? 1 : 0,
+    );
   });
 });
 
