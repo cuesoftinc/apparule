@@ -13,7 +13,6 @@ import {
   DoubleSide,
   Fog,
   Group,
-  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -25,12 +24,12 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   SpotLight,
-  VideoTexture,
 } from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import type { Material } from "three";
 import { clamp01, lerp } from "./scene-math";
 import type { LandingScene, SceneKit, SceneTheme } from "./stage";
+import { createRunwayClip, type RunwayClip } from "./runwayClip";
 import { WALKER } from "./walkerTrack";
 
 const FOV = 30;
@@ -40,11 +39,7 @@ const RUNWAY_Z0 = 4.8;
 const CAMERA = { x: 0, y: 1.05, z: 4.4 };
 const HUMAN_H = 1.78;
 const STILL = 0.8;
-const CLIP = {
-  webm: "/landing/runway/walker.webm",
-  mov: "/landing/runway/walker.mov",
-  seconds: (WALKER.frames - 1) / WALKER.fps,
-};
+const CLIP_SECONDS = (WALKER.frames - 1) / WALKER.fps;
 
 function curtain(
   width: number,
@@ -98,55 +93,6 @@ const track = (name: "cx" | "head" | "hem", frame: number) => {
   const i = Math.min(WALKER.frames - 2, Math.max(0, Math.floor(frame)));
   return lerp(values[i], values[i + 1], Math.min(1, Math.max(0, frame - i)));
 };
-
-// The cut-out video, loaded the first time the scene is shown.
-function createClip(onFrame: () => void) {
-  const video = document.createElement("video");
-  video.muted = true;
-  video.playsInline = true;
-  video.preload = "auto";
-  video.crossOrigin = "anonymous";
-  video.setAttribute("aria-hidden", "true");
-  const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-  video.src = safari ? CLIP.mov : CLIP.webm;
-  // A browser that claims Safari but cannot play the HEVC file falls back to the webm.
-  video.addEventListener("error", () => {
-    if (video.src.endsWith(".mov")) {
-      video.src = CLIP.webm;
-      video.load();
-    }
-  });
-  const texture = new VideoTexture(video);
-  texture.colorSpace = SRGBColorSpace;
-  texture.minFilter = LinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.generateMipmaps = false;
-  const refresh = () => {
-    texture.needsUpdate = true;
-    onFrame();
-  };
-  video.addEventListener("loadeddata", refresh);
-  video.addEventListener("seeked", refresh);
-  video.load();
-  return {
-    video,
-    texture,
-    get ready() {
-      return video.readyState >= 2;
-    },
-    seek(seconds: number) {
-      if (Math.abs(video.currentTime - seconds) > 0.01)
-        video.currentTime = seconds;
-    },
-    dispose() {
-      video.removeEventListener("loadeddata", refresh);
-      video.removeEventListener("seeked", refresh);
-      video.removeAttribute("src");
-      video.load();
-      texture.dispose();
-    },
-  };
-}
 
 export function createRunwayScene(kit: SceneKit): LandingScene {
   const scene = new Scene();
@@ -340,7 +286,7 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
   shadow.renderOrder = 0;
   scene.add(shadow);
 
-  let clip: ReturnType<typeof createClip> | null = null;
+  let clip: RunwayClip | null = null;
   const place = (seconds: number, p: number, aspect: number) => {
     const frame = seconds * WALKER.fps;
     const cx = track("cx", frame);
@@ -385,7 +331,7 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
     camera,
     activate() {
       if (clip) return;
-      clip = createClip(() => {
+      clip = createRunwayClip(() => {
         if (!walkerMat.map && clip) {
           walkerMat.map = clip.texture;
           walkerMat.needsUpdate = true;
@@ -399,9 +345,11 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
     },
     update(progress: number, aspect: number, theme: SceneTheme) {
       // Reduce Motion shows one still: mid-stride, before the skirt edge frays.
-      const p = matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? STILL
-        : progress;
+      // The still frame stands for her where no clip has alpha: she is frozen there too.
+      const p =
+        matchMedia("(prefers-reduced-motion: reduce)").matches || clip?.still
+          ? STILL
+          : progress;
       camera.aspect = aspect;
       const dark = theme.mode === "dark";
       background.set(dark ? 0x0d0a10 : 0x2a2025);
@@ -425,7 +373,7 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
       tint.value.set(dark ? 0xd8cfd3 : 0xfff3f2);
       shadowMat.opacity = dark ? 0.5 : 0.38;
 
-      const seconds = clamp01(p) * CLIP.seconds;
+      const seconds = clamp01(p) * CLIP_SECONDS;
       if (clip) clip.seek(seconds);
       const ready = (clip?.ready ?? false) && walkerMat.map !== null;
       walker.visible = ready;

@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -103,10 +104,12 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 rows: value,
                 kind: _kind,
               ),
-              AsyncError(:final error) when isNotFound(error) => NotFoundState(
-                kind: EmptyStateKind.profileUnavailable,
-                onBack: () => leaveScreen(context),
-              ),
+              AsyncError(:final error)
+                  when isNotFound(error) || isNoAccess(error) =>
+                NotFoundState(
+                  kind: EmptyStateKind.profileUnavailable,
+                  onBack: () => leaveScreen(context),
+                ),
               AsyncError() => AppLoadFailed(
                 message: l10n.screenLoadFailed,
                 retryLabel: l10n.screenRetry,

@@ -37,6 +37,7 @@ class CommentRow extends StatelessWidget {
     this.onLike,
     this.onReply,
     this.onAuthor,
+    this.onLongPress,
     super.key,
   });
 
@@ -65,6 +66,9 @@ class CommentRow extends StatelessWidget {
   final VoidCallback? onReply;
   final VoidCallback? onAuthor;
 
+  /// Opens the row's actions (Report Comment).
+  final VoidCallback? onLongPress;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -75,115 +79,121 @@ class CommentRow extends StatelessWidget {
     final reply = kind == CommentKind.reply || indent;
     final author = kind == CommentKind.author;
     final textInk = author && !reels ? colors.accentDefault : ink;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
-        AppSpaceTokens.s4,
-        AppSpaceTokens.s4,
-        AppSpaceTokens.s4,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          StoryRing(
-            name: name,
-            image: image,
-            kind: ring,
-            size: StoryRingSize.s,
-            onPressed: onAuthor,
-            semanticLabel: profileLabel ?? 'View $name profile',
-          ),
-          const SizedBox(width: AppSpaceTokens.s8),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  SizedBox(
-                    height: author ? 20 : 16,
-                    child: Row(
-                      children: <Widget>[
-                        Flexible(
-                          child: AuthorNameTap(
-                            onPressed: onAuthor,
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type.name.copyWith(
-                                color: ink,
-                                fontSize: 12,
-                                height: 16 / 12,
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s4,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            StoryRing(
+              name: name,
+              image: image,
+              kind: ring,
+              size: StoryRingSize.s,
+              onPressed: onAuthor,
+              semanticLabel: profileLabel ?? 'View $name profile',
+            ),
+            const SizedBox(width: AppSpaceTokens.s8),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(
+                      height: author ? 20 : 16,
+                      child: Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: AuthorNameTap(
+                              onPressed: onAuthor,
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.name.copyWith(
+                                  color: ink,
+                                  fontSize: 12,
+                                  height: 16 / 12,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpaceTokens.s6),
-                        Text(age, style: type.caption.copyWith(color: soft)),
-                        if (author) ...<Widget>[
                           const SizedBox(width: AppSpaceTokens.s6),
-                          Container(
-                            height: 20,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: reels
-                                  ? AppColors.light.accentTint
-                                  : colors.accentTint,
-                              borderRadius: BorderRadius.circular(
-                                context.appRadii.full,
+                          Text(age, style: type.caption.copyWith(color: soft)),
+                          if (author) ...<Widget>[
+                            const SizedBox(width: AppSpaceTokens.s6),
+                            Container(
+                              height: 20,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
                               ),
-                            ),
-                            child: Text(
-                              authorLabel,
-                              style: type.label.copyWith(
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
                                 color: reels
-                                    ? AppColors.light.textPrimary
-                                    : colors.accentPressed,
+                                    ? AppColors.light.accentTint
+                                    : colors.accentTint,
+                                borderRadius: BorderRadius.circular(
+                                  context.appRadii.full,
+                                ),
+                              ),
+                              child: Text(
+                                authorLabel,
+                                style: type.label.copyWith(
+                                  color: reels
+                                      ? AppColors.light.textPrimary
+                                      : colors.accentPressed,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
-                    ),
-                  ),
-                  Text.rich(
-                    _withMention(
-                      text,
-                      type.body.copyWith(color: textInk),
-                      reels ? colors.violetSoft : null,
-                    ),
-                  ),
-                  AppTapArea(
-                    onPressed: onReply,
-                    radius: BorderRadius.circular(context.appRadii.sm),
-                    semanticLabel: replyLabel,
-                    builder: (context, state) => Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        replyText,
-                        style: type.label.copyWith(color: soft),
                       ),
                     ),
-                  ),
-                ],
+                    Text.rich(
+                      _withMention(
+                        text,
+                        type.body.copyWith(color: textInk),
+                        reels ? colors.violetSoft : null,
+                      ),
+                    ),
+                    AppTapArea(
+                      onPressed: onReply,
+                      radius: BorderRadius.circular(context.appRadii.sm),
+                      semanticLabel: replyLabel,
+                      builder: (context, state) => Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          replyText,
+                          style: type.label.copyWith(color: soft),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          MediaAction(
-            kind: MediaActionKind.like,
-            layout: reels ? MediaActionLayout.rail : MediaActionLayout.inline,
-            active: liked,
-            count: likeCount,
-            onPressed: onLike,
-            semanticLabel: liked ? 'Unlike comment' : 'Like comment',
-          ),
-        ],
+            MediaAction(
+              kind: MediaActionKind.like,
+              layout: reels ? MediaActionLayout.rail : MediaActionLayout.inline,
+              active: liked,
+              count: likeCount,
+              onPressed: onLike,
+              semanticLabel: liked ? 'Unlike comment' : 'Like comment',
+            ),
+          ],
+        ),
       ),
     );
   }

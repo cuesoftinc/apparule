@@ -5,15 +5,13 @@
  * construction (design.md §2 tokens + the marketing wordmark), so the
  * committed binaries have reproducible provenance:
  *
- *   src/app/opengraph-image.png      1200×630 og/twitter card
- *   src/app/opengraph-image.alt.txt  alt text for the card
  *   src/app/favicon.ico              PNG-in-ICO 16/32/48
  *   src/app/apple-icon.png           180×180 apple-touch-icon
  *
- * Apparule draws the Story mark from the committed SVGs: the card from
- * public/brand/social-card.svg and the tiles from src/app/icon.svg (the
- * ring-a from 32 px up, the a alone at 24 px and below). Every other
- * product renders type in Inter. Font resolution: $INTER_WOFF2 (path to
+ * Apparule draws the Story mark from the committed SVG src/app/icon.svg (the
+ * ring-a from 32 px up, the a alone at 24 px and below); its link cards are
+ * rendered by the Cuesoft design system (tools/og-card), so it has no `og`
+ * entry here. Every other product renders type in Inter. Font resolution: $INTER_WOFF2 (path to
  * any Inter variable woff2 — e.g. the `.p.` latin file under
  * web/.next/static/media after a build) or, when unset, the official
  * Inter distribution at rsms.me is fetched.
@@ -82,12 +80,6 @@ const zapSvg = (color, cssSize) =>
 const PRODUCTS = {
   apparule: {
     displayName: "Apparule",
-    tagline: "Fashion, Made to Measure",
-    og: {
-      // The committed card: Mist ground, the one-word Story wordmark and
-      // the tagline, all outlined paths (no font loads).
-      card: path.join(webRoot, "public", "brand", "social-card.svg"),
-    },
     tile: {
       radiusRatio: 14 / 64,
       svg: storyTile,
@@ -177,9 +169,7 @@ body {
 </style></head><body>${body}</body></html>`;
 
 const ogBody = (p) =>
-  p.og.card
-    ? `<img src="file://${p.og.card}" width="1200" height="630" style="display:block">`
-    : `<div class="og" style="background:${p.og.background};">${p.og.brandHtml}<div style="font-size:42px;font-weight:500;color:${p.og.taglineColor};">${p.tagline}</div></div>`;
+  `<div class="og" style="background:${p.og.background};">${p.og.brandHtml}<div style="font-size:42px;font-weight:500;color:${p.og.taglineColor};">${p.tagline}</div></div>`;
 
 /** [kind]: "favicon" (rounded tile) | "apple" (full bleed); small sizes get the a alone. */
 const tileBody = (p, size, radius, kind = "favicon") =>
@@ -217,10 +207,8 @@ async function main() {
   if (!product) throw new Error(`No brand config for package "${pkg.name}"`);
 
   const workDir = mkdtempSync(path.join(tmpdir(), "brand-assets-"));
-  // Type-free cards (Apparule's outlined paths) load no font.
-  const fontUrl = product.og.card
-    ? ""
-    : `file://${await resolveInter(workDir)}`;
+  // A product with no card to draw here (Apparule's are rendered by the design system) and no type in its tile loads no font.
+  const fontUrl = product.og ? `file://${await resolveInter(workDir)}` : "";
 
   const browser = await chromium.launch();
   const page = await browser.newPage({
@@ -236,18 +224,22 @@ async function main() {
     return page.screenshot({ clip, omitBackground: true });
   };
 
-  // 1) opengraph-image.png — 1200×630 card.
-  const og = await shoot(ogBody(product), {
-    x: 0,
-    y: 0,
-    width: 1200,
-    height: 630,
-  });
-  writeFileSync(path.join(appDir, "opengraph-image.png"), og);
-  writeFileSync(
-    path.join(appDir, "opengraph-image.alt.txt"),
-    `${product.displayName} — ${product.tagline}\n`,
-  );
+  // 1) opengraph-image.png — 1200×630 card, for products that draw it here.
+  const written = ["favicon.ico", "apple-icon.png"];
+  if (product.og) {
+    const og = await shoot(ogBody(product), {
+      x: 0,
+      y: 0,
+      width: 1200,
+      height: 630,
+    });
+    writeFileSync(path.join(appDir, "opengraph-image.png"), og);
+    writeFileSync(
+      path.join(appDir, "opengraph-image.alt.txt"),
+      `${product.displayName} — ${product.tagline}\n`,
+    );
+    written.unshift("opengraph-image.png");
+  }
 
   // 2) favicon.ico — rounded-square tile at 16/32/48 (PNG-in-ICO).
   const faviconPngs = [];
@@ -274,7 +266,7 @@ async function main() {
 
   await browser.close();
 
-  for (const rel of ["opengraph-image.png", "favicon.ico", "apple-icon.png"]) {
+  for (const rel of written) {
     const buf = readFileSync(path.join(appDir, rel));
     const sha = createHash("sha256").update(buf).digest("hex");
     console.log(`${rel}  ${buf.length}B  sha256 ${sha}`);

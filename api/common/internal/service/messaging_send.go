@@ -622,11 +622,25 @@ func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withho
 	if err != nil {
 		return nil, nil, err
 	}
+	messageIDs := make([]string, len(rows))
+	for i, r := range rows {
+		messageIDs[i] = r.ID
+	}
+	counts, own, err := repository.ReactionsOf(ctx, tx, viewer, messageIDs)
+	if err != nil {
+		return nil, nil, err
+	}
 	out := make([]model.ChatMessage, len(rows))
 	keys := make([]*string, len(rows))
 	for i, r := range rows {
 		m := model.ChatMessage{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, Body: r.Body, Reaction: r.Reaction,
 			ReplyToID: r.ReplyToID, CreatedAt: r.CreatedAt, Deleted: r.DeletedAt != nil}
+		if r.DeletedAt == nil {
+			m.Reactions = counts[r.ID]
+			if emoji, ok := own[r.ID]; ok {
+				m.MyReaction = &emoji
+			}
+		}
 		mine := r.SenderID != nil && *r.SenderID == viewer
 		if r.SenderID != nil {
 			if peer, ok := peers[*r.SenderID]; ok {
@@ -911,4 +925,52 @@ func (s *Services) RealtimeTicket(ctx context.Context, p *Principal) (*model.Rea
 		return nil
 	})
 	return out, err
+}
+
+// reactionEmoji are the eight quick reactions of Message Actions.
+var reactionEmoji = map[string]bool{"❤️": true, "😂": true, "😮": true, "😍": true, "👏": true, "🔥": true, "😢": true, "🙌": true}
+
+// ReactToMessage is PUT .../messages/{id}/reaction: the caller's one reaction on a
+// message of a chat they are in. An empty emoji (or DELETE) takes it back.
+func (s *Services) ReactToMessage(ctx context.Context, p *Principal, convID, messageID, emoji string) error {
+	if !validID(messageID) {
+		return repository.ErrNotFound
+	}
+	if emoji != "" && !reactionEmoji[emoji] {
+		return invalid("Choose one of the quick reactions")
+	}
+	messageID = strings.ToLower(messageID)
+	var ping pingList
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		c, err := s.loadConversation(ctx, tx, p, convID)
+		if err != nil {
+			return err
+		}
+		if c.MyState != conversationStateActive {
+			return errMessagingUnavailable()
+		}
+		m, err := repository.ChatMessageByID(ctx, tx, c.ID, messageID)
+		if err != nil {
+			return err
+		}
+		if m.DeletedAt != nil || m.Kind == "system" {
+			return repository.ErrNotFound
+		}
+		if emoji == "" {
+			err = repository.DropReaction(ctx, tx, m.ID, p.AccountID)
+		} else {
+			err = repository.PutReaction(ctx, tx, c.ID, m.ID, p.AccountID, emoji)
+		}
+		if err != nil {
+			return err
+		}
+		to, err := s.otherMembers(ctx, tx, c.ID, p.AccountID)
+		ping.add(c.ID, m.ID, to...)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	ping.send(ctx, s)
+	return nil
 }

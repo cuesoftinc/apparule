@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -159,6 +160,9 @@ class CommentsBody extends ConsumerWidget {
                         ),
                       );
                     },
+                    onLongPress: () => unawaited(
+                      reportComment(context, id: row.id, author: row.username),
+                    ),
                     text: row.text,
                     age: formatAgo(row.at, now: now),
                     surface: surface,

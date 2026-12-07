@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +29,7 @@ void main() {
   Future<void> bootToComments(
     WidgetTester tester, {
     PostRepositoryFake? postRepository,
+    SafetyRepositoryFake? safety,
   }) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -37,6 +41,7 @@ void main() {
         initialSession: AuthRepositoryFake.seedSession,
       ),
       postRepository: postRepository,
+      safetyRepository: safety,
     );
     routerOf(
       tester,
@@ -52,6 +57,36 @@ void main() {
     expect(find.text('yabathreadclub'), findsWidgets);
     expect(find.text('ines.benali'), findsWidgets);
     expect(find.text('Add a comment…'), findsWidgets);
+  });
+
+  testWidgets("a long press on another account's comment opens Report "
+      'Comment and files it', (tester) async {
+    final safety = SafetyRepositoryFake();
+    final repository = PostRepositoryFake();
+    await bootToComments(tester, postRepository: repository, safety: safety);
+    final id = (await repository.comments(
+      'post-adaora-ivory-mermaid',
+    )).firstWhere((c) => c.body.contains('Beautiful work as always')).id;
+
+    await tester.longPress(find.textContaining('Beautiful work as always'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report Comment'), findsWidgets);
+    await tester.tap(find.text('Spam or scam'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Button, 'Submit Report'));
+    await tester.pumpAndSettle();
+
+    expect(safety.filedReports.single.subject.kind, ReportSubjectKind.comment);
+    expect(safety.filedReports.single.subject.id, id);
+  });
+
+  testWidgets("a long press on the viewer's own comment opens nothing", (
+    tester,
+  ) async {
+    await bootToComments(tester, safety: SafetyRepositoryFake());
+    await tester.longPress(find.textContaining('Obsessed with this print'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report Comment'), findsNothing);
   });
 
   testWidgets('the composer appends through the repository (MI-18) and '

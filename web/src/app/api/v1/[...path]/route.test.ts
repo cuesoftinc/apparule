@@ -56,26 +56,95 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     expect(response.headers.get("set-cookie")).toBe("x=1");
   });
 
-  it("tells common the caller's address, signed, and never takes one from the browser", async () => {
-    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+  const stubAddressEnv = () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "4");
     vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    vi.stubEnv("ORIGIN_PROOF_SECRET", "edge-secret-0123456789");
+  };
+  const codeRequest = (headers: Record<string, string>) =>
+    new Request("http://web.local/api/v1/auth/email/code", {
+      method: "POST",
+      headers,
+      body: "{}",
+    });
+  const sentAddress = () =>
+    (calls[0].init.headers as Headers).get("x-apparule-client");
+
+  it("tells common the Cloudflare visitor's address, signed, when the edge proof is present", async () => {
+    stubAddressEnv();
     try {
       await POST(
-        new Request("http://web.local/api/v1/auth/email/code", {
-          method: "POST",
-          headers: {
-            "X-Forwarded-For": "198.51.100.9, 203.0.113.7",
-            "X-Apparule-Client": "198.51.100.200;1;forged",
-          },
-          body: "{}",
+        codeRequest({
+          "X-Origin-Proof": "edge-secret-0123456789",
+          "CF-Connecting-IP": "203.0.113.7",
+          "X-Forwarded-For":
+            "198.51.100.1, 203.0.113.7, 172.71.1.1, 35.219.1.1, 192.178.13.1",
+          "X-Fah-Client-Ip": "172.71.1.1",
+          "X-Apparule-Client": "198.51.100.200;1;forged",
         }),
         params(["auth", "email", "code"]),
       );
-      const sent = calls[0].init.headers as Headers;
-      expect(sent.get("x-apparule-client")).toMatch(
-        /^203\.0\.113\.7;\d+;[0-9a-f]{64}$/,
+      expect(sentAddress()).toMatch(/^203\.0\.113\.7;\d+;[0-9a-f]{64}$/);
+      expect(
+        (calls[0].init.headers as Headers).get("x-origin-proof"),
+      ).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("counts a caller by the address the platform saw when it forges forwarded addresses without the edge proof", async () => {
+    stubAddressEnv();
+    const forged = {
+      "CF-Connecting-IP": "198.51.100.200",
+      "X-Forwarded-For":
+        "198.51.100.200, 198.51.100.201, 198.51.100.202, 198.51.100.203",
+      "X-Fah-Client-Ip": "203.0.113.50",
+    };
+    try {
+      const attempts: Record<string, string>[] = [
+        {},
+        { "X-Origin-Proof": "wrong-secret" },
+        { "X-Origin-Proof": "" },
+      ];
+      for (const proof of attempts) {
+        calls.length = 0;
+        await POST(
+          codeRequest({ ...forged, ...proof }),
+          params(["auth", "email", "code"]),
+        );
+        expect(sentAddress(), JSON.stringify(proof)).toMatch(
+          /^203\.0\.113\.50;\d+;[0-9a-f]{64}$/,
+        );
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("sends no address without the platform's, or with no origin proof secret set", async () => {
+    stubAddressEnv();
+    try {
+      await POST(
+        codeRequest({
+          "X-Origin-Proof": "wrong-secret",
+          "X-Forwarded-For":
+            "198.51.100.200, 198.51.100.201, 198.51.100.202, 198.51.100.203",
+        }),
+        params(["auth", "email", "code"]),
       );
-      expect(sent.get("x-forwarded-for")).toBe("198.51.100.9, 203.0.113.7");
+      expect(sentAddress()).toBeNull();
+      calls.length = 0;
+      vi.stubEnv("ORIGIN_PROOF_SECRET", "");
+      await POST(
+        codeRequest({
+          "X-Origin-Proof": "",
+          "CF-Connecting-IP": "198.51.100.200",
+          "X-Fah-Client-Ip": "203.0.113.50",
+        }),
+        params(["auth", "email", "code"]),
+      );
+      expect(sentAddress()).toMatch(/^203\.0\.113\.50;/);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -84,12 +153,14 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
   it("logs when the hop count reads the platform's address and not the caller's", async () => {
     vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
     vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    vi.stubEnv("ORIGIN_PROOF_SECRET", "edge-secret-0123456789");
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await POST(
         new Request("http://web.local/api/v1/auth/email/code", {
           method: "POST",
           headers: {
+            "X-Origin-Proof": "edge-secret-0123456789",
             "X-Forwarded-For": "198.51.100.9, 203.0.113.50",
             "X-Fah-Client-Ip": "198.51.100.9",
           },

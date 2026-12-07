@@ -19,10 +19,13 @@ const baseConfig: NextConfig = {
     deviceSizes: [384, 640, 960],
     imageSizes: [128],
   },
-  // The dev indicator's default bottom-left position can sit
-  // over app chrome during local `next dev` runs — bottom-right stays clear
-  // of content.
-  devIndicators: { position: "bottom-right" },
+  // The dev indicator sits bottom-right, clear of the rail; in TEST_MODE (the
+  // browser suite's dev server) it is off, because it covers bottom-right
+  // controls such as a thread's Send button, which a production build never has.
+  devIndicators:
+    process.env.NEXT_PUBLIC_TEST_MODE === "true"
+      ? false
+      : { position: "bottom-right" },
 };
 
 // `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.

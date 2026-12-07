@@ -8,8 +8,6 @@ import (
 	"hash/fnv"
 	"image"
 	_ "image/jpeg" // photographs are JPEG
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -54,6 +52,7 @@ type Counts struct {
 	AgeBands int `json:"age_bands"`
 	Blocks   int `json:"blocks"`
 	Reposts  int `json:"reposts"`
+	Tags     int `json:"tags"`
 	Reports  int `json:"reports"`
 }
 
@@ -73,9 +72,6 @@ type Options struct {
 	Sandbox bool
 	Now     func() time.Time
 	Logf    func(format string, args ...any)
-	// Reachable reports whether an avatar URL loads without signing; the
-	// default is an HTTP GET. Avatars nobody can load are left unset.
-	Reachable func(url string) bool
 }
 
 type Result struct {
@@ -87,8 +83,6 @@ type Result struct {
 	Ads AdsResult
 	// Walkers are the usernames that were followed, ordered and notified.
 	Walkers []string
-	// AvatarsSkipped counts avatars left unset because the store would not serve them.
-	AvatarsSkipped int
 	// PostsSkipped are the posts left out because their photograph is not in ImagesDir.
 	PostsSkipped []string
 	// Social is what stories and Reels this run created and what the seed holds afterwards.
@@ -140,9 +134,6 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	}
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
-	}
-	if o.Reachable == nil {
-		o.Reachable = httpReachable
 	}
 	if o.Sandbox && (o.DetectAccounts || o.ReelsDir != "") {
 		return nil, errors.New("a sandbox load never detects accounts and never loads Reels")
@@ -254,16 +245,6 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	return r.res, nil
 }
 
-func httpReachable(url string) bool {
-	c := &http.Client{Timeout: 5 * time.Second}
-	resp, err := c.Get(url)
-	if err != nil {
-		return false
-	}
-	defer resp.Body.Close()
-	return resp.StatusCode == http.StatusOK
-}
-
 func (r *run) ago(hours float64) time.Time {
 	return r.now.Add(-time.Duration(hours * float64(time.Hour)))
 }
@@ -344,29 +325,20 @@ func (r *run) planPosts() {
 	}
 }
 
-// avatarURL is where anyone can read an avatar without signing: the compose
-// object store's address, or the Firebase download URL of the sandbox bucket.
-func (r *run) avatarURL(bucket, key string) string {
-	if r.o.Sandbox {
-		return fmt.Sprintf("https://firebasestorage.googleapis.com/v0/b/%s/o/%s?alt=media", bucket, url.PathEscape(key))
-	}
-	return fmt.Sprintf("%s/%s/%s", r.o.MediaBaseURL, bucket, key)
-}
-
 func (r *run) avatarKey(username string) string {
 	return fmt.Sprintf("%s/media/seed/avatars/%s.jpg", r.prefix, username)
 }
 
 // putObjects stores each post's image under media/<post id>/0.jpg, where the
-// API's own publish step puts them, and each avatar under media/seed/, which
-// the store lets anyone read (an avatar URL is not signed).
+// API's own publish step puts them, and each avatar under media/seed/avatars.
+// An account keeps the avatar's object key, which the API signs on read like
+// every other picture, so the bucket stays private.
 func (r *run) putObjects(store storage.Store) error {
 	for _, st := range r.posts {
 		if err := store.Put(r.ctx, st.keys[0], r.photos[st.file].data, "image/jpeg"); err != nil {
 			return fmt.Errorf("store %s: %w", st.keys[0], err)
 		}
 	}
-	served, probed := false, false
 	names := []string{walker.Username}
 	for _, a := range r.spec.Accounts {
 		names = append(names, a.Username)
@@ -380,22 +352,7 @@ func (r *run) putObjects(store storage.Store) error {
 		if err := store.Put(r.ctx, key, ph.data, "image/jpeg"); err != nil {
 			return fmt.Errorf("store %s: %w", key, err)
 		}
-		url := r.avatarURL(store.Bucket(), key)
-		if !probed {
-			probed, served = true, r.o.Reachable(url)
-			if !served {
-				if r.o.Sandbox {
-					r.o.Logf("avatar %s is not publicly readable: leaving avatars unset until the bucket serves apparule/stg/media/seed/avatars without signing, then rerun", username)
-				} else {
-					r.o.Logf("avatar %s is not publicly readable at %s: leaving avatars unset (apply deploy/docker/seaweedfs/s3.json: docker compose up -d seaweedfs, then rerun)", username, url)
-				}
-			}
-		}
-		if !served {
-			r.res.AvatarsSkipped++
-			continue
-		}
-		r.avatar[username] = &url
+		r.avatar[username] = &key
 	}
 	note := "Synthetic test data seeded by `make seed-local` or `make seed-sandbox`. Photographs are generated, of fictional people; see dev/seed.\n"
 	return store.Put(r.ctx, r.prefix+"/media/seed/README.txt", []byte(note), "text/plain")
@@ -453,6 +410,24 @@ func (r *run) cast(tx pgx.Tx) error {
 	_, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2, bio = $3
 		WHERE email LIKE '%@' || $1 AND avatar_url IS NULL AND id::text <> $4 AND NOT username = ANY($5)`,
 		EmailDomain, r.avatar[walker.Username], face.Bio, r.account[walker.Username], names)
+	if err != nil {
+		return err
+	}
+	return r.backfillActorAvatars(tx)
+}
+
+// backfillActorAvatars points the avatar of every earlier activity row's actor
+// at the account's key, so a rerun fills the rows an earlier run wrote bare.
+func (r *run) backfillActorAvatars(tx pgx.Tx) error {
+	users, keys := make([]string, 0, len(r.avatar)), make([]string, 0, len(r.avatar))
+	for username, key := range r.avatar {
+		if key != nil {
+			users, keys = append(users, username), append(keys, *key)
+		}
+	}
+	_, err := tx.Exec(r.ctx, `UPDATE notification n SET actor = jsonb_set(n.actor, '{avatar_url}', to_jsonb(w.key))
+		FROM unnest($1::text[], $2::text[]) AS w(username, key)
+		WHERE n.actor->>'username' = w.username AND n.actor->>'avatar_url' IS DISTINCT FROM w.key`, users, keys)
 	return err
 }
 

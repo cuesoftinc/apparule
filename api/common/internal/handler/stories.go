@@ -17,17 +17,17 @@ func (h *Handlers) CreateStory(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
 	out, err := service.Idempotent(r.Context(), h.S, p, "POST /stories", r.Header.Get("Idempotency-Key"), in,
 		func() (*model.Story, error) { return h.S.CreateStory(r.Context(), p, in) })
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) StoryTray(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.StoryTray(r.Context(), principal(r), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) ProfileStories(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.ProfileStories(r.Context(), principal(r), r.PathValue("username"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) StoryViews(w http.ResponseWriter, r *http.Request) {
@@ -42,7 +42,7 @@ func (h *Handlers) StoryViews(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) StoryViewers(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.StoryViewers(r.Context(), principal(r), r.PathValue("id"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) DeleteStory(w http.ResponseWriter, r *http.Request) {
@@ -55,24 +55,24 @@ func (h *Handlers) ReplyToStory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.ReplyToStory(r.Context(), principal(r), r.PathValue("id"), in)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 // ── Reels (docs/api.md §2.7) ────────────────────────────────────────────
 
 func (h *Handlers) ForYouReels(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.ForYouReels(r.Context(), principal(r), r.URL.Query().Get("cursor"), paging(r).Limit)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) FollowingReels(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.FollowingReels(r.Context(), principal(r), r.URL.Query().Get("cursor"), paging(r).Limit)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) ProfileReels(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.ProfileReels(r.Context(), principal(r), r.PathValue("username"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 // ReelViews always answers 204, so a client never learns the counting rule (D68).

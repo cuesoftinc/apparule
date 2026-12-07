@@ -76,6 +76,7 @@ Message messageFromJson(Map<String, dynamic> json, {required String viewerId}) {
     text: json['body'] as String? ?? json['reaction'] as String?,
     refId: shared['id'] as String?,
     mine: sender['id'] == viewerId,
+    reaction: deleted ? null : json['my_reaction'] as String?,
   );
 }
 

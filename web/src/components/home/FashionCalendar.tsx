@@ -53,6 +53,7 @@ import {
   type Rect,
 } from "@/data/walker-clearance";
 import { WALKER_SOLE_Y } from "@/data/walker-feet";
+import { clipHasAlpha } from "@/lib/clip-alpha";
 import {
   CONTACT_FLOOR,
   REFLECTION_MAX,
@@ -62,7 +63,6 @@ import {
   WALKER_H,
   WALKER_W,
   walkerCanvasSize,
-  clipHasAlpha,
   createSurface,
   feetAt,
   paintWalker,

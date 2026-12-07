@@ -20,6 +20,8 @@ import 'package:apparule/src/features/live_events/presentation/live_format.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -169,6 +171,15 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 cover: livePicture(event.coverAsset),
                 onBack: () => leaveScreen(context),
                 backLabel: l10n.liveBack,
+                onMore: event.isHost
+                    ? null
+                    : () => unawaited(
+                        showReportSheet(
+                          context,
+                          ReportSubject(ReportSubjectKind.event, event.id),
+                        ),
+                      ),
+                moreLabel: l10n.reportMoreLabel,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(

@@ -642,29 +642,45 @@ tree (design.md §6).
 
 Discoverability layer (per-product values only):
 
+- **One origin** — `src/lib/site.ts` (`siteUrl`, `absoluteUrl`, `siteHost`)
+  is the only place a host is written: `https://apparule.cuesoft.io` on the
+  open-source edition, `https://apparule.com` on the commercial one, or
+  `NEXT_PUBLIC_SITE_URL` when set. Every canonical, sitemap entry, card url,
+  JSON-LD url, `/p/{post_id}` card url and `/llms.txt` link is built from it.
 - **`src/app/sitemap.ts`** — public marketing routes only: `/` and
   `/docs/api`. No `/dashboard/*`, no `/signin`; `/p/{post_id}` permalinks
   are runtime content, not build-time sitemap entries.
-- **`src/app/robots.ts`** — allow `/`, disallow `/dashboard` and `/api`;
-  references `https://apparule.cuesoft.io/sitemap.xml`.
-- **Canonical** — root layout sets
-  `metadataBase = https://apparule.cuesoft.io` and
+- **`src/app/robots.ts`** — on the live host: allow `/`, disallow
+  `/dashboard` and `/api`, name the sitemap. Any other host (staging,
+  previews, localhost) and the commercial edition until `COMMERCIAL_LIVE` is
+  true get `Disallow: /`; an unresolvable host is served the live rules.
+- **Canonical** — root layout sets `metadataBase` from `siteUrl()` and
   `alternates.canonical = "./"`, so every route emits its own path as the
-  canonical URL.
-- **og/twitter card** — `src/app/opengraph-image.png` (1200×630, App Router
-  file convention): the one-word Story wordmark + "Fashion, Made to
-  Measure" on Mist (`public/brand/social-card.svg`);
-  `twitter:card = summary_large_image`.
+  canonical URL; the landing, `/signin` and `/docs/api` set theirs from
+  `pageMetadata` (`src/data/seo.ts`).
+- **og/twitter card** — `public/og-image.png` (commercial) and
+  `public/og-image-open-source.png`, 1200×628, rendered by the Cuesoft design
+  system's `cuesoft-og-card` from `web/tools/og-card` (`make og`; the version
+  pin and both manifests live there, kept apart from the web app's own
+  `node_modules` so installing the web app needs no package token). The copy
+  is the landing hero's. `twitter:card = summary_large_image`, its image
+  mirrored from `openGraph.images`; `/p/{post_id}` keeps the post's own image.
+- **`/llms.txt`** — `src/app/llms.txt/route.ts`, text from `src/lib/llms.ts`
+  in the landing's words: the product summary, the pages (the open-source
+  edition adds Developers, Self-Host, Community and FAQ, the repository and
+  the Discord), About Cuesoft, contact and the estate.
+- **Structured data** — `src/data/structured-data.ts`: `SoftwareSourceCode`
+  (repository, MIT licence, author CueLABS™) on the open-source edition,
+  `SoftwareApplication` on the commercial one, and the Cuesoft `Organization`.
 - **Icons**, `src/app/favicon.ico` (16/32/48 PNG-in-ICO),
   `src/app/apple-icon.png` (180×180) and `src/app/icon.svg` (the ring-a
   from 32 px, the a alone at 24 px and below, Dark by
   `prefers-color-scheme`): white Story mark on a Violet tile. The manifest
   `theme_color` is #6D5BE8 and `background_color` #EEF1F6.
-- **Provenance** — all three binaries are generated from the committed
-  Story SVGs (`public/brand/social-card.svg`, `src/app/icon.svg`) by
-  `web/scripts/generate-brand-assets.mjs` (config keyed by package name; the
-  sibling products still render Inter via `INTER_WOFF2` or the official
-  distribution).
+- **Provenance** — the two icon binaries are generated from the committed
+  Story SVG (`src/app/icon.svg`) by `web/scripts/generate-brand-assets.mjs`
+  (config keyed by package name; the sibling products still render Inter via
+  `INTER_WOFF2` or the official distribution, and their cards there).
 - **Logo in the UI** — `src/components/ui/BrandWordmark.tsx` draws the
   wordmark and the ring-a mark as inline outlined SVG (paths in
   `brandArt.ts`, checked against `public/brand/` by its test), filled from
@@ -673,6 +689,8 @@ Discoverability layer (per-product values only):
   not-found use it, so both deployments show the same logo.
 - **Lock** — `web/e2e/seo.spec.ts` asserts
   sitemap 200 + exact route set, robots policy + sitemap reference,
-  canonical on `/`, og:image resolves 200 at 1200×630, twitter card, and
-  the served favicon's sha256 equals apparule's mark while differing from
-  both siblings'.
+  `/llms.txt`, canonical on `/`, og:image resolves 200 at 1200×628, twitter
+  card, and the served favicon's sha256 equals apparule's mark while
+  differing from both siblings'; the unit tests (`src/app/metadata.test.ts`,
+  `robots.test.ts`, `sitemap.test.ts`, `src/lib/llms.test.ts`,
+  `og-card.test.ts`) hold both editions.

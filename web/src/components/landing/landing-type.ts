@@ -1,33 +1,72 @@
+import clsx from "clsx";
+
 // Type roles of the landing (Figma text styles), Phone, Tablet and Desktop.
 // Phone sizes are the phone frame's own (Display 36 and 26 headings, Body 14
 // lead); Desktop is the desktop frame's (Landing Hero 64, Landing Section 40,
-// Landing Lead 18). Tablet sits between.
+// Landing Lead 18). Tablet sits between. A role carries no text colour: `ty`
+// adds the role's own ink or the one the caller names, so an element never
+// holds two text-colour utilities.
 export const TYPE = {
-  eyebrow:
-    "font-ln-body text-[12px] leading-4 font-semibold text-ln-accent-pressed",
-  hero: "font-ln-display font-bold text-[36px] leading-[42px] min-[744px]:text-[52px] min-[744px]:leading-[58px] lg:text-[64px] lg:leading-[68px] text-ln-text",
+  eyebrow: "font-ln-body text-[12px] leading-4 font-semibold",
+  hero: "font-ln-display font-bold text-[36px] leading-[42px] min-[744px]:text-[52px] min-[744px]:leading-[58px] lg:text-[64px] lg:leading-[68px]",
   section:
-    "font-ln-display font-bold text-[26px] leading-8 min-[744px]:text-[34px] min-[744px]:leading-10 lg:text-[40px] lg:leading-[46px] text-ln-text",
-  lead: "font-ln-body font-normal text-[14px] leading-[21px] min-[744px]:text-base min-[744px]:leading-6 lg:text-[18px] lg:leading-7 text-ln-text-2",
-  heading:
-    "font-ln-display font-medium text-[18px] leading-[22px] text-ln-text",
-  body: "font-ln-body font-normal text-[14px] leading-[21px] text-ln-text-2",
-  bodyPrimary:
-    "font-ln-body font-normal text-[14px] leading-[21px] text-ln-text",
-  bodyStrong: "font-ln-body font-semibold text-[14px] leading-5 text-ln-text",
-  caption: "font-ln-body font-normal text-[12px] leading-4 text-ln-text-2",
-  captionPrimary: "font-ln-body font-normal text-[12px] leading-4 text-ln-text",
-  label: "font-ln-body font-semibold text-[12px] leading-4 text-ln-text",
-  labelFits: "font-ln-body font-semibold text-[12px] leading-4 text-ln-fits",
+    "font-ln-display font-bold text-[26px] leading-8 min-[744px]:text-[34px] min-[744px]:leading-10 lg:text-[40px] lg:leading-[46px]",
+  lead: "font-ln-body font-normal text-[14px] leading-[21px] min-[744px]:text-base min-[744px]:leading-6 lg:text-[18px] lg:leading-7",
+  heading: "font-ln-display font-medium text-[18px] leading-[22px]",
+  body: "font-ln-body font-normal text-[14px] leading-[21px]",
+  bodyPrimary: "font-ln-body font-normal text-[14px] leading-[21px]",
+  bodyStrong: "font-ln-body font-semibold text-[14px] leading-5",
+  caption: "font-ln-body font-normal text-[12px] leading-4",
+  captionPrimary: "font-ln-body font-normal text-[12px] leading-4",
+  label: "font-ln-body font-semibold text-[12px] leading-4",
   button: "font-ln-body font-bold text-[15px] leading-5",
-  code: "font-ln-mono font-normal text-[13px] leading-5 text-ln-text",
-  name: "font-ln-display font-bold text-[14px] leading-5 text-ln-text",
+  code: "font-ln-mono font-normal text-[13px] leading-5",
+  name: "font-ln-display font-bold text-[14px] leading-5",
   price:
-    "font-ln-display font-bold text-base leading-5 text-ln-text [font-variant-numeric:tabular-nums]",
+    "font-ln-display font-bold text-base leading-5 [font-variant-numeric:tabular-nums]",
   count:
-    "font-ln-display font-medium text-[14px] leading-5 text-center text-ln-text [font-variant-numeric:tabular-nums]",
-  money: "font-ln-display font-medium text-[18px] leading-[22px] text-ln-text",
+    "font-ln-display font-medium text-[14px] leading-5 text-center [font-variant-numeric:tabular-nums]",
+  money: "font-ln-display font-medium text-[18px] leading-[22px]",
 } as const;
+
+// The landing's text colours (Figma text variables), one utility each.
+export const INK = {
+  text: "text-ln-text",
+  text2: "text-ln-text-2",
+  accent: "text-ln-accent-pressed",
+  fits: "text-ln-fits",
+  onAccent: "text-ln-on-accent",
+} as const;
+
+export type TypeRole = keyof typeof TYPE;
+export type Ink = (typeof INK)[keyof typeof INK];
+
+// The ink each role is drawn in unless the caller names another; the Button
+// role takes its colour from its variant.
+const ROLE_INK: Record<TypeRole, Ink | null> = {
+  eyebrow: INK.accent,
+  hero: INK.text,
+  section: INK.text,
+  lead: INK.text2,
+  heading: INK.text,
+  body: INK.text2,
+  bodyPrimary: INK.text,
+  bodyStrong: INK.text,
+  caption: INK.text2,
+  captionPrimary: INK.text,
+  label: INK.text,
+  button: null,
+  code: INK.text,
+  name: INK.text,
+  price: INK.text,
+  count: INK.text,
+  money: INK.text,
+};
+
+/** A type role with exactly one text colour: the role's own ink, or `ink` when given. */
+export function ty(role: TypeRole, ink?: Ink): string {
+  return clsx(TYPE[role], ink ?? ROLE_INK[role]);
+}
 
 // Keyboard focus ring, in the landing's accent.
 export const FOCUS =

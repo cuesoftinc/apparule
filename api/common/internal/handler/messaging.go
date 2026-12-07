@@ -31,18 +31,18 @@ func idempotencyKey(r *http.Request) string {
 func (h *Handlers) Inbox(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	out, err := h.S.Inbox(r.Context(), principal(r), q.Get("folder"), q.Get("cursor"), queryLimit(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) InboxUnread(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.InboxUnread(r.Context(), principal(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) InboxRecipients(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	out, err := h.S.Recipients(r.Context(), principal(r), q.Get("q"), q.Get("cursor"), queryLimit(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) CreateConversation(w http.ResponseWriter, r *http.Request) {
@@ -55,12 +55,12 @@ func (h *Handlers) CreateConversation(w http.ResponseWriter, r *http.Request) {
 	if created {
 		status = http.StatusCreated
 	}
-	respond(w, r, status, out, err)
+	h.respond(w, r, status, out, err)
 }
 
 func (h *Handlers) Conversation(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Conversation(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) PatchConversation(w http.ResponseWriter, r *http.Request) {
@@ -92,13 +92,13 @@ func (h *Handlers) PatchConversation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out, err := h.S.PatchConversation(r.Context(), principal(r), r.PathValue("id"), in)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) ConversationMessages(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	out, err := h.S.ListMessages(r.Context(), principal(r), r.PathValue("id"), q.Get("before"), q.Get("after"), queryLimit(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) SendConversationMessage(w http.ResponseWriter, r *http.Request) {
@@ -108,11 +108,21 @@ func (h *Handlers) SendConversationMessage(w http.ResponseWriter, r *http.Reques
 	}
 	in.ClientKey = idempotencyKey(r)
 	out, err := h.S.SendMessage(r.Context(), principal(r), r.PathValue("id"), in)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) DeleteConversationMessage(w http.ResponseWriter, r *http.Request) {
 	noContent(w, r, h.S.DeleteMessage(r.Context(), principal(r), r.PathValue("id"), r.PathValue("message_id")))
+}
+
+func (h *Handlers) ReactToMessage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Emoji string `json:"emoji"`
+	}
+	if r.Method == http.MethodPut && !decode(w, r, &in) {
+		return
+	}
+	noContent(w, r, h.S.ReactToMessage(r.Context(), principal(r), r.PathValue("id"), r.PathValue("message_id"), in.Emoji))
 }
 
 func (h *Handlers) ReadConversation(w http.ResponseWriter, r *http.Request) {
@@ -127,7 +137,7 @@ func (h *Handlers) ReadConversation(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) AcceptConversation(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.AcceptConversation(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) DeclineConversation(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +152,7 @@ func (h *Handlers) AddConversationMembers(w http.ResponseWriter, r *http.Request
 		return
 	}
 	out, err := h.S.AddMembers(r.Context(), principal(r), r.PathValue("id"), in.Members)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) RemoveConversationMember(w http.ResponseWriter, r *http.Request) {
@@ -157,10 +167,10 @@ func (h *Handlers) ConversationAttachmentTicket(w http.ResponseWriter, r *http.R
 		return
 	}
 	out, err := h.S.StartConversationAttachment(r.Context(), principal(r), r.PathValue("id"), in.Count)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) RealtimeTicket(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.RealtimeTicket(r.Context(), principal(r))
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }

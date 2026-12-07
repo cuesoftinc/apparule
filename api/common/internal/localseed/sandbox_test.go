@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -143,7 +142,7 @@ func TestSandboxTargetNeverRelaxesTheLocalGuard(t *testing.T) {
 // ── The load on a database ──────────────────────────────────────────────
 
 func sandboxOptions(dir string) Options {
-	return Options{ImagesDir: dir, Sandbox: true, Now: time.Now, Reachable: func(string) bool { return true }}
+	return Options{ImagesDir: dir, Sandbox: true, Now: time.Now}
 }
 
 func sandboxServices(db *repository.DB, store storage.Store) *service.Services {
@@ -377,7 +376,7 @@ func TestSandboxLoadIsInertAndKeepsRealPeopleUntouched(t *testing.T) {
 		t.Fatalf("%d real accounts, want 2", n)
 	}
 
-	// (e) Media: every object is under media/, avatars are readable download URLs of objects that exist, nothing from Reels or live.
+	// (e) Media: every object is under media/, avatars are keys of objects that exist, nothing from Reels or live.
 	for k := range store.objects {
 		if !strings.HasPrefix(k, "apparule/test/media/") {
 			t.Fatalf("object %s is outside media/", k)
@@ -392,9 +391,8 @@ func TestSandboxLoadIsInertAndKeepsRealPeopleUntouched(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	u, err := url.Parse(avatar)
-	if err != nil || u.Host != "firebasestorage.googleapis.com" || !strings.HasPrefix(u.EscapedPath(), "/v0/b/test/o/apparule%2Ftest%2Fmedia%2Fseed%2Favatars%2Fmaisonadaora.jpg") || u.Query().Get("alt") != "media" {
-		t.Fatalf("avatar URL %q", avatar)
+	if avatar != "apparule/test/media/seed/avatars/maisonadaora.jpg" {
+		t.Fatalf("avatar %q, want the object key", avatar)
 	}
 	if _, ok := store.objects["apparule/test/media/seed/avatars/maisonadaora.jpg"]; !ok {
 		t.Fatal("the avatar object is not in the store")
@@ -413,15 +411,28 @@ func TestSandboxLoadIsInertAndKeepsRealPeopleUntouched(t *testing.T) {
 		t.Fatalf("%d post images in rows, %d in the totals", posts, first.Totals.PostImages)
 	}
 
-	// Without a publicly readable bucket the avatars stay unset and the run says so.
-	o2 := sandboxOptions(writeImages(t, spec))
-	o2.Reachable = func(string) bool { return false }
-	res, err := Run(ctx, db, newStore(), o2)
-	if err != nil {
+	// Accounts an earlier run left bare, and their activity rows, get their avatars on a rerun without a second row of anything.
+	notes := count(t, db, `SELECT count(*) FROM notification`)
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE account SET avatar_url = NULL WHERE seed_set IS NOT NULL`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE notification SET actor = actor - 'avatar_url' WHERE actor IS NOT NULL`)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if res.AvatarsSkipped == 0 || count(t, db, `SELECT count(*) FROM account WHERE seed_set IS NOT NULL AND avatar_url IS NOT NULL`) != 0 {
-		t.Fatalf("avatars were written for a bucket nobody can read (%d skipped)", res.AvatarsSkipped)
+	if _, err := Run(ctx, db, store, sandboxOptions(writeImages(t, spec))); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, `SELECT count(*) FROM account WHERE seed_set IS NOT NULL AND avatar_url IS NULL`); n != 0 {
+		t.Fatalf("%d seed accounts are still bare after a rerun", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM notification WHERE actor IS NOT NULL AND actor->>'avatar_url' IS NULL`); n != 0 {
+		t.Fatalf("%d activity rows kept an actor without an avatar", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM notification`); n != notes {
+		t.Fatalf("a rerun changed the activity rows from %d to %d", notes, n)
 	}
 }
 

@@ -50,6 +50,13 @@ func (db *DB) AsAccount(ctx context.Context, accountID string, fn func(pgx.Tx) e
 	})
 }
 
+// AsAnonymous runs fn for a reader who is not signed in: no account and no
+// bypass, so row-level security hides every private row, and the transaction
+// is read-only. Only the public social tables are readable through it.
+func (db *DB) AsAnonymous(ctx context.Context, fn func(pgx.Tx) error) error {
+	return pgx.BeginTxFunc(ctx, db.Pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, fn)
+}
+
 // AsSystem runs fn with row-level security bypassed: sign-in, consumers,
 // sweeps, webhooks and staff moderation.
 func (db *DB) AsSystem(ctx context.Context, fn func(pgx.Tx) error) error {

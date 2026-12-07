@@ -57,8 +57,13 @@ const proxy = async (
   { params }: { params: Promise<{ path: string[] }> },
 ) => {
   const { path } = await params;
-  const { apiUrl, uploadsUrl, trustedProxyHops, clientAddressSecret } =
-    serverEnv();
+  const {
+    apiUrl,
+    uploadsUrl,
+    trustedProxyHops,
+    clientAddressSecret,
+    originProofSecret,
+  } = serverEnv();
   const base = path[0] === "uploads" ? uploadsUrl : apiUrl;
   if (!base) return backendUnavailable();
   const incoming = new URL(request.url);
@@ -77,10 +82,10 @@ const proxy = async (
   // address, signed. A browser can never send this header: it is not in
   // FORWARD_REQUEST.
   const caller = clientAddressHeader(
-    request.headers.get("x-forwarded-for"),
+    request.headers,
     trustedProxyHops,
     clientAddressSecret,
-    request.headers.get("x-fah-client-ip"),
+    originProofSecret,
   );
   if (caller && path[0] !== "uploads")
     headers.set(CLIENT_ADDRESS_HEADER, caller);

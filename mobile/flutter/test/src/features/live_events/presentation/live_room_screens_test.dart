@@ -19,6 +19,8 @@ import 'package:apparule/src/features/live_events/presentation/go_live_summary_s
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -63,6 +65,7 @@ Future<_Rig> _pump(
   bool designer = true,
   bool settle = true,
   Duration poll = Duration.zero,
+  SafetyRepositoryFake? safety,
   List<Override> overrides = const <Override>[],
 }) async {
   disableTestAnimations(tester);
@@ -100,6 +103,7 @@ Future<_Rig> _pump(
         liveRepository: stubLive,
         eventRepository: stubEvents,
         broadcastService: stubBroadcast,
+        safetyRepository: safety,
         earningsRepository: EarningsRepositoryFake(
           viewer: designer
               ? ViewerPersona.designer.username
@@ -210,6 +214,26 @@ void main() {
       await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
       expect(find.byType(LookTagChip), findsOneWidget);
       expect(find.text('Comments are off'), findsOneWidget);
+    });
+
+    testWidgets('the ⋯ control reports the live stream', (tester) async {
+      final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+      );
+      await tester.tap(find.bySemanticsLabel('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report Live Stream'), findsWidgets);
+      await tester.tap(find.text('Spam or scam'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Submit Report'));
+      await tester.pumpAndSettle();
+      expect(safety.filedReports.single.subject.kind, ReportSubjectKind.live);
+      expect(safety.filedReports.single.subject.id, 's1');
     });
 
     testWidgets('a reaction is sent to the engine', (tester) async {

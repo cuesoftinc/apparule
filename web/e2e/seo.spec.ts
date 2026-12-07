@@ -5,7 +5,9 @@ import { expect, test } from "@playwright/test";
 
 /**
  * SEO plumbing lock (2026-07-21): sitemap + robots + canonical +
- * og/twitter card + product-branded icons + web manifest.
+ * og/twitter card + product-branded icons + web manifest, per edition: the
+ * origin is the one the served build was made for (NEXT_PUBLIC_EDITION,
+ * unset = commercial, apparule.com, not live yet).
  *
  * Per-product expectations live in the config below keyed by
  * `package.json` name, the scripts/check-boundaries.mjs pattern.
@@ -26,9 +28,11 @@ interface SeoProfile {
   faviconSha256: string;
 }
 
+const OPEN_SOURCE = process.env.NEXT_PUBLIC_EDITION === "open-source";
+
 const PRODUCTS: Record<string, SeoProfile> = {
   apparule: {
-    base: "https://apparule.cuesoft.io",
+    base: OPEN_SOURCE ? "https://apparule.cuesoft.io" : "https://apparule.com",
     sitemapRoutes: ["/", "/docs/api"],
     faviconSha256:
       "4d4cc43b89358d045af10a188325e0c9e581459f8e02278d13b1d13c560e9091",
@@ -71,17 +75,35 @@ test("sitemap.xml returns 200 and enumerates exactly the public routes", async (
   expect(body).not.toContain("/signin");
 });
 
-test("robots.txt allows the public surface, fences the app, references the sitemap", async ({
+test("robots.txt fences the app and references the sitemap on the live host, and refuses every crawler on a deployment that is not live", async ({
   request,
 }) => {
-  const res = await request.get("/robots.txt");
+  const res = await request.get("/robots.txt", {
+    headers: { "x-forwarded-host": new URL(product.base).host },
+  });
   expect(res.status()).toBe(200);
   const body = await res.text();
   expect(body).toMatch(/User-Agent: \*/i);
-  expect(body).toMatch(/Allow: \//i);
-  expect(body).toMatch(/Disallow: \/dashboard/i);
-  expect(body).toMatch(/Disallow: \/api/i);
-  expect(body).toContain(`Sitemap: ${product.base}/sitemap.xml`);
+  if (OPEN_SOURCE) {
+    expect(body).toMatch(/^Allow: \//im);
+    expect(body).toMatch(/Disallow: \/dashboard/i);
+    expect(body).toMatch(/Disallow: \/api/i);
+    expect(body).toContain(`Sitemap: ${product.base}/sitemap.xml`);
+  } else {
+    expect(body).toMatch(/Disallow: \/\s/i);
+    expect(body).not.toMatch(/^Allow:/im);
+    expect(body).not.toContain("Sitemap:");
+  }
+});
+
+test("llms.txt is plain text naming this host's pages", async ({ request }) => {
+  const res = await request.get("/llms.txt");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("text/plain");
+  const body = await res.text();
+  expect(body).toMatch(/^# Apparule/);
+  expect(body).toContain(`(${product.base}/docs/api)`);
+  expect(body.trimEnd().endsWith(`Source: ${product.base}`)).toBe(true);
 });
 
 test("home carries its canonical and the og/twitter card contract", async ({
@@ -97,13 +119,15 @@ test("home carries its canonical and the og/twitter card contract", async ({
     new RegExp(`^${escapeRe(product.base)}/?$`),
   );
 
-  // og:image: the 1200×630 card, and the asset actually resolves.
+  // og:image: the 1200×628 card rendered by the design system, and the asset actually resolves.
   const ogImage = await page
     .locator('meta[property="og:image"]')
     .getAttribute("content");
   expect(ogImage).toBeTruthy();
   const ogUrl = new URL(ogImage!, product.base);
-  expect(ogUrl.pathname).toMatch(/opengraph-image\.png$/);
+  expect(ogUrl.pathname).toBe(
+    OPEN_SOURCE ? "/og-image-open-source.png" : "/og-image.png",
+  );
   const ogRes = await request.get(ogUrl.pathname + ogUrl.search);
   expect(ogRes.status()).toBe(200);
   expect(ogRes.headers()["content-type"]).toContain("image/png");
@@ -113,7 +137,7 @@ test("home carries its canonical and the og/twitter card contract", async ({
   );
   await expect(
     page.locator('meta[property="og:image:height"]'),
-  ).toHaveAttribute("content", "630");
+  ).toHaveAttribute("content", "628");
 
   // twitter: large-image card (falls back to og:image for the asset).
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(

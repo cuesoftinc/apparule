@@ -9,6 +9,8 @@ import 'package:apparule/src/features/measurements/data/measurement_repository_f
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -21,7 +23,7 @@ import '../../../../helpers/pump_variant.dart';
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {SafetyRepositoryFake? safety}) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -30,6 +32,7 @@ void main() {
       const ProfileScreen(),
       postRepository: PostRepositoryFake(now: () => pinned),
       profileRepository: ProfileRepositoryFake(now: () => pinned),
+      safetyRepository: safety,
       measurementRepository: MeasurementRepositoryFake(now: () => pinned),
       earningsRepository: EarningsRepositoryFake(
         now: () => pinned,
@@ -65,6 +68,26 @@ void main() {
     expect(find.text('2'), findsWidgets);
     expect(find.text('Edit Profile'), findsOneWidget);
     expect(find.text('Share Profile'), findsOneWidget);
+  });
+
+  testWidgets('an item under review puts a banner over the header', (
+    tester,
+  ) async {
+    final safety = SafetyRepositoryFake()
+      ..reviewItems['p1'] = ReviewItem(
+        id: 'p1',
+        title: 'Strapless Ankara dress',
+        postedAt: pinned,
+      );
+    await pump(tester, safety: safety);
+    expect(find.text('Your post is under review'), findsOneWidget);
+    expect(find.text('See Details'), findsOneWidget);
+    expect(find.text('@temi.adeyemi'), findsOneWidget);
+  });
+
+  testWidgets('nothing under review, no banner', (tester) async {
+    await pump(tester, safety: SafetyRepositoryFake());
+    expect(find.text('Your post is under review'), findsNothing);
   });
 
   testWidgets('the avatar is a 72 px Story Ring with the add badge', (

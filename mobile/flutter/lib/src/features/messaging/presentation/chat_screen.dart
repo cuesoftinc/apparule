@@ -1,5 +1,7 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
@@ -28,12 +30,14 @@ import 'package:apparule/src/features/messaging/presentation/group_info_screen.d
 import 'package:apparule/src/features/messaging/presentation/message_actions.dart';
 import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -72,9 +76,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final FocusNode _focus = FocusNode();
   ConversationThread? _thread;
   bool _loadFailed = false;
+  bool _gone = false;
   bool _refreshFailed = false;
   final List<Message> _pending = <Message>[];
   int _sequence = 0;
+  MessagingRestriction? _restriction;
+  bool _reviewAsked = false;
 
   ConversationRepository get _repo => ref.read(conversationRepositoryProvider);
 
@@ -83,6 +90,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
+    unawaited(_loadRestriction());
+  }
+
+  /// A staff restriction on the viewer's messaging (Messaging Restricted).
+  Future<void> _loadRestriction() async {
+    try {
+      final restriction = await ref
+          .read(safetyRepositoryProvider)
+          .restrictionFor('');
+      if (mounted) setState(() => _restriction = restriction);
+    } on Object {
+      // No read leaves the composer to the thread's own flag.
+    }
+  }
+
+  Future<void> _askForReview() async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _reviewAsked = true);
+    try {
+      await ref.read(safetyRepositoryProvider).askForReview();
+      showAppToastOn(
+        messenger,
+        l10n.safetyRestrictedAsked,
+        kind: ToastKind.success,
+      );
+    } on Object {
+      if (mounted) setState(() => _reviewAsked = false);
+      showAppToastOn(
+        messenger,
+        l10n.safetyRestrictedAskFailed,
+        kind: ToastKind.error,
+      );
+    }
   }
 
   @override
@@ -113,11 +154,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ..invalidate(messagesUnreadCountProvider)
         ..invalidate(inboxProvider)
         ..invalidate(requestsProvider);
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         if (_thread == null) {
-          _loadFailed = true;
+          // A chat the engine no longer shows this person (blocked, or never
+          // theirs) is gone, not a failed read.
+          _gone = isNotFound(error) || isNoAccess(error);
+          _loadFailed = !_gone;
         } else {
           _refreshFailed = true;
         }
@@ -205,6 +249,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             Expanded(
               child: thread != null
                   ? _body(context, thread)
+                  : _gone
+                  ? Center(
+                      child: SingleChildScrollView(
+                        child: StateMessage(
+                          kind: StateMessageKind.empty,
+                          icon: AppIcons.lock,
+                          title: l10n.chatGoneTitle,
+                          body: l10n.chatGoneBody,
+                          actionLabel: l10n.chatGoneAction,
+                          onAction: _leave,
+                        ),
+                      ),
+                    )
                   : _loadFailed
                   ? Center(
                       child: SingleChildScrollView(
@@ -261,7 +318,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final group = summary?.kind == ConversationKind.group;
     final status = switch (summary?.kind) {
       ConversationKind.group =>
-        thread == null ? '' : l10n.chatStatusMembers(thread.members.length + 1),
+        thread == null || thread.members.isEmpty
+            ? ''
+            : l10n.chatStatusMembers(thread.members.length + 1),
       ConversationKind.request => l10n.chatStatusRequest,
       ConversationKind.order => summary?.orderLine ?? l10n.chatStatusActive,
       _ =>
@@ -274,7 +333,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       onBack: _leave,
       backLabel: l10n.chatBackLabel,
       center: ChatHeaderIdentity(
-        name: summary?.title ?? '',
+        name: (summary?.title.isEmpty ?? true)
+            ? (_listed()?.title ?? '')
+            : summary!.title,
         status: summary == null ? '' : status,
         group: group,
         image: seedMediaImageOrNull(summary?.avatarAssets.firstOrNull),
@@ -419,11 +480,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ),
       );
     }
-    final composerState = thread.canSend
-        ? ChatComposerState.empty
-        : ChatComposerState.disabled;
     final summary = thread.summary;
     final group = summary.kind == ConversationKind.group;
+    // A group the viewer was removed from (Chat · No Access): the history
+    // stays, a line says why, and the composer is replaced.
+    if (group && !thread.canSend && !thread.requestSent) {
+      items.add(
+        ChatThreadItem(
+          id: 'removed',
+          side: ui.MessageSide.received,
+          kind: ui.MessageKind.system,
+          at: now,
+          text: l10n.chatRemovedLine,
+        ),
+      );
+    }
+    final restricted =
+        _restriction != null && !order && !request && thread.canSend;
+    final composerState = thread.canSend && !restricted
+        ? ChatComposerState.empty
+        : ChatComposerState.disabled;
     if (request) {
       return Column(
         children: <Widget>[
@@ -472,9 +548,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       ground: widget.ground,
       composerState: composerState,
       composerHint: l10n.chatComposerHint,
-      composerDisabledHint: group
+      composerDisabledHint: restricted
+          ? l10n.safetyRestrictedTitle
+          : group
           ? l10n.chatComposerRemoved
           : l10n.chatComposerBlocked,
+      aboveComposer: restricted ? _restrictedStrip(context) : null,
       todayLabel: l10n.chatToday,
       yesterdayLabel: l10n.chatYesterday,
       banner: _refreshFailed
@@ -492,6 +571,41 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               orderId: widget.topCard == null ? thread.summary.orderId : null,
             )
           : _Intro(thread: thread),
+    );
+  }
+
+  /// Messaging Restricted (449:10140): the banner row with the date and Ask
+  /// for Review over the disabled composer.
+  Widget _restrictedStrip(BuildContext context) {
+    final l10n = context.l10n;
+    final until = DateFormat(
+      'd MMM',
+      Localizations.localeOf(context).toString(),
+    ).format(_restriction!.until);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        AppBannerRow(
+          title: l10n.safetyRestrictedTitle,
+          message: l10n.safetyRestrictedBody(until),
+          icon: AppIcons.alertCircle,
+          tone: BannerTone.warn,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+          ),
+          child: Button(
+            label: l10n.safetyRestrictedAsk,
+            kind: ButtonKind.secondary,
+            expand: true,
+            onPressed: _reviewAsked ? null : () => unawaited(_askForReview()),
+          ),
+        ),
+      ],
     );
   }
 

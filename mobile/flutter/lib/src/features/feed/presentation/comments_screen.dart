@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -24,6 +25,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
@@ -385,6 +387,13 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
                 ? formatCount(comment.likeCount)
                 : null,
             onAuthor: () => _openProfile(comment.author.username),
+            onLongPress: () => unawaited(
+              reportComment(
+                context,
+                id: comment.id,
+                author: comment.author.username,
+              ),
+            ),
             onReply: () => widget.showComposer
                 ? _armReply(comment)
                 : unawaited(showPostComments(context, widget.postId)),
@@ -399,12 +408,13 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
           );
         },
       ),
-      AsyncError(:final error) when isNotFound(error) => Center(
-        child: EmptyState(
-          kind: EmptyStateKind.postUnavailable,
-          onCta: () => const HomeRoute().go(context),
+      AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
+        Center(
+          child: EmptyState(
+            kind: EmptyStateKind.postUnavailable,
+            onCta: () => const HomeRoute().go(context),
+          ),
         ),
-      ),
       AsyncError() => Center(
         child: StateMessage(
           kind: StateMessageKind.error,

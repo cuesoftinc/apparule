@@ -7,7 +7,7 @@ import { Bookmark, Lock, Play, Repeat2, User } from "lucide-react";
 import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { GridTile } from "@/components/ui/GridTile";
+import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 
 export type ProfileGridState =
   | { status: "loading" }
@@ -133,12 +133,12 @@ export function ProfileGrid({
         </div>
       ) : state.status === "loading" ? (
         <ul
-          className="grid grid-cols-3 gap-0.5"
+          className={`${PICTURE_GRID} grid-cols-3`}
           data-testid="profile-grid-skeleton"
         >
           {Array.from({ length: 6 }, (_, index) => (
             <li key={index}>
-              <GridTile skeleton portrait />
+              <GridTile skeleton />
             </li>
           ))}
         </ul>
@@ -147,11 +147,13 @@ export function ProfileGrid({
           <Empty tab={tab} own={own} looksAreSaved={looksAreSaved} />
         </div>
       ) : (
-        <ul className="grid grid-cols-3 gap-0.5" data-testid="profile-grid">
+        <ul
+          className={`${PICTURE_GRID} grid-cols-3`}
+          data-testid="profile-grid"
+        >
           {state.tiles.map((tile) => (
             <li key={`${tile.kind}-${tile.id}`}>
               <GridTile
-                portrait
                 src={tile.src ?? undefined}
                 alt={tile.alt}
                 likeCount={tile.likeCount}

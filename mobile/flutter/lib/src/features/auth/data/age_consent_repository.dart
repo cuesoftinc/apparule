@@ -2,9 +2,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'age_consent_repository.g.dart';
 
-/// The age step's data seam. The API has no parental-consent endpoint yet
-/// (only `POST /api/v1/consent` for document consent), so the only
-/// implementation is `AgeConsentRepositoryFake`.
+/// The age step's data seam: `AgeConsentRepositoryApi` records the band on the
+/// account, `AgeConsentRepositoryFake` keeps a local flag.
 abstract class AgeConsentRepository {
   /// Whether this device has already passed the age step.
   Future<bool> isDone();

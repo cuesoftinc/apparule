@@ -20,6 +20,7 @@ var accountUndocumented = map[string]bool{
 	"is_staff":             true,
 	"measurement_template": true,
 	"notification_prefs":   true,
+	"privacy_prefs":        true,
 	"created_at":           true,
 }
 

@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { Glyph } from "../landing-glyphs";
 import { FAQ } from "../open-source-content";
-import { MOTION, TYPE } from "../landing-type";
+import { MOTION, ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { Section, SectionHeader } from "../parts";
 
@@ -45,7 +45,7 @@ function FaqRow({
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ln-accent",
         )}
       >
-        <span className={TYPE.heading}>{question}</span>
+        <span className={ty("heading")}>{question}</span>
         <Glyph
           name="chevron-down"
           data-testid="faq-chevron"
@@ -53,7 +53,7 @@ function FaqRow({
         />
       </button>
       {open ? (
-        <p id={`${id}-panel`} className={clsx(TYPE.body, "px-5 pb-4")}>
+        <p id={`${id}-panel`} className={clsx(ty("body"), "px-5 pb-4")}>
           {answer}
         </p>
       ) : null}

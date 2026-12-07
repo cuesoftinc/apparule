@@ -1343,6 +1343,8 @@
   "deleteAccountRetentionNote": "Records of paid orders may be kept where the law requires it.",
   "deleteAccountDelete": "Delete My Account",
   "deleteAccountKeep": "Keep My Account",
+  "deleteAccountLoadFailedTitle": "Couldn’t load your account",
+  "deleteAccountLoadFailedBody": "Check your connection and try again.",
   "deleteConfirmLead": "Are you sure? Type DELETE below to confirm. You will be signed out everywhere.",
   "deleteConfirmLoading": "Deleting your account",
   "deleteConfirmError": "Couldn’t delete your account. Try again.",
@@ -3201,5 +3203,53 @@
   "summaryReplayPublished": "Your replay is on your profile",
   "goLivePinnedNone": "None",
   "liveViewerCommentsOff": "Comments are off",
-  "goLivePinnedHint": "Choose a look"
+  "goLivePinnedHint": "Choose a look",
+  "safetyRestrictedTitle": "Messaging is restricted",
+  "safetyRestrictedBody": "You cannot send messages until {date} after reports from other members. You can still read your chats.",
+  "@safetyRestrictedBody": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "safetyRestrictedAsk": "Ask for Review",
+  "safetyRestrictedAsked": "We will take another look and tell you what we decide.",
+  "safetyRestrictedAskFailed": "Couldn’t send the request. Try again.",
+  "safetyReviewTitle": "Under Review",
+  "safetyReviewBack": "Back",
+  "safetyReviewBannerPost": "Your post is under review",
+  "safetyReviewBannerStory": "Your story is under review",
+  "safetyReviewBannerBody": "A person is taking a look at it. Usually within a day.",
+  "safetyReviewItemPost": "Your post",
+  "safetyReviewItemStory": "Your story",
+  "safetyReviewWhenToday": "Posted today · Hidden until reviewed",
+  "safetyReviewWhenEarlier": "Posted {date} · Hidden until reviewed",
+  "@safetyReviewWhenEarlier": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "safetyReviewStep": "Step {step} of {steps} · In Review",
+  "@safetyReviewStep": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "steps": { "type": "int" }
+    }
+  },
+  "safetyReviewNext": "What Happens Next",
+  "safetyReviewNextCheck": "A person checks it against the Community Guidelines.",
+  "safetyReviewNextNotify": "You get a notification as soon as we decide.",
+  "safetyReviewNextAppeal": "If we remove it, you can appeal once.",
+  "safetyReviewProfile": "Back to Profile",
+  "safetyReviewGuidelines": "Read Community Guidelines",
+  "safetyReviewErrorTitle": "Couldn’t load this review",
+  "safetyReviewErrorBody": "Check your connection and try again.",
+  "safetyReviewRetry": "Try Again",
+  "safetyReviewNoAccessTitle": "This item is not available",
+  "safetyReviewNoAccessBody": "It may have been removed, or it is not yours to see.",
+  "chatRemovedLine": "You were removed from this group",
+  "chatGoneTitle": "This chat is not available",
+  "chatGoneBody": "It may have been removed, or it is not open to you.",
+  "chatGoneAction": "Back to Messages",
+  "reportMoreLabel": "More",
+  "safetyReviewSeeDetails": "See Details"
 }

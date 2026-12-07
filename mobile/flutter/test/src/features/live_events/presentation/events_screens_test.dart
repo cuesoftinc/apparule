@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -11,6 +12,8 @@ import 'package:apparule/src/features/live_events/presentation/events_screen.dar
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -26,6 +29,7 @@ Future<void> _pump(
   bool designer = false,
   bool settle = true,
   DateTime? now,
+  SafetyRepositoryFake? safety,
 }) async {
   tester.view
     ..physicalSize = const Size(393, 1400)
@@ -43,6 +47,7 @@ Future<void> _pump(
     ),
     liveRepository: live,
     eventRepository: events,
+    safetyRepository: safety,
     overrides: <Override>[
       if (now != null)
         clockProvider.overrideWith(
@@ -284,6 +289,32 @@ void main() {
       await tester.tap(find.text('Going'));
       await tester.pumpAndSettle();
       expect(events.calls, contains('rsvp e1 going'));
+    });
+
+    testWidgets('the ⋯ control reports the event, the host has none', (
+      tester,
+    ) async {
+      final events = StubEvents()..list = <Event>[event('e1')];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const EventScreen(id: 'e1'),
+        StubLive(),
+        events,
+        safety: safety,
+      );
+      await tester.tap(find.bySemanticsLabel('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spam or scam'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Submit Report'));
+      await tester.pumpAndSettle();
+      expect(safety.filedReports.single.subject.kind, ReportSubjectKind.event);
+      expect(safety.filedReports.single.subject.id, 'e1');
+
+      final own = StubEvents()..list = <Event>[event('e2', isHost: true)];
+      await _pump(tester, const EventScreen(id: 'e2'), StubLive(), own);
+      expect(find.bySemanticsLabel('More'), findsNothing);
     });
 
     testWidgets('a live event offers Watch Live', (tester) async {

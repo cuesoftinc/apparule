@@ -96,4 +96,104 @@ void main() {
       isNull,
     );
   });
+
+  test('the restriction is the date GET /me carries', () async {
+    final restricted = RecordingDio(
+      (o, _) => jsonReply(200, {
+        'id': 'a1',
+        'messaging_restricted_until': '2026-12-12T09:00:00Z',
+      }),
+    );
+    final until = (await SafetyRepositoryApi(
+      dio: restricted.dio,
+    ).restrictionFor('anyone'))?.until;
+    expect(restricted.requests.single.options.path, '/api/v1/me');
+    expect(until?.toUtc(), DateTime.utc(2026, 12, 12, 9));
+
+    final free = RecordingDio(
+      (o, _) =>
+          jsonReply(200, {'id': 'a1', 'messaging_restricted_until': null}),
+    );
+    expect(
+      await SafetyRepositoryApi(dio: free.dio).restrictionFor('x'),
+      isNull,
+    );
+  });
+
+  test('Ask for Review posts to the restriction review route', () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(200, {'status': 'in_review', 'asked_at': 'x'}),
+    );
+    await SafetyRepositoryApi(dio: rig.dio).askForReview();
+    expect(rig.requests.single.options.method, 'POST');
+    expect(rig.requests.single.options.path, '/api/v1/me/restriction/review');
+  });
+
+  test('an item under review reads its stage and picture', () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(200, {
+        'id': 'st1',
+        'kind': 'story',
+        'title': 'Ivory set',
+        'posted_at': '2026-12-06T10:00:00Z',
+        'thumb_url': 'https://cdn.example.com/t.jpg',
+        'step': 2,
+        'steps': 4,
+      }),
+    );
+    final item = await SafetyRepositoryApi(dio: rig.dio).reviewItem('st1');
+    expect(rig.requests.single.options.path, '/api/v1/me/under-review/st1');
+    expect(item.story, isTrue);
+    expect(item.title, 'Ivory set');
+    expect((item.step, item.steps), (2, 4));
+    expect(item.imageUrl, 'https://cdn.example.com/t.jpg');
+  });
+
+  test('an item that is not yours reads as no access', () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(404, {
+        'error': {
+          'code': 'not_found',
+          'message': 'gone',
+          'details': <String, Object?>{},
+        },
+      }),
+    );
+    await expectLater(
+      SafetyRepositoryApi(dio: rig.dio).reviewItem('other'),
+      throwsA(isA<NoAccessError>()),
+    );
+  });
+
+  test('the list of items under review reads every row', () async {
+    final rig = RecordingDio(
+      (o, _) => jsonReply(200, {
+        'items': [
+          {
+            'id': 'p1',
+            'kind': 'post',
+            'title': '',
+            'posted_at': '2026-12-06T10:00:00Z',
+            'thumb_url': null,
+            'step': 2,
+            'steps': 4,
+          },
+          {
+            'id': 's1',
+            'kind': 'story',
+            'title': 'Ivory set',
+            'posted_at': '2026-12-06T11:00:00Z',
+            'thumb_url': null,
+            'step': 2,
+            'steps': 4,
+          },
+        ],
+        'next_cursor': null,
+      }),
+    );
+    final items = await SafetyRepositoryApi(dio: rig.dio).underReview();
+    expect(rig.requests.first.options.path, '/api/v1/me/under-review');
+    expect(items.map((i) => i.id), <String>['p1', 's1']);
+    expect(items.map((i) => i.story), <bool>[false, true]);
+  });
 }

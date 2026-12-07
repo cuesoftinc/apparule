@@ -4,6 +4,17 @@ import "./globals.css";
 import { ThemeProvider, themeInitScript } from "@/design/ThemeProvider";
 import { AuthProvider } from "@/auth/AuthContext";
 import SkipLink from "@/components/ui/SkipLink";
+import {
+  CUESOFT_URL,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  openGraph,
+  twitter,
+} from "@/data/seo";
+import { structuredData } from "@/data/structured-data";
+import { isOpenSourceEdition } from "@/lib/edition";
+import { siteUrl } from "@/lib/site";
 
 // Design-system type (Figma file A): Plus Jakarta Sans for body and labels,
 // Space Grotesk for names, titles, counts and prices; self-hosted via
@@ -17,16 +28,45 @@ const grotesk = Space_Grotesk({
   variable: "--font-grotesk",
 });
 
-export const metadata: Metadata = {
-  // Absolute base for og/twitter images, canonicals and other metadata
-  // URLs (SEO plumbing).
-  metadataBase: new URL("https://apparule.cuesoft.io"),
-  title: "Apparule",
-  description:
-    "Precision measurement meets social fashion — capture your measurements, discover designers, commission outfits.",
-  // Every route's canonical is its own path, resolved against metadataBase.
-  alternates: { canonical: "./" },
-};
+const KEYWORDS = [
+  SITE_NAME,
+  "fashion social app",
+  "made to measure",
+  "body measurements",
+  "3D body",
+  "designers",
+];
+
+// A function, not a constant: the edition and origin are read when the page is built.
+export function generateMetadata(): Metadata {
+  return {
+    // Absolute base for og/twitter images, canonicals and other metadata urls.
+    metadataBase: new URL(siteUrl()),
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    applicationName: SITE_NAME,
+    keywords: isOpenSourceEdition()
+      ? [...KEYWORDS, "open source", "self-hosted"]
+      : KEYWORDS,
+    authors: [{ name: "Cuesoft", url: CUESOFT_URL }],
+    creator: "Cuesoft",
+    publisher: "Cuesoft",
+    // Every route's canonical is its own path, resolved against metadataBase.
+    alternates: { canonical: "./" },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+      },
+    },
+    openGraph: openGraph("/", SITE_TITLE, SITE_DESCRIPTION),
+    twitter: twitter(SITE_TITLE, SITE_DESCRIPTION),
+  };
+}
 
 export default function RootLayout({
   children,
@@ -46,6 +86,13 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col bg-bg text-text">
+        {structuredData().map((node) => (
+          <script
+            key={String(node["@type"])}
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(node) }}
+          />
+        ))}
         {/* first focusable on every route; targets the
             route's single <main id="main">. */}
         <SkipLink />

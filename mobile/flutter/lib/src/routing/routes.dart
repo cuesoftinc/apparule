@@ -65,6 +65,7 @@ import 'package:apparule/src/features/reels/presentation/reel_details_screen.dar
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
+import 'package:apparule/src/features/safety/presentation/under_review_screen.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
@@ -787,6 +788,17 @@ class EventRoute extends GoRouteData with $EventRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       EventScreen(id: id);
+}
+
+@TypedGoRoute<UnderReviewRoute>(path: '/under-review/:id')
+class UnderReviewRoute extends GoRouteData with $UnderReviewRoute {
+  const UnderReviewRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      UnderReviewScreen(id: id);
 }
 
 @TypedGoRoute<EventAttendeesRoute>(path: '/events/:id/attendees')

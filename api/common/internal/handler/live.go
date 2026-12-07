@@ -11,7 +11,7 @@ import (
 
 func (h *Handlers) LiveList(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.LiveList(r.Context(), principal(r), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) CreateLive(w http.ResponseWriter, r *http.Request) {
@@ -20,7 +20,7 @@ func (h *Handlers) CreateLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.CreateLive(r.Context(), principal(r), r.Header.Get("Idempotency-Key"), in)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 // LiveIngest answers 202 with Retry-After while api/media opens the channel.
@@ -31,37 +31,37 @@ func (h *Handlers) LiveIngest(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) StartLive(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.StartLive(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) EndLive(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.EndLive(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) Live(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Live(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) LiveSummary(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.LiveSummary(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) JoinLive(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.JoinLive(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) LiveComments(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.LiveComments(r.Context(), principal(r), r.PathValue("id"), r.URL.Query().Get("after"), paging(r).Limit)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) PostLiveComment(w http.ResponseWriter, r *http.Request) {
@@ -72,7 +72,7 @@ func (h *Handlers) PostLiveComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.PostLiveComment(r.Context(), principal(r), r.PathValue("id"), in.Body)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) LiveReact(w http.ResponseWriter, r *http.Request) {
@@ -121,7 +121,7 @@ func (h *Handlers) PublishReplay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.PublishReplay(r.Context(), principal(r), r.PathValue("id"), in.Caption)
-	respond(w, r, http.StatusAccepted, out, err)
+	h.respond(w, r, http.StatusAccepted, out, err)
 }
 
 func (h *Handlers) CutLive(w http.ResponseWriter, r *http.Request) {

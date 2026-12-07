@@ -31,6 +31,7 @@ function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
         postId={postId}
         variant="page"
         signedOut={!signedIn}
+        onSignInRequired={() => router.push("/signin")}
         onBack={() =>
           window.history.length > 1 ? router.back() : router.push("/dashboard")
         }
