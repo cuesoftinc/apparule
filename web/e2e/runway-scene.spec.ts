@@ -14,8 +14,9 @@ const VIEWS = [
 ] as const;
 // Pure black cannot come from the lit venue or from her, only from a slab.
 const SLAB_MAX_SHARE = 0.002;
-// Her gown's blue: enough of it in the canvas to know she was drawn.
-const WALKER_MIN_SHARE = 0.004;
+// Her gown's blue: enough of it in the canvas to know she was drawn (the venue plates
+// alone read 0, she reads 0.0016 far down the runway on a phone).
+const WALKER_MIN_SHARE = 0.0008;
 // The top of her gown at the end of the walk, as a share of the canvas height.
 const BODICE_TOP_MIN = 0.16;
 
@@ -107,7 +108,7 @@ for (const view of VIEWS) {
       expect(
         samples[2].blue,
         "she grows as she walks towards the camera",
-      ).toBeGreaterThan(samples[0].blue * 2);
+      ).toBeGreaterThan(samples[0].blue * 3);
       expect(
         samples[2].top,
         "her gown's top stays well under the frame's top",
