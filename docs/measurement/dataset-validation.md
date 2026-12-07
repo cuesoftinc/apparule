@@ -1010,7 +1010,7 @@ Not a fix: the girth targets. Fitted to the tape the girths are within 2.0 cm fo
 
 ## Rerun
 
-All commands run from the repository root; they read the dataset folders (never copied into git) and write every number to `VALIDATION_OUT`, outside the repository.
+All commands run from the repository root; they read the dataset folders (never copied into git) and write every number to `VALIDATION_OUT`, outside the repository. The tables here were written from `~/work/apparule-datasets-out/run4`: the 5 Dec run's 1,296 fits (`run3`) with the prior stage rerun on 7 Dec for the reported-height columns (`run.py prior`; every number `run3` held is unchanged, and the length-spread table gained the shoulder rows the text already cited), and E from `~/work/apparule-measure-photos`.
 
 | Target | What it does | Time |
 | --- | --- | --- |
