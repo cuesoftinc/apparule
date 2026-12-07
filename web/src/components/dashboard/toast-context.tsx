@@ -3,7 +3,9 @@
 // Dashboard toast host — view-layer surface for the MI-18 contract:
 // optimistic-action failures re-toast with Retry; success/neutral toasts
 // auto-dismiss (design.md §3 Toast). Pure UI state, so it lives with the
-// views, not the controllers.
+// views, not the controllers. From 744 the stack centres on the content
+// beside the 72 px rail, not on the window; on a phone it floats above the
+// tab bar.
 import {
   createContext,
   useCallback,
@@ -56,7 +58,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 ? (
         <div
           aria-live="polite"
-          className="fixed inset-x-0 bottom-24 z-50 md:bottom-6 flex flex-col items-center gap-2 px-4"
+          data-toast-host=""
+          className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 md:bottom-6 md:left-[72px] md:px-8 *:pointer-events-auto"
         >
           {toasts.map((t) => (
             <Toast
