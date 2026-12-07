@@ -10,7 +10,7 @@ import { LandingButton, Section } from "../parts";
 // Final call to action: a tinted card with the close, Try Cloud and Self Host (one column on phones), and the MIT line.
 export function FinalCallSection() {
   return (
-    <Section tone="ground" labelledBy="final-call-heading">
+    <Section labelledBy="final-call-heading">
       <Reveal className="flex flex-col items-center gap-6 rounded-[20px] bg-ln-accent-tint px-5 py-10 text-center min-[744px]:px-10 min-[744px]:py-16">
         <h2
           id="final-call-heading"

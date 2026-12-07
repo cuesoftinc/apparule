@@ -1,17 +1,17 @@
 import clsx from "clsx";
-import { HOW_PHONES, SECTION_COPY, STEPS } from "./landing-content";
-import type { CSSProperties } from "react";
+import { Device } from "./device/Recording";
+import { HOW_PHONES } from "./landing-clips";
+import { SECTION_COPY, STEPS } from "./landing-content";
 import { Reveal } from "./motion/Reveal";
-import { LivePhone } from "./motion/LivePhone";
 import { FeatureCard, Section, SectionHeader } from "./parts";
 
 // Five equal step cards on one grid: five tracks from lg; on tablets six
-// tracks, three cards then two centred; one column on phones. Three phones
+// tracks, three cards then two centred; one column on phones. Three devices
 // of the app (capture, check, request) sit under the steps.
 export function HowItWorks() {
   const copy = SECTION_COPY.how;
   return (
-    <Section id="how-it-works" tone="ground" labelledBy="how-heading">
+    <Section id="how-it-works" labelledBy="how-heading">
       <div className="flex flex-col gap-10">
         <SectionHeader {...copy} titleId="how-heading" />
         <ol
@@ -22,11 +22,10 @@ export function HowItWorks() {
             <Reveal
               as="li"
               key={step.title}
-              tilt
-              radius={20}
-              fill
+              media
+              step={index}
               className={clsx(
-                "min-[744px]:col-span-2 lg:col-span-1",
+                "flex min-w-0 flex-col min-[744px]:col-span-2 lg:col-span-1 [&>*]:min-w-0 [&>*]:flex-1",
                 index === 3 && "min-[744px]:col-start-2 lg:col-start-auto",
               )}
             >
@@ -44,17 +43,17 @@ export function HowItWorks() {
           data-grid="strip"
           className="m-0 mx-auto flex w-full max-w-[830px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8 lg:gap-[49px]"
         >
-          {HOW_PHONES.map((phone, index) => (
+          {HOW_PHONES.map((clip, index) => (
             <Reveal
               as="li"
-              key={phone.screen}
-              from="fan"
-              style={{ "--ln-fr": `${(index - 1) * 6}deg` } as CSSProperties}
+              key={clip.alt}
+              media
+              step={index}
               className="min-w-0 flex-1"
             >
-              <LivePhone
-                {...phone}
-                index={index}
+              <Device
+                clip={clip}
+                size="interim"
                 sizes="(min-width: 1024px) 244px, (min-width: 744px) 200px, 112px"
               />
             </Reveal>

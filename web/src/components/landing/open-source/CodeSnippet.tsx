@@ -16,13 +16,16 @@ const CHIP = clsx(
   TYPE.label,
   MOTION,
   FOCUS,
-  "active:scale-[0.98] motion-reduce:active:scale-100",
+  "cursor-pointer",
 );
 const CHIP_OFF = clsx(
   INK.text,
   "border border-ln-line hover:bg-ln-accent-tint active:bg-ln-line",
 );
-const CHIP_ON = clsx(INK.onAccent, "bg-ln-accent hover:bg-ln-accent-pressed");
+const CHIP_ON = clsx(
+  INK.onAccent,
+  "bg-ln-accent hover:bg-ln-accent-pressed active:bg-ln-accent-pressed ln-press-overlay",
+);
 
 /**
  * Code Snippet (Figma): tabs and a Copy chip on a raised card, the commands in Code below.

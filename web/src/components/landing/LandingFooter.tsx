@@ -2,38 +2,37 @@ import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
-import { FOCUS, MOTION, ty } from "./landing-type";
-import { Reveal } from "./motion/Reveal";
+import { CONTROL, STATE, ty } from "./landing-type";
 import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,
-// Help), a hairline, then the legal line (ruling C39) and the price note.
+// Help), a hairline, then the legal line (ruling C39). Nothing in the footer
+// moves; its links change colour only.
 export function LandingFooter() {
   const { legal } = FOOTER;
   const columns = isOpenSourceEdition()
     ? [...FOOTER.columns, OPEN_SOURCE_FOOTER_COLUMN]
     : FOOTER.columns;
   return (
-    <footer className="border-t border-ln-line bg-ln-surface py-10">
+    <footer className="border-t border-ln-line bg-ln-ground py-10">
       <Container className="flex flex-col gap-8">
         <div className="flex flex-col justify-between gap-8 lg:flex-row">
-          <Reveal className="flex flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-2">
             <a
               href="#top"
               aria-label="Apparule, back to the top"
-              className={clsx("rounded-lg", FOCUS)}
+              className={clsx("rounded-lg", CONTROL, STATE.ghost)}
             >
               <BrandWordmark className="block h-7 w-auto" />
             </a>
             <p className={clsx(ty("body"), "max-w-[320px]")}>
               {FOOTER.tagline}
             </p>
-          </Reveal>
+          </div>
           <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
             {columns.map((column) => (
-              <Reveal
-                as="nav"
+              <nav
                 key={column.heading}
                 aria-label={column.heading}
                 className="flex flex-col gap-1"
@@ -47,11 +46,10 @@ export function LandingFooter() {
                       <a
                         href={link.href}
                         className={clsx(
-                          ty("body"),
-                          "block rounded-lg px-2 py-[11.5px]",
-                          MOTION,
-                          FOCUS,
-                          "hover:bg-ln-accent-tint hover:text-ln-accent-pressed",
+                          ty("footerLink"),
+                          "block rounded-lg px-2 py-3",
+                          CONTROL,
+                          STATE.link,
                         )}
                       >
                         {link.label}
@@ -59,13 +57,12 @@ export function LandingFooter() {
                     </li>
                   ))}
                 </ul>
-              </Reveal>
+              </nav>
             ))}
           </div>
         </div>
         <hr className="m-0 h-px border-0 bg-ln-line" />
-        <Reveal
-          from="fade"
+        <div
           className={clsx(
             ty("caption"),
             "flex flex-col justify-between gap-2 min-[744px]:flex-row",
@@ -77,7 +74,7 @@ export function LandingFooter() {
               href={legal.href}
               target="_blank"
               rel="noreferrer"
-              className={clsx("rounded-sm hover:text-ln-text", FOCUS)}
+              className={clsx("rounded-sm", CONTROL, STATE.ghost)}
             >
               {legal.company}
             </a>
@@ -86,13 +83,13 @@ export function LandingFooter() {
               href={legal.href}
               target="_blank"
               rel="noreferrer"
-              className={clsx("rounded-sm hover:text-ln-text", FOCUS)}
+              className={clsx("rounded-sm", CONTROL, STATE.ghost)}
             >
               {legal.company}
             </a>
             {legal.after}
           </p>
-        </Reveal>
+        </div>
       </Container>
     </footer>
   );

@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { Glyph } from "../landing-glyphs";
 import { FAQ } from "../open-source-content";
-import { MOTION, ty } from "../landing-type";
+import { MOTION, STATE, ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { Section, SectionHeader } from "../parts";
 
@@ -41,15 +41,14 @@ function FaqRow({
         className={clsx(
           "flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl px-5 py-4 text-left",
           MOTION,
-          "hover:bg-ln-hover active:bg-ln-pressed",
+          STATE.ghost,
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ln-accent",
         )}
       >
-        <span className={ty("heading")}>{question}</span>
+        <span className={ty("item")}>{question}</span>
         <Glyph
-          name="chevron-down"
+          name={open ? "chevron-up" : "chevron-down"}
           data-testid="faq-chevron"
-          className={clsx(MOTION, open && "rotate-180")}
         />
       </button>
       {open ? (
@@ -82,7 +81,7 @@ export function FaqSection() {
   }, [deepLink]);
 
   return (
-    <Section id="faq" tone="ground" labelledBy="faq-heading">
+    <Section id="faq" labelledBy="faq-heading">
       <div className="grid gap-6 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-10">
         <SectionHeader
           eyebrow={FAQ.eyebrow}

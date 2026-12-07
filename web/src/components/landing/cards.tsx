@@ -1,0 +1,274 @@
+import type { ReactNode } from "react";
+import clsx from "clsx";
+import { Glyph, type GlyphName } from "./landing-glyphs";
+import { LandingImage } from "./LandingImage";
+import { ty } from "./landing-type";
+import { FitsYou, Pill } from "./parts";
+import type {
+  DesignerContent,
+  FeedPostContent,
+  LookContent,
+} from "./landing-content";
+
+// The app's cards as samples (Figma Feed Post, Look Card, Designer Card):
+// display only, nothing to tap, hover or press; numbers render their final
+// values. They keep the Figma components' own type: the cards grow, their
+// text does not.
+/** The one card frame (§1.4): surface, a 1 px hairline, radius 20, the picture flush and clipped by the card. */
+export const CARD =
+  "overflow-hidden rounded-(--ln-radius-card) border border-ln-line bg-ln-surface";
+
+/**
+ * Story Ring, Unseen, size S (Figma Story Ring 276:892): a 44 px target, a
+ * separate 2 px solid ring 32 px across, a 2 px clear gap, then the 24 px
+ * photo with its 1 px hairline.
+ */
+function StoryRing({
+  picture,
+  name,
+}: {
+  picture: DesignerContent["picture"];
+  name: string;
+}) {
+  return (
+    <span
+      data-story-ring="unseen"
+      className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-solid border-ln-accent"
+    >
+      <span className="size-6 overflow-hidden rounded-full border border-ln-line">
+        <LandingImage
+          picture={picture}
+          alt={`Photo of ${name}`}
+          sizes="24px"
+          className="size-full object-cover"
+          position="50% 30%"
+        />
+      </span>
+    </span>
+  );
+}
+
+// Media Action, Inline (Figma 465:5080): 44 px target, 10 px padding, a 24 px
+// glyph, a 4 px gap, the count in Count (Space Grotesk 500, 14/20, tabular).
+// Display only: no hover, pressed, pointer or focus.
+function Action({ glyph, count }: { glyph: GlyphName; count?: string }) {
+  return (
+    <span
+      data-display=""
+      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full p-2.5"
+    >
+      <Glyph name={glyph} />
+      {count ? <span className={ty("count")}>{count}</span> : null}
+    </span>
+  );
+}
+
+/** A feed post of the app, shown as a sample: display only, nothing to tap. */
+export function FeedPost({
+  post,
+  eager = false,
+  sizes,
+  className,
+  peek = false,
+  span = false,
+}: {
+  post: FeedPostContent;
+  eager?: boolean;
+  sizes: string;
+  className?: string;
+  /** Header and picture only, as the hero shows the post. */
+  peek?: boolean;
+  /** Spans more than one grid row (checked by the grid test). */
+  span?: boolean;
+}) {
+  return (
+    <article
+      data-display=""
+      data-span={span || undefined}
+      aria-label={`Sample post by ${post.designer}`}
+      className={clsx("flex min-w-0 flex-col bg-ln-surface", className)}
+    >
+      <header className="flex items-center gap-2 py-0.5 pr-1 pl-3">
+        <span className="grid size-11 shrink-0 place-items-center">
+          <StoryRing picture="designer-red-gele" name={post.designer} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={clsx(ty("name"), "truncate")}>{post.designer}</span>
+          <span className={clsx(ty("cardCaption"), "truncate")}>
+            {post.place}
+          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          className="grid min-h-11 min-w-11 place-items-center"
+        >
+          <Glyph name="menu" />
+        </span>
+      </header>
+      <div
+        className={clsx(
+          "w-full overflow-hidden",
+          peek ? "aspect-[320/334]" : "aspect-[393/491.25]",
+        )}
+      >
+        <LandingImage
+          picture={post.picture}
+          alt={post.alt}
+          sizes={sizes}
+          eager={eager}
+          className="size-full object-cover"
+          position={post.position}
+        />
+      </div>
+      {peek ? null : <PostFooter post={post} />}
+    </article>
+  );
+}
+
+function PostFooter({ post }: { post: FeedPostContent }) {
+  return (
+    <>
+      <div aria-hidden="true" className="flex items-center px-1.5">
+        <Action glyph="heart" count={post.likes} />
+        <Action glyph="comment" count={post.comments} />
+        <Action glyph="repost" count={post.reposts} />
+        <Action glyph="share" count={post.shares} />
+        <span className="flex-1" />
+        <Action glyph="hanger" />
+      </div>
+      <div className="flex items-center gap-2 px-4 pt-1 pb-2">
+        <span className={ty("price")}>{post.price}</span>
+        <span className={clsx(ty("cardCaption"), "whitespace-nowrap")}>
+          {post.aboutPrice}
+        </span>
+        <FitsYou />
+      </div>
+      <p className={clsx(ty("bodyPrimary"), "px-4")}>{post.caption}</p>
+      {post.commentsLink ? (
+        <p
+          className={clsx(ty("cardCaption"), "flex min-h-11 items-center px-4")}
+        >
+          {post.commentsLink}
+        </p>
+      ) : null}
+      {post.age ? (
+        <p className={clsx(ty("cardCaption"), "px-4 pb-4")}>{post.age}</p>
+      ) : null}
+    </>
+  );
+}
+
+/** The text block under a card photo: one height on every card type, so photos side by side are equally tall. */
+const CARD_BODY = "flex min-h-[8.5rem] flex-col items-start gap-1 p-3";
+
+/** The photo of a look or designer card: at least `minHeight`, and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
+function CardPhoto({
+  minHeight,
+  children,
+}: {
+  minHeight: number;
+  children: ReactNode;
+}) {
+  return (
+    <div data-photo="" className="relative w-full flex-1" style={{ minHeight }}>
+      {children}
+    </div>
+  );
+}
+
+/** A look card: picture, name, designer and city, price, the Fits You badge. */
+export function LookCard({
+  look,
+  sponsored = false,
+  imageHeight = 124,
+  sizes,
+}: {
+  look: LookContent;
+  sponsored?: boolean;
+  imageHeight?: number;
+  sizes: string;
+}) {
+  return (
+    <article
+      data-display=""
+      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+    >
+      <CardPhoto minHeight={imageHeight}>
+        <LandingImage
+          picture={look.picture}
+          alt={look.alt}
+          sizes={sizes}
+          className="absolute inset-0 size-full object-cover"
+          position={look.position}
+        />
+        {sponsored ? (
+          <Pill className="absolute bottom-1.5 left-2 px-2 py-[3px]">
+            Sponsored
+          </Pill>
+        ) : null}
+      </CardPhoto>
+      <div className={CARD_BODY}>
+        <h3 className={clsx(ty("bodyStrong"), "w-full truncate")}>
+          {look.name}
+        </h3>
+        <p className={clsx(ty("cardCaption"), "w-full truncate")}>
+          {look.designer} &middot; {look.city}
+        </p>
+        <p className={ty("money")}>{look.price}</p>
+        <FitsYou />
+      </div>
+    </article>
+  );
+}
+
+/** A designer card (Figma Designer Card): picture, name over city and speciality, followers, a Follow pill (display only). */
+export function DesignerCard({
+  designer,
+  imageHeight = 124,
+  sizes,
+}: {
+  designer: DesignerContent;
+  imageHeight?: number;
+  sizes: string;
+}) {
+  return (
+    <article
+      data-display=""
+      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+    >
+      <CardPhoto minHeight={imageHeight}>
+        <LandingImage
+          picture={designer.picture}
+          alt={designer.alt}
+          sizes={sizes}
+          className="absolute inset-0 size-full object-cover"
+          position={designer.position}
+        />
+      </CardPhoto>
+      <div className={CARD_BODY}>
+        <div className="flex w-full min-w-0 flex-col gap-0.5">
+          <h3 className={clsx(ty("name"), "w-full truncate")}>
+            {designer.name}
+          </h3>
+          <p className={clsx(ty("cardCaption"), "w-full truncate")}>
+            {designer.city} &middot; {designer.speciality}
+          </p>
+        </div>
+        <p className={clsx(ty("captionPrimary"), "w-full truncate")}>
+          {designer.followers}
+        </p>
+        <span className="flex h-11 items-center">
+          <span
+            data-display=""
+            className={clsx(
+              ty("label"),
+              "inline-flex h-8 items-center rounded-full border border-ln-line px-3",
+            )}
+          >
+            Follow
+          </span>
+        </span>
+      </div>
+    </article>
+  );
+}

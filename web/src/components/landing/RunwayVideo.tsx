@@ -9,8 +9,8 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { PlayMark } from "./landing-glyphs";
-import { FOCUS, MOTION, ty } from "./landing-type";
+import { PauseMark, PlayMark, ReplayMark } from "./landing-glyphs";
+import { CONTROL, FOCUS, MOTION, STATE, ty } from "./landing-type";
 import { Pill } from "./parts";
 
 /** The clip's length in seconds, shown until the file reports its own. */
@@ -27,24 +27,6 @@ export function formatClock(seconds: number): string {
   const whole =
     Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
-function PauseMark({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      data-glyph="pause-16"
-      className={clsx("size-4 shrink-0", className)}
-    >
-      <path d="M5.5 4V12M10.5 4V12" />
-    </svg>
-  );
 }
 
 function clipUrl(video: HTMLVideoElement, tileWidth: number): string {
@@ -64,7 +46,8 @@ interface RunwayVideoProps {
 // Runway Walk: a real, silent clip over the walk picture with its Motion Cue
 // as the controls. It starts muted and inline once half the tile is in view
 // (never under Reduce Motion, which keeps the still until Play is pressed),
-// pauses out of view, and the cue plays, pauses and scrubs it. The still and the
+// pauses out of view and resumes, plays once and holds its last frame (the
+// cue then offers Replay), and the cue plays, pauses and scrubs it. The still and the
 // clip's first frame are different compositions, so the clip replaces the still
 // in one step: a fade would show both models at once. Place it inside
 // a `relative overflow-hidden` tile that already shows the poster picture.
@@ -79,12 +62,14 @@ export function RunwayVideo({
   const thumbRef = useRef<HTMLSpanElement>(null);
   const inView = useRef(false);
   const userPaused = useRef(false);
+  const ended = useRef(false);
   const reduced = useRef(false);
   const pendingSeek = useRef<number | null>(null);
   const shownSecond = useRef(0);
   const duration = useRef(RUNWAY_CLIP_SECONDS);
 
   const [playing, setPlaying] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [shown, setShown] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   const [second, setSecond] = useState(0);
@@ -139,6 +124,7 @@ export function RunwayVideo({
       const want =
         inView.current &&
         !userPaused.current &&
+        !ended.current &&
         !reduced.current &&
         document.visibilityState === "visible";
       if (want) start();
@@ -186,6 +172,8 @@ export function RunwayVideo({
     if (!video) return;
     if (video.paused) {
       userPaused.current = false;
+      ended.current = false;
+      setFinished(false);
       start();
     } else {
       userPaused.current = true;
@@ -236,7 +224,6 @@ export function RunwayVideo({
         aria-hidden="true"
         tabIndex={-1}
         muted
-        loop
         playsInline
         preload="none"
         poster={poster}
@@ -265,6 +252,10 @@ export function RunwayVideo({
           setShown(true);
         }}
         onPause={() => setPlaying(false)}
+        onEnded={() => {
+          ended.current = true;
+          setFinished(true);
+        }}
         onSeeked={(event) => {
           setShown(true);
           if (!scrubbing) paint(event.currentTarget.currentTime);
@@ -285,16 +276,24 @@ export function RunwayVideo({
         <button
           type="button"
           data-testid="runway-play"
-          aria-label={playing ? "Pause Runway Walk" : "Play Runway Walk"}
+          aria-label={
+            playing
+              ? "Pause Runway Walk"
+              : finished
+                ? "Replay Runway Walk"
+                : "Play Runway Walk"
+          }
           onClick={toggle}
           className={clsx(
-            "-m-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-ln-line active:scale-[0.94] motion-reduce:active:scale-100",
-            FOCUS,
-            MOTION,
+            "-m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full",
+            CONTROL,
+            STATE.ghost,
           )}
         >
           {playing ? (
             <PauseMark className="text-ln-text" />
+          ) : finished ? (
+            <ReplayMark className="text-ln-text" />
           ) : (
             <PlayMark className="text-ln-text" />
           )}

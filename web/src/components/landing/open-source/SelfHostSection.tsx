@@ -13,7 +13,7 @@ import { CodeSnippet } from "./CodeSnippet";
 export function SelfHostSection() {
   const copy = SELF_HOST;
   return (
-    <Section id="self-host" tone="surface" labelledBy="self-host-heading">
+    <Section id="self-host" labelledBy="self-host-heading">
       <div className="flex flex-col gap-10">
         <div className="max-w-[720px]">
           <SectionHeader

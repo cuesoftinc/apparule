@@ -49,13 +49,9 @@ describe("OpenSourceSections", () => {
       "community",
       "",
     ]);
-    expect(sections.map((s) => s.dataset.tone)).toEqual([
-      "ground",
-      "surface",
-      "ground",
-      "surface",
-      "ground",
-    ]);
+    // one ground under every section: the surface stripes are gone (C85 §1.4)
+    for (const section of sections)
+      expect(section.className).toMatch(/\bbg-ln-ground\b/);
     for (const section of sections)
       expect(section).toHaveAttribute("data-section");
     expect(container.querySelectorAll("h2")).toHaveLength(5);

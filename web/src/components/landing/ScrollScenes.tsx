@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import clsx from "clsx";
 import { SCENES, SECTION_COPY, type Scene } from "./landing-content";
 import { ty } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
-import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
+import { registerSurface } from "./scenes/sceneManager";
 
 // The card stacks photo over text below 1024; from 1024 the photo takes 58% of the card with the text beside it.
 // The photo keeps the master's 520:512 ratio and never outgrows the room under the pinned stage.
@@ -26,12 +26,12 @@ export const SCENE_SCRUB_CLASS =
   "h-[140svh] min-[744px]:h-[200svh] motion-reduce:hidden";
 
 // One scene: a tall track whose scroll position plays a three.js scene in a
-// sticky canvas. Only the title and the caption of the moment show.
+// sticky canvas. Only the title and the caption of the moment show; no
+// status text is ever drawn over or instead of the scene.
 function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<SurfaceStatus>("loading");
 
   useEffect(() => {
     const trackEl = track.current;
@@ -43,7 +43,7 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
       track: trackEl,
       stage: stageEl,
       canvas: canvasEl,
-      onStatus: setStatus,
+      onStatus: () => {},
     });
   }, [scene]);
 
@@ -70,26 +70,9 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
               aria-label={scene.description}
               className="absolute inset-0 block size-full"
             />
-            {status === "loading" ? (
-              <p
-                className={clsx(
-                  ty("caption"),
-                  "pointer-events-none absolute inset-0 grid place-items-center",
-                )}
-              >
-                Loading the 3D scene
-              </p>
-            ) : null}
-            {status === "unavailable" ? (
-              <div className="absolute inset-0 grid place-items-center bg-ln-surface p-6">
-                <p className={ty("bodyStrong")}>
-                  This device cannot draw the 3D scene.
-                </p>
-              </div>
-            ) : null}
           </div>
           <div className={SCENE_TEXT_CLASS}>
-            <h3 className={ty("section")}>{scene.title}</h3>
+            <h3 className={ty("chapter")}>{scene.title}</h3>
             <p className={ty("lead")}>{scene.description}</p>
           </div>
         </div>
@@ -106,7 +89,7 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
 export function ScrollScenes() {
   const copy = SECTION_COPY.scenes;
   return (
-    <Section id="scenes" tone="surface" labelledBy="scenes-heading">
+    <Section id="scenes" labelledBy="scenes-heading">
       <div className="flex flex-col gap-10">
         <SectionHeader {...copy} titleId="scenes-heading" />
         {SCENES.map((scene, index) => (

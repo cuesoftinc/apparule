@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "generate:openapi": "node scripts/generate-openapi-asset.mjs",
-    "generate:live-phone-bg": "node scripts/generate-live-phone-bg.mjs",
     "predev": "npm run generate:openapi",
     "dev": "next dev",
     "prebuild": "npm run generate:openapi",

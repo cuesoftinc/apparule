@@ -16,7 +16,7 @@ export function DevelopersSection() {
   const stars = useGithubStars();
   const copy = DEVELOPERS;
   return (
-    <Section id="developers" tone="ground" labelledBy="developers-heading">
+    <Section id="developers" labelledBy="developers-heading">
       <div className="flex flex-col gap-10">
         <div className="max-w-[720px]">
           <SectionHeader
@@ -27,14 +27,14 @@ export function DevelopersSection() {
           />
         </div>
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 lg:grid-cols-3 lg:gap-6">
-          {copy.topics.map((topic) => (
+          {copy.topics.map((topic, index) => (
             <Reveal
               as="li"
               key={topic.title}
               data-testid="dev-topic-card"
-              tilt
-              radius={20}
-              fill
+              media
+              step={index}
+              className="flex min-w-0 flex-col [&>*]:min-w-0 [&>*]:flex-1"
             >
               <FeatureCard
                 icon={topic.icon}

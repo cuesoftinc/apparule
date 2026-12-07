@@ -14,7 +14,7 @@ import { LandingButton, Section, SectionHeader } from "../parts";
 export function CommunitySection() {
   const { card } = COMMUNITY;
   return (
-    <Section id="community" tone="surface" labelledBy="community-heading">
+    <Section id="community" labelledBy="community-heading">
       <div className="flex flex-col gap-10">
         <SectionHeader
           eyebrow={COMMUNITY.eyebrow}
@@ -27,7 +27,7 @@ export function CommunitySection() {
               <DiscordMark size={22} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className={ty("heading")}>{card.title}</p>
+              <p className={ty("item")}>{card.title}</p>
               <p data-testid="member-badge" className={ty("body")}>
                 {card.line}
               </p>

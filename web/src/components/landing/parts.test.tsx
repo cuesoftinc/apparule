@@ -11,7 +11,8 @@ import {
 } from "./landing-content";
 import { GLYPHS } from "./landing-glyphs";
 import { TYPE } from "./landing-type";
-import { DesignerCard, FeedPost, LandingIcon, LookCard } from "./parts";
+import { DesignerCard, FeedPost, LookCard } from "./cards";
+import { LandingIcon } from "./parts";
 
 // The landing cards are hand drawn from the in-app redesigns: these tests pin
 // the small details (icons, ring, type roles, truncation) to the Figma masters.
@@ -95,7 +96,7 @@ describe("landing cards: type roles", () => {
     expect(TYPE.money).toContain("font-medium");
     expect(TYPE.bodyStrong).toContain(body);
     expect(TYPE.bodyStrong).toContain("font-semibold");
-    expect(TYPE.caption).toContain(body);
+    expect(TYPE.cardCaption).toContain(body);
     expect(TYPE.label).toContain(body);
     expect(TYPE.label).toContain("font-semibold");
   });

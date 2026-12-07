@@ -175,7 +175,7 @@ const SHADOW_OCCLUSION =
 // follows her soles frame by frame), fading from the knees down so only a
 // faint mirror of the legs shows on a glossy floor.
 const REFLECTION_CANVAS =
-  "pointer-events-none absolute inset-0 size-full opacity-0 transition-[filter] duration-700 ease-out";
+  "pointer-events-none absolute inset-0 size-full opacity-0";
 // Her poster frame is the only thing of hers painted until the canvas shows a
 // frame of the clip, so she is on the runway before the clip loads. It is a CSS
 // background inside the stage, which the reduced-motion media query hides, so
@@ -186,7 +186,7 @@ const REFLECTION_CANVAS =
 // (WebKit does that on a bare video while scripts are off); where no canvas can
 // be had the poster stays and the video stays transparent.
 const POSTER_LAYER =
-  "pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-[filter] duration-700 ease-out";
+  "pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat";
 
 // Reduce Motion gallery (Figma Gallery Desktop and Phone, Light and Dark):
 // cards are 960x540 from lg and 300x460 on phones; the counter with its
@@ -981,7 +981,7 @@ function Pinned({
             disableRemotePlayback
             data-grade={grade}
             style={{ filter: grade }}
-            className="no-native-controls opacity-0 pointer-events-none relative size-full object-contain transition-[filter] duration-700 ease-out"
+            className="no-native-controls opacity-0 pointer-events-none relative size-full object-contain"
           >
             {motion ? (
               <>
@@ -998,7 +998,7 @@ function Pinned({
             width={WALKER_W}
             height={WALKER_H}
             style={{ filter: grade }}
-            className="pointer-events-none absolute inset-0 size-full opacity-0 transition-[filter] duration-700 ease-out"
+            className="pointer-events-none absolute inset-0 size-full opacity-0"
           />
         </div>
         <Meta position={active + 1} total={total} barRef={barRef} />

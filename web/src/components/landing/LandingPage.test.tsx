@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
-import { StoreBadge, STORE_URLS } from "./StoreBadge";
 import {
   SCENE_CARD_CLASS,
   SCENE_CARD_COLS_CLASS,
@@ -15,20 +14,27 @@ import {
   SCENE_TEXT_CLASS,
 } from "./ScrollScenes";
 import {
-  DESIGNER_PHONES,
   FOOTER,
-  GET_PHONES,
   HERO_DESIGNER,
   HERO_POST,
-  HOW_PHONES,
   LOOKS,
   MARKET_DESIGNER,
   MARKET_POST,
   NAV_LINKS,
   SCENES,
   SPONSORED,
-  TRUST_PHONES,
 } from "./landing-content";
+import {
+  CLIP_IDS,
+  CLIP_THEMES,
+  CLIP_WIDTHS,
+  CLIPS,
+  DESIGNER_PHONES,
+  GET_PHONES,
+  HOW_PHONES,
+  TRUST_PHONES,
+  clipFile,
+} from "./landing-clips";
 import {
   LANDING_PICTURES,
   LANDING_WIDTHS,
@@ -64,16 +70,26 @@ describe("LandingPage", () => {
     ]);
   });
 
-  it("the motion layer adds only attributes: every section has a ground, the page a progress hairline, and nothing is hidden before script sets the mode", () => {
+  it("the motion layer adds only attributes: every section sits on the ground or the tint band, no progress hairline or glow, and nothing is hidden before script sets the mode", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const sections = [...container.querySelectorAll("main > section")].filter(
       (s) => s.id !== "fashion-weeks",
     );
-    for (const section of sections)
+    for (const section of sections) {
       expect(section, section.id).toHaveAttribute("data-section");
-    expect(container.querySelectorAll(".ln-progress")).toHaveLength(1);
+      expect(section.className, section.id).toMatch(
+        section.id === "get-the-app"
+          ? /\bbg-ln-accent-tint\b/
+          : /\bbg-ln-ground\b/,
+      );
+    }
+    expect(
+      container.querySelectorAll(
+        ".ln-progress, [data-progress], .ln-glow, .ln-backdrop",
+      ),
+    ).toHaveLength(0);
     expect(container.querySelectorAll("[data-reveal]").length).toBeGreaterThan(
-      40,
+      25,
     );
     expect(
       container.querySelector(".landing")?.getAttribute("data-motion") ?? "off",
@@ -121,8 +137,11 @@ describe("LandingPage", () => {
 
   it("makes no sample control tappable: Follow, like and save are plain markup", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
-    // The Runway Walk clip's play button is the one real control.
-    const buttons = [...container.querySelectorAll("button")];
+    // The Runway Walk clip's play button is the one real control until a
+    // device carries a recording, whose control is the device's own.
+    const buttons = [...container.querySelectorAll("button")].filter(
+      (b) => !b.hasAttribute("data-device-control"),
+    );
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
 
@@ -174,6 +193,7 @@ describe("LandingPage", () => {
         within(stage).getByRole("heading", { name: scene.title }),
       ).toBeTruthy();
       expect(within(stage).getAllByRole("img")).toHaveLength(1);
+      expect(stage).not.toHaveTextContent(/Loading|cannot draw/);
       expect(stage.querySelector("canvas")).not.toBeNull();
       expect(stage.querySelector("img")).toBeNull();
       expect(stage).toHaveTextContent(scene.description);
@@ -242,7 +262,9 @@ describe("LandingPage", () => {
     const how = container.querySelector("#how-it-works") as HTMLElement;
     expect(how.querySelectorAll("ol > li")).toHaveLength(5);
     for (const img of how.querySelectorAll("img"))
-      expect(img.getAttribute("src") ?? "").toContain("/landing/phone-");
+      expect(img.getAttribute("src") ?? "").toMatch(
+        /^\/landing\/(phone-|clips\/)/,
+      );
   });
 });
 
@@ -307,7 +329,7 @@ describe("landing pictures", () => {
       ...DESIGNER_PHONES,
       ...TRUST_PHONES,
       ...GET_PHONES,
-    ].map((p) => p.screen);
+    ].map((p) => p.picture);
     expect(new Set(phones).size).toBe(phones.length);
     for (const phone of [
       ...HOW_PHONES,
@@ -340,13 +362,62 @@ describe("landing pictures", () => {
   });
 });
 
-describe("StoreBadge", () => {
-  it("is a picture, not a control, until the store listing URL is set", () => {
-    expect(STORE_URLS.appStore).toBeNull();
-    render(<StoreBadge store="appStore" />);
-    expect(
-      screen.getByRole("img", { name: "Download on the App Store" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("link")).toBeNull();
+describe("landing clips", () => {
+  it("lists the ten clips of the spec once each, every one with its alt text", () => {
+    expect(Object.keys(CLIPS)).toEqual([...CLIP_IDS]);
+    for (const id of CLIP_IDS) {
+      expect(CLIPS[id].id).toBe(id);
+      expect(CLIPS[id].alt.length, id).toBeGreaterThan(20);
+      expect(CLIPS[id].seconds, id).toBeGreaterThan(0);
+    }
+    expect(CLIPS["feed-android"].device).toBe("android");
+  });
+
+  it("every clip has the files of its stage on disk", () => {
+    let read = 0;
+    for (const clip of [
+      ...Object.values(CLIPS),
+      ...HOW_PHONES,
+      ...DESIGNER_PHONES,
+      ...TRUST_PHONES,
+      ...GET_PHONES,
+    ]) {
+      const files: string[] = [];
+      if (clip.stage === "picture") {
+        expect(clip.picture, clip.alt).not.toBeNull();
+        for (const theme of PHONE_THEMES)
+          for (const width of PHONE_WIDTHS)
+            files.push(
+              `/landing/phone-${clip.picture}-${theme}.w${width}.webp`,
+            );
+      }
+      if (clip.stage === "still" || clip.stage === "recording") {
+        expect(clip.id, clip.alt).not.toBeNull();
+        for (const theme of CLIP_THEMES) {
+          files.push(clipFile(clip.id!, theme, "last"));
+          if (clip.stage === "recording") {
+            files.push(clipFile(clip.id!, theme, "first"));
+            for (const width of CLIP_WIDTHS)
+              for (const ext of ["webm", "mp4"] as const)
+                files.push(clipFile(clip.id!, theme, width, ext));
+          }
+        }
+      }
+      for (const file of files) {
+        read += 1;
+        expect(existsSync(join(PUBLIC, "..", file)), file).toBe(true);
+      }
+    }
+    expect(read).toBeGreaterThan(30);
+  });
+
+  it("no section shows a pending clip", () => {
+    for (const clip of [
+      ...HOW_PHONES,
+      ...DESIGNER_PHONES,
+      ...TRUST_PHONES,
+      ...GET_PHONES,
+    ])
+      expect(clip.stage, clip.alt).not.toBe("pending");
   });
 });

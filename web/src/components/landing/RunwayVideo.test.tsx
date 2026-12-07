@@ -137,7 +137,7 @@ describe("RunwayVideo", () => {
     expect(video.getAttribute("src")).toBeNull();
     expect(video.muted).toBe(true);
     expect(video).toHaveAttribute("playsinline");
-    expect(video).toHaveAttribute("loop");
+    expect(video).not.toHaveAttribute("loop");
     expect(video).toHaveClass("opacity-0");
     expect(play).toHaveAccessibleName("Play Runway Walk");
     expect(time).toHaveTextContent("0:00 / 0:10");

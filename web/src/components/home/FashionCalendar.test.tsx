@@ -1265,7 +1265,7 @@ describe("FashionCalendar layout spec", () => {
     const video = container.querySelector("video")!;
     expect(video.dataset.grade).toBe(WALKER_GRADES[eventSlug(ORDER[0].name)]);
     expect(video.style.filter).toBe(plain(video.dataset.grade ?? null));
-    expect(classesOf(video)).toContain("transition-[filter]");
+    expect(classesOf(video)).not.toContain("transition-[filter]");
     expect(screen.getByTestId("fashion-walker-canvas").style.filter).toBe(
       video.style.filter,
     );

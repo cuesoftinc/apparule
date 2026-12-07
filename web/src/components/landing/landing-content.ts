@@ -3,7 +3,7 @@
 // Motion). Sample designers, looks and prices are rulings D1 and D15; prices
 // show the currency symbol (C60). Fixed content: the landing makes no network
 // call.
-import type { LandingPicture, PhoneScreen } from "./landing-pictures";
+import type { LandingPicture } from "./landing-pictures";
 import type { SceneId } from "./scenes/scene-math";
 
 export const NAV_LINKS = [
@@ -244,67 +244,6 @@ export const STEPS = [
     body: "The designer cuts to your numbers and you pay securely in the app.",
   },
 ] as const;
-
-export interface PhoneContent {
-  screen: PhoneScreen;
-  alt: string;
-}
-
-// The three app screens under the steps, in the order of the steps.
-export const HOW_PHONES: readonly PhoneContent[] = [
-  {
-    screen: "capture-front",
-    alt: "The Body Capture screen: a front photo with the outline guide and Ready to Capture",
-  },
-  {
-    screen: "capture-checking",
-    alt: "The quality check screen: front and side photos with a list of what was checked",
-  },
-  {
-    screen: "request-review",
-    alt: "The Request an Outfit screen: the request to review and a Submit Request button",
-  },
-];
-
-// The two screens beside the For Designers copy.
-export const DESIGNER_PHONES: readonly PhoneContent[] = [
-  {
-    screen: "designer-profile",
-    alt: "A designer profile: counts, Follow and Message buttons and a grid of looks",
-  },
-  {
-    screen: "orders",
-    alt: "The Orders screen: a list of made-to-measure orders with their status",
-  },
-];
-
-// The two screens beside the Trust checks.
-export const TRUST_PHONES: readonly PhoneContent[] = [
-  {
-    screen: "account-and-data",
-    alt: "The Account and Data screen: download my data, Measurement Vault and delete account",
-  },
-  {
-    screen: "age-and-parent-consent",
-    alt: "The age screen: choose 18 or older, or 13 to 17 with a parent or guardian email",
-  },
-];
-
-// The three screens above the store badges.
-export const GET_PHONES: readonly PhoneContent[] = [
-  {
-    screen: "feed",
-    alt: "The Apparule feed: stories and a designer's post",
-  },
-  {
-    screen: "reels",
-    alt: "A Reel of a man in an Ankara suit with the Follow button and look tag",
-  },
-  {
-    screen: "measurements",
-    alt: "The Your Measurements screen: a list of measurements and Save to Vault",
-  },
-];
 
 export interface Scene {
   id: SceneId;
