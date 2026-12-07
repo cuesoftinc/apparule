@@ -17,6 +17,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -43,7 +44,10 @@ class CampaignReviewScreen extends ConsumerWidget {
       backLabel: AdsText.back,
       actions: c == null ? const <Widget>[] : _actions(context, ref, c),
       body: switch (state) {
-        AsyncData(:final value) => _Body(campaign: value),
+        AsyncData(:final value) => _Body(
+          campaign: value,
+          buy: ref.capabilityOn(Capability.buyPromotion),
+        ),
         AsyncError() => AppLoadFailed(
           message: 'Could not load this campaign',
           retryLabel: AdsText.retry,
@@ -99,7 +103,11 @@ class CampaignReviewScreen extends ConsumerWidget {
       c.budgetMinor + c.vat.amountMinor,
       currency: c.currency,
     );
+    // A store build that may not sell promotion shows the review only: no
+    // Pay, and no Edit Ad (editing leads back to paying).
+    final buy = ref.capabilityOn(Capability.buyPromotion);
     return switch (c.status) {
+      CampaignStatus.approved when !c.paid && !buy => const <Widget>[],
       CampaignStatus.approved when !c.paid => <Widget>[
         Button(
           label: 'Pay $total',
@@ -108,14 +116,15 @@ class CampaignReviewScreen extends ConsumerWidget {
         ),
       ],
       CampaignStatus.rejected => <Widget>[
-        Button(
-          label: 'Edit Ad',
-          expand: true,
-          onPressed: () => AdEditRoute(id: c.id).push<void>(context),
-        ),
+        if (buy)
+          Button(
+            label: 'Edit Ad',
+            expand: true,
+            onPressed: () => AdEditRoute(id: c.id).push<void>(context),
+          ),
         Button(
           label: 'Ask for Another Look',
-          kind: ButtonKind.secondary,
+          kind: buy ? ButtonKind.secondary : ButtonKind.primary,
           expand: true,
           onPressed: () => unawaited(_appeal(context, ref, c)),
         ),
@@ -140,9 +149,13 @@ class CampaignReviewScreen extends ConsumerWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.campaign});
+  const _Body({required this.campaign, required this.buy});
 
   final Campaign campaign;
+
+  /// Whether this build may sell promotion; without it an approved ad is not
+  /// told to pay.
+  final bool buy;
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +177,9 @@ class _Body extends StatelessWidget {
       CampaignStatus.approved when !c.paid => (
         ReviewResult.approved,
         'Approved',
-        'Your ad passed our check. Pay to schedule it.',
+        buy
+            ? 'Your ad passed our check. Pay to schedule it.'
+            : 'Your ad passed our check.',
       ),
       _ => (
         ReviewResult.approved,
@@ -208,18 +223,21 @@ class _Body extends StatelessWidget {
             reasons: c.rejectionReasons,
           ),
         ),
-        const SizedBox(height: AppSpaceTokens.s24),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            c.status == CampaignStatus.rejected
-                ? 'How to Fix It'
-                : 'What Happens Next',
-            style: type.label.copyWith(color: colors.textPrimary),
+        // An approved ad nobody can pay for here has no next step to list.
+        if (buy || c.status != CampaignStatus.approved || c.paid) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              c.status == CampaignStatus.rejected
+                  ? 'How to Fix It'
+                  : 'What Happens Next',
+              style: type.label.copyWith(color: colors.textPrimary),
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s8),
-        for (final (icon, text) in next) AdListRow(icon: icon, text: text),
+          const SizedBox(height: AppSpaceTokens.s8),
+          for (final (icon, text) in next) AdListRow(icon: icon, text: text),
+        ],
       ],
     );
   }

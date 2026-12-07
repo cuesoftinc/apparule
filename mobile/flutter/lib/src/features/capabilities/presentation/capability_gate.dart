@@ -18,6 +18,7 @@ extension CapabilityCopy on Capability {
     Capability.live => AppIcons.radio,
     Capability.adsMedia => AppIcons.megaphone,
     Capability.realtime => AppIcons.radio,
+    Capability.buyPromotion => AppIcons.megaphone,
   };
 
   String get unavailableTitle => switch (this) {
@@ -27,6 +28,7 @@ extension CapabilityCopy on Capability {
     Capability.live => 'Live isn’t available yet',
     Capability.adsMedia => 'Ads aren’t available yet',
     Capability.realtime => 'Live updates aren’t available yet',
+    Capability.buyPromotion => 'Boosting posts isn’t available yet',
   };
 
   String get unavailableBody => switch (this) {
@@ -38,6 +40,8 @@ extension CapabilityCopy on Capability {
     Capability.adsMedia =>
       'Your existing campaigns and receipts stay as they are.',
     Capability.realtime => 'New messages show up when you open them.',
+    Capability.buyPromotion =>
+      'Your existing campaigns and receipts stay as they are.',
   };
 }
 
@@ -100,8 +104,9 @@ class CapabilityUnavailable extends StatelessWidget {
 }
 
 /// Draws [child] where the deployment runs [capability] (or where that is not
-/// known yet), and the quiet state where it does not. [child] is not built
-/// while the part is off, so a screen behind the gate loads nothing.
+/// known yet, unless it fails closed), and the quiet state where it does not.
+/// [child] is not built while the part is off, so a screen behind the gate
+/// loads nothing.
 class CapabilityGate extends ConsumerWidget {
   const CapabilityGate({
     required this.capability,
@@ -117,6 +122,10 @@ class CapabilityGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.capabilityOn(capability)) return child;
+    // A part that fails closed draws nothing until the server has answered.
+    if (capability.failsClosed && !ref.watch(capabilitiesProvider).hasValue) {
+      return const SizedBox.shrink();
+    }
     return CapabilityUnavailable(capability: capability, surface: surface);
   }
 }

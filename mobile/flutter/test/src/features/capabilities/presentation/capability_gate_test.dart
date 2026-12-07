@@ -51,6 +51,44 @@ void main() {
       await tester.pump(const Duration(seconds: 31));
     });
 
+    testWidgets('a part that fails closed draws nothing while loading', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        const CapabilityGate(
+          capability: Capability.buyPromotion,
+          child: Text('the screen'),
+        ),
+        overrides: [
+          capabilitiesProvider.overrideWith(
+            (ref) => Future<Capabilities>.delayed(
+              const Duration(seconds: 30),
+              () => Capabilities.all,
+            ),
+          ),
+        ],
+      );
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Boosting posts isn’t available yet'), findsNothing);
+      await tester.pump(const Duration(seconds: 31));
+      expect(find.text('the screen'), findsOneWidget);
+    });
+
+    testWidgets('buying promotion off draws the quiet state', (tester) async {
+      await _pump(
+        tester,
+        Capability.buyPromotion,
+        report: Capabilities.unreachable,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Boosting posts isn’t available yet'), findsOneWidget);
+      expect(
+        find.text('Your existing campaigns and receipts stay as they are.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('draws the quiet state, not the child, where the part is off', (
       tester,
     ) async {

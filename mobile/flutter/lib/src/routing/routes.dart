@@ -718,10 +718,7 @@ class GoLiveRoute extends GoRouteData with $GoLiveRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const CapabilityGate(
-        capability: Capability.live,
-        child: GoLiveScreen(),
-      );
+      const CapabilityGate(capability: Capability.live, child: GoLiveScreen());
 }
 
 @TypedGoRoute<GoLiveBroadcastRoute>(path: '/live/go/broadcast/:id')
@@ -850,7 +847,10 @@ class AdsCreateRoute extends GoRouteData with $AdsCreateRoute {
   Widget build(BuildContext context, GoRouterState state) =>
       const CapabilityGate(
         capability: Capability.adsMedia,
-        child: AdsCreateScreen(),
+        child: CapabilityGate(
+          capability: Capability.buyPromotion,
+          child: AdsCreateScreen(),
+        ),
       );
 }
 
@@ -894,7 +894,10 @@ class AdEditRoute extends GoRouteData with $AdEditRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
     capability: Capability.adsMedia,
-    child: AdsCreateScreen(editId: id),
+    child: CapabilityGate(
+      capability: Capability.buyPromotion,
+      child: AdsCreateScreen(editId: id),
+    ),
   );
 }
 
@@ -905,8 +908,10 @@ class AdPaymentRoute extends GoRouteData with $AdPaymentRoute {
   final String id;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdPaymentScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdPaymentScreen(id: id),
+  );
 }
 
 @TypedGoRoute<AdEndRoute>(path: '/ads/:id/end')
@@ -927,6 +932,8 @@ class AdAddBudgetRoute extends GoRouteData with $AdAddBudgetRoute {
   final String id;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdAddBudgetScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdAddBudgetScreen(id: id),
+  );
 }

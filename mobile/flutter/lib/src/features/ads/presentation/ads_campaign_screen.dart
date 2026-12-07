@@ -22,6 +22,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,6 +97,8 @@ class AdsCampaignScreen extends ConsumerWidget {
         c.status == CampaignStatus.cancelled;
     if (ended || !c.paid) return const <Widget>[];
     final repo = ref.read(adsRepositoryProvider);
+    // A store build that may not sell promotion keeps Pause and Resume only.
+    final buy = ref.capabilityOn(Capability.buyPromotion);
     final addBudget = Button(
       label: AdsText.addBudget,
       kind: c.status == CampaignStatus.paused
@@ -114,10 +117,10 @@ class AdsCampaignScreen extends ConsumerWidget {
             expand: true,
             onPressed: () => act(() => repo.resume(id)),
           ),
-        addBudget,
+        if (buy) addBudget,
       ],
       CampaignStatus.active => <Widget>[
-        addBudget,
+        if (buy) addBudget,
         Button(
           label: AdsText.pauseCampaign,
           kind: ButtonKind.secondary,
@@ -125,8 +128,8 @@ class AdsCampaignScreen extends ConsumerWidget {
           onPressed: () => act(() => repo.pause(id)),
         ),
       ],
-      CampaignStatus.budgetUsed => <Widget>[addBudget],
-      _ => <Widget>[addBudget],
+      CampaignStatus.budgetUsed => <Widget>[if (buy) addBudget],
+      _ => <Widget>[if (buy) addBudget],
     };
   }
 }
@@ -181,10 +184,7 @@ class _Body extends ConsumerWidget {
     return ListView(
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
-        CampaignHeaderRow(
-          campaign: c,
-          onPressed: campaignRowTap(context, c),
-        ),
+        CampaignHeaderRow(campaign: c, onPressed: campaignRowTap(context, c)),
         if (c.status == CampaignStatus.paused)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

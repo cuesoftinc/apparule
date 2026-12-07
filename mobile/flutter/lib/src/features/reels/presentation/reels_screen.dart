@@ -28,6 +28,7 @@ import 'package:apparule/src/core/video/reel_video_pool.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
@@ -210,7 +211,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         .setFollow(reel.designer, follow: true);
   }
 
-  /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel.
+  /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel where
+  /// promotion can be bought (a designer's own Reel has no ⋯ otherwise).
   Future<void> _menu(Reel reel) async {
     AdViewer? viewer;
     try {
@@ -221,6 +223,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (!mounted) return;
     final own =
         viewer != null && viewer.isDesigner && viewer.username == reel.designer;
+    final buy =
+        ref.read(capabilitiesProvider).value?.has(Capability.buyPromotion) ??
+        false;
+    if (own && !buy) return;
     if (own) {
       final boost = await Sheet.show<bool>(
         context,
@@ -290,7 +296,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           AsyncValue(:final value?) when value.isEmpty => onDark(
             Builder(builder: (context) => _stateOf(context, empty: true)),
           ),
-          AsyncValue(:final value?) => _pager(context, value),
+          AsyncValue(:final value?) => _pager(
+            context,
+            value,
+            // The ⋯ of an own Reel only boosts it.
+            menuless: ref.capabilityOn(Capability.buyPromotion)
+                ? null
+                : ref.watch(adsViewerProvider).value,
+          ),
           AsyncError() => onDark(
             Builder(builder: (context) => _stateOf(context, empty: false)),
           ),
@@ -495,7 +508,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (!_held) unawaited(_play.repeat());
   }
 
-  Widget _pager(BuildContext context, List<Reel> reels) {
+  Widget _pager(BuildContext context, List<Reel> reels, {AdViewer? menuless}) {
     final l10n = context.l10n;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -598,7 +611,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
-            onMenu: () => unawaited(_menu(reel)),
+            onMenu:
+                menuless != null &&
+                    menuless.isDesigner &&
+                    menuless.username == reel.designer
+                ? null
+                : () => unawaited(_menu(reel)),
             onToggleSound: () => setState(() => _muted = !_muted),
           ),
         );
