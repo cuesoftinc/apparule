@@ -403,7 +403,7 @@ String _uncommented(String text) =>
 /// its badge, viewer count, host chip and title over a scrim, the web
 /// LiveTile's twin). A grid of either is a card or chip layout.
 const Map<String, String> _notPictureTiles = <String, String>{
-  'Avatar': 'a person\'s round face in a row or chip',
+  'Avatar': "a person's round face in a row or chip",
   'LiveTile': 'the Live Tile card: badge, count, host chip and title',
 };
 
@@ -414,7 +414,7 @@ final RegExp _destination = RegExp(r'(Route|Screen)$');
 /// Rows that lay pictures edge to edge on purpose, each with its reason.
 const Map<String, String> _pictureStrips = <String, String>{
   'lib/src/core/ui/trim_bar.dart':
-      'the trim bar film strip: a Reel\'s frames edge to edge under the '
+      "the trim bar film strip: a Reel's frames edge to edge under the "
       'trim handles, a timeline and not a grid',
 };
 
