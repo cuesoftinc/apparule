@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
@@ -459,7 +460,7 @@ Future<void> _shareMeasurements(
       } on Object {
         await Clipboard.setData(ClipboardData(text: text));
         if (context.mounted) {
-          messenger.showSnackBar(SnackBar(content: Text(copied)));
+          showAppToastOn(messenger, copied, kind: ToastKind.success);
         }
       }
     case _ShareFormat.pdf:
@@ -481,7 +482,7 @@ Future<void> _shareMeasurements(
         final text = measurementsShareText(latestValues);
         await Clipboard.setData(ClipboardData(text: text));
         if (context.mounted) {
-          messenger.showSnackBar(SnackBar(content: Text(copied)));
+          showAppToastOn(messenger, copied, kind: ToastKind.success);
         }
       }
     case _ShareFormat.csv:
@@ -503,8 +504,10 @@ Future<void> _shareMeasurements(
         final csv = await repository.exportSessionCsv(newest.id);
         await Clipboard.setData(ClipboardData(text: csv));
         if (context.mounted) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(l10n.vaultExportedToast)),
+          showAppToastOn(
+            messenger,
+            l10n.vaultExportedToast,
+            kind: ToastKind.success,
           );
         }
       }
@@ -632,9 +635,7 @@ Future<void> _deleteSession(
     () => ref.read(vaultActionsProvider.notifier).deleteSession(sessionId),
   );
   if (ok && context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.vaultSessionDeleted)));
+    showAppToast(context, l10n.vaultSessionDeleted, kind: ToastKind.success);
   }
 }
 
@@ -695,9 +696,11 @@ Future<void> _export(
         final csv = await repository.exportSessionCsv(session.id);
         await Clipboard.setData(ClipboardData(text: csv));
         if (context.mounted) {
-          ScaffoldMessenger.of(
+          showAppToast(
             context,
-          ).showSnackBar(SnackBar(content: Text(l10n.vaultExportedToast)));
+            l10n.vaultExportedToast,
+            kind: ToastKind.success,
+          );
         }
       }
     }

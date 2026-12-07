@@ -10,8 +10,8 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
@@ -386,8 +386,7 @@ class _SetupSkeleton extends StatelessWidget {
         const LiveBar(width: 60, height: 10),
         const SizedBox(height: AppSpaceTokens.s8),
         LayoutBuilder(
-          builder: (context, box) =>
-              LiveBar(width: box.maxWidth, height: 44, radius: 8),
+          builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
         ),
       ],
     ],

@@ -148,6 +148,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		// Ads (flows/ads.md, api.md §2.10).
 		"GET /api/v1/ads/rate-card":                          h.AdRateCard,
 		"POST /api/v1/ads/estimate":                          h.AdEstimate,
+		"POST /api/v1/ads/audience-size":                     h.AdAudienceSize,
 		"POST /api/v1/ads/campaigns":                         h.CreateAdCampaign,
 		"GET /api/v1/ads/campaigns":                          h.AdCampaigns,
 		"GET /api/v1/ads/campaigns/{id}":                     h.AdCampaign,
@@ -157,6 +158,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"POST /api/v1/ads/campaigns/{id}/pay":                h.PayAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/verify-payment":     h.VerifyAdPayment,
 		"POST /api/v1/ads/campaigns/{id}/pause":              h.PauseAdCampaign,
+		"POST /api/v1/ads/campaigns/{id}/appeal":             h.AppealAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/resume":             h.ResumeAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/end":                h.EndAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/cancel":             h.CancelAdCampaign,
@@ -194,12 +196,16 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		}
 		_, _ = w.Write([]byte(`{"status":"ready"}`))
 	})
+	// Which optional parts this deployment runs: public, booleans only.
+	root.HandleFunc("GET /api/v1/capabilities", h.Capabilities)
 	// Sign-in is public: the session does not exist yet.
 	if sso != nil {
 		root.HandleFunc("GET /api/v1/auth/sso/google", sso.GoogleLogin)
 		root.HandleFunc("GET /api/v1/auth/sso/google/callback", sso.GoogleCallback)
 		root.HandleFunc("GET /api/v1/auth/sso/apple", sso.AppleLogin)
 		root.HandleFunc("POST /api/v1/auth/sso/apple/callback", sso.AppleCallback)
+		root.HandleFunc("POST /api/v1/auth/proof/challenge", sso.ProofChallenge)
+		root.HandleFunc("POST /api/v1/auth/proof/attest", sso.ProofAttest)
 		root.HandleFunc("POST /api/v1/auth/email/code", sso.EmailCodeRequest)
 		root.HandleFunc("POST /api/v1/auth/email/verify", sso.EmailCodeVerify)
 		root.HandleFunc("GET /api/v1/auth/client-address", sso.ClientAddressCheck)

@@ -119,6 +119,9 @@ func testDB(t *testing.T) *repository.DB {
 	}
 	ctx := context.Background()
 	superURL := os.Getenv("TEST_DATABASE_URL")
+	if strings.HasSuffix(strings.SplitN(superURL, "?", 2)[0], "/apparule") {
+		t.Fatal("TEST_DATABASE_URL names the local stack's apparule database: tests never write there")
+	}
 	if superURL == "" {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
@@ -156,7 +159,15 @@ func testDB(t *testing.T) *repository.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(pool.Close)
+	t.Cleanup(func() {
+		pool.Close()
+		if os.Getenv("TEST_DATABASE_URL") != "" {
+			if c, err := pgx.Connect(ctx, superURL); err == nil {
+				_, _ = c.Exec(ctx, `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`)
+				_ = c.Close(ctx)
+			}
+		}
+	})
 	if err := migrations.Apply(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +277,7 @@ func addAccount(t *testing.T, db *repository.DB, mail, username string) string {
 }
 
 func options(dir string, detect bool) Options {
-	return Options{ImagesDir: dir, MediaBaseURL: "http://192.168.100.30:8333", DetectAccounts: detect, Now: time.Now, Reachable: func(string) bool { return true }}
+	return Options{ImagesDir: dir, MediaBaseURL: "http://192.168.100.30:8333", DetectAccounts: detect, Now: time.Now}
 }
 
 func TestRunIsIdempotent(t *testing.T) {
@@ -487,8 +498,8 @@ func TestRunIsIdempotent(t *testing.T) {
 	if avatars != 41 || pictures != 107 {
 		t.Fatalf("stored %d avatars and %d post pictures, want 41 and 107", avatars, pictures)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'http://192.168.100.30:8333/test/%'`); n != 41 {
-		t.Fatalf("%d accounts carry a public avatar URL, want 41", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'apparule/test/media/seed/avatars/%.jpg'`); n != 41 {
+		t.Fatalf("%d accounts carry an avatar object key, want 41", n)
 	}
 	// An earlier seed spelled the amount in a quote note another way: a rerun rewrites that row, never adds a second.
 	quotes := count(t, db, `SELECT count(*) FROM notification WHERE kind = 'quote'`)
@@ -510,21 +521,18 @@ func TestRunIsIdempotent(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM notification WHERE kind = 'quote' AND text LIKE '% — KSh 12,000'`); n != 0 {
 		t.Fatalf("%d quote notes kept the earlier spelling", n)
 	}
-	// A store that does not serve avatars leaves them unset, and a later run sets them.
-	o.Reachable = func(string) bool { return false }
-	skipped, err := Run(ctx, db, store, o)
-	if err != nil {
+	// Accounts an earlier run left bare, and an earlier public URL, get the key on a rerun.
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET avatar_url = CASE WHEN username LIKE 'a%' THEN NULL ELSE 'http://192.168.100.30:8333/test/old.jpg' END WHERE avatar_url IS NOT NULL`)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if skipped.AvatarsSkipped != 41 || count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`) != 0 {
-		t.Fatalf("unreachable avatars were stored: skipped %d", skipped.AvatarsSkipped)
-	}
-	o.Reachable = func(string) bool { return true }
 	if _, err := Run(ctx, db, store, o); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url IS NOT NULL`); n != 41 {
-		t.Fatalf("%d avatars after the store began serving them, want 41", n)
+	if n := count(t, db, `SELECT count(*) FROM account WHERE avatar_url LIKE 'apparule/test/media/seed/avatars/%.jpg'`); n != 41 {
+		t.Fatalf("%d avatar keys after a rerun, want 41", n)
 	}
 }
 

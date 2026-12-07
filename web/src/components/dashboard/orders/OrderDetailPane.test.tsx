@@ -1,0 +1,242 @@
+// Order detail (Figma Web 06 · Order Detail): banner, timeline, actions and
+// dialogs per state and role; loading, error and no-access panes.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ORDER_STATUSES } from "@/models";
+import { orderApi, orderAt, push, showToast } from "./pane-test-utils";
+
+const useOrderMock = vi.fn();
+let viewer = "kiki.adeyemi";
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({
+    status: "signed_in",
+    account: { username: viewer, designer: { enabled: true } },
+  }),
+}));
+vi.mock("@/controllers/use-orders", () => ({
+  useOrder: (...a: unknown[]) => useOrderMock(...a),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("../toast-context", () => ({
+  useToasts: () => ({ showToast }),
+}));
+
+import { OrderDetailPane } from "./OrderDetailPane";
+
+function show(api: ReturnType<typeof orderApi>) {
+  useOrderMock.mockReturnValue(api);
+  render(<OrderDetailPane orderId="req-1" />);
+  return api;
+}
+
+describe("OrderDetailPane", () => {
+  beforeEach(() => {
+    useOrderMock.mockReset();
+    push.mockReset();
+    showToast.mockReset();
+    viewer = "kiki.adeyemi";
+  });
+
+  it("heads the pane with the order number and the summary card", () => {
+    show(orderApi(orderAt("in_progress")));
+    expect(
+      screen.getByRole("heading", { name: "Order APR-1042" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Order APR-1042/ }),
+    ).toHaveAttribute("href", "/dashboard/orders/req-1/details");
+    expect(screen.getByTestId("order-banner")).toHaveTextContent(
+      "amara.designs is making your outfit.",
+    );
+  });
+
+  it("every state draws a banner, a timeline and no crash", () => {
+    for (const status of ORDER_STATUSES) {
+      useOrderMock.mockReturnValue(orderApi(orderAt(status)));
+      const { unmount } = render(<OrderDetailPane orderId="req-1" />);
+      expect(screen.getByTestId("order-banner")).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId("order-timeline")).getAllByRole("listitem")
+          .length,
+      ).toBeGreaterThan(0);
+      unmount();
+    }
+  });
+
+  it("the timeline keeps the dots done, current and pending", () => {
+    show(orderApi(orderAt("in_progress")));
+    const rows = within(screen.getByTestId("order-timeline"))
+      .getAllByRole("listitem")
+      .map((li) => li.firstElementChild?.getAttribute("data-dot"));
+    expect(rows).toEqual([
+      "done",
+      "done",
+      "done",
+      "current",
+      "pending",
+      "pending",
+    ]);
+  });
+
+  it("a delivered order ends on a done dot", () => {
+    show(orderApi(orderAt("delivered")));
+    const rows = within(screen.getByTestId("order-timeline"))
+      .getAllByRole("listitem")
+      .map((li) => li.firstElementChild?.getAttribute("data-dot"));
+    expect(new Set(rows)).toEqual(new Set(["done"]));
+  });
+
+  it("customer on a quoted order pays with the amount on the button", async () => {
+    const api = show(orderApi(orderAt("quoted")));
+    await userEvent.click(screen.getByRole("button", { name: "Pay ₦45,000" }));
+    expect(api.pay).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("button", { name: "Decline Quote" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a failed payment says so", async () => {
+    const api = orderApi(orderAt("quoted"), {
+      pay: vi.fn().mockRejectedValue(new Error("x")),
+    });
+    show(api);
+    await userEvent.click(screen.getByRole("button", { name: "Pay ₦45,000" }));
+    expect(showToast).toHaveBeenCalledWith({
+      kind: "error",
+      message: "Payment failed — try again.",
+    });
+  });
+
+  it("Message Designer opens the thread", async () => {
+    show(orderApi(orderAt("paid")));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Message Designer" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1/thread");
+  });
+
+  it("Open a Dispute opens the dispute pane", async () => {
+    show(orderApi(orderAt("delivered")));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open a Dispute" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1/dispute");
+  });
+
+  it("confirm delivery asks first, then releases the payout", async () => {
+    const api = show(orderApi(orderAt("shipped")));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm Delivery" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/releases the payout/);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm Delivery" }),
+    );
+    expect(api.confirmDelivery).toHaveBeenCalledOnce();
+  });
+
+  it("cancelling a request asks first", async () => {
+    const api = show(orderApi(orderAt("requested")));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cancel Request" }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancel Request",
+      }),
+    );
+    expect(api.cancel).toHaveBeenCalledOnce();
+  });
+
+  it("a designer declines with a reason: required, then sent with the note", async () => {
+    viewer = "amara.designs";
+    const api = show(orderApi(orderAt("requested")));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent("New request");
+    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    const dialog = screen.getByRole("dialog", { name: "Decline Request" });
+    const submit = within(dialog).getByRole("button", {
+      name: "Decline Request",
+    });
+    expect(submit).toBeDisabled();
+    await userEvent.click(
+      within(dialog).getByRole("combobox", { name: "Decline reason" }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "Fully booked right now" }),
+    );
+    await userEvent.type(
+      within(dialog).getByLabelText("Note (optional)"),
+      "Back in January",
+    );
+    await userEvent.click(submit);
+    expect(api.decline).toHaveBeenCalledWith("workload", "Back in January");
+  });
+
+  it("a designer starts work from a paid order", async () => {
+    viewer = "amara.designs";
+    const api = show(orderApi(orderAt("paid")));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Mark In Progress" }),
+    );
+    expect(api.setStatus).toHaveBeenCalledWith("in_progress");
+  });
+
+  it("a designer ships with an optional tracking number", async () => {
+    viewer = "amara.designs";
+    const api = show(orderApi(orderAt("in_progress")));
+    await userEvent.click(screen.getByRole("button", { name: "Mark Shipped" }));
+    const dialog = screen.getByRole("dialog", { name: "Mark Shipped" });
+    await userEvent.type(
+      within(dialog).getByLabelText("Tracking number (optional)"),
+      "GIG-1",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Mark Shipped" }),
+    );
+    expect(api.setStatus).toHaveBeenCalledWith("shipped", "GIG-1");
+  });
+
+  it("a finished order draws no actions", () => {
+    show(orderApi(orderAt("refunded")));
+    expect(screen.queryByTestId(/order-action-/)).toBeNull();
+  });
+
+  it("loading draws the skeleton pane", () => {
+    show(orderApi(null, { loading: true }));
+    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+  });
+
+  it("an error offers Try Again", async () => {
+    const api = show(orderApi(null, { error: "boom" }));
+    expect(screen.getByText("Couldn't load this order")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(api.reload).toHaveBeenCalledOnce();
+  });
+
+  it("no access explains who can see an order and leads back", async () => {
+    show(orderApi(null, { error: "nope", noAccess: true }));
+    expect(screen.getByText("You can't view this order")).toBeInTheDocument();
+    expect(
+      screen.getByText("Only the buyer and the designer can see an order."),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Orders" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/orders");
+  });
+
+  it("the back arrow returns to the list", async () => {
+    show(orderApi(orderAt("paid")));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to orders" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/orders");
+  });
+});

@@ -97,7 +97,7 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
         l10n.attendeesGoing(goingCount).trim(),
         l10n.attendeesInterested(interestedCount).trim(),
       ],
-      selected: <int>{_going ? 0 : 1},
+      selected: <int>{if (_going) 0 else 1},
       onToggle: (i) => setState(() => _going = i == 0),
     );
     if (guests.isEmpty) {
@@ -139,7 +139,10 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
             name: g.displayName,
             meta: <String>[
               if (g.city.isNotEmpty) g.city,
-              g.isDesigner ? l10n.attendeesDesigner : l10n.attendeesShopper,
+              if (g.isDesigner)
+                l10n.attendeesDesigner
+              else
+                l10n.attendeesShopper,
             ].join(' · '),
             image: livePicture(g.avatarAsset),
             followLabel: l10n.eventFollow,

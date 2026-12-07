@@ -33,6 +33,7 @@ erDiagram
         string username "unique (case-insensitive), 3-30 chars [a-z0-9._]; claimable on demand, required to enable a designer profile; rename max 1x/30d"
         json profile_location "optional, self-attested {city, state, country}, X-10 tier 1; powers near-me designer ranking + delivery pre-fill; sensitive PII (see section 4)"
         string deletion_state "active | deletion_pending"
+        boolean is_private "default false; a private account's posts are not readable without signing in"
         datetime created_at
     }
     WORKSPACE {
@@ -305,6 +306,13 @@ is the source of truth).
 
 ### 6.6 Operational notes
 
+- Image rollback is one-way once an account with no Google subject or no email
+  exists (an Apple-only or email-code sign-up). Migrations 0008 and 0009 drop
+  `NOT NULL` on `account.google_sub` and `account.email`, and an image from
+  before them scans those columns into plain strings, so `/me` answers `500`
+  for such a row. Migrations are forward-only and never undone: restore a
+  database backup or ship a forward fix instead of redeploying an older image.
+
 - Postgres reliability: the provider's point-in-time recovery and daily backups.
   Social counters update in the same transaction as their row (S-10), so
   there is no reconciliation job.
@@ -373,6 +381,8 @@ for the reaction and the replied flag; nothing more is stored, and the list ends
 
 ### 7.2 Reels and media jobs
 
+`POST` carries `like_count`, `comment_count`, `save_count` and `share_count`, each moved in the same transaction as its row (S-10); `save_count` counts `POST_SAVE` rows and `share_count` counts `POST_SHARE` rows.
+
 `POST` gains: `kind` (`image` \| `reel` \| `replay`, default `image`),
 `duration_ms` (null for images), `view_count` (qualifying views, §7.7),
 `playback_state` (`processing` \| `ready` \| `failed`, `ready` for images). A
@@ -425,7 +435,7 @@ count lives in Redis only. Hearts are never stored.
 | `EVENT` | `id`, `host_id` (a designer profile; null for staff events), `kind` (`runway_show` \| `fashion_week` \| `launch` \| `popup` \| `workshop`), `title`, `description`, `cover_media_id`, `starts_at`, `ends_at`, `timezone` (IANA), `venue` (`{name, city, country}` or `null`), `online` (bool), `fashion_week_id` (nullable), `live_stream_id` (nullable), `status` (`draft` \| `published` \| `cancelled`), `going_count`, `interested_count`, `created_at` |
 | `EVENT_REMINDER_SENT` | `event_id`, `account_id`, `moment` (`t_24h` \| `t_15m` \| `live`), `sent_at`; one reminder per person and moment |
 | `EVENT_RSVP` | `event_id`, `account_id`, `state` (`going` \| `interested`), `remind` (bool, default true), `created_at`; composite primary key |
-| `FASHION_WEEK` | `id`, `slug` (unique), `name`, `city`, `country`, `starts_on`, `ends_on`, `source_url`, `created_by` (staff) |
+| `FASHION_WEEK` | `id`, `slug` (unique), `name`, `city`, `country`, `starts_on`, `ends_on`, `source_url`, `cover_object_key` (nullable), `created_by` (staff) |
 
 A minor's event has no `venue` (D72). A cancelled event keeps its RSVPs and
 notifies them once. `FASHION_WEEK` is empty until the fashion-weeks research
@@ -460,7 +470,7 @@ in Redis only; an ad is never stored per impression (D80).
 | Live viewers now, peak and unique | Redis | at the end, and every minute for peak | the live number only |
 | Ad impressions, clicks, reach | Redis with the single-use `serve_id` | `AD_ROLLUP`, one-minute sweep | under-billed, never over-billed (D80) |
 | Frequency caps (per viewer, campaign, day) | Redis | not stored | a lost count fails closed: no ad is served |
-| Likes, saves, comments, follows, reposts (`POST.repost_count`) | Postgres, same transaction (S-10) | n/a | none |
+| Likes, saves, shares, comments, follows, reposts (`POST.like_count`, `save_count`, `share_count`, `repost_count`) | Postgres, same transaction (S-10) | n/a | none |
 | Story item, story views | `expires_at` + 1 h purge | n/a | n/a |
 | Live comments | `ended_at` + 7 days purge | n/a | n/a |
 | Evidence hold | 30 days | n/a | n/a |

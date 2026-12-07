@@ -99,6 +99,8 @@ type Reel struct {
 	LikeCount    int         `json:"like_count"`
 	CommentCount int         `json:"comment_count"`
 	RepostCount  int         `json:"repost_count"`
+	SaveCount    int         `json:"save_count"`
+	ShareCount   int         `json:"share_count"`
 	ViewCount    int         `json:"view_count"`
 	Liked        bool        `json:"liked"`
 	Saved        bool        `json:"saved"`

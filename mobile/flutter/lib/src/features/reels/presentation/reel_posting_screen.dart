@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/clip_preview.dart';
@@ -71,11 +72,17 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       late final ProviderSubscription<ReelPostState> sub;
       sub = container.listen<ReelPostState>(reelPostProvider, (_, next) {
         if (next.phase == ReelPostPhase.done) {
-          messenger.showSnackBar(SnackBar(content: Text(l10n.reelPostedToast)));
+          showAppToastOn(
+            messenger,
+            l10n.reelPostedToast,
+            kind: ToastKind.success,
+          );
         } else if (next.phase == ReelPostPhase.failed ||
             next.phase == ReelPostPhase.gone) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(l10n.reelPostFailedToast)),
+          showAppToastOn(
+            messenger,
+            l10n.reelPostFailedToast,
+            kind: ToastKind.error,
           );
         } else {
           return;

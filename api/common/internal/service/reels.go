@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -271,6 +272,9 @@ func (s *Services) CreateReel(ctx context.Context, p *Principal, in PostInput) (
 		return nil, err
 	}
 	if err := active(p); err != nil {
+		return nil, err
+	}
+	if err := s.require(capability.Reels); err != nil {
 		return nil, err
 	}
 	in.Caption = strings.TrimSpace(in.Caption)

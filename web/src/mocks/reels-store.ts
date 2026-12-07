@@ -8,6 +8,7 @@ import type {
   RepostResult,
 } from "@/models/entities/reel";
 import { MockApiError } from "./http";
+import { uuid } from "@/lib/uuid";
 
 export const REEL_ID_PREFIX = "reel-";
 
@@ -37,6 +38,15 @@ const DESIGNERS: Record<string, AccountRef> = {
     verified: true,
     viewer_follows: true,
   },
+  amara: {
+    id: "acc-amara",
+    username: "amara.designs",
+    display_name: "Amara Designs",
+    avatar_url: "/demo/outfit-w15.jpg",
+    is_designer: true,
+    verified: false,
+    viewer_follows: false,
+  },
   nneka: {
     id: "acc-reel-nneka",
     username: "nneka.obi",
@@ -62,6 +72,8 @@ interface ReelSeed {
   shares: number;
   views: number;
   hours: number;
+  /** false = a profile Reels grid only, never in the For You or Following lists. */
+  feed?: false;
 }
 
 const REEL_SEEDS: ReelSeed[] = [
@@ -123,6 +135,48 @@ const REEL_SEEDS: ReelSeed[] = [
     views: 2100,
     hours: 30,
   },
+  {
+    id: "reel-amara-ankara-wrap",
+    designer: "amara",
+    caption: "An ankara wrap dress, pinned and pressed in the studio.",
+    poster: "/demo/outfit-w01.jpg",
+    duration_ms: 21_000,
+    likes: 640,
+    comments: 22,
+    reposts: 5,
+    shares: 18,
+    views: 12_400,
+    hours: 40,
+    feed: false,
+  },
+  {
+    id: "reel-amara-street-fit",
+    designer: "amara",
+    caption: "Street fitting for a two piece set, shot in Surulere.",
+    poster: "/demo/outfit-w06.jpg",
+    duration_ms: 17_000,
+    likes: 410,
+    comments: 12,
+    reposts: 2,
+    shares: 9,
+    views: 8100,
+    hours: 52,
+    feed: false,
+  },
+  {
+    id: "reel-amara-sketch-to-cut",
+    designer: "amara",
+    caption: "From sketch to cut in sixty seconds.",
+    poster: "/demo/outfit-w10.jpg",
+    duration_ms: 60_000,
+    likes: 980,
+    comments: 40,
+    reposts: 11,
+    shares: 30,
+    views: 21_000,
+    hours: 70,
+    feed: false,
+  },
 ];
 
 const COMMENT_AUTHORS = {
@@ -179,7 +233,11 @@ function seedComments(): ReelComment[] {
 
 interface ReelState {
   reel: Reel;
+  /** A new Reel is hidden until this time (the mock's transcode). */
+  readyAt?: number;
 }
+
+const TRANSCODE_MS = 5_000;
 
 class ReelsStore {
   private reels = new Map<string, ReelState>();
@@ -203,6 +261,7 @@ class ReelsStore {
         like_count: s.likes,
         comment_count: s.comments,
         repost_count: s.reposts,
+        save_count: Math.round(s.likes / 8),
         share_count: s.shares,
         view_count: s.views,
         liked: false,
@@ -211,14 +270,79 @@ class ReelsStore {
         created_at: hoursAgo(s.hours),
       };
       this.reels.set(s.id, { reel });
-      this.order.push(s.id);
-      this.designerFollows.set(designer.username, !!designer.viewer_follows);
+      if (s.feed !== false) this.order.push(s.id);
+      // Follows of a profile-only designer belong to the main store.
+      if (s.feed !== false) {
+        this.designerFollows.set(designer.username, !!designer.viewer_follows);
+      }
     }
     this.comments = seedComments();
   }
 
+  /** One designer's Reels, newest first, whether or not the feeds list them. */
+  profileReels(username: string): Reel[] {
+    return [...this.reels.values()]
+      .map((state) => this.project(state))
+      .filter((reel) => reel.designer.username === username)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  /** The Reels the viewer reposted (the own Reposts tab). */
+  repostedReels(): Reel[] {
+    return [...this.reels.values()]
+      .filter((state) => state.reel.reposted)
+      .map((state) => this.project(state));
+  }
+
   knowsDesigner(username: string): boolean {
     return this.designerFollows.has(username);
+  }
+
+  /** Reels this account posted in the last 24 hours (the daily limit). */
+  countToday(username: string): number {
+    const since = Date.now() - 24 * 3_600_000;
+    return [...this.reels.values()].filter(
+      ({ reel }) =>
+        reel.designer.username === username &&
+        new Date(reel.created_at).getTime() > since &&
+        !REEL_SEEDS.some((seed) => seed.id === reel.id),
+    ).length;
+  }
+
+  /** POST /posts with kind reel: the Reel lands first, still processing. */
+  create(input: {
+    designer: AccountRef;
+    caption?: string;
+    look_title?: string;
+    price?: { amount_minor: number; currency: string };
+    poster_url?: string;
+    duration_ms: number;
+  }): Reel {
+    const id = `${REEL_ID_PREFIX}${uuid()}`;
+    const reel: Reel = {
+      id,
+      kind: "reel",
+      designer: { ...input.designer },
+      caption: input.caption,
+      price: input.price,
+      look_title: input.look_title,
+      duration_ms: input.duration_ms,
+      playback: { state: "processing", poster_url: input.poster_url },
+      like_count: 0,
+      comment_count: 0,
+      repost_count: 0,
+      save_count: 0,
+      share_count: 0,
+      view_count: 0,
+      liked: false,
+      saved: false,
+      reposted: false,
+      created_at: new Date().toISOString(),
+    };
+    this.reels.set(id, { reel, readyAt: Date.now() + TRANSCODE_MS });
+    this.order.unshift(id);
+    this.designerFollows.set(input.designer.username, false);
+    return reel;
   }
 
   setFollow(username: string, on: boolean): void {
@@ -242,6 +366,10 @@ class ReelsStore {
   private get(id: string): ReelState {
     const state = this.reels.get(id);
     if (!state) throw new MockApiError("not_found", "Reel not found", 404);
+    if (state.readyAt !== undefined && Date.now() >= state.readyAt) {
+      state.reel.playback = { ...state.reel.playback, state: "ready" };
+      state.readyAt = undefined;
+    }
     return state;
   }
 
@@ -252,6 +380,7 @@ class ReelsStore {
   ): { items: Reel[]; next_cursor: string | null } {
     const all = this.order
       .map((id) => this.project(this.get(id)))
+      .filter((r) => r.playback.state === "ready")
       .filter(
         (r) => tab === "reels" || this.designerFollows.get(r.designer.username),
       );
@@ -275,6 +404,9 @@ class ReelsStore {
       if (reel.liked !== on) reel.like_count += on ? 1 : -1;
       reel.liked = on;
     } else {
+      if (reel.saved !== on) {
+        reel.save_count = Math.max(0, (reel.save_count ?? 0) + (on ? 1 : -1));
+      }
       reel.saved = on;
     }
   }

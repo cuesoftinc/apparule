@@ -111,37 +111,33 @@ class Sheet extends StatelessWidget {
     double? cardWidth,
     bool compactHead = false,
     EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(16),
-  }) {
-    // From medium windows up the sheet is a card on the window-wide host, so
-    // it centres on the whole window and its scrim dims the rail too.
-    if (!context.windowClass.isCompact) {
-      return showCard<T>(
-        context,
-        (context) => Sheet(
-          title: title,
-          stepper: stepper,
-          size: size,
-          glass: glass,
-          cardWidth: cardWidth,
-          compactHead: compactHead,
-          bodyPadding: bodyPadding,
-          child: child,
-        ),
-      );
-    }
+  }) => showBuilt<T>(
+    context,
+    (context) => Sheet(
+      title: title,
+      stepper: stepper,
+      size: size,
+      glass: glass,
+      cardWidth: cardWidth,
+      compactHead: compactHead,
+      bodyPadding: bodyPadding,
+      child: child,
+    ),
+  );
+
+  /// Presents the [Sheet] that [builder] draws: the modal bottom layer on
+  /// compact windows, the window-centred card from medium windows up (so it
+  /// centres on the whole window and its scrim dims the rail too). For a
+  /// sheet whose title or body reads providers itself.
+  static Future<T?> showBuilt<T>(BuildContext context, WidgetBuilder builder) {
+    if (!context.windowClass.isCompact) return showCard<T>(context, builder);
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
       barrierColor: kModalDim,
-      builder: (context) => Sheet(
-        title: title,
-        stepper: stepper,
-        size: size,
-        bodyPadding: bodyPadding,
-        child: child,
-      ),
+      builder: builder,
     );
   }
 

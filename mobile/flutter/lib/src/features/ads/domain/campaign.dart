@@ -65,6 +65,9 @@ class Campaign {
     this.pausedReason,
     this.paid = true,
     this.vat = AdVat.none,
+    this.audience,
+    this.ctaKey,
+    this.mediaId,
   });
 
   final String id;
@@ -97,6 +100,12 @@ class Campaign {
 
   /// VAT on the budget (C67), zero until the engine computes it.
   final AdVat vat;
+
+  /// The audience rule, the button key and the story photo's media id: what
+  /// Edit Ad puts back in the form. Null on the sample campaigns.
+  final AudienceDraft? audience;
+  final String? ctaKey;
+  final String? mediaId;
 
   int get remainingMinor => budgetMinor - spentMinor;
 
@@ -133,6 +142,9 @@ class Campaign {
     pausedReason: pausedReason,
     paid: paid,
     vat: vat,
+    audience: audience,
+    ctaKey: ctaKey,
+    mediaId: mediaId,
   );
 }
 

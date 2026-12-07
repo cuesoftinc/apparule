@@ -7,7 +7,13 @@
 # masked system paths left as they are. See `seccomp` in values.yaml for how the profile
 # reaches the nodes.
 services:
+  # Clips on: the capability report on common and the check on uploads read the same switch.
+  common:
+    env:
+      VIDEO_UPLOADS_ENABLED: "true"
   uploads:
+    env:
+      VIDEO_UPLOADS_ENABLED: "true"
     needsUserNamespaces: true
     hostUsers: false
     containerSecurityContext:

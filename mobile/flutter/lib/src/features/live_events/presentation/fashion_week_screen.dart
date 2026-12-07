@@ -99,7 +99,7 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
             l10n.fashionWeekTabRunways,
             l10n.fashionWeekTabEvents,
           ],
-          selected: <int>{_events ? 1 : 0},
+          selected: <int>{if (_events) 1 else 0},
           onToggle: (i) => setState(() => _events = i == 1),
         ),
         const SizedBox(height: AppSpaceTokens.s12),

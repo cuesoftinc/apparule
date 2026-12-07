@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Megaphone } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -55,10 +57,8 @@ describe("AdsManagerScreen", () => {
     expect(within(stats).getByText("3.7k")).toBeInTheDocument();
     expect(within(stats).getByText("210")).toBeInTheDocument();
     expect(within(stats).getByText("2")).toBeInTheDocument();
-    expect(await screen.findByTestId("campaign-detail")).toHaveAttribute(
-      "data-state",
-      "ready",
-    );
+    const detail = await screen.findByTestId("campaign-detail");
+    await waitFor(() => expect(detail).toHaveAttribute("data-state", "ready"));
     expect(one).toHaveBeenCalledWith("camp-ankara-suit");
   });
 
@@ -149,6 +149,7 @@ describe("AdsManagerScreen", () => {
     expect(
       await screen.findByText("Ads are for designers and brands"),
     ).toBeInTheDocument();
+    expectGlyph(document.body, Megaphone);
     expect(
       screen.getByRole("link", { name: "Switch Account" }),
     ).toBeInTheDocument();

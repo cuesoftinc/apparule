@@ -22,10 +22,13 @@ import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/clip_preview.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -108,7 +111,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   Future<void> _startCamera() async {
     setState(() => _camera = _CameraState.starting);
     try {
-      await _cameraService.initialize();
+      await _cameraService.initialize(audio: true);
       if (mounted) setState(() => _camera = _CameraState.ready);
     } on CameraPermissionDeniedException {
       if (mounted) setState(() => _camera = _CameraState.denied);
@@ -138,9 +141,22 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     }
   }
 
+  /// False where the deployment takes no clips: a story is a photo.
+  bool get _videoOn =>
+      ref.read(capabilitiesProvider).value?.uploadsVideo ?? true;
+
+  Future<void> _shootIfReady() async {
+    if (_camera == _CameraState.ready) await _shoot();
+  }
+
   Future<void> _hold() async {
     final camera = _cameraService.recorder;
-    if (_camera != _CameraState.ready || _recording || camera == null) return;
+    if (!_videoOn ||
+        _camera != _CameraState.ready ||
+        _recording ||
+        camera == null) {
+      return;
+    }
     try {
       await camera.startVideo();
     } on Object {
@@ -198,6 +214,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     final picked = await ref.read(mediaPickerServiceProvider).pickMedia();
     if (picked == null || !mounted) return;
     if (isVideoPath(picked.url)) {
+      if (!_videoOn) {
+        showAppToast(context, Capability.uploadsVideo.unavailableTitle);
+        return;
+      }
       final length = await clipLength(picked.url);
       if (!mounted) return;
       if (length == null) {
@@ -205,9 +225,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         return;
       }
       if (length > _clipLimit + const Duration(milliseconds: 500)) {
-        ScaffoldMessenger.of(
+        showAppToast(
           context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.storyClipTooLong)));
+          context.l10n.storyClipTooLong,
+          kind: ToastKind.error,
+        );
         return;
       }
     }
@@ -313,17 +335,17 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         ..invalidate(ownStoryGroupProvider)
         ..invalidate(storyGroupProvider);
       if (_left || !mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.storyPostingCardTitle)),
-        );
+        showAppToastOn(messenger, l10n.storyPostingCardTitle);
       } else {
         _close();
       }
     } on Object catch (error) {
       if (_cancelled) return;
       if (_left || !mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.storyPostFailedCard)),
+        showAppToastOn(
+          messenger,
+          l10n.storyPostFailedCard,
+          kind: ToastKind.error,
         );
         return;
       }
@@ -509,8 +531,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           topInset: topInset,
           bottomInset: m.ios ? 68 : 131,
           shutter: GestureDetector(
+            // No video: a long press records nothing; release takes the photo.
             onLongPressStart: (_) => unawaited(_hold()),
-            onLongPressEnd: (_) => unawaited(_letGo()),
+            onLongPressEnd: (_) =>
+                unawaited(_videoOn ? _letGo() : _shootIfReady()),
             onLongPressCancel: () => unawaited(_letGo()),
             child: AppShutterButton(
               onMedia: true,

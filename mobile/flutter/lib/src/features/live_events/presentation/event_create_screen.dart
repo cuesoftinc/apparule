@@ -19,7 +19,6 @@ import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
-import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -293,8 +292,7 @@ class _CreateSkeleton extends StatelessWidget {
         const LiveBar(width: 80, height: 10),
         const SizedBox(height: AppSpaceTokens.s8),
         LayoutBuilder(
-          builder: (context, box) =>
-              LiveBar(width: box.maxWidth, height: 44, radius: 8),
+          builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
         ),
       ],
     ],

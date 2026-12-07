@@ -55,6 +55,8 @@ export interface Reel {
   comment_count: number;
   repost_count: number;
   view_count: number;
+  /** Accounts that saved and shared it (the rail counts); absent reads as 0. */
+  save_count?: number;
   share_count?: number;
   liked: boolean;
   saved: boolean;

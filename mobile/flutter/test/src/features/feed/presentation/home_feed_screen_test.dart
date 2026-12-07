@@ -157,6 +157,11 @@ void main() {
     final repository = PostRepositoryFake();
     await bootToFeed(tester, postRepository: repository);
 
+    // The boot ran reduced motion so the picture sweeps settled; the burst
+    // is drawn only with motion on.
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pump();
+
     const zone = Offset(100, 300);
     await tester.tapAt(zone);
     await tester.pump(const Duration(milliseconds: 50));
@@ -165,6 +170,23 @@ void main() {
     expect(find.byType(HeartBurst), findsOneWidget);
     await tester.pump(HeartBurst.duration + const Duration(milliseconds: 1));
     await tester.pump();
+    expect(find.byType(HeartBurst), findsNothing);
+
+    final post = await repository.post('post-adaora-lace-aso-ebi');
+    expect(post.liked, isTrue);
+  });
+
+  testWidgets('a double tap under Reduce Motion likes with no burst', (
+    tester,
+  ) async {
+    final repository = PostRepositoryFake();
+    await bootToFeed(tester, postRepository: repository);
+
+    const zone = Offset(100, 300);
+    await tester.tapAt(zone);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(zone);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(HeartBurst), findsNothing);
 
     final post = await repository.post('post-adaora-lace-aso-ebi');
@@ -197,9 +219,7 @@ void main() {
     expect(find.text('Saved to your looks'), findsNothing);
   });
 
-  testWidgets('a C2 save reads back on the You tab Looks grid', (
-    tester,
-  ) async {
+  testWidgets('a C2 save reads back on the You tab Looks grid', (tester) async {
     await bootToFeed(tester);
 
     await tester.tap(find.bySemanticsLabel('Save').first);
@@ -361,7 +381,11 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Notifications'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(NotificationsScreen), findsOneWidget);
+    // The full-bleed feed is pushed over the app, so C10 sits beneath it.
+    expect(
+      find.byType(NotificationsScreen, skipOffstage: false),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the send icon lands on the Messages tab', (tester) async {

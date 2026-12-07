@@ -52,6 +52,8 @@ export interface Account {
   bio?: string;
   /** How the account signs in; absent on older mocks. */
   sign_in_method?: "google" | "apple" | "email";
+  /** Set by the staff action restrict_messaging (data-model.md §2); null or absent when free. */
+  messaging_restricted_until?: string | null;
   /** Set by PUT /me/age-band; null until answered; absent on older mocks. */
   age_band?: "13_17" | "18_plus" | null;
   avatar_url: string | null;

@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
 type allowAll struct{}
@@ -126,5 +128,40 @@ func TestClientAddressCheckRoute(t *testing.T) {
 	}
 	if got := ask(handler.SignClientAddress("another-secret-another-secret-0000", "192.0.2.1", time.Now())); got != `{"verified":false}` {
 		t.Fatalf("signed with another secret = %s", got)
+	}
+}
+
+// Clients ask which sign-in methods to offer before anyone has a session.
+func TestProvidersRouteIsPublic(t *testing.T) {
+	cfg := &config.Config{Auth: config.Auth{GoogleClientID: "google-client"}}
+	sso := handler.NewAuthHandler(cfg, nil, nil, nil)
+	jobs := &handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}
+	h := New(&handler.Handlers{}, sso, func(next http.Handler) http.Handler { return next }, nil,
+		func(context.Context) error { return nil }, jobs, &handler.Settle{})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"google":true,"apple":false,"email":true}` {
+		t.Fatalf("body = %s", got)
+	}
+}
+
+// Clients ask which optional parts to show before anyone has a session.
+func TestCapabilitiesRouteIsPublic(t *testing.T) {
+	report := capability.Report{UploadsImages: true}
+	h := New(&handler.Handlers{S: &service.Services{Capabilities: &report}}, nil, func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	}, nil, func(context.Context) error { return nil },
+		&handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}, &handler.Settle{})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/capabilities", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":false,"realtime":false}`
+	if got := strings.TrimSpace(rec.Body.String()); got != want {
+		t.Fatalf("body = %s", got)
 	}
 }

@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Play } from "lucide-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -98,7 +100,9 @@ describe("ReelsScreen states", () => {
   it("an empty For You says there are no Reels yet and offers Discover", async () => {
     list.mockResolvedValue({ items: [], next_cursor: null });
     render(<ReelsScreen />);
-    expect(await screen.findByText("No Reels yet")).toBeInTheDocument();
+    const title = await screen.findByText("No Reels yet");
+    expect(title).toBeInTheDocument();
+    expectGlyph(title.parentElement!, Play);
     expect(screen.getByRole("link", { name: "Discover" })).toHaveAttribute(
       "href",
       "/dashboard/explore",
@@ -113,9 +117,11 @@ describe("ReelsScreen states", () => {
     );
     await ready();
     await userEvent.click(screen.getByRole("tab", { name: "Following" }));
-    expect(
-      await screen.findByText("Follow designers to see their Reels"),
-    ).toBeInTheDocument();
+    const title = await screen.findByText(
+      "Follow designers to see their Reels",
+    );
+    expect(title).toBeInTheDocument();
+    expectGlyph(title.parentElement!, Play);
     expect(
       screen.getByRole("link", { name: "Find Designers" }),
     ).toBeInTheDocument();

@@ -35,12 +35,16 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
-  flutter_svg: ^2.5.0
+  flutter_svg: ^2.5.1
   # Auth cutover: the API's Google sign-in opens in a system browser tab
   # (ASWebAuthenticationSession / Custom Tabs) and returns on apparule://.
   flutter_web_auth_2: ^5.1.0
   freezed_annotation: ^3.1.0
   go_router: ^18.1.4
+  # Pin-ledger addition (live): the host's phone publishes camera and
+  # microphone over RTMP behind the `BroadcastService` seam (SwiftPM on iOS,
+  # Android API 24+); dev/CI ride `BroadcastServiceFake`.
+  haishin_kit: ^0.20.0
   # Pin-ledger addition (C15 composer wave) — FLAGGED: not yet in the
   # ratified standards-research ledger. The first-party media picker
   # (Android Photo Picker / iOS PHPicker) behind the abstract
@@ -54,13 +58,14 @@ dependencies:
   # Pin-ledger addition (component wave): the design system's iconography
   # is Lucide (design.md §2; c-series inventory `icon/*` set) — icon-font
   # package, glyphs referenced as `LucideIcons.*`.
-  lucide_icons_flutter: ^4.0.3
+  lucide_icons_flutter: ^4.0.5
   # 1.4.0+ needs Flutter 3.47; ^1.2.0 resolves to 1.2.0 on the 3.44.7 pin.
   material_ui: ^1.2.0
   # Pin-ledger addition (3D body viewer) — FLAGGED: not yet in the ratified
   # ledger. model-viewer (three.js PBR: clearcoat, sheen, HDRI lighting, ACES)
   # in a web view; maintained, renders the exact .glb the web viewer shows.
   model_viewer_plus: ^1.10.0
+  riverpod: any
   riverpod_annotation: ^4.0.3
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
@@ -71,10 +76,6 @@ dependencies:
   # behind one `ReelVideo` part and the `ReelVideoController` seam; the live
   # viewer plays its HLS manifest the same way.
   video_player: ^2.14.0
-  # Pin-ledger addition (live): the host's phone publishes camera and
-  # microphone over RTMP behind the `BroadcastService` seam (SwiftPM on iOS,
-  # Android API 24+); dev/CI ride `BroadcastServiceFake`.
-  haishin_kit: ^0.20.0
 
 dev_dependencies:
   alchemist: ^0.15.0
@@ -97,15 +98,16 @@ dev_dependencies:
     sdk: flutter
   json_serializable: ^6.15.2
   mocktail: ^1.0.5
-  patrol: ^4.10.0
+  patrol: ^4.12.0
   # The finder layer is a DIRECT dev dependency because integration_test/
   # imports it itself (PatrolTester/$ over the SDK harness above). The full
   # patrol harness stays alongside it, unused at runtime until a
   # native-automation lane earns patrol_cli. Both constraints move with
   # Dependabot, so no version is restated here: the pin is the constraint
   # and the resolved version is pubspec.lock.
-  patrol_finders: ^3.6.0
+  patrol_finders: ^3.7.1
   riverpod_generator: ^4.0.4
+  share_plus_platform_interface: any
   very_good_analysis: ^10.3.0
 
 # riverpod_lint 3.x is a NATIVE analyzer plugin (analysis_server_plugin) —

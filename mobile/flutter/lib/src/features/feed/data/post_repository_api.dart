@@ -335,6 +335,7 @@ class PostRepositoryApi implements PostRepository {
       liked: json['liked'] as bool? ?? false,
       saved: json['saved'] as bool? ?? false,
       repostCount: json['repost_count'] as int? ?? 0,
+      saveCount: json['save_count'] as int? ?? 0,
       shareCount: json['share_count'] as int? ?? 0,
       reposted: json['reposted'] as bool? ?? false,
     );

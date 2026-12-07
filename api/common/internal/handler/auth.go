@@ -21,6 +21,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
+	"github.com/cuesoftinc/apparule/api/common/internal/proof"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 )
 
@@ -65,7 +66,7 @@ type AuthService interface {
 	DropAppleToken(ctx context.Context, token string)
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
-	RevokeSession(ctx context.Context, accountID string) error
+	RevokeSession(ctx context.Context, accountID string, epoch int64) (bool, error)
 }
 
 // GoogleClient is the Google side of the sign-in.
@@ -82,6 +83,7 @@ type AuthHandler struct {
 	store  ratelimit.SSOStore
 	google GoogleClient
 	apple  AppleClient
+	proof  *proof.Verifier
 }
 
 func NewAuthHandler(cfg *config.Config, svc AuthService, store ratelimit.SSOStore, google GoogleClient) *AuthHandler {
@@ -379,7 +381,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	if token != "" {
 		claims, err := auth.ParseToken(h.cfg.Auth.JWTSecret, token)
 		if err == nil {
-			if err := h.svc.RevokeSession(r.Context(), claims.Subject); err != nil {
+			if _, err := h.svc.RevokeSession(r.Context(), claims.Subject, claims.SessionEpoch); err != nil {
 				slog.ErrorContext(r.Context(), "logout: revoke session", "error", err)
 				writeError(w, http.StatusServiceUnavailable, "logout_unavailable", "Logout is temporarily unavailable.", nil)
 				return
@@ -476,13 +478,18 @@ func (h *AuthHandler) startError(w http.ResponseWriter, r *http.Request, status 
 // TRUSTED_PROXY_HOPS reads from X-Forwarded-For, so a direct caller can never
 // choose its own.
 func (h *AuthHandler) sourceHash(r *http.Request) string {
+	return callerSource(h.cfg.Auth.ClientAddressSecret, h.cfg.Auth.TrustedProxyHops, r)
+}
+
+// callerSource buckets a caller by address for rate limits; see sourceHash.
+func callerSource(secret string, hops int, r *http.Request) string {
 	now := time.Now()
-	ip, ok := signedClientIP(r, h.cfg.Auth.ClientAddressSecret, now)
+	ip, ok := signedClientIP(r, secret, now)
 	if !ok {
 		if r.Header.Get(ClientAddressHeader) != "" {
 			warnUnverifiedClientAddress(r.Context(), now)
 		}
-		ip, ok = sourceIP(r, h.cfg.Auth.TrustedProxyHops)
+		ip, ok = sourceIP(r, hops)
 	}
 	if !ok {
 		return ratelimit.UnattributedSource

@@ -1,6 +1,40 @@
 // Shared by the slideshow's rendered specs: the five widths, a page opened on the pinned stage, scrolling to a point of the slideshow, and raw pixels of a clip.
-import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  Page,
+} from "@playwright/test";
 import sharp from "sharp";
+
+// The landing's motion layer hides and moves things until they scroll in; geometry specs measure the page at rest.
+export async function motionOff(target: Page | BrowserContext) {
+  await target.addInitScript(() => {
+    const off = () =>
+      document.documentElement?.setAttribute("data-ln-motion", "off");
+    off();
+    new MutationObserver(off).observe(document, { childList: true });
+  });
+}
+
+// The landing's scroll scenes draw with three.js; headless Chromium on a runner has no GPU and renders them in software, which starves a spec that only walks or measures the page. These specs run with no WebGL, so each scene shows its "cannot draw" state, which takes the same space as the drawn one.
+export async function noWebGL(target: Page | BrowserContext) {
+  await target.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      ...rest: unknown[]
+    ) {
+      if (/webgl/i.test(kind)) return null;
+      return (getContext as (...args: unknown[]) => unknown).call(
+        this,
+        kind,
+        ...rest,
+      );
+    } as typeof getContext;
+  });
+}
 
 export const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -101,6 +135,8 @@ export async function open(
   const context = await browser.newContext(
     viewOptions(baseURL, view, { colorScheme: scheme }),
   );
+  // the stage is read at rest: the scrolled nav's soft shadow would fall on its top rows
+  await motionOff(context);
   await context.addInitScript((theme) => {
     try {
       localStorage.setItem("apparule.theme", theme);

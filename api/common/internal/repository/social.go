@@ -98,7 +98,7 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 // ── Posts ───────────────────────────────────────────────────────────────
 
 const postCols = `p.id, d.id, a.username, d.display_name, a.avatar_url, d.verified, p.caption, p.style_tags,
-	p.base_price_cents, p.currency, p.turnaround_days, p.like_count, p.comment_count, p.share_count,
+	p.base_price_cents, p.currency, p.turnaround_days, p.like_count, p.comment_count, p.save_count, p.share_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
 	p.created_at`
@@ -115,7 +115,7 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 		var p model.Post
 		d := &p.Designer
 		return &p, r.Scan(&p.ID, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.Verified, &p.Caption, &p.StyleTags,
-			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt)
+			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt)
 	})
 	if err != nil || len(posts) == 0 {
 		return posts, err
@@ -390,13 +390,24 @@ func SetLike(ctx context.Context, tx pgx.Tx, postID, accountID string, on bool) 
 	return true, err
 }
 
+// SetSave toggles a save idempotently, keeping save_count in the same
+// transaction (S-10): the count moves only when the row does.
 func SetSave(ctx context.Context, tx pgx.Tx, postID, accountID string, on bool) error {
+	var tag interface{ RowsAffected() int64 }
 	var err error
 	if on {
-		_, err = tx.Exec(ctx, `INSERT INTO post_save (post_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, postID, accountID)
+		tag, err = tx.Exec(ctx, `INSERT INTO post_save (post_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, postID, accountID)
 	} else {
-		_, err = tx.Exec(ctx, `DELETE FROM post_save WHERE post_id = $1 AND account_id = $2`, postID, accountID)
+		tag, err = tx.Exec(ctx, `DELETE FROM post_save WHERE post_id = $1 AND account_id = $2`, postID, accountID)
 	}
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	delta := 1
+	if !on {
+		delta = -1
+	}
+	_, err = tx.Exec(ctx, `UPDATE post SET save_count = save_count + $2 WHERE id = $1`, postID, delta)
 	return err
 }
 
@@ -427,6 +438,23 @@ func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offse
 		FROM `+commentFrom+`
 		WHERE c.post_id = $2 AND `+commentVisible+`
 		ORDER BY c.created_at, c.id OFFSET $3 LIMIT $4`, viewerID, postID, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, scanComment)
+}
+
+// publicCommentAuthors keeps a signed-out reader to comments whose author, and
+// whose thread top's author, anyone may read.
+const publicCommentAuthors = `a.deletion_state = 'active' AND NOT a.is_private
+	AND (t.id IS NULL OR (ta.deletion_state = 'active' AND NOT ta.is_private))`
+
+// PublicListComments is ListComments for a reader who is not signed in.
+func PublicListComments(ctx context.Context, tx pgx.Tx, postID string, offset, limit int) ([]model.Comment, error) {
+	rows, err := tx.Query(ctx, `SELECT `+commentCols+`
+		FROM `+commentFrom+`
+		WHERE c.post_id = $2 AND `+commentVisible+` AND `+publicCommentAuthors+`
+		ORDER BY c.created_at, c.id OFFSET $3 LIMIT $4`, AnonymousViewer, postID, offset, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -9,24 +9,13 @@ import 'package:apparule/src/features/measurements/data/camera_service_live.dart
 import 'package:apparule/src/features/stories/data/story_proof.dart';
 
 /// prod entrypoint (the default): bare applicationId
-/// `io.cuesoft.apparule`, env from your secrets manager.
+/// `io.cuesoft.apparule`, env from your secrets manager
+/// (`--dart-define-from-file=env/prod.json`, see env/README.md).
 ///
-/// Still on the fake override set: the real auth swap is one diff here
-/// once the flavor's `API_URL` is set in its env file:
-///
-/// ```dart
-/// bootstrap(
-///   flavor: AppFlavor.prod,
-///   overrides: <Override>[
-///     ...fakeRepositoryOverrides(),
-///     apiAuthRepositoryOverride(),
-///   ],
-/// )
-/// ```
-///
-/// — no screen or ViewModel changes, by construction
-/// (mobile-implementation.md §6/§9). `*Remote` repositories follow with
-/// the API wave (§1 phase 4) the same way.
+/// Auth, posts, measurements, orders and social ride the API when `API_URL`
+/// is set; that file also carries
+/// `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, which the emailed-code
+/// device check on Android reads.
 Future<void> main() => bootstrap(
   flavor: AppFlavor.prod,
   // The real C6 viewfinder and the real C15 photo picker (hardware and
@@ -42,6 +31,12 @@ Future<void> main() => bootstrap(
         const String.fromEnvironment('SOCIAL_FAKE') != 'true',
     // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
     apiMeasurements: const String.fromEnvironment('API_URL') != '',
+    // Orders and designer earnings ride the engine's /requests and
+    // /designer routes whenever the API is set.
+    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
+    apiOrders: const String.fromEnvironment('API_URL') != '',
+    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
+    apiEarnings: const String.fromEnvironment('API_URL') != '',
     apiSocial:
         // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
         const String.fromEnvironment('API_URL') != '' &&

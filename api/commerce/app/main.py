@@ -25,6 +25,7 @@ from health import router as health_router
 from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
+from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from notify import Notifier
 from notify.brevo import Brevo
 from notify.fcm import FCM
@@ -97,12 +98,16 @@ async def lifespan(app: FastAPI):
             topics.ADS_REFUND_REQUESTED: on_ad_refund,
         }
 
-    if paystack is not None:
-        movements = Movements(paystack, settings.platform_fee_bps)
+    if paystack is not None or stripe is not None:
+        movements = Movements(paystack, settings.platform_fee_bps, stripe)
 
         async def on_transition(msg: dict, request_id: str | None) -> None:
             start = time.monotonic()
             await send(await movements.on_transition(msg), msg["request_id"], "orders.transition", start, request_id)
+
+        handlers |= {topics.ORDERS_TRANSITION: on_transition}
+
+    if paystack is not None:
 
         async def on_recipient(msg: dict, request_id: str | None) -> None:
             start = time.monotonic()
@@ -116,7 +121,6 @@ async def lifespan(app: FastAPI):
             log.info("reconciled", extra={"step": "reconcile", "movements": len(msg["movements"]), "mismatches": len(mismatches)})
 
         handlers |= {
-            topics.ORDERS_TRANSITION: on_transition,
             topics.RECIPIENT_REQUESTED: on_recipient,
             topics.RECONCILE_REQUESTED: on_reconcile,
         }
@@ -136,18 +140,28 @@ async def lifespan(app: FastAPI):
         return {"caught_up": caught_up, "summaries": await notifier.flush_due()}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
-    await producer.start()
-    await consumer.start()
-    app.state.consumers = [consumer]
+    gate = BrokerGate()
+    restore_connects = gate.install()
+
+    async def brokers_ready(until: float) -> bool:
+        return await gate.wait_for_brokers(settings.kafka_broker_list, until)
+
     try:
-        yield
+        deadline = time.monotonic() + BUDGET_SECONDS
+        await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
+        await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
+        app.state.consumers = [consumer]
+        try:
+            yield
+        finally:
+            await consumer.stop()
+            await producer.stop()
+            await notifier.aclose()
+            for client in (paystack, stripe, fcm, brevo):
+                if client is not None:
+                    await client.aclose()
     finally:
-        await consumer.stop()
-        await producer.stop()
-        await notifier.aclose()
-        for client in (paystack, stripe, fcm, brevo):
-            if client is not None:
-                await client.aclose()
+        restore_connects()
 
 
 app = FastAPI(title="apparule-api-commerce", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

@@ -40,7 +40,10 @@
 - API calls send `Authorization: Bearer <JWT>` (HS256, `JWT_SECRET`, lifetime
   `JWT_ACCESS_TTL`) or the session cookie. Cookie requests must come from
   `WEB_URL` (Origin and Fetch Metadata check).
-- `POST /api/v1/auth/logout` clears the cookie and ends the session; the web
+- `POST /api/v1/auth/logout` clears the cookie and ends the session (the
+  account's session epoch moves on, only if the token's epoch is still the
+  account's: a token an earlier logout already ended clears the cookie and
+  changes nothing, so it cannot sign the person out of a newer session); the web
   client then purges local caches. Unsaved capture drafts warn.
 - **Session restore [Decided 2026-07-22, platform-neutral]**: restore
   resolves **before either surface routes**: web calls `GET /api/v1/me` with
@@ -85,11 +88,19 @@
   `/signin?error=<code>`.
 - Local proof without Apple keys: `make apple-issuer` runs a test-only Apple
   (not part of the production image); it prints the `APPLE_*` settings.
+- `GET /api/v1/auth/providers` (public, no session, cacheable for a minute)
+  answers `{"google": bool, "apple": bool, "email": bool}` and nothing else.
+  `apple` is true only when the Apple routes are live, which takes all five
+  `APPLE_*` settings. The web sign-in page reads it on the server and renders
+  "Continue with Apple" only when `apple` is true; an unset, unreachable or
+  malformed answer hides the button, so a deployment without Apple keys shows
+  Google and email only and never a button whose flow answers
+  `apple_unavailable`. TEST_MODE shows all three.
 
 ### Emailed code
 
-- `POST /api/v1/auth/email/code {email, binding}` answers `202 {expires_in,
-  resend_after}` for any address. A code is six digits, valid 10 minutes,
+- `POST /api/v1/auth/email/code {email, binding, proof}` answers `202 {expires_in,
+resend_after}` for any address. A code is six digits, valid 10 minutes,
   single use, stored only as an HMAC (keyed with `SESSION_SECRET`, bound to the
   address) and sent through Brevo (`BREVO_API_KEY`). Without a key the request
   answers `503 email_unavailable`, unless a local run off Cloud Run sets
@@ -194,14 +205,16 @@
   the person. The proxy therefore reads the person's address from its own
   `X-Forwarded-For` (`TRUSTED_PROXY_HOPS` on the web app; see below for what is and is not known
   of its value on Firebase App Hosting) and sends it in `X-Apparule-Client` as `<ip>;<unix seconds>;<hex
-  HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
+HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   the same secret in both services. Common believes the header only when the
   signature is valid and within two minutes of its own clock; otherwise it reads
   `X-Forwarded-For`, so a direct caller can never choose its source, and a
   browser cannot send the header through the proxy because the proxy copies only
   its allowed headers. An address that cannot be read shares the unattributed
-  source. On Cloud Run common refuses to start without `TRUSTED_PROXY_HOPS` and
-  a `CLIENT_ADDRESS_SECRET` of 32 characters or more; elsewhere it logs a
+  source. On Cloud Run common refuses to start without `TRUSTED_PROXY_HOPS`, a
+  `CLIENT_ADDRESS_SECRET` of 32 characters or more, and a `JWT_SECRET` and a
+  `SESSION_SECRET` that are each 32 characters or more and differ from each
+  other; elsewhere it logs a
   warning when `TRUSTED_PROXY_HOPS` is unset, and the Helm chart refuses to
   render without it. The web app does the same for its half on Cloud Run (where
   it runs on Firebase App Hosting): it refuses to start when its
@@ -226,27 +239,137 @@
   ingress's `X-Forwarded-For` unchanged, so `TRUSTED_PROXY_HOPS` 1 reads the
   person on both paths and the secret is optional (the web app's own checks run
   on Cloud Run only).
-- The web app's hop count on Firebase App Hosting is not known, and 1 is not
-  supported by any document. What the documents say: App Hosting serves a
-  backend through "Google Cloud Load Balancer with Cloud CDN" and sends
-  uncached requests to Cloud Run (the App Hosting overview); Google's external
-  Application Load Balancer appends the client's address and then the address
-  of its own forwarding rule to `X-Forwarded-For`, so the client is second from
-  the right and the right-most entry is Google's (the load balancer's
-  `X-Forwarded-For` section); neither the App Hosting nor the Cloud Run
-  documents say what App Hosting's backend receives, and the one third-party
-  report (Arcjet) found two entries, the second a Google address that changes
-  without notice. Read together, `1` would be a Google address, putting every
-  web caller in one source, and `2` is what the documents point to, unproven:
-  it also trusts a value the caller can write if the backend's own `run.app` URL
-  accepts calls that skip the load balancer. So nothing sets a value until one
-  real request has been read after a deploy: the `X-Forwarded-For` and
-  `x-fah-client-ip` the backend receives from a known address, and the entry
-  that equals it counted from the right (the runbook has the steps). A site with
-  one source for all its callers is not a bypass, but it is a real cost: one
-  attacker needs 4 code requests to shut an address to the whole web audience
-  for a day, and 60 wrong codes an hour from anyone answers every web caller's
-  email verify `429` until the hour ends.
+- The web app counts a caller by the address it can prove. Forwarded addresses
+  are believed only on a request that carries `X-Origin-Proof`, the secret
+  header Cloudflare's edge rule stamps on `apparule.cuesoft.io` (the same
+  origin-proof pattern the sibling sites use; `ORIGIN_PROOF_SECRET` on the web
+  app, compared in constant time). On such a request the address is
+  Cloudflare's `CF-Connecting-IP`, or without it the entry `TRUSTED_PROXY_HOPS`
+  from the right of `X-Forwarded-For`. A request without the proof (the
+  backend's `hosted.app` address, the load balancer, or a deploy before the
+  secret is set) is counted by `x-fah-client-ip`, the peer App Hosting saw,
+  which the platform sets over any value a caller sends, and every
+  `X-Forwarded-For` entry and `CF-Connecting-IP` it carries is ignored, so a
+  caller cannot choose its source. With the secret unset the web app starts
+  with a warning and counts every caller by that peer, which behind Cloudflare
+  is the edge's address.
+- The hop count on Firebase App Hosting, read from the staging logs on 7 Dec
+  2026: from the right of `X-Forwarded-For` the entries are Cloud Run's own peer
+  (a Google address), App Hosting's load balancer (the same 35.219.200.x address
+  on every request), the address the load balancer saw (`x-fah-client-ip`), and
+  what that peer appended. Behind Cloudflare the third entry is Cloudflare's
+  edge and the visitor is fourth, so the web app's count is `4`; reached through
+  the `hosted.app` address the third entry is the visitor. `2` read the load
+  balancer and put every web caller in one source, which the proxy's error log
+  showed on every request. A site with one source for all its callers is not a
+  bypass, but it is a real cost: one attacker needs 4 code requests to shut an
+  address to the whole web audience for a day, and 60 wrong codes an hour from
+  anyone answers every web caller's email verify `429` until the hour ends.
+
+### Proof of a person (emailed code request)
+
+The code request is the one call that costs money (an email) and needs no
+account, so it carries a proof that the caller is a person or our own app: a
+Cloudflare Turnstile token on web, a Google Play Integrity verdict on Android,
+an Apple App Attest assertion on iPhone. The `proof` object names its
+`platform` (`web`, `android` or `ios`) and carries that platform's evidence;
+every platform's proof is bound to the request it travels with through the
+`binding` (see below). Verify and the handoff exchange carry no proof.
+
+| Platform | `proof`                                                                                                           | What the API checks                                                                                                                                                                                                                                                                                    |
+| -------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| web      | `{platform: "web", token}` from a widget rendered with the action `email-code`                                    | Cloudflare `siteverify` with `TURNSTILE_SECRET_KEY`: the token is valid, its `action` is `email-code`, its `hostname` is one of `TURNSTILE_HOSTNAMES` (the web app's host unless set), its `challenge_ts` is within 5 minutes, and it has not been used before (single use, remembered 15 minutes).    |
+| android  | `{platform: "android", token}`, or `{platform: "android", error}` with the Play error name when there is no token | Play decodes the token (`PLAY_INTEGRITY_SERVICE_ACCOUNT`, impersonated keyless): package is `PLAY_INTEGRITY_PACKAGE_NAME`, `requestHash` equals the binding's hash, the request is within 5 minutes, the app is recognised, the device meets device integrity, and the token has not been used before. |
+| ios      | `{platform: "ios", key_id, challenge, assertion}`                                                                 | The key was registered (below); the assertion's signature verifies with it, its app id hash is `APP_ATTEST_APP_ID`'s, its counter is higher than the last one stored (a replay is refused), and it signs the binding and a challenge the API issued, spent on use.                                     |
+
+An iPhone registers its key once, before its first code request:
+`POST /api/v1/auth/proof/challenge` answers `200 {challenge, expires_in}`; the
+app attests a new App Attest key with `clientDataHash` = SHA-256 of
+`apparule-app-attest`, a newline and the challenge; `POST
+/api/v1/auth/proof/attest {key_id, challenge, attestation}` answers `204` once
+Apple's certificate chain verifies to Apple's App Attestation root, the nonce
+and app id match, the key id is the hash of the public key, the counter is 0
+and the environment matches `APP_ATTEST_ENVIRONMENT`. The attestation is bound
+to its challenge alone, so a key can be registered with no code request in
+flight. Each code request then fetches a fresh challenge and signs `clientDataHash`
+= SHA-256 of `apparule-email-code`, the binding and the challenge, newline
+apart. An assertion the API cannot match to a key answers `403
+human_proof_required` with `details.reason` `key_unknown` (the app drops the
+key and registers a new one, once); one made under a spent or expired challenge
+says `challenge_expired` (the app asks again with a new challenge, once).
+
+The binding ties a proof to its request: Android's `requestHash` is the
+unpadded base64url SHA-256 of `apparule-email-code`, a newline and the binding;
+iOS signs the binding inside `clientDataHash`. Web's token carries no hash (the
+widget cannot bind one), so a web token proves a person but is not tied to the
+address typed.
+
+Modes. Each platform has its own mode, `TURNSTILE_MODE`, `PLAY_INTEGRITY_MODE`
+and `APP_ATTEST_MODE`:
+
+| Mode      | Behaviour                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| `off`     | nothing is checked or logged; a token is not read                                               |
+| `monitor` | the proof is checked and the verdict logged (`human_proof.checked`, below); nothing is refused  |
+| `enforce` | a request whose proof is missing or fails is refused; one whose check could not be run is `503` |
+
+A mode left unset is `off` off Cloud Run and stops the server from starting on
+it, so a deployment never runs without deciding. `monitor` and `enforce` need
+their settings (the Turnstile secret key; the Play verifier account; the App
+Attest app id), and `TURNSTILE_VERIFY_URL` (for runs against Cloudflare's dummy
+keys) is refused on Cloud Run. A platform in `enforce` on Cloud Run also needs
+`REDIS_HOST`: the single-use and hourly counters must be shared by every
+instance, so the server refuses to start without it. The server also refuses to
+start when the proof verifier is not wired to the configured modes, and a
+handler with no verifier answers `503 human_proof_unavailable` whenever any
+platform is on.
+
+Every check writes one `human_proof.checked` line with `mode`, `purpose`
+(`email-code` or `attest`), `platform`, `outcome`, `decision`, `reason` and the
+client's own `token_error`. A Play check adds `app_recognition_verdict`,
+`device_recognition_verdict`, `app_licensing_verdict`, `request_package_name`,
+`token_age_ms` and, when set, `testing_response`; Cloudflare and Apple failures
+carry their own error.
+
+Refusals: `403 human_proof_required` (no proof, a wrong or reused one, or a
+platform that is not named: a request that names no known platform is judged by
+the strictest of the three modes), `503 human_proof_unavailable` (Google,
+Cloudflare, Redis or our own credentials could not be read; never the caller's
+fault, yet it is not free: the attempt counts against the source's hourly cap,
+an iPhone's challenge is spent before its key is looked up, and a Turnstile token
+is already consumed at Cloudflare, so the client asks for a new one), and `429
+rate_limited` with `Retry-After` when a source spends more than
+`HUMAN_PROOF_SOURCE_HOURLY_LIMIT` (120) checks and challenges an hour, so a
+flood cannot use up Google's decode quota. `Retry-After` is the whole seconds
+left in the source's current hour (1 to 3600). The challenge call can answer
+`429` or `503` in any mode other than `off`, since it spends the same hourly
+count. The check runs before the address is looked at or an email is sent, so a
+refused request costs the address nothing. The code request body may be up to
+32 KiB so that a 16 KiB Play token fits; every other auth body keeps its small
+cap.
+
+Without Redis the counters live in the process, capped at 10,000 entries.
+When the table is full of live entries a new caller is let through uncounted
+(and a `proof_guard.full` warning is logged at most once a minute) rather than
+refused, so a flood cannot lock out new callers or reset an existing count; the
+proof check itself still gates every request. A full table of single-use
+claims can be replayed only with 10,000 valid proofs. Redis is required in
+`enforce` on Cloud Run for this reason.
+
+What the proof does not do. The platform is the caller's own claim, so a
+caller can name a platform whose mode is weaker. The three platforms are
+therefore enforced together at launch, and until then every mode stays at
+`monitor`; the server logs a warning at start when some enforce and others do
+not. A Turnstile token is not tied to
+the address. Play Integrity and App Attest prove the app and device, not the
+person. A person on a rooted phone or with no Play services gets
+`403 human_proof_required` under `enforce` and can still use Google or Apple
+sign-in. Web and the app send no proof when their check is unavailable (the
+widget script blocked, no Play services) and the API decides: under `monitor`
+the request goes through and is logged.
+
+Settings: see `api/common/.env.example`. Release order is in the
+[deploy runbook](../deploy-runbook.md#34-human-proof-for-the-emailed-code).
 
 ### Account deletion
 
@@ -321,7 +444,8 @@ sequenceDiagram
     participant M as Brevo
 
     U->>W: Continue with Email (address)
-    W->>C: POST /api/v1/auth/email/code {email, binding}
+    W->>C: POST /api/v1/auth/email/code {email, binding, proof}
+    C->>C: check the proof for the platform (off, monitor or enforce)
     C->>M: send six-digit code
     C-->>W: 202 {expires_in, resend_after}
     U->>W: code from the email
@@ -331,28 +455,31 @@ sequenceDiagram
 
 ## 4. Errors & edge cases
 
-| Case | Behaviour |
-| --- | --- |
-| Consent screen dismissed (Google or Apple) | redirect to `/signin?error=access_denied`; the sign-in page shows a short notice |
-| Expired or reused state | `/signin?error=` with a retry notice; state records are single use |
-| Handoff replayed or expired | `401 handoff_invalid`; the callback page offers "Back to sign in" |
-| Exchange hits a server error or the network drops | retried with backoff on the same handoff before an error is shown |
-| Google account without a verified email | rejected at the callback |
-| Apple shares no verified email and no account is linked | a new account keyed on the Apple ID, with no email stored |
-| Apple ID already linked to a different account | `/signin?error=account_conflict`; never merged silently |
-| Apple identity token with a bad signature, wrong audience or issuer, expired, or the wrong nonce | refused; `/signin?error=sso_failed` |
-| Apple private-relay address | never stored and never used to link an existing account |
-| Account is `deletion_pending` | sign-in succeeds and cancels the deletion, with a notice |
-| Account is suspended | `/signin?error=account_disabled` (code verify: `403`) |
-| Emailed code wrong, expired, replayed, or sent with another binding | `401 code_invalid`; a new code can be requested |
-| Too many code requests | `429 rate_limited` with `Retry-After` |
-| Apple cannot be reached at the final sweep | the account waits for the next sweep; the sweep reports it |
-| In-app browsers blocking popups (IG/Twitter webviews) | no popup is used: the flow is full-page redirects |
-| Account deletion | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions); signing in within 30 days cancels it; after 30 days the sweep hard-deletes ACCOUNT + vault per retention rules, once the last order is terminal and payouts settle |
+| Case                                                                                                               | Behaviour                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Consent screen dismissed (Google or Apple)                                                                         | redirect to `/signin?error=access_denied`; the sign-in page shows a short notice                                                                                                                                                                                                                                                                                               |
+| Expired or reused state                                                                                            | `/signin?error=` with a retry notice; state records are single use                                                                                                                                                                                                                                                                                                             |
+| Handoff replayed or expired                                                                                        | `401 handoff_invalid`; the callback page offers "Back to sign in"                                                                                                                                                                                                                                                                                                              |
+| Exchange hits a server error or the network drops                                                                  | retried with backoff on the same handoff before an error is shown                                                                                                                                                                                                                                                                                                              |
+| Google account without a verified email                                                                            | rejected at the callback                                                                                                                                                                                                                                                                                                                                                       |
+| Apple shares no verified email and no account is linked                                                            | a new account keyed on the Apple ID, with no email stored                                                                                                                                                                                                                                                                                                                      |
+| Apple ID already linked to a different account                                                                     | `/signin?error=account_conflict`; never merged silently                                                                                                                                                                                                                                                                                                                        |
+| Apple identity token with a bad signature, wrong audience or issuer, expired, or the wrong nonce                   | refused; `/signin?error=sso_failed`                                                                                                                                                                                                                                                                                                                                            |
+| Apple private-relay address                                                                                        | never stored and never used to link an existing account                                                                                                                                                                                                                                                                                                                        |
+| Account is `deletion_pending`                                                                                      | sign-in succeeds and cancels the deletion, with a notice                                                                                                                                                                                                                                                                                                                       |
+| Account is suspended                                                                                               | `/signin?error=account_disabled` (code verify: `403`)                                                                                                                                                                                                                                                                                                                          |
+| Emailed code wrong, expired, replayed, or sent with another binding                                                | `401 code_invalid`; a new code can be requested                                                                                                                                                                                                                                                                                                                                |
+| Too many code requests                                                                                             | `429 rate_limited` with `Retry-After`                                                                                                                                                                                                                                                                                                                                          |
+| Emailed code request with no proof, a wrong or reused one, from an app the platform does not vouch for (`enforce`) | `403 human_proof_required`; web reloads its check, the app is asked to update; Google and Apple sign-in still work                                                                                                                                                                                                                                                             |
+| The proof could not be checked (Google or Cloudflare unreachable)                                                  | `503 human_proof_unavailable`; try again in a few minutes                                                                                                                                                                                                                                                                                                                      |
+| iPhone key or challenge the API does not know                                                                      | `403 human_proof_required` with `details.reason` `key_unknown` or `challenge_expired`; the app registers a new key or asks for a new challenge once                                                                                                                                                                                                                            |
+| Apple cannot be reached at the final sweep                                                                         | the account waits for the next sweep; the sweep reports it                                                                                                                                                                                                                                                                                                                     |
+| In-app browsers blocking popups (IG/Twitter webviews)                                                              | no popup is used: the flow is full-page redirects                                                                                                                                                                                                                                                                                                                              |
+| Account deletion                                                                                                   | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions); signing in within 30 days cancels it; after 30 days the sweep hard-deletes ACCOUNT + vault per retention rules, once the last order is terminal and payouts settle |
 
 ## 5. Screen inventory impact **[flags removals]**
 
-`login_page` becomes the single auth screen (Google, Apple and email-code CTAs + legal links).
+`login_page` becomes the single auth screen (Google, Apple and email-code CTAs + legal links; the web hides Apple's CTA until the API reports Apple sign-in as configured).
 `sign_up_form`, `sign_up_screen`, `forgot_password`, `reset_password`,
 `verify_email`, `sms_verification`, `verify_account` are **retired** in the
 social redesign (pages.md C1 updates accordingly) — phone verification may

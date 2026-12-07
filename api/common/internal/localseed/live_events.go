@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 // fashionWeeksJSON is the fashion-weeks research (D74) reduced to the weeks
@@ -72,11 +73,12 @@ func (r *run) liveEvents(tx pgx.Tx) error {
 	}
 	staffBy := r.account[walker.Username]
 	for _, w := range weeks {
-		if _, err := tx.Exec(r.ctx, `INSERT INTO fashion_week (id, slug, name, city, country, starts_on, ends_on, source_url, created_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		if _, err := tx.Exec(r.ctx, `INSERT INTO fashion_week (id, slug, name, city, country, starts_on, ends_on, source_url, created_by, cover_object_key)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, city = EXCLUDED.city, country = EXCLUDED.country,
-				starts_on = EXCLUDED.starts_on, ends_on = EXCLUDED.ends_on, source_url = EXCLUDED.source_url`,
-			seedID("fashion-week", w.Slug), w.Slug, w.Name, w.City, w.Country, w.StartsOn, w.EndsOn, w.SourceURL, staffBy); err != nil {
+				starts_on = EXCLUDED.starts_on, ends_on = EXCLUDED.ends_on, source_url = EXCLUDED.source_url,
+				cover_object_key = EXCLUDED.cover_object_key WHERE fashion_week.created_by = EXCLUDED.created_by`,
+			seedID("fashion-week", w.Slug), w.Slug, w.Name, w.City, w.Country, w.StartsOn, w.EndsOn, w.SourceURL, staffBy, r.weekCoverKey(w.Slug)); err != nil {
 			return fmt.Errorf("fashion week %s: %w", w.Slug, err)
 		}
 	}
@@ -142,6 +144,9 @@ func (r *run) liveEvents(tx pgx.Tx) error {
 			return fmt.Errorf("event %s: %w", e.Key, err)
 		}
 	}
+	if r.o.Sandbox { // a stream, its provider channel and its replay Reels need the live and media services
+		return nil
+	}
 	return r.streams(tx, people, tonight, seedStreamID)
 }
 
@@ -182,12 +187,16 @@ func (r *run) event(tx pgx.Tx, e seedEvent, people []string, staffBy, streamID s
 		return err
 	}
 	venue, _ := json.Marshal(e.Venue)
-	tag, err := tx.Exec(r.ctx, `INSERT INTO event (id, host_id, created_by, kind, title, description, starts_at, ends_at, timezone, venue, online, fashion_week_id, status)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false, $11, 'published')
+	cover, err := r.coverMedia(tx, "event-"+e.Key, "event_cover", createdBy.(string))
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(r.ctx, `INSERT INTO event (id, host_id, created_by, kind, title, description, starts_at, ends_at, timezone, venue, online, fashion_week_id, status, cover_media_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false, $11, 'published', $12)
 		ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description, starts_at = EXCLUDED.starts_at,
 			ends_at = EXCLUDED.ends_at, timezone = EXCLUDED.timezone, venue = EXCLUDED.venue, fashion_week_id = EXCLUDED.fashion_week_id,
-			status = 'published', updated_at = now()`,
-		id, host, createdBy, e.Kind, e.Title, e.Description, start, end, e.Timezone, venue, week)
+			status = 'published', cover_media_id = EXCLUDED.cover_media_id, updated_at = now()`,
+		id, host, createdBy, e.Kind, e.Title, e.Description, start, end, e.Timezone, venue, week, cover)
 	if err != nil {
 		return err
 	}
@@ -230,6 +239,7 @@ func (r *run) streams(tx pgx.Tx, people []string, tonight time.Time, runwayStrea
 		comments                 []seedComment
 		storedComments           int // the count on the row when the comments are gone (purged after 7 days)
 		event                    string
+		replay                   string // the Reel clip an ended stream's replay plays
 	}
 	ago := func(h float64) *time.Time { t := r.ago(h); return &t }
 	hostReason := "host"
@@ -244,14 +254,14 @@ func (r *run) streams(tx pgx.Tx, people []string, tonight time.Time, runwayStrea
 			{shoppers0(people, 5), "Following for the next fitting day", false},
 		}},
 		{key: "aso-oke-runway-live", host: asoOkeHost, title: "Aso Oke Runway Live", status: "scheduled", scheduled: &tonight, event: "aso-oke-runway"},
-		{key: "ankara-fittings-last-week", host: liveHost, title: "Ankara Fittings Live", status: "ended", started: ago(3*24 + 1), ended: ago(3*24 + 0.1), reason: &hostReason,
+		{key: "ankara-fittings-last-week", host: liveHost, title: "Ankara Fittings Live", status: "ended", started: ago(3*24 + 1), ended: ago(3*24 + 0.1), reason: &hostReason, replay: "reel-wanjiru-fitting",
 			peak: 214, unique: 389, hearts: 1206, comments: []seedComment{
 				{"", "Thanks for coming, fittings open this week.", true},
 				{shoppers0(people, 6), "Booked my slot, see you Thursday", false},
 				{shoppers0(people, 7), "The headwrap styling at the end was a vibe", false},
 				{shoppers0(people, 1), "Please do a bridal version next", false},
 			}},
-		{key: "aso-oke-weaving-demo", host: asoOkeHost, title: "Aso Oke Weaving Demo", status: "ended", started: ago(9*24 + 1), ended: ago(9*24 + 0.3), reason: &hostReason,
+		{key: "aso-oke-weaving-demo", host: asoOkeHost, title: "Aso Oke Weaving Demo", status: "ended", started: ago(9*24 + 1), ended: ago(9*24 + 0.3), reason: &hostReason, replay: "reel-iyabo-loom",
 			peak: 131, unique: 205, hearts: 640, storedComments: 27},
 	}
 	for _, s := range streams {
@@ -260,16 +270,23 @@ func (r *run) streams(tx pgx.Tx, people []string, tonight time.Time, runwayStrea
 		if s.event != "" {
 			eventID = seedID("event", s.event)
 		}
+		cover, err := r.coverMedia(tx, "live-"+s.key, "live_cover", r.account[s.host])
+		if err != nil {
+			return err
+		}
 		if _, err := tx.Exec(r.ctx, `INSERT INTO live_stream (id, host_id, event_id, title, status, provider, provider_channel, playback_manifest,
-				scheduled_at, started_at, ended_at, ended_reason, peak_viewers, unique_viewers, heart_count, comment_count, ingest_connected_at, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-			ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, status = EXCLUDED.status, scheduled_at = EXCLUDED.scheduled_at,
+				scheduled_at, started_at, ended_at, ended_reason, peak_viewers, unique_viewers, heart_count, comment_count, ingest_connected_at, created_at, cover_media_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+			ON CONFLICT (id) DO UPDATE SET cover_media_id = EXCLUDED.cover_media_id, title = EXCLUDED.title, status = EXCLUDED.status, scheduled_at = EXCLUDED.scheduled_at,
 				started_at = EXCLUDED.started_at, ended_at = EXCLUDED.ended_at, ended_reason = EXCLUDED.ended_reason,
 				peak_viewers = EXCLUDED.peak_viewers, unique_viewers = EXCLUDED.unique_viewers, heart_count = EXCLUDED.heart_count,
 				ingest_connected_at = EXCLUDED.ingest_connected_at, playback_manifest = EXCLUDED.playback_manifest`,
 			id, r.design[s.host], eventID, s.title, s.status, provider(s.status), channel(s.status, s.key), liveManifest(s.status, manifest(s.key)),
-			s.scheduled, s.started, s.ended, s.reason, s.peak, s.unique, s.hearts, max(len(s.comments), s.storedComments), s.started, created(s.started, r.ago(2))); err != nil {
+			s.scheduled, s.started, s.ended, s.reason, s.peak, s.unique, s.hearts, max(len(s.comments), s.storedComments), s.started, created(s.started, r.ago(2)), cover); err != nil {
 			return fmt.Errorf("stream %s: %w", s.key, err)
+		}
+		if err := r.replay(tx, id, s.key, s.host, s.title, s.replay, s.ended, s.peak); err != nil {
+			return fmt.Errorf("replay %s: %w", s.key, err)
 		}
 		if s.event != "" {
 			if _, err := tx.Exec(r.ctx, `UPDATE event SET live_stream_id = $2 WHERE id = $1`, eventID, id); err != nil {
@@ -393,4 +410,61 @@ func (r *run) walkerSocial(tx pgx.Tx, accountID string) error {
 		return err
 	}
 	return r.noteOnce(tx, accountID, "event_reminder", event, "Aso Oke Runway "+when, r.actor(asoOkeHost), nil, 2, true)
+}
+
+// replay publishes an ended stream's recording as a replay post whose video
+// is a Reel clip's ladder and whose poster is that clip's poster frame. A
+// stream with no clip, or a clip not in ReelsDir, has no replay.
+func (r *run) replay(tx pgx.Tx, streamID, key, host, title, reel string, ended *time.Time, views int) error {
+	if reel == "" || ended == nil {
+		return nil
+	}
+	cl, ok := r.loadClip(reel)
+	if !ok {
+		r.o.Logf("no clip for the %s replay: the stream has none (make seed-reels)", key)
+		return nil
+	}
+	id := seedID("replay", key)
+	var exists bool
+	if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM post WHERE id = $1)`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		prefix := fmt.Sprintf("%s/media/video/%s/", r.prefix, reelPostID(reel))
+		poster := prefix + "poster.jpg"
+		jobID := seedID("replay-job", key)
+		if err := repository.InsertReel(r.ctx, tx, repository.NewReel{ID: id, DesignerID: r.design[host], Caption: title, StyleTags: []string{"runway"},
+			TurnaroundDays: 14, DurationMS: cl.durationMS, Width: cl.width, Height: cl.hgt, AltText: "Replay of " + title,
+			SourceKey: prefix + "source.mp4", PosterKey: &poster, JobID: jobID, JobRequestID: jobID, OwnerID: r.account[host], Currency: "NGN"}); err != nil {
+			return err
+		}
+		job, err := repository.LockTranscodeJob(r.ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		if err := repository.FinishTranscode(r.ctx, tx, job, true, nil, &prefix, &poster, &cl.durationMS, nil); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.ctx, `UPDATE media_job SET source_deleted_at = now() WHERE id = $1`, jobID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(r.ctx, `UPDATE post SET kind = 'replay', created_at = $2, view_count = $3 WHERE id = $1`, id, *ended, views); err != nil {
+		return err
+	}
+	_, err := tx.Exec(r.ctx, `UPDATE live_stream SET replay_post_id = $2 WHERE id = $1`, streamID, id)
+	return err
+}
+
+// fashionWeekSlugs are the slugs the seed upserts.
+func fashionWeekSlugs() ([]string, error) {
+	var weeks []seedWeek
+	if err := json.Unmarshal(fashionWeeksJSON, &weeks); err != nil {
+		return nil, err
+	}
+	out := make([]string, len(weeks))
+	for i, w := range weeks {
+		out[i] = w.Slug
+	}
+	return out, nil
 }

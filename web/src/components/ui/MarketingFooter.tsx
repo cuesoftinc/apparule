@@ -79,8 +79,7 @@ export function MarketingFooter({
         <div className="col-span-2 md:col-span-1">
           <BrandWordmark className="block h-7 w-auto" />
           <p className="mt-2 text-caption text-text-2">
-            AI body measurement and made-to-measure fashion — open-source, made
-            for Lagos.
+            AI body measurement and made-to-measure fashion — open-source.
           </p>
         </div>
         {columns.map((column) => (

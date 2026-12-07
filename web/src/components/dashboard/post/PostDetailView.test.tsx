@@ -1,0 +1,319 @@
+// Post detail (Figma "Post Detail" and "Post Permalink"): the dialog and page
+// layouts, the comments thread (Author tag, replies, likes), composer, the
+// loading and error states, and the signed-out Sign In to Request block.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Post } from "@/models";
+import type { ReelComment } from "@/models/entities/reel";
+
+const postMock = vi.fn();
+vi.mock("@/controllers/use-post", () => ({ usePost: () => postMock() }));
+const threadMock = vi.fn();
+vi.mock("@/controllers/use-reel-comments", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/controllers/use-reel-comments")
+  >("@/controllers/use-reel-comments");
+  return { ...actual, useReelComments: () => threadMock() };
+});
+const authMock = vi.fn();
+vi.mock("@/auth/AuthContext", () => ({ useAuth: () => authMock() }));
+const wideMock = vi.fn();
+vi.mock("@/components/reels/use-media-query", () => ({
+  useMediaQuery: () => wideMock(),
+}));
+
+import { PostDetailView } from "./PostDetailView";
+import { ToastProvider } from "../toast-context";
+
+const post: Post = {
+  id: "post-1",
+  designer: {
+    id: "d1",
+    username: "zainab",
+    display_name: "Atelier Zainab",
+    avatar_url: null,
+    verified: false,
+    city: "Abuja",
+  },
+  caption:
+    "Strapless Ankara dress, cut to your measure and ready in three weeks.",
+  style_tags: ["ankara"],
+  base_price_cents: 72_000,
+  currency: "GBP",
+  turnaround_days: 21,
+  media: [
+    {
+      id: "m1",
+      post_id: "post-1",
+      url: "/demo/outfit-w00.jpg",
+      position: 0,
+      alt_text: "Strapless dress",
+      width: 1,
+      height: 1,
+    },
+  ],
+  like_count: 4700,
+  comment_count: 86,
+  repost_count: 64,
+  share_count: 312,
+  fits_you: true,
+  liked: false,
+  saved: false,
+  reposted: false,
+  created_at: new Date(Date.now() - 19 * 3_600_000).toISOString(),
+};
+
+const comment = (over: Partial<ReelComment>): ReelComment => ({
+  id: "c1",
+  post_id: "post-1",
+  parent_id: null,
+  author: { id: "a1", username: "chidi.okafor", avatar_url: null },
+  body: "This colour on Ankara is stunning",
+  like_count: 24,
+  liked: false,
+  hidden_by_moderation: false,
+  created_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+  ...over,
+});
+
+const detail = {
+  post,
+  loading: false,
+  error: null,
+  retry: vi.fn(),
+  toggleLike: vi.fn().mockResolvedValue(undefined),
+  toggleSave: vi.fn().mockResolvedValue(undefined),
+  toggleRepost: vi.fn().mockResolvedValue(undefined),
+  share: vi.fn().mockResolvedValue(undefined),
+  bumpComments: vi.fn(),
+  report: vi.fn(),
+};
+
+const thread = {
+  status: "ready",
+  threads: [
+    {
+      comment: comment({}),
+      replies: [],
+    },
+    {
+      comment: comment({
+        id: "c2",
+        author: { id: "d1", username: "zainab", avatar_url: null },
+        body: "@chidi.okafor Thank you! Your measurements are saved.",
+        like_count: 9,
+      }),
+      replies: [
+        comment({
+          id: "c3",
+          parent_id: "c2",
+          author: { id: "a3", username: "ada.obi", avatar_url: null },
+          body: "Saved it, can I get this in a deeper green?",
+          like_count: 3,
+        }),
+      ],
+    },
+  ],
+  empty: false,
+  hasMore: false,
+  posting: new Set<string>(),
+  sendFailed: false,
+  retry: vi.fn(),
+  loadMore: vi.fn(),
+  send: vi.fn().mockResolvedValue(true),
+  toggleLike: vi.fn(),
+};
+
+function show(
+  props: Partial<React.ComponentProps<typeof PostDetailView>> = {},
+) {
+  return render(
+    <ToastProvider>
+      <PostDetailView postId="post-1" {...props} />
+    </ToastProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  postMock.mockReturnValue(detail);
+  threadMock.mockReturnValue(thread);
+  authMock.mockReturnValue({
+    status: "signed_in",
+    account: { id: "acc-me", username: "kiki", avatar_url: null },
+  });
+  wideMock.mockReturnValue(true);
+});
+
+describe("loaded (tablet and desktop)", () => {
+  it("draws the header, actions, price row, caption and age", () => {
+    show();
+    expect(
+      screen.getByText("Atelier Zainab", { selector: "span" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Abuja · Made to Measure")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Like" })).toBeInTheDocument();
+    expect(screen.getByText("4.7k")).toBeInTheDocument();
+    expect(screen.getByText("64")).toBeInTheDocument();
+    expect(screen.getByText("312")).toBeInTheDocument();
+    expect(screen.getByText("£720")).toBeInTheDocument();
+    expect(screen.getByText("about ₦1.2m")).toBeInTheDocument();
+    expect(screen.getByTestId("fits-badge")).toHaveTextContent("Fits You");
+    expect(screen.getByText("View all 86 comments")).toBeInTheDocument();
+    expect(screen.getByText("19 hours ago")).toBeInTheDocument();
+  });
+
+  it("the dialog bar is Post with a Close", async () => {
+    const onClose = vi.fn();
+    show({ onClose });
+    await userEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("the thread carries the Author tag, @mentions and an indented reply", () => {
+    show();
+    const rows = screen.getAllByTestId("post-comment");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1]).getByText("Author")).toBeInTheDocument();
+    expect(within(rows[0]).queryByText("Author")).toBeNull();
+    expect(rows[2].className).toContain("pl-14");
+    expect(rows[0].className).toContain("pl-3");
+    expect(within(rows[0]).getByText("24")).toBeInTheDocument();
+  });
+
+  it("like, repost and save run their optimistic toggles", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Like" }));
+    await userEvent.click(screen.getByRole("button", { name: "Repost" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(detail.toggleLike).toHaveBeenCalled();
+    expect(detail.toggleRepost).toHaveBeenCalled();
+    expect(detail.toggleSave).toHaveBeenCalled();
+  });
+
+  it("a comment like goes to the thread; Reply seeds the composer with the mention", async () => {
+    show();
+    const row = screen.getAllByTestId("post-comment")[0];
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Like comment" }),
+    );
+    expect(thread.toggleLike).toHaveBeenCalledWith("c1");
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Reply to chidi.okafor" }),
+    );
+    expect(screen.getByLabelText("Add a comment")).toHaveValue(
+      "@chidi.okafor ",
+    );
+    expect(screen.getByText("Replying to @chidi.okafor")).toBeInTheDocument();
+  });
+
+  it("posts a comment, then a reply under its parent", async () => {
+    show();
+    const field = screen.getByLabelText("Add a comment");
+    await userEvent.type(field, "Love it");
+    await userEvent.click(screen.getByRole("button", { name: "Post comment" }));
+    expect(thread.send).toHaveBeenCalledWith("Love it", null);
+    const row = screen.getAllByTestId("post-comment")[0];
+    await userEvent.click(
+      within(row).getByRole("button", { name: /Reply to/ }),
+    );
+    await userEvent.type(screen.getByLabelText("Add a comment"), "yes");
+    await userEvent.click(screen.getByRole("button", { name: "Post comment" }));
+    expect(thread.send).toHaveBeenLastCalledWith("@chidi.okafor yes", "c1");
+  });
+
+  it("a quick reaction adds its emoji to the draft", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "React 🔥" }));
+    expect(screen.getByLabelText("Add a comment")).toHaveValue("🔥");
+  });
+
+  it("Request this outfit shows only where a request can start", async () => {
+    const onRequest = vi.fn();
+    const { unmount } = show({ onRequest });
+    await userEvent.click(screen.getByTestId("detail-request-cta"));
+    expect(onRequest).toHaveBeenCalledWith(post);
+    unmount();
+    show();
+    expect(screen.queryByTestId("detail-request-cta")).toBeNull();
+  });
+});
+
+describe("states", () => {
+  it("loading draws the skeleton anatomy with the Comments title", () => {
+    postMock.mockReturnValue({ ...detail, post: null, loading: true });
+    show();
+    expect(screen.getByTestId("post-detail-loading")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Comments" }),
+    ).toBeInTheDocument();
+  });
+
+  it("an error offers Try Again", async () => {
+    postMock.mockReturnValue({ ...detail, post: null, error: "not_found" });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(detail.retry).toHaveBeenCalled();
+  });
+
+  it("comments loading, empty and error each have their own copy", async () => {
+    threadMock.mockReturnValue({ ...thread, status: "loading", threads: [] });
+    const { unmount: unmountA } = show();
+    expect(
+      screen.getByRole("status", { name: "Loading comments" }),
+    ).toBeInTheDocument();
+    unmountA();
+    threadMock.mockReturnValue({ ...thread, threads: [], empty: true });
+    const { unmount: unmountB } = show();
+    expect(screen.getByText("No comments yet")).toBeInTheDocument();
+    unmountB();
+    threadMock.mockReturnValue({ ...thread, status: "error", threads: [] });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(thread.retry).toHaveBeenCalled();
+  });
+});
+
+describe("page variant", () => {
+  it("signed in: the Post bar has Back and no Close", async () => {
+    const onBack = vi.fn();
+    show({ variant: "page", onBack });
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onBack).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("signed out: Sign In to Request leads, no composer, no Request control", () => {
+    authMock.mockReturnValue({ status: "signed_out", account: null });
+    show({ variant: "page", signedOut: true, onRequest: vi.fn() });
+    expect(
+      screen.getByText(
+        "Sign in to request this outfit made to your measurements.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Sign In to Request" }),
+    ).toHaveAttribute("href", "/signin");
+    expect(screen.queryByLabelText("Add a comment")).toBeNull();
+    expect(screen.queryByTestId("detail-request-cta")).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Comments" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("phone", () => {
+  it("View all comments opens the comments sheet with the thread and composer", async () => {
+    wideMock.mockReturnValue(false);
+    show();
+    expect(screen.queryByTestId("comment-list")).toBeNull();
+    await userEvent.click(screen.getByText("View all 86 comments"));
+    const sheet = screen.getByRole("dialog", { name: "Comments" });
+    expect(within(sheet).getAllByTestId("post-comment")).toHaveLength(3);
+    expect(within(sheet).getByLabelText("Add a comment")).toBeInTheDocument();
+  });
+});

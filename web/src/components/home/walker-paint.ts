@@ -6,6 +6,7 @@
 // land on the walker.
 import type { Rgb, WalkerLook } from "@/data/fashion-events";
 import { WALKER_FEET, WALKER_SOLES } from "@/data/walker-feet";
+import { clipHasFigure } from "@/lib/clip-alpha";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -237,22 +238,6 @@ function filmGrain(
   ctx.restore();
 }
 
-/** The figure sits in the first frame's centre column: a draw that leaves it empty did not take. */
-function hasFigure(ctx: Ctx, width: number, height: number): boolean {
-  try {
-    const sample = ctx.getImageData(
-      Math.round(width / 2) - 8,
-      Math.round(height * 0.45),
-      16,
-      16,
-    ).data;
-    for (let i = 3; i < sample.length; i += 4) if (sample[i] > 0) return true;
-    return false;
-  } catch {
-    return false;
-  }
-}
-
 export interface PaintResult {
   /** The canvas shows the figure and can replace the video. */
   drawn: boolean;
@@ -290,7 +275,7 @@ export function paintWalker(
   ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, width, height);
   ctx.drawImage(video, 0, 0, width, height);
-  if (!hasFigure(ctx, width, height)) return { drawn: false, gloss };
+  if (!clipHasFigure(ctx, width, height)) return { drawn: false, gloss };
 
   ctx.globalCompositeOperation = "source-atop";
   for (const [look, w] of [

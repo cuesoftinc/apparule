@@ -24,9 +24,10 @@ mixin _$CaptureState {
  CountdownCount? get countdown;/// Accepted frames — a pose-2 QC failure keeps [frontPhoto] (M-10:
 /// an accepted pose is never discarded; the retake resubmits it
 /// with the fresh side frame).
- CapturePhoto? get frontPhoto; CapturePhoto? get sidePhoto;/// Height is canonical cm; the unit is a display preference (MI-13,
-/// inches by default — A-9). Pre-filled from the newest session —
-/// when on file, the height step is skipped (flows/vault.md §1).
+ CapturePhoto? get frontPhoto; CapturePhoto? get sidePhoto;/// Height is canonical cm; how it is entered and read is the account's
+/// height unit (C68). Pre-filled from the newest session — when on file,
+/// the height step is skipped (flows/vault.md §1). [unit] is the
+/// measurements list's unit.
  double? get heightCm; MeasureUnit get unit; bool get heightInvalid;/// The `pending_save` result (results step).
  MeasurementSession? get session;/// The field set [session] was measured with; the results switch re-reads
 /// the photos with the other one.
@@ -294,9 +295,10 @@ class _CaptureState extends CaptureState {
 /// with the fresh side frame).
 @override final  CapturePhoto? frontPhoto;
 @override final  CapturePhoto? sidePhoto;
-/// Height is canonical cm; the unit is a display preference (MI-13,
-/// inches by default — A-9). Pre-filled from the newest session —
-/// when on file, the height step is skipped (flows/vault.md §1).
+/// Height is canonical cm; how it is entered and read is the account's
+/// height unit (C68). Pre-filled from the newest session — when on file,
+/// the height step is skipped (flows/vault.md §1). [unit] is the
+/// measurements list's unit.
 @override final  double? heightCm;
 @override@JsonKey() final  MeasureUnit unit;
 @override@JsonKey() final  bool heightInvalid;

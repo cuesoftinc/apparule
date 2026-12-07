@@ -43,7 +43,12 @@ export function FieldShell({
 }
 
 const LINE =
-  "flex h-12 w-full items-center justify-between gap-2 border-0 border-b bg-transparent px-0 text-body-lg text-text transition-colors duration-120 ease-standard motion-reduce:transition-none";
+  "flex h-12 w-full items-center justify-between gap-2 border-0 border-b bg-transparent px-0 text-text transition-colors duration-120 ease-standard motion-reduce:transition-none";
+
+const VALUE = { lg: "text-body-lg", md: "text-body" } as const;
+
+/** The value's size: lg is the campaign steps, md the live and events forms. */
+export type FieldSize = keyof typeof VALUE;
 
 export function LineInput({
   label,
@@ -52,12 +57,14 @@ export function LineInput({
   error,
   className,
   id,
+  valueSize = "lg",
   ...rest
 }: {
   label: string;
   prefix?: string;
   hint?: ReactNode;
   error?: string | null;
+  valueSize?: FieldSize;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "prefix">) {
   const auto = useId();
   const inputId = id ?? auto;
@@ -72,6 +79,7 @@ export function LineInput({
       <div
         className={clsx(
           LINE,
+          VALUE[valueSize],
           error
             ? "border-error"
             : "border-border focus-within:border-b-2 focus-within:border-accent",
@@ -83,7 +91,10 @@ export function LineInput({
         <input
           id={inputId}
           aria-invalid={error ? true : undefined}
-          className="min-w-0 flex-1 bg-transparent text-body-lg text-text outline-none placeholder:text-text-2"
+          className={clsx(
+            "min-w-0 flex-1 bg-transparent text-text outline-none placeholder:text-text-2",
+            VALUE[valueSize],
+          )}
           {...rest}
         />
       </div>
@@ -99,6 +110,7 @@ export function DialogField({
   hint,
   className,
   ariaLabel,
+  valueSize = "lg",
 }: {
   label: string;
   value: string;
@@ -107,6 +119,7 @@ export function DialogField({
   hint?: ReactNode;
   className?: string;
   ariaLabel?: string;
+  valueSize?: FieldSize;
 }) {
   const id = useId();
   return (
@@ -127,6 +140,7 @@ export function DialogField({
         onClick={onOpen}
         className={clsx(
           LINE,
+          VALUE[valueSize],
           "cursor-pointer text-left hover:bg-hover active:bg-pressed",
           error
             ? "border-error"

@@ -54,6 +54,22 @@ describe("reels mock store", () => {
     );
   });
 
+  it("save is an idempotent toggle that moves save_count once", () => {
+    const store = getReelsStore();
+    const base = store.list("reels", null, 1).items[0];
+    expect(base.save_count).toBeGreaterThan(0);
+    store.setEngagement(base.id, "save", true);
+    store.setEngagement(base.id, "save", true);
+    expect(store.list("reels", null, 1).items[0].save_count).toBe(
+      (base.save_count ?? 0) + 1,
+    );
+    store.setEngagement(base.id, "save", false);
+    store.setEngagement(base.id, "save", false);
+    expect(store.list("reels", null, 1).items[0].save_count).toBe(
+      base.save_count,
+    );
+  });
+
   it("repost answers {reposted, repost_count} and is idempotent", () => {
     const store = getReelsStore();
     const base = store.list("reels", null, 1).items[0];

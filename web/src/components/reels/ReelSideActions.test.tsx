@@ -26,6 +26,11 @@ describe("ReelSideActions", () => {
     expect(screen.getByText("471")).toBeInTheDocument();
   });
 
+  it("shows the save count under Save", () => {
+    setup();
+    expect(screen.getByText("52")).toBeInTheDocument();
+  });
+
   it("each control fires its handler", async () => {
     const h = setup();
     await userEvent.click(screen.getByRole("button", { name: "Like" }));

@@ -210,6 +210,7 @@ class _OrdersBody extends ConsumerWidget {
                   // The Figma frame centres the state under its 60 dp row of
                   // status chips.
                   padding: const EdgeInsets.only(top: _filterRowHeight),
+                  aboveTabBar: true,
                 )
               : RefreshIndicator(
                   onRefresh: ref.read(ordersViewModelProvider.notifier).refresh,

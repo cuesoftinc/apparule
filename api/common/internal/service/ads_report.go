@@ -79,24 +79,63 @@ func (s *Services) EstimateAd(ctx context.Context, p *Principal, in AdEstimateIn
 			impressions += share / float64(cpm) * 1000
 		}
 		out.Impressions = model.AdRange{Low: int64(impressions * 0.75), High: int64(impressions * 1.25)}
-		var size int64
-		return s.DB.AsSystem(ctx, func(stx pgx.Tx) (err error) {
-			size, err = repository.AdAudienceSize(ctx, stx, p.AccountID, designerID, audience)
-			if err != nil {
-				return err
-			}
-			low := min(out.Impressions.Low/expectedFrequency, size)
-			high := min(out.Impressions.High/expectedFrequency, size)
-			if high < 1000 {
-				under := int64(1000)
-				out.Reach = model.AdReach{Under: &under}
-			} else {
-				out.Reach = model.AdReach{Low: &low, High: &high}
-			}
-			return nil
-		})
+		return nil
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	// Read after the estimate's transaction ends: the staging pool is one connection, so a read that opens its own
+	// transaction inside it would wait on itself.
+	var size int64
+	err = s.DB.AsSystem(ctx, func(stx pgx.Tx) (err error) {
+		size, err = repository.AdAudienceSize(ctx, stx, p.AccountID, designerID, audience)
+		return err
+	})
+	if err != nil {
+		return out, err
+	}
+	low := min(out.Impressions.Low/expectedFrequency, size)
+	high := min(out.Impressions.High/expectedFrequency, size)
+	if high < 1000 {
+		under := int64(1000)
+		out.Reach = model.AdReach{Under: &under}
+	} else {
+		out.Reach = model.AdReach{Low: &low, High: &high}
+	}
+	return out, nil
+}
+
+// AdAudienceSizeOf answers POST /ads/audience-size: how many people the
+// audience rule reaches, rounded to 100 and never a number under 1,000 (D78).
+func (s *Services) AdAudienceSizeOf(ctx context.Context, p *Principal, in model.AdAudience) (*model.AdAudienceSize, error) {
+	designerID, err := s.adsEligible(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	if ok, wait := s.Limiter.Take(ctx, p.AccountID, 1, ratelimit.Rule{Name: "ad_estimate", Max: int64(s.Config.Ads.EstimatesPerMin), Window: time.Minute}); !ok {
+		return nil, rateLimited(wait, "Too many estimates; try again shortly")
+	}
+	audience, err := normalizeAudience(in)
+	if err != nil {
+		return nil, err
+	}
+	var size int64
+	err = s.DB.AsSystem(ctx, func(stx pgx.Tx) (err error) {
+		size, err = repository.AdAudienceSize(ctx, stx, p.AccountID, designerID, audience)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &model.AdAudienceSize{}
+	if size < 1000 {
+		under := int64(1000)
+		out.Under = &under
+		return out, nil
+	}
+	about := (size + 50) / 100 * 100
+	out.About = &about
+	return out, nil
 }
 
 // AdCampaignReport is GET /ads/campaigns/{id}/report: from the rollups, in the campaign's currency, never converted.
@@ -120,6 +159,7 @@ func (s *Services) AdCampaignReport(ctx context.Context, p *Principal, id, from,
 		}
 	}
 	var report *model.AdReport
+	var savesOf *adSavesWindow
 	_, err = s.adCampaign(ctx, p, id, func(tx pgx.Tx, c *repository.AdCampaignRow) error {
 		if fromT.IsZero() {
 			fromT = c.StartsAt.UTC().Truncate(24 * time.Hour)
@@ -176,10 +216,36 @@ func (s *Services) AdCampaignReport(ctx context.Context, p *Principal, id, from,
 			t.AvgFrequency = float64(t.Impressions) / float64(t.Reach)
 		}
 		t.SpendMinor = min(t.SpendMinor, c.BudgetMinor)
+		if c.Creative.PostID != nil {
+			end := c.EndsAt
+			if now := s.Now(); now.Before(end) {
+				end = now
+			}
+			savesOf = &adSavesWindow{postID: *c.Creative.PostID, from: c.StartsAt, to: end}
+		}
 		t.Remaining = max(c.BudgetMinor-c.SpentMinor, 0)
 		return nil
 	})
-	return report, err
+	if err != nil {
+		return report, err
+	}
+	// Read after the campaign's transaction ends: the staging pool is one connection, so a read that opens its own
+	// transaction inside it would wait on itself.
+	if savesOf != nil {
+		if err := s.DB.AsSystem(ctx, func(stx pgx.Tx) (err error) {
+			report.Totals.Saves, err = repository.AdPostSaves(ctx, stx, savesOf.postID, savesOf.from, savesOf.to)
+			return err
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return report, nil
+}
+
+// adSavesWindow is the post and the span whose saves a report counts.
+type adSavesWindow struct {
+	postID   string
+	from, to time.Time
 }
 
 // ── Receipts (D76: the amount without tax) ──────────────────────────────

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/features/auth/data/app_integrity.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
@@ -41,16 +42,22 @@ Future<String> _defaultWebAuthenticate({
 /// (CV-2). Silent restore reads that token back through `GET /api/v1/me`.
 ///
 /// The emailed code skips the browser: `POST /api/v1/auth/email/code`
-/// `{email, binding}`, then `POST /api/v1/auth/email/verify`
+/// `{email, binding, proof}`, then `POST /api/v1/auth/email/verify`
 /// `{email, code, binding}` returns the same `access_token`. The binding is a
 /// secret this app makes for each address and keeps in memory: the API lets
 /// only it try that code, so nobody else can guess the code or use up its
 /// attempts. An app that restarts asks for a new code.
+///
+/// `proof` is the device check ([AppIntegrity]): a Play Integrity token on
+/// Android, an App Attest assertion on iPhone, each bound to that binding. A
+/// 403 that says the API does not know the iPhone's key (or its challenge
+/// went stale) is answered once with a new key.
 class AuthRepositoryApi implements AuthRepository {
   AuthRepositoryApi({
     required this._dio,
     required this._persistenceService,
     this._webAuthenticate = _defaultWebAuthenticate,
+    this._integrity = const NoAppIntegrity(),
     Random? random,
   }) : _random = random ?? Random.secure();
 
@@ -69,12 +76,15 @@ class AuthRepositoryApi implements AuthRepository {
   static const String _verifierAlphabet =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
   static const int _verifierLength = 64;
+  static const String _keyUnknown = 'key_unknown';
+  static const String _challengeExpired = 'challenge_expired';
   // The API's binding: 32 random bytes as unpadded base64url, 43 characters.
   static const int _bindingBytes = 32;
 
   final Dio _dio;
   final PersistenceService _persistenceService;
   final WebAuthenticate _webAuthenticate;
+  final AppIntegrity _integrity;
   final Random _random;
   final Map<String, String> _emailBindings = {};
   final StreamController<AuthSession?> _changes =
@@ -86,7 +96,11 @@ class AuthRepositoryApi implements AuthRepository {
   @override
   Future<AuthSession?> restoreSession() async {
     final token = await _persistenceService.readSessionToken();
-    if (token == null || token.isEmpty) return null;
+    if (token == null || token.isEmpty) {
+      // Signed out: the sign-in screen is next, so warm the device check.
+      unawaited(_integrity.prepare());
+      return null;
+    }
     try {
       return await _fetchSession();
     } on DioException catch (error) {
@@ -111,11 +125,15 @@ class AuthRepositoryApi implements AuthRepository {
     // A resend keeps the address's binding, so an earlier email still works.
     final binding = _emailBindings[_bindingKey(email)] ??= _newBinding();
     try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        _emailCodePath,
-        data: {'email': email, 'binding': binding},
-        options: Options(contentType: Headers.jsonContentType),
-      );
+      Response<Map<String, dynamic>> response;
+      try {
+        response = await _postEmailCode(email, binding);
+      } on DioException catch (error) {
+        final reason = _proofRetryReason(error);
+        if (reason == null) rethrow;
+        if (reason == _keyUnknown) await _integrity.forgetKey();
+        response = await _postEmailCode(email, binding);
+      }
       final data = response.data;
       return EmailCodeSent(
         expiresIn: Duration(seconds: _seconds(data?['expires_in'], 600)),
@@ -124,6 +142,43 @@ class AuthRepositoryApi implements AuthRepository {
     } on DioException catch (error) {
       throw _mapEmailDio(error);
     }
+  }
+
+  Future<Response<Map<String, dynamic>>> _postEmailCode(
+    String email,
+    String binding,
+  ) async {
+    final proof = await _integrity.proveCodeRequest(binding);
+    return _dio.post<Map<String, dynamic>>(
+      _emailCodePath,
+      data: {
+        'email': email,
+        'binding': binding,
+        if (proof != null) 'proof': proof.toJson(_integrity.platform),
+      },
+      options: Options(contentType: Headers.jsonContentType),
+    );
+  }
+
+  /// Why the API refused the proof in a way a second try can fix: it does
+  /// not know the iPhone's key (a new one is registered), or the challenge it
+  /// was made under is gone (a new challenge is fetched). Null otherwise.
+  static String? _proofRetryReason(DioException error) {
+    if (error.response?.statusCode != 403) return null;
+    final detail = _errorBody(error)?['error'];
+    if (detail is! Map || detail['code'] != 'human_proof_required') {
+      return null;
+    }
+    final details = detail['details'];
+    final reason = details is Map ? details['reason'] : null;
+    return reason == _keyUnknown || reason == _challengeExpired
+        ? reason as String
+        : null;
+  }
+
+  static Map<dynamic, dynamic>? _errorBody(DioException error) {
+    final data = error.response?.data;
+    return data is Map ? data : null;
   }
 
   @override
@@ -319,6 +374,8 @@ class AuthRepositoryApi implements AuthRepository {
       final detail = data is Map ? data['error'] : null;
       final code = detail is Map ? detail['code'] : null;
       final mapped = switch ((status, code)) {
+        (403, 'human_proof_required') => AuthErrorCode.proofRequired,
+        (503, 'human_proof_unavailable') => AuthErrorCode.proofUnavailable,
         (429, _) => AuthErrorCode.rateLimited,
         (400 || 422, _) => AuthErrorCode.invalidEmail,
         (401, _) => AuthErrorCode.codeInvalid,

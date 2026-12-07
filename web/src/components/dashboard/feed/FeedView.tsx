@@ -8,7 +8,7 @@
 // modal (MI-10). States: skeleton · empty · error · caught up.
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Users } from "lucide-react";
+import { Sparkles, Users } from "lucide-react";
 import type { Post, StoryTrayItem } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useFeed } from "@/controllers/use-feed";
@@ -23,11 +23,12 @@ import {
   UnfollowConfirmSheet,
   type UnfollowTarget,
 } from "../UnfollowConfirmSheet";
-import { PostDetailView } from "../post/PostDetailView";
+import { PostDialog } from "../post/PostDialog";
 import { PhoneHomeHeader } from "../PhoneChrome";
 import { useShellChrome } from "../shell-chrome";
 import { FeedSidebar } from "./FeedSidebar";
 import { PostList } from "./PostList";
+import { useCreators } from "@/components/create/CreatorsProvider";
 import { StoryTray } from "./StoryTray";
 import { StoryViewerDialog } from "./StoryViewerDialog";
 import { measurementsShareText } from "../vault/measurements-share";
@@ -38,6 +39,7 @@ import {
 import { PostOptionsSheet } from "./PostOptionsSheet";
 import { RequestStepperSheet } from "./RequestStepperSheet";
 import { useToasts } from "../toast-context";
+import { copyText } from "@/lib/copy-text";
 
 const TABS = [
   { key: "following", label: "Following" },
@@ -59,6 +61,7 @@ export function FeedView() {
   const { account } = useAuth();
   const router = useRouter();
   const chrome = useShellChrome();
+  const creators = useCreators();
   const { showToast } = useToasts();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
@@ -117,7 +120,7 @@ export function FeedView() {
       }
     }
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
     } catch {
       // clipboard unavailable
     }
@@ -186,7 +189,7 @@ export function FeedView() {
           onOpen={openStory}
           onOpenOwn={(hasStory) => {
             if (hasStory && account) setStoryUser(account.username);
-            else chrome.openCreate();
+            else creators.openStory();
           }}
         />
 
@@ -201,6 +204,7 @@ export function FeedView() {
               <EmptyState
                 context="feed"
                 title="Nothing to show yet"
+                icon={Sparkles}
                 line="Looks from designers across Apparule show up here."
                 ctaLabel="Discover"
                 tonal
@@ -249,8 +253,8 @@ export function FeedView() {
         onDeleted={() => void tray.reload()}
       />
 
-      <Sheet
-        open={openPostId !== null}
+      <PostDialog
+        postId={openPostId}
         onOpenChange={(open) => {
           if (!open) {
             // Modal mutations live in PostDetailView's own usePost — sync
@@ -259,18 +263,9 @@ export function FeedView() {
             setOpenPostId(null);
           }
         }}
-        title="Post"
-        size="wide"
-      >
-        {openPostId ? (
-          <PostDetailView
-            key={openPostId}
-            postId={openPostId}
-            onRequest={(post) => setRequestPost(post)}
-            onOverflow={(post) => setOptionsPost(post)}
-          />
-        ) : null}
-      </Sheet>
+        onRequest={(post) => setRequestPost(post)}
+        onOverflow={(post) => setOptionsPost(post)}
+      />
 
       <RequestStepperSheet
         post={requestPost}

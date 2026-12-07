@@ -3,7 +3,7 @@
 // prefers-reduced-motion (static block).
 import clsx from "clsx";
 
-export type SkeletonKind = "line" | "avatar" | "media" | "card";
+export type SkeletonKind = "line" | "avatar" | "media" | "tile" | "card";
 
 export interface SkeletonProps {
   kind?: SkeletonKind;
@@ -23,6 +23,11 @@ function Shimmer({ className, kind }: { className?: string; kind: string }) {
       )}
     />
   );
+}
+
+/** A bare shimmer block: the caller sets every dimension (layout-matched skeletons). */
+export function SkeletonBlock({ className }: { className?: string }) {
+  return <Shimmer kind="block" className={className} />;
 }
 
 export function Skeleton({ kind = "line", className }: SkeletonProps) {
@@ -47,6 +52,15 @@ export function Skeleton({ kind = "line", className }: SkeletonProps) {
       <Shimmer
         kind={kind}
         className={clsx("aspect-square w-full", className)}
+      />
+    );
+  }
+  if (kind === "tile") {
+    // The profile grid's portrait tile (Figma Reel Grid Tile, 129.67 x 172).
+    return (
+      <Shimmer
+        kind={kind}
+        className={clsx("aspect-[129.667/172] w-full", className)}
       />
     );
   }

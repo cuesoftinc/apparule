@@ -15,7 +15,7 @@ class CameraServiceLive implements CameraService, VideoCamera {
   bool get isReady => _controller?.value.isInitialized ?? false;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({bool audio = false}) async {
     if (isReady) return;
     try {
       final cameras = await availableCameras();
@@ -24,17 +24,7 @@ class CameraServiceLive implements CameraService, VideoCamera {
         (description) => description.lensDirection == CameraLensDirection.front,
         orElse: () => cameras.first,
       );
-      final controller = CameraController(
-        camera,
-        // High keeps the short edge ≥ 720px — comfortably above the QC
-        // resolution floor (capture-qc.md §1) without max-res payloads;
-        // the upload step's ≤2048px client resize (flows/vault.md §1)
-        // joins with the API wave.
-        ResolutionPreset.high,
-        enableAudio: false,
-      );
-      await controller.initialize();
-      _controller = controller;
+      _controller = await _open(camera, audio: audio);
     } on CameraException catch (error) {
       // Both plugin spellings of a permission denial map to the one
       // domain exception the screen handles.
@@ -43,6 +33,34 @@ class CameraServiceLive implements CameraService, VideoCamera {
           error.code == 'cameraPermission') {
         throw const CameraPermissionDeniedException();
       }
+      rethrow;
+    }
+  }
+
+  /// A microphone the person declined costs the sound, never the camera:
+  /// the recording is silent and the upload carries no audio.
+  Future<CameraController> _open(
+    CameraDescription camera, {
+    required bool audio,
+  }) async {
+    final controller = CameraController(
+      camera,
+      // High keeps the short edge ≥ 720px — comfortably above the QC
+      // resolution floor (capture-qc.md §1) without max-res payloads;
+      // the upload step's ≤2048px client resize (flows/vault.md §1)
+      // joins with the API wave.
+      ResolutionPreset.high,
+      enableAudio: audio,
+    );
+    try {
+      await controller.initialize();
+      return controller;
+    } on CameraException catch (error) {
+      if (audio && error.code.startsWith('Audio')) {
+        await controller.dispose();
+        return _open(camera, audio: false);
+      }
+      await controller.dispose();
       rethrow;
     }
   }

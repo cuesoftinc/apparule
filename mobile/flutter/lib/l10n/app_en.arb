@@ -17,7 +17,7 @@
   "@welcomeHeading": {
     "description": "Welcome screen: the Display heading under the hero."
   },
-  "welcomePromise": "Share two photos and get your measurements. Order from Nigerian designers who sew to them, priced in any currency.",
+  "welcomePromise": "Share two photos and get your measurements. Order from designers who sew to them, priced in any currency.",
   "@welcomePromise": {
     "description": "Welcome screen: the promise paragraph under the heading."
   },
@@ -116,6 +116,14 @@
   "signInErrorRateLimited": "Too many tries. Wait a little and try again.",
   "@signInErrorRateLimited": {
     "description": "API 429 on the emailed-code request or verify."
+  },
+  "signInErrorProofRequired": "We couldn’t confirm this is the Apparule app. Update the app and try again.",
+  "@signInErrorProofRequired": {
+    "description": "API 403 human_proof_required on the emailed-code request."
+  },
+  "signInErrorProofUnavailable": "We can’t check this right now. Try again in a few minutes.",
+  "@signInErrorProofUnavailable": {
+    "description": "API 503 human_proof_unavailable on the emailed-code request."
   },
   "signInErrorAccountConflict": "This email already belongs to an Apparule account linked to a different Apple ID. Contact support to merge them.",
   "@signInErrorAccountConflict": {
@@ -344,21 +352,24 @@
   "@captureHeightBody": {
     "description": "Height-step explainer (capture-qc.md §3 scale; flows/vault.md §1) — unit-neutral canvas copy (typographic apostrophes are canvas-exact); the pipeline stays canonical cm internally."
   },
-  "captureHeightError": "Enter a height between {min}–{max} {unit}.",
-  "@captureHeightError": {
-    "description": "Height validation copy — the flows/vault.md §1 bounds (canonical 100–230 cm), rendered in the active display unit (39–91 in by default, A-9).",
+  "heightFieldLabel": "Height",
+  "heightHelper": "Enter a height from {range}.",
+  "@heightHelper": {
+    "description": "Height Field helper and out-of-range copy (C68) — range is the 100–230 cm gate in the active unit: `3 ft 3 in to 7 ft 7 in` or `100 to 230 cm`.",
     "placeholders": {
-      "min": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      },
-      "unit": {
+      "range": {
         "type": "String"
       }
     }
   },
+  "heightUnitFtIn": "ft in",
+  "heightUnitCm": "cm",
+  "heightFeetSuffix": "ft",
+  "heightInchesSuffix": "in",
+  "heightFeetA11y": "Height, feet",
+  "heightInchesA11y": "Height, inches",
+  "heightCmA11y": "Height, centimetres",
+  "heightUnitSwitchA11y": "Height unit",
   "captureHeightContinue": "Continue",
   "captureCountdownA11y": "Hold still — capturing in 3",
   "@captureCountdownA11y": {
@@ -1223,6 +1234,8 @@
   "settingsEditProfileRowMeta": "Name, bio and photo",
   "settingsAppSection": "App",
   "settingsAppearanceRow": "Appearance",
+  "settingsHeightUnitRow": "Height Unit",
+  "settingsHeightUnitMeta": "Enter and show your height",
   "settingsHelpRow": "Help and Support",
   "settingsLoadFailedTitle": "Couldn’t load settings",
   "settingsLoadFailedBody": "Check your connection and try again.",
@@ -1410,12 +1423,24 @@
     "description": "First-run onboarding (C36): the last page's button, into sign-in."
   },
   "onboardingRunwayEyebrow": "The Fashion Social App",
-  "onboardingRunwayTitle": "Where Nigerian Fashion Walks",
+  "onboardingRunwayTitle": "Where Fashion Walks",
   "onboardingRunwayBody": "Follow designers, like their looks and watch their runway walks, then try any look on your own 3D body before you order.",
   "onboardingRunwayBadge": "Runway Walk",
+  "onboardingRunwayPlay": "Play Runway Walk",
+  "@onboardingRunwayPlay": {
+    "description": "First-run onboarding: the Runway Walk clip's play button name."
+  },
+  "onboardingRunwayPause": "Pause Runway Walk",
+  "@onboardingRunwayPause": {
+    "description": "First-run onboarding: the Runway Walk clip's pause button name."
+  },
+  "onboardingRunwaySeek": "Seek Runway Walk",
+  "@onboardingRunwaySeek": {
+    "description": "First-run onboarding: the Runway Walk clip's progress track name."
+  },
   "onboardingFeedEyebrow": "Shop the Feed",
   "onboardingFeedTitle": "Looks from Designers You Follow",
-  "onboardingFeedBody": "Scroll looks from Nigerian designers, see how each one fits you and order it made to measure.",
+  "onboardingFeedBody": "Scroll looks from designers, see how each one fits you and order it made to measure.",
   "onboardingFeedBadge": "Fits You",
   "onboardingBodyEyebrow": "How It Works",
   "onboardingBodyTitle": "From Two Photos to Made to Measure",

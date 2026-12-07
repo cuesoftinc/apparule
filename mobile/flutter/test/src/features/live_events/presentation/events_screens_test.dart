@@ -1,5 +1,7 @@
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/ui/chip_row.dart';
+import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
@@ -9,9 +11,9 @@ import 'package:apparule/src/features/live_events/presentation/events_screen.dar
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
-import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_app.dart';
 import 'live_stubs.dart';
@@ -23,6 +25,7 @@ Future<void> _pump(
   StubEvents events, {
   bool designer = false,
   bool settle = true,
+  DateTime? now,
 }) async {
   tester.view
     ..physicalSize = const Size(393, 1400)
@@ -40,6 +43,13 @@ Future<void> _pump(
     ),
     liveRepository: live,
     eventRepository: events,
+    overrides: <Override>[
+      if (now != null)
+        clockProvider.overrideWith(
+          (ref) =>
+              () => now,
+        ),
+    ],
   );
   if (settle) await tester.pumpAndSettle();
 }
@@ -84,9 +94,7 @@ void main() {
       expect(find.text('Fashion Weeks'), findsNothing);
     });
 
-    testWidgets('nothing live and no weeks is the empty state', (
-      tester,
-    ) async {
+    testWidgets('nothing live and no weeks is the empty state', (tester) async {
       await _pump(tester, const RunwaysScreen(), StubLive(), StubEvents());
       expect(find.text('No runways right now'), findsOneWidget);
       expect(find.text('Browse Fashion Weeks'), findsOneWidget);
@@ -127,10 +135,7 @@ void main() {
       tester,
     ) async {
       final events = StubEvents()
-        ..weeks = <FashionWeek>[
-          week('one'),
-          week('two', country: 'Ghana'),
-        ];
+        ..weeks = <FashionWeek>[week('one'), week('two', country: 'Ghana')];
       await _pump(tester, const FashionWeeksScreen(), StubLive(), events);
       expect(find.text('Fashion Weeks'), findsOneWidget);
       expect(find.text('Africa Fashion Week one'), findsOneWidget);
@@ -145,9 +150,7 @@ void main() {
       expect(find.text('Africa Fashion Week two'), findsOneWidget);
     });
 
-    testWidgets('no weeks and a failed load have their states', (
-      tester,
-    ) async {
+    testWidgets('no weeks and a failed load have their states', (tester) async {
       final events = StubEvents();
       await _pump(tester, const FashionWeeksScreen(), StubLive(), events);
       expect(find.text('No fashion weeks listed yet'), findsOneWidget);
@@ -242,10 +245,7 @@ void main() {
       tester,
     ) async {
       final events = StubEvents()
-        ..list = <Event>[
-          event('e1'),
-          event('e2', city: 'Abuja'),
-        ];
+        ..list = <Event>[event('e1'), event('e2', city: 'Abuja')];
       await _pump(tester, const EventsScreen(), StubLive(), events);
       await tester.tap(find.text('Abuja'));
       await tester.pumpAndSettle();
@@ -288,9 +288,7 @@ void main() {
 
     testWidgets('a live event offers Watch Live', (tester) async {
       final events = StubEvents()
-        ..list = <Event>[
-          event('e1', status: EventStatus.live, liveId: 's1'),
-        ];
+        ..list = <Event>[event('e1', status: EventStatus.live, liveId: 's1')];
       await _pump(tester, const EventScreen(id: 'e1'), StubLive(), events);
       expect(find.text('Watch Live'), findsOneWidget);
       expect(find.text('Live now'), findsOneWidget);
@@ -342,8 +340,9 @@ void main() {
     testWidgets('a failed RSVP puts the pills back and toasts', (tester) async {
       final events = StubEvents()..list = <Event>[event('e1')];
       await _pump(tester, const EventScreen(id: 'e1'), StubLive(), events);
-      events.oneError = null;
-      events.list = <Event>[];
+      events
+        ..oneError = null
+        ..list = <Event>[];
       await tester.tap(find.text('Interested'));
       await tester.pumpAndSettle();
       expect(find.text('Something went wrong — try again.'), findsOneWidget);
@@ -382,6 +381,8 @@ void main() {
         StubLive(),
         events,
         designer: true,
+        // The form starts at 19:00 today, so the clock is pinned before it.
+        now: DateTime(2026, 12, 6, 12),
       );
       await tester.enterText(find.byType(EditableText).at(0), 'Ankara Night');
       await tester.enterText(

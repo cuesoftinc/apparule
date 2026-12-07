@@ -14,6 +14,14 @@ const testMode = process.env.NEXT_PUBLIC_TEST_MODE === "true";
 
 export const env = {
   /**
+   * Cloudflare Turnstile site key (public). Set, the email code form runs the
+   * human check and sends its token; unset, it shows none and the API decides
+   * (TURNSTILE_MODE). Never set in TEST_MODE.
+   */
+  turnstileSiteKey: testMode
+    ? ""
+    : (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "").trim(),
+  /**
    * TEST_MODE (web-standard): NEXT_PUBLIC_TEST_MODE=true →
    * - GoogleAuthButton navigates straight to /dashboard (no Google redirect), and
    * - the API client targets the in-app mock server (/api/mock).
@@ -39,6 +47,13 @@ export const serverEnv = () => ({
    */
   trustedProxyHops:
     Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "", 10) || 0,
+  /**
+   * The secret header value Cloudflare's edge rule stamps (X-Origin-Proof,
+   * cuesoft-iac originProof). Only a request carrying it is believed about
+   * the visitor's address; without it every request is counted by the address
+   * the platform saw.
+   */
+  originProofSecret: process.env.ORIGIN_PROOF_SECRET?.trim() ?? "",
   /** Shared with api/common (CLIENT_ADDRESS_SECRET): signs the address forwarded. */
   clientAddressSecret: process.env.CLIENT_ADDRESS_SECRET?.trim() ?? "",
 });

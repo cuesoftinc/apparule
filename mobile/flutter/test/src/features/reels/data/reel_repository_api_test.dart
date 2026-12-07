@@ -15,6 +15,8 @@ Map<String, Object?> _reel(
   bool saved = false,
   bool reposted = false,
   int likes = 4,
+  int saves = 0,
+  int shares = 0,
   bool ready = true,
 }) => {
   'id': id,
@@ -40,6 +42,8 @@ Map<String, Object?> _reel(
   'like_count': likes,
   'comment_count': 2,
   'repost_count': 1,
+  'save_count': saves,
+  'share_count': shares,
   'view_count': 90,
   'liked': liked,
   'saved': saved,
@@ -70,6 +74,66 @@ void main() {
     expect(reel.reposts, 1);
     expect(reel.views, 90);
     expect(reel.lookLabel, '₦2,450,000');
+  });
+
+  test(
+    'the rail counts come from the API: saves and shares included',
+    () async {
+      final rig = RecordingDio(
+        (o, _) => jsonReply(200, _reel('r1', saves: 7, shares: 3)),
+      );
+      final reel = await ReelRepositoryApi(dio: rig.dio).reel('r1');
+      expect(reel.likes, 4);
+      expect(reel.comments, 2);
+      expect(reel.reposts, 1);
+      expect(reel.saves, 7);
+      expect(reel.shares, 3);
+    },
+  );
+
+  test('a payload without the counters reads zero', () async {
+    final json = _reel('r1')
+      ..remove('save_count')
+      ..remove('share_count');
+    final rig = RecordingDio((o, _) => jsonReply(200, json));
+    final reel = await ReelRepositoryApi(dio: rig.dio).reel('r1');
+    expect(reel.saves, 0);
+    expect(reel.shares, 0);
+  });
+
+  test('saving reads the new save count back', () async {
+    var saved = false;
+    final rig = RecordingDio((o, _) {
+      if (o.method == 'POST' && o.path.endsWith('/save')) {
+        saved = true;
+        return ResponseBody.fromString('', 204);
+      }
+      return jsonReply(200, _reel('r1', saved: saved, saves: saved ? 1 : 0));
+    });
+    final reel = await ReelRepositoryApi(dio: rig.dio).toggleSave('r1');
+    expect(reel.saved, isTrue);
+    expect(reel.saves, 1);
+  });
+
+  test('a share POSTs the share route and reads the new total', () async {
+    var shares = 2;
+    final rig = RecordingDio((o, _) {
+      if (o.method == 'POST' && o.path.endsWith('/share')) {
+        shares = 3;
+        return jsonReply(200, {'share_count': 3});
+      }
+      return jsonReply(200, _reel('r1', shares: shares));
+    });
+    final reel = await ReelRepositoryApi(dio: rig.dio).countShare('r1');
+    expect(reel.shares, 3);
+    expect(
+      rig.requests.any(
+        (r) =>
+            r.options.method == 'POST' &&
+            r.options.path == '/api/v1/posts/r1/share',
+      ),
+      isTrue,
+    );
   });
 
   test('a Reel still processing has no video yet', () async {
@@ -290,6 +354,93 @@ void main() {
     expect(sent.headers['Upload-Ticket'], 'v1.t');
     expect(stages, contains(ReelPostStage.checking));
     expect(rig.requests.last.body, contains('"media_id":"media-9"'));
+  });
+
+  test('the kept part and the chosen cover go up with the clip', () async {
+    final rig = RecordingDio((o, body) {
+      if (o.path == '/api/v1/media/tickets') {
+        return jsonReply(201, {
+          'id': 'b1',
+          'upload': {'ticket': 'v1.t', 'url': 'https://u.example.com/x'},
+        });
+      }
+      if (o.path.startsWith('/api/v1/media/batches/')) {
+        return jsonReply(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-3'},
+          ],
+        });
+      }
+      return jsonReply(202, _reel('r-cut'));
+    });
+    final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+    final clip = File('${Directory.systemTemp.path}/reel_cut.mp4')
+      ..writeAsBytesSync(<int>[0, 0, 0, 20]);
+    final cover = File('${Directory.systemTemp.path}/reel_cover.jpg')
+      ..writeAsBytesSync(<int>[1, 2, 3]);
+    addTearDown(clip.deleteSync);
+    addTearDown(cover.deleteSync);
+    final repo = ReelRepositoryApi(
+      dio: rig.dio,
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+    await repo.post(
+      videoPath: clip.path,
+      duration: const Duration(seconds: 9),
+      choices: ClipChoices(
+        start: const Duration(milliseconds: 2500),
+        end: const Duration(seconds: 12),
+        coverAt: const Duration(milliseconds: 3250),
+        coverPath: cover.path,
+      ),
+    );
+    final form = uploads.requests.single.options.data! as FormData;
+    expect(
+      <String, String>{for (final f in form.fields) f.key: f.value},
+      {'trim_start': '2.500', 'trim_end': '12.000', 'cover_at': '3.250'},
+    );
+    expect(form.files.map((f) => f.key), <String>['images', 'cover']);
+  });
+
+  test('a clip with no choices sends no text parts and no cover', () async {
+    final rig = RecordingDio((o, body) {
+      if (o.path == '/api/v1/media/tickets') {
+        return jsonReply(201, {
+          'id': 'b1',
+          'upload': {'ticket': 'v1.t', 'url': 'https://u.example.com/x'},
+        });
+      }
+      if (o.path.startsWith('/api/v1/media/batches/')) {
+        return jsonReply(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-4'},
+          ],
+        });
+      }
+      return jsonReply(202, _reel('r-whole'));
+    });
+    final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+    final clip = File('${Directory.systemTemp.path}/reel_whole.mp4')
+      ..writeAsBytesSync(<int>[0, 0, 0, 20]);
+    addTearDown(clip.deleteSync);
+    final repo = ReelRepositoryApi(
+      dio: rig.dio,
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+    await repo.post(videoPath: clip.path, duration: const Duration(seconds: 9));
+    final form = uploads.requests.single.options.data! as FormData;
+    expect(form.fields, isEmpty);
+    expect(form.files.map((f) => f.key), <String>['images']);
   });
 
   test('a refused upload throws a refusal and creates nothing', () async {

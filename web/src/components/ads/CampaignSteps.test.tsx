@@ -1,3 +1,5 @@
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { Megaphone } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -174,6 +176,7 @@ describe("CreativeStep (AD7)", () => {
     expect(
       await screen.findByText("Nothing to promote yet"),
     ).toBeInTheDocument();
+    expectGlyph(document.body, Megaphone);
     expect(screen.getByRole("link", { name: "Create a Post" })).toHaveAttribute(
       "href",
       "/dashboard/create",
@@ -199,6 +202,7 @@ describe("CreativeStep (AD7)", () => {
     expect(
       await screen.findByText("Ads are for designers and brands"),
     ).toBeInTheDocument();
+    expectGlyph(document.body, Megaphone);
     expect(
       screen.queryByRole("button", { name: "Continue" }),
     ).not.toBeInTheDocument();

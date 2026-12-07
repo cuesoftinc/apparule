@@ -21,6 +21,7 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -110,7 +111,10 @@ String _currencyName(String code) => _currencyChoices
 /// for review and Campaign Payment takes the money once it is approved.
 /// States: Loading, Empty (no posts), Error and No Access on every step.
 class AdsCreateScreen extends ConsumerStatefulWidget {
-  const AdsCreateScreen({super.key});
+  const AdsCreateScreen({this.editId, super.key});
+
+  /// Set by Edit Ad: the rejected campaign this form edits and sends again.
+  final String? editId;
 
   @override
   ConsumerState<AdsCreateScreen> createState() => _AdsCreateScreenState();
@@ -125,6 +129,9 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   bool _story = false;
   String? _postId;
   Post? _post;
+  Campaign? _editing;
+  bool _loadingEdit = false;
+  bool _editFailed = false;
   String? _mediaId;
   String? _mediaPath;
   double? _uploadProgress;
@@ -142,6 +149,9 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   Estimate? _estimate;
   bool _estimating = false;
   Timer? _debounce;
+  AudienceSize? _audienceSize;
+  bool _sizeFailed = false;
+  Timer? _sizeDebounce;
   bool _sending = false;
   String? _error;
   RateCard? _card;
@@ -155,12 +165,58 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   void initState() {
     super.initState();
     _headline.addListener(() => setState(() {}));
-    unawaited(_loadCard(_currency));
+    if (widget.editId == null) {
+      unawaited(_loadCard(_currency));
+      _scheduleAudienceSize();
+    } else {
+      _loadingEdit = true;
+      unawaited(_loadEdit(widget.editId!));
+    }
+  }
+
+  /// Puts the rejected campaign back in the form.
+  Future<void> _loadEdit(String id) async {
+    try {
+      final c = await ref.read(adsRepositoryProvider).campaign(id);
+      if (!mounted) return;
+      final soonest = DateTime.now().add(const Duration(hours: 2));
+      setState(() {
+        _editing = c;
+        _story = c.postId == null;
+        _postId = c.postId;
+        _mediaId = c.mediaId;
+        _mediaPath = c.mediaUrl;
+        _headline.text = c.creative.headline ?? c.name;
+        _cta = c.ctaKey ?? _cta;
+        _audience = c.audience ?? _audience;
+        _currency = c.currency;
+        _budgetMinor = c.budgetMinor;
+        _budget.text = _fieldAmount(c.budgetMinor, c.currency);
+        final start = c.startsAt?.toLocal();
+        final end = c.endsAt?.toLocal();
+        if (start != null && end != null && start.isAfter(soonest)) {
+          _start = start;
+          _end = end;
+        }
+        _loadingEdit = false;
+      });
+      unawaited(_loadCard(c.currency));
+      _scheduleAudienceSize();
+      _scheduleEstimate();
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _loadingEdit = false;
+          _editFailed = true;
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _sizeDebounce?.cancel();
     _headline.dispose();
     _budget.dispose();
     super.dispose();
@@ -203,6 +259,26 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final minor = _budgetMinor;
     final card = _card;
     return minor != null && card != null && minor >= card.minimumMinor;
+  }
+
+  void _scheduleAudienceSize() {
+    _sizeDebounce?.cancel();
+    final asked = _audience;
+    setState(() {
+      _audienceSize = null;
+      _sizeFailed = false;
+    });
+    _sizeDebounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final size = await ref.read(adsRepositoryProvider).audienceSize(asked);
+        if (!mounted || _audience != asked) return;
+        setState(() => _audienceSize = size);
+      } on Object {
+        if (mounted && _audience == asked) {
+          setState(() => _sizeFailed = true);
+        }
+      }
+    });
   }
 
   void _scheduleEstimate() {
@@ -275,10 +351,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final options = <CurrencyChoice>[
       for (final c
           in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
-        CurrencyChoice(
-          currency: c.code,
-          name: _currencyName(c.code),
-        ),
+        CurrencyChoice(currency: c.code, name: _currencyName(c.code)),
     ];
     final picked = await Sheet.show<String>(
       context,
@@ -409,6 +482,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     );
     if (picked != null && mounted) {
       setState(() => _audience = _audience.copyWith(country: picked));
+      _scheduleAudienceSize();
     }
   }
 
@@ -421,24 +495,31 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     });
     try {
       final headline = _headline.text.trim();
-      final campaign = await ref
-          .read(adsRepositoryProvider)
-          .create(
-            AdDraft(
-              name: headline,
-              placements: _placements,
-              audience: _audience,
-              currency: _currency,
-              budgetMinor: minor,
-              startsAt: _start,
-              endsAt: _end,
-              postId: _story ? null : _postId,
-              mediaId: _story ? _mediaId : null,
-              headline: headline,
-              cta: _cta,
-            ),
-          );
-      ref.invalidate(adsCampaignsProvider);
+      final draft = AdDraft(
+        name: headline,
+        placements: _placements,
+        audience: _audience,
+        currency: _currency,
+        budgetMinor: minor,
+        startsAt: _start,
+        endsAt: _end,
+        postId: _story ? null : _postId,
+        mediaId: _story ? _mediaId : null,
+        headline: headline,
+        cta: _cta,
+      );
+      final repo = ref.read(adsRepositoryProvider);
+      final editing = _editing;
+      final Campaign campaign;
+      if (editing == null) {
+        campaign = await repo.create(draft);
+      } else {
+        await repo.update(editing.id, draft);
+        campaign = await repo.submit(editing.id);
+      }
+      ref
+        ..invalidate(adsCampaignsProvider)
+        ..invalidate(adsCampaignProvider(campaign.id));
       if (!mounted) return;
       if (campaign.status == CampaignStatus.approved) {
         AdPaymentRoute(id: campaign.id).pushReplacement(context);
@@ -482,7 +563,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final noPosts =
         !_story && _step == 0 && posts.hasValue && posts.value!.isEmpty;
     return AppScreen(
-      title: AdsText.newCampaign,
+      title: widget.editId == null ? AdsText.newCampaign : 'Edit Ad',
       onBack: _back,
       backLabel: AdsText.back,
       actions: denied || noPosts
@@ -503,6 +584,27 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                     onCta: () =>
                         const DesignerOnboardingRoute().push<void>(context),
                   ))
+          : _editFailed
+          ? AppLoadFailed(
+              message: 'Could not load this campaign',
+              retryLabel: AdsText.retry,
+              onRetry: () => context.pop(),
+            )
+          : _loadingEdit
+          ? ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: appScrollPadding(
+                context,
+                const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              ),
+              children: const <Widget>[
+                AppBone(height: 24, width: 200),
+                SizedBox(height: AppSpaceTokens.s16),
+                AppBone(height: 160),
+                SizedBox(height: AppSpaceTokens.s16),
+                AppBone(height: 48),
+              ],
+            )
           : noPosts
           ? EmptyStateBody(
               kind: EmptyStateKind.adsNoPosts,
@@ -717,8 +819,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       ),
       AudienceSelector(
         selected: _audience.kind,
-        onChanged: (k) =>
-            setState(() => _audience = _audience.copyWith(kind: k)),
+        onChanged: (k) {
+          setState(() => _audience = _audience.copyWith(kind: k));
+          _scheduleAudienceSize();
+        },
         labels: const <AdAudience, String>{
           AdAudience.everyone: 'Everyone',
           AdAudience.followers: 'Followers',
@@ -749,6 +853,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                     tags.add(tag);
                   }
                   _audience = _audience.copyWith(styleTags: tags);
+                  _scheduleAudienceSize();
                 }),
               ),
           ],
@@ -775,6 +880,8 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
+      _audienceSizeRow(context),
+      const SizedBox(height: AppSpaceTokens.s12),
       const AppBannerRow(
         icon: AppIcons.bell,
         title: 'Your audience is a rule, never a list',
@@ -793,6 +900,31 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     ];
   }
 
+  /// "About 18.4k people can see this", or "Under 1,000 people can see
+  /// this" for a small audience (D78).
+  Widget _audienceSizeRow(BuildContext context) {
+    final colors = context.appColors;
+    final size = _audienceSize;
+    if (size == null && !_sizeFailed) return const AppBone(height: 20);
+    final text = _sizeFailed || size == null
+        ? 'The audience size is not available right now.'
+        : size.isUnder
+        ? 'Under 1,000 people can see this'
+        : 'About ${formatCount(size.about!)} people can see this';
+    return Row(
+      children: <Widget>[
+        Icon(AppIcons.users, size: 18, color: colors.textSecondary),
+        const SizedBox(width: AppSpaceTokens.s8),
+        Expanded(
+          child: Text(
+            text,
+            style: context.appType.label.copyWith(color: colors.textPrimary),
+          ),
+        ),
+      ],
+    );
+  }
+
   List<Widget> _budgetStep(BuildContext context) {
     final card = _card;
     final minor = _budgetMinor;
@@ -800,13 +932,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final minimumText = card == null
         ? null
         : formatMoney(card.minimumMinor, currency: _currency);
+    final name = _currencyName(_currency);
+    final symbol = currencySymbol(_currency);
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
       UnderlineSelect(
         label: 'Currency',
-        value:
-            '${_currencyName(_currency)} '
-            '(${currencySymbol(_currency)})',
+        value: '$name ($symbol)',
         onPressed: _pickCurrency,
       ),
       const SizedBox(height: AppSpaceTokens.s16),
@@ -885,9 +1017,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final type = context.appType;
     final image = _story
         ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
-        : (_post == null || _post!.media.isEmpty
-              ? null
-              : seedMediaImage(_post!.media.first.url));
+        : (_post != null && _post!.media.isNotEmpty
+              ? seedMediaImage(_post!.media.first.url)
+              : (_editing?.mediaUrl == null
+                    ? null
+                    : seedMediaImage(_editing!.mediaUrl!)));
     final startTime = AppTimeSheet.formatTime(
       TimeOfDay(hour: _start.hour, minute: _start.minute),
     );

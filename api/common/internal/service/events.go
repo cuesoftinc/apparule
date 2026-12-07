@@ -791,6 +791,9 @@ func (s *Services) FashionWeeks(ctx context.Context, p *Principal, pg Paging) (a
 		list, err = repository.FashionWeeks(ctx, tx, s.Now().UTC(), pg.Offset, pg.Limit+1)
 		return err
 	})
+	for i := range list {
+		list[i].CoverURL = s.thumb(ctx, list[i].CoverKey)
+	}
 	return page(list, pg), err
 }
 
@@ -809,13 +812,16 @@ func (s *Services) FashionWeek(ctx context.Context, p *Principal, slug string) (
 		return nil, err
 	}
 	s.eventOut(ctx, w.Events...)
+	w.CoverURL = s.thumb(ctx, w.CoverKey)
 	return w, nil
 }
 
 // FashionWeekInput is the body of the staff routes; Has lists the keys it carried.
 type FashionWeekInput struct {
 	Slug, Name, City, Country, StartsOn, EndsOn, SourceURL string
-	Has                                                    map[string]bool
+	// CoverMediaID is an event_cover upload the staff member made.
+	CoverMediaID string
+	Has          map[string]bool
 }
 
 var slugRe = regexp.MustCompile(`^[a-z0-9-]{3,60}$`)
@@ -886,8 +892,18 @@ func (s *Services) CreateFashionWeek(ctx context.Context, p *Principal, in Fashi
 	if err := in.merge(&w); err != nil {
 		return nil, err
 	}
+	cover, err := s.weekCover(ctx, p, in)
+	if err != nil {
+		return nil, err
+	}
 	var out *model.FashionWeek
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		if cover != nil {
+			w.CoverKey = &cover.dst
+			if err := cover.confirm(ctx, tx); err != nil {
+				return err
+			}
+		}
 		id, err := repository.InsertFashionWeek(ctx, tx, w)
 		if err != nil {
 			return slugTaken(err)
@@ -895,7 +911,33 @@ func (s *Services) CreateFashionWeek(ctx context.Context, p *Principal, in Fashi
 		out, err = repository.FashionWeekByID(ctx, tx, id)
 		return err
 	})
-	return out, err
+	return s.weekCoverDone(ctx, out, cover, err)
+}
+
+// weekCover copies an uploaded cover to its place, before any transaction opens.
+func (s *Services) weekCover(ctx context.Context, p *Principal, in FashionWeekInput) (*coverMove, error) {
+	if !in.Has["cover_media_id"] || in.CoverMediaID == "" {
+		return nil, nil
+	}
+	if !validUUID(in.CoverMediaID) {
+		return nil, invalid("cover_media_id must be an image you uploaded for this")
+	}
+	return s.prepareCover(ctx, p, in.CoverMediaID, "event_cover")
+}
+
+// weekCoverDone signs the saved week's cover and frees the upload, or drops the copy when the save failed.
+func (s *Services) weekCoverDone(ctx context.Context, out *model.FashionWeek, cover *coverMove, err error) (*model.FashionWeek, error) {
+	if err != nil {
+		if cover != nil {
+			s.dropUnreferenced(ctx, cover.dst)
+		}
+		return nil, err
+	}
+	if cover != nil {
+		cover.finish(ctx, s)
+	}
+	out.CoverURL = s.thumb(ctx, out.CoverKey)
+	return out, nil
 }
 
 // UpdateFashionWeek is PATCH /staff/fashion-weeks/{id}.
@@ -906,17 +948,27 @@ func (s *Services) UpdateFashionWeek(ctx context.Context, p *Principal, id strin
 	if !validUUID(id) {
 		return nil, repository.ErrNotFound
 	}
+	cover, err := s.weekCover(ctx, p, in)
+	if err != nil {
+		return nil, err
+	}
 	var out *model.FashionWeek
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		cur, err := repository.FashionWeekByID(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		w := repository.FashionWeekWrite{Slug: cur.Slug, Name: cur.Name, City: cur.City, Country: cur.Country, SourceURL: cur.SourceURL}
+		w := repository.FashionWeekWrite{Slug: cur.Slug, Name: cur.Name, City: cur.City, Country: cur.Country, SourceURL: cur.SourceURL, CoverKey: cur.CoverKey}
 		w.StartsOn, _ = time.Parse("2006-01-02", cur.StartsOn)
 		w.EndsOn, _ = time.Parse("2006-01-02", cur.EndsOn)
 		if err := in.merge(&w); err != nil {
 			return err
+		}
+		if cover != nil {
+			w.CoverKey = &cover.dst
+			if err := cover.confirm(ctx, tx); err != nil {
+				return err
+			}
 		}
 		if err := repository.UpdateFashionWeek(ctx, tx, id, w); err != nil {
 			return slugTaken(err)
@@ -924,5 +976,5 @@ func (s *Services) UpdateFashionWeek(ctx context.Context, p *Principal, id strin
 		out, err = repository.FashionWeekByID(ctx, tx, id)
 		return err
 	})
-	return out, err
+	return s.weekCoverDone(ctx, out, cover, err)
 }

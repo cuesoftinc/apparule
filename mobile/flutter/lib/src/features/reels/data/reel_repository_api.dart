@@ -41,6 +41,12 @@ class ReelRepositoryApi implements ReelRepository {
   Future<Reel> toggleSave(String id) => _toggle(id, 'save', (r) => r.saved);
 
   @override
+  Future<Reel> countShare(String id) async {
+    await mapApiErrors(() => _dio.post<void>('/api/v1/posts/$id/share'));
+    return reel(id);
+  }
+
+  @override
   Future<Reel> toggleRepost(String id) =>
       _toggle(id, 'repost', (r) => r.reposted);
 
@@ -60,12 +66,14 @@ class ReelRepositoryApi implements ReelRepository {
     String? videoPath,
     String? caption,
     String? lookPostId,
+    ClipChoices? choices,
     void Function(ReelPostStage stage, double? fraction)? onStage,
   }) async {
     onStage?.call(ReelPostStage.uploading, 0);
     final mediaId = await _uploader.upload(
       UploadSource((videoPath ?? posterAsset)!),
       kind: 'reel',
+      choices: choices,
       onProgress: (fraction) =>
           onStage?.call(ReelPostStage.uploading, fraction),
       onChecking: () => onStage?.call(ReelPostStage.checking, null),

@@ -10,10 +10,12 @@ import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_api.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
+import 'package:apparule/src/features/auth/data/app_integrity_platform.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -207,11 +209,16 @@ List<Override> fakeRepositoryOverrides({
             ? AuthRepositoryApi(
                 dio: ref.watch(apiClientProvider),
                 persistenceService: ref.watch(persistenceServiceProvider),
+                integrity: platformAppIntegrity(ref.watch(apiClientProvider)),
               )
             : AuthRepositoryFake(
                 persistenceService: ref.watch(persistenceServiceProvider),
               )),
   ),
+  if (apiAuth)
+    capabilitiesProvider.overrideWith(
+      (ref) => fetchCapabilities(ref.watch(apiClientProvider)),
+    ),
   if (apiAuth)
     authProvidersProvider.overrideWith(
       (ref) => fetchAuthProviders(
@@ -311,7 +318,6 @@ List<Override> fakeRepositoryOverrides({
                 // The define is invisible to the analyzer.
                 // ignore: avoid_redundant_argument_values
                 states: _storyStates == 'file' ? '' : _storyStates,
-                stateOf: _storyStates == 'file' ? storyProofState : null,
               )),
   ),
   reelRepositoryProvider.overrideWith(
@@ -321,8 +327,6 @@ List<Override> fakeRepositoryOverrides({
             ? ReelRepositoryApi(dio: _socialDio(ref))
             : ReelRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
-                // The define is invisible to the analyzer.
-                states: _reelStates,
                 // ignore: avoid_redundant_argument_values, an unset define hides nothing.
                 postStateOf: _storyStates == 'file' ? storyProofState : null,
               )),
@@ -394,12 +398,18 @@ List<Override> fakeRepositoryOverrides({
 
 /// The real auth override (§9): the API's Google SSO handoff in a
 /// browser tab, the session token at rest via the persistence seam and
-/// sent as a Bearer by the shared [apiClientProvider]. No entrypoint
-/// wires it until the flavors' `API_URL` and the API wave land; both
-/// flavors stay on the fake set.
+/// sent as a Bearer by the shared [apiClientProvider]. The emailed-code
+/// request carries the device check ([platformAppIntegrity]: Play
+/// Integrity on Android, App Attest on iPhone); the fake set sends none,
+/// like web's TEST_MODE. [fakeRepositoryOverrides] builds the same
+/// repository when `apiAuth` is set.
 Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
-  (ref) => AuthRepositoryApi(
-    dio: ref.watch(apiClientProvider),
-    persistenceService: ref.watch(persistenceServiceProvider),
-  ),
+  (ref) {
+    final dio = ref.watch(apiClientProvider);
+    return AuthRepositoryApi(
+      dio: dio,
+      persistenceService: ref.watch(persistenceServiceProvider),
+      integrity: platformAppIntegrity(dio),
+    );
+  },
 );

@@ -1,24 +1,16 @@
 "use client";
 
 // PostCard ⋯ overflow — copy link (MI-9 share target /p/{id}) + report
-// (SOC-009 reason enum). Secondary flows live in sheets (design.md §3).
+// (SOC-009). Secondary flows live in sheets (design.md §3); Report Post opens
+// the centred Report dialog of Figma Web 12.
 import { useState } from "react";
-import type { Post, ReportReason } from "@/models";
-import { useReport } from "@/controllers/use-moderation";
-import { Button } from "@/components/ui/Button";
+import type { Post } from "@/models";
+import { useAuth } from "@/auth/AuthContext";
 import { MenuItem } from "@/components/ui/Popover";
-import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
-import { Input } from "@/components/ui/Input";
+import { ReportDialog } from "../safety/ReportDialog";
 import { useToasts } from "../toast-context";
-
-const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: "spam", label: "Spam" },
-  { value: "inappropriate", label: "Inappropriate content" },
-  { value: "counterfeit", label: "Counterfeit item" },
-  { value: "harassment", label: "Harassment" },
-  { value: "other", label: "Other" },
-];
+import { copyText } from "@/lib/copy-text";
 
 export interface PostOptionsSheetProps {
   post: Post | null;
@@ -33,100 +25,64 @@ export function PostOptionsSheet({
   onCopied,
 }: PostOptionsSheetProps) {
   const { showToast } = useToasts();
-  const { submitting, fileReport } = useReport();
-  const [reporting, setReporting] = useState(false);
-  const [reason, setReason] = useState<ReportReason | undefined>();
-  const [detail, setDetail] = useState("");
-
-  const close = (open: boolean) => {
-    onOpenChange(open);
-    if (!open) {
-      setReporting(false);
-      setReason(undefined);
-      setDetail("");
-    }
-  };
-
-  if (!post) return null;
+  const { account } = useAuth();
+  const [reportPost, setReportPost] = useState<Post | null>(null);
 
   const copyLink = async () => {
+    if (!post) return;
     const url = `${window.location.origin}/p/${post.id}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
     } catch {
       // clipboard unavailable — still surface the link via toast
     }
     showToast({ kind: "neutral", message: "Link copied" });
     onCopied?.(post.id);
-    close(false);
+    onOpenChange(false);
   };
 
-  const submitReport = async () => {
-    if (!reason) return;
-    try {
-      await fileReport("post", post.id, reason, detail || undefined);
-      showToast({ kind: "success", message: "Report sent — thank you" });
-      close(false);
-    } catch {
-      showToast({ kind: "error", message: "Couldn't send the report" });
-    }
-  };
+  const own = reportPost?.designer.username === account?.username;
 
   return (
-    <Sheet
-      open={post !== null}
-      onOpenChange={close}
-      title={reporting ? "Report post" : "Post options"}
-    >
-      {reporting ? (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitReport();
-          }}
-        >
-          <Select
-            aria-label="Report reason"
-            placeholder="Why are you reporting this?"
-            options={REPORT_REASONS}
-            value={reason}
-            onValueChange={(v) => setReason(v as ReportReason)}
-          />
-          <Input
-            kind="textarea"
-            aria-label="Report details"
-            placeholder="Anything the moderators should know (optional)"
-            maxLength={500}
-            value={detail}
-            onChange={(e) => setDetail(e.target.value)}
-          />
-          <footer className="flex justify-end gap-2">
-            <Button kind="quiet" onClick={() => setReporting(false)}>
-              Back
-            </Button>
-            <Button
-              kind="destructive"
-              disabled={!reason}
-              loading={submitting}
-              type="submit"
-            >
-              Report
-            </Button>
-          </footer>
-        </form>
-      ) : (
-        // role="menu": MenuItem renders role="menuitem", which ARIA
-        // requires to be owned by a menu container (system QA a11y fix).
+    <>
+      <Sheet
+        open={post !== null}
+        onOpenChange={onOpenChange}
+        title="Post options"
+      >
+        {/* role="menu": MenuItem renders role="menuitem", which ARIA
+            requires to be owned by a menu container (system QA a11y fix). */}
         <div role="menu" aria-label="Post options">
           <MenuItem label="Copy link" onSelect={() => void copyLink()} />
           <MenuItem
             label="Report post"
             destructive
-            onSelect={() => setReporting(true)}
+            onSelect={() => {
+              setReportPost(post);
+              onOpenChange(false);
+            }}
           />
         </div>
-      )}
-    </Sheet>
+      </Sheet>
+      {reportPost ? (
+        <ReportDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReportPost(null);
+          }}
+          subject={{ kind: "post", id: reportPost.id }}
+          blockTarget={
+            own
+              ? null
+              : {
+                  username: reportPost.designer.username,
+                  name: reportPost.designer.display_name,
+                  location: reportPost.designer.city,
+                  avatarUrl: reportPost.designer.avatar_url,
+                }
+          }
+        />
+      ) : null}
+    </>
   );
 }

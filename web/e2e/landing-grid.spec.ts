@@ -6,6 +6,7 @@
 // equally wide in every row, every column ends on the grid's bottom edge, and
 // no row is left ragged (it fills the width, or sits centred).
 import { expect, test, type Page } from "@playwright/test";
+import { motionOff } from "./slideshow-helpers";
 
 const WIDTHS = [1440, 1280, 1024, 834, 744, 393, 360] as const;
 const THEMES = ["light", "dark"] as const;
@@ -42,18 +43,20 @@ async function measureGrids(page: Page): Promise<Measured[]> {
           width: box.width,
           height: box.height,
         },
-        cells: [...grid.children].map((child) => {
-          const r = child.getBoundingClientRect();
-          return {
-            left: r.left,
-            top: r.top,
-            width: r.width,
-            height: r.height,
-            span:
-              child.hasAttribute("data-span") ||
-              child.querySelector(":scope > [data-span]") !== null,
-          };
-        }),
+        cells: [...grid.children]
+          .filter((child) => child.getBoundingClientRect().width > 0)
+          .map((child) => {
+            const r = child.getBoundingClientRect();
+            return {
+              left: r.left,
+              top: r.top,
+              width: r.width,
+              height: r.height,
+              span:
+                child.hasAttribute("data-span") ||
+                child.querySelector(":scope > [data-span]") !== null,
+            };
+          }),
       });
     }
     return out;
@@ -64,6 +67,11 @@ function findings(grid: Measured): string[] {
   const out: string[] = [];
   const { cells, parent, name } = grid;
   const GAP = grid.columnGap;
+  // a card as wide as the grid beside narrower ones is a full row (the third promoted post on phones): it takes part in the row rules only
+  const fullRow = (c: Cell) =>
+    cells.length > 1 &&
+    c.width >= parent.width - TOL &&
+    cells.some((o) => o.width < parent.width - TOL);
   if (grid.columnGap !== grid.rowGap)
     out.push(
       `${name}: column gap ${grid.columnGap} and row gap ${grid.rowGap} differ`,
@@ -138,13 +146,18 @@ function findings(grid: Measured): string[] {
   // a column's cells are equally wide in every row
   const columns = new Map<number, Cell[]>();
   for (const c of cells) {
+    if (fullRow(c)) continue;
     const key = [...columns.keys()].find((k) => Math.abs(k - c.left) <= TOL);
     if (key === undefined) columns.set(c.left, [c]);
     else columns.get(key)!.push(c);
   }
   for (const [left, col] of columns)
-    for (const c of col.filter((cell) => !cell.span))
-      if (Math.abs(c.width - col.filter((cell) => !cell.span)[0].width) > TOL)
+    for (const c of col.filter((cell) => !cell.span && !fullRow(cell)))
+      if (
+        Math.abs(
+          c.width - col.filter((cell) => !cell.span && !fullRow(cell))[0].width,
+        ) > TOL
+      )
         out.push(
           `${name}: column at ${left.toFixed(0)} holds widths ${col[0].width.toFixed(1)} and ${c.width.toFixed(1)}`,
         );
@@ -169,14 +182,16 @@ for (const theme of THEMES) {
         (t) => localStorage.setItem("apparule.theme", t),
         theme,
       );
+      await motionOff(page);
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);
       const grids = await measureGrids(page);
+      // eight card sets: the three scroll scenes are canvases, not card grids
       expect(
         grids.length,
         "the page has card sets to measure",
-      ).toBeGreaterThanOrEqual(10);
+      ).toBeGreaterThanOrEqual(8);
       const bad = grids.flatMap(findings);
       expect(bad).toEqual([]);
       const overflow = await page.evaluate(
@@ -189,7 +204,7 @@ for (const theme of THEMES) {
   }
 }
 
-test("Reduce Motion: the still-frame grids are perfect grids too", async ({
+test("Reduce Motion: the card grids are perfect grids too", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -198,8 +213,21 @@ test("Reduce Motion: the still-frame grids are perfect grids too", async ({
     await page.goto("/");
     const grids = await measureGrids(page);
     const names = grids.map((g) => g.name);
-    expect(names).toContain("stills");
-    expect(names).toContain("phone-stills");
+    // the scenes freeze on their final frame: no still-frame grids replace them
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "hero",
+        "market",
+        "steps",
+        "strip",
+        "features",
+        "sponsored",
+        "trust-screens",
+        "faces",
+      ]),
+    );
+    expect(names).not.toContain("stills");
+    expect(names).not.toContain("phone-stills");
     expect(names).not.toContain("keyframes");
     expect(grids.flatMap(findings)).toEqual([]);
   }

@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
@@ -143,9 +144,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
 
     setState(() => _media.addAll(accepted));
     if (rejection != null) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(rejection)));
+      showAppToast(context, rejection, kind: ToastKind.error);
     }
   }
 
@@ -278,13 +277,13 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           ] else
             LayoutBuilder(
               builder: (context, constraints) {
-                // Three-up at the canvas gutter (390: 110px tiles);
-                // narrower devices shrink the tile, never the count.
+                // Three-up on one gap; narrower devices shrink the tile, never
+                // the count.
                 final tileSize = ((constraints.maxWidth - 2 * _tileGap) / 3)
                     .floorToDouble();
                 return Wrap(
                   spacing: _tileGap,
-                  runSpacing: AppSpaceTokens.s8,
+                  runSpacing: _tileGap,
                   children: <Widget>[
                     for (final (index, item) in _media.indexed)
                       _MediaTile(
@@ -389,8 +388,9 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   }
 }
 
-/// The gutter between tiles (390 frame: 110px tiles at 16px margins).
-const double _tileGap = AppSpaceTokens.s14;
+/// The gutter between tiles, across and down (Figma `Media Grid`: 8 px both
+/// ways).
+const double _tileGap = AppSpaceTokens.s8;
 
 /// The remove dot / uploading strip scrim: an over-media surface, so it
 /// stays dark ink in both themes (tokens would invert it off the photo).

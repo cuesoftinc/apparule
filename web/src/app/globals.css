@@ -105,14 +105,27 @@
   --color-ln-scrim: var(--ln-scrim);
   --color-ln-on-media: var(--ln-on-media);
   --color-ln-badge-rim: var(--ln-badge-rim);
+  --color-ln-line-strong: var(--ln-line-strong);
+  --color-ln-hover: var(--ln-hover);
+  --color-ln-pressed: var(--ln-pressed);
   --font-ln-display: var(--font-ln-display-face), var(--ap-font-sans);
   --font-ln-body: var(--font-ln-body-face), var(--ap-font-sans);
+  --font-ln-mono: var(--font-ln-mono-face), ui-monospace, monospace;
 }
 
 /* The "Apparule gradient" (accent-start → accent-end) as a background-image
    utility — story rings, primary CTAs, active states (design.md §2). */
 @utility bg-accent-gradient {
   background-image: var(--ap-accent-gradient);
+}
+
+/* A row that scrolls sideways without drawing a scrollbar (Discover chips and
+   the Runways and Events rail). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Element-level globals live in the base layer so utilities and component
@@ -170,6 +183,16 @@
 @keyframes shimmer {
   to {
     transform: translateX(200%);
+  }
+}
+
+/* The posting bar while a file is checked: a segment sweeps the track. */
+@keyframes checking {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(240%);
   }
 }
 

@@ -154,8 +154,9 @@ func TestAdsSafetyPauseStopsServingAndOnlyStaffLiftIt(t *testing.T) {
 	if len(a.slot(t, a.viewer(t), "feed", 5)) != 1 {
 		t.Fatalf("not serving before the pause")
 	}
+	creative := a.creativeOf(t, id)
 	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		return a.s.PauseAdForSafety(ctx, tx, a.creativeOf(t, id), "reports")
+		return a.s.PauseAdForSafety(ctx, tx, creative, "reports")
 	})
 	st, _, _, _, _ := a.campaignRow(t, id)
 	if st != "paused" || len(a.slot(t, a.viewer(t), "feed", 5)) != 0 {
@@ -167,7 +168,7 @@ func TestAdsSafetyPauseStopsServingAndOnlyStaffLiftIt(t *testing.T) {
 		}
 	}
 	if err := a.s.DB.AsSystem(context.Background(), func(tx pgx.Tx) error {
-		return a.s.PauseAdForSafety(context.Background(), tx, a.creativeOf(t, id), "boredom")
+		return a.s.PauseAdForSafety(context.Background(), tx, creative, "boredom")
 	}); err == nil {
 		t.Fatalf("an unknown pause reason was accepted")
 	}

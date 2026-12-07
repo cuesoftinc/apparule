@@ -47,12 +47,15 @@ const TABS: PhoneTab[] = [
 export function PhoneTabBar({
   activeKey,
   messagesDot,
+  hiddenKeys = [],
   profileHref,
   avatarUrl,
   name,
 }: {
   activeKey: string;
   messagesDot: boolean;
+  /** Tabs this deployment does not offer (Reels where it runs no transcoder). */
+  hiddenKeys?: string[];
   profileHref: string;
   avatarUrl: string | null;
   name: string;
@@ -62,7 +65,7 @@ export function PhoneTabBar({
       aria-label="Tabs"
       className="fixed inset-x-4 bottom-3 z-20 flex h-16 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
     >
-      {TABS.map((tab) => {
+      {TABS.filter((tab) => !hiddenKeys.includes(tab.key)).map((tab) => {
         const active = tab.key === activeKey;
         const Icon = tab.icon;
         return (
@@ -107,7 +110,7 @@ export function PhoneHomeHeader({
   onCreate,
   unread,
 }: {
-  onCreate: () => void;
+  onCreate: (anchor: HTMLElement) => void;
   unread: boolean;
 }) {
   return (
@@ -115,8 +118,8 @@ export function PhoneHomeHeader({
       <button
         type="button"
         aria-label="Create"
-        aria-haspopup="dialog"
-        onClick={onCreate}
+        aria-haspopup="menu"
+        onClick={(event) => onCreate(event.currentTarget)}
         className="grid size-11 cursor-pointer place-items-center rounded-pill text-text hover:bg-hover active:bg-pressed"
       >
         <Plus size={24} />

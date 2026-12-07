@@ -1,0 +1,64 @@
+"use client";
+
+// PostDialog — Figma "Post Dialog": a centred 1080 × 780 card over the dim,
+// media left and the detail pane right (PostDetailView); a full-height page on
+// a phone. Escape and Close dismiss it; focus returns to the opener.
+import * as RadixDialog from "@radix-ui/react-dialog";
+import { useRef } from "react";
+import type { Post } from "@/models";
+import { PostDetailView } from "./PostDetailView";
+
+export interface PostDialogProps {
+  postId: string | null;
+  onOpenChange: (open: boolean) => void;
+  onRequest?: (post: Post) => void;
+  onOverflow?: (post: Post) => void;
+}
+
+export function PostDialog({
+  postId,
+  onOpenChange,
+  onRequest,
+  onOverflow,
+}: PostDialogProps) {
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  return (
+    <RadixDialog.Root open={postId !== null} onOpenChange={onOpenChange}>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-black/50 motion-reduce:animate-none" />
+        <RadixDialog.Content
+          aria-modal="true"
+          aria-describedby={undefined}
+          data-testid="post-dialog"
+          onOpenAutoFocus={() => {
+            returnFocusRef.current =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const opener = returnFocusRef.current;
+            returnFocusRef.current = null;
+            if (opener?.isConnected) opener.focus();
+          }}
+          className="fixed inset-0 z-40 overflow-y-auto outline-none bg-bg-elev md:inset-auto md:left-1/2 md:top-1/2 md:h-[min(780px,calc(100vh-88px))] md:w-[min(1080px,calc(100vw-144px))] md:-translate-x-1/2 md:-translate-y-1/2 md:overflow-hidden md:rounded-card md:shadow-lg"
+        >
+          <RadixDialog.Title className="sr-only">
+            Post details
+          </RadixDialog.Title>
+          {postId ? (
+            <PostDetailView
+              key={postId}
+              postId={postId}
+              variant="dialog"
+              onClose={() => onOpenChange(false)}
+              onRequest={onRequest}
+              onOverflow={onOverflow}
+            />
+          ) : null}
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}

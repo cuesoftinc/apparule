@@ -197,6 +197,22 @@ describe("useReels", () => {
     await waitFor(() => expect(result.current.current?.saved).toBe(false));
   });
 
+  it("save moves save_count at once and puts it back on failure", async () => {
+    list.mockResolvedValue(page(["a", "b", "c", "d"]));
+    save.mockRejectedValueOnce(new Error("x"));
+    const { result } = renderHook(() => useReels("reels"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const before = result.current.current?.save_count ?? 0;
+    act(() => result.current.toggleSave("a"));
+    expect(result.current.current?.save_count).toBe(before + 1);
+    await waitFor(() =>
+      expect(result.current.current?.save_count).toBe(before),
+    );
+    act(() => result.current.toggleSave("a"));
+    await waitFor(() => expect(result.current.current?.saved).toBe(true));
+    expect(result.current.current?.save_count).toBe(before + 1);
+  });
+
   it("repost fills at once, takes the server count and offers Undo", async () => {
     list.mockResolvedValue(page(["a", "b", "c", "d"]));
     repost.mockResolvedValue({ reposted: true, repost_count: 4 });

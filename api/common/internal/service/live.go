@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -249,6 +250,9 @@ func askProvider(ctx context.Context, tx pgx.Tx, row *repository.LiveRow, action
 }
 
 func (s *Services) CreateLive(ctx context.Context, p *Principal, key string, in LiveInput) (*model.LiveStream, error) {
+	if err := s.require(capability.Live); err != nil {
+		return nil, err
+	}
 	return Idempotent(ctx, s, p, "live.create", key, in, func() (*model.LiveStream, error) { return s.createLive(ctx, p, in) })
 }
 
@@ -423,6 +427,9 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if err := s.require(capability.Live); err != nil {
+		return nil, err
+	}
 	var out *model.LiveIngest
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		row, err := s.liveHost(ctx, tx, p, id, true)
@@ -463,6 +470,9 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 // StartLive is POST /live/{id}/start.
 func (s *Services) StartLive(ctx context.Context, p *Principal, id string) (*model.LiveStream, error) {
 	if err := active(p); err != nil {
+		return nil, err
+	}
+	if err := s.require(capability.Live); err != nil {
 		return nil, err
 	}
 	var row *repository.LiveRow
@@ -684,10 +694,28 @@ func (s *Services) LiveComments(ctx context.Context, p *Principal, id, after str
 	return out, err
 }
 
-var paymentLinkRe = regexp.MustCompile(`(?i)(paypal\.me|paypal\.com/paypalme|cash\.app|venmo\.com|wise\.com/pay|flutterwave\.com/pay|paystack\.com/pay|pay\.link|buy\.stripe\.com|bit\.ly|wa\.me|t\.me)`)
+// paymentHosts are the off-platform payment and messaging links a live room refuses, matched anywhere in the folded, lower-case text of a comment.
+var paymentHosts = []string{
+	"paypal.me", "paypal.com/paypalme", "cash.app", "venmo.com", "wise.com/pay", "flutterwave.com/pay",
+	"paystack.com/pay", "pay.link", "buy.stripe.com", "bit.ly", "wa.me", "t.me",
+}
 
-// commentRefused applies the room's text filter: off-platform payment links are refused.
-func commentRefused(body string) bool { return paymentLinkRe.MatchString(body) }
+// commentRefused applies the room's text filter: off-platform payment links are refused. Every host is looked for in
+// the whole folded text (foldedText, the normaliser messages use), so look-alike letters, invisible characters,
+// other scripts' dots, a host that is not first in a link, a trailing dot, a backslash or a confused scheme cannot hide
+// one. A host inside a longer word is refused too: a miss costs more than a refused comment.
+func commentRefused(body string) bool {
+	text := foldedText(body)
+	for _, host := range paymentHosts {
+		if strings.Contains(text, host) || strings.Contains(hostTail.ReplaceAllString(strings.ReplaceAll(text, `\`, "/"), "$1"), host) {
+			return true
+		}
+	}
+	return false
+}
+
+// hostTail is the trailing dots of a host (paystack.com./pay), which a browser resolves as the host without them.
+var hostTail = regexp.MustCompile(`\.+([/?#:\s]|$)`)
 
 // PostLiveComment is POST /live/{id}/comments.
 func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body string) (*model.LiveComment, error) {
@@ -881,6 +909,9 @@ func (s *Services) PublishReplay(ctx context.Context, p *Principal, id, caption 
 		return nil, invalid("Caption is at most 500 characters")
 	}
 	if err := active(p); err != nil {
+		return nil, err
+	}
+	if err := s.require(capability.Reels); err != nil {
 		return nil, err
 	}
 	var postID string

@@ -13,9 +13,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-// Test harness overrides the platform interface directly without adding it
-// as an explicit top-level pubspec dependency.
-// ignore: depend_on_referenced_packages
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import '../../../../helpers/boot_app.dart';

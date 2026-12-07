@@ -12,7 +12,6 @@ import type {
   Notification,
   OrderStatus,
   Post,
-  Report,
 } from "@/models";
 import { ActionRow } from "@/components/ui/ActionRow";
 import { AddressFieldset } from "@/components/ui/AddressFieldset";
@@ -48,11 +47,19 @@ import { Input } from "@/components/ui/Input";
 import { ManualMeasureRow } from "@/components/ui/ManualMeasureRow";
 import { MeasurementCard } from "@/components/ui/MeasurementCard";
 import { MediaDropzone, MediaUploadTile } from "@/components/ui/MediaDropzone";
-import { ModerationQueueRow } from "@/components/ui/ModerationQueueRow";
+import { BannerRow } from "@/components/dashboard/safety/BannerRow";
+import {
+  ChoiceList,
+  ChoiceListSkeleton,
+} from "@/components/dashboard/safety/ChoiceList";
+import {
+  MessagingRestrictedBanner,
+  RestrictedComposer,
+} from "@/components/dashboard/safety/MessagingRestricted";
+import { StatePanel } from "@/components/dashboard/safety/StatePanel";
 import { NavRail } from "@/components/ui/NavRail";
 import { NotificationRow } from "@/components/ui/NotificationRow";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
-import { PaymentBox, type PaymentBoxState } from "@/components/ui/PaymentBox";
 import { Popover, MenuItem } from "@/components/ui/Popover";
 import { PostCard } from "@/components/ui/PostCard";
 import { ProcessingConstellation } from "@/components/ui/ProcessingConstellation";
@@ -226,25 +233,6 @@ const sampleNotification: Notification = {
   created_at: daysAgo(0.2),
 };
 
-const sampleReport: Report = {
-  id: "rep-1",
-  reporter: { id: "acc-tunde", username: "tunde.o" },
-  subject_kind: "comment",
-  subject_id: "cmt-spam-1",
-  subject_preview: {
-    text: "🔥🔥 Buy followers cheap — link in bio",
-    thumb_url: null,
-    author_username: null,
-  },
-  reason: "spam",
-  detail: null,
-  status: "open",
-  action: null,
-  actioned_by: null,
-  actioned_at: null,
-  created_at: daysAgo(1),
-};
-
 const sampleEarnings: Earnings = {
   balance_cents: 5_580_000,
   pending_cents: 4_050_000,
@@ -329,7 +317,6 @@ export function ComponentGallery() {
   const [address, setAddress] = useState<Record<string, string>>({});
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [payState, setPayState] = useState<PaymentBoxState>("quoted");
 
   return (
     <main
@@ -607,7 +594,11 @@ export function ComponentGallery() {
 
       <Section title="NavRail">
         <div className="flex h-96 gap-6 overflow-hidden rounded-card border border-border">
-          <NavRail activeKey="home" ariaLabel="Primary (collapsed demo)" />
+          <NavRail
+            activeKey="home"
+            hoverExpand
+            ariaLabel="Primary (hover demo)"
+          />
           <NavRail
             activeKey="orders"
             expanded
@@ -756,42 +747,6 @@ export function ComponentGallery() {
         </div>
       </Section>
 
-      <Section title="PaymentBox">
-        <div className="grid max-w-2xl gap-4 md:grid-cols-2">
-          <PaymentBox
-            state={payState}
-            role="customer"
-            quoteCents={4_500_000}
-            currency="NGN"
-            showEscrowExplainer={payState === "escrow-held"}
-            onPay={() => {
-              setPayState("paying");
-              setTimeout(() => setPayState("escrow-held"), 1200);
-            }}
-          />
-          <PaymentBox
-            state="released"
-            role="designer"
-            quoteCents={6_200_000}
-            currency="NGN"
-          />
-        </div>
-        <div className="grid max-w-2xl gap-4 md:grid-cols-2">
-          <PaymentBox
-            state="dispute-frozen"
-            role="designer"
-            quoteCents={4_500_000}
-            currency="NGN"
-          />
-          <PaymentBox
-            state="refunded"
-            role="customer"
-            quoteCents={4_500_000}
-            currency="NGN"
-          />
-        </div>
-      </Section>
-
       <Section title="ThreadBubble">
         <div className="flex max-w-md flex-col gap-2">
           <ThreadBubble
@@ -864,18 +819,30 @@ export function ComponentGallery() {
         </div>
       </Section>
 
-      <Section title="ModerationQueueRow">
-        <div className="flex max-w-xl flex-col gap-3">
-          <ModerationQueueRow report={sampleReport} />
-          <ModerationQueueRow
-            report={{
-              ...sampleReport,
-              id: "rep-2",
-              status: "actioned",
-              action: "hide_post",
-              actioned_by: { id: "acc-staff", username: "staff.ops" },
-              actioned_at: daysAgo(0.5),
-            }}
+      <Section title="Safety parts">
+        <div className="flex max-w-xl flex-col gap-4">
+          <BannerRow tone="error" title="Couldn’t send your report">
+            Check your connection and try again.
+          </BannerRow>
+          <MessagingRestrictedBanner
+            until="2026-12-12T09:00:00Z"
+            onAskForReview={() => {}}
+          />
+          <RestrictedComposer />
+          <ChoiceList
+            label="Reason"
+            choices={[
+              { key: "a", label: "Not fashion" },
+              { key: "b", label: "Spam or scam" },
+            ]}
+            value="b"
+            onChange={() => {}}
+          />
+          <ChoiceListSkeleton rows={2} />
+          <StatePanel
+            kind="empty"
+            title="No open reports"
+            body="New reports show up here."
           />
         </div>
       </Section>

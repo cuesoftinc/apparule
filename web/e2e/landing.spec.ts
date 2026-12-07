@@ -2,6 +2,7 @@
 // anchors, calls to action, Reduced Motion, pictures and the performance
 // budget. Runs in TEST_MODE; the landing makes no network call of its own.
 import { expect, test, type Page } from "@playwright/test";
+import { motionOff } from "./slideshow-helpers";
 
 const SECTION_IDS = [
   "top",
@@ -15,6 +16,7 @@ const SECTION_IDS = [
 ];
 
 async function open(page: Page, width = 1440, height = 900) {
+  await motionOff(page);
   await page.setViewportSize({ width, height });
   await page.goto("/");
 }
@@ -28,7 +30,7 @@ test.describe("Landing — structure", () => {
     expect(await page.locator("main").count()).toBe(1);
     expect(await page.locator("footer").count()).toBe(1);
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.locator("h1")).toHaveText("Where Nigerian Fashion Walks");
+    await expect(page.locator("h1")).toHaveText("Where Fashion Walks");
     const order = await page.evaluate((ids) => {
       const tops = ids.map((id) => {
         const el = document.getElementById(id);
@@ -48,11 +50,10 @@ test.describe("Landing — structure", () => {
       "The Fashion Social App",
       "Looks from Designers You Follow",
       "From Two Photos to Made to Measure",
-      "Three Scenes That Move as You Scroll",
+      "From Sketch to Runway Walk",
       "Sell Made to Measure without the Back and Forth",
       "Your Body, Your Call",
       "Join Fashion’s Social Runway",
-      "Prices in naira (₦)",
     ]) {
       await expect(
         page.getByText(text, { exact: true }).first(),
@@ -190,21 +191,24 @@ test.describe("Landing — states", () => {
     expect(parseFloat(ring.width)).toBeGreaterThanOrEqual(2);
   });
 
-  test("Reduce Motion swaps the storyboards for the still frames and the phone fallback", async ({
+  test("Reduce Motion freezes each scene on its final frame instead of pinning it", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page);
     await expect(
-      page.getByRole("heading", { name: "Still Frames Instead of Motion" }),
+      page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "Three Scenes That Move as You Scroll",
-      }),
-    ).toBeHidden();
-    await expect(page.getByText("Still Frame", { exact: true })).toHaveCount(3);
-    await expect(page.getByText("Still frame on phones.")).toHaveCount(3);
+    await expect(page.getByText("Still frame on phones.")).toHaveCount(0);
+    const scenes = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
+        (track) => ({
+          tall: track.offsetHeight > window.innerHeight * 1.5,
+          stage: getComputedStyle(track.firstElementChild!).position,
+        }),
+      ),
+    );
+    expect(scenes).toEqual(Array(3).fill({ tall: false, stage: "static" }));
     const transitions = await page.evaluate(
       () =>
         [
@@ -222,19 +226,31 @@ test.describe("Landing — states", () => {
     expect(transitions, "no transition runs under Reduce Motion").toBe(0);
   });
 
-  test("without Reduce Motion the storyboards show and the still frames do not", async ({
+  test("without Reduce Motion each scene is a tall scroll track with a pinned stage", async ({
     page,
   }) => {
     await open(page);
     await expect(
-      page.getByRole("heading", {
-        name: "Three Scenes That Move as You Scroll",
-      }),
+      page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Still Frames Instead of Motion" }),
-    ).toBeHidden();
-    await expect(page.getByText("Scroll 100%")).toHaveCount(3);
+    const scenes = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
+        (track) => ({
+          id: track.dataset.scene,
+          tall: track.offsetHeight > window.innerHeight * 2,
+          stage: getComputedStyle(track.firstElementChild!).position,
+          canvases: track.querySelectorAll("canvas").length,
+        }),
+      ),
+    );
+    expect(scenes).toEqual(
+      ["garment", "body", "runway"].map((id) => ({
+        id,
+        tall: true,
+        stage: "sticky",
+        canvases: 1,
+      })),
+    );
   });
 
   for (const theme of ["light", "dark"] as const) {
@@ -270,6 +286,88 @@ test.describe("Landing — states", () => {
       );
     });
   }
+});
+
+test.describe("Landing — cards match the in-app redesigns", () => {
+  test("feed post: solid 2 px story ring, hanger Save, tabular counts, the app's fonts", async ({
+    page,
+  }) => {
+    await open(page);
+    const post = page.locator(
+      "#marketplace article[aria-label^='Sample post']",
+    );
+    await post.scrollIntoViewIfNeeded();
+    const ring = post.locator("[data-story-ring]");
+    const ringStyle = await ring.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      const photo = el.firstElementChild!.getBoundingClientRect();
+      return {
+        border: style.borderTopStyle,
+        width: style.borderTopWidth,
+        box: box.width,
+        photo: photo.width,
+      };
+    });
+    expect(ringStyle).toEqual({
+      border: "solid",
+      width: "2px",
+      box: 32,
+      photo: 24,
+    });
+    await expect(post.locator("svg[data-glyph]")).toHaveCount(7);
+    await expect(post.locator("svg[data-glyph='hanger']")).toHaveCount(1);
+    await expect(post.locator("svg[data-glyph='menu']")).toHaveCount(1);
+    const type = await post.evaluate((el) => {
+      const find = (text: string) =>
+        [...el.querySelectorAll("span")].find(
+          (s) => s.textContent === text && s.children.length === 0,
+        )!;
+      const read = (node: Element) => {
+        const style = getComputedStyle(node);
+        return {
+          family: style.fontFamily,
+          numeric: style.fontVariantNumeric,
+        };
+      };
+      return { count: read(find("1.9k")), price: read(find("£720")) };
+    });
+    for (const role of [type.count, type.price]) {
+      expect(role.numeric).toContain("tabular-nums");
+      expect(role.family).toContain("Space Grotesk");
+    }
+    const caption = await post
+      .locator("p")
+      .first()
+      .evaluate((el) => {
+        return getComputedStyle(el).fontFamily;
+      });
+    expect(caption).toContain("Plus Jakarta Sans");
+  });
+
+  test("the feed post's controls are 44 px targets and the sample is not interactive", async ({
+    page,
+  }) => {
+    await open(page);
+    const post = page.locator(
+      "#marketplace article[aria-label^='Sample post']",
+    );
+    const sizes = await post
+      .locator("div[aria-hidden='true'] > span")
+      .evaluateAll((els) =>
+        els.map((el) => {
+          const box = el.getBoundingClientRect();
+          return [Math.round(box.width), Math.round(box.height)];
+        }),
+      );
+    expect(sizes.length).toBeGreaterThanOrEqual(5);
+    for (const [width, height] of sizes) {
+      if (width === 0) continue;
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBe(44);
+    }
+    await expect(post.locator("button, a")).toHaveCount(0);
+  });
 });
 
 test.describe("Landing — pictures and performance budget", () => {
@@ -329,7 +427,7 @@ test.describe("Landing — pictures and performance budget", () => {
       .map((tag) => tag.src);
     expect(eager.sort()).toEqual([
       "/landing/feed-ankara-dress.w960.webp",
-      "/landing/runway-walk.w960.webp",
+      "/landing/look-red-carpet.w960.webp",
     ]);
     expect(tags.filter((tag) => tag.priority === "high").length).toBe(2);
   });
@@ -358,7 +456,7 @@ test.describe("Landing — pictures and performance budget", () => {
     }
   });
 
-  test("the landing runs no script of its own on scroll: no scene player, no long task while scrolling", async ({
+  test("no long task while scrolling the top of the page, and the only canvases are the three scenes", async ({
     page,
   }) => {
     await open(page);
@@ -383,9 +481,14 @@ test.describe("Landing — pictures and performance budget", () => {
         .locator("canvas")
         .evaluateAll(
           (els) =>
-            els.filter((el) => !el.closest("[data-testid^='fashion']")).length,
+            els.filter(
+              (el) =>
+                !el.closest("[data-testid^='fashion']") &&
+                !el.closest("[data-scene]"),
+            ).length,
         ),
     ).toBe(0);
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
   });
 
   test("no console errors on load", async ({ page }) => {

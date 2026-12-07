@@ -8,6 +8,8 @@ import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/presentation/look_sheet.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -27,6 +29,10 @@ Future<void> showCreateMenu(BuildContext context) {
   Widget rows(BuildContext sheet, WidgetRef ref) {
     final designer =
         ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
+    // A row is drawn only where the deployment can take what it makes.
+    final photos = ref.capabilityOn(Capability.uploadsImages);
+    final reels = ref.capabilityOn(Capability.reels);
+    final live = ref.capabilityOn(Capability.live);
     void go(GoRouteData route) {
       Navigator.of(sheet).pop();
       if (context.mounted) unawaited(route.push<void>(context));
@@ -35,36 +41,47 @@ Future<void> showCreateMenu(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        MenuItem(
-          icon: AppIcons.camera,
-          label: 'Story',
-          detail: card ? null : 'Shared for 24 hours',
-          dense: card,
-          onPressed: () => go(const StoryCreatorRoute()),
-        ),
+        if (photos)
+          MenuItem(
+            icon: AppIcons.camera,
+            label: 'Story',
+            detail: card ? null : 'Shared for 24 hours',
+            dense: card,
+            onPressed: () => go(const StoryCreatorRoute()),
+          ),
         if (designer) ...<Widget>[
-          MenuItem(
-            icon: AppIcons.tryOn,
-            label: 'Look',
-            detail: card ? null : 'Post a look for sale',
-            dense: card,
-            onPressed: () => go(const ComposerRoute()),
-          ),
-          MenuItem(
-            icon: AppIcons.reels,
-            label: 'Reel',
-            detail: card ? null : 'Up to 20 seconds',
-            dense: card,
-            onPressed: () => go(const ReelRecordRoute()),
-          ),
-          MenuItem(
-            icon: AppIcons.radio,
-            label: 'Go Live',
-            detail: card ? null : 'Broadcast to your followers',
-            dense: card,
-            onPressed: () => go(const GoLiveRoute()),
-          ),
+          if (photos)
+            MenuItem(
+              icon: AppIcons.tryOn,
+              label: 'Look',
+              detail: card ? null : 'Post a look for sale',
+              dense: card,
+              onPressed: () => go(const ComposerRoute()),
+            ),
+          if (reels)
+            MenuItem(
+              icon: AppIcons.reels,
+              label: 'Reel',
+              detail: card ? null : 'Up to 20 seconds',
+              dense: card,
+              onPressed: () => go(const ReelRecordRoute()),
+            ),
+          if (live)
+            MenuItem(
+              icon: AppIcons.radio,
+              label: 'Go Live',
+              detail: card ? null : 'Broadcast to your followers',
+              dense: card,
+              onPressed: () => go(const GoLiveRoute()),
+            ),
         ],
+        // Nothing here can be made on this deployment: say so, not an
+        // empty sheet.
+        if (!photos && (!designer || (!reels && !live)))
+          const CapabilityUnavailable(
+            capability: Capability.uploadsImages,
+            surface: CapabilitySurface.sheet,
+          ),
       ],
     );
   }
@@ -111,28 +128,19 @@ Future<bool> showRepostSheet(
   return chosen ?? false;
 }
 
-/// Look Sheet (Figma 539:39449): the look behind [postId] with Try On, the
-/// card of medium and expanded windows. [title] is the look's name where
-/// the caller has it; [tryOn] makes Try On the primary button.
+/// Look Sheet (Figma 539:39449): the look behind [postId] with Request This
+/// Look and Try On, a bottom sheet on phones and the card of medium and
+/// expanded windows. [title] is the look's name where the caller has it;
+/// [tryOn] makes Try On the primary button.
 Future<void> showLookSheet(
   BuildContext context, {
   required String postId,
   String? title,
   bool tryOn = false,
-}) {
-  if (context.windowClass.isCompact) {
-    return Sheet.show<void>(
-      context,
-      title: 'Look',
-      child: const SizedBox(height: 160),
-    );
-  }
-  return Sheet.showCard<void>(
-    context,
-    (_) =>
-        LookSheet(postId: postId, outer: context, title: title, tryOn: tryOn),
-  );
-}
+}) => Sheet.showBuilt<void>(
+  context,
+  (_) => LookSheet(postId: postId, outer: context, title: title, tryOn: tryOn),
+);
 
 /// Ad Menu (Figma 520:51464): the options on a sponsored post or story.
 /// [campaignId] is the serve id the engine issued with the card.

@@ -101,6 +101,17 @@ void main() {
       expect(post.saved, isFalse);
     });
 
+    test('toggleSave moves the save count by one each way', () async {
+      final repository = fake();
+      final before = (await repository.post(
+        'post-adaora-lace-aso-ebi',
+      )).saveCount;
+      var post = await repository.toggleSave('post-adaora-lace-aso-ebi');
+      expect(post.saveCount, before + 1);
+      post = await repository.toggleSave('post-adaora-lace-aso-ebi');
+      expect(post.saveCount, before);
+    });
+
     test('addComment appends and bumps the count in lockstep', () async {
       final repository = fake();
       final before = await repository.post('post-adaora-ivory-mermaid');

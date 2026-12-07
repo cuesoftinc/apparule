@@ -35,6 +35,22 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
     );
   });
 
+  it("leaves out a tab the deployment does not offer", () => {
+    render(
+      <PhoneTabBar
+        activeKey="home"
+        messagesDot={false}
+        hiddenKeys={["reels"]}
+        profileHref="/dashboard/kiki.adeyemi"
+        avatarUrl={null}
+        name="Kiki Adeyemi"
+      />,
+    );
+    expect(
+      screen.getAllByRole("link").map((l) => l.getAttribute("aria-label")),
+    ).toEqual(["Home", "Messages", "Discover", "You"]);
+  });
+
   it("the unread dot sits on Messages", () => {
     bar("home", true);
     expect(screen.getByTestId("nav-dot")).toBeInTheDocument();

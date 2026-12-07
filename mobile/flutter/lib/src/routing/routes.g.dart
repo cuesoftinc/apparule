@@ -56,6 +56,7 @@ List<RouteBase> get $appRoutes => [
   $adReceiptsRoute,
   $adsCampaignRoute,
   $campaignReviewRoute,
+  $adEditRoute,
   $adPaymentRoute,
   $adEndRoute,
   $adAddBudgetRoute,
@@ -1433,63 +1434,6 @@ mixin $GoLiveSummaryRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
-RouteBase get $eventsRoute => GoRouteData.$route(
-  path: '/events',
-  hasOverriddenOnExit: false,
-  factory: $EventsRoute._fromState,
-);
-
-mixin $EventsRoute on GoRouteData {
-  static EventsRoute _fromState(GoRouterState state) => const EventsRoute();
-
-  @override
-  String get location => GoRouteData.$location('/events');
-
-  @override
-  void go(BuildContext context) => context.go(location);
-
-  @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
-
-  @override
-  void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
-
-  @override
-  void replace(BuildContext context) => context.replace(location);
-}
-
-RouteBase get $eventAttendeesRoute => GoRouteData.$route(
-  path: '/events/:id/attendees',
-  hasOverriddenOnExit: false,
-  factory: $EventAttendeesRoute._fromState,
-);
-
-mixin $EventAttendeesRoute on GoRouteData {
-  static EventAttendeesRoute _fromState(GoRouterState state) =>
-      EventAttendeesRoute(id: state.pathParameters['id']!);
-
-  EventAttendeesRoute get _self => this as EventAttendeesRoute;
-
-  @override
-  String get location => GoRouteData.$location(
-    '/events/${Uri.encodeComponent(_self.id)}/attendees',
-  );
-
-  @override
-  void go(BuildContext context) => context.go(location);
-
-  @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
-
-  @override
-  void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
-
-  @override
-  void replace(BuildContext context) => context.replace(location);
-}
-
 RouteBase get $liveViewerRoute => GoRouteData.$route(
   path: '/live/:id',
   hasOverriddenOnExit: false,
@@ -1505,6 +1449,32 @@ mixin $LiveViewerRoute on GoRouteData {
   @override
   String get location =>
       GoRouteData.$location('/live/${Uri.encodeComponent(_self.id)}');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $eventsRoute => GoRouteData.$route(
+  path: '/events',
+  hasOverriddenOnExit: false,
+  factory: $EventsRoute._fromState,
+);
+
+mixin $EventsRoute on GoRouteData {
+  static EventsRoute _fromState(GoRouterState state) => const EventsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/events');
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -1562,6 +1532,37 @@ mixin $EventRoute on GoRouteData {
   @override
   String get location =>
       GoRouteData.$location('/events/${Uri.encodeComponent(_self.id)}');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $eventAttendeesRoute => GoRouteData.$route(
+  path: '/events/:id/attendees',
+  hasOverriddenOnExit: false,
+  factory: $EventAttendeesRoute._fromState,
+);
+
+mixin $EventAttendeesRoute on GoRouteData {
+  static EventAttendeesRoute _fromState(GoRouterState state) =>
+      EventAttendeesRoute(id: state.pathParameters['id']!);
+
+  EventAttendeesRoute get _self => this as EventAttendeesRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/events/${Uri.encodeComponent(_self.id)}/attendees',
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -1760,6 +1761,36 @@ mixin $CampaignReviewRoute on GoRouteData {
   @override
   String get location =>
       GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}/review');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $adEditRoute => GoRouteData.$route(
+  path: '/ads/:id/edit',
+  hasOverriddenOnExit: false,
+  factory: $AdEditRoute._fromState,
+);
+
+mixin $AdEditRoute on GoRouteData {
+  static AdEditRoute _fromState(GoRouterState state) =>
+      AdEditRoute(id: state.pathParameters['id']!);
+
+  AdEditRoute get _self => this as AdEditRoute;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/ads/${Uri.encodeComponent(_self.id)}/edit');
 
   @override
   void go(BuildContext context) => context.go(location);

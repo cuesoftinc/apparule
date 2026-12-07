@@ -50,10 +50,41 @@ describe("loadConfig: the upload gate", () => {
     ).toThrow(/MODERATION_VIDEO_TIMEOUT_MS/);
   });
 
-  it("fails fast without a moderation URL: the gate cannot be left off by omission", () => {
-    expect(() => loadConfig({ ...base, MODERATION_URL: "" })).toThrow(
-      /MODERATION_URL/,
-    );
+  it("starts without a moderation URL and then takes no upload that needs the gate", () => {
+    const config = loadConfig({ ...base, MODERATION_URL: "" });
+    expect(config.moderation.url).toBe("");
+    expect(config.capabilities).toEqual({
+      uploadsImages: false,
+      uploadsVideo: false,
+    });
+  });
+
+  it("takes photos and clips when the gate is there", () => {
+    expect(loadConfig(base).capabilities).toEqual({
+      uploadsImages: true,
+      uploadsVideo: true,
+    });
+  });
+
+  it("turns clips off alone with VIDEO_UPLOADS_ENABLED=false", () => {
+    for (const value of ["false", "FALSE", " False "]) {
+      expect(
+        loadConfig({ ...base, VIDEO_UPLOADS_ENABLED: value }).capabilities,
+      ).toEqual({ uploadsImages: true, uploadsVideo: false });
+    }
+    expect(
+      loadConfig({ ...base, VIDEO_UPLOADS_ENABLED: "true" }).capabilities,
+    ).toEqual({ uploadsImages: true, uploadsVideo: true });
+  });
+
+  it("keeps clips off without the gate even when VIDEO_UPLOADS_ENABLED is true", () => {
+    expect(
+      loadConfig({
+        ...base,
+        MODERATION_URL: " ",
+        VIDEO_UPLOADS_ENABLED: "true",
+      }).capabilities,
+    ).toEqual({ uploadsImages: false, uploadsVideo: false });
   });
 
   it("reads the timeout and retention, and rejects nonsense", () => {

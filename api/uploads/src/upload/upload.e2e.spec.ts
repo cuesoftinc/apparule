@@ -57,6 +57,7 @@ const config: Config = {
   contractDir: CONTRACT_DIR,
   wakeCommonUrl: "",
   onCloudRun: false,
+  capabilities: { uploadsImages: true, uploadsVideo: true },
   moderation: {
     url: "http://moderation.test",
     timeoutMs: 1000,
@@ -140,7 +141,8 @@ describe("POST /api/v1/uploads", () => {
           ticket: string,
           name: string,
           extension = "jpg",
-        ) => `apparule/test/tmp/${kind}/${target}/${ticket}/${name}.${extension}`,
+        ) =>
+          `apparule/test/tmp/${kind}/${target}/${ticket}/${name}.${extension}`,
         reviewKey: (
           kind: string,
           target: string,
@@ -361,6 +363,7 @@ describe("POST /api/v1/uploads", () => {
 
   const clip = async () => ({
     data: Buffer.from("clip"),
+    silent: Buffer.from("clip"),
     poster: await photo(720, 1280),
     seconds: 4.2,
     frames: 126,
@@ -381,12 +384,12 @@ describe("POST /api/v1/uploads", () => {
         count: 1,
       });
       expect(asked).toEqual([{ kind: "video", files: 1 }]);
-      expect(stored.map((s) => [s.key.split("/").pop(), s.contentType])).toEqual(
-        [
-          ["0.mp4", "video/mp4"],
-          ["poster.jpg", "image/jpeg"],
-        ],
-      );
+      expect(
+        stored.map((s) => [s.key.split("/").pop(), s.contentType]),
+      ).toEqual([
+        ["0.mp4", "video/mp4"],
+        ["poster.jpg", "image/jpeg"],
+      ]);
       const media = sent.find((e) => e.topic === "apparule.media.uploaded");
       expect(media?.data.images).toBeUndefined();
       expect(media?.data.video).toMatchObject({
@@ -415,14 +418,116 @@ describe("POST /api/v1/uploads", () => {
     }
   });
 
+  it("hands the kept part and the chosen cover to the re-encoder", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .field("trim_start", "2.5")
+      .field("trim_end", "14")
+      .field("cover_at", "3.25")
+      .attach("images", MP4, "clip.mp4")
+      .expect(202);
+    expect(jest.mocked(normaliseVideo).mock.lastCall?.[3]).toEqual({
+      start: 2.5,
+      end: 14,
+      cover: 3.25,
+    });
+  });
+
+  it("judges a chosen cover picture as a photo and stores it as the poster", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .attach("cover", await photo(300, 400), "cover.jpg")
+      .attach("images", MP4, "clip.mp4")
+      .expect(202);
+    expect(asked).toEqual([
+      { kind: "video", files: 1 },
+      { kind: "post", files: 1 },
+    ]);
+    const poster = stored.find((s) => s.key.endsWith("/poster.jpg"));
+    expect(await sharp(poster?.data).metadata()).toMatchObject({
+      width: 300,
+      height: 400,
+    });
+    const media = sent.find((e) => e.topic === "apparule.media.uploaded");
+    expect(media?.data.video).toMatchObject({ width: 720, height: 1280 });
+  });
+
+  it("refuses a cover that is not a photo, and a cover with no clip", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    const notPhoto = await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .attach("cover", Buffer.from("not a photo"), "cover.jpg")
+      .attach("images", MP4, "clip.mp4")
+      .expect(415);
+    expect(notPhoto.body.error.code).toBe("unsupported_type");
+    const noClip = await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("story"))
+      .attach("cover", await photo(300, 400), "cover.jpg")
+      .attach("images", await photo(), "a.jpg")
+      .expect(422);
+    expect(noClip.body.error.code).toBe("validation_failed");
+    expect(stored).toHaveLength(0);
+  });
+
+  it("hands over no edit when the clip carries none", async () => {
+    jest.mocked(normaliseVideo).mockResolvedValueOnce(await clip());
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("story"))
+      .attach("images", MP4, "clip.mp4")
+      .expect(202);
+    expect(jest.mocked(normaliseVideo).mock.lastCall?.[3]).toEqual({
+      start: undefined,
+      end: undefined,
+      cover: undefined,
+    });
+  });
+
+  it.each(["abc", "-1", "1e3", "", "99999999"])(
+    "refuses the trim value %j before reading the clip",
+    async (value) => {
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor("reel"))
+        .field("trim_start", value)
+        .attach("images", MP4, "clip.mp4")
+        .expect(422);
+      expect(res.body.error.code).toBe("invalid_clip_edit");
+      expect(stored).toHaveLength(0);
+    },
+  );
+
+  it("takes no text parts on a ticket that has no video, and none but the three on one that has", async () => {
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("post_media"))
+      .field("trim_start", "1")
+      .attach("images", await photo(100, 100), "a.jpg")
+      .expect(422);
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", ticketFor("reel"))
+      .field("trim_start", "1")
+      .field("trim_end", "5")
+      .field("cover_at", "2")
+      .field("extra", "3")
+      .attach("images", MP4, "clip.mp4")
+      .expect(422);
+    expect(stored).toHaveLength(0);
+  });
+
   it("passes on the re-encoder's refusal of a clip that is too long", async () => {
-    jest
-      .mocked(normaliseVideo)
-      .mockRejectedValueOnce(
-        new ApiError(422, "video_too_long", "That video is too long", {
-          max_seconds: 20,
-        }),
-      );
+    jest.mocked(normaliseVideo).mockRejectedValueOnce(
+      new ApiError(422, "video_too_long", "That video is too long", {
+        max_seconds: 20,
+      }),
+    );
     const res = await request(app.getHttpServer())
       .post("/api/v1/uploads")
       .set("Upload-Ticket", ticketFor("reel"))
@@ -734,6 +839,135 @@ describe("POST /api/v1/uploads", () => {
       expect(res.body.error.code).toBe("unsupported_type");
       expect(asked).toEqual([]);
       expect(stored).toEqual([]);
+    });
+  });
+
+  describe("deployment capabilities", () => {
+    const on = { uploadsImages: true, uploadsVideo: true };
+    afterEach(() => {
+      config.capabilities = { ...on };
+    });
+    const expectUnavailable = (
+      res: request.Response,
+      capability: string,
+      message: string,
+    ) => {
+      expect(res.status).toBe(503);
+      expect(res.body.error).toEqual({
+        code: "capability_unavailable",
+        message,
+        details: { capability },
+      });
+      expect(res.headers["retry-after"]).toBeUndefined();
+      expect(asked).toEqual([]);
+      expect(stored).toHaveLength(0);
+      expect(sent).toHaveLength(0);
+    };
+
+    it.each([
+      [
+        "post_media",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "attachment",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "story",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "event_cover",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "live_cover",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "ad_creative",
+        "ads_media",
+        "Ad creatives aren't available on this site yet",
+      ],
+      ["reel", "reels", "Reels aren't available on this site yet"],
+    ])(
+      "answers 503 capability_unavailable for a %s upload without the gate, before reading the body",
+      async (kind, capability, message) => {
+        config.capabilities = { uploadsImages: false, uploadsVideo: false };
+        const res = await request(app.getHttpServer())
+          .post("/api/v1/uploads")
+          .set("Upload-Ticket", ticketFor(kind))
+          .attach("images", await photo(), "a.jpg");
+        expectUnavailable(res, capability, message);
+      },
+    );
+
+    it("still takes the two measurement photos without the gate", async () => {
+      config.capabilities = { uploadsImages: false, uploadsVideo: false };
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", signer.issue())
+        .attach("image_front", await photo(), "a.jpg")
+        .attach("image_side", await photo(), "b.jpg")
+        .expect(202);
+      expect(sent[0].topic).toBe("apparule.capture.uploaded");
+    });
+
+    it.each([
+      [
+        "story",
+        "uploads_video",
+        "Video uploads aren't available on this site yet",
+      ],
+      [
+        "ad_creative",
+        "uploads_video",
+        "Video uploads aren't available on this site yet",
+      ],
+    ])(
+      "refuses a %s clip where videos are off, and still takes its photo",
+      async (kind, capability, message) => {
+        config.capabilities = { uploadsImages: true, uploadsVideo: false };
+        const res = await request(app.getHttpServer())
+          .post("/api/v1/uploads")
+          .set("Upload-Ticket", ticketFor(kind))
+          .attach("images", MP4, "clip.mp4");
+        expectUnavailable(res, capability, message);
+        expect(normaliseVideo).not.toHaveBeenCalled();
+        await request(app.getHttpServer())
+          .post("/api/v1/uploads")
+          .set("Upload-Ticket", ticketFor(kind))
+          .attach("images", await photo(), "a.jpg")
+          .expect(202);
+      },
+    );
+
+    it("refuses a Reel where videos are off, naming Reels", async () => {
+      config.capabilities = { uploadsImages: true, uploadsVideo: false };
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor("reel"))
+        .attach("images", MP4, "clip.mp4");
+      expectUnavailable(
+        res,
+        "reels",
+        "Reels aren't available on this site yet",
+      );
+    });
+
+    it("leaves every upload as it is when every capability is on", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", ticketFor("post_media"))
+        .attach("images", await photo(), "a.jpg")
+        .expect(202);
+      expect(asked).toEqual([{ kind: "post", files: 1 }]);
     });
   });
 

@@ -12,7 +12,7 @@ make body3d-review OUT=$HOME/review      # bake occlusion, then Cycles renders (
 make verify-body3d                       # real-Anny tests, no skips
 ```
 
-`python -m body3d export --params '{"weight": 0.7, "skin_tone": "deep"}'` (or `--params body.json`) lays any `BodyParams` fields over the chosen preset. `BodyParams` (`params.py`) holds Anny's phenotype values (gender, age, height, weight, muscle, proportions, race weights) plus the look: `skin_tone` (eight tones, `very_light` to `ebony`), hair, brows, lashes, eye colour, freckles, `underwear` colour (`ivory`, `charcoal`, `black`, `navy`), `face` (Anny local changes, 254 labels in -1 to 1, so each person has their own nose, jaw, cheekbones and lids) and `expression` (Anny facial actions, 0 to 1; the presets use a relaxed mouth and a small brow lift). Four presets: `amara`, `chidi`, `mei`, `tom`.
+`python -m body3d export --params '{"weight": 0.7, "skin_tone": "deep"}'` (or `--params body.json`) lays any `BodyParams` fields over the chosen preset. `BodyParams` (`params.py`) holds Anny's phenotype values (gender, age, height, weight, muscle, proportions, race weights) plus the look: `skin_tone` (eight tones, `very_light` to `ebony`), hair, brows, lashes, eye colour, freckles, `clothing` colour (`grey`, `ivory`, `charcoal`, `black`, `navy`, `sage`, `terracotta`, `dusty_rose`), `face` (Anny local changes, 254 labels in -1 to 1, so each person has their own nose, jaw, cheekbones and lids) and `expression` (Anny facial actions, 0 to 1; the presets use a relaxed mouth and a small brow lift). Four presets: `amara`, `chidi`, `mei`, `tom`.
 
 Frame: +Y up, +Z front, metres. Anny is Z up and front -Y, so `(x, y, z)` becomes `(x, z, -y)`. The `height` parameter is not linear in stature; `solve_height_param` bisects to the requested `--height-cm`.
 
@@ -39,14 +39,14 @@ Skin (`skin_model.py`, `textures.py`):
 
 - albedo from a melanin and blood model: dermis colour, absorbed by melanin per tone, reddened by blood where vessels sit near the surface (cheeks, nose, ears, lips, knuckles, knees, nail beds), darker at creases, joints and under the eyes, lighter on palms and soles, a darker scalp under short hair
 - pores as cellular (Worley) pits sampled at world positions, so detail has one physical scale and no UV seams, plus fine wrinkles and a tangent-space normal map
-- occlusion, roughness, metal in one ORM image: cavity occlusion, replaced by a real ambient occlusion bake (`tools/bake_ao.py`, Cycles on the CPU, body, underwear and eyes occluding each other) when `--ao` is given, as `tools/review.sh` does, sebum-shiny T-zone, matte elsewhere
+- occlusion, roughness, metal in one ORM image: cavity occlusion, replaced by a real ambient occlusion bake (`tools/bake_ao.py`, Cycles on the CPU, body, clothes and eyes occluding each other) when `--ao` is given, as `tools/review.sh` does, sebum-shiny T-zone, matte elsewhere
 - `KHR_materials_sheen` (the soft edge), `KHR_materials_clearcoat` (faint), `KHR_materials_ior`; the Blender renders add random-walk subsurface scattering at real depths
 
 Hair (`hair.py`, `hair_shells.py`): four styles (`afro01`, `short02` crop, `bob01`, `short01` side part) grown as 46 000 to 70 000 strands that collide with the scalp, with coils, clumps, flyaway strands and a softened hairline (a bob keeps clear of the eyes, a crop fades into the skin at the sides). The `.glb` carries shell layers (offset copies of the scalp surface on one grid over azimuth and elevation, with the strand texture in the tone only; a smooth coverage field is the vertex alpha, so an edge is a contour and never a staircase; layers sink onto the scalp at the hairline and roll into the lining at a hem, so no edge opens onto a dark void; compact uint8 colours); `--hair-npz` also writes the strands, which the Blender renders turn into hair curves with the Principled Hair BSDF.
 
 Vellus (`vellus.py`): 260 000 pale fuzz strands over the whole body (thinner on palms, absent on lips, nails and lids) and, on men, darker longer hair on legs, forearms, chest and abdomen. Written into the hair npz and rendered as 3-point curves, so rim light catches them. They are not in the `.glb`.
 
-Underwear (`garments.py`): the body surface clipped along smooth lines, lifted off the skin, with a tileable knit tile tinted to the chosen colour (albedo, normal, ORM), a darker hem in the vertex colour and `KHR_materials_sheen`. Briefs for everyone (high cut on female bodies, trunks on male bodies) and a bandeau on female bodies. The Cycles renders weld the pieces and give them thickness.
+Clothes (`garments.py`): the body surface clipped along smooth lines, lifted off the skin (the tee 7.5 mm, the shorts 4.5 mm, both bridging hollows by up to a centimetre), with a tileable jersey tile tinted to the chosen colour (albedo, normal, ORM), a darker hem in the vertex colour and `KHR_materials_sheen`. Every body wears a fitted crew-neck t-shirt with short sleeves and mid-thigh shorts (a shade deeper than the tee); head, hands, forearms, shins and feet stay bare. The Cycles renders weld the pieces and give them thickness.
 
 Eyebrows, eyelashes and eyes are MakeHuman proxy meshes fitted with their `.mhclo` files (`proxies.py`). The Blender renders replace the eyes with a modelled eye: refractive cornea, iris fibres, limbal ring, scleral vessels.
 
@@ -73,7 +73,7 @@ Renders (`tools/pr_scene.py`, `tools/pr_materials.py`, `tools/render_blender.py`
 | `proxies.py` | MakeHuman proxy parsing and fitting |
 | `uvbake.py`, `noise.py`, `skin_model.py`, `textures.py` | UV-space baking, melanin skin model and the skin maps |
 | `hair.py`, `hair_shells.py`, `vellus.py` | strand hair styles, the shell layers for the `.glb`, body fuzz and hair for the renders |
-| `garments.py` | clipped underwear meshes and the knit tile |
+| `garments.py` | clipped t-shirt and shorts meshes and the knit tile |
 | `rings.py` | ring measurement and ribbon meshes |
 | `gltf.py` | minimal glTF 2.0 writer and reader |
 | `export.py`, `__main__.py` | the `.glb` export and CLI |
@@ -82,7 +82,7 @@ Renders (`tools/pr_scene.py`, `tools/pr_materials.py`, `tools/render_blender.py`
 ## Tests
 
 - `api/segmentation/tests/test_body3d_pure.py` (numpy only, part of `make verify-segmentation`): glTF writer, ring slicing, proxy fitting, parameters, melanin model, asset pins
-- `api/segmentation/tests_body3d` (`make verify-body3d`, needs `requirements-body3d.txt` and the assets; CI runs it when the exporter changes): stature within 1 cm at metric scale, A-pose angle, UV range, unit normals, tangents, PBR material set, normal map statistics, rings against measurements, the hip ring against an independent tape scan of the exported mesh, the waist against Anny's waist circumference, skin-tone luminance range, UV baking and noise, per-person faces, vellus, hair shells, welded underwear that stays at the pelvis, baked occlusion
+- `api/segmentation/tests_body3d` (`make verify-body3d`, needs `requirements-body3d.txt` and the assets; CI runs it when the exporter changes): stature within 1 cm at metric scale, A-pose angle, UV range, unit normals, tangents, PBR material set, normal map statistics, rings against measurements, the hip ring against an independent tape scan of the exported mesh, the waist against Anny's waist circumference, skin-tone luminance range, UV baking and noise, per-person faces, vellus, hair shells, welded clothes that cover the trunk and thighs only, baked occlusion
 
 ## Not done
 
@@ -91,4 +91,4 @@ Renders (`tools/pr_scene.py`, `tools/pr_materials.py`, `tools/render_blender.py`
 - Not yet mistaken for a photograph. The renders read as high-end CG: faces come from Anny's phenotype and local changes with no scanned or sculpted detail, skin has pores, tone variation and vellus but no real subsurface in the viewers, and brows and lashes are still alpha cards.
 - The `.glb` hair is shell layers, not strands, so web and phone show less hair detail than the Cycles strand render, and the strand fuzz and flyaways exist only in the renders.
 - The hip is the fullest tape girth between the crotch and the waist; a tailor's seat girth that wraps both thighs below the crotch is larger (amara 112.6 cm against 103.5 cm here).
-- The pose is fixed (A-pose). Clothes beyond underwear need a rig-driven pose or garment simulation on top.
+- The pose is fixed (A-pose). Clothes beyond the t-shirt and shorts need a rig-driven pose or garment simulation on top.

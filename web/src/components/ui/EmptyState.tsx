@@ -7,9 +7,10 @@ import {
   Bell,
   Camera,
   Home,
-  Package,
   Ruler,
   Search,
+  ShoppingBag,
+  User,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "./Button";
@@ -20,6 +21,7 @@ export type EmptyStateContext =
   | "orders"
   | "explore"
   | "notifications"
+  | "profile"
   | "camera-permission";
 
 // Figma masters (54:459): icon, copy and CTA kind per context; primary CTAs
@@ -29,7 +31,8 @@ const CONTEXT: Record<
   {
     icon: LucideIcon;
     line: string;
-    cta: string;
+    /** Absent: the context draws no button unless the screen passes one. */
+    cta?: string;
     ctaKind: "gradient-primary" | "quiet";
     cta2?: string;
   }
@@ -47,7 +50,7 @@ const CONTEXT: Record<
     ctaKind: "gradient-primary",
   },
   orders: {
-    icon: Package,
+    icon: ShoppingBag,
     line: "No orders yet",
     cta: "Discover designers",
     ctaKind: "quiet",
@@ -62,6 +65,12 @@ const CONTEXT: Record<
     icon: Bell,
     line: "You're all caught up",
     cta: "Back to feed",
+    ctaKind: "quiet",
+  },
+  // Profile tabs, lists and dialogs: icon, title and one line, no button.
+  profile: {
+    icon: User,
+    line: "Nothing here yet",
     ctaKind: "quiet",
   },
   "camera-permission": {
@@ -105,42 +114,62 @@ export function EmptyState({
 }: EmptyStateProps) {
   const spec = CONTEXT[context];
   const Icon = icon ?? spec.icon;
+  const cta = ctaLabel ?? spec.cta;
+  // Figma "Empty State" master (284:2072): a 64px disc with a 28px glyph, an
+  // 18px medium title, a 280px body; the profile screens draw it.
+  const master = context === "profile";
   return (
     <div
       data-context={context}
       className={clsx(
-        "flex flex-col items-center gap-2 px-8 py-12 text-center",
+        "flex flex-col items-center text-center",
+        master ? "gap-3 px-6 py-8" : "gap-2 px-8 py-12",
         className,
       )}
     >
-      <span className="mb-1 grid size-[60px] place-items-center rounded-pill bg-accent-tint text-accent">
-        <Icon size={24} aria-hidden />
+      <span
+        className={clsx(
+          "grid place-items-center rounded-pill bg-accent-tint text-accent",
+          master ? "size-16" : "mb-1 size-[60px]",
+        )}
+      >
+        <Icon size={master ? 28 : 24} aria-hidden />
       </span>
       {title ? (
-        <h2 className="font-display text-body-lg font-bold text-text">
+        <h2
+          className={clsx(
+            "font-display text-text",
+            master
+              ? "text-[18px] font-medium leading-[22px]"
+              : "text-body-lg font-bold",
+          )}
+        >
           {title}
         </h2>
       ) : null}
       <p
         className={clsx(
-          "max-w-80 text-text-2",
+          "text-text-2",
+          master ? "w-[280px] max-w-full leading-[21px]" : "max-w-80",
           title ? "text-body" : "font-display text-body-lg font-bold text-text",
         )}
       >
         {line ?? spec.line}
       </p>
-      <Button
-        kind={
-          spec.ctaKind === "gradient-primary" && !tonal
-            ? "gradient-primary"
-            : "tonal"
-        }
-        size="sm"
-        onClick={onCta}
-        className="mt-2"
-      >
-        {ctaLabel ?? spec.cta}
-      </Button>
+      {cta ? (
+        <Button
+          kind={
+            spec.ctaKind === "gradient-primary" && !tonal
+              ? "gradient-primary"
+              : "tonal"
+          }
+          size="sm"
+          onClick={onCta}
+          className="mt-2"
+        >
+          {cta}
+        </Button>
+      ) : null}
       {spec.cta2 ? (
         <Button kind="tonal" size="sm" onClick={onSecondaryCta}>
           {spec.cta2}

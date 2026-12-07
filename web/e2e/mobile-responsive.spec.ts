@@ -18,6 +18,9 @@ const DASHBOARD_ROUTES = [
   "/dashboard/explore",
   "/dashboard/orders",
   "/dashboard/orders/req-apr-1042",
+  "/dashboard/orders/req-apr-1042/thread",
+  "/dashboard/orders/req-apr-1042/details",
+  "/dashboard/orders/req-apr-1042/dispute",
   "/dashboard/vault",
   "/dashboard/create",
   "/dashboard/kiki.adeyemi",
@@ -156,7 +159,7 @@ test("order-thread image attachments stay inside the bubble at 390", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await settle(page, "/dashboard/orders/req-apr-1042");
+  await settle(page, "/dashboard/orders/req-apr-1042/thread");
   const images = page.locator("[data-content='image']");
   // The thread hydrates after <main> paints (async fetch) — auto-wait for
   // the first attachment instead of racing settle()'s fixed delay.

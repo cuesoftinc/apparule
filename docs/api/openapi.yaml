@@ -34,6 +34,7 @@ tags:
   - { name: notifications }
   - { name: cloud, description: Instance requests (APP-002) }
   - { name: webhooks }
+  - { name: system, description: "Which optional parts a deployment runs" }
 
 paths:
   /api/v1/auth/sso/google:
@@ -84,14 +85,36 @@ paths:
       tags: [auth]
       summary: Email a six-digit sign-in code (10 minutes, single use); answers the same for any address and account state
       security: []
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, binding], properties: { email: { type: string, format: email }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "a secret the client makes (32 random bytes, base64url) and sends again with the code; reuse it on a resend" } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, binding], properties: { email: { type: string, format: email }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "a secret the client makes (32 random bytes, base64url) and sends again with the code; reuse it on a resend" }, proof: { $ref: "#/components/schemas/HumanProof" } } } } } }
       responses:
         "202": { description: Accepted, content: { application/json: { schema: { type: object, properties: { expires_in: { type: integer, description: seconds }, resend_after: { type: integer, description: seconds } } } } } }
         "400": { description: "invalid_body (not a small JSON object) | invalid_binding", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "403": { description: csrf_rejected (origin not allowed), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "csrf_rejected (origin not allowed) | human_proof_required (the proof is missing or did not pass, where the platform's mode is enforce; for an iPhone details.reason is key_unknown or challenge_expired when it should register its key or ask for a new challenge)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: validation_failed (malformed address), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { description: "rate_limited: per address and source, per address (hour or day), per source or overall; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: "email_unavailable (the mailer is down or not configured)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: per address and source, per address (hour or day), per source or overall, or this source used its hourly proof checks; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "email_unavailable (the mailer is down or not configured) | human_proof_unavailable (the proof could not be checked: Cloudflare, Google or the proof guard's Redis unreachable, or the check misconfigured; the attempt still counts against the hourly cap; retry later)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/proof/challenge:
+    post:
+      tags: [auth]
+      summary: Issue the one-time challenge (5 minutes) an iPhone binds its App Attest attestation or assertion to; counts toward the source's hourly proof checks
+      security: []
+      responses:
+        "200": { description: Challenge, content: { application/json: { schema: { type: object, required: [challenge, expires_in], properties: { challenge: { type: string }, expires_in: { type: integer, description: seconds } } } } } }
+        "403": { description: csrf_rejected, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: this source used its hourly proof checks; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: human_proof_unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/proof/attest:
+    post:
+      tags: [auth]
+      summary: Register an iPhone's App Attest key from its attestation, made over the clientDataHash SHA-256("apparule-app-attest" + "\n" + challenge); 204 at once while the iOS mode is off
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [key_id, challenge, attestation], properties: { key_id: { type: string, description: "base64 of the key identifier DCAppAttestService returned" }, challenge: { type: string }, attestation: { type: string, description: "base64 of the attestation object (up to 32 KB of body)" } } } } } }
+      responses:
+        "204": { description: The key is registered (or the iOS check is off) }
+        "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "human_proof_required (the attestation did not verify, the challenge was used or expired, or the key is registered already), where the iOS mode is enforce", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: rate_limited, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: human_proof_unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/email/verify:
     post:
       tags: [auth]
@@ -114,6 +137,33 @@ paths:
         - { name: X-Apparule-Client, in: header, required: false, schema: { type: string }, description: "<ip>;<unix seconds>;<hex HMAC-SHA256 of the first two fields>, signed with CLIENT_ADDRESS_SECRET" }
       responses:
         "200": { description: "verified is true only for a value signed with common's secret within two minutes of its clock", content: { application/json: { schema: { type: object, required: [verified], properties: { verified: { type: boolean } } } } } }
+  /api/v1/auth/providers:
+    get:
+      tags: [auth]
+      summary: Say which sign-in methods this deployment runs, so a client shows only working buttons; Apple is true only when all five Apple settings are set
+      security: []
+      responses:
+        "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean } } } } } }
+  /api/v1/capabilities:
+    get:
+      tags: [system]
+      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime), so a client hides an entry point that would answer capability_unavailable
+      security: []
+      responses:
+        "200":
+          description: "Booleans only, no settings, derived from the deployment's configuration at start and never from a client; cacheable for a minute (Cache-Control public, max-age=60). A part that is off answers 503 capability_unavailable with details.capability naming it."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime]
+                properties:
+                  uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
+                  uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
+                  reels: { type: boolean, description: "Reels and live replays: uploads_video and the api/media transcoder" }
+                  live: { type: boolean, description: "Going live: a live channel provider answers" }
+                  ads_media: { type: boolean, description: "Ad creatives: api/moderation checks them" }
+                  realtime: { type: boolean, description: "Sockets: api/realtime is configured; apps poll without it" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
@@ -193,7 +243,7 @@ paths:
         "413": { description: file_too_large (details.pose) }
         "415": { description: unsupported_type (details.pose) }
         "422": { description: "undecodable_image | validation_failed (details.pose) | video_too_long | video_too_large (details.reason). Post media and attachments also meet the upload gate (docs/flows/upload-gate.md): refused_not_fashion | refused_unsure | refused_unsafe, with details {outcome, index, decision_id} and, for refused_unsure only, appeal_token. Nothing is stored", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: "service_unavailable (Retry-After); details.reason names the cause, moderation_unavailable when the upload gate is slow or away (never an allow)" }
+        "503": { description: "service_unavailable (Retry-After); details.reason names the cause, moderation_unavailable when the upload gate is slow or away (never an allow); or capability_unavailable (no Retry-After) when the deployment has no upload gate or no video, details.capability naming uploads_images, uploads_video, reels or ads_media" }
   /api/v1/sessions/{id}:
     get: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Session detail; poll a capture until pending_save | failed_qc | failed", responses: { "200": { description: Session, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementSession" } } } }, "404": { $ref: "#/components/responses/NotFound" } } }
     delete: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete a session and its images (Retake discards unsaved results this way), responses: { "204": { description: Deleted } } }
@@ -241,12 +291,15 @@ paths:
     get:
       tags: ["social", "reels"]
       summary: "Post detail (public permalink /p/{id}); a Reel adds kind, duration_ms, view_count, repost_count, reposted and playback; a post that is not ready is 404 to everyone but its author"
+      description: "Needs no session. Without one, only a post anyone may read is answered (ready, not hidden by moderation, its author active, not deleting the account and not private); any other is 404 not_found. The answer carries no viewer state (liked, saved and reposted are false) and is Cache-Control no-store. Counted per caller address: 429 rate_limited (Retry-After) past 120 a minute, shared with the comments read. A bad or expired credential is 401."
       x-domain: "stories-reels"
       parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
       security: []
       responses:
         "200": {"description": "Post or Reel", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reel"}}}}
+        "401": {"description": "unauthenticated | token_expired (a credential was sent and is not valid)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After); an anonymous reader only", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete own post, responses: { "204": { description: Deleted } } }
   /api/v1/posts/{id}/like:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like (idempotent toggle), responses: { "204": { description: OK } } }
@@ -256,7 +309,7 @@ paths:
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Unsave, responses: { "204": { description: OK } } }
   /api/v1/posts/{id}/comments:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Comment (<=500 chars); body {body, parent_id?} makes a reply", responses: { "201": { description: Comment } } }
-    get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: List comments, responses: { "200": { description: Page } } }
+    get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], security: [], summary: "List comments (no session needed for a post anyone may read, with no comment liked; 404 otherwise; 429 past 120 a minute per caller address)", responses: { "200": { description: Page }, "401": { description: A credential was sent and is not valid }, "404": { description: not_found }, "429": { description: rate_limited (Retry-After); an anonymous reader only } } }
   /api/v1/comments/{id}/like:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like a comment (idempotent), responses: { "200": { description: Comment } } }
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Unlike a comment, responses: { "200": { description: Comment } } }
@@ -288,11 +341,11 @@ paths:
   /api/v1/requests/{id}/status:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only)", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/pay:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], summary: "Start the Paystack checkout; a verified successful charge settles through webhook or reference verification", responses: { "200": { description: "The order (still quoted) with checkout {provider, reference, amount_cents, currency, email, public_key}" } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], summary: "Start the hosted checkout (Paystack or Stripe by currency); a verified successful charge settles through webhook or reference verification", responses: { "200": { description: "The order (still quoted) with checkout {provider, reference, amount_cents, currency, email, public_key, url}" } } }
   /api/v1/requests/{id}/verify-payment:
     post:
       tags: [requests]
-      summary: Verify a pending Paystack checkout reference server-side
+      summary: Verify a pending checkout reference server-side (Paystack transaction or Stripe Checkout Session)
       description: Customer session required. The browser supplies only the checkout reference; common resolves the owned order and validates Paystack's transaction before shared settlement.
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody:
@@ -341,6 +394,7 @@ paths:
         "201": {"description": "Media batch with an upload ticket"}
         "403": {"description": "forbidden designer_required (reel, ad_creative)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "429": {"description": "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "capability_unavailable: the deployment has no upload gate, no video or no transcoder for this kind; details.capability names uploads_images, reels or ads_media (GET /capabilities says so up front)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/media/batches/{id}:
     get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Poll a media batch: awaiting_upload | in_review | ready | refused, with item ids and preview URLs; a refused batch carries moderation (BatchModeration)", responses: { "200": { description: Media batch } } }
   /api/v1/media/appeals:
@@ -695,6 +749,7 @@ paths:
         "403": {"description": "forbidden: details.reason designer_required | age_band | strike", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "409": {"description": "live_already_active", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "capability_unavailable: no live channel provider answers in this deployment (details.capability live; GET /capabilities says so up front); ingest and start answer the same", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/live/{id}/ingest:
     post:
       tags: ["live"]
@@ -974,6 +1029,16 @@ paths:
         "200": {"description": "Estimate", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdEstimate"}}}}
         "422": {"description": "audience_invalid | currency_unsupported", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/audience-size:
+    post:
+      tags: ["ads"]
+      summary: "How many people an audience rule reaches, rounded to 100; under 1,000 answers {under: 1000}"
+      x-domain: "ads"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["audience"], "properties": {"audience": {"$ref": "#/components/schemas/AdAudience"}}}}}}
+      responses:
+        "200": {"description": "Audience size", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdAudienceSize"}}}}
+        "422": {"description": "audience_invalid", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/ads/campaigns:
     post:
       tags: ["ads"]
@@ -1066,6 +1131,16 @@ paths:
       responses:
         "200": {"description": "Campaign", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
         "409": {"description": "campaign_not_editable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ads/campaigns/{id}/appeal:
+    post:
+      tags: ["ads"]
+      summary: "Ask for Another Look: a rejection the system made goes to staff unchanged (24 h); one a person made is edited and submitted again"
+      x-domain: "ads"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      responses:
+        "200": {"description": "Campaign in review", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCampaign"}}}}
+        "409": {"description": "campaign_not_editable (not rejected, or a person already decided)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/ads/campaigns/{id}/resume:
     post:
@@ -1276,6 +1351,26 @@ components:
         message: { type: [string, "null"] }
         appeal: { enum: [available, in_review, approved, dismissed, expired, null], description: null when the refusal cannot be appealed }
         can_appeal: { type: boolean }
+    HumanProof:
+      type: object
+      required: [platform]
+      description: >-
+        Proof that the caller is a person or the genuine app, checked on the
+        email code request. The platform is the caller's own claim and each is
+        checked on its own terms. web sends a Cloudflare Turnstile token solved
+        for the action email-code. android sends the Play Integrity token whose
+        requestHash is base64url(SHA-256("apparule-email-code" + "\n" + binding))
+        without padding, or the Play error name when it has none. ios sends the
+        key id of a registered App Attest key, a challenge from
+        /api/v1/auth/proof/challenge and an assertion over the clientDataHash
+        SHA-256("apparule-email-code" + "\n" + binding + "\n" + challenge).
+      properties:
+        platform: { enum: [web, android, ios] }
+        token: { type: string, description: "web: Turnstile token (up to 2048 characters); android: Play Integrity token" }
+        error: { type: string, description: "android: the Play error name when it has no token, such as API_NOT_AVAILABLE" }
+        key_id: { type: string, description: "ios: base64 key identifier" }
+        challenge: { type: string, description: "ios: one-time challenge, spent by the request whether it passes or not" }
+        assertion: { type: string, description: "ios: base64 assertion object" }
     Error:
       type: object
       required: [error]
@@ -1361,7 +1456,7 @@ components:
     StoryViewer: {"type": "object", "required": ["account", "viewed_at", "replied"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "viewed_at": {"type": "string", "format": "date-time"}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad", null], "description": "the quick reaction the viewer sent (six names, a dated default)"}, "replied": {"type": "boolean"}}}
     StoryReplyCreate: {"type": "object", "description": "A reply or one quick reaction, never both empty", "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 1000}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad"]}}, "minProperties": 1}
     StoryViewsCreate: {"type": "object", "required": ["ids"], "properties": {"ids": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 50}}}
-    Reel: {"type": "object", "description": "A post of kind reel or replay. Likes, saves, comments, shares, reports and Request this look are the post endpoints.", "required": ["id", "kind", "designer", "duration_ms", "playback"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["reel", "replay"]}, "designer": {"$ref": "#/components/schemas/AccountRef"}, "caption": {"type": "string"}, "style_tags": {"type": "array", "items": {"type": "string"}}, "price": {"$ref": "#/components/schemas/Money"}, "duration_ms": {"type": "integer"}, "playback": {"$ref": "#/components/schemas/Playback"}, "like_count": {"type": "integer"}, "comment_count": {"type": "integer"}, "repost_count": {"type": "integer"}, "view_count": {"type": "integer"}, "liked": {"type": "boolean"}, "saved": {"type": "boolean"}, "reposted": {"type": "boolean"}, "reposted_by": {"$ref": "#/components/schemas/RepostedBy"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}, "created_at": {"type": "string", "format": "date-time"}}}
+    Reel: {"type": "object", "description": "A post of kind reel or replay. Likes, saves, comments, shares, reports and Request this look are the post endpoints.", "required": ["id", "kind", "designer", "duration_ms", "playback"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["reel", "replay"]}, "designer": {"$ref": "#/components/schemas/AccountRef"}, "caption": {"type": "string"}, "style_tags": {"type": "array", "items": {"type": "string"}}, "price": {"$ref": "#/components/schemas/Money"}, "duration_ms": {"type": "integer"}, "playback": {"$ref": "#/components/schemas/Playback"}, "like_count": {"type": "integer"}, "comment_count": {"type": "integer"}, "repost_count": {"type": "integer"}, "save_count": {"type": "integer", "description": "accounts that saved it"}, "share_count": {"type": "integer", "description": "accounts that shared it"}, "view_count": {"type": "integer"}, "liked": {"type": "boolean"}, "saved": {"type": "boolean"}, "reposted": {"type": "boolean"}, "reposted_by": {"$ref": "#/components/schemas/RepostedBy"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}, "created_at": {"type": "string", "format": "date-time"}}}
     ReelPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Reel"}}, "next_cursor": {"type": ["string", "null"]}}}
     ReelViewsCreate: {"type": "object", "description": "Batched by the client; a qualifying view is 3 s or half the clip, once per account per 24 h; the answer is always 204 so the rule is never learned (D68).", "required": ["views"], "properties": {"views": {"type": "array", "maxItems": 20, "items": {"type": "object", "required": ["post_id", "watched_ms"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "watched_ms": {"type": "integer", "minimum": 0}}}}}}
     PostCreateMedia: {"type": "object", "required": ["media_id", "alt_text"], "properties": {"media_id": {"type": "string", "format": "uuid"}, "alt_text": {"type": "string"}}}
@@ -1392,8 +1487,8 @@ components:
     Rsvp: {"type": "object", "required": ["state"], "properties": {"state": {"enum": ["going", "interested"]}, "remind": {"type": "boolean", "default": true}}}
     Attendee: {"type": "object", "required": ["account", "state", "created_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "state": {"enum": ["going", "interested"]}, "created_at": {"type": "string", "format": "date-time"}, "followed": {"type": "boolean", "description": "the host follows this designer"}, "city": {"type": "string", "description": "where the person says they live"}}}
     AttendeePage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Attendee"}}, "next_cursor": {"type": ["string", "null"]}}}
-    FashionWeek: {"type": "object", "description": "events is present on the single-week read, grouped by day by the client.", "required": ["id", "slug", "name", "city", "country", "starts_on", "ends_on"], "properties": {"id": {"type": "string", "format": "uuid"}, "slug": {"type": "string"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string"}, "events": {"type": "array", "items": {"$ref": "#/components/schemas/Event"}}}}
-    FashionWeekWrite: {"type": "object", "required": ["slug", "name", "city", "country", "starts_on", "ends_on", "source_url"], "properties": {"slug": {"type": "string", "pattern": "^[a-z0-9-]{3,60}$"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string", "format": "uri"}}}
+    FashionWeek: {"type": "object", "description": "events is present on the single-week read, grouped by day by the client.", "required": ["id", "slug", "name", "city", "country", "starts_on", "ends_on"], "properties": {"id": {"type": "string", "format": "uuid"}, "slug": {"type": "string"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string"}, "cover_url": {"type": ["string", "null"], "description": "signed picture of the week"}, "events": {"type": "array", "items": {"$ref": "#/components/schemas/Event"}}}}
+    FashionWeekWrite: {"type": "object", "required": ["slug", "name", "city", "country", "starts_on", "ends_on", "source_url"], "properties": {"slug": {"type": "string", "pattern": "^[a-z0-9-]{3,60}$"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string", "format": "uri"}, "cover_media_id": {"type": "string", "format": "uuid", "description": "an event_cover upload by the staff member"}}}
     AdAudience: {"type": "object", "description": "Targeting is a rule, never a list of people; the age band is fixed to 18 and over (D78). interests needs style_tags or regions (422 audience_invalid).", "required": ["kind"], "properties": {"kind": {"enum": ["everyone", "followers", "interests"]}, "regions": {"type": "array", "items": {"type": "object", "required": ["country"], "properties": {"country": {"type": "string", "description": "ISO 3166-1 alpha-2"}, "state": {"type": "string"}, "city": {"type": "string"}}}}, "style_tags": {"type": "array", "items": {"type": "string"}}}}
     AdCreative: {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["promoted_post", "story_ad"]}, "post_id": {"type": "string", "format": "uuid", "description": "promoted_post: an own post or Reel"}, "media_id": {"type": "string", "format": "uuid", "description": "story_ad: a media batch item of kind ad_creative"}, "media_url": {"type": "string", "description": "story_ad: a signed URL of the picture, on reads only"}, "headline": {"type": "string", "maxLength": 40}, "cta": {"enum": ["view_look", "request_look", "view_profile"]}, "review_state": {"enum": ["pending", "approved", "rejected"]}, "rejection_reason": {"enum": ["not_fashion", "unsafe", "misleading", "prohibited_product", "text_policy", "low_quality"]}}}
     AdCampaign: {"type": "object", "description": "Every amount is {minor units, currency} in the campaign's own currency (C37). Never carries a person.", "required": ["id", "name", "status", "placements", "audience", "creative", "currency", "budget_minor", "spent_minor", "starts_at", "ends_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "status": {"enum": ["draft", "in_review", "rejected", "approved", "scheduled", "active", "paused", "budget_used", "ended", "cancelled"]}, "paused_reason": {"enum": ["advertiser", "edit_in_review", "reports", "staff", "dispute"]}, "placements": {"type": "array", "items": {"enum": ["feed", "story"]}}, "audience": {"$ref": "#/components/schemas/AdAudience"}, "creative": {"$ref": "#/components/schemas/AdCreative"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}, "budget_minor": {"type": "integer"}, "spent_minor": {"type": "integer"}, "remaining_minor": {"type": "integer"}, "pending_budget_minor": {"type": "integer", "description": "a raised budget waiting for its top-up charge (POST pay); budget_minor changes when it settles"}, "daily_cap_minor": {"type": ["integer", "null"]}, "frequency_cap_per_day": {"type": "integer", "minimum": 1, "maximum": 3}, "cpm_minor": {"type": "object", "description": "frozen at approval", "properties": {"feed": {"type": "integer"}, "story": {"type": "integer"}}}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}, "paid": {"type": "boolean"}, "created_at": {"type": "string", "format": "date-time"}, "vat": {"$ref": "#/components/schemas/AdVat"}, "total_minor": {"type": "integer", "description": "budget plus VAT (C67)"}}}
@@ -1405,10 +1500,11 @@ components:
     AdVat: {"type": "object", "description": "VAT added on top of the budget (C67): 7.5% for advertisers in Nigeria, 0% outside, with the reason printed on the receipt.", "required": ["rate_bps", "amount_minor", "reason"], "properties": {"rate_bps": {"type": "integer"}, "amount_minor": {"type": "integer"}, "reason": {"type": "string"}}}
     AdPreference: {"type": "object", "required": ["use_follows", "use_location"], "properties": {"use_follows": {"type": "boolean"}, "use_location": {"type": "boolean"}}}
     AdPreferenceSet: {"type": "object", "properties": {"use_follows": {"type": "boolean"}, "use_location": {"type": "boolean"}}}
+    AdAudienceSize: {"type": "object", "description": "about is the audience rounded to the nearest 100; an audience under 1,000 people answers under 1000 and no number (D78)", "properties": {"about": {"type": "integer"}, "under": {"const": 1000}}}
     AdEstimate: {"type": "object", "required": ["impressions", "reach", "cpm_minor", "vat", "total_minor"], "properties": {"vat": {"$ref": "#/components/schemas/AdVat"}, "total_minor": {"type": "integer"}, "impressions": {"type": "object", "properties": {"low": {"type": "integer"}, "high": {"type": "integer"}}}, "reach": {"oneOf": [{"type": "object", "required": ["low", "high"], "properties": {"low": {"type": "integer"}, "high": {"type": "integer"}}}, {"type": "object", "required": ["under"], "properties": {"under": {"const": 1000}}}], "description": "an audience under 1,000 people is Under 1,000, never a number (D78)"}, "cpm_minor": {"type": "object", "properties": {"feed": {"type": "integer"}, "story": {"type": "integer"}}}}}
     AdCheckout: {"type": "object", "description": "Same shape as an order checkout.", "required": ["campaign", "checkout"], "properties": {"campaign": {"$ref": "#/components/schemas/AdCampaign"}, "checkout": {"type": "object", "required": ["provider", "reference", "amount_minor", "currency"], "properties": {"provider": {"enum": ["paystack", "stripe"]}, "reference": {"type": "string", "pattern": "^adc_"}, "amount_minor": {"type": "integer", "description": "what the provider takes: the budget plus VAT"}, "budget_minor": {"type": "integer"}, "vat": {"$ref": "#/components/schemas/AdVat"}, "currency": {"type": "string"}, "email": {"type": "string"}, "public_key": {"type": "string"}, "url": {"type": "string", "description": "the provider's hosted checkout page"}}}}}
     AdVerifyPayment: {"type": "object", "required": ["reference"], "properties": {"reference": {"type": "string", "pattern": "^adc_"}}}
-    AdReport: {"type": "object", "description": "From ad_rollup; amounts in the campaign's currency, never converted.", "required": ["campaign_id", "totals", "rows"], "properties": {"campaign_id": {"type": "string", "format": "uuid"}, "from": {"type": "string", "format": "date"}, "to": {"type": "string", "format": "date"}, "totals": {"type": "object", "properties": {"impressions": {"type": "integer"}, "reach": {"type": "integer"}, "clicks": {"type": "integer"}, "ctr": {"type": "number"}, "spend_minor": {"type": "integer"}, "remaining_minor": {"type": "integer"}, "avg_frequency": {"type": "number"}, "currency": {"type": "string"}}}, "rows": {"type": "array", "items": {"type": "object", "properties": {"day": {"type": "string", "format": "date"}, "placement": {"enum": ["feed", "story"]}, "impressions": {"type": "integer"}, "reach": {"type": "integer"}, "clicks": {"type": "integer"}, "spend_minor": {"type": "integer"}}}}}}
+    AdReport: {"type": "object", "description": "From ad_rollup; amounts in the campaign's currency, never converted.", "required": ["campaign_id", "totals", "rows"], "properties": {"campaign_id": {"type": "string", "format": "uuid"}, "from": {"type": "string", "format": "date"}, "to": {"type": "string", "format": "date"}, "totals": {"type": "object", "properties": {"impressions": {"type": "integer"}, "reach": {"type": "integer"}, "clicks": {"type": "integer"}, "saves": {"type": "integer", "description": "saves of the promoted post while the campaign ran; 0 for a story ad"}, "ctr": {"type": "number"}, "spend_minor": {"type": "integer"}, "remaining_minor": {"type": "integer"}, "avg_frequency": {"type": "number"}, "currency": {"type": "string"}}}, "rows": {"type": "array", "items": {"type": "object", "properties": {"day": {"type": "string", "format": "date"}, "placement": {"enum": ["feed", "story"]}, "impressions": {"type": "integer"}, "reach": {"type": "integer"}, "clicks": {"type": "integer"}, "spend_minor": {"type": "integer"}}}}}}
     AdReceipt: {"type": "object", "description": "amount_minor is the budget; VAT (C67) is its own line and the total is the two.", "required": ["id", "number", "campaign_id", "amount_minor", "currency", "issued_at"], "properties": {"vat": {"$ref": "#/components/schemas/AdVat"}, "campaign_name": {"type": "string"}, "id": {"type": "string", "format": "uuid"}, "number": {"type": "string", "description": "APR-AD-yyyymm-sequence"}, "campaign_id": {"type": "string", "format": "uuid"}, "amount_minor": {"type": "integer"}, "currency": {"type": "string"}, "provider": {"enum": ["paystack", "stripe"]}, "provider_reference": {"type": "string"}, "issued_at": {"type": "string", "format": "date-time"}, "pdf_url": {"type": "string", "description": "signed, 15 minutes, on the single read only"}}}
     AdReceiptPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/AdReceipt"}}, "next_cursor": {"type": ["string", "null"]}}}
     AdEventsCreate: {"type": "object", "description": "A serve_id counts once; a forged, repeated or expired one counts nothing; the answer is always 204.", "required": ["events"], "properties": {"events": {"type": "array", "maxItems": 50, "items": {"type": "object", "required": ["serve_id", "kind", "at"], "properties": {"serve_id": {"type": "string"}, "kind": {"enum": ["impression", "click"]}, "at": {"type": "string", "format": "date-time"}}}}}}

@@ -22,10 +22,13 @@ func (s *Settle) Guard(next http.Handler) http.Handler {
 	return guardInvokers(s.Verifier, s.Audience, s.Invokers, next)
 }
 
-// Handle runs one settle and answers {"caught_up", "ms"}.
+// Handle runs one settle and answers {"caught_up", "ms"}. The settle runs to
+// its own budget even when the caller stops waiting (uploads gives up after
+// 30 s, Cloud Scheduler after its attempt deadline): Cloud Run keeps the
+// instance until the handler returns, and a cancelled settle would redeliver.
 func (s *Settle) Handle(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	caughtUp := s.Run(r.Context())
+	caughtUp := s.Run(context.WithoutCancel(r.Context()))
 	ms := time.Since(start).Milliseconds()
 	slog.InfoContext(r.Context(), "settled", "step", "settle", "caught_up", caughtUp, "ms", ms)
 	writeJSON(w, http.StatusOK, map[string]any{"caught_up": caughtUp, "ms": ms})

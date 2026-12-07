@@ -82,7 +82,7 @@ func (h *Handlers) Events(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out, err := h.S.Events(r.Context(), principal(r), query, paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) CreateEvent(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +91,7 @@ func (h *Handlers) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.CreateEvent(r.Context(), principal(r), r.Header.Get("Idempotency-Key"), in)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 // Event serves the page, or the calendar file when the id carries ".ics"
@@ -110,7 +110,7 @@ func (h *Handlers) Event(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.Event(r.Context(), principal(r), id)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) UpdateEvent(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +119,7 @@ func (h *Handlers) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.UpdateEvent(r.Context(), principal(r), r.PathValue("id"), in)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) DeleteEvent(w http.ResponseWriter, r *http.Request) {
@@ -135,7 +135,7 @@ func (h *Handlers) SetRsvp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.SetRsvp(r.Context(), principal(r), r.PathValue("id"), in.State, in.Remind)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) ClearRsvp(w http.ResponseWriter, r *http.Request) {
@@ -144,24 +144,24 @@ func (h *Handlers) ClearRsvp(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) Attendees(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Attendees(r.Context(), principal(r), r.PathValue("id"), r.URL.Query().Get("state"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) FashionWeeks(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.FashionWeeks(r.Context(), principal(r), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) FashionWeek(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.FashionWeek(r.Context(), principal(r), r.PathValue("slug"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func decodeFashionWeek(w http.ResponseWriter, r *http.Request) (service.FashionWeekInput, bool) {
 	in := service.FashionWeekInput{Has: map[string]bool{}}
 	ok := decodeKeys(w, r, func(k string, v json.RawMessage) error {
 		dst := map[string]*string{"slug": &in.Slug, "name": &in.Name, "city": &in.City, "country": &in.Country,
-			"starts_on": &in.StartsOn, "ends_on": &in.EndsOn, "source_url": &in.SourceURL}[k]
+			"starts_on": &in.StartsOn, "ends_on": &in.EndsOn, "source_url": &in.SourceURL, "cover_media_id": &in.CoverMediaID}[k]
 		if dst == nil {
 			return nil
 		}
@@ -178,7 +178,7 @@ func (h *Handlers) CreateFashionWeek(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.CreateFashionWeek(r.Context(), principal(r), in)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) UpdateFashionWeek(w http.ResponseWriter, r *http.Request) {
@@ -187,5 +187,5 @@ func (h *Handlers) UpdateFashionWeek(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.UpdateFashionWeek(r.Context(), principal(r), r.PathValue("id"), in)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }

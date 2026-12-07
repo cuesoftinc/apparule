@@ -50,7 +50,8 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	limiter := ratelimit.New(cfg.Redis)
 	signer := ticket.NewSigner(cfg.Ticket.KeyID, cfg.Ticket.PrivateKey, cfg.Ticket.TTL)
 	var appleClient *auth.Apple
-	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg)}
+	report := cfg.CapabilityReport()
+	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg), Capabilities: &report}
 	if pings := realtime.New(cfg.Redis); pings != nil {
 		services.Pings = pings
 	}

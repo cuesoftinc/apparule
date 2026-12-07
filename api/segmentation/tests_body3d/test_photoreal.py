@@ -212,7 +212,7 @@ def test_face_and_expression_values_are_range_checked() -> None:
     with pytest.raises(ValueError):
         replace(PRESETS["amara"], expression={"mouthSmileLeft": -0.1}).validate()
     with pytest.raises(ValueError):
-        replace(PRESETS["amara"], underwear="neon").validate()
+        replace(PRESETS["amara"], clothing="neon").validate()
     faces = [tuple(sorted(p.face.items())) for p in PRESETS.values()]
     assert len(set(faces)) == 4 and all(p.face for p in PRESETS.values())
 
@@ -279,11 +279,12 @@ def test_welded_garments_have_no_duplicate_vertices_and_carry_a_hem_shade() -> N
     geom = build_geometry(PRESETS["amara"], 172.0)
     ring_map = measure_rings(geom.vertices, geom.faces[geom.part != 1], geom.bone_heads, geom.waist_loop)
     pieces = build_garments(geom, ring_map, geom.params)
-    assert {g.name for g in pieces} == {"briefs", "bandeau"}
+    assert {g.name for g in pieces} == {"tee", "shorts"}
     for g in pieces:
         key = np.round(np.concatenate([g.positions, g.uv * 1e3], axis=1), 5)
         assert len(np.unique(key, axis=0)) == len(key)
-        assert g.hem is not None and 0.79 <= g.hem.min() < 0.9 and g.hem.max() == pytest.approx(1.0, abs=1e-4)
+        shade = 0.78 if g.name == "shorts" else 1.0  # the shorts are a deeper shade of the same dye
+        assert g.hem is not None and 0.79 * shade <= g.hem.min() < 0.9 * shade and g.hem.max() == pytest.approx(shade, abs=1e-4)
         assert g.faces.max() < len(g.positions)
 
 

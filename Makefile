@@ -5,12 +5,15 @@
 DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
+DEPLOYED_REF ?= origin/main
 
 # LIVE_PUBLIC_HOST is where a phone reaches MediaMTX (RTMP 1935, HLS 8888) on this machine; compose reads it from the environment.
 export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo localhost)
 
 # seed-local reaches the compose stack through its published ports; SEED_HOST is where phones reach this machine.
 SEED_HOST         ?= $(shell ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
+# Stripe's hosted Checkout and Paystack's payout calls emulated: every order and ad currency pays on a phone and payouts release.
+STRIPE_EMULATED = PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_BASE=http://stripe-emulator:8091 COMMERCE_PAYSTACK_SECRET_KEY=sk_test_local PAYSTACK_BASE_URL=http://paystack-emulator:8092 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091
 SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
 SEED_DETECT       ?= 1
 # The seed photographs are about 66 MB, so they stay out of git: seed-images copies them from SEED_IMAGES_SRC.
@@ -19,9 +22,12 @@ SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 # The seed clips (9:16, 720p, at most 20 s) become HLS ladders by seed-reels; seed-local uploads them with the Reels and stories.
 SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
+# seed-sandbox and seed-sandbox-remove plan unless CONFIRM=sandbox; DATABASE_URL and STORAGE_* come from Doppler apparule/stg (ruling C76).
+SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' \
+	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local gen-currencies check-currencies deps-up ticketkey run-common jobs run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph \
-        test-common-short verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph walker-clip ankara-print \
+        test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
@@ -77,6 +83,13 @@ seed-local: ## Fill the running local stack with the international synthetic see
 	@docker compose exec -T common printenv STORAGE_ENDPOINT 2>/dev/null | grep -qx '$(SEED_HOST):8333' || \
 		echo "seed-local: phones load post images from the API's STORAGE_ENDPOINT; set STORAGE_ENDPOINT=$(SEED_HOST):8333 in .env and run: docker compose up -d common"
 
+seed-sandbox: ## Plan the international seed on the sandbox; CONFIRM=sandbox writes it (needs doppler and Google credentials; docs/deploy-runbook.md)
+	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-sandbox: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }
+	cd api/common && doppler run --project apparule --config stg -- env $(SEED_SANDBOX_ENV) go run ./cmd/seedlocal
+
+seed-sandbox-remove: ## Plan removing exactly the seed accounts and their content from the sandbox; CONFIRM=sandbox deletes them
+	cd api/common && doppler run --project apparule --config stg -- env $(SEED_SANDBOX_ENV) SEED_ACTION=remove go run ./cmd/seedlocal
+
 gen-currencies: ## Regenerate the web and Flutter currency tables and the golden cases from api/common/contract/currency/currencies.json
 	node scripts/gen-currencies.mjs
 	cd web && npx prettier --write src/lib/currencies.generated.ts
@@ -115,6 +128,9 @@ apple-issuer: ## Run the test-only local Apple on :9099 and print the APPLE_* se
 jobs: api/common/.env ## Run one api/common sweep: make jobs JOB=captures|orders|payments|retention|reconcile|migrate
 	cd api/common && go run ./cmd/jobs "$(JOB)"
 
+sandbox-migrate-preflight: ## Read-only: applied against pending migrations on the sandbox DB, refuses on a file that differs from DEPLOYED_REF (default origin/main)
+	DEPLOYED_REF="$(DEPLOYED_REF)" doppler run -p apparule -c stg -- scripts/sandbox-migrate-preflight.sh
+
 run-uploads: api/uploads/.env ## Run api/uploads natively on :8082
 	cd api/uploads && npm ci && npm run dev
 
@@ -136,10 +152,24 @@ caption-boxes: ## Re-measure the landing caption boxes (web app on BASE, default
 web-glyph: ## Pixel measurements of the landing slideshow (caption glyph contrast, walker grain and light) in Chromium and WebKit, once per integration batch (web app on PW_PORT, default :3311)
 	cd web && GLYPH=1 npx playwright test --workers=6
 
+WALKER_SRC  ?= $(CURDIR)/web/public/landing/runway/runway-720p.mp4
+WALKER_WORK ?= $(HOME)/work/walker-clip
+WALKER_PY   ?= python
+
+walker-clip: ## Cut the runway model out of the clip (WALKER_SRC, WALKER_WORK, WALKER_PY with torch and cv2): matte, VP9 and HEVC alpha, walkerTrack.ts
+	web/scripts/walker-clip/build.sh $(WALKER_SRC) $(CURDIR)/web $(WALKER_WORK) $(WALKER_PY)
+
+ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scene dress (WALKER_PY with numpy and cv2)
+	$(WALKER_PY) web/scripts/ankara-print/make_print.py web/public/landing/models/ankara-print.webp
+
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
 
 verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-media verify-web ## Run every service's tests and checks
+
+check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
+	@scripts/check-dd-version.sh
+
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
 	cd api/common && go test ./...
@@ -183,12 +213,10 @@ run-moderation-model: api/moderation/.env ## Run api/moderation natively with th
 up-moderation-model: ## Start the full stack with the real fashion classifier in the moderation image
 	CLASSIFIER=classifier.siglip:create MODERATION_TEST_MODE=false MODERATION_WITH_MODEL=true docker compose up --build -d
 
-up-measure: ## Start the full stack with the Anny fit measuring captures (weights from ANNY_FIT_MODELS_DIR)
-	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose up --build -d
+up-measure: ## Start the full stack with the Anny fit measuring captures and Stripe's hosted Checkout emulated (orders and ads pay on a phone)
+	$(STRIPE_EMULATED) SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose --profile stripe-emulator up --build -d
 
-up-stripe-emulator: ## Start the Anny stack with Stripe's hosted Checkout emulated and no Paystack, so every ad currency can be paid on a phone
-	PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_BASE=http://stripe-emulator:8091 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091 \
-	SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose --profile stripe-emulator up --build -d
+up-stripe-emulator: up-measure ## Same as up-measure (the name the ads and orders docs use)
 
 verify-moderation: ## Test and lint api/moderation
 	cd api/moderation && pytest && ruff check .

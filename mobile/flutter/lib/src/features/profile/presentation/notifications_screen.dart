@@ -87,13 +87,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           inPanes: widget.inPanes,
         ),
         AsyncError() => Center(
-          child: StateMessage(
-            kind: StateMessageKind.error,
-            icon: LucideIcons.circleAlert,
-            title: l10n.notificationsLoadFailedTitle,
-            body: l10n.notificationsLoadFailedBody,
-            actionLabel: l10n.notificationsLoadFailedRetry,
-            onAction: () => ref.invalidate(notificationsViewModelProvider),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: tabBarClearance(context)),
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: LucideIcons.circleAlert,
+              title: l10n.notificationsLoadFailedTitle,
+              body: l10n.notificationsLoadFailedBody,
+              actionLabel: l10n.notificationsLoadFailedRetry,
+              onAction: () => ref.invalidate(notificationsViewModelProvider),
+            ),
           ),
         ),
         _ => const _NotificationsSkeleton(),
@@ -135,7 +138,10 @@ class _NotificationsBody extends ConsumerWidget {
         repository is NotificationOrdersStatus &&
         (repository as NotificationOrdersStatus).orderUpdatesFailed;
     if (notifications.isEmpty && !ordersFailed) {
-      return const EmptyStateBody(kind: EmptyStateKind.notifications);
+      return const EmptyStateBody(
+        kind: EmptyStateKind.notifications,
+        aboveTabBar: true,
+      );
     }
 
     final now = ref.watch(clockProvider)();

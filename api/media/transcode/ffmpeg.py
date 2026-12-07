@@ -1,7 +1,7 @@
 """The ffmpeg adapter (TRANSCODER=ffmpeg): one clip in, an HLS ladder and a
 poster out. The Google Transcoder API adapter of the cloud edition answers the
 same call. The clip arrives already re-encoded by api/uploads (one H.264 video
-stream, no audio, no metadata), so this only reads it, scales it and cuts it
+stream, its original audio as AAC when it has one, no metadata), so this only reads it, scales it and cuts it
 into segments; ffmpeg never opens a URL or a playlist."""
 
 import asyncio

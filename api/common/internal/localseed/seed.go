@@ -8,7 +8,6 @@ import (
 	"hash/fnv"
 	"image"
 	_ "image/jpeg" // photographs are JPEG
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -65,11 +64,14 @@ type Options struct {
 	ReelsDir       string
 	MediaBaseURL   string
 	DetectAccounts bool
-	Now            func() time.Time
-	Logf           func(format string, args ...any)
-	// Reachable reports whether an avatar URL loads without signing; the
-	// default is an HTTP GET. Avatars nobody can load are left unset.
-	Reachable func(url string) bool
+	// Sandbox loads for the CueLABS sandbox (ruling C76), where real people
+	// sign in beside the seed: nothing is written for any account the seed did
+	// not make (no walkers), no money, live stream or Reel is written, and an
+	// avatar is a Firebase download URL. Run refuses it with DetectAccounts or
+	// ReelsDir set.
+	Sandbox bool
+	Now     func() time.Time
+	Logf    func(format string, args ...any)
 }
 
 type Result struct {
@@ -81,8 +83,6 @@ type Result struct {
 	Ads AdsResult
 	// Walkers are the usernames that were followed, ordered and notified.
 	Walkers []string
-	// AvatarsSkipped counts avatars left unset because the store would not serve them.
-	AvatarsSkipped int
 	// PostsSkipped are the posts left out because their photograph is not in ImagesDir.
 	PostsSkipped []string
 	// Social is what stories and Reels this run created and what the seed holds afterwards.
@@ -109,6 +109,7 @@ type run struct {
 	account map[string]string     // username -> account id
 	design  map[string]string     // username -> designer profile id
 	avatar  map[string]*string
+	covers  map[string]*cover // by slot name (covers.go)
 	// walkerPhotos are the photographs of the walker's own stories (social.go).
 	walkerPhotos []photo
 	// chatsAdult is set once the walkers' age bands are written.
@@ -134,8 +135,8 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
 	}
-	if o.Reachable == nil {
-		o.Reachable = httpReachable
+	if o.Sandbox && (o.DetectAccounts || o.ReelsDir != "") {
+		return nil, errors.New("a sandbox load never detects accounts and never loads Reels")
 	}
 	spec, err := Load()
 	if err != nil {
@@ -156,14 +157,24 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	if err := r.putSocialObjects(store); err != nil {
 		return nil, err
 	}
+	if err := r.putCoverObjects(store); err != nil {
+		return nil, err
+	}
 	var retiredKeys []string
 	err = db.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
-		if r.res.Retired, retiredKeys, err = r.retire(tx); err != nil {
-			return err
+		if !o.Sandbox { // the earlier seed's names never existed on the sandbox
+			if r.res.Retired, retiredKeys, err = r.retire(tx); err != nil {
+				return err
+			}
 		}
 		if err := r.cast(tx); err != nil {
 			return err
+		}
+		if o.Sandbox {
+			if err := r.requireInert(tx); err != nil {
+				return err
+			}
 		}
 		if err := r.glueAgeBands(tx); err != nil {
 			return err
@@ -180,8 +191,10 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		if err := r.shopperOrders(tx); err != nil {
 			return err
 		}
-		if err := r.ads(tx); err != nil {
-			return err
+		if !o.Sandbox { // an ad charge writes the append-only ledger, which cannot be removed again
+			if err := r.ads(tx); err != nil {
+				return err
+			}
 		}
 		walkers, err := r.walkers(tx)
 		if err != nil {
@@ -230,16 +243,6 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		return nil, err
 	}
 	return r.res, nil
-}
-
-func httpReachable(url string) bool {
-	c := &http.Client{Timeout: 5 * time.Second}
-	resp, err := c.Get(url)
-	if err != nil {
-		return false
-	}
-	defer resp.Body.Close()
-	return resp.StatusCode == http.StatusOK
 }
 
 func (r *run) ago(hours float64) time.Time {
@@ -327,15 +330,15 @@ func (r *run) avatarKey(username string) string {
 }
 
 // putObjects stores each post's image under media/<post id>/0.jpg, where the
-// API's own publish step puts them, and each avatar under media/seed/, which
-// the store lets anyone read (an avatar URL is not signed).
+// API's own publish step puts them, and each avatar under media/seed/avatars.
+// An account keeps the avatar's object key, which the API signs on read like
+// every other picture, so the bucket stays private.
 func (r *run) putObjects(store storage.Store) error {
 	for _, st := range r.posts {
 		if err := store.Put(r.ctx, st.keys[0], r.photos[st.file].data, "image/jpeg"); err != nil {
 			return fmt.Errorf("store %s: %w", st.keys[0], err)
 		}
 	}
-	served, probed := false, false
 	names := []string{walker.Username}
 	for _, a := range r.spec.Accounts {
 		names = append(names, a.Username)
@@ -349,20 +352,9 @@ func (r *run) putObjects(store storage.Store) error {
 		if err := store.Put(r.ctx, key, ph.data, "image/jpeg"); err != nil {
 			return fmt.Errorf("store %s: %w", key, err)
 		}
-		url := fmt.Sprintf("%s/%s/%s", r.o.MediaBaseURL, store.Bucket(), key)
-		if !probed {
-			probed, served = true, r.o.Reachable(url)
-			if !served {
-				r.o.Logf("avatar %s is not publicly readable at %s: leaving avatars unset (apply deploy/docker/seaweedfs/s3.json: docker compose up -d seaweedfs, then rerun)", username, url)
-			}
-		}
-		if !served {
-			r.res.AvatarsSkipped++
-			continue
-		}
-		r.avatar[username] = &url
+		r.avatar[username] = &key
 	}
-	note := "Synthetic test data seeded by `make seed-local`. Photographs are generated, of fictional people; see dev/seed.\n"
+	note := "Synthetic test data seeded by `make seed-local` or `make seed-sandbox`. Photographs are generated, of fictional people; see dev/seed.\n"
 	return store.Put(r.ctx, r.prefix+"/media/seed/README.txt", []byte(note), "text/plain")
 }
 
@@ -386,7 +378,8 @@ func (r *run) ensureAccount(tx pgx.Tx, username, display, bio, mail string, l lo
 	if err := repository.UpdateAccount(r.ctx, tx, id, repository.AccountPatch{DisplayName: &display, ProfileLocation: &where}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2, bio = $3 WHERE id = $1`, id, avatar, bio); err != nil {
+	if _, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2, bio = $3,
+		seed_set = CASE WHEN google_sub IS NULL AND apple_sub IS NULL THEN $4 END WHERE id = $1`, id, avatar, bio, SeedSet); err != nil {
 		return err
 	}
 	r.account[username] = id
@@ -417,7 +410,38 @@ func (r *run) cast(tx pgx.Tx) error {
 	_, err := tx.Exec(r.ctx, `UPDATE account SET avatar_url = $2, bio = $3
 		WHERE email LIKE '%@' || $1 AND avatar_url IS NULL AND id::text <> $4 AND NOT username = ANY($5)`,
 		EmailDomain, r.avatar[walker.Username], face.Bio, r.account[walker.Username], names)
+	if err != nil {
+		return err
+	}
+	return r.backfillActorAvatars(tx)
+}
+
+// backfillActorAvatars points the avatar of every earlier activity row's actor
+// at the account's key, so a rerun fills the rows an earlier run wrote bare.
+func (r *run) backfillActorAvatars(tx pgx.Tx) error {
+	users, keys := make([]string, 0, len(r.avatar)), make([]string, 0, len(r.avatar))
+	for username, key := range r.avatar {
+		if key != nil {
+			users, keys = append(users, username), append(keys, *key)
+		}
+	}
+	_, err := tx.Exec(r.ctx, `UPDATE notification n SET actor = jsonb_set(n.actor, '{avatar_url}', to_jsonb(w.key))
+		FROM unnest($1::text[], $2::text[]) AS w(username, key)
+		WHERE n.actor->>'username' = w.username AND n.actor->>'avatar_url' IS DISTINCT FROM w.key`, users, keys)
 	return err
+}
+
+// requireInert stops a sandbox load when an account on the seed's reserved
+// domain is not a marked seed account (one with a sign-in link, say).
+func (r *run) requireInert(tx pgx.Tx) error {
+	var n int
+	if err := tx.QueryRow(r.ctx, `SELECT count(*) FROM account WHERE lower(email) LIKE '%@' || $1 AND seed_set IS NULL`, EmailDomain).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return fmt.Errorf("%d accounts on %s are not seed accounts: remove them by hand, then rerun", n, EmailDomain)
+	}
+	return nil
 }
 
 func (r *run) designer(tx pgx.Tx, a SpecAccount) error {
@@ -764,6 +788,9 @@ type walkerAccount struct {
 // walkers are the test user and, when asked, every account the seed did not
 // make: the one a phone signed in with.
 func (r *run) walkers(tx pgx.Tx) ([]walkerAccount, error) {
+	if r.o.Sandbox {
+		return nil, nil // the test user stays a quiet, marked shopper; no real account is ever a walker
+	}
 	out := []walkerAccount{{r.account[walker.Username], walker.Username}}
 	if !r.o.DetectAccounts {
 		return out, nil

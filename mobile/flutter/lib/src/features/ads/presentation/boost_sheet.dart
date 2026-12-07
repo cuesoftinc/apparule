@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_slider.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -15,6 +17,8 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -27,12 +31,19 @@ import 'package:material_ui/material_ui.dart';
 /// the total. It makes the campaign, sends it for review and goes on to
 /// payment (approved) or to the review screen. States: Loading (the
 /// estimate), Error, and No Access (not a designer, or under 18).
-Future<void> showBoostSheet(BuildContext context, {required String postId}) =>
-    Sheet.show<void>(
-      context,
-      title: 'Boost Post',
-      child: _BoostBody(postId: postId, outer: context),
-    );
+Future<void> showBoostSheet(
+  BuildContext context, {
+  required String postId,
+}) => Sheet.show<void>(
+  context,
+  title: 'Boost Post',
+  // Without the ad checks no campaign can be submitted: say so, load nothing.
+  child: CapabilityGate(
+    capability: Capability.adsMedia,
+    surface: CapabilitySurface.sheet,
+    child: _BoostBody(postId: postId, outer: context),
+  ),
+);
 
 class _BoostBody extends ConsumerStatefulWidget {
   const _BoostBody({required this.postId, required this.outer});
@@ -238,10 +249,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
           ],
         );
       }
-      return const SizedBox(
-        height: 320,
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const _BoostLoading();
     }
     final cur = card.currency;
     final vat = _estimate?.vat ?? AdVat.none;
@@ -301,9 +309,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
               formatMoney(budget.round(), currency: cur),
               style: type.label.copyWith(
                 color: colors.textPrimary,
-                fontFeatures: const <FontFeature>[
-                  FontFeature.tabularFigures(),
-                ],
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -373,6 +379,51 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
           loading: _sending,
           onPressed: _sending || _estimating ? null : _boost,
         ),
+      ],
+    );
+  }
+}
+
+/// Loading: the post row, budget, slider, days, estimate and button as
+/// blocks, in the loaded layout's order.
+class _BoostLoading extends StatelessWidget {
+  const _BoostLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Skeleton.block(width: 56, height: 56, radius: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Skeleton.block(width: 160, height: 12),
+                  Skeleton.block(width: 100, height: 12),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Skeleton.block(width: 120, height: 12),
+        Skeleton.block(width: double.infinity, height: 24, radius: 12),
+        Row(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            Skeleton.block(width: 72, height: 32, radius: 16),
+            Skeleton.block(width: 72, height: 32, radius: 16),
+            Skeleton.block(width: 72, height: 32, radius: 16),
+          ],
+        ),
+        Skeleton.block(width: double.infinity, height: 96, radius: 12),
+        Skeleton.block(width: double.infinity, height: 44, radius: 12),
       ],
     );
   }

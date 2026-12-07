@@ -11,10 +11,11 @@ with a pointer to the ladder.
 | --- | --- |
 | `media.transcode_requested` | `ready` with the HLS prefix, poster and duration, or `failed` with `transcode_failed`, `unsupported_codec` or `provider_unavailable` |
 
-The clip arrives already re-encoded by `api/uploads` (H.264, no audio, at most
+The clip arrives already re-encoded by `api/uploads` (H.264, original audio as AAC, at most
 20 s: ruling C64). The ffmpeg adapter (`TRANSCODER=ffmpeg`, compose and
 self-host) makes a master playlist, rungs at a 720 short edge (never enlarged)
-then 480 and 360, 2 s segments, and `poster.jpg`, under
+then 480 and 360, 2 s segments, and `poster.jpg` (the still the person chose, when the job carries one),
+under
 `<prefix>/media/video/<post id>/`. The cloud edition answers the same events
 with the Google Transcoder API. A source outside this environment's prefix, or
 an output outside `media/video/`, is refused unread. Stories are not

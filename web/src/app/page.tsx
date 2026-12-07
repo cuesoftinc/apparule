@@ -5,9 +5,11 @@
 import type { Metadata } from "next";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { todayIso } from "@/data/fashion-events";
+import { OpenSourceSections } from "@/components/landing/open-source/OpenSourceSections";
 import { PageViewTracker } from "@/components/home/PageViewTracker";
+import { isOpenSourceEdition } from "@/lib/edition";
 
-const TITLE = "Apparule — Where Nigerian Fashion Walks";
+const TITLE = "Apparule — Where Fashion Walks";
 const DESCRIPTION =
   "Follow designers, like their looks and watch their runway walks, then try any look on your own 3D body before you order.";
 
@@ -35,7 +37,9 @@ export default function HomePage() {
   return (
     <>
       <PageViewTracker path="/" />
-      <LandingPage today={todayIso()} />
+      <LandingPage today={todayIso()}>
+        {isOpenSourceEdition() ? <OpenSourceSections /> : null}
+      </LandingPage>
     </>
   );
 }

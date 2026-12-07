@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -663,6 +664,9 @@ func (s *Services) StartPostMedia(ctx context.Context, p *Principal, count int) 
 
 func (s *Services) startBatch(ctx context.Context, p *Principal, kind string, requestID *string, count int) (*model.MediaBatch, error) {
 	if err := active(p); err != nil {
+		return nil, err
+	}
+	if err := s.require(capability.UploadsImages); err != nil {
 		return nil, err
 	}
 	var out *model.MediaBatch

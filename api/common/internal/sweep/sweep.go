@@ -58,38 +58,22 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 	}
 }
 
+// paymentsBudget is how long one Payments pass starts new verifications: the
+// rest wait for the next pass, inside Cloud Scheduler's 60 s attempt deadline.
+const paymentsBudget = 45 * time.Second
+
 // Payments verifies a bounded mix of recent and retained pending Apparule attempts.
-// A session advisory lock prevents overlapping scheduler instances; database
-// settlement remains idempotent independently of this operational lock.
+// It holds no pooled connection between steps (the staging pool has one, so a
+// held connection plus a second acquire waits on itself). Overlapping passes
+// are safe: each reference is claimed by a conditional update, so only one
+// pass verifies it.
 func (s *Sweeper) Payments(ctx context.Context) error {
 	if s.Services.Config.Paystack.SecretKey == "" {
 		slog.InfoContext(ctx, "payment verification sweep skipped", "step", "sweep", "reason", "Paystack is not configured")
 		return nil
 	}
-	conn, err := s.DB.Pool.Acquire(ctx)
-	if err != nil {
-		return err
-	}
-	locked := false
-	defer func() {
-		if conn != nil {
-			if locked {
-				_, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock(4672026)`)
-			}
-			conn.Release()
-		}
-	}()
-	var acquired bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(4672026)`).Scan(&acquired); err != nil {
-		return err
-	}
-	if !acquired {
-		slog.InfoContext(ctx, "payment verification sweep already running", "step", "sweep")
-		return nil
-	}
-	locked = true
 	var refs []string
-	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
 		limit := s.Limits.PaymentVerificationBatchSize
 		if limit < 1 {
@@ -101,8 +85,13 @@ func (s *Sweeper) Payments(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	checked, skipped, failed := 0, 0, 0
-	for _, ref := range refs {
+	started := time.Now()
+	checked, skipped, failed, deferred := 0, 0, 0, 0
+	for i, ref := range refs {
+		if ctx.Err() != nil || time.Since(started) > paymentsBudget {
+			deferred = len(refs) - i
+			break
+		}
 		requested, verifyErr := s.Services.VerifyPendingPayment(ctx, ref)
 		if verifyErr != nil {
 			failed++
@@ -115,13 +104,7 @@ func (s *Sweeper) Payments(ctx context.Context) error {
 			skipped++
 		}
 	}
-	slog.InfoContext(ctx, "payments swept", "step", "sweep", "eligible", len(refs), "checked", checked, "skipped", skipped, "failed", failed)
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_unlock(4672026)`); err != nil {
-		return err
-	}
-	locked = false
-	conn.Release()
-	conn = nil
+	slog.InfoContext(ctx, "payments swept", "step", "sweep", "eligible", len(refs), "checked", checked, "skipped", skipped, "failed", failed, "deferred", deferred)
 	s.settle(ctx)
 	return nil
 }

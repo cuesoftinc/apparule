@@ -25,6 +25,9 @@
   --ln-scrim: #1e2433; /* overlay/scrim */
   --ln-on-media: #ffffff; /* text/on-media */
   --ln-badge-rim: #a6a6a6; /* store/badge-rim */
+  --ln-line-strong: #b9c2d2; /* line/strong */
+  --ln-hover: rgb(30 36 51 / 0.06); /* overlay/hover */
+  --ln-pressed: rgb(30 36 51 / 0.12); /* overlay/pressed */
 
   /* Row height of the nav: the pinned fashion weeks stage sits under it. */
   --landing-nav-h: 84px;
@@ -46,6 +49,9 @@
   --ln-scrim: #0e1220;
   --ln-on-media: #ffffff;
   --ln-badge-rim: #a6a6a6;
+  --ln-line-strong: #56627c;
+  --ln-hover: rgb(238 241 246 / 0.08);
+  --ln-pressed: rgb(238 241 246 / 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -65,5 +71,31 @@
     --ln-scrim: #0e1220;
     --ln-on-media: #ffffff;
     --ln-badge-rim: #a6a6a6;
+    --ln-line-strong: #56627c;
+    --ln-hover: rgb(238 241 246 / 0.08);
+    --ln-pressed: rgb(238 241 246 / 0.14);
+  }
+}
+
+/* Phone Mockup pictures: the one that matches the page theme is shown. */
+.landing .landing-phone[data-phone-theme="dark"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-phone[data-phone-theme="light"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-phone[data-phone-theme="dark"] {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-phone[data-phone-theme="light"] {
+    display: none;
+  }
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-phone[data-phone-theme="dark"] {
+    display: block;
   }
 }

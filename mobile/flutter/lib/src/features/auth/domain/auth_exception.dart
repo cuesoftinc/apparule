@@ -24,6 +24,13 @@ enum AuthErrorCode {
   /// The address is not a valid email address.
   invalidEmail,
 
+  /// The API could not tell the request comes from this app: update the
+  /// app and try again.
+  proofRequired,
+
+  /// The API could not run its check right now: try again in a few minutes.
+  proofUnavailable,
+
   /// Anything else — generic retry copy; details carried for logging.
   unknown,
 }

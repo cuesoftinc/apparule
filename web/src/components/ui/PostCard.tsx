@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { Post } from "@/models";
 import { approxNaira, formatAgoPhrase, formatMoney } from "@/lib/format";
+import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { ActionRow } from "./ActionRow";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
@@ -52,24 +53,6 @@ export interface PostCardProps {
   onShare?: () => void;
   onOverflow?: () => void;
   className?: string;
-}
-
-/** The menu glyph of the Figma action set: two right-aligned bars. */
-function MenuGlyph() {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      aria-hidden
-    >
-      <path d="M5 9h14M11 15h8" />
-    </svg>
-  );
 }
 
 export function PostCard({

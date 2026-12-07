@@ -1,29 +1,33 @@
-import { LandingImage } from "./LandingImage";
+import type { CSSProperties } from "react";
+import { Reveal } from "./motion/Reveal";
+import { LivePhone } from "./motion/LivePhone";
 import { StoreBadges } from "./StoreBadge";
-import { GET_FACES, SECTION_COPY } from "./landing-content";
+import { GET_PHONES, SECTION_COPY } from "./landing-content";
 import { Section, SectionHeader } from "./parts";
 
-// Get the App: three equal runway faces, the centred header and the badges.
+// Get the App: three phones of the app (feed, Reels, measurements), the centred header and the badges.
 export function GetTheApp() {
   return (
     <Section id="get-the-app" tone="tint" labelledBy="get-heading">
       <div className="flex flex-col items-center gap-10">
         <ul
           data-grid="faces"
-          className="m-0 grid w-full max-w-[560px] list-none grid-cols-3 gap-4 p-0"
+          className="m-0 flex w-full max-w-[677px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8"
         >
-          {GET_FACES.map((picture) => (
-            <li
-              key={picture}
-              className="aspect-[176/220] overflow-hidden rounded-2xl"
+          {GET_PHONES.map((phone, index) => (
+            <Reveal
+              as="li"
+              key={phone.screen}
+              from="fan"
+              style={{ "--ln-fr": `${(index - 1) * 6}deg` } as CSSProperties}
+              className="min-w-0 flex-1"
             >
-              <LandingImage
-                picture={picture}
-                sizes="176px"
-                className="size-full object-cover"
-                position="50% 20%"
+              <LivePhone
+                {...phone}
+                index={index}
+                sizes="(min-width: 744px) 205px, 112px"
               />
-            </li>
+            </Reveal>
           ))}
         </ul>
         <SectionHeader
@@ -31,7 +35,9 @@ export function GetTheApp() {
           titleId="get-heading"
           center
         />
-        <StoreBadges className="justify-center" />
+        <Reveal>
+          <StoreBadges className="justify-center" />
+        </Reveal>
       </div>
     </Section>
   );

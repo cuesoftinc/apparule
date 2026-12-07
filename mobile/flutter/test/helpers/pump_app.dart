@@ -37,7 +37,7 @@ import 'reduced_motion.dart';
 /// without duplicating their provider overrides;
 /// [postRepository]/[orderRepository]/[notificationRepository] likewise
 /// swap the feed/orders wave's fakes (pinned clock, empty bundle,
-/// role-switched viewer). [reducedMotion] runs under the platform's
+/// role-switched viewer). `reducedMotion` runs under the platform's
 /// reduced-motion flag so skeleton sweeps of pictures that never decode in
 /// a widget test stand still and `pumpAndSettle` settles.
 extension PumpApp on WidgetTester {

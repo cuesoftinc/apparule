@@ -2,6 +2,7 @@ import 'dart:async' show Completer;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 
@@ -68,6 +69,7 @@ class ReelRepositoryFake implements ReelRepository {
   /// Reads the post state on each call instead of [postStates].
   final String Function()? postStateOf;
   bool _failed = false;
+  final Set<String> _shared = <String>{};
   final List<Reel> _reels = <Reel>[];
 
   List<Reel> get _sorted =>
@@ -118,12 +120,19 @@ class ReelRepositoryFake implements ReelRepository {
   );
 
   @override
+  Future<Reel> countShare(String id) async => _replace(
+    id,
+    (r) => _shared.add(id) ? r.copyWith(shares: r.shares + 1) : r,
+  );
+
+  @override
   Future<Reel> post({
     required Duration duration,
     String? posterAsset,
     String? videoPath,
     String? caption,
     String? lookPostId,
+    ClipChoices? choices,
     void Function(ReelPostStage stage, double? fraction)? onStage,
   }) async {
     switch (postStateOf?.call() ?? postStates) {

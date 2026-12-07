@@ -111,13 +111,16 @@ type SessionState struct {
 	DeletionPending bool
 }
 
-// GetSessionState reads the account's session epoch and suspension.
+// GetSessionState reads the account's session epoch and suspension. A seeded
+// account (seed_set) always reads as suspended, so no session is ever issued
+// or accepted for it.
 func GetSessionState(ctx context.Context, tx pgx.Tx, accountID string) (SessionState, error) {
 	var s SessionState
 	var suspended *time.Time
 	var deletion string
-	err := tx.QueryRow(ctx, `SELECT session_epoch, suspended_at, deletion_state FROM account WHERE id = $1`, accountID).Scan(&s.Epoch, &suspended, &deletion)
-	s.Suspended = suspended != nil
+	var seeded bool
+	err := tx.QueryRow(ctx, `SELECT session_epoch, suspended_at, deletion_state, seed_set IS NOT NULL FROM account WHERE id = $1`, accountID).Scan(&s.Epoch, &suspended, &deletion, &seeded)
+	s.Suspended = suspended != nil || seeded
 	s.DeletionPending = deletion == "deletion_pending"
 	return s, translate(err)
 }
@@ -126,6 +129,14 @@ func GetSessionState(ctx context.Context, tx pgx.Tx, accountID string) (SessionS
 func BumpSessionEpoch(ctx context.Context, tx pgx.Tx, accountID string) error {
 	_, err := tx.Exec(ctx, `UPDATE account SET session_epoch = session_epoch + 1 WHERE id = $1`, accountID)
 	return translate(err)
+}
+
+// BumpSessionEpochFrom invalidates the account's sessions only while its epoch
+// is still epoch, and reports whether it did: a token from an earlier epoch has
+// already been revoked and must not end the sessions issued after it.
+func BumpSessionEpochFrom(ctx context.Context, tx pgx.Tx, accountID string, epoch int64) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE account SET session_epoch = session_epoch + 1 WHERE id = $1 AND session_epoch = $2`, accountID, epoch)
+	return tag.RowsAffected() == 1, translate(err)
 }
 
 // NewAccount is a first sign-in. A blank GoogleSub, AppleSub or Email is

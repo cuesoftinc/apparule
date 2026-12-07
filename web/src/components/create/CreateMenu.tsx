@@ -1,0 +1,114 @@
+"use client";
+
+// Create menu (Figma "Create Menu · Designer" and "· Buyer"): a popover beside
+// the rail's Create item, or under the plus of a phone header. Story for
+// everyone; Look and Reel for designers (a buyer sees one row).
+import * as RadixPopover from "@radix-ui/react-popover";
+import { Camera, Shirt, Video, type LucideIcon } from "lucide-react";
+import { useMemo, useRef, type KeyboardEvent } from "react";
+import { useCapabilities } from "@/controllers/use-capabilities";
+import { CAPABILITY_COPY } from "@/models/entities/capabilities";
+
+export type CreateChoice = "story" | "look" | "reel";
+
+const ROWS: { key: CreateChoice; label: string; icon: LucideIcon }[] = [
+  { key: "story", label: "Story", icon: Camera },
+  { key: "look", label: "Look", icon: Shirt },
+  { key: "reel", label: "Reel", icon: Video },
+];
+
+export function CreateMenu({
+  anchor,
+  open,
+  designer,
+  onChoose,
+  onClose,
+}: {
+  /** The control that opened the menu (kept while the menu closes). */
+  anchor: HTMLElement | null;
+  open: boolean;
+  designer: boolean;
+  onChoose: (choice: CreateChoice) => void;
+  onClose: () => void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
+  const header = anchor?.closest("header") != null;
+  const capabilities = useCapabilities();
+  // Every row stores something: a Story or a Look needs the upload gate, a Reel
+  // the transcoder behind it. A row the deployment cannot take is not drawn.
+  const offered = ROWS.filter(({ key }) =>
+    key === "reel" ? capabilities.reels : capabilities.uploads_images,
+  );
+  const rows = designer
+    ? offered
+    : offered.filter(({ key }) => key === "story");
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const items = [
+      ...(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ??
+        []),
+    ];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    items[(at + step + items.length) % items.length]?.focus();
+  };
+
+  return (
+    <RadixPopover.Root
+      open={open && anchor !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <RadixPopover.Anchor virtualRef={anchorRef} />
+      <RadixPopover.Portal>
+        <RadixPopover.Content
+          side={header ? "bottom" : "right"}
+          align="start"
+          sideOffset={header ? 4 : 10}
+          alignOffset={header ? 4 : -8}
+          collisionPadding={12}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (anchor?.isConnected) anchor.focus();
+          }}
+          className="z-40 w-[min(320px,calc(100vw-24px))] rounded-[16px] border border-border bg-bg-elev p-1 shadow-lg outline-none"
+        >
+          <div
+            ref={list}
+            role="menu"
+            aria-label="Create"
+            onKeyDown={onKeyDown}
+            data-testid="create-menu"
+          >
+            {rows.length === 0 ? (
+              <p
+                role="status"
+                data-testid="create-unavailable"
+                className="px-4 py-3 text-body text-text-2"
+              >
+                {CAPABILITY_COPY.uploads_images.title}
+              </p>
+            ) : null}
+            {rows.map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                role="menuitem"
+                data-testid={`create-${key}`}
+                onClick={() => onChoose(key)}
+                className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-[12px] px-4 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
+              >
+                <Icon size={20} strokeWidth={1.8} aria-hidden />
+                {label}
+              </button>
+            ))}
+          </div>
+        </RadixPopover.Content>
+      </RadixPopover.Portal>
+    </RadixPopover.Root>
+  );
+}

@@ -41,7 +41,7 @@ class CameraServiceFake implements CameraService, VideoCamera {
   bool get isReady => _ready;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({bool audio = false}) async {
     if (permissionDenied) throw const CameraPermissionDeniedException();
     _ready = true;
   }

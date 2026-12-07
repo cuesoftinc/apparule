@@ -357,7 +357,7 @@ class _Centered extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: 2 * lift),
+    padding: EdgeInsets.only(bottom: 2 * lift + tabBarClearance(context)),
     child: Center(child: SingleChildScrollView(child: child)),
   );
 }
@@ -377,7 +377,7 @@ class _DiscoverSkeleton extends StatelessWidget {
     final height = windowClass.isCompact
         ? 172.0
         : AdaptiveMetrics.discoverTileHeight(width, windowClass);
-    final cell = (width - (columns - 1) * AppSpaceTokens.s2) / columns;
+    final cell = photoGridCellWidth(width, columns);
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
@@ -404,11 +404,11 @@ class _DiscoverSkeleton extends StatelessWidget {
         const SizedBox(height: AppSpaceTokens.s12),
         for (var row = 0; row < 2; row++)
           Padding(
-            padding: EdgeInsets.only(top: row == 0 ? 0 : AppSpaceTokens.s2),
+            padding: EdgeInsets.only(top: row == 0 ? 0 : photoGridGap),
             child: Row(
               children: <Widget>[
                 for (var col = 0; col < columns; col++) ...<Widget>[
-                  if (col > 0) const SizedBox(width: AppSpaceTokens.s2),
+                  if (col > 0) const SizedBox(width: photoGridGap),
                   Skeleton.block(width: cell, height: height, radius: 0),
                 ],
               ],
@@ -420,23 +420,16 @@ class _DiscoverSkeleton extends StatelessWidget {
 }
 
 /// The phone's three 172 high columns, or the iPad frames' 3 or 4 squarer ones.
-SliverGridDelegateWithFixedCrossAxisCount _gridDelegateOf(
+SliverGridDelegate _gridDelegateOf(
   BuildContext context,
 ) {
   final windowClass = context.windowClass;
   if (windowClass.isCompact) {
-    return const SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: 3,
-      mainAxisSpacing: AppSpaceTokens.s2,
-      crossAxisSpacing: AppSpaceTokens.s2,
-      mainAxisExtent: 172,
-    );
+    return photoGridDelegate(columns: 3, tileHeight: 172);
   }
-  return SliverGridDelegateWithFixedCrossAxisCount(
-    crossAxisCount: AdaptiveMetrics.gridColumns(windowClass),
-    mainAxisSpacing: AppSpaceTokens.s2,
-    crossAxisSpacing: AppSpaceTokens.s2,
-    mainAxisExtent: AdaptiveMetrics.discoverTileHeight(
+  return photoGridDelegate(
+    columns: AdaptiveMetrics.gridColumns(windowClass),
+    tileHeight: AdaptiveMetrics.discoverTileHeight(
       MediaQuery.sizeOf(context).width,
       windowClass,
     ),
@@ -549,7 +542,6 @@ class _Results extends ConsumerWidget {
               delegate: SliverChildBuilderDelegate(
                 childCount: value.length,
                 (context, index) => ReelGridTile(
-                  fill: !context.windowClass.isCompact,
                   image: seedMediaImage(value[index].posterAsset),
                   semanticLabel: value[index].caption,
                   views: formatCount(value[index].views),
@@ -752,7 +744,6 @@ class _GridTileState extends State<_GridTile> {
           fit: StackFit.expand,
           children: <Widget>[
             ReelGridTile(
-              fill: !context.windowClass.isCompact,
               image: seedMediaImage(post.media.first.url),
               kind: ReelGridKind.post,
               semanticLabel: post.media.first.altText,

@@ -23,6 +23,12 @@ export type SignInResult =
       message: string;
     };
 
+/** The proof a code request carries that the caller is a person (web: a Turnstile token). */
+export interface HumanProof {
+  platform: "web";
+  token: string;
+}
+
 export type EmailCodeRequestResult =
   | {
       ok: true;
@@ -33,7 +39,12 @@ export type EmailCodeRequestResult =
     }
   | {
       ok: false;
-      code: "invalid_email" | "rate_limited" | "network_failed";
+      code:
+        | "invalid_email"
+        | "rate_limited"
+        | "human_proof_required"
+        | "human_proof_unavailable"
+        | "network_failed";
       message: string;
     };
 
@@ -43,7 +54,10 @@ export interface AuthProviderAdapter {
   /** Hands the browser to the API's Apple flow, like Google. */
   signInWithApple(): Promise<SignInResult>;
   /** Emails a six-digit code; the answer is the same for any address. */
-  requestEmailCode(email: string): Promise<EmailCodeRequestResult>;
+  requestEmailCode(
+    email: string,
+    proof?: HumanProof,
+  ): Promise<EmailCodeRequestResult>;
   /** Redeems the emailed code for a session. */
   verifyEmailCode(email: string, code: string): Promise<SignInResult>;
   /** Finish a redirect sign-in with the bearer from the handoff exchange. */

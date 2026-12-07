@@ -53,6 +53,17 @@ jobs:
               - 'Makefile'
               - '.github/workflows/build-and-test.yml'
 
+  release-identity:
+    name: release · DD_VERSION on every deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check deploy statements
+        run: make check-dd-version
+
   common:
     name: api/common · vet + test + build
     runs-on: ubuntu-latest
@@ -133,7 +144,8 @@ jobs:
     name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
     needs: changes
     if: needs.changes.outputs.video_sandbox == 'true'
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 refuses the nested-mount control the check needs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -158,6 +170,15 @@ jobs:
             echo "::error::This runner cannot create user namespaces, so the video sandbox cannot be checked"
             exit 1
           fi
+
+      # Not a gate: the kernel, the AppArmor switches and a nested user and mount
+      # namespace with a tmpfs mount on the host, so a failing control in the next
+      # step can be read against what this runner allows.
+      - name: Show what this runner allows a nested namespace to do
+        run: |
+          uname -r
+          grep -H . /proc/sys/kernel/apparmor_* /proc/sys/user/max_user_namespaces 2>/dev/null || true
+          unshare --user --map-root-user unshare --user --mount --map-root-user mount -t tmpfs none /mnt && echo "nested mount: ok" || echo "nested mount: refused"
 
       # Docker's default AppArmor profile denies the mounts bubblewrap makes,
       # so the container runs without it (SANDBOX_APPARMOR); its seccomp

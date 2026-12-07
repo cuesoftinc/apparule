@@ -1,3 +1,6 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// [base] with the bottom system inset (home indicator, gesture bar) added,
@@ -7,25 +10,15 @@ import 'package:material_ui/material_ui.dart';
 EdgeInsets appScrollPadding(BuildContext context, EdgeInsets base) =>
     base.copyWith(bottom: base.bottom + MediaQuery.paddingOf(context).bottom);
 
-/// Fades the top [height] of [child] so scrolled content eases out under a
-/// pinned header instead of ending on a hard edge.
-class AppScrollEdgeFade extends StatelessWidget {
-  const AppScrollEdgeFade({required this.child, this.height = 12, super.key});
-
-  final Widget child;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) => LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: const <Color>[Color(0x00FFFFFF), Color(0xFFFFFFFF)],
-        stops: <double>[0, (height / bounds.height).clamp(0, 1)],
-      ).createShader(bounds),
-      child: child,
-    );
-  }
+/// The room a centred state leaves at the bottom of a tab screen so it sits in
+/// the gap above the floating iOS tab bar: the bar's own height (the body
+/// inset `AppShell` extends under it) and the 24 dp the Figma Tab Bar frame
+/// keeps above the pill. Zero where the bar docks and shrinks the body
+/// (Android) or the side rail replaces it.
+double tabBarClearance(BuildContext context) {
+  final floating =
+      AppPlatform.resolve(context).isIos && !context.windowClass.hasRail;
+  return floating
+      ? MediaQuery.paddingOf(context).bottom + AppSpaceTokens.s24
+      : 0;
 }

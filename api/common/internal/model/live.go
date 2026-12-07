@@ -103,6 +103,8 @@ type ReplayReel struct {
 	LikeCount    int            `json:"like_count"`
 	CommentCount int            `json:"comment_count"`
 	RepostCount  int            `json:"repost_count"`
+	SaveCount    int            `json:"save_count"`
+	ShareCount   int            `json:"share_count"`
 	ViewCount    int            `json:"view_count"`
 	Liked        bool           `json:"liked"`
 	Saved        bool           `json:"saved"`
@@ -176,13 +178,17 @@ type Attendee struct {
 }
 
 type FashionWeek struct {
-	ID        string  `json:"id"`
-	Slug      string  `json:"slug"`
-	Name      string  `json:"name"`
-	City      string  `json:"city"`
-	Country   string  `json:"country"`
-	StartsOn  string  `json:"starts_on"`
-	EndsOn    string  `json:"ends_on"`
-	SourceURL string  `json:"source_url"`
-	Events    []Event `json:"events,omitempty"`
+	ID        string `json:"id"`
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	City      string `json:"city"`
+	Country   string `json:"country"`
+	StartsOn  string `json:"starts_on"`
+	EndsOn    string `json:"ends_on"`
+	SourceURL string `json:"source_url"`
+	// CoverURL is a signed picture of the week, null until staff add one.
+	CoverURL *string `json:"cover_url"`
+	Events   []Event `json:"events,omitempty"`
+
+	CoverKey *string `json:"-"`
 }

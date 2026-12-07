@@ -4,7 +4,7 @@
 // observer; WebKit has none, so there the sections' geometry is watched frame by
 // frame from the first paint).
 import { expect, test } from "@playwright/test";
-import { WIDTHS, viewOptions } from "./slideshow-helpers";
+import { WIDTHS, noWebGL, viewOptions } from "./slideshow-helpers";
 
 const VIEWS = WIDTHS.filter((view) => view.width !== 1024 || view.touch);
 const HIDE_BADGE = "nextjs-portal{display:none !important}";
@@ -66,6 +66,7 @@ for (const view of VIEWS) {
       browserName,
     }) => {
       const context = await browser.newContext(viewOptions(baseURL, view));
+      await noWebGL(context);
       const page = await context.newPage();
       await page.addInitScript(() => {
         const w = window as unknown as {
@@ -74,35 +75,43 @@ for (const view of VIEWS) {
         };
         w.__cls = 0;
         w.__moves = 0;
-        try {
-          new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) {
-              const shift = entry as unknown as {
-                value: number;
-                hadRecentInput: boolean;
-              };
-              if (!shift.hadRecentInput) w.__cls += shift.value;
-            }
-          }).observe({ type: "layout-shift", buffered: true });
-        } catch {
-          // no layout-shift entries here (WebKit): the geometry watch below stands in
-        }
-        // every section's height, frame by frame, from the first frame
-        const last = new Map<Element, number>();
-        const tick = () => {
-          for (const el of document.querySelectorAll(
-            "main > *, main > * > *",
-          )) {
-            const height = Math.round(el.getBoundingClientRect().height);
-            const before = last.get(el);
-            if (before !== undefined && Math.abs(before - height) > 1) {
-              w.__moves += 1;
-            }
-            last.set(el, height);
+        // Watching starts once the document is parsed: a slow runner paints the half it has parsed, and the sections below grow as the parser reaches them. That is the parser at work, not a shift of a painted page.
+        const watch = () => {
+          try {
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                const shift = entry as unknown as {
+                  value: number;
+                  hadRecentInput: boolean;
+                };
+                if (!shift.hadRecentInput) w.__cls += shift.value;
+              }
+            }).observe({ type: "layout-shift", buffered: false });
+          } catch {
+            // no layout-shift entries here (WebKit): the geometry watch below stands in
           }
+          // every section's height, frame by frame, from the first frame after parsing
+          const last = new Map<Element, number>();
+          const tick = () => {
+            for (const el of document.querySelectorAll(
+              "main > *, main > * > *",
+            )) {
+              const height = Math.round(el.getBoundingClientRect().height);
+              const before = last.get(el);
+              if (before !== undefined && Math.abs(before - height) > 1) {
+                w.__moves += 1;
+              }
+              last.set(el, height);
+            }
+            requestAnimationFrame(tick);
+          };
           requestAnimationFrame(tick);
         };
-        requestAnimationFrame(tick);
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", watch);
+        } else {
+          watch();
+        }
       });
       await page.goto("/", { waitUntil: "load" });
       await page.addStyleTag({ content: HIDE_BADGE });

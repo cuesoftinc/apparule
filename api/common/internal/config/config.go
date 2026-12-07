@@ -32,6 +32,7 @@ type Config struct {
 	// AppReturnURLs are the exact mobile return URLs sign-in may hand back to.
 	AppReturnURLs []string
 	Auth          Auth
+	HumanProof    HumanProof
 	Mail          Mail
 
 	Ticket Ticket
@@ -46,6 +47,10 @@ type Config struct {
 
 	// Ads is the ads domain's settings (flows/ads.md §5, api.md §2.11).
 	Ads Ads
+
+	// Capabilities are the switches for the parts a deployment may leave out
+	// (GET /api/v1/capabilities).
+	Capabilities Capabilities
 
 	Limits Limits
 
@@ -134,6 +139,9 @@ type Auth struct {
 // MinClientAddressSecret is the shortest CLIENT_ADDRESS_SECRET accepted on Cloud Run.
 const MinClientAddressSecret = 32
 
+// MinSessionSecret is the shortest JWT_SECRET and SESSION_SECRET accepted on Cloud Run.
+const MinSessionSecret = 32
+
 // Mail is the transactional email sender: Brevo's REST API, or a logging stub
 // a local run opts into with MAIL_LOG_ONLY and that never runs on Cloud Run.
 type Mail struct {
@@ -148,15 +156,6 @@ type Mail struct {
 
 // AppleEnabled reports whether Sign in with Apple is configured.
 func (a Auth) AppleEnabled() bool { return a.AppleClientID != "" }
-
-// GoogleEnabled reports whether Google sign-in is configured.
-func (a Auth) GoogleEnabled() bool { return a.GoogleClientID != "" && a.GoogleClientSecret != "" }
-
-// CanSend reports whether the mailer can send a sign-in code: Brevo's key, or
-// the logging stub on a local run.
-func (m Mail) CanSend(onCloudRun bool) bool {
-	return m.BrevoAPIKey != "" || (m.LogOnly && !onCloudRun)
-}
 
 type Kafka struct {
 	Brokers  []string
@@ -223,6 +222,17 @@ type Ads struct {
 	EventsPerMin       int
 }
 
+// Capabilities are the deployment switches behind the capability report beyond
+// MODERATION_URL and REALTIME_URL: VIDEO_UPLOADS_ENABLED (on unless false; set
+// the same on api/uploads), TRANSCODER (the api/media adapter; empty means
+// api/media is not deployed) and LIVE_PROVIDER (empty means no live channel
+// provider answers).
+type Capabilities struct {
+	VideoUploads bool
+	Transcoder   string
+	LiveProvider string
+}
+
 // Stripe is the Stripe account behind ad payments in the currencies Paystack
 // does not take (C37, L22): hosted Checkout, signed webhooks and refunds. APIBase
 // is only ever set to a local emulator; empty means Stripe's own API.
@@ -244,6 +254,7 @@ type Limits struct {
 	CapturesPerMin               int
 	CapturesPerDay               int
 	SocialPerMin                 int
+	PublicReadsPerMin            int // per caller address, for the reads open without signing in
 	CommentsPerMin               int
 	AppealsPerHour               int
 	RefusalsPerHour              int           // refused uploads in an hour that pause an account's uploads
@@ -329,12 +340,18 @@ func Load() (*Config, error) {
 			EstimatesPerMin: 60,
 			EventsPerMin:    600,
 		},
+		Capabilities: Capabilities{
+			VideoUploads: !strings.EqualFold(strings.TrimSpace(os.Getenv("VIDEO_UPLOADS_ENABLED")), "false"),
+			Transcoder:   strings.TrimSpace(os.Getenv("TRANSCODER")),
+			LiveProvider: strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
+		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5
 			UploadBytesDay:               int64(atoi(os.Getenv("UPLOAD_BYTES_PER_DAY"), 100<<20)),
 			CapturesPerMin:               10,
 			CapturesPerDay:               100,
 			SocialPerMin:                 60,
+			PublicReadsPerMin:            120,
 			CommentsPerMin:               10,
 			AppealsPerHour:               10,
 			RefusalsPerHour:              5,
@@ -393,6 +410,8 @@ func Load() (*Config, error) {
 		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 30000),
 		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),
 	}
+	cfg.HumanProof = loadHumanProof(cfg.WebURL)
+	cfg.HumanProof.settle(cfg.OnCloudRun)
 	cfg.Mail = Mail{
 		BrevoAPIKey:    strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
 		BrevoFromEmail: strings.TrimSpace(os.Getenv("BREVO_FROM_EMAIL")),
@@ -479,6 +498,16 @@ func (c *Config) RequireAuth() error {
 	if c.OnCloudRun && c.Auth.TrustedProxyHops < 1 {
 		missing = append(missing, "TRUSTED_PROXY_HOPS (at least 1 on Cloud Run: without it every caller shares one source and the per-source sign-in limits cannot tell callers apart)")
 	}
+	if c.OnCloudRun {
+		for _, s := range []struct{ name, value string }{{"JWT_SECRET", c.Auth.JWTSecret}, {"SESSION_SECRET", c.Auth.SessionSecret}} {
+			if s.value != "" && len(s.value) < MinSessionSecret {
+				missing = append(missing, fmt.Sprintf("%s (at least %d characters on Cloud Run: it signs or seals every session)", s.name, MinSessionSecret))
+			}
+		}
+		if c.Auth.JWTSecret != "" && c.Auth.JWTSecret == c.Auth.SessionSecret {
+			missing = append(missing, "JWT_SECRET and SESSION_SECRET (must differ on Cloud Run: one leaked key would then open both the session token and the sealed cookie)")
+		}
+	}
 	if c.OnCloudRun && len(c.Auth.ClientAddressSecret) < MinClientAddressSecret {
 		missing = append(missing, fmt.Sprintf("CLIENT_ADDRESS_SECRET (at least %d characters on Cloud Run: the web app signs the client address it forwards with it, and without it every web caller would share the web app's own source)", MinClientAddressSecret))
 	}
@@ -495,6 +524,7 @@ func (c *Config) RequireAuth() error {
 	if c.Mail.BrevoAPIKey != "" && c.Mail.BrevoFromEmail == "" {
 		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
 	}
+	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
 	if len(missing) > 0 {
 		return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}
@@ -585,7 +615,7 @@ func (c *Config) AuthWarnings() []string {
 		out = append(out, "TRUSTED_PROXY_HOPS is not set, so it is 0 and the peer address is the caller: behind a proxy or ingress "+
 			"every caller shares one source (one limit for all of them); set it to the number of proxies in front, or to 0 to say there are none")
 	}
-	return out
+	return append(out, c.HumanProof.warnings()...)
 }
 
 func trustedProxyHopsSet() bool {

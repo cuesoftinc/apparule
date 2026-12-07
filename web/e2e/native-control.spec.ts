@@ -1,6 +1,7 @@
-// The walker's <video> paints nothing of its own. WebKit lays a native
-// start-playback disc over a bare video that is not hidden while scripts are off
-// (and before hydration), so the proof is rendered: the pixels of the walker's
+// The walker's <video> paints nothing of its own: it is fully transparent
+// (never visibility hidden, which WebKit on Linux does not decode a frame for).
+// WebKit lays a native start-playback disc over a bare video that is not
+// transparent while scripts are off (and before hydration), so the proof is rendered: the pixels of the walker's
 // box with the video as shipped must equal the pixels with the video removed,
 // in Chromium and WebKit, with scripts off, in the gap before hydration, and
 // once the clip is live, and with no canvas at all (the poster stays up and the
@@ -16,7 +17,7 @@ const VIEWS = WIDTHS.filter((view) =>
 );
 const BASE_CSS = "nextjs-portal{display:none !important}";
 const NO_VIDEO = `${BASE_CSS}[data-testid="fashion-walker"] video{display:none !important}`;
-const SHOW_VIDEO = `${BASE_CSS}[data-testid="fashion-walker"] video{visibility:visible !important}`;
+const SHOW_VIDEO = `${BASE_CSS}[data-testid="fashion-walker"] video{opacity:1 !important}`;
 
 // Pixels of the walker's box, as raw RGB.
 async function walkerPixels(page: Page) {
@@ -199,13 +200,14 @@ for (const view of VIEWS) {
       browser,
       baseURL,
     }) => {
+      // the video is taken out of the layout only once the canvas shows her: WebKit on Linux decodes no frame of a video that is display none
       const shipped = await render(browser, baseURL, view, {
         script: true,
         style: BASE_CSS,
       });
       const bare = await render(browser, baseURL, view, {
         script: true,
-        style: NO_VIDEO,
+        style: BASE_CSS,
       });
       for (const { page } of [shipped, bare]) {
         await page
@@ -222,6 +224,7 @@ for (const view of VIEWS) {
           { timeout: 20_000 },
         );
       }
+      await bare.page.addStyleTag({ content: NO_VIDEO });
       const a = await pixelsAt(shipped.page, true);
       const b = await pixelsAt(bare.page, true);
       // both play the same frame (the pin is at the first slide): only grain's frame could differ, and it does not
@@ -292,11 +295,11 @@ for (const view of VIEWS) {
         ).opacity,
         video: getComputedStyle(
           document.querySelector('[data-testid="fashion-walker"] video')!,
-        ).visibility,
+        ).opacity,
       }));
       expect(state.canvas, "no canvas drew her").not.toBe("1");
       expect(state.poster, "poster is up").toBe("1");
-      expect(state.video, "video is hidden").toBe("hidden");
+      expect(state.video, "video is transparent").toBe("0");
       const a = await walkerPixels(shipped.page);
       const b = await walkerPixels(bare.page);
       const c = await walkerPixels(noPoster.page);

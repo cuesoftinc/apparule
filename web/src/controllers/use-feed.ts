@@ -177,16 +177,25 @@ export function useFeed(
   /** Optimistic save toggle (MI-3 + MI-18 rollback). */
   const toggleSave = useCallback(async (post: Post) => {
     const saved = !post.saved;
+    const delta = saved ? 1 : -1;
     setState((s) => ({
       ...s,
-      posts: togglePost(s.posts, post.id, (p) => ({ ...p, saved })),
+      posts: togglePost(s.posts, post.id, (p) => ({
+        ...p,
+        saved,
+        save_count: Math.max(0, (p.save_count ?? 0) + delta),
+      })),
     }));
     try {
       await (saved ? postsRepo.save(post.id) : postsRepo.unsave(post.id));
     } catch {
       setState((s) => ({
         ...s,
-        posts: togglePost(s.posts, post.id, (p) => ({ ...p, saved: !saved })),
+        posts: togglePost(s.posts, post.id, (p) => ({
+          ...p,
+          saved: !saved,
+          save_count: Math.max(0, (p.save_count ?? 0) - delta),
+        })),
       }));
       throw new Error("save_failed");
     }

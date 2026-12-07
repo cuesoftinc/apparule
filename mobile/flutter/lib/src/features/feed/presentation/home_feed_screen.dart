@@ -23,6 +23,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_rail_item.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/video_plate.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -547,9 +548,8 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
           actionRail: AppActionRail(
             likes: formatCount(post.likeCount),
             comments: formatCount(post.commentCount),
-            // The API carries no save or share counts yet.
-            saves: '',
-            shares: '',
+            saves: formatCount(post.saveCount),
+            shares: formatCount(post.shareCount),
             likeLabel: post.liked ? l10n.feedUnlikeLabel : l10n.feedLikeLabel,
             commentLabel: l10n.feedCommentsLabel,
             saveLabel: post.saved ? l10n.feedUnsaveLabel : l10n.feedSaveLabel,
@@ -679,14 +679,12 @@ Future<void> maybeShowFirstSaveToast(
   final router = GoRouter.of(context);
   final claimed = await ref.read(firstSaveFlagProvider.notifier).claim();
   if (!claimed) return;
-  messenger.showSnackBar(
-    SnackBar(
-      content: Text(l10n.feedFirstSaveToast),
-      action: SnackBarAction(
-        label: l10n.feedFirstSaveView,
-        onPressed: () => router.go(const ProfileRoute().location),
-      ),
-    ),
+  showAppToastOn(
+    messenger,
+    l10n.feedFirstSaveToast,
+    kind: ToastKind.success,
+    actionLabel: l10n.feedFirstSaveView,
+    onAction: () => router.go(const ProfileRoute().location),
   );
 }
 
@@ -876,7 +874,7 @@ Future<void> _share(
     await SharePlus.instance.share(ShareParams(text: text));
   } on Object {
     await Clipboard.setData(ClipboardData(text: text));
-    messenger.showSnackBar(SnackBar(content: Text(copiedSnack)));
+    showAppToastOn(messenger, copiedSnack, kind: ToastKind.success);
   }
 }
 

@@ -1637,7 +1637,19 @@ func TestEmailCodeCallsWaitForTheAddressLock(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := signinSetup(t)
 			ctx := context.Background()
-			holder, err := e.db.Pool.Begin(ctx)
+			// The holder and the lock watcher are sessions of their own: the test pool has the staging pool's one
+			// connection, which the call under test holds while it waits.
+			holderConn, err := pgx.ConnectConfig(ctx, e.db.Pool.Config().ConnConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer holderConn.Close(ctx)
+			watcher, err := pgx.ConnectConfig(ctx, e.db.Pool.Config().ConnConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer watcher.Close(ctx)
+			holder, err := holderConn.Begin(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1649,7 +1661,7 @@ func TestEmailCodeCallsWaitForTheAddressLock(t *testing.T) {
 			go func() { done <- call(e) }()
 			waitingOnTheLock := func() bool {
 				var n int
-				if err := e.db.Pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`).Scan(&n); err != nil {
+				if err := watcher.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`).Scan(&n); err != nil {
 					t.Error(err)
 				}
 				return n > 0
@@ -1873,5 +1885,31 @@ func TestEmailCodeRequesterDailyLimit(t *testing.T) {
 	e.clock.advance(23 * time.Hour) // the first request is now over a day old
 	if err := e.request(addr, bind("b10"), "src1"); err != nil {
 		t.Fatalf("a day later the source is still held back: %v", err)
+	}
+}
+
+func TestRevokeSessionIgnoresATokenOfAnEarlierEpoch(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	accountID, err := e.s.SignInApple(ctx, e.appleIdentity(t, appletest.User{Sub: "rev-1", Email: "rev@example.com"}, "Rev"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _ := e.s.IssueSession(ctx, accountID)
+	oldClaims, _ := auth.ParseToken("test-jwt-secret", first)
+	if ended, err := e.s.RevokeSession(ctx, accountID, oldClaims.SessionEpoch); err != nil || !ended {
+		t.Fatalf("logout with the current token = %v, %v", ended, err)
+	}
+
+	second, _ := e.s.IssueSession(ctx, accountID)
+	newClaims, _ := auth.ParseToken("test-jwt-secret", second)
+	if ended, err := e.s.RevokeSession(ctx, accountID, oldClaims.SessionEpoch); err != nil || ended {
+		t.Fatalf("logout with the revoked token = %v, %v, want nothing ended", ended, err)
+	}
+	if _, err := e.s.ResolveSession(ctx, newClaims); err != nil {
+		t.Fatalf("the newer session was ended: %v", err)
+	}
+	if _, err := e.s.ResolveSession(ctx, oldClaims); !errors.Is(err, auth.ErrSessionInvalid) {
+		t.Fatalf("the revoked session resolves: %v", err)
 	}
 }

@@ -1,18 +1,24 @@
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
+import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
 import { FOCUS, MOTION, TYPE } from "./landing-type";
+import { Reveal } from "./motion/Reveal";
+import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,
 // Help), a hairline, then the legal line (ruling C39) and the price note.
 export function LandingFooter() {
   const { legal } = FOOTER;
+  const columns = isOpenSourceEdition()
+    ? [...FOOTER.columns, OPEN_SOURCE_FOOTER_COLUMN]
+    : FOOTER.columns;
   return (
     <footer className="border-t border-ln-line bg-ln-surface py-10">
       <Container className="flex flex-col gap-8">
         <div className="flex flex-col justify-between gap-8 lg:flex-row">
-          <div className="flex flex-col items-start gap-2">
+          <Reveal className="flex flex-col items-start gap-2">
             <a
               href="#top"
               aria-label="Apparule, back to the top"
@@ -21,10 +27,11 @@ export function LandingFooter() {
               <BrandWordmark className="block h-7 w-auto" />
             </a>
             <p className={clsx(TYPE.body, "max-w-[320px]")}>{FOOTER.tagline}</p>
-          </div>
+          </Reveal>
           <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
-            {FOOTER.columns.map((column) => (
-              <nav
+            {columns.map((column) => (
+              <Reveal
+                as="nav"
                 key={column.heading}
                 aria-label={column.heading}
                 className="flex flex-col gap-1"
@@ -50,12 +57,13 @@ export function LandingFooter() {
                     </li>
                   ))}
                 </ul>
-              </nav>
+              </Reveal>
             ))}
           </div>
         </div>
         <hr className="m-0 h-px border-0 bg-ln-line" />
-        <div
+        <Reveal
+          from="fade"
           className={clsx(
             TYPE.caption,
             "flex flex-col justify-between gap-2 min-[744px]:flex-row",
@@ -82,8 +90,7 @@ export function LandingFooter() {
             </a>
             {legal.after}
           </p>
-          <p className="m-0 whitespace-nowrap">{FOOTER.prices}</p>
-        </div>
+        </Reveal>
       </Container>
     </footer>
   );
