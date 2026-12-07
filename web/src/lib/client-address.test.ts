@@ -111,6 +111,38 @@ describe("who a request is counted as", () => {
     );
   });
 
+  it("counts an unproven request by the platform's address whatever a caller forges around it", () => {
+    // App Hosting sets x-fah-client-ip over a caller's copy (read from the staging logs, 7 Dec 2026), so the only
+    // header believed without the proof is the one the platform owns.
+    const platform = { "x-fah-client-ip": "203.0.113.50" };
+    const counted = visitorAddress(headers(platform), 4, PROOF);
+    expect(counted).toBe("203.0.113.50");
+    for (const forgedFirst of [
+      "198.51.100.1",
+      "198.51.100.1, 198.51.100.2",
+      "203.0.113.50, 198.51.100.2, 198.51.100.3, 198.51.100.4",
+    ])
+      expect(
+        visitorAddress(
+          headers({ ...platform, "x-forwarded-for": forgedFirst }),
+          4,
+          PROOF,
+        ),
+      ).toBe(counted);
+    expect(
+      visitorAddress(
+        headers({
+          ...platform,
+          "x-forwarded-for": "198.51.100.1, 198.51.100.2",
+          "cf-connecting-ip": "198.51.100.9",
+          "x-origin-proof": "guess",
+        }),
+        2,
+        PROOF,
+      ),
+    ).toBe(counted);
+  });
+
   it("has no address when the platform gave none and the request is unproven", () => {
     expect(
       visitorAddress(

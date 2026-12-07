@@ -19,7 +19,16 @@ export const ORIGIN_PROOF_HEADER = "x-origin-proof";
 /** The visitor's address as Cloudflare resolved it; believed only on a request that proves it came through Cloudflare. */
 export const CLOUDFLARE_VISITOR_HEADER = "cf-connecting-ip";
 
-/** The address Firebase App Hosting puts on every request: the peer its front end saw, set by the platform over any value sent. */
+/**
+ * The address Firebase App Hosting puts on every request: the peer its front
+ * end saw. The platform sets it over any value a caller sends: on 7 Dec 2026 a
+ * request with x-fah-client-ip 198.51.100.77 reached the staging backend through
+ * the hosted.app address and through apparule.cuesoft.io, and this server logged
+ * the caller's real address and Cloudflare's edge address, never the forged one;
+ * a forged X-Forwarded-For prefix left the platform-added right-hand entries
+ * unchanged too. Undocumented, so a change in the platform's behaviour is the
+ * one thing this relies on.
+ */
 export const PLATFORM_ADDRESS_HEADER = "x-fah-client-ip";
 
 export type HeaderReader = { get(name: string): string | null };
