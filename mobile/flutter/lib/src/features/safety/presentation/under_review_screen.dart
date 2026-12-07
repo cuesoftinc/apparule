@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/media_page.dart';
+import 'package:apparule/src/core/ui/adaptive/state_area.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
@@ -73,94 +77,241 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  List<Widget> _actions(BuildContext context) {
     final l10n = context.l10n;
-    final withActions = _page == _Page.ready || _page == _Page.loading;
-    return AppScreen(
-      title: l10n.safetyReviewTitle,
-      onBack: _leave,
-      backLabel: l10n.safetyReviewBack,
-      actions: <Widget>[
-        if (withActions) ...<Widget>[
-          Button(
-            label: l10n.safetyReviewProfile,
-            expand: true,
-            onPressed: _page == _Page.ready ? _leave : null,
+    return <Widget>[
+      Button(
+        label: l10n.safetyReviewProfile,
+        expand: true,
+        onPressed: _page == _Page.ready ? _leave : null,
+      ),
+      Button(
+        label: l10n.safetyReviewGuidelines,
+        kind: ButtonKind.ghost,
+        expand: true,
+        onPressed: () => unawaited(
+          launchUrl(
+            Uri.parse('https://terms.cuesoft.io'),
+            mode: LaunchMode.externalApplication,
           ),
-          Button(
-            label: l10n.safetyReviewGuidelines,
-            kind: ButtonKind.ghost,
-            expand: true,
-            onPressed: () => unawaited(
-              launchUrl(
-                Uri.parse('https://terms.cuesoft.io'),
-                mode: LaunchMode.externalApplication,
-              ),
-            ),
-          ),
-        ],
-      ],
-      body: switch (_page) {
-        _Page.loading => const _Skeletons(),
-        _Page.ready => ListView(
-          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-          children: <Widget>[_Ready(item: _item)],
         ),
-        _Page.failed => Center(
-          child: StateMessage(
+      ),
+    ];
+  }
+
+  Widget _state(BuildContext context) {
+    final l10n = context.l10n;
+    return _page == _Page.failed
+        ? StateMessage(
             kind: StateMessageKind.error,
             icon: AppIcons.alertCircle,
             title: l10n.safetyReviewErrorTitle,
             body: l10n.safetyReviewErrorBody,
             actionLabel: l10n.safetyReviewRetry,
             onAction: () => unawaited(_load()),
-          ),
-        ),
-        _Page.noAccess => Center(
-          child: StateMessage(
+          )
+        : StateMessage(
             kind: StateMessageKind.empty,
             icon: AppIcons.lock,
             title: l10n.safetyReviewNoAccessTitle,
             body: l10n.safetyReviewNoAccessBody,
             actionLabel: l10n.safetyReviewProfile,
             onAction: _leave,
+          );
+  }
+
+  /// Under Review on a medium or expanded window (C84): the item's picture
+  /// across the top in portrait and down the left in landscape, with the
+  /// banner, the item, the step track and what happens next beside or under
+  /// it; Error and No Access sit centred under the full-width header.
+  Widget _wide(BuildContext context) {
+    final l10n = context.l10n;
+    final header = AppHeader(
+      title: l10n.safetyReviewTitle,
+      onBack: _leave,
+      backLabel: l10n.safetyReviewBack,
+    );
+    if (_page == _Page.failed || _page == _Page.noAccess) {
+      return Scaffold(
+        backgroundColor: context.pageGround,
+        body: SafeArea(
+          bottom: false,
+          child: AdaptiveStateArea(
+            header: header,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpaceTokens.s16),
+              child: _state(context),
+            ),
           ),
         ),
+      );
+    }
+    final ready = _page == _Page.ready;
+    final image = ready ? seedMediaImageOrNull(_item.imageUrl) : null;
+    final picture = image == null
+        ? const SizedBox.expand()
+        : Image(image: image, fit: BoxFit.cover, excludeFromSemantics: true);
+    final copy = ready
+        ? _Ready(item: _item, wide: true)
+        : const _Skeletons(wide: true);
+    final actions = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s12,
+      children: _actions(context),
+    );
+    final window = context.windowSize;
+    if (AdaptiveMetrics.isLandscape(window)) {
+      return AdaptiveMediaPage(
+        topRow: header,
+        mediaBuilder: (context, _) => picture,
+        copyBuilder: (context, _) => copy,
+        actions: actions,
+      );
+    }
+    // Portrait: the copy runs long, so it reads at full measure under the
+    // picture and the actions stand at the end of the page, as the phone's
+    // do.
+    final page = MediaQuery.sizeOf(context);
+    final margin = AdaptiveMetrics.pageMargin(window.width);
+    final content = page.width - 2 * margin;
+    final bottom = MediaQuery.paddingOf(context).bottom.clamp(
+      AdaptiveMediaPage.bottomRoom,
+      double.infinity,
+    );
+    return Scaffold(
+      backgroundColor: context.pageGround,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: margin - AppSpaceTokens.s16,
+              ),
+              child: header,
+            ),
+            Expanded(
+              child: CustomScrollView(
+                slivers: <Widget>[
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: (page.height * _portraitMediaShare)
+                          .roundToDouble(),
+                      child: ColoredBox(
+                        color: context.appColors.bgRaised,
+                        child: ClipRect(child: picture),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      margin - AppSpaceTokens.s16,
+                      AppSpaceTokens.s16,
+                      margin - AppSpaceTokens.s16,
+                      AppSpaceTokens.s24,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth:
+                                AdaptiveMetrics.readableWidth +
+                                2 * AppSpaceTokens.s16,
+                          ),
+                          child: copy,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                margin,
+                AppSpaceTokens.s8,
+                margin,
+                bottom,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: SizedBox(
+                  width: AdaptiveMetrics.actionsColumnWidth(content),
+                  child: actions,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The share of a portrait window the picture takes: the copy under it
+  /// runs long.
+  static const double _portraitMediaShare = 0.4;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.windowClass.isCompact) return _wide(context);
+    final l10n = context.l10n;
+    final withActions = _page == _Page.ready || _page == _Page.loading;
+    return AppScreen(
+      title: l10n.safetyReviewTitle,
+      onBack: _leave,
+      backLabel: l10n.safetyReviewBack,
+      actions: <Widget>[if (withActions) ..._actions(context)],
+      body: switch (_page) {
+        _Page.loading => const _Skeletons(),
+        _Page.ready => ListView(
+          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+          children: <Widget>[_Ready(item: _item)],
+        ),
+        _Page.failed || _Page.noAccess => Center(child: _state(context)),
       },
     );
   }
 }
 
 class _Skeletons extends StatelessWidget {
-  const _Skeletons();
+  const _Skeletons({this.wide = false});
+
+  /// Beside the picture on a medium or expanded window: no thumbnail.
+  final bool wide;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(AppSpaceTokens.s16),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AppSpaceTokens.s16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpaceTokens.s16,
       children: <Widget>[
-        Skeleton.block(width: 320, height: 44, radius: 8),
+        const Skeleton.block(width: 320, height: 44, radius: 8),
         Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            Skeleton.block(width: 56, height: 56, radius: 8),
-            Skeleton.block(width: 220, height: 14, radius: 6),
+            if (!wide) const Skeleton.block(width: 56, height: 56, radius: 8),
+            const Skeleton.block(width: 220, height: 14, radius: 6),
           ],
         ),
-        Skeleton.block(width: 340, height: 3, radius: 2),
-        Skeleton.block(width: 150, height: 12, radius: 6),
+        const Skeleton.block(width: 340, height: 3, radius: 2),
+        const Skeleton.block(width: 150, height: 12, radius: 6),
       ],
     ),
   );
 }
 
 class _Ready extends ConsumerWidget {
-  const _Ready({required this.item});
+  const _Ready({required this.item, this.wide = false});
 
   final ReviewItem item;
+
+  /// Beside or under the picture on a medium or expanded window: no
+  /// thumbnail.
+  final bool wide;
 
   String _when(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -222,19 +373,20 @@ class _Ready extends ConsumerWidget {
           child: Row(
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(context.appRadii.md),
-                child: SizedBox.square(
-                  dimension: 56,
-                  child: image == null
-                      ? ColoredBox(color: colors.bgRaised)
-                      : Image(
-                          image: image,
-                          fit: BoxFit.cover,
-                          excludeFromSemantics: true,
-                        ),
+              if (!wide)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(context.appRadii.md),
+                  child: SizedBox.square(
+                    dimension: 56,
+                    child: image == null
+                        ? ColoredBox(color: colors.bgRaised)
+                        : Image(
+                            image: image,
+                            fit: BoxFit.cover,
+                            excludeFromSemantics: true,
+                          ),
+                  ),
                 ),
-              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

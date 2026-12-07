@@ -122,6 +122,10 @@ class FeedPost extends StatefulWidget {
   final VoidCallback? onSponsored;
   final VoidCallback? onOpenComments;
 
+  /// Below this width (an iPad grid card, C84) the action row draws each
+  /// count under its glyph, so the four actions keep one line.
+  static const double stackedActionsBelow = 380;
+
   @override
   State<FeedPost> createState() => _FeedPostState();
 }
@@ -368,6 +372,117 @@ class _FeedPostState extends State<FeedPost> {
   }
 
   Widget _actions(BuildContext context, bool sponsored) {
+    if (!context.windowClass.isCompact) {
+      return LayoutBuilder(
+        builder: (context, box) => box.maxWidth < FeedPost.stackedActionsBelow
+            ? _stackedActions(context, sponsored)
+            : _inlineActions(context, sponsored),
+      );
+    }
+    return _inlineActions(context, sponsored);
+  }
+
+  /// The action row with each count under its glyph, for a card narrower
+  /// than [FeedPost.stackedActionsBelow] in the iPad grid (C84): the inline
+  /// row would wrap Share onto a second line there.
+  Widget _stackedActions(BuildContext context, bool sponsored) {
+    final colors = context.appColors;
+    final style = context.appType.count.copyWith(color: colors.textPrimary);
+    Widget stacked(MediaAction action, String? count) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        action,
+        if (count != null)
+          Transform.translate(
+            offset: const Offset(0, -AppSpaceTokens.s6),
+            child: ExcludeSemantics(
+              child: Text(count, maxLines: 1, style: style),
+            ),
+          ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          stacked(
+            MediaAction(
+              kind: MediaActionKind.like,
+              active: widget.liked,
+              onPressed: widget.onLike,
+              semanticLabel: _counted(
+                widget.liked ? 'Unlike' : 'Like',
+                widget.likeCount,
+              ),
+            ),
+            widget.likeCount,
+          ),
+          stacked(
+            MediaAction(
+              kind: MediaActionKind.comment,
+              onPressed: widget.onComment,
+              semanticLabel: _counted('Comment', widget.commentCount),
+            ),
+            widget.commentCount,
+          ),
+          if (!sponsored && widget.onRepost != null)
+            stacked(
+              MediaAction(
+                kind: MediaActionKind.repost,
+                active: widget.reposted,
+                onPressed: widget.onRepost,
+                semanticLabel: _counted(
+                  widget.reposted ? 'Remove repost' : 'Repost',
+                  widget.repostCount,
+                ),
+              ),
+              widget.repostCount,
+            ),
+          stacked(
+            MediaAction(
+              kind: MediaActionKind.share,
+              onPressed: widget.onShare,
+              semanticLabel: _counted('Share', widget.shareCount),
+            ),
+            widget.shareCount,
+          ),
+          const Spacer(),
+          ..._endActions(context),
+        ],
+      ),
+    );
+  }
+
+  static String _counted(String label, String? count) =>
+      count == null ? label : '$label, $count';
+
+  /// Try On and Save at the end of the action row.
+  List<Widget> _endActions(BuildContext context) => <Widget>[
+    if (widget.onTryOn != null)
+      AppTapArea(
+        onPressed: widget.onTryOn,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: 'Try on',
+        builder: (context, state) => SizedBox.square(
+          dimension: 44,
+          child: Icon(
+            AppIcons.tryOn,
+            size: 24,
+            color: context.appColors.textPrimary,
+          ),
+        ),
+      ),
+    if (widget.onSave != null)
+      MediaAction(
+        kind: MediaActionKind.save,
+        active: widget.saved,
+        onPressed: widget.onSave,
+        semanticLabel: widget.saved ? 'Unsave' : 'Save',
+      ),
+  ];
+
+  Widget _inlineActions(BuildContext context, bool sponsored) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),
       child: Row(
@@ -406,27 +521,7 @@ class _FeedPostState extends State<FeedPost> {
               ],
             ),
           ),
-          if (widget.onTryOn != null)
-            AppTapArea(
-              onPressed: widget.onTryOn,
-              radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: 'Try on',
-              builder: (context, state) => SizedBox.square(
-                dimension: 44,
-                child: Icon(
-                  AppIcons.tryOn,
-                  size: 24,
-                  color: context.appColors.textPrimary,
-                ),
-              ),
-            ),
-          if (widget.onSave != null)
-            MediaAction(
-              kind: MediaActionKind.save,
-              active: widget.saved,
-              onPressed: widget.onSave,
-              semanticLabel: widget.saved ? 'Unsave' : 'Save',
-            ),
+          ..._endActions(context),
         ],
       ),
     );

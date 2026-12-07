@@ -140,15 +140,7 @@ void main() {
       }
     });
 
-    test('feed pages are a column, panes lay themselves in a region', () {
-      expect(
-        adaptiveSpecFor('/', WindowClass.medium).kind,
-        AdaptiveFrameKind.column,
-      );
-      expect(
-        adaptiveSpecFor('/discover', WindowClass.expanded).kind,
-        AdaptiveFrameKind.column,
-      );
+    test('list pages are a column, panes lay themselves in a region', () {
       expect(
         adaptiveSpecFor('/messages', WindowClass.medium).kind,
         AdaptiveFrameKind.column,
@@ -189,15 +181,29 @@ void main() {
       );
     });
 
-    test('post detail widens to its two panes when expanded', () {
-      expect(
-        adaptiveSpecFor('/post/p', WindowClass.medium).column,
-        AdaptiveColumn.standard,
-      );
-      expect(
-        adaptiveSpecFor('/post/p', WindowClass.expanded).column,
-        AdaptiveColumn.post,
-      );
+    test('the feed and discovery pages are regions from medium up (C84)', () {
+      for (final path in <String>[
+        '/',
+        '/discover',
+        '/explore',
+        '/post/p',
+        '/post/p/comments',
+        '/under-review/r',
+      ]) {
+        for (final windowClass in <WindowClass>[
+          WindowClass.medium,
+          WindowClass.expanded,
+        ]) {
+          final spec = adaptiveSpecFor(path, windowClass);
+          expect(spec.kind, AdaptiveFrameKind.region, reason: path);
+          expect(spec.rail, isTrue, reason: path);
+        }
+        expect(
+          adaptiveSpecFor(path, WindowClass.compact),
+          same(AdaptiveSpec.phone),
+          reason: path,
+        );
+      }
     });
   });
 }

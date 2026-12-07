@@ -4,6 +4,8 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/state_area.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -201,10 +203,74 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     );
   }
 
+  /// Try On on a medium or expanded window (C84): the header across the
+  /// page, the stage grown to the room it has, and the fit summary, the
+  /// fabric and colour and the order bar beside it in landscape and under it
+  /// in portrait; Error and No Body sit centred under the header.
+  Widget _wide(BuildContext context, AsyncValue<TryOnData> view) {
+    final l10n = context.l10n;
+    final ios = AppPlatform.resolve(context, widget.platform).isIos;
+    return view.when(
+      skipLoadingOnReload: true,
+      loading: () => _WideTryOnFrame(
+        header: _header(context),
+        ios: ios,
+        stage: const _TryOnBones(stageOnly: true),
+        details: const <Widget>[_TryOnBones(optionsOnly: true)],
+        bottom: const _OrderBarBones(),
+      ),
+      error: (error, stackTrace) => _WideTryOnFrame(
+        header: _header(context),
+        ios: ios,
+        state: FitStateMessage(
+          line: l10n.tryOnErrorLine,
+          ctaLabel: l10n.tryOnErrorCta,
+          onCta: () => ref.invalidate(tryOnViewModelProvider(widget.postId)),
+        ),
+      ),
+      data: (data) {
+        final look = data.look;
+        if (data.body == null) {
+          return _WideTryOnFrame(
+            header: _header(context, look: look),
+            ios: ios,
+            state: EmptyState(
+              kind: EmptyStateKind.tryOnBody,
+              onCta: _takeMeasurements,
+            ),
+          );
+        }
+        final fabricId = _fabricId ?? look.fabrics.firstOrNull?.id;
+        final colourId = _colourId ?? look.colours.firstOrNull?.id;
+        return _WideTryOnFrame(
+          header: _header(context, look: look),
+          ios: ios,
+          stage: _Stage(data: data, platform: widget.platform),
+          details: <Widget>[
+            _FitSummary(look: look),
+            _FabricAndColour(
+              look: look,
+              fabricId: fabricId,
+              colourId: colourId,
+              onFabric: (id) => setState(() => _fabricId = id),
+              onColour: (id) => setState(() => _colourId = id),
+            ),
+          ],
+          bottom: _OrderBar(
+            look: look,
+            platform: widget.platform,
+            onOrder: _order,
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final view = ref.watch(tryOnViewModelProvider(widget.postId));
+    if (!context.windowClass.isCompact) return _wide(context, view);
 
     return view.when(
       skipLoadingOnReload: true,
@@ -261,6 +327,175 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+/// The page of Try On on a medium or expanded window: [header] across the
+/// top, then the [stage] beside the [details] and [bottom] (landscape) or
+/// above them (portrait), or a [state] centred in place of all three.
+class _WideTryOnFrame extends StatelessWidget {
+  const _WideTryOnFrame({
+    required this.header,
+    required this.ios,
+    this.stage,
+    this.details = const <Widget>[],
+    this.bottom,
+    this.state,
+  });
+
+  final Widget header;
+  final bool ios;
+  final Widget? stage;
+  final List<Widget> details;
+  final Widget? bottom;
+  final Widget? state;
+
+  /// The most the stage grows past its drawn size.
+  static const double _maxScale = 1.5;
+
+  /// The share of a portrait page the stage takes.
+  static const double _portraitStage = 0.52;
+
+  /// The order bar's width at the end of a portrait page.
+  static const double _orderWidth = 480;
+
+  @override
+  Widget build(BuildContext context) {
+    final window = context.windowSize;
+    final page = MediaQuery.sizeOf(context);
+    final margin = AdaptiveMetrics.pageMargin(window.width);
+    // The phone parts keep their own 20 px sides.
+    final inset = margin - AppSpaceTokens.s20;
+    final top = Padding(
+      padding: EdgeInsets.symmetric(horizontal: margin - AppSpaceTokens.s16),
+      child: header,
+    );
+    final Widget body;
+    if (state != null) {
+      body = AdaptiveStateArea(
+        header: top,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
+          child: state,
+        ),
+      );
+    } else {
+      final canvas = ios ? AppTryOnStage.canvas : const Size(372, 500);
+      final stageBox = LayoutBuilder(
+        builder: (context, box) {
+          final scale = <double>[
+            box.maxWidth / canvas.width,
+            box.maxHeight / canvas.height,
+            _maxScale,
+          ].reduce((a, b) => a < b ? a : b);
+          return Center(
+            child: SizedBox(
+              width: canvas.width * scale,
+              height: canvas.height * scale,
+              child: FittedBox(
+                child: SizedBox.fromSize(size: canvas, child: stage),
+              ),
+            ),
+          );
+        },
+      );
+      final options = SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: details,
+        ),
+      );
+      final order = bottom == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s20,
+              ),
+              child: bottom,
+            );
+      final bottomRoom = MediaQuery.paddingOf(context).bottom.clamp(
+        AppSpaceTokens.s24,
+        double.infinity,
+      );
+      if (AdaptiveMetrics.isLandscape(window)) {
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            top,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(margin, 0, inset, bottomRoom),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(child: stageBox),
+                    const SizedBox(width: AppSpaceTokens.s20),
+                    SizedBox(
+                      width: AdaptiveMetrics.sidePaneWidth(window.width),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Expanded(child: options),
+                          ?order,
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      } else {
+        // Portrait: the options read across the page under the stage and
+        // the order bar stands at the end of the page, as the phone's does.
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            top,
+            SizedBox(
+              height: (page.height * _portraitStage).roundToDouble(),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: margin),
+                child: stageBox,
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: inset),
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth:
+                          AdaptiveMetrics.readableWidth +
+                          2 * AppSpaceTokens.s20,
+                    ),
+                    child: options,
+                  ),
+                ),
+              ),
+            ),
+            if (order != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  AppSpaceTokens.s8,
+                  inset,
+                  bottomRoom,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: SizedBox(width: _orderWidth, child: order),
+                ),
+              ),
+          ],
+        );
+      }
+    }
+    return Scaffold(
+      backgroundColor: context.pageGround,
+      body: SafeArea(bottom: false, child: body),
     );
   }
 }
@@ -556,7 +791,13 @@ class _OrderBar extends StatelessWidget {
 /// The loading layout: the stage card, the fit summary and the two option
 /// rows, in the places the loaded screen puts them.
 class _TryOnBones extends StatelessWidget {
-  const _TryOnBones();
+  const _TryOnBones({this.stageOnly = false, this.optionsOnly = false});
+
+  /// Only the stage card (the wide page draws it apart from the options).
+  final bool stageOnly;
+
+  /// Only the fit summary and the option rows.
+  final bool optionsOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -565,70 +806,79 @@ class _TryOnBones extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
+    final card = Container(
+      width: stage.width,
+      height: stage.height,
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        border: Border.all(color: colors.lineHairline),
+        borderRadius: BorderRadius.circular(radii.xl),
+      ),
+      child: Stack(
+        children: <Widget>[
+          Positioned(
+            left: ios ? 12 : 20.5,
+            top: ios ? 36 : 85,
+            child: FitBone(width: 150, height: 330, radius: radii.lg),
+          ),
+        ],
+      ),
+    );
+    if (stageOnly) return card;
+    final options = <Widget>[
+      const Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          0,
+        ),
+        child: Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            FitBone(width: 147, height: 44, radius: 100),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s6,
+                children: <Widget>[
+                  FitBone(height: 12, radius: 4),
+                  FitBone(width: 150, height: 12, radius: 4),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const _OptionRowBones(
+        label: 48,
+        items: <Widget>[
+          FitBone(width: 69, height: 28, radius: 100),
+          FitBone(width: 69, height: 28, radius: 100),
+          FitBone(width: 69, height: 28, radius: 100),
+        ],
+      ),
+      const _OptionRowBones(
+        label: 48,
+        items: <Widget>[
+          FitBone(width: 32, height: 32, radius: 100),
+          FitBone(width: 32, height: 32, radius: 100),
+          FitBone(width: 32, height: 32, radius: 100),
+          FitBone(width: 32, height: 32, radius: 100),
+        ],
+      ),
+    ];
+    if (optionsOnly) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: options,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        FitStageBlock(
-          child: Container(
-            width: stage.width,
-            height: stage.height,
-            decoration: BoxDecoration(
-              color: colors.bgSurface,
-              border: Border.all(color: colors.lineHairline),
-              borderRadius: BorderRadius.circular(radii.xl),
-            ),
-            child: Stack(
-              children: <Widget>[
-                Positioned(
-                  left: ios ? 12 : 20.5,
-                  top: ios ? 36 : 85,
-                  child: FitBone(width: 150, height: 330, radius: radii.lg),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s20,
-            0,
-          ),
-          child: Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              FitBone(width: 147, height: 44, radius: 100),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpaceTokens.s6,
-                  children: <Widget>[
-                    FitBone(height: 12, radius: 4),
-                    FitBone(width: 150, height: 12, radius: 4),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const _OptionRowBones(
-          label: 48,
-          items: <Widget>[
-            FitBone(width: 69, height: 28, radius: 100),
-            FitBone(width: 69, height: 28, radius: 100),
-            FitBone(width: 69, height: 28, radius: 100),
-          ],
-        ),
-        const _OptionRowBones(
-          label: 48,
-          items: <Widget>[
-            FitBone(width: 32, height: 32, radius: 100),
-            FitBone(width: 32, height: 32, radius: 100),
-            FitBone(width: 32, height: 32, radius: 100),
-            FitBone(width: 32, height: 32, radius: 100),
-          ],
-        ),
+        FitStageBlock(child: card),
+        ...options,
       ],
     );
   }
