@@ -27,7 +27,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes og og-check web-glyph walker-clip ankara-print \
-        test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-common-short check-dd-version check-deploy-registry test-deploy-scripts verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
@@ -175,6 +175,12 @@ verify: verify-common verify-uploads verify-moderation verify-segmentation verif
 
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
+
+check-deploy-registry: ## Fail when a Cloud Run deploy pulls from anywhere but Artifact Registry by digest, or retries a missing image
+	@scripts/check-deploy-registry.sh
+
+test-deploy-scripts: ## Run the Artifact Registry copy and deploy retry scripts against stub docker and gcloud
+	@scripts/test-deploy-scripts.sh
 
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)

@@ -11,6 +11,7 @@ import { inputToMinor } from "@/lib/format";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
+import { composerDraftKey } from "@/lib/composer-draft";
 
 /**
  * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
@@ -68,7 +69,7 @@ const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 export const CAPTION_MAX = 380;
 export const FABRIC_MAX = 100;
 
-const draftKey = (username: string) => `apparule.composer.draft.${username}`;
+const draftKey = composerDraftKey;
 
 type SavedDraft = Omit<ComposerDetails, "altText"> & { altText?: string };
 

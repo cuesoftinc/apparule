@@ -1,11 +1,14 @@
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
@@ -94,6 +97,75 @@ void main() {
 
     final me = await repository.me();
     expect(me!.bio, 'bridal & occasion wear');
+  });
+
+  Future<ProfileRepositoryFake> bootWith(
+    WidgetTester tester,
+    Future<void> Function(ProfileRepositoryFake) seed, {
+    String? region,
+  }) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final repository = ProfileRepositoryFake(now: () => pinned);
+    await seed(repository);
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: AuthRepositoryFake(
+        initialSession: AuthRepositoryFake.seedSession,
+      ),
+      profileRepository: repository,
+      overrides: <Override>[deviceRegionProvider.overrideWithValue(region)],
+    );
+    routerOf(tester).go(const EditProfileRoute().location);
+    await tester.pumpAndSettle();
+    return repository;
+  }
+
+  testWidgets('a saved location keeps its country when the city changes', (
+    tester,
+  ) async {
+    final repository = await bootWith(
+      tester,
+      (r) => r.updateMe(
+        location: const ProfileLocation(
+          city: 'London',
+          state: 'England',
+          country: 'GB',
+        ),
+      ),
+      region: 'NG',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'London'),
+      'Manchester',
+    );
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    final me = await repository.me();
+    expect(me!.location?.city, 'Manchester');
+    expect(me.location?.country, 'GB');
+  });
+
+  testWidgets('a first location takes the phone region, never a fixed one', (
+    tester,
+  ) async {
+    final repository = await bootWith(
+      tester,
+      (r) => r.updateMe(clearLocation: true),
+      region: 'CA',
+    );
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(1), 'Toronto');
+    await tester.enterText(fields.at(2), 'Ontario');
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    final me = await repository.me();
+    expect(me!.location?.city, 'Toronto');
+    expect(me.location?.country, 'CA');
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
