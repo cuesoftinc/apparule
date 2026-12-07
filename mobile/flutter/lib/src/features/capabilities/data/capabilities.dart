@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/utils/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// An optional part of the platform that a deployment may leave out; the wire
 /// names are the keys of `GET /api/v1/capabilities`.
@@ -40,8 +46,7 @@ class Capabilities {
     realtime: json['realtime'] != false,
   );
 
-  /// Every part on: the fakes, an unreachable server (the typed
-  /// `capability_unavailable` error still guards each call) and tests.
+  /// Every part on: the fakes and tests.
   static const Capabilities all = Capabilities();
 
   final bool uploadsImages;
@@ -50,6 +55,11 @@ class Capabilities {
   final bool live;
   final bool adsMedia;
   final bool realtime;
+
+  Map<String, bool> toJson() => <String, bool>{
+    for (final capability in Capability.values)
+      capability.wire: has(capability),
+  };
 
   bool has(Capability capability) => switch (capability) {
     Capability.uploadsImages => uploadsImages,
@@ -75,25 +85,205 @@ class Capabilities {
       Object.hash(uploadsImages, uploadsVideo, reels, live, adsMedia, realtime);
 }
 
-/// The capabilities the screens read; the default is every part on (the
-/// fakes), and `API_URL` runs swap in [fetchCapabilities] (di.dart).
-final FutureProvider<Capabilities> capabilitiesProvider =
-    FutureProvider<Capabilities>((ref) async => Capabilities.all);
+/// What the app knows about the deployment's parts, and how a screen asks.
+///
+/// Reading what already exists (the Reels tab, a live viewer, the LIVE ring,
+/// a profile's Reels) fails open: it follows the last answer, this session's
+/// or the one cached from an earlier run, and shows the part while nothing is
+/// known at all. Making something new (a Reel, Go Live, a post, a story, an
+/// ad) fails closed: it is offered only once the server has answered this
+/// session that the part is on.
+@immutable
+class CapabilityReport {
+  const CapabilityReport({
+    this.known,
+    this.confirmed = false,
+    this.settled = false,
+  });
+
+  /// The fakes, tests and a build with no API: every part on and answered.
+  static const CapabilityReport everything = CapabilityReport(
+    known: Capabilities.all,
+    confirmed: true,
+    settled: true,
+  );
+
+  /// The last answer: this session's, or the cached one from an earlier run.
+  final Capabilities? known;
+
+  /// The server answered this session.
+  final bool confirmed;
+
+  /// At least one read finished, answered or failed.
+  final bool settled;
+
+  /// Whether a screen shows what exists of [capability] (fails open).
+  bool shows(Capability capability) => known?.has(capability) ?? true;
+
+  /// Whether a screen offers to make something new with [capability]
+  /// (fails closed).
+  bool allows(Capability capability) =>
+      confirmed && (known?.has(capability) ?? false);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CapabilityReport &&
+      other.known == known &&
+      other.confirmed == confirmed &&
+      other.settled == settled;
+
+  @override
+  int get hashCode => Object.hash(known, confirmed, settled);
+}
+
+/// Where the report comes from: the server, with the last answer kept on the
+/// device so a relaunch opens on it.
+abstract interface class CapabilitiesSource {
+  /// The server's answer; throws when it cannot be read.
+  Future<Capabilities> fetch();
+
+  /// The answer kept from an earlier run, or null.
+  Future<Capabilities?> readCached();
+
+  Future<void> writeCached(Capabilities capabilities);
+
+  /// How often the report is read again while the app is open.
+  Duration get refreshEvery;
+}
+
+/// The source of the report; null (the fakes, tests) means every part on.
+/// `API_URL` runs swap in [ApiCapabilitiesSource] (di.dart).
+final Provider<CapabilitiesSource?> capabilitiesSourceProvider =
+    Provider<CapabilitiesSource?>((ref) => null);
+
+/// THE capabilities every screen reads (one provider, read once at start and
+/// refreshed): the cached answer at once, the server's as soon as it lands,
+/// again every [CapabilitiesSource.refreshEvery] and on every return to the
+/// app, so a part the server turns on appears without a new release.
+final NotifierProvider<CapabilitiesController, CapabilityReport>
+capabilitiesProvider =
+    NotifierProvider<CapabilitiesController, CapabilityReport>(
+      CapabilitiesController.new,
+    );
+
+class CapabilitiesController extends Notifier<CapabilityReport> {
+  /// A return to the app reads again only once the last answer is this old
+  /// (the server caches it for a minute).
+  static const Duration resumeAfter = Duration(minutes: 1);
+
+  CapabilitiesSource? _source;
+  DateTime? _answeredAt;
+  Future<void>? _inFlight;
+
+  @override
+  CapabilityReport build() {
+    final source = ref.watch(capabilitiesSourceProvider);
+    _source = source;
+    if (source == null) return CapabilityReport.everything;
+    final timer = Timer.periodic(
+      source.refreshEvery,
+      (_) => unawaited(refresh()),
+    );
+    final lifecycle = AppLifecycleListener(onResume: _onResume);
+    ref.onDispose(() {
+      timer.cancel();
+      lifecycle.dispose();
+    });
+    unawaited(_start(source));
+    return const CapabilityReport();
+  }
+
+  Future<void> _start(CapabilitiesSource source) async {
+    try {
+      final cached = await source.readCached();
+      if (cached != null && ref.mounted && !state.confirmed) {
+        state = CapabilityReport(known: cached, settled: state.settled);
+      }
+    } on Object {
+      // No cache: the first answer comes from the server.
+    }
+    if (ref.mounted) await refresh();
+  }
+
+  void _onResume() {
+    final at = _answeredAt;
+    if (at == null || ref.read(clockProvider)().difference(at) >= resumeAfter) {
+      unawaited(refresh());
+    }
+  }
+
+  /// Reads the server again; a failed read keeps what is known.
+  Future<void> refresh() =>
+      _inFlight ??= _read().whenComplete(() => _inFlight = null);
+
+  Future<void> _read() async {
+    final source = _source;
+    if (source == null) return;
+    try {
+      final fresh = await source.fetch();
+      if (!ref.mounted) return;
+      _answeredAt = ref.read(clockProvider)();
+      state = CapabilityReport(known: fresh, confirmed: true, settled: true);
+      try {
+        await source.writeCached(fresh);
+      } on Object {
+        // The cache is a convenience; the answer already holds.
+      }
+    } on Object {
+      if (!ref.mounted) return;
+      state = CapabilityReport(
+        known: state.known,
+        confirmed: state.confirmed,
+        settled: true,
+      );
+    }
+  }
+}
+
+/// The server's report, with the last answer kept in shared preferences.
+class ApiCapabilitiesSource implements CapabilitiesSource {
+  ApiCapabilitiesSource(
+    this._dio, {
+    this.refreshEvery = const Duration(minutes: 5),
+  });
+
+  static const String _cacheKey = 'capabilities_report';
+
+  final Dio _dio;
+
+  @override
+  final Duration refreshEvery;
+
+  @override
+  Future<Capabilities> fetch() => fetchCapabilities(_dio);
+
+  @override
+  Future<Capabilities?> readCached() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_cacheKey);
+    if (raw == null) return null;
+    final json = jsonDecode(raw);
+    return json is Map<String, dynamic> ? Capabilities.fromJson(json) : null;
+  }
+
+  @override
+  Future<void> writeCached(Capabilities capabilities) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_cacheKey, jsonEncode(capabilities.toJson()));
+  }
+}
 
 /// Asks `GET /api/v1/capabilities` (public, booleans only) which parts the
-/// server runs. A server that cannot be read leaves every part on: nothing
-/// disappears on a flaky connection, and a part that is off still answers
+/// server runs; throws when the report cannot be read, so the caller keeps
+/// what it knew. A part that is off still answers
 /// `503 capability_unavailable`, which [isCapabilityUnavailable] recognises.
 Future<Capabilities> fetchCapabilities(Dio dio) async {
-  try {
-    final response = await dio.get<Map<String, dynamic>>(
-      '/api/v1/capabilities',
-    );
-    final data = response.data;
-    return data == null ? Capabilities.all : Capabilities.fromJson(data);
-  } on DioException {
-    return Capabilities.all;
+  final response = await dio.get<Map<String, dynamic>>('/api/v1/capabilities');
+  final data = response.data;
+  if (data == null) {
+    throw const FormatException('the capabilities report was empty');
   }
+  return Capabilities.fromJson(data);
 }
 
 /// True when [error] is the typed refusal of a part the deployment does not
@@ -109,8 +299,28 @@ bool isCapabilityUnavailable(Object error, [Capability? capability]) {
   return false;
 }
 
-/// Whether `capability` is on; unknown (loading, unreachable) reads as on.
+/// Whether a screen shows what exists of one part ([CapabilityReport.shows]);
+/// its readers rebuild only when that answer changes.
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final capabilityShownProvider = Provider.family<bool, Capability>(
+  (ref, capability) => ref.watch(capabilitiesProvider).shows(capability),
+);
+
+/// Whether a screen offers to make something new with one part
+/// ([CapabilityReport.allows]).
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final capabilityAllowedProvider = Provider.family<bool, Capability>(
+  (ref, capability) => ref.watch(capabilitiesProvider).allows(capability),
+);
+
+/// How a widget asks: [capabilityOn] to show what exists, [capabilityAllows]
+/// to offer making something new.
 extension CapabilityRef on WidgetRef {
   bool capabilityOn(Capability capability) =>
-      watch(capabilitiesProvider).value?.has(capability) ?? true;
+      watch(capabilityShownProvider(capability));
+
+  bool capabilityAllows(Capability capability) =>
+      watch(capabilityAllowedProvider(capability));
 }

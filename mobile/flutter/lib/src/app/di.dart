@@ -216,8 +216,8 @@ List<Override> fakeRepositoryOverrides({
               )),
   ),
   if (apiAuth)
-    capabilitiesProvider.overrideWith(
-      (ref) => fetchCapabilities(ref.watch(apiClientProvider)),
+    capabilitiesSourceProvider.overrideWith(
+      (ref) => ApiCapabilitiesSource(ref.watch(apiClientProvider)),
     ),
   if (apiAuth)
     authProvidersProvider.overrideWith(
@@ -403,13 +403,12 @@ List<Override> fakeRepositoryOverrides({
 /// Integrity on Android, App Attest on iPhone); the fake set sends none,
 /// like web's TEST_MODE. [fakeRepositoryOverrides] builds the same
 /// repository when `apiAuth` is set.
-Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
-  (ref) {
-    final dio = ref.watch(apiClientProvider);
-    return AuthRepositoryApi(
-      dio: dio,
-      persistenceService: ref.watch(persistenceServiceProvider),
-      integrity: platformAppIntegrity(dio),
-    );
-  },
-);
+Override apiAuthRepositoryOverride() =>
+    authRepositoryProvider.overrideWith((ref) {
+      final dio = ref.watch(apiClientProvider);
+      return AuthRepositoryApi(
+        dio: dio,
+        persistenceService: ref.watch(persistenceServiceProvider),
+        integrity: platformAppIntegrity(dio),
+      );
+    });

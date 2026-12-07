@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this._reply);
@@ -87,17 +91,14 @@ void main() {
     });
 
     test('the wire names are the report keys', () {
-      expect(
-        Capability.values.map((c) => c.wire),
-        <String>[
-          'uploads_images',
-          'uploads_video',
-          'reels',
-          'live',
-          'ads_media',
-          'realtime',
-        ],
-      );
+      expect(Capability.values.map((c) => c.wire), <String>[
+        'uploads_images',
+        'uploads_video',
+        'reels',
+        'live',
+        'ads_media',
+        'realtime',
+      ]);
     });
   });
 
@@ -121,20 +122,18 @@ void main() {
       expect(capabilities.uploadsImages, isTrue);
     });
 
-    test('leaves every part on when the server answers an error', () async {
+    test('throws when the server answers an error, so nothing is guessed', () {
       final dio = Dio()
         ..httpClientAdapter = _Adapter(
           (_) => _json(<String, String>{'error': 'x'}, 500),
         );
-      expect(await fetchCapabilities(dio), Capabilities.all);
+      expect(fetchCapabilities(dio), throwsA(isA<DioException>()));
     });
 
-    test('leaves every part on when the body is empty', () async {
+    test('throws when the body is empty', () {
       final dio = Dio()
-        ..httpClientAdapter = _Adapter(
-          (_) => ResponseBody.fromString('', 200),
-        );
-      expect(await fetchCapabilities(dio), Capabilities.all);
+        ..httpClientAdapter = _Adapter((_) => ResponseBody.fromString('', 200));
+      expect(fetchCapabilities(dio), throwsA(anything));
     });
   });
 
@@ -147,11 +146,195 @@ void main() {
     });
 
     test('is not fooled by another refusal or another error', () {
-      expect(
-        isCapabilityUnavailable(_refusal('service_unavailable')),
-        isFalse,
-      );
+      expect(isCapabilityUnavailable(_refusal('service_unavailable')), isFalse);
       expect(isCapabilityUnavailable(StateError('x')), isFalse);
     });
   });
+
+  group('CapabilityReport', () {
+    test('reading fails open, making fails closed, while nothing is known', () {
+      const report = CapabilityReport();
+      for (final capability in Capability.values) {
+        expect(report.shows(capability), isTrue, reason: '$capability');
+        expect(report.allows(capability), isFalse, reason: '$capability');
+      }
+    });
+
+    test('a cached answer is shown but allows nothing new', () {
+      const report = CapabilityReport(
+        known: Capabilities(reels: false),
+        settled: true,
+      );
+      expect(report.shows(Capability.reels), isFalse);
+      expect(report.shows(Capability.live), isTrue);
+      expect(report.allows(Capability.live), isFalse);
+    });
+
+    test('a confirmed answer allows what is on and nothing else', () {
+      const report = CapabilityReport(
+        known: Capabilities(reels: false, live: false),
+        confirmed: true,
+        settled: true,
+      );
+      expect(report.allows(Capability.reels), isFalse);
+      expect(report.allows(Capability.live), isFalse);
+      expect(report.allows(Capability.uploadsImages), isTrue);
+    });
+  });
+
+  group('capabilitiesProvider', () {
+    test('every part is on and answered with no source (the fakes)', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(capabilitiesProvider), CapabilityReport.everything);
+    });
+
+    testWidgets('opens on the cached answer, then takes the server answer', (
+      tester,
+    ) async {
+      final source = _Source(
+        cached: const Capabilities(reels: false),
+        answers: <Capabilities>[const Capabilities(live: false)],
+      );
+      final container = _container(source);
+      expect(container.read(capabilitiesProvider).settled, isFalse);
+      await tester.pump();
+      await tester.pump();
+      final report = container.read(capabilitiesProvider);
+      expect(report.confirmed, isTrue);
+      expect(report.known, const Capabilities(live: false));
+      expect(source.written, <Capabilities>[const Capabilities(live: false)]);
+      container.dispose();
+    });
+
+    testWidgets('a failed read keeps the cache and allows nothing new', (
+      tester,
+    ) async {
+      final source = _Source(
+        cached: const Capabilities(live: false),
+        answers: const <Capabilities>[],
+      );
+      final container = _container(source);
+      await tester.pump();
+      await tester.pump();
+      final report = container.read(capabilitiesProvider);
+      expect(report.settled, isTrue);
+      expect(report.confirmed, isFalse);
+      expect(report.shows(Capability.live), isFalse);
+      expect(report.shows(Capability.reels), isTrue);
+      expect(report.allows(Capability.reels), isFalse);
+      container.dispose();
+    });
+
+    testWidgets('a part the server turns on appears at the next refresh', (
+      tester,
+    ) async {
+      final source = _Source(
+        answers: <Capabilities>[
+          const Capabilities(reels: false, live: false),
+          Capabilities.all,
+        ],
+      );
+      final container = _container(source);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        container.read(capabilitiesProvider).shows(Capability.reels),
+        isFalse,
+      );
+      await tester.pump(source.refreshEvery);
+      await tester.pump();
+      final report = container.read(capabilitiesProvider);
+      expect(report.shows(Capability.reels), isTrue);
+      expect(report.allows(Capability.live), isTrue);
+      expect(source.fetches, 2);
+      container.dispose();
+    });
+
+    testWidgets('a return to the app reads again once the answer is stale', (
+      tester,
+    ) async {
+      final source = _Source(
+        answers: <Capabilities>[
+          const Capabilities(live: false),
+          Capabilities.all,
+        ],
+        refreshEvery: const Duration(hours: 1),
+      );
+      var now = DateTime(2026, 12, 7, 9);
+      final container = _container(source, clock: () => now);
+      await tester.pump();
+      await tester.pump();
+      expect(source.fetches, 1);
+      // A quick return reads nothing (the server caches for a minute).
+      now = now.add(const Duration(seconds: 20));
+      _leaveAndReturn(tester);
+      await tester.pump();
+      expect(source.fetches, 1);
+      now = now.add(CapabilitiesController.resumeAfter);
+      _leaveAndReturn(tester);
+      await tester.pump();
+      await tester.pump();
+      expect(source.fetches, 2);
+      expect(
+        container.read(capabilitiesProvider).shows(Capability.live),
+        isTrue,
+      );
+      container.dispose();
+    });
+  });
+}
+
+/// The app goes to the background and comes back, one state at a time.
+void _leaveAndReturn(WidgetTester tester) {
+  <AppLifecycleState>[
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ].forEach(tester.binding.handleAppLifecycleStateChanged);
+}
+
+ProviderContainer _container(
+  CapabilitiesSource source, {
+  DateTime Function()? clock,
+}) {
+  return ProviderContainer(
+    overrides: <Override>[
+      capabilitiesSourceProvider.overrideWithValue(source),
+      if (clock != null) clockProvider.overrideWithValue(clock),
+    ],
+  )..listen(capabilitiesProvider, (_, _) {});
+}
+
+class _Source implements CapabilitiesSource {
+  _Source({
+    required this.answers,
+    this.cached,
+    this.refreshEvery = const Duration(minutes: 5),
+  });
+
+  final List<Capabilities> answers;
+  final Capabilities? cached;
+  final List<Capabilities> written = <Capabilities>[];
+  int fetches = 0;
+
+  @override
+  final Duration refreshEvery;
+
+  @override
+  Future<Capabilities> fetch() async {
+    final index = fetches++;
+    if (index >= answers.length) throw StateError('offline');
+    return answers[index];
+  }
+
+  @override
+  Future<Capabilities?> readCached() async => cached;
+
+  @override
+  Future<void> writeCached(Capabilities capabilities) async =>
+      written.add(capabilities);
 }

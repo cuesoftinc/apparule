@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.navigationShell,
+    this.tabs = AppTab.values,
     this.messagesUnread = false,
     this.youImage,
     this.youName = 'You',
@@ -20,6 +21,10 @@ class AppShell extends StatelessWidget {
   });
 
   final StatefulNavigationShell navigationShell;
+
+  /// The tabs the bar draws; a branch with no tab is still reachable by a
+  /// link, which lands on its own quiet state.
+  final List<AppTab> tabs;
 
   /// Unread messages and unread order notifications dot the Messages tab.
   final bool messagesUnread;
@@ -34,6 +39,7 @@ class AppShell extends StatelessWidget {
     final onMedia = active == AppTab.reels;
     final bar = AppTabBar(
       active: active,
+      tabs: tabs,
       messagesUnread: messagesUnread,
       youImage: youImage,
       youName: youName,
