@@ -52,6 +52,22 @@ void main() {
     expect(await _viewerCurrency(account: 'AQ', device: 'AQ'), isNull);
   });
 
+  test('every euro area member prices in euros', () {
+    // The 21 members since Bulgaria joined on 1 January 2026.
+    const members = <String>[
+      'AT', 'BE', 'BG', 'HR', 'CY', 'EE', 'FI', 'FR', 'DE', 'GR', 'IE', //
+      'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PT', 'SK', 'SI', 'ES',
+    ];
+    for (final member in members) {
+      expect(currencyForRegion(member), 'EUR', reason: member);
+    }
+  });
+
+  test('a Bulgarian account or phone reads prices in euros', () async {
+    expect(await _viewerCurrency(account: 'BG'), 'EUR');
+    expect(await _viewerCurrency(device: 'BG'), 'EUR');
+  });
+
   test('every region currency is in the money table', () {
     expect(kRegionCurrencies, isNotEmpty);
     for (final entry in kRegionCurrencies.entries) {
