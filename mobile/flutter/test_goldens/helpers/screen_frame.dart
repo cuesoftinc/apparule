@@ -1,5 +1,6 @@
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -54,7 +55,21 @@ Widget screenFrame(
     child: Localizations(
       locale: const Locale('en'),
       delegates: appLocalizationsDelegates,
-      child: SizedBox(width: size.width, height: size.height, child: screen),
+      // The frame is the window: a phone frame reads the compact class and
+      // its own width whatever surface the harness pumps first.
+      child: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(size: size),
+          child: WindowInfo(
+            size: size,
+            child: SizedBox(
+              width: size.width,
+              height: size.height,
+              child: screen,
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

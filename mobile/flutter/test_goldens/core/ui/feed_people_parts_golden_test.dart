@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/golden_themes.dart';
 import '../../helpers/platform_golden.dart';
 
 const _caption =
@@ -102,6 +103,7 @@ void main() {
   platformGoldenTest(
     'Profile Header, Tabs and Notification Row',
     fileName: 'profile_parts',
+    pumpBeforeTest: precacheThenFrame,
     scenarios: <String, Widget Function()>{
       for (final kind in ProfileHeaderKind.values)
         kind.name: () => ProfileHeader(
