@@ -7,8 +7,7 @@
 // list that is loading, empty or failed takes the whole body, its state
 // centred in the space left.
 import clsx from "clsx";
-import { Calendar, ChevronLeft } from "lucide-react";
-import Link from "next/link";
+import { Calendar } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
@@ -64,7 +63,7 @@ function Chips({
     <div
       role="group"
       aria-label="Filter fashion weeks"
-      className="-mt-1.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
+      className="mt-[3px] flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
     >
       {FILTERS.map((f) => (
         <ChoiceChip
@@ -100,18 +99,19 @@ function ListSkeleton() {
 }
 
 function PaneHeader({ title }: { title: string }) {
+  const router = useRouter();
+  // The week's own route under 880: the page's title row (the phone header
+  // under 744); beside the list from 880 the list's title stands for it.
   return (
-    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center pt-4 min-[880px]:hidden">
-      <Link
-        href={HOME}
-        aria-label="Back to fashion weeks"
-        className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
-      >
-        <ChevronLeft size={24} aria-hidden />
-      </Link>
-      <h2 className="text-body-lg font-bold text-text">{title}</h2>
-      <span />
-    </header>
+    <div className="-mx-4 md:mx-0 md:mb-6 min-[880px]:hidden">
+      <PageHeader
+        title={title}
+        back={{
+          label: "Back to fashion weeks",
+          onBack: () => router.push(HOME),
+        }}
+      />
+    </div>
   );
 }
 
@@ -168,7 +168,7 @@ function WeekPane({
     <div
       data-testid="fashion-week"
       data-state={state.status === "ready" && !week ? "denied" : state.status}
-      className="flex min-h-screen flex-col px-4 min-[880px]:min-h-0 min-[880px]:shrink-0 min-[880px]:grow min-[880px]:px-0"
+      className="flex min-h-screen flex-col px-4 min-[880px]:min-h-0 min-[880px]:shrink-0 min-[880px]:grow md:px-0"
     >
       <PaneHeader title="Fashion Week" />
       {state.status === "loading" ? <PaneSkeleton /> : null}

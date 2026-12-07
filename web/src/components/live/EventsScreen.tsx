@@ -61,7 +61,7 @@ function Chips({
     <div
       role="group"
       aria-label="Filter events"
-      className="-mt-1.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
+      className="mt-[3px] flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
     >
       {[
         ...(filter.kind === "fashionWeek"

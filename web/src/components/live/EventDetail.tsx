@@ -127,9 +127,9 @@ export function EventDetailSkeleton() {
     <div data-testid="event-skeleton" className={PANE}>
       <Skeleton
         kind="media"
-        className="h-[220px] rounded-t-[32px] min-[880px]:h-[280px] min-[880px]:rounded-2xl"
+        className="h-[220px] rounded-t-[32px] md:h-[280px] md:rounded-2xl"
       />
-      <div className="flex flex-1 flex-col px-4 pt-5 min-[880px]:px-0 min-[880px]:pt-6">
+      <div className="flex flex-1 flex-col px-4 pt-5 md:px-0 md:pt-6">
         <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
         <SkeletonBlock className="mt-5 h-2.5 rounded-pill" />
@@ -181,7 +181,7 @@ function EventBody({
   const city = event.venue?.city ?? "Online";
   return (
     <article data-testid="event-detail" data-phase={phase} className={PANE}>
-      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-[32px] bg-raised min-[880px]:h-[280px] min-[880px]:rounded-2xl">
+      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-[32px] bg-raised md:h-[280px] md:rounded-2xl">
         {event.cover_url ? (
           <Image
             src={event.cover_url}
@@ -204,7 +204,7 @@ function EventBody({
           <ChevronLeft size={24} aria-hidden />
         </Link>
       </div>
-      <div className="flex flex-1 flex-col px-4 pt-5 min-[880px]:px-0 min-[880px]:pt-6">
+      <div className="flex flex-1 flex-col px-4 pt-5 md:px-0 md:pt-6">
         <div className="flex items-center gap-4">
           <DateBlock
             iso={event.starts_at}
