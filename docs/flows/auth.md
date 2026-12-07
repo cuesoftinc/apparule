@@ -404,25 +404,40 @@ screen with a fixed code.
   environment, [deploy runbook](../deploy-runbook.md#91-seeding-the-sandbox-ruling-c76)).
   The database keeps at most one such account (`account_one_review`) and never
   lets it be staff, an inert seed account, or linked to Google or Apple
-  (`account_review_is_plain`); it cannot become a designer (`403 forbidden`,
-  reason `review_account`). The fixed code never creates an account: with no
-  account at the address, or one the seed did not mark, it is a wrong guess.
+  (`account_review_is_plain`). Store review needs full access (App Store
+  guideline 2.1), so the account is an adult designer from the start: both
+  sides of the app can be walked. It never holds payout details and is never
+  paid out (`review_account_no_payout` refuses payout details on its designer
+  profile, a payout row for it, and marking an account that has payout
+  details); the payout form answers `403 forbidden`, reason
+  `payouts_unavailable`, "Payout details can't be added to this account.", and
+  its looks take no requests, as for any designer without verified payouts. The
+  fixed code never creates an account: with no account at the address, or one
+  the seed did not mark, it is a wrong guess.
+- The server refuses to start while `REVIEW_SIGNIN_EMAIL` is held by an account
+  that is not the marked one, so nobody's emailed codes stop silently; the
+  error names neither the address nor the code.
 - One audit line per use, each with its own `event`: `auth.review_signin.enabled`
   (at start), `auth.review_signin.requested` (with the source hash),
-  `auth.review_signin.failed` (`reason` `wrong_code`, or `no_live_request`:
-  the right code with no live request of that binding, never asked, expired or
-  spent), `auth.review_signin.signed_in` (with the account) and
-  `auth.review_signin.refused` (the right code, but the account at the address
-  cannot sign in this way; `reason` is `no_account`, `not_marked`, `staff`,
-  `linked`, `seeded` or `suspended`). Suspending the account stops it at once.
+  `auth.review_signin.request_refused` (with the source hash; `reason`
+  `resend_gap`, `requester_limit`, `address_limit`, `source_limit`,
+  `global_limit`, `human_proof`, `malformed_binding` or `email_unavailable`),
+  `auth.review_signin.failed` (`reason` `wrong_code`; `no_live_request`, the
+  right code with no live request of that binding, never asked, expired or
+  spent; `malformed_binding`; or `verify_limit`, refused by the source's verify
+  limit before the database), `auth.review_signin.signed_in` (with the
+  account) and `auth.review_signin.refused` (the right code, but the account at
+  the address cannot sign in this way; `reason` is `no_account`, `not_marked`
+  or `suspended`). Suspending the account stops it at once.
 - Its strength is the request limits, since the code is six digits and does not
   change by itself: the address takes at most `EMAIL_CODE_EMAIL_DAILY_LIMIT`
   requests a day, each tried at most `EMAIL_CODE_MAX_ATTEMPTS` times, so at most
   150 guesses a day with the defaults, which needs 8 sources (one source gets
-  about 20): about a 1 in 6,700 chance a day of finding the code. Remove both
-  settings when no review is pending, change the code after each review, and
-  read `auth.review_signin.failed` lines that are not the reviewer's as someone
-  guessing.
+  about 20): about a 1 in 6,700 chance a day of finding the code. Every guess
+  that does not sign in is one `failed` or `refused` line, which the monitor in
+  the [deploy runbook](../deploy-runbook.md#101-store-review-sign-in) counts. The settings
+  stay set while an app is in review on either store; change the code after
+  each review round.
 
 ### Account deletion
 
@@ -552,3 +567,4 @@ Events: `auth_signin_completed`, `auth_signin_failed`, `consent_recorded{documen
 - [ ] Code requests are rate limited per address and per source
 - [ ] Deleting the account revokes Apple first and a deleted account cannot sign in
 - [ ] The fixed review code opens only the marked review account, only after a code request, under the limits of any code
+- [ ] The review account is a designer with no payout details, and every refused request or guess at its address is one audit line
