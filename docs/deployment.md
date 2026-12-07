@@ -163,7 +163,10 @@ runs after a response: no background publisher, consumer loop or timer
 `segmentation` and `commerce` check the caller themselves (`INTERNAL_AUDIENCE`,
 their own URL; `INTERNAL_INVOKERS`, `common`'s service account; 503 when either
 is unset). `common` accepts the scheduler's invoker and `SETTLE_INVOKERS`
-(the uploads account) with audience `SCHEDULER_AUDIENCE`. Compose and Helm run
+(the uploads and segmentation accounts) with audience `SCHEDULER_AUDIENCE`:
+`segmentation` settles `common` after each capture result (`WAKE_COMMON_URL`),
+so a fit that outlasts common's own settle is read at once, not at the next
+captures pass, whose sweep would fail the session first after 180 s. Compose and Helm run
 every service all the time (no `K_SERVICE`): their publisher and consumers loop
 and no settle is issued.
 

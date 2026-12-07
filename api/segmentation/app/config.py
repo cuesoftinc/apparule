@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # (api/common's). Unset refuses every call.
     internal_audience: str = ""
     internal_invokers: str = ""
+    # api/common's URL: after it publishes a capture result the service settles common (POST /internal/settle, wake.py), so the result is
+    # read while the app still waits. Unset in compose and Helm, where common runs all the time.
+    wake_common_url: str = ""
 
     # Object storage. gcs in cloud (ADC); s3 for MinIO in compose/self-host.
     storage_driver: Literal["gcs", "s3"] = "gcs"

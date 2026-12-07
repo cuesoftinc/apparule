@@ -745,8 +745,10 @@ Every service scales to zero (S-9 as amended). CPU is allocated only during requ
 settles it with `POST /internal/settle` inside the request that caused it
 (shared-messaging.md "Scale to zero"): `uploads` settles `common`;
 `common` publishes its outbox before it answers and settles `segmentation` or
-`commerce`; and `common`'s own settle drains its consumers again for the
-results it caused. The `captures` sweep runs a settle every minute (staging:
+`commerce`; `common`'s own settle drains its consumers again for the
+results it caused; and `segmentation` settles `common` after each capture
+result, so a measurement that outlasts common's settle is not left for the
+captures sweep, which fails a session processing for 180 s before it drains. The `captures` sweep runs a settle every minute (staging:
 every 15 minutes), and each settle settles again the services whose published
 rows no answer has confirmed, so stuck work drains: the durable retry waits for
 the next pass, up to 15 minutes on staging. A call that got no answer in time

@@ -41,6 +41,7 @@ async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, met
         internal_audience="",
         internal_invoker_list=[],
         kafka_broker_list=["broker:9093"],
+        wake_common_url="",
     )
     built, warmed = [], []
 
@@ -57,3 +58,56 @@ async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, met
     monkeypatch.setattr(main, "build_pipeline", build)
     async with main.lifespan(main.app):
         assert built == warmed == [method]
+
+
+async def test_every_result_sent_settles_common_after_it_is_sent(monkeypatch):
+    settings = SimpleNamespace(
+        measure_method="mediapipe_2d_v2",
+        log_level="INFO",
+        pose_model_path="p",
+        segmentation_model_path="s",
+        contract_dir="c",
+        on_cloud_run=True,
+        internal_audience="",
+        internal_invoker_list=[],
+        kafka_broker_list=["broker:9093"],
+        wake_common_url="https://common.example",
+    )
+    order, handlers = [], {}
+    msg = {"session_id": "s1", "attempt": 1, "template": "women"}
+
+    class Producer(Started):
+        async def send(self, event, key, data, request_id):
+            order.append(("send", data["status"]))
+
+    class Consumer(Started):
+        def __init__(self, group, on, *args, **kwargs):
+            super().__init__()
+            handlers["ready"], handlers["failure"] = on["apparule.capture.ready"], args[-1]
+
+    class Waker:
+        def __init__(self, base, on_cloud_run):
+            assert (base, on_cloud_run) == ("https://common.example", True)
+
+        async def settle(self, reason):
+            order.append(("settle", reason))
+            return "settled"
+
+    async def run(m):
+        return {"status": "measured", "measurements": []}
+
+    pipeline = SimpleNamespace(warm=lambda: None, run=run, failed=lambda m: {"status": "failed"})
+    for name in ("Contract", "PoseAnalyzer"):
+        monkeypatch.setattr(main, name, Started)
+    monkeypatch.setattr(main, "Producer", Producer)
+    monkeypatch.setattr(main, "Consumer", Consumer)
+    monkeypatch.setattr(main, "CommonWaker", Waker)
+    monkeypatch.setattr(main, "BrokerGate", Gate)
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    monkeypatch.setattr(main, "configure_logging", lambda level: None)
+    monkeypatch.setattr(main, "from_settings", lambda s: object())
+    monkeypatch.setattr(main, "build_pipeline", lambda name, store, analyzer: pipeline)
+    async with main.lifespan(main.app):
+        await handlers["ready"](msg, "s1:1")
+        await handlers["failure"]("apparule.capture.ready", msg, "s1:1")
+    assert order == [("send", "measured"), ("settle", "apparule.capture.measured"), ("send", "failed"), ("settle", "apparule.capture.measured")]
