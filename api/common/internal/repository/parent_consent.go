@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -22,9 +23,11 @@ type ConsentRequest struct {
 	ParentEmail string
 	CreatedAt   time.Time
 	ExpiresAt   time.Time
-	RemindedAt  *time.Time
-	DecidedAt   *time.Time
-	Decision    *string
+	// SentAt is set once the email was accepted; an unsent request decides nothing.
+	SentAt     *time.Time
+	RemindedAt *time.Time
+	DecidedAt  *time.Time
+	Decision   *string
 	// The child's account, for the parent's page and the email.
 	Username    string
 	DisplayName string
@@ -32,12 +35,12 @@ type ConsentRequest struct {
 	State       string
 }
 
-const consentRequestColumns = `r.id, r.account_id, r.parent_email, r.created_at, r.expires_at, r.reminded_at, r.decided_at, r.decision,
+const consentRequestColumns = `r.id, r.account_id, r.parent_email, r.created_at, r.expires_at, r.sent_at, r.reminded_at, r.decided_at, r.decision,
 	a.username, a.display_name, coalesce(a.email, ''), coalesce(a.parent_consent_state, '')`
 
 func scanConsentRequest(row pgx.Row) (*ConsentRequest, error) {
 	var c ConsentRequest
-	err := row.Scan(&c.ID, &c.AccountID, &c.ParentEmail, &c.CreatedAt, &c.ExpiresAt, &c.RemindedAt, &c.DecidedAt, &c.Decision,
+	err := row.Scan(&c.ID, &c.AccountID, &c.ParentEmail, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.RemindedAt, &c.DecidedAt, &c.Decision,
 		&c.Username, &c.DisplayName, &c.AccountMail, &c.State)
 	if err != nil {
 		return nil, translate(err)
@@ -58,11 +61,48 @@ func ParentConsentStateOf(ctx context.Context, tx pgx.Tx, accountID string) (str
 	return state, translate(err)
 }
 
-// LatestConsentRequest is the account's newest request, ErrNotFound when none.
+// LatestConsentRequest is the account's newest sent request, ErrNotFound when none.
 func LatestConsentRequest(ctx context.Context, tx pgx.Tx, accountID string) (*ConsentRequest, error) {
 	return scanConsentRequest(tx.QueryRow(ctx, `SELECT `+consentRequestColumns+`
 		FROM parent_consent_request r JOIN account a ON a.id = r.account_id
-		WHERE r.account_id = $1 ORDER BY r.created_at DESC, r.id DESC LIMIT 1`, accountID))
+		WHERE r.account_id = $1 AND r.sent_at IS NOT NULL ORDER BY r.created_at DESC, r.id DESC LIMIT 1`, accountID))
+}
+
+// CurrentConsentRequest is the sent request GET /me shows: the newest one
+// still open, else the newest one, ErrNotFound when none was sent.
+func CurrentConsentRequest(ctx context.Context, tx pgx.Tx, accountID string) (*ConsentRequest, error) {
+	return scanConsentRequest(tx.QueryRow(ctx, `SELECT `+consentRequestColumns+`
+		FROM parent_consent_request r JOIN account a ON a.id = r.account_id
+		WHERE r.account_id = $1 AND r.sent_at IS NOT NULL
+		ORDER BY r.decided_at IS NULL DESC, r.created_at DESC, r.id DESC LIMIT 1`, accountID))
+}
+
+// DeclinedConsentEmail is the address of the newest parent or guardian who
+// declined the account, "" when nobody has.
+func DeclinedConsentEmail(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	var email string
+	err := tx.QueryRow(ctx, `SELECT parent_email FROM parent_consent_request
+		WHERE account_id = $1 AND decision = 'declined' ORDER BY decided_at DESC LIMIT 1`, accountID).Scan(&email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return email, err
+}
+
+// DeclinedConsentAt is when the newest decline was made.
+func DeclinedConsentAt(ctx context.Context, tx pgx.Tx, accountID string) (time.Time, error) {
+	var at time.Time
+	err := tx.QueryRow(ctx, `SELECT decided_at FROM parent_consent_request
+		WHERE account_id = $1 AND decision = 'declined' ORDER BY decided_at DESC LIMIT 1`, accountID).Scan(&at)
+	return at, translate(err)
+}
+
+// ConsentRequestsTo counts the requests made to one address, from any
+// account, after since.
+func ConsentRequestsTo(ctx context.Context, tx pgx.Tx, parentEmail string, since time.Time) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM parent_consent_request WHERE parent_email = $1 AND created_at > $2`, parentEmail, since).Scan(&n)
+	return n, err
 }
 
 // LockConsentRequest reads one request for update.
@@ -79,17 +119,27 @@ func ConsentRequestsSince(ctx context.Context, tx pgx.Tx, accountID string, sinc
 	return n, err
 }
 
-// InsertConsentRequest stores a new request and closes every open one of the
-// account as replaced, so only the newest link works.
+// InsertConsentRequest stores a new request, not yet sent. Every earlier
+// link keeps working until MarkConsentSent replaces it, so an email that
+// fails never kills a link the parent already holds.
 func InsertConsentRequest(ctx context.Context, tx pgx.Tx, accountID, parentEmail string, now, expires time.Time) (string, error) {
-	if _, err := tx.Exec(ctx, `UPDATE parent_consent_request SET decision = 'replaced', decided_at = $2
-		WHERE account_id = $1 AND decided_at IS NULL`, accountID, now); err != nil {
-		return "", err
-	}
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO parent_consent_request (account_id, parent_email, created_at, expires_at)
 		VALUES ($1, $2, $3, $4) RETURNING id`, accountID, parentEmail, now, expires).Scan(&id)
 	return id, err
+}
+
+// MarkConsentSent records that the request's email was accepted, and closes
+// every other open request of the account as replaced, so only the newest
+// sent link works.
+func MarkConsentSent(ctx context.Context, tx pgx.Tx, id string, at time.Time) (accountID string, err error) {
+	if err := tx.QueryRow(ctx, `UPDATE parent_consent_request SET sent_at = $2 WHERE id = $1 AND sent_at IS NULL
+		RETURNING account_id`, id, at).Scan(&accountID); err != nil {
+		return "", translate(err)
+	}
+	_, err = tx.Exec(ctx, `UPDATE parent_consent_request SET decision = 'replaced', decided_at = $3
+		WHERE account_id = $1 AND id <> $2 AND decided_at IS NULL`, accountID, id, at)
+	return accountID, err
 }
 
 // DeleteConsentRequest removes a request whose email could not be sent.
@@ -117,21 +167,40 @@ func CloseOpenConsentRequests(ctx context.Context, tx pgx.Tx, accountID string, 
 func DueConsentReminders(ctx context.Context, tx pgx.Tx, cutoff, now time.Time) ([]*ConsentRequest, error) {
 	return consentRequests(ctx, tx, `SELECT `+consentRequestColumns+`
 		FROM parent_consent_request r JOIN account a ON a.id = r.account_id
-		WHERE r.decided_at IS NULL AND r.reminded_at IS NULL AND r.created_at <= $1 AND r.expires_at > $2
+		WHERE r.decided_at IS NULL AND r.sent_at IS NOT NULL AND r.reminded_at IS NULL AND r.created_at <= $1 AND r.expires_at > $2
 		ORDER BY r.created_at LIMIT 200 FOR UPDATE OF r SKIP LOCKED`, cutoff, now)
 }
 
-// MarkConsentReminded records the reminder.
+// MarkConsentReminded claims the reminder before it is sent, so two sweeps
+// never send it twice.
 func MarkConsentReminded(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
 	_, err := tx.Exec(ctx, `UPDATE parent_consent_request SET reminded_at = $2 WHERE id = $1`, id, at)
 	return err
+}
+
+// UnmarkConsentReminded gives back a reminder that could not be sent, so the
+// next sweep tries it again.
+func UnmarkConsentReminded(ctx context.Context, tx pgx.Tx, id string) error {
+	_, err := tx.Exec(ctx, `UPDATE parent_consent_request SET reminded_at = NULL WHERE id = $1 AND decided_at IS NULL`, id)
+	return err
+}
+
+// ForgetConsentAddresses blanks the parent's address on requests that were
+// replaced or ran out before cutoff and are not the account's newest. The
+// declined address stays (only that parent may be asked again), and so does
+// the one that approved (the record of who agreed).
+func ForgetConsentAddresses(ctx context.Context, tx pgx.Tx, cutoff time.Time) (int64, error) {
+	tag, err := tx.Exec(ctx, `UPDATE parent_consent_request r SET parent_email = ''
+		WHERE r.decision IN ('replaced', 'expired') AND r.decided_at < $1 AND r.parent_email <> ''
+		  AND EXISTS (SELECT 1 FROM parent_consent_request n WHERE n.account_id = r.account_id AND n.created_at > r.created_at)`, cutoff)
+	return tag.RowsAffected(), err
 }
 
 // ExpiredConsentRequests are open requests whose link has run out at now.
 func ExpiredConsentRequests(ctx context.Context, tx pgx.Tx, now time.Time) ([]*ConsentRequest, error) {
 	return consentRequests(ctx, tx, `SELECT `+consentRequestColumns+`
 		FROM parent_consent_request r JOIN account a ON a.id = r.account_id
-		WHERE r.decided_at IS NULL AND r.expires_at <= $1
+		WHERE r.decided_at IS NULL AND r.sent_at IS NOT NULL AND r.expires_at <= $1
 		ORDER BY r.expires_at LIMIT 200 FOR UPDATE OF r SKIP LOCKED`, now)
 }
 

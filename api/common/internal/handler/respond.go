@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -42,7 +43,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, repository.ErrConflict):
 		writeError(w, http.StatusConflict, "conflict", "That already exists", nil)
 	default:
-		slog.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "error", err)
+		route, path := middleware.RouteOf(r)
+		slog.ErrorContext(r.Context(), "request failed", "route", route, "path", path, "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong", nil)
 	}
 }

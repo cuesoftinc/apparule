@@ -1,41 +1,40 @@
 package router
 
 import (
-	"strings"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 )
 
-// Every write the API serves is sorted: held until a parent or guardian
-// approves a 13 to 17 account, or open to it. A new write route in neither
-// list fails here, so nobody adds a way to post, message, be measured or order
-// that skips the parent's approval.
-func TestEveryWriteRouteIsSortedForParentConsent(t *testing.T) {
+// A held account (13 to 17, not approved) reaches only its Parent Approval
+// screen: these routes, and nothing else. Adding a route here opens it to a
+// child no parent has approved, so the list is spelled out in full.
+func TestOnlyTheParentApprovalScreenIsOpenToAHeldAccount(t *testing.T) {
+	want := []string{
+		"DELETE /api/v1/me/devices/{token}",
+		"GET /api/v1/me",
+		"GET /api/v1/parent-consent/{token}",
+		"POST /api/v1/me/deletion",
+		"POST /api/v1/me/devices",
+		"POST /api/v1/me/parent-consent",
+		"POST /api/v1/parent-consent/{token}",
+		"PUT /api/v1/me/age-band",
+	}
+	if got := slices.Sorted(maps.Keys(parentOpen)); !slices.Equal(got, want) {
+		t.Fatalf("open to a held account:\n got %v\nwant %v", got, want)
+	}
 	served := map[string]bool{}
 	for _, pattern := range Routes(&handler.Handlers{}) {
 		served[pattern] = true
-		if strings.HasPrefix(pattern, "GET ") {
-			if parentHeld[pattern] {
-				t.Errorf("%s is a read and is never held", pattern)
-			}
-			continue
-		}
-		switch {
-		case parentHeld[pattern] && parentOpen[pattern]:
-			t.Errorf("%s is both held and open", pattern)
-		case !parentHeld[pattern] && !parentOpen[pattern]:
-			t.Errorf("%s is a write in neither parentHeld nor parentOpen", pattern)
+	}
+	for pattern := range parentOpen {
+		if !served[pattern] {
+			t.Errorf("%s is open but not served", pattern)
 		}
 	}
-	for _, list := range []map[string]bool{parentHeld, parentOpen} {
-		for pattern := range list {
-			if !served[pattern] {
-				t.Errorf("%s is listed but not served", pattern)
-			}
-		}
-	}
-	if len(parentHeld) < 40 {
-		t.Fatalf("only %d held routes were read", len(parentHeld))
+	if held := len(served) - len(parentOpen); held < 150 {
+		t.Fatalf("only %d held routes were read", held)
 	}
 }

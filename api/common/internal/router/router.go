@@ -28,22 +28,21 @@ func Routes(h *handler.Handlers) []string {
 	return out
 }
 
-// ParentHeld reports whether a route waits for a parent or guardian's approval.
-func ParentHeld(pattern string) bool { return parentHeld[pattern] }
-
-// ParentOpen reports whether a write stays open to a waiting account.
+// ParentOpen reports whether a route stays open to a held account: one its
+// Parent Approval screen needs. Every other route refuses it.
 func ParentOpen(pattern string) bool { return parentOpen[pattern] }
 
 func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string, ready Readiness, jobs *handler.Jobs, settle *handler.Settle) http.Handler {
 	api := http.NewServeMux()
 	for pattern, fn := range apiRoutes(h) {
-		if parentHeld[pattern] {
+		if !parentOpen[pattern] {
 			fn = h.AwaitingParent(fn)
 		}
-		api.Handle(pattern, fn)
+		api.Handle(pattern, middleware.Route(fn))
 	}
 
-	root := http.NewServeMux()
+	mux := http.NewServeMux()
+	root := routedMux{mux}
 	root.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"healthy"}`))
@@ -87,7 +86,18 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	}
 	root.Handle("/api/v1/", auth(api))
 
-	return middleware.Chain(root, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.CORS(corsOrigins))
+	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.CORS(corsOrigins))
+}
+
+// routedMux records every route it serves for the request line (middleware.Route).
+type routedMux struct{ *http.ServeMux }
+
+func (m routedMux) Handle(pattern string, h http.Handler) {
+	m.ServeMux.Handle(pattern, middleware.Route(h))
+}
+
+func (m routedMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	m.Handle(pattern, http.HandlerFunc(h))
 }
 
 func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {

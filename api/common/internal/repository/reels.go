@@ -156,7 +156,7 @@ func RepostedBy(ctx context.Context, tx pgx.Tx, viewerID string, postIDs []strin
 				WHERE r2.post_id = r.post_id AND NOT app_blocked($1, r2.account_id))
 		FROM repost r JOIN account a ON a.id = r.account_id JOIN designer_profile d ON d.account_id = a.id
 		JOIN follow rf ON rf.designer_id = d.id AND rf.follower_id = $1
-		WHERE r.post_id::text = ANY($2) AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)
+		WHERE r.post_id::text = ANY($2) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
 		ORDER BY r.post_id, r.created_at DESC`, viewerID, postIDs)
 	if err != nil {
 		return nil, err

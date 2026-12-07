@@ -812,7 +812,7 @@ func TestMinorsRules(t *testing.T) {
 	c := newChat(t)
 	adult, adult2, minor, minor2 := c.user(t, "adult"), c.user(t, "adult2"), c.user(t, "minor"), c.user(t, "minor2")
 	c.adult(t, adult, adult2)
-	c.sql(t, `UPDATE account SET age_band = '13_17' WHERE id = ANY($1::uuid[])`, []string{minor.AccountID, minor2.AccountID})
+	c.sql(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = ANY($1::uuid[])`, []string{minor.AccountID, minor2.AccountID})
 	// Adult to minor non-follower: refused. Minor to adult, minor to minor: a request.
 	if status, out := c.do(t, adult, "POST", "/conversations", map[string]any{"members": []string{minor.AccountID}}); status != 409 || errCode(out) != "messaging_unavailable" {
 		t.Fatalf("adult to minor: %d %v", status, out)

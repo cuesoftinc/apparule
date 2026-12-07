@@ -480,6 +480,7 @@ func TestSponsoredCardsAreInterleavedAfterTheThirdAndEveryFifthAndNeverForMinors
 	// A minor or unknown-age viewer never reaches the slotter at all.
 	minor := g.signIn(t, "uid-minor", "minor@example.com")
 	g.call(t, minor, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-minor@example.com"})
+	g.exec(t, `UPDATE account SET parent_consent_state = 'approved' WHERE id = $1`, minor.AccountID)
 	g.follow(t, minor, ada)
 	before := sl.asked
 	_, mf := g.call(t, minor, "GET", "/feed?tab=following&limit=10", nil)

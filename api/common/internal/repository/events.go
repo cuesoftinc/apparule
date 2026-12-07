@@ -15,7 +15,7 @@ const eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts
 	ha.id, ha.username, ha.display_name, ha.avatar_url, d.verified,
 	fw.id, fw.slug, fw.name,
 	e.status, e.going_count, e.interested_count, r.state, r.remind,
-	e.live_stream_id, ls.status, e.created_by, e.hidden_by_moderation, ha.suspended_at IS NOT NULL`
+	e.live_stream_id, ls.status, e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE)`
 
 const eventHostJoin = `
 	LEFT JOIN designer_profile d ON d.id = e.host_id
@@ -30,7 +30,7 @@ const eventFrom = ` FROM event e` + eventHostJoin + `
 // eventListed keeps drafts, cancelled and hidden events, suspended hosts and
 // blocked hosts out of public lists.
 const eventListed = ` e.status = 'published' AND NOT e.hidden_by_moderation
-	AND (ha.id IS NULL OR (ha.suspended_at IS NULL AND NOT app_blocked(ha.id, $1)))`
+	AND (ha.id IS NULL OR (ha.suspended_at IS NULL AND ha.parent_held IS NOT TRUE AND NOT app_blocked(ha.id, $1)))`
 
 func scanEvent(r pgx.Row) (*model.Event, error) {
 	var e model.Event
@@ -253,7 +253,7 @@ func EventAttendees(ctx context.Context, tx pgx.Tx, eventID, hostAccountID, stat
 			d.id IS NOT NULL AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $2::uuid AND f.designer_id = d.id),
 			coalesce(a.profile_location->>'city', '')
 		FROM event_rsvp r JOIN account a ON a.id = r.account_id LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE r.event_id = $1 AND r.state = $5 AND a.suspended_at IS NULL AND ($2::uuid IS NULL OR NOT app_blocked(a.id, $2))
+		WHERE r.event_id = $1 AND r.state = $5 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND ($2::uuid IS NULL OR NOT app_blocked(a.id, $2))
 		ORDER BY r.created_at, a.id OFFSET $3 LIMIT $4`, eventID, nullIfEmpty(hostAccountID), offset, limit, state)
 	if err != nil {
 		return nil, err
@@ -288,7 +288,7 @@ func EventRsvpAccounts(ctx context.Context, tx pgx.Tx, eventID string, remindOnl
 func eventRsvpAccounts(ctx context.Context, tx pgx.Tx, eventID string, remindOnly bool) ([]string, error) {
 	return ids(ctx, tx, `SELECT r.account_id::text FROM event_rsvp r JOIN account a ON a.id = r.account_id
 		LEFT JOIN designer_profile d ON d.id = (SELECT host_id FROM event WHERE id = $1)
-		WHERE r.event_id = $1 AND (r.remind OR NOT $2) AND a.suspended_at IS NULL AND (d.account_id IS NULL OR NOT app_blocked(a.id, d.account_id))
+		WHERE r.event_id = $1 AND (r.remind OR NOT $2) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (d.account_id IS NULL OR NOT app_blocked(a.id, d.account_id))
 		ORDER BY r.created_at, r.account_id`, eventID, remindOnly)
 }
 

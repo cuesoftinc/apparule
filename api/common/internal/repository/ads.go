@@ -674,7 +674,7 @@ func AdCandidates(ctx context.Context, tx pgx.Tx, viewerID, placement string, li
 		WHERE c.status = 'active' AND c.commerce_state = 'active' AND c.paid_at IS NOT NULL AND cr.review_state = 'approved'
 		  AND c.starts_at <= now() AND c.ends_at > now() AND c.spent_minor < c.budget_minor
 		  AND $2 = ANY(c.placements) AND c.account_id <> $1
-		  AND a.suspended_at IS NULL AND a.deletion_state = 'active'
+		  AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active'
 		  AND NOT app_blocked(c.account_id, $1)
 		  AND NOT EXISTS (SELECT 1 FROM ad_hide h WHERE h.account_id = $1 AND h.campaign_id = c.id)
 		  AND (cr.kind <> 'promoted_post' OR EXISTS (SELECT 1 FROM post p WHERE p.id = cr.post_id AND p.hidden_at IS NULL AND p.playback_state = 'ready'))
@@ -757,7 +757,7 @@ func AdAudienceSize(ctx context.Context, tx pgx.Tx, advertiserAccountID, designe
 	}
 	var n int64
 	err := tx.QueryRow(ctx, `SELECT count(*) FROM account v
-		WHERE v.age_band = '18_plus' AND v.suspended_at IS NULL AND v.deletion_state = 'active'
+		WHERE v.age_band = '18_plus' AND v.suspended_at IS NULL AND v.parent_held IS NOT TRUE AND v.deletion_state = 'active'
 		  AND v.id <> $1 AND NOT app_blocked($1, v.id)
 		  AND (jsonb_array_length($4::jsonb) = 0 OR EXISTS (
 		        SELECT 1 FROM jsonb_array_elements($4::jsonb) r WHERE v.profile_location->>'country' = r->>'country'

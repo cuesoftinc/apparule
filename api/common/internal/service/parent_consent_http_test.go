@@ -106,7 +106,7 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 	g.mail.mu.Lock()
 	sent := g.mail.sent[len(g.mail.sent)-1]
 	g.mail.mu.Unlock()
-	if !strings.Contains(sent.Subject, "approve") || !strings.Contains(sent.Text, "Apparule") || !strings.Contains(sent.Text, "https://apparule.test/parent-consent/") {
+	if !strings.Contains(strings.ToLower(sent.Subject), "approve") || !strings.Contains(sent.Text, "Apparule") || !strings.Contains(sent.Text, "https://apparule.test/parent-consent/") {
 		t.Fatalf("email: %q %q", sent.Subject, sent.Text)
 	}
 	// A retried answer inside ten minutes sends nothing new.
@@ -119,14 +119,11 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 		t.Fatal("a teen waits for the parent")
 	}
 
-	// Browsing stays open; posting, messaging, measuring and ordering wait.
+	// Held: every route but the Parent Approval screen's refuses, reads too.
 	ada := g.person(t, "ada")
-	if st, _ := g.call(t, p, "GET", "/feed", nil); st != 200 {
-		t.Fatalf("feed: %d", st)
-	}
 	held := 0
 	for _, pattern := range router.Routes(&handler.Handlers{}) {
-		if !router.ParentHeld(pattern) {
+		if router.ParentOpen(pattern) {
 			continue
 		}
 		method, path, _ := strings.Cut(pattern, " ")
@@ -137,8 +134,20 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 		}
 		held++
 	}
-	if held < 40 {
+	if held < 150 {
 		t.Fatalf("only %d held routes were tried", held)
+	}
+	for _, read := range []string{"/feed", "/explore", "/notifications", "/profiles/" + ada.Username, "/inbox"} {
+		if st, body := g.call(t, p, "GET", read, nil); st != 403 || glueReason(body) != "parent_consent_pending" {
+			t.Fatalf("GET %s for a waiting teen: %d %v", read, st, body)
+		}
+	}
+	// The screen's own calls stay open.
+	if st, me := g.call(t, p, "GET", "/me", nil); st != 200 || consentOf(t, me)["state"] != "pending" {
+		t.Fatalf("GET /me: %d %v", st, me)
+	}
+	if st, body := g.call(t, p, "POST", "/me/devices", map[string]any{"token": "fcm-teen", "platform": "ios"}); st == 403 {
+		t.Fatalf("a waiting teen keeps the push that tells them the answer: %d %v", st, body)
 	}
 	if st, body := g.call(t, p, "POST", "/conversations", map[string]any{"member_ids": []string{ada.AccountID}, "body": "hi"}); st != 403 || glueReason(body) != "parent_consent_pending" {
 		t.Fatalf("messaging: %d %v", st, body)
@@ -297,7 +306,7 @@ func TestParentConsentResendReminderExpiryAndDecline(t *testing.T) {
 		t.Fatal("an expired link approved nothing")
 	}
 
-	// A fresh link the parent declines: the teen keeps browsing only.
+	// A fresh link the parent declines: the teen stays held.
 	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "ife-mum@example.com"}); st != 200 {
 		t.Fatalf("send again: %d %v", st, body)
 	}
@@ -308,8 +317,10 @@ func TestParentConsentResendReminderExpiryAndDecline(t *testing.T) {
 	if _, me := g.call(t, p, "GET", "/me", nil); consentOf(t, me)["state"] != "declined" {
 		t.Fatalf("GET /me after decline: %v", me["parent_consent"])
 	}
-	if st, body := g.call(t, p, "POST", "/posts", map[string]any{}); st != 403 || glueReason(body) != "parent_consent_pending" {
-		t.Fatalf("a declined teen posts: %d %v", st, body)
+	for _, call := range [][2]string{{"POST", "/posts"}, {"GET", "/feed"}} {
+		if st, body := g.call(t, p, call[0], call[1], map[string]any{}); st != 403 || glueReason(body) != "parent_consent_pending" {
+			t.Fatalf("a declined teen %s %s: %d %v", call[0], call[1], st, body)
+		}
 	}
 }
 

@@ -1,0 +1,77 @@
+package middleware
+
+import (
+	"context"
+	"net/http"
+	"regexp"
+	"strings"
+)
+
+// secretWildcards are path values that work as credentials: a parent's
+// approval link, a device's push token and a signed ad serve id. They are
+// logged as their wildcard, never as the value (engineering.md §5).
+var secretWildcards = map[string]bool{"token": true, "serve_id": true}
+
+// SecretWildcard reports whether a route wildcard carries a credential.
+func SecretWildcard(name string) bool { return secretWildcards[name] }
+
+var wildcardRE = regexp.MustCompile(`\{([a-z_]+)(\.\.\.)?\}`)
+
+// unmatchedSegment is the longest path segment an unmatched request logs as
+// is; anything longer may be a token and is logged as "*".
+const unmatchedSegment = 24
+
+const routeKey ctxKey = 200
+
+type route struct{ r *http.Request }
+
+// Route records the request a ServeMux matched, so the request line logs its
+// route template instead of the raw path. Every handler the router serves
+// is wrapped in it.
+func Route(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if rt, ok := r.Context().Value(routeKey).(*route); ok {
+			rt.r = r
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func withRoute(ctx context.Context) (context.Context, *route) {
+	rt := &route{}
+	return context.WithValue(ctx, routeKey, rt), rt
+}
+
+// RouteOf is the matched route template ("" when nothing matched) and the
+// path to log: the template with its values filled in, except the secret
+// ones. An unmatched path logs every long segment as "*".
+func RouteOf(r *http.Request) (template, path string) {
+	if r.Pattern == "" || strings.HasSuffix(r.Pattern, "/") {
+		return "", maskLong(r.URL.Path)
+	}
+	_, tmpl, ok := strings.Cut(r.Pattern, " ")
+	if !ok {
+		tmpl = r.Pattern
+	}
+	path = wildcardRE.ReplaceAllStringFunc(tmpl, func(m string) string {
+		name := wildcardRE.FindStringSubmatch(m)[1]
+		if secretWildcards[name] {
+			return m
+		}
+		if v := r.PathValue(name); v != "" {
+			return maskLong(v)
+		}
+		return m
+	})
+	return r.Pattern, path
+}
+
+func maskLong(p string) string {
+	parts := strings.Split(p, "/")
+	for i, s := range parts {
+		if len(s) > unmatchedSegment {
+			parts[i] = "*"
+		}
+	}
+	return strings.Join(parts, "/")
+}

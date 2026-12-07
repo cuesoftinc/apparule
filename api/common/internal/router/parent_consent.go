@@ -1,126 +1,19 @@
 package router
 
-// parentHeld are the routes a 13 to 17 account cannot use until a parent or
-// guardian approves it from the emailed link: posting, messaging, being
-// measured and ordering (and the selling and hosting built on them). Every
-// other write is in parentOpen; TestEveryWriteRouteIsSortedForParentConsent
-// fails a new write route that is in neither.
-var parentHeld = map[string]bool{
-	// Measured: the vault and its captures.
-	"POST /api/v1/me/sessions":                       true,
-	"POST /api/v1/sessions/{id}/save":                true,
-	"POST /api/v1/sessions/{id}/poses/{pose}/ticket": true,
-	"PATCH /api/v1/sessions/{id}/measurements":       true,
-	"POST /api/v1/sessions/{id}/exports":             true,
-	// Posting.
-	"POST /api/v1/posts":               true,
-	"POST /api/v1/posts/{id}/comments": true,
-	"POST /api/v1/posts/{id}/repost":   true,
-	"POST /api/v1/media/tickets":       true,
-	"POST /api/v1/media/appeals":       true,
-	"POST /api/v1/stories":             true,
-	"POST /api/v1/live/{id}/comments":  true,
-	"POST /api/v1/events":              true,
-	"PATCH /api/v1/events/{id}":        true,
-	"DELETE /api/v1/events/{id}":       true,
-	// Hosting live.
-	"POST /api/v1/live":                                             true,
-	"POST /api/v1/live/{id}/ingest":                                 true,
-	"POST /api/v1/live/{id}/start":                                  true,
-	"POST /api/v1/live/{id}/end":                                    true,
-	"POST /api/v1/live/{id}/pin":                                    true,
-	"POST /api/v1/live/{id}/slow-mode":                              true,
-	"POST /api/v1/live/{id}/replay":                                 true,
-	"POST /api/v1/stories/{id}/reply":                               true,
-	"POST /api/v1/conversations":                                    true,
-	"PATCH /api/v1/conversations/{id}":                              true,
-	"POST /api/v1/conversations/{id}/messages":                      true,
-	"PUT /api/v1/conversations/{id}/messages/{message_id}/reaction": true,
-	"POST /api/v1/conversations/{id}/accept":                        true,
-	"POST /api/v1/conversations/{id}/members":                       true,
-	"POST /api/v1/conversations/{id}/attachments/tickets":           true,
-	// Ordering, and selling.
-	"POST /api/v1/posts/{id}/requests":               true,
-	"POST /api/v1/requests/{id}/cancel":              true,
-	"POST /api/v1/requests/{id}/quote":               true,
-	"POST /api/v1/requests/{id}/decline":             true,
-	"POST /api/v1/requests/{id}/status":              true,
-	"POST /api/v1/requests/{id}/pay":                 true,
-	"POST /api/v1/requests/{id}/verify-payment":      true,
-	"POST /api/v1/requests/{id}/confirm-delivery":    true,
-	"POST /api/v1/requests/{id}/dispute":             true,
-	"POST /api/v1/requests/{id}/messages":            true,
-	"POST /api/v1/requests/{id}/attachments/tickets": true,
-	"POST /api/v1/designer-profile":                  true,
-	"POST /api/v1/designer/payout-account":           true,
-	"POST /api/v1/designer/payout-account/resolve":   true,
-	"POST /api/v1/ads/campaigns":                     true,
-	"PATCH /api/v1/ads/campaigns/{id}":               true,
-	"DELETE /api/v1/ads/campaigns/{id}":              true,
-	"POST /api/v1/ads/campaigns/{id}/submit":         true,
-	"POST /api/v1/ads/campaigns/{id}/pay":            true,
-	"POST /api/v1/ads/campaigns/{id}/verify-payment": true,
-	"POST /api/v1/ads/campaigns/{id}/pause":          true,
-	"POST /api/v1/ads/campaigns/{id}/appeal":         true,
-	"POST /api/v1/ads/campaigns/{id}/resume":         true,
-	"POST /api/v1/ads/campaigns/{id}/end":            true,
-	"POST /api/v1/ads/campaigns/{id}/cancel":         true,
-}
-
-// parentOpen are the writes a waiting account keeps: its own account and its
-// answer, browsing (likes, saves, follows, views, RSVPs, reactions), leaving or
-// declining, removing its own things, and every safety control.
+// parentOpen are the only routes a held account (13 to 17, and no parent or
+// guardian has approved it: waiting, declined or expired) may call: what its
+// Parent Approval screen needs to show the state, send the link again, keep
+// the push that tells it the answer, and delete the account. Signing out is
+// outside /api/v1. The parent's own link needs no session. Every other route
+// refuses a held account with parent_consent_pending (handler.AwaitingParent);
+// TestOnlyTheParentApprovalScreenIsOpenToAHeldAccount locks this list.
 var parentOpen = map[string]bool{
-	"PATCH /api/v1/me":                                                 true,
-	"POST /api/v1/me/deletion":                                         true,
-	"POST /api/v1/me/devices":                                          true,
-	"DELETE /api/v1/me/devices/{token}":                                true,
-	"POST /api/v1/consent":                                             true,
-	"POST /api/v1/instance-requests":                                   true,
-	"PUT /api/v1/me/age-band":                                          true,
-	"POST /api/v1/me/parent-consent":                                   true,
-	"POST /api/v1/parent-consent/{token}":                              true,
-	"DELETE /api/v1/sessions/{id}":                                     true,
-	"DELETE /api/v1/posts/{id}":                                        true,
-	"POST /api/v1/posts/{id}/like":                                     true,
-	"DELETE /api/v1/posts/{id}/like":                                   true,
-	"POST /api/v1/posts/{id}/save":                                     true,
-	"DELETE /api/v1/posts/{id}/save":                                   true,
-	"POST /api/v1/posts/{id}/share":                                    true,
-	"DELETE /api/v1/posts/{id}/repost":                                 true,
-	"DELETE /api/v1/posts/{id}/tags/me":                                true,
-	"POST /api/v1/comments/{id}/like":                                  true,
-	"DELETE /api/v1/comments/{id}/like":                                true,
-	"POST /api/v1/follows/{designer}":                                  true,
-	"DELETE /api/v1/follows/{designer}":                                true,
-	"POST /api/v1/blocks/{account}":                                    true,
-	"DELETE /api/v1/blocks/{account}":                                  true,
-	"POST /api/v1/stories/views":                                       true,
-	"DELETE /api/v1/stories/{id}":                                      true,
-	"POST /api/v1/posts/{id}/views":                                    true,
-	"POST /api/v1/notifications/read":                                  true,
-	"POST /api/v1/reports":                                             true,
-	"POST /api/v1/me/restriction/review":                               true,
-	"POST /api/v1/live/{id}/join":                                      true,
-	"POST /api/v1/live/{id}/reactions":                                 true,
-	"POST /api/v1/events/{id}/rsvp":                                    true,
-	"DELETE /api/v1/events/{id}/rsvp":                                  true,
-	"POST /api/v1/ads/estimate":                                        true,
-	"POST /api/v1/ads/audience-size":                                   true,
-	"POST /api/v1/ads/events":                                          true,
-	"PUT /api/v1/ads/preferences":                                      true,
-	"POST /api/v1/ads/serves/{serve_id}/hide":                          true,
-	"DELETE /api/v1/conversations/{id}/messages/{message_id}":          true,
-	"DELETE /api/v1/conversations/{id}/messages/{message_id}/reaction": true,
-	"POST /api/v1/conversations/{id}/read":                             true,
-	"POST /api/v1/conversations/{id}/decline":                          true,
-	"DELETE /api/v1/conversations/{id}/members/{account}":              true,
-	"POST /api/v1/realtime/ticket":                                     true,
-	// Staff only: staff accounts are adults.
-	"POST /api/v1/moderation/reports/{id}/action":        true,
-	"POST /api/v1/moderation/requests/{id}/resolve":      true,
-	"POST /api/v1/moderation/live/{id}/cut":              true,
-	"POST /api/v1/moderation/ads/{creative_id}/decision": true,
-	"POST /api/v1/staff/fashion-weeks":                   true,
-	"PATCH /api/v1/staff/fashion-weeks/{id}":             true,
+	"GET /api/v1/me":                      true,
+	"PUT /api/v1/me/age-band":             true,
+	"POST /api/v1/me/parent-consent":      true,
+	"POST /api/v1/me/deletion":            true,
+	"POST /api/v1/me/devices":             true,
+	"DELETE /api/v1/me/devices/{token}":   true,
+	"GET /api/v1/parent-consent/{token}":  true,
+	"POST /api/v1/parent-consent/{token}": true,
 }

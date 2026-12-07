@@ -39,12 +39,12 @@ type Principal struct {
 // that has not answered are held to them (D72).
 func (p *Principal) Minor() bool { return p.AgeBand != AgeBand18Plus }
 
-// AwaitingParent reports a 13 to 17 account that no parent or guardian has
-// approved yet: it may browse but not post, message, be measured or order.
-// PUT /me/age-band sets the state with the band, and migration 0068 set it on
-// every account that had the band before.
+// AwaitingParent reports a held account: 13 to 17 and no parent or guardian
+// has approved it (waiting, declined or expired). It reaches only its Parent
+// Approval screen, and account.parent_held hides it from everyone else. A
+// missing state is held too, so the hold fails closed.
 func (p *Principal) AwaitingParent() bool {
-	return p.AgeBand == AgeBand13to17 && (p.ParentConsent == ParentConsentPending || p.ParentConsent == ParentConsentDeclined)
+	return p.AgeBand == AgeBand13to17 && p.ParentConsent != ParentConsentApproved
 }
 
 // MessagingRestricted reports a running restrict_messaging action at now.
@@ -259,7 +259,9 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	return &a, nil
 }
 
-// parentConsentOf is GET /me's parent_consent for a 13 to 17 account.
+// parentConsentOf is GET /me's parent_consent for a 13 to 17 account. It
+// reads the request whose link still works when there is one, so a link that
+// was replaced, used or ran out never shows as waiting.
 func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.ParentConsent, error) {
 	state, err := ParentConsentStateOf(ctx, tx, accountID)
 	if err != nil {
@@ -269,15 +271,20 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 		state = ParentConsentPending
 	}
 	out := &model.ParentConsent{State: state}
-	req, err := LatestConsentRequest(ctx, tx, accountID)
+	req, err := CurrentConsentRequest(ctx, tx, accountID)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		return out, nil
 	case err != nil:
 		return nil, err
 	}
-	out.ParentEmail, out.SentAt = &req.ParentEmail, &req.CreatedAt
-	if req.Decision == nil || *req.Decision == "expired" {
+	out.ParentEmail, out.SentAt = &req.ParentEmail, req.SentAt
+	if declined, err := DeclinedConsentEmail(ctx, tx, accountID); err != nil {
+		return nil, err
+	} else if declined != "" {
+		out.DeclinedBy = &declined
+	}
+	if req.Decision == nil || *req.Decision == "expired" || *req.Decision == "replaced" {
 		out.ExpiresAt = &req.ExpiresAt
 		out.Expired = req.Decision != nil || !req.ExpiresAt.After(time.Now())
 	}
