@@ -156,6 +156,7 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		return nil, err
 	}
 	r.planPosts()
+	r.planReviewLooks()
 	if err := r.putObjects(store); err != nil {
 		return nil, err
 	}
@@ -163,6 +164,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 		return nil, err
 	}
 	if err := r.putCoverObjects(store); err != nil {
+		return nil, err
+	}
+	if err := r.putReviewObjects(store); err != nil {
 		return nil, err
 	}
 	var retiredKeys []string

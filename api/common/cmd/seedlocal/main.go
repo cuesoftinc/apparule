@@ -67,7 +67,7 @@ func runSandbox(ctx context.Context, cfg *localseed.Config, db *repository.DB) e
 				return err
 			}
 		}
-		res, err := localseed.Remove(ctx, db, store, localseed.RemoveOptions{DryRun: !write, Logf: logf})
+		res, err := localseed.Remove(ctx, db, store, localseed.RemoveOptions{DryRun: !write, ReviewEmail: cfg.ReviewEmail, Logf: logf})
 		if err != nil {
 			return err
 		}

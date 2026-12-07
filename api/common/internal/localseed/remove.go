@@ -21,16 +21,21 @@ type Removed struct {
 }
 
 // RemoveOptions: DryRun counts and checks without deleting anything.
+// ReviewEmail is REVIEW_SIGNIN_EMAIL, normalized: the store review account goes
+// only when it is marked and holds that address (or the seed's own domain).
 type RemoveOptions struct {
-	DryRun bool
-	Logf   func(format string, args ...any)
+	DryRun      bool
+	ReviewEmail string
+	Logf        func(format string, args ...any)
 }
 
 // Remove deletes exactly the accounts marked seed_set (and, for the seed's own
-// domain, only those) and the store review account, with their content,
-// orders, events, fashion weeks and media. It is idempotent: a second run finds nothing. It refuses, deleting
-// nothing, when a real account has an order, a conversation or a comment that
-// involves the seed, because those cannot go without taking real data with them.
+// domain, only those) and the store review account (marked, and at
+// ReviewEmail or on the seed's domain), with their content, orders, events,
+// fashion weeks and media. It is idempotent: a second run finds nothing. It
+// refuses, deleting nothing, when a real account has an order, a conversation
+// or a comment that involves the seed, because those cannot go without taking
+// real data with them.
 func Remove(ctx context.Context, db *repository.DB, store storage.Store, o RemoveOptions) (*Removed, error) {
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
@@ -39,9 +44,16 @@ func Remove(ctx context.Context, db *repository.DB, store storage.Store, o Remov
 	out := &Removed{}
 	var keys []string
 	err := db.AsSystem(ctx, func(tx pgx.Tx) error {
-		// The store review account is the seed's too (review.go): it goes with it.
-		accounts, err := textColumn(r, tx, `SELECT id::text FROM account WHERE (seed_set = $1 AND lower(email) LIKE '%@' || $2) OR review_account`, SeedSet, EmailDomain)
+		// The store review account is the seed's too (review.go): it goes with it,
+		// but only at the address it was made for, never on the mark alone.
+		accounts, err := textColumn(r, tx, `SELECT id::text FROM account WHERE (seed_set = $1 AND lower(email) LIKE '%@' || $2)
+			OR (review_account AND (lower(email) = $3 OR lower(email) LIKE '%@' || $2))`, SeedSet, EmailDomain, o.ReviewEmail)
 		if err != nil {
+			return err
+		}
+		// The review account's objects go with it, or once no review account is left.
+		var withReview bool
+		if err := tx.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM account WHERE review_account AND NOT (id::text = ANY($1)))`, accounts).Scan(&withReview); err != nil {
 			return err
 		}
 		if len(accounts) > 0 {
@@ -49,7 +61,7 @@ func Remove(ctx context.Context, db *repository.DB, store storage.Store, o Remov
 				return err
 			}
 		}
-		keys = append(keys, r.seedObjectKeys()...)
+		keys = append(keys, r.seedObjectKeys(withReview)...)
 		return nil
 	})
 	if err != nil {
@@ -203,8 +215,8 @@ func (r *run) removeAccounts(tx pgx.Tx, accounts []string, out *Removed, dry boo
 
 // seedObjectKeys are the objects a load writes whatever the database says: so
 // a removal that stopped after the commit still finds them. Every key is under
-// <prefix>/media/.
-func (r *run) seedObjectKeys() []string {
+// <prefix>/media/. The review account's are left while it stays.
+func (r *run) seedObjectKeys(withReview bool) []string {
 	spec, err := Load()
 	if err != nil {
 		return nil
@@ -213,6 +225,14 @@ func (r *run) seedObjectKeys() []string {
 	for _, p := range spec.Posts {
 		if p.Seedable() {
 			keys = append(keys, fmt.Sprintf("%s/media/%s/0.jpg", r.prefix, seedID("post", p.Key)))
+		}
+	}
+	if withReview {
+		for _, l := range reviewLooks {
+			keys = append(keys, fmt.Sprintf("%s/media/%s/0.jpg", r.prefix, seedID("post", l.Key)))
+		}
+		for pose := range reviewCapturePhotos {
+			keys = append(keys, r.reviewCaptureObject(pose))
 		}
 	}
 	keys = append(keys, r.avatarKey(walker.Username))
