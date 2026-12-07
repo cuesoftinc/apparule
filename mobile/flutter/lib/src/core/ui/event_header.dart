@@ -19,6 +19,8 @@ class EventHeader extends StatelessWidget {
     this.goingLabel,
     this.onBack,
     this.backLabel = 'Back',
+    this.onMore,
+    this.moreLabel = 'More',
     super.key,
   });
 
@@ -34,6 +36,10 @@ class EventHeader extends StatelessWidget {
   final ImageProvider<Object>? cover;
   final VoidCallback? onBack;
   final String backLabel;
+
+  /// The ⋯ control over the cover's right edge (Report); none when null.
+  final VoidCallback? onMore;
+  final String moreLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +93,29 @@ class EventHeader extends StatelessWidget {
                             size: 22,
                             color: colors.textOnMedia,
                           ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (onMore != null)
+                Positioned(
+                  right: AppSpaceTokens.s8,
+                  top: 0,
+                  bottom: 0,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: AppTapArea(
+                      onPressed: onMore,
+                      radius: BorderRadius.circular(context.appRadii.full),
+                      semanticLabel: moreLabel,
+                      builder: (context, state) => SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          AppIcons.more,
+                          size: 22,
+                          color: colors.textOnMedia,
                         ),
                       ),
                     ),

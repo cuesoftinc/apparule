@@ -40,3 +40,31 @@ func (h *Handlers) Reposts(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Reposts(r.Context(), principal(r), r.PathValue("username"), r.URL.Query().Get("cursor"), min(limit, 100))
 	h.respond(w, r, http.StatusOK, out, err)
 }
+
+func (h *Handlers) UnderReview(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.UnderReview(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) UnderReviewItem(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.UnderReviewItem(r.Context(), principal(r), r.PathValue("id"))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) AskRestrictionReview(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.AskRestrictionReview(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) Tagged(w http.ResponseWriter, r *http.Request) {
+	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+	if err != nil || limit <= 0 {
+		limit = 50
+	}
+	out, err := h.S.Tagged(r.Context(), principal(r), r.PathValue("username"), r.URL.Query().Get("cursor"), min(limit, 100))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) UntagSelf(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.UntagSelf(r.Context(), principal(r), r.PathValue("id")))
+}

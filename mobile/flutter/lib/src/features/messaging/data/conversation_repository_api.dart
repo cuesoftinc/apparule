@@ -12,8 +12,8 @@ import 'package:dio/dio.dart';
 /// starting a conversation, and finding people to message. An order row opens
 /// the request's own thread (`/requests/{id}/messages`).
 ///
-/// The API has no message reaction route, so a reaction lives in memory for
-/// the session.
+/// A reaction is saved by `PUT`/`DELETE .../messages/{id}/reaction` and read
+/// back as the message's `my_reaction`.
 class ConversationRepositoryApi implements ConversationRepository {
   ConversationRepositoryApi({required this._dio, required this._viewer});
 
@@ -163,9 +163,15 @@ class ConversationRepositoryApi implements ConversationRepository {
     );
   }
 
+  /// Remembers the reaction the API holds for the viewer on [message].
   Message _withReaction(Message message) {
-    final emoji = _reactions[message.id];
-    return emoji == null ? message : message.copyWith(reaction: emoji);
+    final emoji = message.reaction;
+    if (emoji == null) {
+      _reactions.remove(message.id);
+    } else {
+      _reactions[message.id] = emoji;
+    }
+    return message;
   }
 
   @override
@@ -251,13 +257,17 @@ class ConversationRepositoryApi implements ConversationRepository {
     String conversationId,
     String messageId,
     String emoji,
-  ) async {
+  ) => mapApiErrors(() async {
+    final path =
+        '/api/v1/conversations/$conversationId/messages/$messageId/reaction';
     if (_reactions[messageId] == emoji) {
+      await _dio.delete<void>(path);
       _reactions.remove(messageId);
     } else {
+      await _dio.put<void>(path, data: <String, Object?>{'emoji': emoji});
       _reactions[messageId] = emoji;
     }
-  }
+  });
 
   @override
   Future<void> deleteMessage(String conversationId, String messageId) =>

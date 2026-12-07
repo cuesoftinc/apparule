@@ -49,6 +49,8 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 			}
 		case "notification_prefs":
 			err = json.Unmarshal(v, &in.NotificationPrefs)
+		case "privacy_prefs":
+			err = json.Unmarshal(v, &in.PrivacyPrefs)
 		case "measurement_template":
 			in.TemplateSet = true
 			err = json.Unmarshal(v, &in.MeasurementTemplate)

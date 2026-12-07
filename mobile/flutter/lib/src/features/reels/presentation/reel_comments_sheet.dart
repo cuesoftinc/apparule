@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -16,6 +18,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -289,6 +292,9 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
           text: row.text,
           age: formatAgo(row.at, now: widget.now),
           surface: CommentSurface.reels,
+          onLongPress: () => unawaited(
+            reportComment(context, id: row.id, author: row.username),
+          ),
           kind: row.isAuthor
               ? CommentKind.author
               : row.parentId == null

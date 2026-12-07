@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_api.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:dio/dio.dart';
@@ -24,6 +25,7 @@ Map<String, Object?> _message(
   bool deleted = false,
   String at = '2026-12-05T10:00:00Z',
   Map<String, Object?>? shared,
+  String? myReaction,
 }) => {
   'id': id,
   'conversation_id': 'c1',
@@ -33,10 +35,29 @@ Map<String, Object?> _message(
   'created_at': at,
   'deleted': deleted,
   'shared_ref': ?shared,
+  'my_reaction': ?myReaction,
 };
+
+// The reaction the fake API holds for the viewer on message m3.
+String? _savedReaction;
 
 ResponseBody _handle(RequestOptions o, String body) {
   final path = o.path;
+  if (path == '/api/v1/conversations/c1/messages/m-missing/reaction') {
+    return jsonReply(404, {
+      'error': {
+        'code': 'not_found',
+        'message': 'gone',
+        'details': <String, Object?>{},
+      },
+    });
+  }
+  if (path == '/api/v1/conversations/c1/messages/m3/reaction') {
+    _savedReaction = o.method == 'PUT'
+        ? RegExp(r'"emoji":"([^"]+)"').firstMatch(body)?.group(1)
+        : null;
+    return ResponseBody.fromString('', 204);
+  }
   if (path == '/api/v1/me') {
     return jsonReply(200, {'id': 'id-viewer', 'username': 'viewer'});
   }
@@ -132,7 +153,7 @@ ResponseBody _handle(RequestOptions o, String body) {
   if (path == '/api/v1/conversations/c1/messages' && o.method == 'GET') {
     return jsonReply(200, {
       'items': [
-        _message('m3', 'obi', 'Lunch after?'),
+        _message('m3', 'obi', 'Lunch after?', myReaction: _savedReaction),
         _message(
           'm2',
           'obi',
@@ -227,6 +248,7 @@ void main() {
   late ConversationRepositoryApi repo;
 
   setUp(() {
+    _savedReaction = null;
     rig = RecordingDio(_handle);
     repo = ConversationRepositoryApi(dio: rig.dio, viewer: ApiViewer(rig.dio));
   });
@@ -326,16 +348,34 @@ void main() {
   });
 
   test(
-    'a reaction toggles in memory and shows on the next thread read',
+    'a reaction is saved on the API and read back with the thread',
     () async {
       await repo.react('c1', 'm3', '❤️');
+      expect(rig.requests.last.options.method, 'PUT');
+      expect(
+        rig.requests.last.options.path,
+        '/api/v1/conversations/c1/messages/m3/reaction',
+      );
+      expect(rig.requests.last.body, contains('❤️'));
       final thread = await repo.thread('c1');
       expect(thread.messages.last.reaction, '❤️');
-      await repo.react('c1', 'm3', '❤️');
-      final again = await repo.thread('c1');
-      expect(again.messages.last.reaction, isNull);
+
+      // Another reaction replaces it; the same one again takes it back.
+      await repo.react('c1', 'm3', '🔥');
+      expect(rig.requests.last.options.method, 'PUT');
+      expect((await repo.thread('c1')).messages.last.reaction, '🔥');
+      await repo.react('c1', 'm3', '🔥');
+      expect(rig.requests.last.options.method, 'DELETE');
+      expect((await repo.thread('c1')).messages.last.reaction, isNull);
     },
   );
+
+  test('a reaction the API refuses is not kept', () async {
+    await expectLater(
+      repo.react('c1', 'm-missing', '❤️'),
+      throwsA(isA<NotFoundError>()),
+    );
+  });
 
   test('accept and decline call their routes', () async {
     await repo.accept('c-req');

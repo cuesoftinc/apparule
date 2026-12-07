@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -112,12 +113,13 @@ class PostDetailScreen extends ConsumerWidget {
     final l10n = context.l10n;
     return switch (state) {
       AsyncValue(:final value?) => _PostDetailBody(post: value),
-      AsyncError(:final error) when isNotFound(error) => card(
-        EmptyState(
-          kind: EmptyStateKind.postUnavailable,
-          onCta: () => const HomeRoute().go(context),
+      AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
+        card(
+          EmptyState(
+            kind: EmptyStateKind.postUnavailable,
+            onCta: () => const HomeRoute().go(context),
+          ),
         ),
-      ),
       AsyncError() => card(
         StateMessage(
           kind: StateMessageKind.error,

@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -24,6 +25,8 @@ import 'package:apparule/src/features/live_events/presentation/live_format.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -433,10 +436,31 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
           const LiveBadge(),
         const SizedBox(width: AppSpaceTokens.s8),
         ViewerCountChip(count: formatCount(stream.watching)),
+        if (stream.host != ref.read(viewerPersonaProvider).username)
+          _reportButton(context, stream),
         _closeButton(context),
       ],
     );
   }
+
+  Widget _reportButton(BuildContext context, LiveStream stream) => AppTapArea(
+    onPressed: () => unawaited(
+      showReportSheet(
+        context,
+        ReportSubject(ReportSubjectKind.live, stream.id),
+      ),
+    ),
+    radius: BorderRadius.circular(context.appRadii.full),
+    semanticLabel: context.l10n.reportMoreLabel,
+    builder: (context, state) => SizedBox.square(
+      dimension: 44,
+      child: Icon(
+        AppIcons.more,
+        size: 24,
+        color: context.appColors.textOnMedia,
+      ),
+    ),
+  );
 
   Widget _closeButton(BuildContext context) => AppTapArea(
     onPressed: () => leaveScreen(context),

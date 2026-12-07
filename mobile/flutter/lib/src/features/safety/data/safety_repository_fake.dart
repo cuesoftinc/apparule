@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
@@ -11,6 +12,12 @@ class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
   final MessagingRestriction? restriction;
 
   final Set<String> _blocked = <String>{};
+
+  /// The own items under review, by id.
+  final Map<String, ReviewItem> reviewItems = <String, ReviewItem>{};
+
+  /// How many times the viewer asked for a restriction review.
+  int reviewRequests = 0;
 
   /// The reports filed, in order.
   final List<({ReportSubject subject, ReportReason reason, String? detail})>
@@ -42,4 +49,21 @@ class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
   @override
   Future<MessagingRestriction?> restrictionFor(String username) async =>
       restriction;
+
+  @override
+  Future<List<ReviewItem>> underReview() async => reviewItems.values.toList();
+
+  @override
+  Future<ReviewItem> reviewItem(String id) async {
+    maybeFailNext();
+    final item = reviewItems[id];
+    if (item == null) throw NoAccessError('not your item');
+    return item;
+  }
+
+  @override
+  Future<void> askForReview() async {
+    maybeFailNext();
+    reviewRequests++;
+  }
 }

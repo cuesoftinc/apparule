@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/sample_media.dart';
@@ -114,7 +115,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   tab: _tab,
                   onTab: (tab) => setState(() => _tab = tab),
                 ),
-                AsyncError(:final error) when isNotFound(error) =>
+                AsyncError(:final error)
+                    when isNotFound(error) || isNoAccess(error) =>
                   NotFoundState(
                     kind: EmptyStateKind.profileUnavailable,
                     onBack: () => leaveScreen(context),

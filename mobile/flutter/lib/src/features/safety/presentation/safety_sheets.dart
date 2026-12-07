@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -428,4 +429,18 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
       ],
     );
   }
+}
+
+/// Report Comment: opens the Report Sheet over comment [id] unless it is the
+/// viewer's own (the engine refuses a report on one's own content).
+Future<void> reportComment(
+  BuildContext context, {
+  required String id,
+  required String author,
+}) async {
+  final viewer = ProviderScope.containerOf(
+    context,
+  ).read(viewerPersonaProvider).username;
+  if (author == viewer) return;
+  await showReportSheet(context, ReportSubject(ReportSubjectKind.comment, id));
 }

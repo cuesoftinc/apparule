@@ -1260,6 +1260,29 @@ paths:
         "200": {"description": "Account with age_band", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Account"}}}}
         "409": {"description": "age_band_locked (13_17 cannot be raised to 18_plus by the account itself)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "422": {"description": "parent_consent_required | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/under-review:
+    get:
+      tags: ["safety"]
+      summary: "The caller's own items held back for a person to check (a photo sent for review, a story hidden by reports): {items: [{id, kind post|story, title, posted_at, thumb_url, step, steps}]}"
+      x-domain: "safety-feed-glue"
+      responses:
+        "200": {"description": "Items under review"}
+  /api/v1/me/under-review/{id}:
+    get:
+      tags: ["safety"]
+      summary: "One of the caller's items under review; 404 not_found for anyone else's"
+      x-domain: "safety-feed-glue"
+      responses:
+        "200": {"description": "The item"}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/restriction/review:
+    post:
+      tags: ["safety"]
+      summary: "Ask for Review of a messaging restriction: one open appeal joins the staff queue as an account report with reason appeal; asking twice is the same ask"
+      x-domain: "safety-feed-glue"
+      responses:
+        "200": {"description": "{status: in_review, asked_at}"}
+        "409": {"description": "not_restricted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/blocks:
     get:
       tags: ["safety"]
@@ -1368,6 +1391,7 @@ components:
         bio: { type: string, description: "at most 300 characters; set by PATCH /me" }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }
+        messaging_restricted_until: { type: string, format: date-time, nullable: true, description: "set while a staff restriction on messaging runs; null otherwise" }
         designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean } } }
         consent: { type: array, items: { type: object, properties: { document: { type: string }, version: { type: string } } } }
     MeasurementSession:
