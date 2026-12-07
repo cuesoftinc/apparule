@@ -36,11 +36,11 @@ export interface Config {
   onCloudRun: boolean;
   /**
    * Which parts of uploading this deployment runs (the same switches api/common
-   * reports at GET /api/v1/capabilities). Without api/moderation nothing but a
-   * measurement photo is stored: the gate never fails open.
+   * reports at GET /api/v1/capabilities). Without api/moderation nothing is
+   * stored, measurement photos included: the gate never fails open.
    */
   capabilities: {
-    /** Photos for posts, thread attachments, stories, ads and covers (needs the gate). */
+    /** Photos for posts, thread attachments, stories, ads, covers and measurements (needs the gate). */
     uploadsImages: boolean;
     /** Clips: the gate and the sandbox that re-encodes them. */
     uploadsVideo: boolean;

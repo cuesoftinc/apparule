@@ -42,6 +42,7 @@ describe("assertKindAvailable", () => {
     "story",
     "event_cover",
     "live_cover",
+    "capture",
   ];
 
   it.each(gated)("refuses %s without the gate", (kind) => {
@@ -63,10 +64,6 @@ describe("assertKindAvailable", () => {
     ).toMatchObject({
       error: { details: { capability: "reels" } },
     });
-  });
-
-  it("never refuses a measurement photo", () => {
-    expect(refusal(() => assertKindAvailable(off, "capture"))).toBeUndefined();
   });
 
   it("refuses nothing when everything is on, and photos when only video is off", () => {

@@ -19,6 +19,8 @@ export interface CleanedImage {
   height: number;
   /** "video" for a clip the gateway re-encoded; the gate then gets the longer timeout. */
   media?: "image" | "video";
+  /** The measurement pose this photo is for; a capture refusal names it. */
+  pose?: string;
 }
 
 /** apparule.moderation.decided's data (api/common/contract). */
@@ -90,6 +92,22 @@ export class GateService {
     );
     const event = this.event(ticket, verdict);
     if (verdict.outcome === "allowed") return event;
+    const capture = ticket.target.kind === "capture";
+    if (capture && verdict.outcome !== "refused_unsafe") {
+      // Safety only is never unsure: a measurement photo is never held for staff.
+      this.logger.error({
+        message: "the gate answered a capture with a fashion outcome; refused",
+        step: "moderate",
+        ticket: ticket.jti,
+        outcome: verdict.outcome,
+      });
+      throw new ApiError(
+        503,
+        "service_unavailable",
+        "Uploads are temporarily unavailable; try again shortly",
+        { reason: "moderation_unavailable", retry_after: 30 },
+      );
+    }
 
     let appealToken: string | undefined;
     if (verdict.outcome === "refused_unsure") {
@@ -117,6 +135,9 @@ export class GateService {
         index: verdict.index,
         decision_id: verdict.decision_id,
         ...(appealToken ? { appeal_token: appealToken } : {}),
+        ...(capture && verdict.index !== null && images[verdict.index]?.pose
+          ? { pose: images[verdict.index].pose }
+          : {}),
       },
     );
   }

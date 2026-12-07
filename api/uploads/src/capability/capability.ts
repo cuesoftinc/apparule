@@ -24,9 +24,9 @@ type Caps = Pick<Config, "capabilities">;
 
 /**
  * Refuses a ticketed upload, before its body is read, when this deployment
- * cannot take that kind: every kind but a measurement photo passes the gate,
- * and without api/moderation nothing is stored (never an allow). A Reel
- * is a clip, so it also needs the video switch.
+ * cannot take that kind: every kind passes the gate (measurement photos for
+ * safety only), and without api/moderation nothing is stored (never an
+ * allow). A Reel is a clip, so it also needs the video switch.
  */
 export const assertKindAvailable = (
   { capabilities }: Caps,

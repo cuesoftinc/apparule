@@ -105,10 +105,10 @@ export class UploadService {
     }
 
     // The upload gate (ruling C25) answers before a byte is stored: a refusal
-    // throws here, and nothing reaches tmp/. Measurement photos skip it.
+    // throws here, and nothing reaches tmp/. Measurement photos get safety only.
     const decision = await this.gate.enforce(
       ticket,
-      clean.map(({ result }) => result),
+      clean.map(({ image, result }) => ({ ...result, pose: image.pose })),
     );
 
     const refs: Array<{ image: UploadedImage; ref: ImageRef }> = [];
