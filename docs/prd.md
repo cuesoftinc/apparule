@@ -210,4 +210,3 @@ Surfaces: [pages.md](pages.md) Part D. Features by phase: [features.md](features
 3. A music library for Reels (none in the first release, D68).
 4. Paid event tickets (events are free, D74).
 5. The fashion-weeks research (`~/Code/handoff/apparule/research/`, absent on 4 Dec 2026): the hub ships empty.
-6. The age and parent-consent API: the screen exists in file A; the code has no age field, so every account is held to the minors rules until it lands.

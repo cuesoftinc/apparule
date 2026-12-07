@@ -59,8 +59,8 @@ survives (the blocker may leave and the blocked account cannot be added). **Exis
 | Reels | may watch and react; creating a Reel needs a designer profile (D65) |
 | Reporting | `minor_safety` reports sort first (1 hour) |
 
-The age band is read once per request by one middleware (FX-9), so no handler decides it. Until the Age and Parent Consent screen has an API behind it, every account is
-held to these rules, which means no ads, followers-only stories and restricted messaging for everyone: the safe side.
+The age band is read once per request by one middleware (FX-9), so no handler decides it. An account that has not answered the age step yet is held to these rules
+(no ads, followers-only stories and restricted messaging): the safe side.
 
 **Parent consent** (7 Dec 2026): answering 13 to 17 emails the parent or guardian the address the person gives (never their own) a signed link to a page that names Apparule and Cuesoft, says who asked and what approving allows, and has Approve and Decline. The link lives 7 days, gets one reminder after 3, decides once, and is replaced by any newer link; the child's own session cannot open it. Until a parent approves, the account can browse (read, like, save, follow, watch, RSVP, report and block) but cannot post, comment, message, be measured or order, and cannot sell, host or advertise (`403 parent_consent_pending`; the routes are sorted in `api/common/internal/router/parent_consent.go` and a test fails any new write that is not). A decline or an expired link leaves the account browsing; Settings shows the state and sends a new link. Every rule in the table above still applies once approved.
 
