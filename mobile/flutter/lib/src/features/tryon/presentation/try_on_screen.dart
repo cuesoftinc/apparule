@@ -382,6 +382,7 @@ class _WideTryOnFrame extends StatelessWidget {
       );
     } else {
       final canvas = ios ? AppTryOnStage.canvas : const Size(372, 500);
+      final landscape = AdaptiveMetrics.isLandscape(window);
       final stageBox = LayoutBuilder(
         builder: (context, box) {
           final scale = <double>[
@@ -389,7 +390,9 @@ class _WideTryOnFrame extends StatelessWidget {
             box.maxHeight / canvas.height,
             _maxScale,
           ].reduce((a, b) => a < b ? a : b);
-          return Center(
+          // Landscape: the stage starts level with the options beside it.
+          return Align(
+            alignment: landscape ? Alignment.topCenter : Alignment.center,
             child: SizedBox(
               width: canvas.width * scale,
               height: canvas.height * scale,
@@ -418,14 +421,19 @@ class _WideTryOnFrame extends StatelessWidget {
         AppSpaceTokens.s24,
         double.infinity,
       );
-      if (AdaptiveMetrics.isLandscape(window)) {
+      if (landscape) {
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             top,
             Expanded(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(margin, 0, inset, bottomRoom),
+                padding: EdgeInsets.fromLTRB(
+                  margin,
+                  AppSpaceTokens.s12,
+                  inset,
+                  bottomRoom,
+                ),
                 child: Row(
                   children: <Widget>[
                     Expanded(child: stageBox),

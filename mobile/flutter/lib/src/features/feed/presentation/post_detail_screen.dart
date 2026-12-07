@@ -371,8 +371,12 @@ class _PostPanes extends ConsumerWidget {
         body: SafeArea(
           top: false,
           bottom: false,
+          // The details keep their phone 16 px sides inside the margin.
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: margin),
+            padding: EdgeInsets.only(
+              left: margin,
+              right: FeedPageLayout.phoneInset(context),
+            ),
             child: Row(
               children: <Widget>[
                 Center(child: media(width)),
