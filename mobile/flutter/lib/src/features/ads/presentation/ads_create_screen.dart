@@ -86,23 +86,8 @@ const List<(String, String)> _ctas = <(String, String)>[
   ('view_profile', 'View Profile'),
 ];
 
-const List<CurrencyChoice> _currencyChoices = <CurrencyChoice>[
-  CurrencyChoice(currency: 'NGN', name: 'Naira'),
-  CurrencyChoice(currency: 'USD', name: 'Dollar'),
-  CurrencyChoice(currency: 'GBP', name: 'Pound'),
-  CurrencyChoice(currency: 'EUR', name: 'Euro'),
-  CurrencyChoice(currency: 'GHS', name: 'Cedi'),
-  CurrencyChoice(currency: 'KES', name: 'Shilling'),
-  CurrencyChoice(currency: 'ZAR', name: 'Rand'),
-];
-
 /// The currency's name as the picker shows it, or its symbol when unnamed.
-String _currencyName(String code) => _currencyChoices
-    .firstWhere(
-      (c) => c.currency == code,
-      orElse: () => CurrencyChoice(currency: code, name: currencySymbol(code)),
-    )
-    .name;
+String _currencyName(String code) => currencyChoiceFor(code).name;
 
 /// New Campaign: four steps in one screen. Creative (a post of yours, or a
 /// photo for a story ad, a headline and a button), Audience (everyone,
@@ -144,7 +129,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   );
 
   /// The campaign's currency: the viewer's own when ads offer it, else the
-  /// one the rate card answers in.
+  /// one the rate card answers in; empty until one is known or picked.
   String _currency = '';
   final TextEditingController _budget = TextEditingController();
   int? _budgetMinor;
@@ -159,6 +144,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   bool _sending = false;
   String? _error;
   RateCard? _card;
+  bool _cardFailed = false;
   bool _picked = false;
 
   static DateTime _defaultStart() {
@@ -229,20 +215,23 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   }
 
   Future<void> _loadCard(String currency) async {
+    if (_cardFailed) setState(() => _cardFailed = false);
     try {
       final card = await _fetchCard(currency);
       if (!mounted) return;
       setState(() {
         _card = card;
         if (!_picked && _editing == null) _currency = card.currency;
-        if (_budgetMinor == null) {
+        // A card with no currency names no price: the viewer picks one.
+        if (_budgetMinor == null && _currency.isNotEmpty) {
           _budgetMinor = card.minimumMinor;
           _budget.text = _fieldAmount(card.minimumMinor, _currency);
         }
       });
       _scheduleEstimate();
     } on Object {
-      // The Budget step reports a missing rate card.
+      // The Budget step offers to load the rate card again.
+      if (mounted) setState(() => _cardFailed = true);
     }
   }
 
@@ -276,7 +265,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   bool get _budgetReady {
     final minor = _budgetMinor;
     final card = _card;
-    return minor != null && card != null && minor >= card.minimumMinor;
+    return minor != null &&
+        card != null &&
+        _currency.isNotEmpty &&
+        minor >= card.minimumMinor;
   }
 
   void _scheduleAudienceSize() {
@@ -364,26 +356,30 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     }
   }
 
-  Future<void> _pickCurrency() async {
-    final card = _card;
+  /// The currencies the picker offers: the rate card's payable ones, else
+  /// the campaign's own; empty when neither is known.
+  List<CurrencyChoice> get _currencyOptions {
     final options = <CurrencyChoice>[
       for (final c
-          in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
-        CurrencyChoice(currency: c.code, name: _currencyName(c.code)),
+          in _card?.currencies.where((c) => c.available) ??
+              const <AdCurrency>[])
+        currencyChoiceFor(c.code),
     ];
+    if (options.isEmpty && _currency.isNotEmpty) {
+      options.add(currencyChoiceFor(_currency));
+    }
+    return options;
+  }
+
+  Future<void> _pickCurrency() async {
+    final options = _currencyOptions;
+    if (options.isEmpty) return;
     final picked = await Sheet.show<String>(
       context,
       title: 'Currency',
       child: CurrencyPicker(
         selected: _currency,
-        options: options.isEmpty && _currency.isNotEmpty
-            ? <CurrencyChoice>[
-                CurrencyChoice(
-                  currency: _currency,
-                  name: _currencyName(_currency),
-                ),
-              ]
-            : options,
+        options: options,
         onChanged: (c) => Navigator.of(context).pop(c),
       ),
     );
@@ -949,34 +945,54 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
 
   List<Widget> _budgetStep(BuildContext context) {
     final card = _card;
+    if (card == null || _currencyOptions.isEmpty) {
+      return <Widget>[
+        _title(context, 'Set Budget and Dates'),
+        if (_cardFailed || card != null)
+          AppLoadFailed(
+            message: 'Could not load ad prices',
+            retryLabel: AdsText.retry,
+            onRetry: () => unawaited(_loadCard(_currency)),
+          )
+        else ...const <Widget>[
+          AppBone(height: 48),
+          SizedBox(height: AppSpaceTokens.s16),
+          AppBone(height: 48),
+        ],
+      ];
+    }
     final minor = _budgetMinor;
-    final below = minor != null && card != null && minor < card.minimumMinor;
-    final minimumText = card == null
-        ? null
-        : formatMoney(card.minimumMinor, currency: _currency);
-    final name = _currencyName(_currency);
-    final symbol = currencySymbol(_currency);
+    final priced = _currency.isNotEmpty;
+    final below = priced && minor != null && minor < card.minimumMinor;
+    final minimumText = priced
+        ? formatMoney(card.minimumMinor, currency: _currency)
+        : null;
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
       UnderlineSelect(
         label: 'Currency',
-        value: '$name ($symbol)',
+        value: priced
+            ? '${_currencyName(_currency)} (${currencySymbol(_currency)})'
+            : null,
+        hintText: 'Choose a currency',
         onPressed: _pickCurrency,
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      MoneyInput(
-        label: 'Total Budget',
-        controller: _budget,
-        currency: _currency,
-        leading: true,
-        helperText: minimumText == null ? null : 'Minimum $minimumText',
-        errorText: below ? 'The minimum is $minimumText' : null,
-        onChanged: (v) {
-          setState(() => _budgetMinor = v);
-          _scheduleEstimate();
-        },
-      ),
-      const SizedBox(height: AppSpaceTokens.s16),
+      if (priced) ...<Widget>[
+        MoneyInput(
+          label: 'Total Budget',
+          controller: _budget,
+          currency: _currency,
+          leading: true,
+          helperText: minimumText == null ? null : 'Minimum $minimumText',
+          errorText: below ? 'The minimum is $minimumText' : null,
+          onChanged: (v) {
+            setState(() => _budgetMinor = v);
+            _scheduleEstimate();
+          },
+        ),
+        const SizedBox(height: AppSpaceTokens.s16),
+      ],
       Row(
         children: <Widget>[
           Expanded(
@@ -1004,13 +1020,15 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
         onPressed: _pickTime,
       ),
-      const SizedBox(height: AppSpaceTokens.s24),
-      EstimatePanel(
-        currency: _currency,
-        budgetMinor: below ? 0 : (minor ?? 0),
-        estimate: below ? null : _estimate,
-        loading: _estimating && !below,
-      ),
+      if (priced) ...<Widget>[
+        const SizedBox(height: AppSpaceTokens.s24),
+        EstimatePanel(
+          currency: _currency,
+          budgetMinor: below ? 0 : (minor ?? 0),
+          estimate: below ? null : _estimate,
+          loading: _estimating && !below,
+        ),
+      ],
     ];
   }
 

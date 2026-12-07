@@ -380,6 +380,10 @@ void main() {
                 width: 393,
                 child: CurrencyPicker(
                   selected: 'NGN',
+                  options: <CurrencyChoice>[
+                    for (final code in <String>['NGN', 'USD', 'GBP', 'EUR'])
+                      currencyChoiceFor(code),
+                  ],
                   onChanged: (c) => chosen = c,
                 ),
               ),

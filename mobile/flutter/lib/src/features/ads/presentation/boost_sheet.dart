@@ -5,6 +5,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_slider.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -21,6 +22,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,19 +83,46 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  /// The boost's currency: the post's own price currency, else the viewer's;
+  /// null when neither is known, and the viewer picks one.
+  String? _currencyFor(Post post) => post.currency.isNotEmpty
+      ? post.currency
+      : ref.read(viewerCurrencyProvider);
+
+  /// The rate card in [currency]; when ads do not price in it (or it is
+  /// unknown) the card the server answers with, which names no currency
+  /// when it assumes none.
+  Future<RateCard> _fetchCard(String? currency, {bool picked = false}) async {
+    final ads = ref.read(adsRepositoryProvider);
+    if (currency == null || currency.isEmpty) return ads.rateCard();
     try {
-      final post = await ref.read(postRepositoryProvider).post(widget.postId);
-      final card = await ref
-          .read(adsRepositoryProvider)
-          .rateCard(currency: post.currency);
+      return await ads.rateCard(currency: currency);
+    } on Object {
+      if (picked) rethrow;
+      return ads.rateCard();
+    }
+  }
+
+  Future<void> _load({String? picked}) async {
+    try {
+      final post =
+          _post ?? await ref.read(postRepositoryProvider).post(widget.postId);
+      final card = await _fetchCard(
+        picked ?? _currencyFor(post),
+        picked: picked != null,
+      );
+      if (card.currency.isEmpty && !card.currencies.any((c) => c.available)) {
+        throw StateError('ads are paid in no currency yet');
+      }
       // An account that cannot advertise is refused here, not at Boost.
       await ref.read(adsRepositoryProvider).campaigns();
       if (!mounted) return;
       setState(() {
         _post = post;
         _card = card;
-        _budget = (card.minimumMinor * 2).toDouble();
+        _budget = card.currency.isEmpty
+            ? null
+            : (card.minimumMinor * 2).toDouble();
       });
       await _estimateNow();
     } on Object catch (error) {
@@ -227,6 +256,36 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     final post = _post;
     final card = _card;
     final budget = _budget;
+    final choices = <CurrencyChoice>[
+      for (final c in card?.currencies ?? const <AdCurrency>[])
+        if (c.available) currencyChoiceFor(c.code),
+    ];
+    if (_error == null &&
+        post != null &&
+        card != null &&
+        card.currency.isEmpty &&
+        choices.isNotEmpty) {
+      // No currency is known for this boost: the viewer picks one.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            'Choose a currency',
+            style: type.title.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: 8),
+          CurrencyPicker(
+            selected: '',
+            options: choices,
+            onChanged: (code) {
+              setState(() => _card = null);
+              unawaited(_load(picked: code));
+            },
+          ),
+        ],
+      );
+    }
     if (post == null || card == null || budget == null) {
       if (_error != null) {
         return Column(

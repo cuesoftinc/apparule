@@ -259,7 +259,14 @@ void main() {
         currency: 'NGN',
         label: 'Budget',
       ),
-      'currency': () => CurrencyPicker(selected: 'GBP', onChanged: (_) {}),
+      'currency': () => CurrencyPicker(
+        selected: 'GBP',
+        options: <CurrencyChoice>[
+          for (final code in <String>['NGN', 'USD', 'GBP', 'EUR'])
+            currencyChoiceFor(code),
+        ],
+        onChanged: (_) {},
+      ),
       'buttons': () => Wrap(
         spacing: 8,
         children: <Widget>[

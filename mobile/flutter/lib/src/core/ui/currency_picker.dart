@@ -14,19 +14,31 @@ class CurrencyChoice {
   final String name;
 }
 
-/// CurrencyPicker — the Figma `Currency Picker` (285:3238): the four
-/// currencies the ad flow draws (Naira, Dollar, Pound, Euro) as radio rows
-/// showing the symbol and the name. Others wait for the C37 rate table.
+/// The names the picker shows for the currencies ads are sold in.
+const Map<String, String> _currencyNames = <String, String>{
+  'NGN': 'Naira',
+  'USD': 'Dollar',
+  'GBP': 'Pound',
+  'EUR': 'Euro',
+  'GHS': 'Cedi',
+  'KES': 'Shilling',
+  'ZAR': 'Rand',
+};
+
+/// The picker row for [code]: its name, or its symbol when it has none.
+CurrencyChoice currencyChoiceFor(String code) => CurrencyChoice(
+  currency: code,
+  name: _currencyNames[code] ?? currencySymbol(code),
+);
+
+/// CurrencyPicker — the Figma `Currency Picker` (285:3238): the currencies
+/// a flow offers (the rate card's, never a fixed list) as radio rows showing
+/// the symbol and the name.
 class CurrencyPicker extends StatelessWidget {
   const CurrencyPicker({
     required this.selected,
     required this.onChanged,
-    this.options = const <CurrencyChoice>[
-      CurrencyChoice(currency: 'NGN', name: 'Naira'),
-      CurrencyChoice(currency: 'USD', name: 'Dollar'),
-      CurrencyChoice(currency: 'GBP', name: 'Pound'),
-      CurrencyChoice(currency: 'EUR', name: 'Euro'),
-    ],
+    required this.options,
     super.key,
   });
 

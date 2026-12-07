@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -104,19 +105,43 @@ class AdsRepositoryFake implements AdsRepository {
     reason: 'VAT at 7.5% for advertisers in Nigeria',
   );
 
+  static const List<AdCurrency> _currencies = <AdCurrency>[
+    AdCurrency(code: 'NGN', provider: 'paystack', available: true),
+    AdCurrency(code: 'USD', provider: 'stripe', available: true),
+    AdCurrency(code: 'GBP', provider: 'stripe', available: true),
+    AdCurrency(code: 'EUR', provider: 'stripe', available: true),
+  ];
+
+  /// Like `GET /ads/rate-card`: the card in the currency asked for, a
+  /// `currency_unsupported` refusal for one ads are not sold in, and with
+  /// no currency a card that names none and lists the currencies to pick.
   @override
-  Future<RateCard> rateCard({String? currency}) async => const RateCard(
-    currency: 'NGN',
-    currencies: <AdCurrency>[
-      AdCurrency(code: 'NGN', provider: 'paystack', available: true),
-      AdCurrency(code: 'USD', provider: 'stripe', available: true),
-      AdCurrency(code: 'GBP', provider: 'stripe', available: true),
-      AdCurrency(code: 'EUR', provider: 'stripe', available: true),
-    ],
-    minimumMinor: minimumMinor,
-    feedCpmMinor: _cpmMinor,
-    storyCpmMinor: 300000,
-  );
+  Future<RateCard> rateCard({String? currency}) async {
+    final code = currency?.trim().toUpperCase() ?? '';
+    if (code.isEmpty) {
+      return const RateCard(
+        currency: '',
+        currencies: _currencies,
+        minimumMinor: 0,
+        feedCpmMinor: 0,
+        storyCpmMinor: 0,
+      );
+    }
+    if (!_currencies.any((c) => c.code == code)) {
+      throw ApiFailure(
+        "That currency isn't available for ads",
+        status: 422,
+        code: 'currency_unsupported',
+      );
+    }
+    return RateCard(
+      currency: code,
+      currencies: _currencies,
+      minimumMinor: minimumMinor,
+      feedCpmMinor: _cpmMinor,
+      storyCpmMinor: 300000,
+    );
+  }
 
   Campaign _swap(String id, Campaign Function(Campaign c) change) {
     final i = _all.indexWhere((c) => c.id == id);
@@ -207,10 +232,8 @@ class AdsRepositoryFake implements AdsRepository {
       _swap(id, (c) => c.copyWith(status: CampaignStatus.inReview));
 
   @override
-  Future<Campaign> submit(String id) async => _swap(
-    id,
-    (c) => c.copyWith(status: CampaignStatus.inReview),
-  );
+  Future<Campaign> submit(String id) async =>
+      _swap(id, (c) => c.copyWith(status: CampaignStatus.inReview));
 
   @override
   Future<AdCheckout> pay(String id) async {
