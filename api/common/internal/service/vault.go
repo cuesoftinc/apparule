@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -144,12 +145,16 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 // CreateCapture creates a session awaiting its photos and returns the
 // upload ticket for both poses (system-design.md §6.1). Everything is
 // authorized here, before a byte is stored: consent, template, account
-// state, rate limits and the daily upload quota.
+// state, rate limits, the daily upload quota, and the upload gate the two
+// photos pass for safety (flows/upload-gate.md).
 func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM float64, key string) (*model.CaptureStarted, error) {
 	if math.IsNaN(heightCM) || heightCM < 100 || heightCM > 230 {
 		return nil, invalid("Height must be 100-230 cm")
 	}
 	if err := active(p); err != nil {
+		return nil, err
+	}
+	if err := s.require(capability.UploadsImages); err != nil {
 		return nil, err
 	}
 	var out model.CaptureStarted
@@ -188,6 +193,9 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 		return &out, err
 	}
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
+			return err
+		}
 		if err := s.checkQuota(ctx, tx, p); err != nil {
 			return err
 		}
@@ -210,6 +218,9 @@ func (s *Services) RetakeTicket(ctx context.Context, p *Principal, sessionID, po
 	if pose != "front" && pose != "side" {
 		return nil, ErrNotFound
 	}
+	if err := s.require(capability.UploadsImages); err != nil {
+		return nil, err
+	}
 	var out model.CaptureStarted
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		row, err := repository.GetSession(ctx, tx, sessionID)
@@ -221,6 +232,9 @@ func (s *Services) RetakeTicket(ctx context.Context, p *Principal, sessionID, po
 		}
 		if row.Poses[pose] == "accepted" {
 			return conflict("pose_accepted", "That pose was accepted; retake the other one")
+		}
+		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
+			return err
 		}
 		if err := s.checkQuota(ctx, tx, p); err != nil {
 			return err
