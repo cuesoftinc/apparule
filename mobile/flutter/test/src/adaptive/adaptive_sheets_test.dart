@@ -1,17 +1,23 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/ui/adaptive/menu_card.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
@@ -42,12 +48,23 @@ class _RepostFails extends PostRepositoryFake {
       Future<Post>.error(StateError('offline'));
 }
 
+/// A post detail that answers when the test says.
+class _HangingDetail extends PostDetailViewModel {
+  _HangingDetail(this._post);
+
+  final Future<Post> _post;
+
+  @override
+  Future<Post> build(String postId) => _post;
+}
+
 Future<void> _open(
   WidgetTester tester,
   Size size,
   String path, {
   PostRepository? posts,
   bool designer = false,
+  List<Override> overrides = const <Override>[],
 }) async {
   useWindow(tester, size);
   _ignoreForeignOverflows(tester);
@@ -58,6 +75,7 @@ Future<void> _open(
       initialSession: AuthRepositoryFake.seedSession,
     ),
     postRepository: posts,
+    overrides: overrides,
     earningsRepository: designer
         ? EarningsRepositoryFake(viewer: 'maisonadaora')
         : null,
@@ -342,6 +360,77 @@ void main() {
           await _frames(tester, seconds: 2);
           expect(find.text('Comments'), findsNothing);
         }
+      });
+    });
+
+    group('Reels comments states at $name', () {
+      for (final state in <String>['loading', 'empty', 'error']) {
+        testWidgets('$state keeps the composer and a centred message', (
+          tester,
+        ) async {
+          final completer = Completer<List<CommentLine>>();
+          addTearDown(() {
+            if (!completer.isCompleted) completer.complete(<CommentLine>[]);
+          });
+          await _open(
+            tester,
+            window,
+            '/reels',
+            overrides: <Override>[
+              commentsForProvider.overrideWith(
+                (ref, subject) => switch (state) {
+                  'loading' => completer.future,
+                  'empty' => Future<List<CommentLine>>.value(<CommentLine>[]),
+                  _ => Future<List<CommentLine>>.error(StateError('offline')),
+                },
+              ),
+            ],
+          );
+          final panel = window.width >= 840;
+          if (!panel) {
+            await tester.tap(find.bySemanticsLabel('Comment').first);
+            await _frames(tester);
+          }
+          expect(find.text('Comments'), findsOneWidget);
+          expect(find.text('Add a comment…'), findsOneWidget);
+          switch (state) {
+            case 'empty':
+              expect(find.text('No comments yet'), findsOneWidget);
+            case 'error':
+              expect(find.text('Couldn’t load comments'), findsOneWidget);
+              await tester.tap(find.text('Try Again'));
+              await _frames(tester);
+            default:
+              expect(find.byType(Skeleton), findsWidgets);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    });
+
+    group('Look Sheet loading at $name', () {
+      testWidgets('shows skeleton blocks under the title', (tester) async {
+        final completer = Completer<Post>();
+        addTearDown(() {
+          if (!completer.isCompleted) completer.completeError(StateError('x'));
+        });
+        await _open(
+          tester,
+          window,
+          '/reels',
+          overrides: <Override>[
+            postDetailViewModelProvider.overrideWith2(
+              (_) => _HangingDetail(completer.future),
+            ),
+          ],
+        );
+        await tester.tap(find.byType(LookTagChip).first);
+        await _frames(tester);
+        expect(find.byType(Skeleton), findsWidgets);
+        expect(find.text('Request This Look'), findsNothing);
+        await tester.tapAt(const Offset(8, 8));
+        await _frames(tester);
+        expect(find.byType(Skeleton), findsNothing);
       });
     });
   }
