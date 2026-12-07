@@ -3249,5 +3249,6 @@
   "chatRemovedLine": "You were removed from this group",
   "chatGoneTitle": "This chat is not available",
   "chatGoneBody": "It may have been removed, or it is not open to you.",
-  "chatGoneAction": "Back to Messages"
+  "chatGoneAction": "Back to Messages",
+  "reportMoreLabel": "More"
 }
