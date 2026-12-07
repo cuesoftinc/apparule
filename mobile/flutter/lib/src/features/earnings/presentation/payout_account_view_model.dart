@@ -57,17 +57,22 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
 
   @override
   PayoutFormState build() {
-    // The bank list follows payoutBanksProvider: its first answer and any
-    // answer after a retry fill the picker.
-    ref.listen<AsyncValue<PayoutBanks>>(payoutBanksProvider, (_, next) {
-      if (next case AsyncData(:final value)) {
-        state = state.copyWith(banks: _offered(value));
-      }
-    });
-    final known = ref.read(payoutBanksProvider).value;
-    return PayoutFormState(
-      banks: known == null ? const <BankOption>[] : _offered(known),
-    );
+    // The bank list follows payoutBanksProvider: its first answer, an
+    // answer after a retry, and a new country's answer (Edit Profile) each
+    // start the form again on the banks served. Watched, never copied in
+    // from a listener: a new answer can land while a screen builds (a
+    // paused route resuming), where setting state is not allowed.
+    final known = ref.watch(payoutBanksProvider).value;
+    final banks = known == null ? const <BankOption>[] : _offered(known);
+    final before = stateOrNull;
+    if (before == null) return PayoutFormState(banks: banks);
+    // A new list keeps the typed number, and the pick while it is still
+    // offered; a pick no longer offered starts the check again.
+    if (before.bank != null && banks.contains(before.bank)) {
+      return before.copyWith(banks: banks);
+    }
+    _resolveToken++;
+    return PayoutFormState(banks: banks, accountNumber: before.accountNumber);
   }
 
   static List<BankOption> _offered(PayoutBanks banks) =>
