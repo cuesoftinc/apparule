@@ -214,7 +214,6 @@ function shadow(c, r = 1.2, cx = 0, cy = 0) {
 }
 
 const violet = (c) => ({ top: c.v1, left: c.v2, right: c.v3 });
-const neutral = (c) => ({ top: c.n1, left: c.n2, right: c.n3 });
 
 /** Repeats a drawing a few times along a direction, which gives flat art a solid edge. */
 function extrude(svg, dx, dy, steps = 6) {

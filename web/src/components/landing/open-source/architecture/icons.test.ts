@@ -85,7 +85,7 @@ describe("architecture illustrations", () => {
   it("keeps each silhouette at 3:1 against its tile in Light and Dark", async () => {
     const sharp = createRequire(resolve(WEB, "package.json"))(
       "sharp",
-    ) as typeof import("sharp");
+    ) as (typeof import("sharp"))["default"];
     const lum = ([r, g, b]: number[]) => {
       const ch = (v: number) => {
         const s = v / 255;
@@ -147,7 +147,7 @@ describe("architecture illustrations", () => {
   it("tells the database from the bucket by colour", async () => {
     const sharp = createRequire(resolve(WEB, "package.json"))(
       "sharp",
-    ) as typeof import("sharp");
+    ) as (typeof import("sharp"))["default"];
     const violetShare = async (kind: IconKind, dark: boolean) => {
       const { data } = await sharp(readFileSync(file(kind, dark)))
         .resize(96, 96)
