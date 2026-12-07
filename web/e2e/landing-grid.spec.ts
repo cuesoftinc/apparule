@@ -31,7 +31,10 @@ interface Measured {
 async function measureGrids(page: Page): Promise<Measured[]> {
   return page.evaluate(() => {
     const out: Measured[] = [];
-    for (const grid of document.querySelectorAll<HTMLElement>("[data-grid]")) {
+    // card sets only: a `.ln-grid` is a layout on the columns, which G3 measures
+    for (const grid of document.querySelectorAll<HTMLElement>(
+      "[data-grid]:not(.ln-grid)",
+    )) {
       if (grid.getBoundingClientRect().height === 0) continue;
       const box = grid.getBoundingClientRect();
       out.push({
@@ -197,11 +200,12 @@ for (const theme of THEMES) {
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);
       const grids = await measureGrids(page);
-      // eight card sets: the three scroll scenes are canvases, not card grids
+      // five card sets: the scroll scenes are canvases and the device rows
+      // are G3's `[data-row="devices"]`, not card grids
       expect(
         grids.length,
         "the page has card sets to measure",
-      ).toBeGreaterThanOrEqual(8);
+      ).toBeGreaterThanOrEqual(5);
       const bad = grids.flatMap(findings);
       expect(bad).toEqual([]);
       const overflow = await page.evaluate(
@@ -229,11 +233,8 @@ test("Reduce Motion: the card grids are perfect grids too", async ({
         "hero",
         "market",
         "steps",
-        "strip",
         "features",
         "sponsored",
-        "trust-screens",
-        "faces",
       ]),
     );
     expect(names).not.toContain("stills");

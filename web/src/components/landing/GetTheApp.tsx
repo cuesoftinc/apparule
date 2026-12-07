@@ -1,3 +1,4 @@
+import { DeviceRow } from "./device/DeviceRow";
 import { Device } from "./device/Recording";
 import { GET_PHONES } from "./landing-clips";
 import { SECTION_COPY } from "./landing-content";
@@ -5,34 +6,24 @@ import { Reveal } from "./motion/Reveal";
 import { StoreBadges } from "./StoreBadge";
 import { Section, SectionHeader } from "./parts";
 
-// Get the App: the full-bleed tint band, three phones of the app (feed,
-// Reels, measurements), the centred header and the badges.
+// Get the App: the full-bleed tint band, the iPhone (Reels) and the Android
+// (feed) side by side at the pair size, the centred header and the badges.
 export function GetTheApp() {
   return (
     <Section id="get-the-app" tint labelledBy="get-heading">
       <div className="flex flex-col items-center gap-10">
-        <ul
-          data-grid="faces"
-          className="m-0 flex w-full max-w-[677px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8"
-        >
+        <DeviceRow labelledBy="get-heading" className="self-stretch">
           {GET_PHONES.map((clip, index) => (
-            <Reveal
-              as="li"
-              key={clip.alt}
-              media
-              step={index}
-              className="min-w-0 flex-1"
-            >
+            <Reveal key={clip.alt} media step={index}>
               <Device
                 clip={clip}
-                size="interim"
-                sizes="(min-width: 744px) 205px, 112px"
+                size="pair"
                 group="get-the-app"
                 order={index}
               />
             </Reveal>
           ))}
-        </ul>
+        </DeviceRow>
         <SectionHeader
           {...SECTION_COPY.getTheApp}
           titleId="get-heading"

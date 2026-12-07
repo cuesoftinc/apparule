@@ -7,9 +7,9 @@ import { ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import { Section, SectionHeader } from "./parts";
 
-// Trust: copy, two app screens (the vault and the age check) and the three
-// checks on a three-track row (400, 342, the rest); stacked on phones and
-// tablets.
+// Trust: copy, the vault at the single device size and the three checks on
+// a three-track row (400, 342, the rest); copy over two columns on tablets;
+// stacked on phones, the device centred.
 export function Trust() {
   return (
     <Section id="trust" labelledBy="trust-heading">
@@ -17,26 +17,13 @@ export function Trust() {
         <div className="min-[744px]:col-span-2 xl:col-span-1">
           <SectionHeader {...SECTION_COPY.trust} titleId="trust-heading" />
         </div>
-        <ul
-          data-grid="trust-screens"
-          className="m-0 mx-auto flex w-full max-w-[342px] list-none justify-center gap-4 p-0 max-[743px]:max-w-[287px] max-[743px]:gap-[13px]"
-        >
-          {TRUST_PHONES.map((clip, index) => (
-            <Reveal
-              as="li"
-              key={clip.alt}
-              media
-              step={index}
-              className="min-w-0 flex-1"
-            >
-              <Device
-                clip={clip}
-                size="interim"
-                sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
-              />
+        <div className="flex justify-center">
+          {TRUST_PHONES.map((clip) => (
+            <Reveal key={clip.alt} media>
+              <Device clip={clip} size="single" />
             </Reveal>
           ))}
-        </ul>
+        </div>
         <ul className="m-0 flex list-none flex-col gap-2 rounded-(--ln-radius-card) border border-ln-line bg-ln-raised p-4">
           {TRUST_CHECKS.map((check, index) => (
             <Reveal

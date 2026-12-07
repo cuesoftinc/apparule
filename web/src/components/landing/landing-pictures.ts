@@ -26,11 +26,9 @@ export const LANDING_WIDTHS = [480, 960] as const;
 // Dark: `phone-<screen>-<theme>.w411.webp` and `.w822.webp`, 411 by 869 at 1x.
 export const PHONE_SCREENS = [
   "capture-front",
-  "capture-checking",
   "measurements",
   "request-review",
   "account-and-data",
-  "age-and-parent-consent",
   "feed",
   "reels",
   "designer-profile",

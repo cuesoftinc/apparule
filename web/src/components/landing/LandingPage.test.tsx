@@ -340,6 +340,15 @@ describe("landing pictures", () => {
       expect(phone.alt.length).toBeGreaterThan(20);
   });
 
+  it("every phone screen picture is shown by a device: none is left unused", () => {
+    const shown = new Set(
+      [...HOW_PHONES, ...DESIGNER_PHONES, ...TRUST_PHONES, ...GET_PHONES]
+        .filter((clip) => clip.stage === "picture")
+        .map((clip) => clip.picture),
+    );
+    expect([...PHONE_SCREENS].sort()).toEqual([...shown].sort());
+  });
+
   it("the Figma pictures are in the page: no picture file is left unused", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const html = container.innerHTML;

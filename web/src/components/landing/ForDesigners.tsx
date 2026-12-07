@@ -1,4 +1,5 @@
 import { LookCard } from "./cards";
+import { DeviceRow } from "./device/DeviceRow";
 import { Device } from "./device/Recording";
 import { DESIGNER_PHONES } from "./landing-clips";
 import {
@@ -14,41 +15,46 @@ const SPONSORED_SIZES =
   "(min-width: 1024px) 226px, (min-width: 640px) 180px, 311px";
 const FILL = "flex min-w-0 flex-col [&>*]:min-w-0 [&>*]:flex-1";
 
-// For Designers: copy, the join button and two app screens beside a
-// two-column feature grid; the promoted-posts card spans both columns and
-// holds three equal cards. The two devices play left, then right.
+// For Designers (spec C85 P6). Block A on the columns: the copy and the join
+// button in cols 1 to 5, vertically centred on the two devices, which sit as
+// a centred pair in cols 6 to 12 and play left, then right; stacked below
+// 1180, a snap row under 744. Below it, a two-column feature grid and the
+// promoted-posts card with its three equal cards (P6 rebuilds these).
 export function ForDesigners() {
   const { cta, ...copy } = SECTION_COPY.designers;
   return (
     <Section id="designers" labelledBy="designers-heading">
-      <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
-        <div className="flex flex-col items-start gap-6 lg:self-start">
-          <SectionHeader {...copy} titleId="designers-heading" />
-          <LandingButton
-            href="/signin"
-            className="max-lg:w-full min-[744px]:max-lg:w-auto"
+      <div className="flex flex-col gap-(--ln-block-gap)">
+        <div
+          data-grid="designers"
+          className="ln-grid items-center gap-y-(--ln-header-gap)"
+        >
+          <div className="col-span-full flex flex-col items-start min-[1180px]:col-[1/6]">
+            <SectionHeader {...copy} titleId="designers-heading" />
+            <LandingButton
+              href="/signin"
+              className="mt-(--ln-lead-gap) max-[743px]:w-full"
+            >
+              {cta}
+            </LandingButton>
+          </div>
+          <div
+            data-centred=""
+            className="col-span-full min-[1180px]:col-[6/13]"
           >
-            {cta}
-          </LandingButton>
-          <ul className="m-0 flex w-full list-none gap-4 p-0">
-            {DESIGNER_PHONES.map((clip, index) => (
-              <Reveal
-                as="li"
-                key={clip.alt}
-                media
-                step={index}
-                className="w-[45%] max-w-[183px]"
-              >
-                <Device
-                  clip={clip}
-                  size="interim"
-                  sizes="(min-width: 744px) 183px, 162px"
-                  group="designers"
-                  order={index}
-                />
-              </Reveal>
-            ))}
-          </ul>
+            <DeviceRow labelledBy="designers-heading">
+              {DESIGNER_PHONES.map((clip, index) => (
+                <Reveal key={clip.alt} media step={index}>
+                  <Device
+                    clip={clip}
+                    size="pair"
+                    group="designers"
+                    order={index}
+                  />
+                </Reveal>
+              ))}
+            </DeviceRow>
+          </div>
         </div>
         <div className="flex flex-col gap-3 min-[744px]:gap-4">
           <ul

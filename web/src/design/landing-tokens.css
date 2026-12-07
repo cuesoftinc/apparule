@@ -152,6 +152,26 @@
   }
 }
 
+/* A device in a row (§1.7): at desktop min(300, (span − gaps) / n), never
+   under 260, measured on the row's own width. */
+.landing [data-device-row] {
+  container-type: inline-size;
+}
+@media (min-width: 1180px) {
+  .landing [data-device-row] {
+    --ln-device-pair: max(
+      260px,
+      min(
+        300px,
+        calc(
+          (100cqw - (var(--ln-row-n, 2) - 1) * var(--ln-device-gap)) /
+            var(--ln-row-n, 2)
+        )
+      )
+    );
+  }
+}
+
 /* One grid utility (§1.1): every section lays its blocks on these columns. */
 .landing .ln-grid {
   display: grid;

@@ -31,13 +31,13 @@ const SCREEN_RADIUS: Record<DeviceKind, number> = { iphone: 55, android: 38 };
 
 /**
  * Device sizes (§1.7): "single" (How It Works, Trust) 340, 300 and 260 wide
- * at 1440, 834 and 393; "pair" (For Designers, Get the App) 300, 280 and 260.
- * "interim" takes its container's width: the rows a section's piece has not
- * rebuilt yet; the geometry guard lists them and skips their size check.
+ * at 1440, 834 and 393; "pair", a device in a row with others (For
+ * Designers, Get the App), 300, 280 and 260. No device is ever narrower than
+ * 260, so in-screen 15 pt text never renders under 9 px.
  */
-export type DeviceSize = "single" | "pair" | "interim";
+export type DeviceSize = "single" | "pair";
 
-export const DEVICE_SIZES: Record<Exclude<DeviceSize, "interim">, string> = {
+export const DEVICE_SIZES: Record<DeviceSize, string> = {
   single: "(min-width: 1180px) 340px, (min-width: 744px) 300px, 260px",
   pair: "(min-width: 1180px) 300px, (min-width: 744px) 280px, 260px",
 };
@@ -99,18 +99,17 @@ export function DeviceFrame({
   size: DeviceSize;
   /** The screen: a recording, a still or a picture, filling the screen rectangle. */
   children: ReactNode;
-  /** The control row under the device (its 44 px control, right-aligned, 12 px below). */
+  /** The control under the device: its 44 px circle, right-aligned, 12 px below; the 56 px row is always held, so a still becoming a recording never shifts the page. */
   control?: ReactNode;
   className?: string;
 }) {
-  const fixed = size !== "interim";
   return (
     <div
       data-device=""
       data-device-kind={kind}
       data-device-size={size}
-      className={clsx("relative flex min-w-0 flex-col", className)}
-      style={fixed ? { width: `var(--ln-device-${size})` } : undefined}
+      className={clsx("relative flex shrink-0 flex-col", className)}
+      style={{ width: `var(--ln-device-${size})` }}
     >
       <div
         data-device-frame=""
@@ -132,14 +131,9 @@ export function DeviceFrame({
         </div>
         <Bezel kind={kind} />
       </div>
-      {fixed || control ? (
-        <div
-          data-device-controls=""
-          className="flex h-14 items-end justify-end"
-        >
-          {control}
-        </div>
-      ) : null}
+      <div data-device-controls="" className="flex h-14 items-end justify-end">
+        {control}
+      </div>
     </div>
   );
 }

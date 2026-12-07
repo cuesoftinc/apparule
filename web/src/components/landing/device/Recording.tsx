@@ -451,11 +451,10 @@ export function RecordingControl({ player }: { player: Player }) {
   );
 }
 
-/** A device showing one clip: the frame, the screen and, once the clip is a recording, its control. */
+/** A device showing one clip at its band size: the frame, the screen and, once the clip is a recording, its control. */
 export function Device({
   clip,
   size,
-  sizes,
   group,
   order,
   active,
@@ -463,8 +462,6 @@ export function Device({
 }: {
   clip: Clip;
   size: DeviceSize;
-  /** For an "interim" device: how wide its row lays it out. */
-  sizes?: string;
   className?: string;
 } & RecordingOptions) {
   const player = useRecording(clip, { group, order, active });
@@ -475,10 +472,7 @@ export function Device({
       className={className}
       control={player.recorded ? <RecordingControl player={player} /> : null}
     >
-      <Recording
-        player={player}
-        sizes={size === "interim" ? (sizes ?? "100vw") : DEVICE_SIZES[size]}
-      />
+      <Recording player={player} sizes={DEVICE_SIZES[size]} />
     </DeviceFrame>
   );
 }

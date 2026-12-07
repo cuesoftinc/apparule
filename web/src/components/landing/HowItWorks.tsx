@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { DeviceRow } from "./device/DeviceRow";
 import { Device } from "./device/Recording";
 import { HOW_PHONES } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
@@ -6,8 +7,9 @@ import { Reveal } from "./motion/Reveal";
 import { FeatureCard, Section, SectionHeader } from "./parts";
 
 // Five equal step cards on one grid: five tracks from lg; on tablets six
-// tracks, three cards then two centred; one column on phones. Three devices
-// of the app (capture, check, request) sit under the steps.
+// tracks, three cards then two centred; one column on phones. Under the
+// steps, one row of the app's devices at the row size (capture, measurements,
+// request), a snap row where the three are wider than the content.
 export function HowItWorks() {
   const copy = SECTION_COPY.how;
   return (
@@ -39,26 +41,13 @@ export function HowItWorks() {
             </Reveal>
           ))}
         </ol>
-        <ul
-          data-grid="strip"
-          className="m-0 mx-auto flex w-full max-w-[830px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8 lg:gap-[49px]"
-        >
+        <DeviceRow labelledBy="how-heading">
           {HOW_PHONES.map((clip, index) => (
-            <Reveal
-              as="li"
-              key={clip.alt}
-              media
-              step={index}
-              className="min-w-0 flex-1"
-            >
-              <Device
-                clip={clip}
-                size="interim"
-                sizes="(min-width: 1024px) 244px, (min-width: 744px) 200px, 112px"
-              />
+            <Reveal key={clip.alt} media step={index}>
+              <Device clip={clip} size="pair" />
             </Reveal>
           ))}
-        </ul>
+        </DeviceRow>
       </div>
     </Section>
   );

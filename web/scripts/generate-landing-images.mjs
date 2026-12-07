@@ -37,11 +37,9 @@ const PICTURES = {
 /** Phone Mockup variants of Figma file A (Components page): slug is `phone-<screen>-<theme>`, the source is `<slug>.png` exported at scale 2. */
 const PHONE_SCREENS = [
   "capture-front",
-  "capture-checking",
   "measurements",
   "request-review",
   "account-and-data",
-  "age-and-parent-consent",
   "feed",
   "reels",
   "designer-profile",

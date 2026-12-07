@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  useLayoutEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -11,35 +13,60 @@ import { FOCUS } from "./landing-type";
 
 // A snap row (spec C85 §1.6): items side by side that scroll sideways, each
 // coming to rest on the page margin. It is not a control: the cursor stays
-// default and nothing changes on hover; the region takes the focus ring, the
-// arrow keys move one item, and a mouse drag or a touch swipe scrolls it.
-// Its items carry their own widths; the row runs to the window edges so the
-// next item peeks, with its first item on the margin.
+// default and nothing changes on hover. While its items are wider than the
+// row it is a region that takes the focus ring, the arrow keys move one item,
+// and a mouse drag or a touch swipe scrolls it; the row runs to the window
+// edges, so its first item sits on the margin and the next one peeks. While
+// they fit it is a plain row: no tab stop, nothing clipped (a device's
+// shadow is whole), and `centred` centres the items. The server HTML is the
+// scrolling row, so a page without script never overflows sideways.
 export function SnapRow({
   label,
+  labelledBy,
+  centred = false,
+  row,
   children,
   className,
 }: {
-  /** The region's accessible name. */
-  label: string;
+  /** The region's accessible name, or the id of the heading that names it. */
+  label?: string;
+  labelledBy?: string;
+  /** Centre the items while they fit. */
+  centred?: boolean;
+  /** The row's `data-row` name: its items are like items (the geometry guard holds them to one size and top). */
+  row?: string;
   children: ReactNode;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number } | null>(null);
+  const [scrolls, setScrolls] = useState(true);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver !== "function") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    for (const child of el.children) watch.observe(child);
+    return () => watch.disconnect();
+  }, []);
 
   const step = (direction: 1 | -1) => {
-    const row = ref.current;
-    const item = row?.firstElementChild as HTMLElement | null;
-    if (!row || !item) return;
-    const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-    row.scrollBy({
+    const el = ref.current;
+    const item = el?.firstElementChild as HTMLElement | null;
+    if (!el || !item) return;
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    el.scrollBy({
       left: direction * (item.offsetWidth + gap),
       behavior: "instant",
     });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!scrolls) return;
     if (event.key === "ArrowRight") step(1);
     else if (event.key === "ArrowLeft") step(-1);
     else return;
@@ -48,7 +75,7 @@ export function SnapRow({
 
   // touch scrolls natively; a mouse drags the row
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse" || !ref.current) return;
+    if (!scrolls || event.pointerType !== "mouse" || !ref.current) return;
     drag.current = { x: event.clientX, left: ref.current.scrollLeft };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
@@ -66,17 +93,23 @@ export function SnapRow({
   return (
     <div
       ref={ref}
-      role="region"
-      aria-label={label}
-      tabIndex={0}
-      data-snap-row=""
+      role={scrolls ? "region" : undefined}
+      aria-label={scrolls ? label : undefined}
+      aria-labelledby={scrolls ? labelledBy : undefined}
+      tabIndex={scrolls ? 0 : undefined}
+      data-snap-row={scrolls ? "scrolls" : "fits"}
+      data-row={row}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       className={clsx(
-        "-mx-(--ln-margin) flex snap-x snap-mandatory gap-(--ln-device-gap) overflow-x-auto overscroll-x-contain scroll-px-(--ln-margin) px-(--ln-margin) [scrollbar-width:none] [&>*]:shrink-0 [&>*]:snap-start",
+        "-mx-(--ln-margin) -my-1 flex gap-(--ln-device-gap) px-(--ln-margin) py-1 [&>*]:shrink-0",
+        scrolls
+          ? "snap-x snap-mandatory scroll-px-(--ln-margin) overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&>*]:snap-start"
+          : "pointer-events-none overflow-visible [&>*]:pointer-events-auto",
+        centred && "[&>:first-child]:ms-auto [&>:last-child]:me-auto",
         FOCUS,
         className,
       )}

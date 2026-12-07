@@ -14,6 +14,7 @@ import { LandingNav } from "./LandingNav";
 import { LandingPage } from "./LandingPage";
 import { Marketplace } from "./Marketplace";
 import { SnapRow } from "./SnapRow";
+import { DeviceRow } from "./device/DeviceRow";
 import { RunwayVideo } from "./RunwayVideo";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
@@ -247,9 +248,6 @@ const PARTS: Record<string, ReactElement> = {
       <DeviceFrame kind="android" size="pair">
         <span />
       </DeviceFrame>
-      <DeviceFrame kind="iphone" size="interim">
-        <span />
-      </DeviceFrame>
     </>
   ),
   Device: (
@@ -257,7 +255,7 @@ const PARTS: Record<string, ReactElement> = {
       <Device clip={CLIPS.vault} size="single" />
       <Device clip={{ ...CLIPS.vault, stage: "still" }} size="pair" />
       <Device clip={{ ...CLIPS.orders, stage: "recording" }} size="pair" />
-      <Device clip={CLIPS["feed-android"]} size="interim" sizes={SIZES} />
+      <Device clip={CLIPS["feed-android"]} size="pair" />
     </>
   ),
   StoreBadge: (
@@ -272,6 +270,12 @@ const PARTS: Record<string, ReactElement> = {
       <div>a</div>
       <div>b</div>
     </SnapRow>
+  ),
+  DeviceRow: (
+    <DeviceRow labelledBy="row-heading">
+      <div>a</div>
+      <div>b</div>
+    </DeviceRow>
   ),
   RunwayVideo: (
     <div style={{ width: 361 }}>

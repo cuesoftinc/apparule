@@ -130,47 +130,24 @@ export const CLIPS: Record<ClipId, Clip> = {
   },
 };
 
-// Screens on the page today that no clip records: each stays until its
-// section's piece drops it (P4 the photo check, P8 the age screen, P9 the
-// iPhone feed, which becomes the Android clip).
-const CAPTURE_CHECKING: Clip = {
-  id: null,
-  device: "iphone",
-  alt: "The quality check screen: front and side photos with a list of what was checked",
-  stage: "picture",
-  picture: "capture-checking",
-  seconds: 0,
-};
-const AGE_AND_CONSENT: Clip = {
-  id: null,
-  device: "iphone",
-  alt: "The age screen: choose 18 or older, or 13 to 17 with a parent or guardian email",
-  stage: "picture",
-  picture: "age-and-parent-consent",
-  seconds: 0,
-};
-const FEED_IPHONE: Clip = {
-  ...CLIPS["feed-android"],
-  id: null,
-  device: "iphone",
-};
-
-// The devices each section shows today, in order. A section's piece replaces
-// its list with the clips of its spec rows.
+// The devices each section shows while its piece has not landed, in the
+// spec's order and clips (§1.7, §0.4): How It Works the clips of steps 1, 2
+// and 5 that have a picture (P4 adds 3 and 4 and makes it one sticky
+// device), For Designers the profile then the orders, Trust the vault alone,
+// Get the App the iPhone Reels then the Android feed.
 export const HOW_PHONES: readonly Clip[] = [
   CLIPS.capture,
-  CAPTURE_CHECKING,
+  CLIPS.measurements,
   CLIPS.request,
 ];
 export const DESIGNER_PHONES: readonly Clip[] = [
   CLIPS["designer-profile"],
   CLIPS.orders,
 ];
-export const TRUST_PHONES: readonly Clip[] = [CLIPS.vault, AGE_AND_CONSENT];
+export const TRUST_PHONES: readonly Clip[] = [CLIPS.vault];
 export const GET_PHONES: readonly Clip[] = [
-  FEED_IPHONE,
   CLIPS["reels-ios"],
-  CLIPS.measurements,
+  CLIPS["feed-android"],
 ];
 
 /** A clip file: `<id>-<theme>-<width>.<ext>` or the poster `<id>-<theme>-<first|last>.avif`. */

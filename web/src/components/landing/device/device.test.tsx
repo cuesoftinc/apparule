@@ -1,7 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLIPS, type Clip } from "../landing-clips";
-import { DeviceFrame, FRAME, SCREEN, SCREEN_STYLE } from "./DeviceFrame";
+import {
+  DEVICE_SIZES,
+  DeviceFrame,
+  FRAME,
+  SCREEN,
+  SCREEN_STYLE,
+} from "./DeviceFrame";
 import { Device, playingNow } from "./Recording";
 
 // The device frame and the recording player (spec C85 §1.7, §1.5).
@@ -118,9 +124,9 @@ describe("DeviceFrame", () => {
     );
   });
 
-  it("draws the Android frame with a punch-hole camera, and an interim device takes its row's width", () => {
+  it("draws the Android frame with a punch-hole camera, at its band size with the control row held", () => {
     const { container } = render(
-      <DeviceFrame kind="android" size="interim">
+      <DeviceFrame kind="android" size="pair">
         <span />
       </DeviceFrame>,
     );
@@ -128,8 +134,16 @@ describe("DeviceFrame", () => {
     expect(
       device.querySelector("[data-bezel='android'] circle"),
     ).not.toBeNull();
-    expect(device.style.width).toBe("");
-    expect(device.querySelector("[data-device-controls]")).toBeNull();
+    expect(device.style.width).toBe("var(--ln-device-pair)");
+    expect(device.dataset.deviceSize).toBe("pair");
+    expect(device.querySelector("[data-device-controls]")).not.toBeNull();
+  });
+
+  it("has only the two band sizes, each never under 260 (§1.7)", () => {
+    expect(Object.keys(DEVICE_SIZES)).toEqual(["single", "pair"]);
+    for (const sizes of Object.values(DEVICE_SIZES))
+      for (const px of sizes.match(/\d+px/g) ?? [])
+        expect(parseInt(px, 10)).toBeGreaterThanOrEqual(260);
   });
 });
 
