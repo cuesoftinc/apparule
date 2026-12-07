@@ -11,7 +11,7 @@ part 'age_gate.g.dart';
 class AgeGate extends _$AgeGate {
   @override
   Future<bool> build() {
-    // The answer belongs to the signed-in account: ask again when the session changes.
+    // The answer belongs to the signed-in account: ask again on a new session.
     ref.watch(authSessionProvider);
     return ref.watch(ageConsentRepositoryProvider).isDone();
   }
