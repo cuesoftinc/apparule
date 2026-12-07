@@ -18,6 +18,13 @@ vi.mock("@/controllers/use-reel-comments", async () => {
 });
 const authMock = vi.fn();
 vi.mock("@/auth/AuthContext", () => ({ useAuth: () => authMock() }));
+const fileReport = vi.fn();
+vi.mock("@/models/repositories/moderation-repo", () => ({
+  moderationRepo: {
+    fileReport: (...a: unknown[]) => fileReport(...a),
+    block: vi.fn(),
+  },
+}));
 const wideMock = vi.fn();
 vi.mock("@/components/reels/use-media-query", () => ({
   useMediaQuery: () => wideMock(),
@@ -180,6 +187,30 @@ describe("loaded (tablet and desktop)", () => {
     expect(rows[2].className).toContain("pl-14");
     expect(rows[0].className).toContain("pl-3");
     expect(within(rows[0]).getByText("24")).toBeInTheDocument();
+  });
+
+  it("Report on someone's comment files a comment report and offers Block", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r1" });
+    show();
+    const rows = screen.getAllByTestId("post-comment");
+    await userEvent.click(
+      within(rows[0]).getByRole("button", {
+        name: "Report chidi.okafor's comment",
+      }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    expect(fileReport).toHaveBeenCalledWith(
+      "comment",
+      expect.any(String),
+      "spam",
+      undefined,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Block chidi.okafor" }),
+    ).toBeInTheDocument();
   });
 
   it("like, repost and save run their optimistic toggles", async () => {

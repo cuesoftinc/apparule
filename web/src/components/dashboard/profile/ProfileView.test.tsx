@@ -37,6 +37,14 @@ vi.mock("@/controllers/use-public-profile", async (importOriginal) => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back, replace: vi.fn() }),
 }));
+const fileReport = vi.fn();
+const blockAccount = vi.fn();
+vi.mock("@/models/repositories/moderation-repo", () => ({
+  moderationRepo: {
+    fileReport: (...a: unknown[]) => fileReport(...a),
+    block: (...a: unknown[]) => blockAccount(...a),
+  },
+}));
 
 import { ProfileView } from "./ProfileView";
 
@@ -154,6 +162,8 @@ function renderView(username: string) {
 }
 
 beforeEach(() => {
+  fileReport.mockReset();
+  blockAccount.mockReset();
   usePublicProfileMock.mockReset();
   useProfileTilesMock.mockReset();
   push.mockReset();
@@ -293,7 +303,7 @@ describe("another account's profile", () => {
     expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument();
   });
 
-  it("More offers Share Profile and Request an Outfit", async () => {
+  it("More offers Share Profile, Request an Outfit, Report and Block", async () => {
     setup(designer("atelier.zainab"));
     renderView("atelier.zainab");
     await userEvent.click(screen.getByRole("button", { name: "More" }));
@@ -302,7 +312,53 @@ describe("another account's profile", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Share Profile", "Request an Outfit"]);
+    ).toEqual([
+      "Share Profile",
+      "Request an Outfit",
+      "Report Profile",
+      "Block @atelier.zainab",
+    ]);
+  });
+
+  it("Report Profile files an account report, then offers Block", async () => {
+    fileReport.mockResolvedValue({ id: "r1" });
+    setup(designer("atelier.zainab"));
+    renderView("atelier.zainab");
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Report Profile" }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    expect(fileReport).toHaveBeenCalledWith(
+      "account",
+      "atelier.zainab",
+      "spam",
+      undefined,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Block Atelier Zainab" }),
+    ).toBeInTheDocument();
+  });
+
+  it("Block blocks the account and leaves the profile", async () => {
+    blockAccount.mockResolvedValue(undefined);
+    setup(designer("atelier.zainab"));
+    renderView("atelier.zainab");
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Block @atelier.zainab" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Block Atelier Zainab" }),
+    );
+    expect(blockAccount).toHaveBeenCalledWith("atelier.zainab");
+    expect(push).toHaveBeenCalledWith("/dashboard");
+    expect(
+      await screen.findByText("You blocked @atelier.zainab"),
+    ).toBeInTheDocument();
   });
 
   it("back goes to the previous page", async () => {

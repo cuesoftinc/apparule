@@ -19,6 +19,7 @@ import { Check, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { useReels, type ReelNotice } from "@/controllers/use-reels";
 import type { ReelsTab } from "@/models/entities/reel";
+import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { ReelCommentsPanel } from "./ReelCommentsPanel";
 import { ReelNavigation } from "./ReelNavigation";
 import { ReelHeader, ReelPlayer } from "./ReelPlayer";
@@ -103,6 +104,7 @@ export function ReelsScreen() {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [notice, setNotice] = useState<ReelNotice | null>(null);
   const [direction, setDirection] = useState<"next" | "prev" | null>(null);
+  const [reportingReel, setReportingReel] = useState<string | null>(null);
   const commentButtonFocus = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const wheelLock = useRef(0);
@@ -255,6 +257,11 @@ export function ReelsScreen() {
         onRepost={() => reels.toggleRepost(current.id)}
         onShare={() => void share(current.id)}
         onSave={() => reels.toggleSave(current.id)}
+        onMore={
+          current.sponsored || current.designer.username === account?.username
+            ? undefined
+            : () => setReportingReel(current.id)
+        }
       />
     );
     stage = (
@@ -345,6 +352,22 @@ export function ReelsScreen() {
           canNext={index < count - 1}
           onPrev={() => move(-1)}
           onNext={() => move(1)}
+        />
+      ) : null}
+
+      {current && reportingReel === current.id ? (
+        <ReportDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReportingReel(null);
+          }}
+          subject={{ kind: "reel", id: current.id }}
+          blockTarget={{
+            username: current.designer.username,
+            name: current.designer.display_name,
+            avatarUrl: current.designer.avatar_url,
+          }}
+          onBlocked={() => reels.retry()}
         />
       ) : null}
 

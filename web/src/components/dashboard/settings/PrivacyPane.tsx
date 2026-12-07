@@ -1,12 +1,14 @@
 "use client";
 
 // Privacy and Consent (B7, data-model.md §4): the two opt-in switches, the
-// consent history and the capture-data retention note.
+// blocked accounts with Unblock, the consent history and the capture-data
+// retention note.
 import { useRouter } from "next/navigation";
 import { User } from "lucide-react";
 import type { ConsentRecord } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
+import { BlockedAccountsSection } from "./BlockedAccountsSection";
 import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
@@ -97,6 +99,7 @@ export function PrivacyPane() {
               />
             }
           />
+          <BlockedAccountsSection />
           <SectionHead>Consent History</SectionHead>
           {history.length === 0 ? (
             <p className="px-4 py-2 text-body text-text-2">

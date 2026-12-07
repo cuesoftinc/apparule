@@ -1103,3 +1103,24 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     );
   });
 });
+
+describe("blocked accounts (GET /blocks)", () => {
+  it("lists the caller's blocks newest first and drops an unblock", () => {
+    const [me, a, b] = store.accounts;
+    store.setBlock(me.username, a.username, true);
+    store.setBlock(me.username, b.username, true);
+    store.setBlock(b.username, me.username, true);
+    const rows = store.blockedBy(me.username);
+    expect(rows.map((r) => r.account.username).sort()).toEqual(
+      [a.username, b.username].sort(),
+    );
+    expect(rows[0].blocked_at >= rows[1].blocked_at).toBe(true);
+    store.setBlock(me.username, a.username, false);
+    expect(store.blockedBy(me.username).map((r) => r.account.username)).toEqual(
+      [b.username],
+    );
+    expect(store.blockedBy(b.username).map((r) => r.account.username)).toEqual([
+      me.username,
+    ]);
+  });
+});

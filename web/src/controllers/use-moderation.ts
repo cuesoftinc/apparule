@@ -5,6 +5,7 @@
 // Under Review read of an owner's held post.
 import { useCallback, useEffect, useState } from "react";
 import type {
+  BlockedAccount,
   ModerationAction,
   Report,
   ReportReason,
@@ -57,6 +58,61 @@ export function useBlock() {
   }, []);
 
   return { working, block };
+}
+
+/** Every page of GET /blocks, in the order served. */
+async function readAllBlocked(): Promise<BlockedAccount[]> {
+  const rows: BlockedAccount[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await moderationRepo.blocked(cursor);
+    rows.push(...page.items);
+    cursor = page.next_cursor ?? undefined;
+  } while (cursor);
+  return rows;
+}
+
+/**
+ * The caller's blocked accounts (Settings, Privacy and Consent), every page
+ * read, newest block first; unblock drops the row once the API answers.
+ */
+export function useBlockedAccounts() {
+  const [accounts, setAccounts] = useState<BlockedAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const load = useCallback(
+    () =>
+      readAllBlocked().then(
+        (rows) => {
+          setAccounts(rows);
+          setError(false);
+          setLoading(false);
+        },
+        () => {
+          setError(true);
+          setLoading(false);
+        },
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError(false);
+    return load();
+  }, [load]);
+
+  const unblock = useCallback(async (username: string) => {
+    await moderationRepo.unblock(username);
+    setAccounts((prev) => prev.filter((a) => a.account.username !== username));
+  }, []);
+
+  return { accounts, loading, error, reload, unblock };
 }
 
 export function useModeration() {

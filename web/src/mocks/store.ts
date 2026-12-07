@@ -5,6 +5,7 @@
 import type {
   Account,
   BankResolution,
+  BlockedAccount,
   Comment,
   CommissionRequest,
   DeclineReason,
@@ -265,6 +266,8 @@ export class MockStore {
   /** `${followerAccountId}:${designerUsername}` */
   follows = new Set<string>(seedFollows.map(([a, d]) => `${a}:${d}`));
   blocks = new Set<string>();
+  /** When each block was made, by the same key, for GET /blocks. */
+  private blockedAt = new Map<string, string>();
   /** Stories (D67): rows, per-viewer seen keys `${accountId}:${storyId}`, views. */
   stories: StoryRow[] = seedStories();
   storySeen = new Set<string>();
@@ -2043,8 +2046,39 @@ export class MockStore {
     const blocker = this.accountByUsername(blockerUsername);
     const blocked = this.accountByUsername(blockedUsername);
     const key = `${blocker.id}:${blocked.id}`;
-    if (on) this.blocks.add(key);
-    else this.blocks.delete(key);
+    if (on) {
+      this.blocks.add(key);
+      if (!this.blockedAt.has(key)) {
+        this.blockedAt.set(key, new Date().toISOString());
+      }
+    } else {
+      this.blocks.delete(key);
+      this.blockedAt.delete(key);
+    }
+  }
+
+  /** GET /blocks — the accounts [username] blocked, newest block first. */
+  blockedBy(username: string): BlockedAccount[] {
+    const blocker = this.accountByUsername(username);
+    const rows: BlockedAccount[] = [];
+    for (const key of this.blocks) {
+      const [from, to] = key.split(":");
+      if (from !== blocker.id) continue;
+      const account = this.accounts.find((a) => a.id === to);
+      if (!account) continue;
+      rows.push({
+        account: {
+          id: account.id,
+          username: account.username,
+          display_name: account.display_name,
+          avatar_url: account.avatar_url,
+          is_designer: account.designer.enabled,
+          verified: false,
+        },
+        blocked_at: this.blockedAt.get(key) ?? new Date(0).toISOString(),
+      });
+    }
+    return rows.sort((a, b) => b.blocked_at.localeCompare(a.blocked_at));
   }
 
   /** B7a is staff-only (pages.md) — non-staff read as forbidden. */

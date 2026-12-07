@@ -8,6 +8,7 @@ import clsx from "clsx";
 import {
   Check,
   ChevronRight,
+  Ellipsis,
   Heart,
   Lock,
   Radio,
@@ -18,15 +19,17 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
+import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Avatar } from "@/components/ui/Avatar";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useLiveViewer } from "@/controllers/use-live";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import type { LiveStream } from "@/models/entities/live";
+import type { LiveComment, LiveStream } from "@/models/entities/live";
 import styles from "./live.module.css";
 import { formatClock, formatDay } from "./live-format";
 import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
@@ -54,11 +57,14 @@ function HostHeader({
   stream,
   leading,
   onFollow,
+  onMore,
   onClose,
 }: {
   stream: LiveStream;
   leading: "live" | "replay";
   onFollow: (on: boolean) => void;
+  /** Reports the stream; absent for its host. */
+  onMore?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -97,6 +103,16 @@ function HostHeader({
         </span>
       )}
       <ViewerCount count={stream.viewers} plain className="px-1" />
+      {onMore ? (
+        <button
+          type="button"
+          aria-label="More"
+          onClick={onMore}
+          className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+        >
+          <Ellipsis size={22} aria-hidden />
+        </button>
+      ) : null}
       <button
         type="button"
         aria-label="Close"
@@ -211,7 +227,9 @@ function LiveRoom({
   onReact,
   onFollow,
   onClose,
+  viewerUsername,
 }: {
+  viewerUsername?: string | null;
   stream: LiveStream;
   comments: ReturnType<typeof useLiveViewer>["state"]["comments"];
   reconnecting: boolean;
@@ -224,6 +242,10 @@ function LiveRoom({
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const hearts = useHearts();
+  const [reporting, setReporting] = useState<
+    { kind: "stream" } | { kind: "comment"; comment: LiveComment } | null
+  >(null);
+  const own = viewerUsername === stream.host.username;
 
   const send = async () => {
     const body = text.trim();
@@ -261,6 +283,7 @@ function LiveRoom({
           stream={stream}
           leading="live"
           onFollow={onFollow}
+          onMore={own ? undefined : () => setReporting({ kind: "stream" })}
           onClose={onClose}
         />
         {reconnecting ? <RoomBanner>Reconnecting…</RoomBanner> : null}
@@ -307,6 +330,11 @@ function LiveRoom({
           <RoomComments
             comments={comments}
             hostUsername={stream.host.username}
+            onReport={(c) =>
+              viewerUsername && c.author.username !== viewerUsername
+                ? () => setReporting({ kind: "comment", comment: c })
+                : undefined
+            }
             className="bottom-[96px] md:bottom-[196px]"
           />
         )}
@@ -372,6 +400,32 @@ function LiveRoom({
           </div>
         </form>
       </RoomCard>
+      {reporting ? (
+        <ReportDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReporting(null);
+          }}
+          subject={
+            reporting.kind === "stream"
+              ? { kind: "live", id: stream.id }
+              : { kind: "live", id: `live_comment:${reporting.comment.id}` }
+          }
+          blockTarget={
+            reporting.kind === "stream"
+              ? {
+                  username: stream.host.username,
+                  name: stream.host.display_name,
+                  avatarUrl: stream.host.avatar_url,
+                }
+              : {
+                  username: reporting.comment.author.username,
+                  name: reporting.comment.author.display_name,
+                  avatarUrl: reporting.comment.author.avatar_url,
+                }
+          }
+        />
+      ) : null}
     </RoomDialog>
   );
 }
@@ -430,6 +484,7 @@ function Upcoming({ stream }: { stream: LiveStream }) {
 
 export function LiveViewerScreen({ id }: { id: string }) {
   const leave = useLeave();
+  const { account } = useAuth();
   const { state, retry, send, react, setFollow } = useLiveViewer(id);
   const stream = state.stream;
 
@@ -444,6 +499,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
         onReact={react}
         onFollow={(on) => void setFollow(stream.host.username, on)}
         onClose={leave}
+        viewerUsername={account?.username ?? null}
       />
     );
   }

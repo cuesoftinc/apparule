@@ -1,6 +1,7 @@
 // Trust & safety repository — api.md §5 (reports, blocks, moderation queue).
 import { apiFetch, type Page } from "@/lib/api";
 import type {
+  BlockedAccount,
   ModerationAction,
   Report,
   ReportReason,
@@ -31,6 +32,12 @@ export const moderationRepo = {
     apiFetch<void>(`/v1/blocks/${account}`, { method: "POST" }),
   unblock: (account: string) =>
     apiFetch<void>(`/v1/blocks/${account}`, { method: "DELETE" }),
+
+  /** GET /api/v1/blocks — the caller's blocked accounts, newest block first. */
+  blocked: (cursor?: string) =>
+    apiFetch<Page<BlockedAccount>>(
+      `/v1/blocks${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
 
   /** GET /api/v1/moderation/queue — staff only; open rows first, then the answered ones. */
   queue: (cursor?: string) =>

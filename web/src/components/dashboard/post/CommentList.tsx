@@ -4,6 +4,7 @@
 // threaded rows (Author tag, @mention colour, Reply, like with count; a reply
 // indents 56 px), and the loading, empty and error states. Renders inside the
 // scroll area its parent owns.
+import { useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
 import { CircleAlert, Heart, MessageCircle } from "lucide-react";
@@ -15,6 +16,7 @@ import type {
   CommentThread,
 } from "@/controllers/use-reel-comments";
 import type { ReelComment } from "@/models/entities/reel";
+import { ReportDialog } from "../safety/ReportDialog";
 
 function Body({ text, author }: { text: string; author: boolean }) {
   const parts = text.split(/(@[\w.]+)/g);
@@ -45,9 +47,19 @@ interface RowProps {
   posting: boolean;
   onLike: () => void;
   onReply: () => void;
+  /** Reports the comment; absent on the viewer's own. */
+  onReport?: () => void;
 }
 
-function Row({ comment, isAuthor, reply, posting, onLike, onReply }: RowProps) {
+function Row({
+  comment,
+  isAuthor,
+  reply,
+  posting,
+  onLike,
+  onReply,
+  onReport,
+}: RowProps) {
   const profile = `/dashboard/${comment.author.username}`;
   return (
     <li
@@ -89,15 +101,27 @@ function Row({ comment, isAuthor, reply, posting, onLike, onReply }: RowProps) {
           ) : null}
         </div>
         <Body text={comment.body} author={isAuthor} />
-        <button
-          type="button"
-          aria-label={`Reply to ${comment.author.username}`}
-          onClick={onReply}
-          disabled={posting}
-          className="-ml-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
-        >
-          Reply
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label={`Reply to ${comment.author.username}`}
+            onClick={onReply}
+            disabled={posting}
+            className="-ml-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
+          >
+            Reply
+          </button>
+          {onReport && !posting ? (
+            <button
+              type="button"
+              aria-label={`Report ${comment.author.username}'s comment`}
+              onClick={onReport}
+              className="-ml-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
+            >
+              Report
+            </button>
+          ) : null}
+        </div>
       </div>
       <button
         type="button"
@@ -148,6 +172,8 @@ export interface CommentListProps {
   empty: boolean;
   posting: ReadonlySet<string>;
   designerUsername: string;
+  /** The signed-in viewer; Report shows on everyone else's comments. */
+  viewerUsername?: string | null;
   hasMore: boolean;
   onLike: (commentId: string) => void;
   onReply: (comment: ReelComment) => void;
@@ -161,12 +187,18 @@ export function CommentList({
   empty,
   posting,
   designerUsername,
+  viewerUsername,
   hasMore,
   onLike,
   onReply,
   onRetry,
   onLoadMore,
 }: CommentListProps) {
+  const [reporting, setReporting] = useState<ReelComment | null>(null);
+  const reportFor = (c: ReelComment) =>
+    viewerUsername && c.author.username !== viewerUsername
+      ? () => setReporting(c)
+      : undefined;
   return (
     <section aria-labelledby="post-comments-title" data-testid="comment-list">
       <h2
@@ -218,6 +250,7 @@ export function CommentList({
                   posting={posting.has(comment.id)}
                   onLike={() => onLike(comment.id)}
                   onReply={() => onReply(comment)}
+                  onReport={reportFor(comment)}
                 />
                 {replies.map((r) => (
                   <Row
@@ -228,6 +261,7 @@ export function CommentList({
                     posting={posting.has(r.id)}
                     onLike={() => onLike(r.id)}
                     onReply={() => onReply(r)}
+                    onReport={reportFor(r)}
                   />
                 ))}
               </ul>
@@ -241,6 +275,20 @@ export function CommentList({
             Show more comments
           </Button>
         </div>
+      ) : null}
+      {reporting ? (
+        <ReportDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReporting(null);
+          }}
+          subject={{ kind: "comment", id: reporting.id }}
+          blockTarget={{
+            username: reporting.author.username,
+            name: reporting.author.username,
+            avatarUrl: reporting.author.avatar_url,
+          }}
+        />
       ) : null}
     </section>
   );
