@@ -17,12 +17,17 @@ const margin = (width: number) => (width >= 1280 ? 48 : 40);
 const columnWidth = (width: number) =>
   Math.min(MAX, width - RAIL - 2 * margin(width));
 
-type State = "default" | "empty" | "error";
+/** `state`: the page draws a state as it is (no access, a missing profile). */
+type State = "default" | "empty" | "error" | "state";
 interface PageSpec {
   route: string;
   /** The API path the page lists from, to draw its empty and error states. */
   api?: string;
   states: State[];
+  /** Signed in as this seeded persona (default: the TEST_MODE user). */
+  actor?: string;
+  /** A drill-in page: the back arrow, not the title, starts at the content edge. */
+  drillIn?: boolean;
 }
 
 const PAGES: PageSpec[] = [
@@ -41,16 +46,61 @@ const PAGES: PageSpec[] = [
     api: "**/api/mock/v1/notifications",
     states: ["default", "empty", "error"],
   },
+  {
+    route: "/dashboard/profile",
+    api: "**/api/mock/v1/profiles/kiki.adeyemi",
+    states: ["default", "error"],
+  },
+  {
+    route: "/dashboard/amara.designs",
+    api: "**/api/mock/v1/profiles/amara.designs",
+    states: ["default", "error"],
+    drillIn: true,
+  },
+  { route: "/dashboard/ghost.user", states: ["state"], drillIn: true },
+  { route: "/dashboard/settings", states: ["default"] },
+  { route: "/dashboard/settings/profile", states: ["default"] },
+  { route: "/dashboard/settings/notifications", states: ["default"] },
+  { route: "/dashboard/settings/account/delete", states: ["default"] },
+  {
+    route: "/dashboard/admin/moderation",
+    api: "**/api/mock/v1/moderation/queue*",
+    states: ["default", "empty", "error"],
+    drillIn: true,
+  },
+  {
+    route: "/dashboard/admin/moderation",
+    states: ["state"],
+    actor: "tunde.o",
+    drillIn: true,
+  },
+  {
+    route: "/dashboard/review/post-review-1",
+    api: "**/api/mock/v1/posts/*/review",
+    states: ["default", "error"],
+    drillIn: true,
+  },
+  {
+    route: "/dashboard/review/post-review-1",
+    states: ["state"],
+    actor: "tunde.o",
+    drillIn: true,
+  },
 ];
 
-async function signIn(page: Page) {
+async function signIn(page: Page, actor?: string) {
+  if (actor) {
+    await page.addInitScript((who) => {
+      window.sessionStorage.setItem("apparule.testmode.actor", who);
+    }, actor);
+  }
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");
 }
 
 async function holdState(page: Page, spec: PageSpec, state: State) {
-  if (state === "default" || !spec.api) return;
+  if (state === "default" || state === "state" || !spec.api) return;
   await page.route(spec.api, (route: Route) =>
     state === "empty"
       ? route.fulfill({ json: { items: [], next_cursor: null } })
@@ -65,6 +115,7 @@ interface Reading {
   main: { left: number; right: number };
   column: { left: number; width: number } | null;
   title: { left: number } | null;
+  back: { left: number } | null;
   leaves: { left: number; right: number; count: number };
   states: {
     area: { top: number; bottom: number; left: number; right: number };
@@ -80,6 +131,7 @@ const read = (page: Page) =>
     const main = document.querySelector("main")!.getBoundingClientRect();
     const column = document.querySelector("[data-page-content]");
     const title = document.querySelector("[data-page-header] h1");
+    const back = document.querySelector("[data-page-header] button");
     const content = column?.getBoundingClientRect();
     // Painted leaves: text, pictures and controls, not their wrappers.
     let left = Infinity;
@@ -149,13 +201,19 @@ const read = (page: Page) =>
       main: { left: main.left, right: main.right },
       column: content ? { left: content.left, width: content.width } : null,
       title: title ? { left: title.getBoundingClientRect().left } : null,
+      back: back ? { left: back.getBoundingClientRect().left } : null,
       leaves: { left, right, count },
       states,
       strayStates,
     };
   });
 
-function faults(width: number, state: State, r: Reading): string[] {
+function faults(
+  width: number,
+  state: State,
+  r: Reading,
+  drillIn = false,
+): string[] {
   const out: string[] = [];
   const expected = columnWidth(width);
   const mainWidth = r.main.right - r.main.left;
@@ -174,7 +232,14 @@ function faults(width: number, state: State, r: Reading): string[] {
     );
   }
   if (!r.title) out.push("no page title");
-  else if (Math.abs(r.title.left - r.column.left) > 1) {
+  else if (drillIn) {
+    // the arrow's 40 px target sits 8 px out, so its glyph meets the edge
+    if (!r.back) out.push("a drill-in page with no back arrow");
+    else if (Math.abs(r.back.left - (r.column.left - 8)) > 1)
+      out.push(
+        `the back arrow starts ${r.back.left - r.column.left} px off the content edge`,
+      );
+  } else if (Math.abs(r.title.left - r.column.left) > 1) {
     out.push(
       `the title starts ${r.title.left - r.column.left} px off the content edge`,
     );
@@ -233,11 +298,12 @@ function faults(width: number, state: State, r: Reading): string[] {
 for (const width of WIDTHS) {
   for (const spec of PAGES) {
     for (const state of spec.states) {
-      test(`${width} ${spec.route} ${state}: designed for the width`, async ({
+      const who = spec.actor ? ` as ${spec.actor}` : "";
+      test(`${width} ${spec.route}${who} ${state}: designed for the width`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
-        await signIn(page);
+        await signIn(page, spec.actor);
         await holdState(page, spec, state);
         await page.goto(spec.route);
         await expect(page.locator("[data-page-header] h1")).toBeVisible();
@@ -245,7 +311,9 @@ for (const width of WIDTHS) {
           await expect(page.locator("[data-page-state] > *")).toBeVisible();
         }
         await page.waitForTimeout(500);
-        expect(faults(width, state, await read(page))).toEqual([]);
+        expect(faults(width, state, await read(page), spec.drillIn)).toEqual(
+          [],
+        );
       });
     }
   }
