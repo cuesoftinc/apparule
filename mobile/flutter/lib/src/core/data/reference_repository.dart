@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,15 +43,26 @@ final Provider<ReferenceRepository> referenceRepositoryProvider =
       ),
     );
 
-/// Every country, by name; read once per session.
+/// How a failed reference read asks again: 2, 4, 8 … seconds, then every
+/// minute while anything still reads it. Unlike a screen's load these have
+/// no Retry button of their own (a price's conversion or the viewer's
+/// currency just goes missing), so they never stay failed for the session.
+Duration? referenceRetry(int retryCount, Object error) =>
+    Duration(seconds: math.min(60, 2 << math.min(retryCount, 5)));
+
+/// Every country, by name; read once per session, asked again after a
+/// failure ([referenceRetry]).
 final FutureProvider<List<CountryInfo>> countriesProvider =
     FutureProvider<List<CountryInfo>>(
       (ref) => ref.watch(referenceRepositoryProvider).countries(),
+      retry: referenceRetry,
     );
 
-/// The exchange rates; read once per session.
+/// The exchange rates; read once per session, asked again after a failure
+/// ([referenceRetry]).
 final FutureProvider<FxTable> fxRatesProvider = FutureProvider<FxTable>(
   (ref) => ref.watch(referenceRepositoryProvider).fxRates(),
+  retry: referenceRetry,
 );
 
 /// The country with ISO code [code] in [countries], or null.
