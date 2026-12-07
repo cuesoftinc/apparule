@@ -391,7 +391,12 @@ the money flow has run end to end on the sandbox.
 
 `web/apphosting.yaml` caps `runConfig.maxInstances` at 20 and keeps `minInstances` at 0: without it App Hosting asks Cloud Run
 for 100 instances, which Cloud Run refuses (it admits at most 20 vCPU per service in the region), and a rollout
-whose refusal is not code 3 fails with no retry.
+whose refusal is not code 3 fails with no retry. Every `apphosting.<environment>.yaml` sets its own cap, and
+`web/src/config/apphosting.test.ts` checks each one merged over the base.
+
+The Datadog monitor `[staging/apparule-website] App Hosting rollout refused by Cloud Run` (cuesoft-iac
+`stacks/datadog/monitors.yaml`) alerts on any refused rollout. It sees logs only while the export job runs, so a
+refusal from Friday 20:00Z to about Saturday 08:00Z is missed, and a failed build is not covered.
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
