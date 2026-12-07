@@ -3,9 +3,11 @@
     python -m benchmark.synth.generate OUT_DIR [--count 48] [--seed 20261203] [--size 960x1280]
         [--profile standard|heldout] [--front-deg LO HI] [--side-deg LO HI]
 
-One folder per subject (front.jpg, side.jpg, truth.json). The truth is taped on the front-pose mesh, the same
-mesh the front photo shows. Profile `heldout` draws a wider range of bodies (race, cup size, firmness, muscle,
-weight extremes) and is for scoring only: nothing is ever tuned on it. Needs torch and anny
+One folder per subject (front.jpg, side.jpg, truth.json). The truth is taped on the body with both arms hanging
+(anny_fit.body.DOWN_DEG), the posture a tailor and ANSUR II tape in, whatever pose the photos show (sets drawn before
+7 Dec 2026 were taped on the front-pose mesh; benchmark/synth/retape.py re-tapes them). Profile `heldout` draws a wider range of bodies (race, cup size, firmness, muscle,
+weight extremes) and is for scoring only: nothing is ever tuned on it. Profile `train-wide` is `train` with gender, age and
+proportions drawn over the ranges the estimator's BodyBuilder allows (anny_fit/body.py), and front arms down to 12 degrees. Needs torch and anny
 (requirements-benchmark.txt). Everything written is SYNTHETIC: a mannequin in a fitted top and
 shorts on a plain wall, never a real person. Generated sets live outside the repository.
 """
@@ -21,6 +23,7 @@ import cv2
 import numpy as np
 import torch
 
+from anny_fit.body import DOWN_DEG, arm_pose_dict, hang_arms
 from benchmark.body_truth import MeasureError
 from benchmark.fields import SLACK, out_of_range
 from benchmark.synth.anny_body import AnnyBodies, arm_pose
@@ -56,6 +59,8 @@ class Profile:
     )
     random_colours: bool = False  # skin, top and shorts drawn as free colours instead of from the palettes
     pose_steps: int = 80  # optimiser steps that pose the arms; fewer is faster and lands within half a degree
+    gender: tuple[tuple[float, float], tuple[float, float]] = ((0.9, 1.0), (0.0, 0.1))  # women, men: each sex's side of Anny's gender axis
+    front_deg: tuple[float, float] | None = None  # the front arm angles this profile draws, when they differ from the command line's
 
 
 STANDARD = Profile(
@@ -98,11 +103,15 @@ TRAIN = Profile(
     random_colours=True,
     pose_steps=36,
 )
-PROFILES = {"standard": STANDARD, "heldout": HELDOUT, "train": TRAIN}
+# The training draw widened to what BodyBuilder allows (gender within its side, proportions 0 to 1) and to old age (age 0.3, the trained
+# lower end, to 1.0, Anny's "old"), with front arms from 12 degrees: real people fitted in these ranges sit at the trained ranges' limits
+# (docs/measurement/dataset-validation.md C1, C6), and the arms-low benchmark set misses at 15 to 24 degrees.
+TRAIN_WIDE = replace(TRAIN, name="train-wide", gender=((0.5, 1.0), (0.0, 0.5)), age=(0.3, 1.0), proportions=(0.0, 1.0), front_deg=(12.0, 80.0))
+PROFILES = {"standard": STANDARD, "heldout": HELDOUT, "train": TRAIN, "train-wide": TRAIN_WIDE}
 
 
 def sample_params(rng: np.random.Generator, template: str, profile: Profile) -> tuple[dict[str, float], float]:
-    feminine = rng.uniform(0.9, 1.0) if template == "women" else rng.uniform(0.0, 0.1)
+    feminine = rng.uniform(*profile.gender[0 if template == "women" else 1])
     params = dict(
         gender=float(feminine),
         age=float(rng.uniform(*profile.age)),
@@ -116,6 +125,11 @@ def sample_params(rng: np.random.Generator, template: str, profile: Profile) -> 
         params |= dict(cupsize=float(rng.uniform(0.0, 1.0)), firmness=float(rng.uniform(0.0, 1.0)), african=african, asian=asian, caucasian=caucasian)
     mean, sd, lo, hi = profile.stature[template]
     return params, float(np.clip(rng.normal(mean, sd), lo, hi))
+
+
+def hanging_pose(bodies: AnnyBodies, params: dict[str, float]) -> dict[str, torch.Tensor]:
+    """The truth's pose: both arms hanging DOWN_DEG from the sides, solved to convergence the way the estimator's tape hangs them (anny_fit.body)."""
+    return arm_pose_dict(hang_arms(bodies.model, bodies._shape(params), DOWN_DEG))
 
 
 def draw_look(rng: np.random.Generator, profile: Profile) -> Look:
@@ -158,10 +172,11 @@ def make_subject(
             bmi = float(anthro(torch.tensor(rest.vertices, dtype=torch.float32)[None])["bmi"][0])
         if not profile.bmi[0] <= bmi <= profile.bmi[1]:
             continue
-        front_deg, side_deg = float(rng.uniform(*front_deg_range)), float(rng.uniform(*side_deg_range))
+        front_deg, side_deg = float(rng.uniform(*(profile.front_deg or front_deg_range))), float(rng.uniform(*side_deg_range))
         front = bodies.build(params, arm_pose(bodies, params, front_deg, profile.pose_steps))
+        down = bodies.build(params, hanging_pose(bodies, params))
         try:
-            tape = bodies.tape(front)  # the truth is taped on the mesh the front photo shows
+            tape = bodies.tape(down)  # the truth is taped with the arms hanging, as a tailor tapes
             truth = tape.measure(template)
         except MeasureError as e:
             print(f"  resampling: {e}", file=sys.stderr)
@@ -177,7 +192,7 @@ def make_subject(
         data = {
             "schema": 1,
             "source": "synthetic-anny",
-            "label": "SYNTHETIC: an Anny mesh, taped on the front-pose mesh, rendered; not a real person",
+            "label": "SYNTHETIC: an Anny mesh, taped with the arms hanging, rendered; not a real person",
             "sex": template,
             "height_cm": round(tape.stature * 100, 1),
             "measures": truth.cm,
@@ -187,6 +202,7 @@ def make_subject(
                 "phenotype": {k: round(v, 4) for k, v in params.items()},
                 "bmi_anny": round(bmi, 1),
                 "arm_abduction_deg": {"front": round(front_deg, 1), "side": round(side_deg, 1)},
+                "truth_pose": f"arms hanging {DOWN_DEG:g} degrees from the sides (anny_fit.body.DOWN_DEG)",
                 "landmark_heights_cm": {k: round((v - tape.floor) * 100, 1) for k, v in truth.landmarks.items()},
                 "frame_px": list(size),
                 "camera": {"vfov_deg": round(look.vfov_deg, 1), "camera_height": round(look.camera_height, 3), "fill": round(look.fill, 3)},

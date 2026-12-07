@@ -102,9 +102,11 @@ class BodyTape:
             raise MeasureError("no trunk section in the band")
         return zs, gs
 
-    def limb_girth(self, origin: np.ndarray, axis: np.ndarray) -> float:
+    def limb_girth(self, origin: np.ndarray, axis: np.ndarray, arm: bool = False) -> float:
+        """The girth square to a limb at `origin`. An arm is cut on its own vertices, so a hanging arm that touches the trunk is not taped with it."""
         axis = axis / np.linalg.norm(axis)
-        loop = loop_around(self.mesh.section(origin, axis), axis, origin)
+        exclude = ~self.arm_mask if arm and self.arm_mask is not None else None
+        loop = loop_around(self.mesh.section(origin, axis, exclude), axis, origin)
         if loop is None:
             raise MeasureError("no limb section around the axis")
         return hull_perimeter(loop, axis)
@@ -289,7 +291,7 @@ class BodyTape:
         cm["thigh"] = self.limb_girth(hip_l + t * leg, leg) * 100
         cm["knee"] = self.limb_girth(knee_l, leg) * 100
         sh_l, el_l = j["shoulder_l"], j["elbow_l"]
-        cm["biceps"] = cm["sleeve_width"] = self.limb_girth((sh_l + el_l) / 2, el_l - sh_l) * 100  # the same tape: the upper arm's girth at its middle
+        cm["biceps"] = cm["sleeve_width"] = self.limb_girth((sh_l + el_l) / 2, el_l - sh_l, arm=True) * 100  # the same tape: the upper arm's girth at its middle
 
         # Shoulder: acromion to acromion, straight.
         ac_l, ac_r = self.acromion("l"), self.acromion("r")

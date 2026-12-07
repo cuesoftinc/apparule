@@ -28,6 +28,7 @@ from anny_fit.estimate import capture_agreement
 from anny_fit.regress import train_mlp
 from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
 
+TRUTH_POSES = ("down", "front")  # arms hanging (anny_fit.body.DOWN_DEG), or the front photo's pose (sets taped before 7 Dec 2026)
 AGREEMENT_PERCENTILE = 1.0  # the confidence floor is the held-out captures' 1st percentile of ensemble agreement
 RESIDUAL_PERCENTILE = 99.0
 
@@ -99,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mesh-val", type=int, default=200, help="held-out captures whose fitted body is refined and taped, to choose the routes")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--truth-pose", choices=TRUTH_POSES, default="down", help="the pose the sets' truth was taped in (benchmark/synth/retape.py re-tapes old sets arms down)")
     args = ap.parse_args(argv)
 
     photos = {name: Path(folder) for name, _, folder in args.set}
@@ -155,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     meta = {
         "method": METHOD,
         "label": "SYNTHETIC: trained on Anny captures only",
+        "truth_pose": args.truth_pose,
         "outputs": [*ALL_NAMES, *FITTED],
         "source": sources,
         "envelope": {**envelope.limits, "heldout_refused": outside},

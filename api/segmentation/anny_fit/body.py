@@ -16,6 +16,10 @@ RANGES = {"age": (0.0, 1.0), "muscle": (0.0, 1.0), "weight": (0.0, 3.0), "propor
 GENDER_SIDE = {"women": (0.5, 1.0), "men": (0.0, 0.5)}  # the template's sex bounds the predicted gender to its side
 # The four bones a photo pose moves: upper arm and forearm, left then right.
 ARM_BONES = ("upperarm01.L", "lowerarm01.L", "upperarm01.R", "lowerarm01.R")
+# The tape's posture (ANSUR II's standing position, handbook 6.4): both arms straight and hanging, this far out from the sides so an arm
+# stays off the hip of a heavy body. Every measure is taped on the body in this pose, the truth and the estimate alike.
+DOWN_DEG = 5.0
+HANG_STEPS = 150
 # (Anny COCO keypoint, MediaPipe landmark index, weight)
 KEYPOINTS = (
     ("nose", 0, 0.6),
@@ -59,6 +63,36 @@ def rotation_matrices(rotvec: torch.Tensor) -> torch.Tensor:
     return out
 
 
+def hang_arms(model, shape: dict[str, torch.Tensor], deg: float = DOWN_DEG, steps: int = HANG_STEPS) -> torch.Tensor:
+    """Arm rotations (R, 4, 3) for ARM_BONES that hang both arms of every body of an Anny `model` straight, `deg` out from its sides in the
+    frontal plane: the loss of benchmark.synth.anny_body.arm_pose (each upper arm and forearm onto the target direction), solved on the bone
+    poses alone, so the rest body is built once, nothing is skinned while solving and it runs to convergence (under 0.05 degrees)."""
+    _, pheno, loc, facial = model.get_tensor_inputs(None, shape, None, None)
+    with torch.no_grad():
+        bones = model.get_rest_model(model._get_phenotype_blendshape_coefficients(pheno, loc, facial))["rest_bone_poses"]
+    a = np.radians(deg)
+    target = torch.tensor([[np.sin(a), 0.0, -np.cos(a)], [-np.sin(a), 0.0, -np.cos(a)]], dtype=torch.float32)
+    chain = [[model.bone_labels.index(b) for b in (f"upperarm01.{s}", f"lowerarm01.{s}", f"wrist.{s}")] for s in "LR"]
+    rv = torch.zeros(bones.shape[0], len(ARM_BONES), 3, requires_grad=True)
+    opt = torch.optim.Adam([rv], lr=0.08)
+    for _ in range(steps):
+        opt.zero_grad()
+        _, poses = model.get_bone_transforms(arm_pose_dict(rv), bones)
+        loss = 0.0
+        for side, (up, low, wrist) in enumerate(chain):
+            heads = poses[:, [up, low, wrist], :3, 3]
+            for seg in (heads[:, 1] - heads[:, 0], heads[:, 2] - heads[:, 1]):
+                loss = loss + (1 - torch.cosine_similarity(seg, target[side].expand_as(seg), dim=-1)).sum()
+        loss.backward()
+        opt.step()
+    return rv.detach()
+
+
+def arm_pose_dict(rotvec: torch.Tensor) -> dict[str, torch.Tensor]:
+    """Anny pose parameters for ARM_BONES from rotations (R, 4, 3): bone -> (R, 4, 4)."""
+    return dict(zip(ARM_BONES, rotation_matrices(rotvec).unbind(dim=1), strict=True))
+
+
 class FitModel:
     """One Anny model, its COCO keypoint regressor and the tape's helpers (arm mask, waist ring)."""
 
@@ -86,6 +120,10 @@ class FitModel:
             poses.append(bone_poses)
         vertices = torch.cat(verts)
         return {"vertices": vertices, "keypoints": self.keypoints({"vertices": vertices}), "bone_poses": torch.cat(poses)}
+
+    def hang_arms(self, shape: dict[str, torch.Tensor], deg: float = DOWN_DEG, steps: int = HANG_STEPS) -> torch.Tensor:
+        """Arm rotations (R, 4, 3) for ARM_BONES that hang both arms of every body in the batch straight, `deg` out from its sides."""
+        return hang_arms(self.model, shape, deg, steps)
 
     def joints(self, bone_poses: torch.Tensor) -> dict[str, np.ndarray]:
         return {name: bone_poses[self.bone_index[bone]][:3, 3].detach().numpy().astype(float) for name, bone in JOINT_BONES.items()}
