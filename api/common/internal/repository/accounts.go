@@ -30,7 +30,7 @@ type Principal struct {
 	MessagingRestrictedUntil *time.Time
 	LiveSuspendedUntil       *time.Time
 	// ReviewAccount is the one account a store reviewer signs in with
-	// (account.review_account): it stays a plain shopper.
+	// (account.review_account): never staff, never linked, never paid out.
 	ReviewAccount bool
 }
 

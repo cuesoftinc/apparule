@@ -225,14 +225,20 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	if !auth.ValidEmail(email) {
 		return invalid("A valid email address is required")
 	}
+	a := s.Config.Auth
+	review := a.IsReviewSignInEmail(email)
 	if !auth.ValidEmailBinding(binding) {
+		if review {
+			AuditReviewRequestRefused(ctx, ReviewRefusalMalformedBinding, sourceHash)
+		}
 		return newErr(http.StatusBadRequest, "invalid_binding", "The sign-in request is not valid")
 	}
 	if s.Mailer == nil {
+		if review {
+			AuditReviewRequestRefused(ctx, ReviewRefusalEmailUnavailable, sourceHash)
+		}
 		return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now")
 	}
-	a := s.Config.Auth
-	review := a.IsReviewSignInEmail(email)
 	code, err := auth.NewEmailCode()
 	if review && err == nil {
 		code, err = reviewPlaceholder()
@@ -249,11 +255,13 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	}
 	now := s.Now()
 	var refused error
+	var verdict repository.EmailCodeVerdict
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
 			return err
 		}
-		verdict, err := repository.CountEmailCodes(ctx, tx, email, sourceHash, now, limits)
+		var err error
+		verdict, err = repository.CountEmailCodes(ctx, tx, email, sourceHash, now, limits)
 		if err != nil {
 			return err
 		}
@@ -271,6 +279,9 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		return err
 	}
 	if refused != nil {
+		if review {
+			AuditReviewRequestRefused(ctx, reviewVerdictReason[verdict], sourceHash)
+		}
 		return refused
 	}
 	if review {
@@ -324,11 +335,14 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 // account at that address takes it as a wrong guess.
 func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
-	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
-		return "", auth.ErrEmailCodeInvalid
-	}
 	a := s.Config.Auth
 	review := a.IsReviewSignInEmail(email)
+	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
+		if review {
+			AuditReviewFailed(ctx, ReviewRefusalMalformedBinding)
+		}
+		return "", auth.ErrEmailCodeInvalid
+	}
 	fixed := a.ReviewSignInCodeMatches(code)
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
 	good, viaReview := false, false
@@ -373,11 +387,11 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 			"reason", refusal, "account", reviewID)
 		return "", auth.ErrEmailCodeInvalid
 	case review && !good:
-		why := "wrong_code"
+		why := ReviewFailedWrongCode
 		if fixed {
-			why = "no_live_request" // the right code, but no request of this binding is live: never asked, expired or spent
+			why = ReviewFailedNoLiveRequest // the right code, but no request of this binding is live: never asked, expired or spent
 		}
-		auditReview(ctx, slog.LevelWarn, EventReviewFailed, "review sign-in: the code did not sign in", "reason", why)
+		AuditReviewFailed(ctx, why)
 		return "", auth.ErrEmailCodeInvalid
 	case !good:
 		return "", auth.ErrEmailCodeInvalid

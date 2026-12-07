@@ -688,6 +688,9 @@ func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCo
 	if err != nil {
 		return nil, err
 	}
+	if p.ReviewAccount { // the store review account is never paid (flows/auth.md "Store review sign-in")
+		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
+	}
 	bank, ok := banks[bankCode]
 	if !ok {
 		return nil, invalid("Pick your bank")

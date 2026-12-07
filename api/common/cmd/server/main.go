@@ -27,6 +27,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
@@ -63,6 +64,9 @@ func run() error {
 	defer a.Close()
 
 	if err := migrations.Apply(ctx, a.DB.Pool); err != nil {
+		return err
+	}
+	if err := service.CheckReviewAddress(ctx, a.DB, cfg.Auth); err != nil {
 		return err
 	}
 
