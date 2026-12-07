@@ -28,10 +28,13 @@ export function Switch({
       onCheckedChange={onCheckedChange}
       disabled={disabled}
       className={clsx(
-        "relative h-6 w-11 shrink-0 rounded-pill transition-colors duration-200 ease-standard",
+        "relative h-6 w-11 shrink-0 rounded-pill transition-[background-color,filter] duration-200 ease-standard",
         "motion-reduce:transition-none",
+        "outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         checked ? "bg-accent-gradient" : "bg-line-strong",
-        disabled && "opacity-50 cursor-not-allowed",
+        disabled
+          ? "opacity-50 cursor-not-allowed"
+          : "cursor-pointer hover:brightness-95 active:brightness-90",
         className,
       )}
       {...rest}

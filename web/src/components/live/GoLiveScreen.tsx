@@ -12,7 +12,7 @@ import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { DialogField, LineInput } from "@/components/ads/AdsFields";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCameraPreview } from "@/controllers/use-camera";
@@ -21,7 +21,10 @@ import { formatMoney } from "@/lib/format";
 import type { Post } from "@/models/entities/post";
 import {
   CREATOR_FORM_GRID,
+  CREATOR_TOGGLE_ROW,
   CreatorPage,
+  SkeletonField,
+  SkeletonToggle,
 } from "@/components/create/CreatorPage";
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 import { CameraVideo } from "./LiveRoom";
@@ -41,6 +44,7 @@ function Preview() {
   return (
     <div
       data-testid="live-preview"
+      data-form-row="picture"
       data-camera={camera.status}
       className="relative mt-2 h-[200px] overflow-hidden rounded-2xl bg-raised md:mt-0 md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
     >
@@ -136,24 +140,41 @@ function LookDialog({
   );
 }
 
+const HELPER =
+  "Streams last up to 4 hours and end after 5 minutes with no signal.";
+
+/** Starting: the form's own rows as skeletons, row for row (LV3). */
 function FormSkeleton() {
   return (
     <div
       data-testid="go-live-skeleton"
-      className={clsx("mt-2 md:mt-0", CREATOR_FORM_GRID)}
+      aria-busy="true"
+      className={CREATOR_FORM_GRID}
     >
-      <Skeleton
-        kind="media"
-        className="h-[200px] rounded-2xl md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
-      />
-      <div>
-        {[0, 1].map((i) => (
-          <div key={i} aria-hidden className="mt-4 min-[900px]:first:mt-0">
-            <SkeletonBlock className="h-2 w-[50px] rounded-pill" />
-            <SkeletonBlock className="mt-3 h-6 rounded-card" />
-          </div>
-        ))}
-        <Button kind="tonal" className="mt-6 w-full" disabled>
+      <span className="sr-only">Starting your stream</span>
+      <div data-form-row="picture" className="mt-2 md:mt-0">
+        <Skeleton
+          kind="media"
+          className="h-[200px] rounded-2xl md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
+        />
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <SkeletonField row="title" className="mt-3 min-[900px]:mt-0" />
+        <SkeletonField row="look" className="mt-2" />
+        <SkeletonToggle row="comments" className="mt-4" />
+        <p
+          aria-hidden
+          data-form-row="helper"
+          className="mt-1 text-caption text-text-2"
+        >
+          {HELPER}
+        </p>
+        <Button
+          kind="tonal"
+          className="mt-6 w-full"
+          disabled
+          data-form-row="submit"
+        >
           Go Live
         </Button>
       </div>
@@ -176,13 +197,7 @@ export function GoLiveScreen() {
     account?.designer.enabled === true && account.age_band !== "13_17";
   if (!allowed) {
     return (
-      <CreatorPage
-        testId="go-live"
-        state="denied"
-        title="Go Live"
-        backHref="/dashboard/live"
-        backLabel="Back to runways"
-      >
+      <CreatorPage testId="go-live" state="denied" title="Go Live">
         <PageState>
           <AdsStateMessage
             bodyClassName="max-w-[280px]"
@@ -238,8 +253,6 @@ export function GoLiveScreen() {
       testId="go-live"
       state={busy ? "starting" : "ready"}
       title="Go Live"
-      backHref="/dashboard/live"
-      backLabel="Back to runways"
     >
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
         {busy ? (
@@ -257,7 +270,7 @@ export function GoLiveScreen() {
               <div
                 role="alert"
                 data-testid="go-live-problem"
-                className="mb-2 flex items-center gap-3 border-b border-border px-3 pb-3 min-[900px]:col-span-2 min-[900px]:mb-6"
+                className="mb-2 flex items-center gap-3 border-b border-border pb-3 min-[900px]:col-span-2 min-[900px]:mb-6"
               >
                 <CircleAlert
                   size={22}
@@ -274,47 +287,59 @@ export function GoLiveScreen() {
             ) : null}
             <Preview />
             <div className="flex min-w-0 flex-col">
-              <LineInput
-                valueSize="md"
-                className="mt-3 min-[900px]:mt-0"
-                label="Title"
-                value={title}
-                maxLength={120}
-                error={
-                  missingTitle && title.trim() === "" ? "Add a title" : null
-                }
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  setMissingTitle(false);
-                }}
-              />
-              <DialogField
-                valueSize="md"
-                className="mt-2"
-                label="Pinned Look"
-                value={picked ? lookLabel(picked) : "None"}
-                onOpen={() => setPicking(true)}
-              />
-              <div className="mt-4 flex items-center gap-3 px-4 py-3">
+              <div data-form-row="title" className="mt-3 min-[900px]:mt-0">
+                <LineInput
+                  valueSize="md"
+                  label="Title"
+                  value={title}
+                  maxLength={120}
+                  error={
+                    missingTitle && title.trim() === "" ? "Add a title" : null
+                  }
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    setMissingTitle(false);
+                  }}
+                />
+              </div>
+              <div data-form-row="look" className="mt-2">
+                <DialogField
+                  valueSize="md"
+                  label="Pinned Look"
+                  value={picked ? lookLabel(picked) : "None"}
+                  onOpen={() => setPicking(true)}
+                />
+              </div>
+              <div
+                data-toggle-row=""
+                data-form-row="comments"
+                className={clsx(CREATOR_TOGGLE_ROW, "mt-4")}
+              >
                 <MessageSquare
                   size={22}
                   className="shrink-0 text-text"
                   aria-hidden
                 />
                 <span className="flex-1 text-body text-text">
-                  Allow comments
+                  Allow Comments
                 </span>
                 <Switch
-                  aria-label="Allow comments"
+                  aria-label="Allow Comments"
                   checked={comments}
                   onCheckedChange={setComments}
                 />
               </div>
-              <p className="mt-1 px-1 text-caption text-text-2">
-                Streams last up to 4 hours and end after 5 minutes with no
-                signal.
+              <p
+                data-form-row="helper"
+                className="mt-1 text-caption text-text-2"
+              >
+                {HELPER}
               </p>
-              <Button type="submit" className="mt-6 w-full">
+              <Button
+                type="submit"
+                className="mt-6 w-full"
+                data-form-row="submit"
+              >
                 Go Live
               </Button>
             </div>

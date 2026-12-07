@@ -13,7 +13,7 @@ import { DialogField, LineInput } from "@/components/ads/AdsFields";
 import { addDaysYmd, labelYmd, ymd } from "@/components/ads/calendar-days";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Button } from "@/components/ui/Button";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCreateEvent, useFashionWeeks } from "@/controllers/use-events";
@@ -29,13 +29,19 @@ import {
 import clsx from "clsx";
 import {
   CREATOR_FORM_GRID,
+  CREATOR_TOGGLE_ROW,
   CreatorPage,
+  SkeletonField,
+  SkeletonToggle,
 } from "@/components/create/CreatorPage";
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 
 const ZONE = "Africa/Lagos";
 const ZONE_OFFSET = "+01:00";
 const LENGTH_MS = 3 * 60 * 60 * 1000;
+
+/** New Event opens from the Events page's Host: a drill-in with a back. */
+const EVENTS_LIST = { href: "/dashboard/events", label: "Back to events" };
 
 function timeLabel(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
@@ -52,28 +58,40 @@ function dayLabel(day: string): string {
   return `${weekday} ${labelYmd(day)}`;
 }
 
+/** Saving: the form's own rows as skeletons, row for row (LV7). */
 function FormSkeleton() {
   return (
     <div
       data-testid="event-form-skeleton"
-      className={clsx("mt-6 md:mt-0", CREATOR_FORM_GRID)}
+      aria-busy="true"
+      className={CREATOR_FORM_GRID}
     >
-      <Skeleton
-        kind="media"
-        className="h-12 rounded-card md:aspect-[2/1] md:h-auto md:rounded-2xl min-[900px]:aspect-video"
-      />
-      <div>
-        <div aria-hidden>
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="mt-4 min-[900px]:first:mt-0">
-              <SkeletonBlock className="h-2 w-[50px] rounded-pill" />
-              <SkeletonBlock className="mt-3 h-6 rounded-card" />
-            </div>
-          ))}
-          <SkeletonBlock className="mt-4 h-2 w-[50px] rounded-pill" />
-          <SkeletonBlock className="mt-3 h-6 rounded-card" />
+      <span className="sr-only">Publishing your event</span>
+      <div data-form-row="picture" className="mt-6 md:mt-0">
+        <Skeleton
+          kind="media"
+          className="h-[60px] rounded-card md:aspect-[2/1] md:h-auto md:rounded-2xl min-[900px]:aspect-video"
+        />
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <SkeletonField row="name" className="mt-4 min-[900px]:mt-0" />
+        <div
+          aria-hidden
+          data-form-row="when"
+          className="mt-2 grid grid-cols-2 gap-4"
+        >
+          <SkeletonField row="date" />
+          <SkeletonField row="time" />
         </div>
-        <Button kind="tonal" className="mt-6 w-full" disabled>
+        <SkeletonField row="place" className="mt-2" />
+        <SkeletonField row="week" className="mt-2" />
+        <SkeletonToggle row="guests" className="mt-4" />
+        <Button
+          kind="tonal"
+          className="mt-6 w-full"
+          disabled
+          data-form-row="submit"
+        >
           Publish Event
         </Button>
       </div>
@@ -118,8 +136,7 @@ export function EventCreateScreen() {
         testId="event-create"
         state="denied"
         title="New Event"
-        backHref="/dashboard/events"
-        backLabel="Back to events"
+        drillIn={EVENTS_LIST}
       >
         <PageState>
           <AdsStateMessage
@@ -210,8 +227,7 @@ export function EventCreateScreen() {
       testId="event-create"
       state={busy ? "saving" : "ready"}
       title="New Event"
-      backHref="/dashboard/events"
-      backLabel="Back to events"
+      drillIn={EVENTS_LIST}
     >
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
         {busy ? (
@@ -229,7 +245,7 @@ export function EventCreateScreen() {
               <div
                 role="alert"
                 data-testid="event-form-summary"
-                className="mt-2 flex items-center gap-3 border-b border-border px-3 pb-3 md:mt-0 min-[900px]:col-span-2 min-[900px]:mb-6"
+                className="mt-2 flex items-center gap-3 border-b border-border pb-3 md:mt-0 min-[900px]:col-span-2 min-[900px]:mb-6"
               >
                 <CircleAlert
                   size={22}
@@ -258,6 +274,7 @@ export function EventCreateScreen() {
             <div className="flex min-w-0 flex-col">
               <button
                 type="button"
+                data-form-row="picture"
                 onClick={() => picker.current?.click()}
                 className={clsx(
                   "mt-6 flex h-[60px] w-full cursor-pointer items-center gap-3 border-b border-border text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none",
@@ -304,19 +321,20 @@ export function EventCreateScreen() {
               ) : null}
             </div>
             <div className="flex min-w-0 flex-col">
-              <LineInput
-                valueSize="md"
-                className="mt-4 min-[900px]:mt-0"
-                label="Event Name"
-                value={name}
-                maxLength={120}
-                error={nameError}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setErrors((x) => ({ ...x, name: undefined }));
-                }}
-              />
-              <div className="mt-2 grid grid-cols-2 gap-4">
+              <div data-form-row="name" className="mt-4 min-[900px]:mt-0">
+                <LineInput
+                  valueSize="md"
+                  label="Event Name"
+                  value={name}
+                  maxLength={120}
+                  error={nameError}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setErrors((x) => ({ ...x, name: undefined }));
+                  }}
+                />
+              </div>
+              <div data-form-row="when" className="mt-2 grid grid-cols-2 gap-4">
                 <DialogField
                   valueSize="md"
                   label="Date"
@@ -331,32 +349,42 @@ export function EventCreateScreen() {
                   onOpen={() => setOpen("time")}
                 />
               </div>
-              <DialogField
-                valueSize="md"
-                className="mt-2"
-                label="Location"
-                value={placeLabel(place) || "Choose"}
-                onOpen={() => setOpen("place")}
-              />
-              <DialogField
-                valueSize="md"
-                className="mt-2"
-                label="Fashion Week (Optional)"
-                value={week?.name ?? "Choose"}
-                onOpen={() => setOpen("week")}
-              />
-              <div className="mt-4 flex items-center gap-3 px-4 py-3">
+              <div data-form-row="place" className="mt-2">
+                <DialogField
+                  valueSize="md"
+                  label="Location"
+                  value={placeLabel(place) || "Choose"}
+                  onOpen={() => setOpen("place")}
+                />
+              </div>
+              <div data-form-row="week" className="mt-2">
+                <DialogField
+                  valueSize="md"
+                  label="Fashion Week (Optional)"
+                  value={week?.name ?? "Choose"}
+                  onOpen={() => setOpen("week")}
+                />
+              </div>
+              <div
+                data-toggle-row=""
+                data-form-row="guests"
+                className={clsx(CREATOR_TOGGLE_ROW, "mt-4")}
+              >
                 <Users size={22} className="shrink-0 text-text" aria-hidden />
                 <span className="flex-1 text-body text-text">
-                  Show guest list
+                  Show Guest List
                 </span>
                 <Switch
-                  aria-label="Show guest list"
+                  aria-label="Show Guest List"
                   checked={guestList}
                   onCheckedChange={setGuestList}
                 />
               </div>
-              <Button type="submit" className="mt-6 w-full">
+              <Button
+                type="submit"
+                className="mt-6 w-full"
+                data-form-row="submit"
+              >
                 Publish Event
               </Button>
             </div>
