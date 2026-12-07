@@ -32,6 +32,7 @@ const ICONS = {
   flag: "flag",
   block: "block",
   alert: "alert",
+  settings: "settings",
 } as const satisfies Record<string, GlyphName>;
 export type IconName = keyof typeof ICONS;
 

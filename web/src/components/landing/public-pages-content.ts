@@ -37,7 +37,7 @@ export const DELETE_PAGE = {
   },
   ways: [
     {
-      icon: "user",
+      icon: "settings",
       title: "In the App",
       body: "On your phone or tablet:",
       steps: [
@@ -199,18 +199,17 @@ export const SUPPORT_PAGE = {
 } as const;
 
 // Copy of the child safety standards page (Google Play Child Safety
-// Standards). Every statement about the product follows the code: the age step
-// (mobile/flutter/lib/l10n/app_en.arb ageSubtitle, glue_agebands.go, asked
-// only on a device's first sign-in in router.dart), the
-// 13 to 17 rules (messaging.go directState and groupState, stories.go
-// storyAudience, social.go SuggestedDesigners, ads_slots.go, live.go
-// liveHostRefusal, events.go checkEventWrite), the report sheets
-// (safety_sheets.dart), what a report keeps (report_subjects.go: one picture
-// of a post or Reel, a story's media, a live recording, the message window),
-// the upload gate (api/uploads gate-kind.ts,
-// moderation.client.ts) and the staff actions (service/moderation.go).
-// Each report way names the subject kinds it sends; every kind must have a
-// staff action beyond dismiss in moderation.go staffActions.
+// Standards). Every product statement is read from the code that ships with
+// it (ChildSafetyPage.test.tsx): the parent or guardian approval and its hold
+// (glue_agebands.go, accounts.go AwaitingParent, router.go parentOpen,
+// router.dart), the 13 to 17 rules (messaging.go, stories.go, social.go,
+// ads_slots.go, live.go, events.go), the report and block paths
+// (safety_sheets.dart, public_profile_screen.dart, live_viewer_screen.dart,
+// block_actions.dart, privacy_settings_screen.dart), what a report keeps
+// (report_subjects.go), the upload gate (gate-kind.ts, moderation.client.ts)
+// and the staff actions (moderation.go staffActions). Each report way names
+// the subject kinds it sends; every kind must have a staff action beyond
+// dismiss.
 export const CHILD_SAFETY_SECTIONS = {
   standards: "our-standards",
   who: "who-can-use-apparule",
@@ -233,22 +232,22 @@ export const CHILD_SAFETY_PAGE = {
     title: "On This Page",
     links: [
       {
-        title: "Our standards",
+        title: "Our Standards",
         body: "Zero tolerance for CSAE and what is prohibited.",
         href: `#${CHILD_SAFETY_SECTIONS.standards}`,
       },
       {
-        title: "Who can use Apparule",
-        body: "Ages, parent or guardian agreement and the protections for under 18s.",
+        title: "Who Can Use Apparule",
+        body: "Ages, a parent or guardian’s approval and the protections for ages 13 to 17.",
         href: `#${CHILD_SAFETY_SECTIONS.who}`,
       },
       {
-        title: "How to report in the app",
-        body: "Report a post, story, Reel, comment, live stream, event, message or person, and block someone.",
+        title: "How to Report in the App",
+        body: "Report a post, story, Reel, comment, live stream, event, message or profile, and block someone.",
         href: `#${CHILD_SAFETY_SECTIONS.report}`,
       },
       {
-        title: "What we do with reports",
+        title: "What We Do with Reports",
         body: "Review, removal, action on the account and reporting to the authorities.",
         href: `#${CHILD_SAFETY_SECTIONS.reports}`,
       },
@@ -287,21 +286,21 @@ export const CHILD_SAFETY_PAGE = {
     eyebrow: "Ages and Protections",
     title: "Who Can Use Apparule",
     subtitle:
-      "Apparule is for people 13 and over. If you are 13 to 17, a parent or guardian must agree before you use Apparule.",
+      "Apparule is for people 13 and over. If you are 13 to 17, a parent or guardian must agree before you can use Apparule.",
     ages: {
       title: "Ages",
       facts: [
-        {
-          title: "No answer means under 18",
-          body: "The first sign-in to the app on a phone or tablet asks for an age: 18 or older, or 13 to 17. Any account that hasn’t answered, such as a second account signed in later on the same phone, is treated as under 18 and has every protection for under 18s.",
-        },
         {
           title: "Not for anyone under 13",
           body: "The age question has no choice below 13. If we learn that an account belongs to someone under 13, we delete it.",
         },
         {
           title: "A parent or guardian approves 13 to 17",
-          body: "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can look around but can’t post, comment, message, be measured or order.",
+          body: "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
+        },
+        {
+          title: "If they decline or the link runs out",
+          body: "The account stays on its Parent Approval screen, and a new link can be sent from there. After a decline, it can go only to the parent or guardian who declined.",
         },
         {
           title: "An under 18 account stays one",
@@ -310,8 +309,8 @@ export const CHILD_SAFETY_PAGE = {
       ] satisfies PublicFact[],
     },
     protections: {
-      title: "Protections for Under 18s",
-      body: "These apply to every account of 13 to 17, and to every account that hasn’t answered the age question yet.",
+      title: "Protections for Ages 13 to 17",
+      body: "These apply to every account of 13 to 17.",
       facts: [
         {
           title: "No messages from adults they don’t follow",
@@ -340,7 +339,7 @@ export const CHILD_SAFETY_PAGE = {
     eyebrow: "In the App",
     title: "How to Report in the App",
     subtitle:
-      "You can report a post, story, Reel, comment, live stream, event or message, and a person in a group chat, without leaving the app. Your report is private, and only our moderation staff see it.",
+      "You can report a post, story, Reel, comment, live stream, event, message or profile without leaving the app. Your report is private, and only our moderation staff see it.",
     ways: [
       {
         icon: "shirt",
@@ -357,13 +356,13 @@ export const CHILD_SAFETY_PAGE = {
       {
         icon: "pencil",
         title: "A Comment",
-        body: "Under a post or a Reel:",
+        body: "Under a post or a Reel, or in a live stream’s chat:",
         steps: [
           "Press and hold the comment.",
           "Choose the reason that fits best.",
           "Tap Submit Report.",
         ],
-        kinds: ["comment"],
+        kinds: ["comment", "live_comment"],
       },
       {
         icon: "camera",
@@ -379,9 +378,10 @@ export const CHILD_SAFETY_PAGE = {
       {
         icon: "send",
         title: "A Message or Person",
-        body: "In Messages:",
+        body: "On a profile or in Messages:",
         steps: [
-          "Press and hold a message and choose Report.",
+          "On their profile, tap More (⋯) and choose Report Profile.",
+          "In a chat, press and hold a message and choose Report.",
           "In a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
           "Choose the reason and tap Submit Report.",
         ],
@@ -390,10 +390,12 @@ export const CHILD_SAFETY_PAGE = {
       {
         icon: "block",
         title: "Block Someone",
-        body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told.",
+        body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told. What they posted leaves your screens at once.",
         steps: [
-          "When the Report sent sheet offers Block, tap it.",
+          "On their profile, tap More (⋯) and choose Block.",
+          "Or tap Block when the Report sent sheet offers it.",
           "Or, in a one-to-one chat, open More options (⋯) and choose Block.",
+          "To unblock, open Settings, then Account and Data, Privacy and Consent and Blocked Accounts.",
         ],
         kinds: [],
       },
@@ -419,7 +421,7 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "What you report is kept",
-        body: "For 30 days, a report keeps a copy of what staff need to review it, even if it is deleted: the reported message and the ones around it, a story’s photo or video, a live stream’s recording when there is one, and the first picture of a post or Reel.",
+        body: "When you report something, a copy of what staff need to review it is kept, even if it is deleted afterwards: the reported message and the ones around it, a story’s photo or video, a live stream’s recording when there is one, and the first picture of a post or Reel.",
       },
       {
         title: "Every report is reviewed",
