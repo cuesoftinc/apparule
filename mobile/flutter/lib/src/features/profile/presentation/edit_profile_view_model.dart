@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
@@ -13,7 +14,8 @@ class EditProfileViewModel extends _$EditProfileViewModel {
   Future<Profile?> build() => ref.watch(profileRepositoryProvider).me();
 
   /// [country] is the ISO 3166 code the person picked, or the account's
-  /// own; a city or state needs one, and none is ever assumed.
+  /// own; a city or state needs one, none is ever assumed, and a country
+  /// alone is a location of its own (payouts ask only for it).
   Future<void> save({
     required String displayName,
     required String bio,
@@ -35,14 +37,15 @@ class EditProfileViewModel extends _$EditProfileViewModel {
     final trimmedCity = city.trim();
     final trimmedState = state.trim();
     final code = country?.trim().toUpperCase() ?? '';
-    final cleared = trimmedCity.isEmpty && trimmedState.isEmpty;
+    final cleared =
+        trimmedCity.isEmpty && trimmedState.isEmpty && code.isEmpty;
     if (!cleared && code.isEmpty) {
       throw ArgumentError.value(country, 'country', 'Pick your country');
     }
     await repository.updateMe(
       displayName: displayName.trim(),
       bio: bio.trim(),
-      // X-10 tier 1: location stays optional — clearing both fields
+      // X-10 tier 1: location stays optional — clearing every field
       // removes it.
       location: cleared
           ? null
@@ -53,6 +56,10 @@ class EditProfileViewModel extends _$EditProfileViewModel {
             ),
       clearLocation: cleared,
     );
-    ref.invalidate(profileViewModelProvider);
+    ref
+      ..invalidate(profileViewModelProvider)
+      // Payouts follow the profile's country: a payout screen still open
+      // under this one reads its banks again.
+      ..invalidate(payoutBanksProvider);
   }
 }

@@ -1226,6 +1226,10 @@
   "editProfileCity": "City",
   "editProfileState": "State",
   "editProfileCountry": "Country",
+  "editProfileCountryNone": "Not set",
+  "@editProfileCountryNone": {
+    "description": "Edit profile country select: the first option, no country; with no city or state either, saving removes the location."
+  },
   "editProfileCountryHint": "Select your country",
   "@editProfileCountryHint": {
     "description": "Edit profile: the country select's empty value; the list is GET /countries. A city or state needs a country before Save."

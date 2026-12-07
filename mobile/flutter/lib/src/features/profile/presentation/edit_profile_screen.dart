@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
@@ -44,6 +45,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   String? _country;
   bool _hydrated = false;
   bool _saving = false;
+  bool _picking = false;
 
   @override
   void initState() {
@@ -84,24 +86,41 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _pickCountry() async {
-    final List<CountryInfo> countries;
+    if (_picking) return;
+    _picking = true;
     try {
-      countries = await ref.read(countriesProvider.future);
-    } on Object {
-      ref.invalidate(countriesProvider);
-      return;
+      final countries = await readReference(ref, countriesProvider);
+      if (!mounted) return;
+      if (countries == null || countries.isEmpty) {
+        // A failed read is asked again now, not on the backoff.
+        ref.invalidate(countriesProvider);
+        showAppToast(
+          context,
+          context.l10n.screenLoadFailed,
+          kind: ToastKind.error,
+        );
+        return;
+      }
+      final picked = await showAppSelectSheet<String>(
+        context,
+        title: context.l10n.editProfileCountry,
+        selected: _country ?? '',
+        options: <AppSelectOption<String>>[
+          // No country: with no city or state either, the location goes.
+          AppSelectOption<String>(
+            value: '',
+            label: context.l10n.editProfileCountryNone,
+          ),
+          for (final country in countries)
+            AppSelectOption<String>(value: country.code, label: country.name),
+        ],
+      );
+      if (picked != null && mounted) {
+        setState(() => _country = picked.isEmpty ? null : picked);
+      }
+    } finally {
+      _picking = false;
     }
-    if (!mounted || countries.isEmpty) return;
-    final picked = await showAppSelectSheet<String>(
-      context,
-      title: context.l10n.editProfileCountry,
-      selected: _country,
-      options: <AppSelectOption<String>>[
-        for (final country in countries)
-          AppSelectOption<String>(value: country.code, label: country.name),
-      ],
-    );
-    if (picked != null && mounted) setState(() => _country = picked);
   }
 
   Future<void> _save() async {
