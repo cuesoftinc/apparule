@@ -166,8 +166,9 @@ export function ExploreView() {
       {/* A phone keeps the search at the top; from 744 the page has its title. */}
       <PageHeader title="Discover" hideOnPhone />
       <h1 className="sr-only md:hidden">Discover</h1>
-      <PageToolbar className="md:flex-col md:flex-nowrap md:items-stretch md:gap-y-3">
-        <div className={`pb-1 pt-2 md:p-0 ${PAD}`}>
+      <PageToolbar>
+        {/* the search takes the whole row; the chips wrap under it */}
+        <div className={`pb-1 pt-2 md:w-full md:p-0 ${PAD}`}>
           <DiscoverSearch
             query={explore.query}
             onQueryChange={explore.setQuery}
