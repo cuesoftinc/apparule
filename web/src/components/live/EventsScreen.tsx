@@ -213,7 +213,13 @@ export function EventsScreen({
           </PageState>
         ) : null}
         {listless ? null : (
-          <div className="flex min-h-0 w-full flex-1 md:mt-6 min-[880px]:gap-8">
+          <div
+            className={clsx(
+              "flex min-h-0 w-full flex-1 min-[880px]:gap-8",
+              // on an item's own route under 880 the header is hidden
+              selectedId ? "min-[880px]:mt-6" : "md:mt-6",
+            )}
+          >
             <section
               aria-label="Events"
               data-testid="events-list-pane"
