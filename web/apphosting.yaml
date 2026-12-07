@@ -1,6 +1,3 @@
-# App Hosting asks Cloud Run for 100 instances unless capped, which needs 100
-# vCPU against the 20 vCPU CpuAllocPerProjectRegion allowance, so every rollout
-# is first rejected and an over-quota request can fail the rollout outright.
-# The allowance is per project per region and shared, so the cap sits below it.
+# Cloud Run admits at most 20 vCPU and 40 GiB per service in this region: maxInstances x cpu <= 20.
 runConfig:
-  maxInstances: 10
+  maxInstances: 20

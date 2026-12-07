@@ -389,8 +389,9 @@ the money flow has run end to end on the sandbox.
 | `API_URL`               | runtime      | the common URL (`https://…run.app`)                                  |
 | `UPLOADS_URL`           | runtime      | the uploads URL                                                      |
 
-`web/apphosting.yaml` caps `runConfig.maxInstances` at 10: without it App Hosting asks Cloud Run for 100 instances,
-which the 20 vCPU regional allowance rejects on every rollout.
+`web/apphosting.yaml` caps `runConfig.maxInstances` at 20 and keeps `minInstances` at 0: without it App Hosting asks Cloud Run
+for 100 instances, which Cloud Run refuses (it admits at most 20 vCPU per service in the region), and a rollout
+whose refusal is not code 3 fails with no retry.
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
