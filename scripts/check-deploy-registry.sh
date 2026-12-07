@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Fails when a Cloud Run deploy in .github/workflows or .github/scripts takes its image from anywhere but the
+# project's Artifact Registry by digest, or when deploy-with-retry.sh retries an image Cloud Run cannot pull.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+
+shopt -s nullglob
+files=(.github/workflows/*.yml .github/workflows/*.yaml .github/scripts/*.sh)
+checked=0
+bad=0
+for file in "${files[@]}"; do
+  joined=$(sed -e ':a' -e '/\\$/{N;s/\\\n[[:space:]]*/ /;ba' -e '}' "$file") || { echo "cannot read $file" >&2; exit 1; }
+  while IFS= read -r line; do
+    [[ "$line" =~ gcloud[[:space:]]+run[[:space:]]+(deploy|services[[:space:]]+update|jobs[[:space:]]+update|jobs[[:space:]]+deploy)([[:space:]]|$) ]] || continue
+    [[ "$line" =~ --image[=[:space:]]+\"?([^\"[:space:]]+) ]] || continue
+    image=${BASH_REMATCH[1]}
+    # An image held in a variable resolves through the file's own `NAME: value` env entry.
+    if [[ "$image" =~ ^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$ ]]; then
+      name=${BASH_REMATCH[1]}
+      image=$(sed -nE "s/^[[:space:]]+${name}:[[:space:]]+(.*)$/\\1/p" "$file" | head -n 1)
+      [ -n "$image" ] || image="unresolved \$$name"
+    fi
+    checked=$((checked + 1))
+    if [[ "$image" != *-docker.pkg.dev/* || "$image" != *@* || "$image" == *docker.io/* || "$image" == *mirror.gcr.io* ]]; then
+      bad=$((bad + 1))
+      echo "$file: statement $checked does not deploy from Artifact Registry by digest: ${image:0:140}"
+    fi
+  done <<<"$joined"
+done
+
+retry=.github/scripts/deploy-with-retry.sh
+if [ -f "$retry" ]; then
+  if grep -qiE 'not found|import failed|pull|image' <<<"$(grep -E '^[[:space:]]*grep' "$retry")"; then
+    bad=$((bad + 1))
+    echo "$retry: retries an image Cloud Run cannot pull, which mints a failed revision per attempt"
+  fi
+fi
+
+echo "checked $checked image deploys, $bad off Artifact Registry or retrying pull failures"
+[ "$checked" -gt 0 ] || { echo "read zero Cloud Run image deploys" >&2; exit 1; }
+[ "$bad" -eq 0 ] || exit 3

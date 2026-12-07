@@ -176,6 +176,9 @@ verify: verify-common verify-uploads verify-moderation verify-segmentation verif
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
 
+check-deploy-registry: ## Fail when a Cloud Run deploy pulls from anywhere but Artifact Registry by digest, or retries a missing image
+	@scripts/check-deploy-registry.sh
+
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
 	cd api/common && go test ./...
