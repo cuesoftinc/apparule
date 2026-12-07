@@ -373,9 +373,10 @@ Settings: see `api/common/.env.example`. Release order is in the
 
 ### Store review sign-in
 
-App Review and Play review must sign in, and a reviewer can use neither their
-own Google or Apple account on our behalf nor an inbox we read. One address may
-therefore sign in on the emailed-code screen with a fixed code.
+App Review and Play review must reach a working account, but Google and Apple
+sign-in need the reviewer's own account and an emailed code goes to an inbox
+the reviewer cannot read. One address may therefore sign in on the emailed-code
+screen with a fixed code.
 
 - `REVIEW_SIGNIN_EMAIL` (one plain address, not on `apparule.test`) and
   `REVIEW_SIGNIN_CODE` (six digits, not one digit repeated or a run up or down)
