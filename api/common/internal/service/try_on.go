@@ -36,13 +36,28 @@ func (s *Services) TryOn(ctx context.Context, p *Principal, postID string) (*mod
 		if err != nil {
 			return err
 		}
-		out = tryOnLook(post, facts)
-		return nil
+		out, err = tryOnLook(ctx, tx, p, post, facts)
+		return err
 	})
 	return out, err
 }
 
-func tryOnLook(post *model.Post, facts *repository.TryOnFacts) *model.TryOnLook {
+// tryOnLook is the look as the caller reads it. The designer's city passes
+// the same gate as their profile (publicCity): a stranger reads the city of
+// a designer aged 18 and over, and nothing for a 13 to 17 account.
+func tryOnLook(ctx context.Context, tx pgx.Tx, p *Principal, post *model.Post, facts *repository.TryOnFacts) (*model.TryOnLook, error) {
+	loc := facts.Location
+	if facts.DesignerAccountID != p.AccountID {
+		adult, err := isAdult(ctx, tx, facts.DesignerAccountID)
+		if err != nil {
+			return nil, err
+		}
+		loc = publicCity(loc, adult)
+	}
+	city := ""
+	if loc != nil {
+		city = loc.City
+	}
 	g := model.TryOnGarment{}
 	if facts.Garment != nil {
 		g = *facts.Garment
@@ -51,7 +66,7 @@ func tryOnLook(post *model.Post, facts *repository.TryOnFacts) *model.TryOnLook 
 		PostID:    post.ID,
 		Title:     strings.TrimSpace(g.Title),
 		Designer:  post.Designer,
-		City:      facts.City,
+		City:      city,
 		Fabrics:   emptyIfNil(g.Fabrics),
 		Colours:   emptyIfNil(g.Colours),
 		FitPoints: emptyIfNil(g.FitPoints),
@@ -66,7 +81,7 @@ func tryOnLook(post *model.Post, facts *repository.TryOnFacts) *model.TryOnLook 
 	if post.BasePriceCents != nil {
 		look.Price = &model.TryOnPrice{AmountMinor: *post.BasePriceCents, Currency: post.Currency}
 	}
-	return look
+	return look, nil
 }
 
 func emptyIfNil[T any](v []T) []T {
@@ -120,8 +135,8 @@ func (s *Services) SetTryOnGarment(ctx context.Context, p *Principal, postID str
 		if err != nil {
 			return err
 		}
-		out = tryOnLook(post, facts)
-		return nil
+		out, err = tryOnLook(ctx, tx, p, post, facts)
+		return err
 	})
 	return out, err
 }

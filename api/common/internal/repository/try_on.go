@@ -11,24 +11,35 @@ import (
 )
 
 // TryOnFacts is what Try On reads beside the post: the garment its designer
-// described (nil before one is), the designer's city and the caller's saved
+// described (nil before one is), the designer's account and stored location
+// (the service decides what of it the caller sees) and the caller's saved
 // choice (nil before one is saved).
 type TryOnFacts struct {
-	Garment *model.TryOnGarment
-	City    string
-	Choice  *model.TryOnChoice
+	Garment           *model.TryOnGarment
+	DesignerAccountID string
+	Location          *model.Location
+	Choice            *model.TryOnChoice
 }
 
-// GetTryOnFacts reads the garment, the designer's city and viewerID's
-// choice for postID. The caller has already checked the post is visible.
+// GetTryOnFacts reads the garment, the designer's account and location and
+// viewerID's choice for postID. The caller has already checked the post is
+// visible.
 func GetTryOnFacts(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*TryOnFacts, error) {
 	var out TryOnFacts
-	if err := tx.QueryRow(ctx, `SELECT coalesce(a.profile_location->>'city', '')
+	var location []byte
+	if err := tx.QueryRow(ctx, `SELECT a.id, a.profile_location
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1`, postID).Scan(&out.City); err != nil {
+		WHERE p.id = $1`, postID).Scan(&out.DesignerAccountID, &location); err != nil {
 		return nil, translate(err)
 	}
-	out.City = strings.TrimSpace(out.City)
+	if len(location) > 0 {
+		var loc model.Location
+		if err := json.Unmarshal(location, &loc); err != nil {
+			return nil, err
+		}
+		loc.City = strings.TrimSpace(loc.City)
+		out.Location = &loc
+	}
 	var g model.TryOnGarment
 	var fabrics, colours, points []byte
 	err := tx.QueryRow(ctx, `SELECT title, fabrics, colours, fit_points, size_label, size_note FROM post_garment WHERE post_id = $1`, postID).
