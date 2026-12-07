@@ -1,7 +1,6 @@
 // Settings panes: states and actions for Account and Data, Notifications,
 // Privacy and Consent, Appearance, Profile Location and Edit Profile.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { siteHost } from "@/lib/site";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
@@ -321,7 +320,7 @@ describe("EditProfilePane", () => {
     render(<EditProfilePane />);
     expect(screen.getByLabelText("Bio")).toHaveValue("Ankara looks.");
     expect(
-      screen.getByText(`${siteHost()}/dashboard/kiki.adeyemi`),
+      screen.getByText("apparule.cuesoft.io/kiki.adeyemi"),
     ).toBeInTheDocument();
   });
 
