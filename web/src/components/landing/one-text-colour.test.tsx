@@ -13,6 +13,7 @@ import { LandingImage } from "./LandingImage";
 import { LandingNav } from "./LandingNav";
 import { LandingPage } from "./LandingPage";
 import { Marketplace } from "./Marketplace";
+import { SnapRow } from "./SnapRow";
 import { RunwayVideo } from "./RunwayVideo";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
@@ -266,6 +267,12 @@ const PARTS: Record<string, ReactElement> = {
     </>
   ),
   StoreBadges: <StoreBadges />,
+  SnapRow: (
+    <SnapRow label="Row">
+      <div>a</div>
+      <div>b</div>
+    </SnapRow>
+  ),
   RunwayVideo: (
     <div style={{ width: 361 }}>
       <RunwayVideo poster="/landing/look-red-carpet.w960.webp" />
