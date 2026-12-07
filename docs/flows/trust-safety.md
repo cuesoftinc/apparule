@@ -46,6 +46,19 @@ there is no staff browse of conversations. It is deleted after 30 days or when t
 for every messaging attempt so a block is never revealed. A direct conversation between the pair disappears for the blocker and is locked for the other; a group
 survives (the blocker may leave and the blocked account cannot be added). **Existing orders survive a block** and their threads lock to order-essential messages, as before.
 
+What a block means, both ways, in one list (enforced in `api/common` and walked call by call in `TestABlockedPairCanDoNothingToEachOther`):
+
+| Either side of a block | Answer |
+| --- | --- |
+| reads the other's profile, looks, followers, reposts, a look or its comments | `404 not_found`, as for an account that does not exist |
+| follows, likes, saves, shares, reposts, comments on or requests from the other | `404 not_found` |
+| reports the other or their content | `404 not_found` (report before blocking; the Report Sheet's Sent state offers Block) |
+| messages the other, starts a chat, adds them to a group, replies to a story | `409 messaging_unavailable` |
+| sees the other in a feed, the story tray, Reels, live, events, search, suggestions or recipients | never listed |
+| existing orders | kept; their thread locks to order-essential messages |
+
+The blocker sees everyone they blocked in **Settings, Privacy and Consent, Blocked Accounts** (`GET /blocks`, newest first) and unblocks there (`DELETE /blocks/{account}`); an unblock restores reads at once and restores no follow. Block is reachable from a profile's more menu, a chat's menu, Group Info, and the Sent state of every report on something with an account behind it (post, Reel, story, comment, live stream, live comment, event, message).
+
 **Minors** (D72; an account of 13 to 17, or one with no `age_band` yet, is held to these rules; the band comes from the Age and Parent Consent screen and parent consent is not re-asked per feature):
 
 | Feature | Rule for a `13_17` or unknown-age account |
