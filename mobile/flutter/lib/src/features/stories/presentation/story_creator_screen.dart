@@ -3,20 +3,19 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/creator_layouts.dart';
-import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
+import 'package:apparule/src/core/ui/creator_layouts.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
-import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
@@ -936,23 +935,16 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                             fit: BoxFit.cover,
                             frameBuilder: (context, child, frame, sync) =>
                                 frame == null && !sync
-                                ? Padding(
-                                    padding: story != null
-                                        ? EdgeInsets.zero
-                                        : EdgeInsets.only(
-                                            top: m.top + 60,
-                                            bottom: 120,
-                                          ),
-                                    child: const Skeleton(
-                                      kind: SkeletonKind.media,
-                                      tone: SkeletonTone.onMedia,
-                                    ),
+                                ? const Skeleton(
+                                    kind: SkeletonKind.media,
+                                    tone: SkeletonTone.onMedia,
                                   )
                                 : child,
                             errorBuilder: (context, error, stack) {
                               WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (mounted)
+                                if (mounted) {
                                   setState(() => _photoFailed = true);
+                                }
                               });
                               return const SizedBox.shrink();
                             },

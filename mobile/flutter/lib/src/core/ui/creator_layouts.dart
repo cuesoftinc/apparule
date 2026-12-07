@@ -119,7 +119,7 @@ class CreatorFormPage extends StatelessWidget {
     final note = footnote;
     final act = actions;
 
-    final Widget form = twoColumns
+    final form = twoColumns
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AdaptiveMetrics.columnGap,

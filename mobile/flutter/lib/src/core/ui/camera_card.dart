@@ -57,8 +57,7 @@ class CameraWindowLayout {
   /// The viewfinder card's corners.
   static const double radius = 20;
 
-  /// The viewfinder card's box, for layout tests.
-  @visibleForTesting
+  /// The viewfinder card's box (layout tests find it by this).
   static const Key cardKey = ValueKey<String>('camera-window-card');
 
   /// How far a control's glyph sits inside its target: the close, the
