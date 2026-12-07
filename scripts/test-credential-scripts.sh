@@ -287,6 +287,18 @@ EOF
 plant bad-xargs.sh <<'EOF'
 printf '%s\n' "$TOKEN" | xargs curl --silent --oauth2-bearer
 EOF
+plant bad-env-printf.sh <<'EOF'
+env LC_ALL=C printf '%s\n' "$REGISTRY_TOKEN" | docker login -u me --password-stdin registry.example.invalid
+EOF
+plant bad-forward.sh <<'EOF'
+inner() { curl --silent "$1"; }
+outer() { inner "$@"; }
+outer "$DATABASE_URL"
+EOF
+plant good-messages.sh <<'EOF'
+logger "minted token: release reaches commit"
+grep -c "Authorization: Bearer" requests.log
+EOF
 plant good-wrappers.sh <<'EOF'
 PGPASSWORD="$DB_PASSWORD" env PGOPTIONS='-c statement_timeout=5s' psql -h db.example app
 env -u ACCESS_TOKEN ./upload.sh
@@ -397,6 +409,9 @@ for f in "$work/plant"/*; do
   case "$name" in bad*) want=3 ;; *) want=0 ;; esac
   if [ "$rc" = "$want" ]; then pass "check-secret-args $name exits $rc"; else fail "check-secret-args $name exits $rc, want $want: $(head -n 2 "$work/check.out")"; fi
 done
+# The wrapper's own option values are skipped, so the finding names env, not the variable -u unsets.
+(cd "$work/plant" && python3 "$checker" bad-env-unset.sh) >"$work/check.out" 2>&1
+if grep -qx 'bad-env-unset.sh:1: env argument expands .ACCESS_TOKEN' "$work/check.out"; then pass "check-secret-args reads env -u's value as an option value"; else fail "check-secret-args env -u: $(head -n 1 "$work/check.out")"; fi
 
 # The repository's own scripts, this one included, pass no secret as an argument.
 if python3 "$checker" >"$work/check.out" 2>&1; then pass "check-secret-args on the repository exits 0"; else fail "check-secret-args on the repository: $(tail -n 3 "$work/check.out")"; fi

@@ -590,7 +590,9 @@ def check_args(cmd, args, findings, path, line):
 
 
 def unwrap(words, findings, path, line):
-    """Drops env, sudo, doppler run and the like in front of a command, checking their own arguments."""
+    """Drops env, sudo, doppler run and the like in front of a command, checking their own arguments; also says whether
+    the command then runs as a program of its own, where even printf and echo take their arguments in the listing."""
+    external = False
     while words and words[0] in WRAPPERS:
         wrapper = words[0]
         if wrapper == "doppler" and words[1:2] != ["run"]:
@@ -615,7 +617,8 @@ def unwrap(words, findings, path, line):
             k += 1
         check_args(wrapper, own, findings, path, line)
         words = words[k:]
-    return words
+        external = external or wrapper != "command"
+    return words, external
 
 
 def check_statement(text, findings, line, path, captured=False, functions=frozenset()):
@@ -634,7 +637,7 @@ def check_statement(text, findings, line, path, captured=False, functions=frozen
             words.pop(0)
         while words and ASSIGNMENT.match(words[0]):
             taint(words.pop(0))
-        words = unwrap(words, findings, path, line)
+        words, external = unwrap(words, findings, path, line)
         if not words:
             continue
         cmd = os.path.basename(words[0])
@@ -662,6 +665,9 @@ def check_statement(text, findings, line, path, captured=False, functions=frozen
             args.append(w)
         piped = sep in {"|", "|&"} or (captured and idx == len(segs) - 1)
         contained = piped or redirected_to_file
+        if external:
+            check_args(cmd, args, findings, path, line)
+            continue
         if cmd in functions:
             # A function runs in this shell: what it receives is checked where its body hands it on.
             CALLED.add(cmd)
