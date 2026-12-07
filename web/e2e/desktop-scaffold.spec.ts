@@ -320,3 +320,22 @@ test("the check fails a phone column centred in a wide window", async ({
   expect(found.join("\n")).toContain("centred between empty bands");
   expect(found.join("\n")).toContain("off the centre of the space left");
 });
+
+test("the check fails a drill-in page whose arrow and title leave the content edge", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/dashboard/live");
+  await expect(page.locator("[data-page-header] h1")).toBeVisible();
+  expect(faults(1440, "default", await read(page))).toEqual([]);
+  // the phone header's centred title row, lifted into the wide page
+  await page.addStyleTag({
+    content: "[data-page-header]{padding-left:30px!important}",
+  });
+  await page.waitForTimeout(200);
+  const found = faults(1440, "default", await read(page));
+  expect(found.join("\n")).toContain(
+    "the title starts 30 px off the content edge",
+  );
+});
