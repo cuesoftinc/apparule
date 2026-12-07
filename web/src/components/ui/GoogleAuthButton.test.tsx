@@ -78,4 +78,20 @@ describe("GoogleAuthButton", () => {
     await userEvent.click(screen.getByRole("button"));
     expect(signInWithGoogle).not.toHaveBeenCalled();
   });
+
+  it("lands on the path it was given, and keeps it for the Google round trip", async () => {
+    signInWithGoogle.mockImplementation(async () => {
+      expect(window.sessionStorage.getItem("apparule_return_to")).toBe(
+        "/dashboard/settings/account/delete",
+      );
+      return { ok: true, session: { account: { username: "kiki" } as never } };
+    });
+    render(
+      <GoogleAuthButton redirectTo="/dashboard/settings/account/delete" />,
+    );
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/settings/account/delete"),
+    );
+  });
 });
