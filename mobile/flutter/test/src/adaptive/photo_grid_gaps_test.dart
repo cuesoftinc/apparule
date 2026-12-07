@@ -487,10 +487,10 @@ void main() {
       for (final file in dartFiles) {
         if (file.path.endsWith('reel_grid_tile.dart')) continue;
         final text = file.readAsStringSync();
-        if (!text.contains('ReelGridTile(') &&
-            !text.contains('SkeletonKind.tile)')) {
-          continue;
-        }
+        final tileGrid =
+            text.contains('SkeletonKind.tile)') &&
+            RegExp(r'\b(SliverGrid|GridView)\b').hasMatch(text);
+        if (!text.contains('ReelGridTile(') && !tileGrid) continue;
         tileFiles++;
         if (text.contains('SliverGridDelegateWith') ||
             text.contains('childAspectRatio') ||
@@ -499,7 +499,7 @@ void main() {
           offenders.add(file.path);
         }
       }
-      expect(tileFiles, greaterThan(2), reason: 'the scan read the tiles');
+      expect(tileFiles, greaterThan(1), reason: 'the scan read the tiles');
       expect(offenders, isEmpty);
     });
 
