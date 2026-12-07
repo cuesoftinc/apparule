@@ -161,15 +161,19 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
   ],
 ];
 
-/** Notification kind → the pref that gates it (pages.md B7 Notifications). */
-const KIND_TO_PREF: Record<NotificationKind, keyof NotificationPrefs> = {
-  quote: "quotes",
-  status_change: "order_status",
-  like: "likes",
-  follow: "new_followers",
-  comment: "comments",
-  payout: "payouts",
-};
+/**
+ * Notification kind → the pref that gates it (pages.md B7 Notifications). The
+ * parent approval notices are about the account itself and always go.
+ */
+const KIND_TO_PREF: Partial<Record<NotificationKind, keyof NotificationPrefs>> =
+  {
+    quote: "quotes",
+    status_change: "order_status",
+    like: "likes",
+    follow: "new_followers",
+    comment: "comments",
+    payout: "payouts",
+  };
 
 let nextId = 1;
 function id(prefix: string): string {
@@ -335,7 +339,8 @@ export class MockStore {
     const account = this.accounts.find(
       (a) => a.id === (designer?.account_id ?? input.account_id),
     );
-    if (account && !account.notification_prefs[KIND_TO_PREF[input.kind]]) {
+    const pref = KIND_TO_PREF[input.kind];
+    if (account && pref && !account.notification_prefs[pref]) {
       return;
     }
     this.notifications.unshift({
@@ -534,7 +539,19 @@ export class MockStore {
         409,
       );
     }
-    account.parent_consent = this.queueParentConsent(account, parentEmail);
+    const declinedBy = account.parent_consent?.declined_by ?? null;
+    if (declinedBy && parentEmail.trim().toLowerCase() !== declinedBy) {
+      throw new MockApiError(
+        "parent_consent_declined",
+        "Your parent or guardian declined. Only they can be asked again; to ask someone else, contact support",
+        409,
+        { declined_by: declinedBy },
+      );
+    }
+    account.parent_consent = {
+      ...this.queueParentConsent(account, parentEmail),
+      declined_by: declinedBy,
+    };
     return deepClone(account);
   }
 
@@ -576,6 +593,7 @@ export class MockStore {
     const child = { display_name: "Tobi Adeyemi", username: "tobi.makes" };
     const expires = new Date(Date.now() + 6 * 86_400_000).toISOString();
     const allows = [
+      "See looks, designers and events",
       "Post looks, stories and comments",
       "Message other people",
       "Measure their body with the phone camera",
@@ -602,6 +620,14 @@ export class MockStore {
   })();
 
   consentLink(token: string): ParentConsentLink {
+    if (token === "demo-self") {
+      throw new MockApiError(
+        "forbidden",
+        "Only your parent or guardian can open this link",
+        403,
+        { reason: "consent_self" },
+      );
+    }
     const link = this.consentLinks[token];
     if (!link) throw new MockApiError("not_found", "Not found", 404);
     return deepClone(link);

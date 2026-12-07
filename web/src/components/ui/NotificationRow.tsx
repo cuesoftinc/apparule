@@ -1,14 +1,22 @@
 "use client";
 
 // NotificationRow — design.md §8.2b: kind like / follow / comment / quote /
-// status-change / payout · state unread / read · trailing: post thumb /
-// Follow button / none.
+// status-change / payout / the parent approval notices · state unread / read
+// · trailing: post thumb / Follow button / the notice's icon / none.
 import clsx from "clsx";
 import Image from "next/image";
+import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Notification } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+
+/** The trailing icon of a parent approval notice. */
+const NOTICE_ICON: Partial<Record<Notification["kind"], LucideIcon>> = {
+  parent_consent_approved: ShieldCheck,
+  parent_consent_declined: CircleAlert,
+  parent_consent_expired: Clock,
+};
 
 export interface NotificationRowProps {
   notification: Notification;
@@ -25,6 +33,7 @@ export function NotificationRow({
   className,
 }: NotificationRowProps) {
   const unread = notification.read_at === null;
+  const NoticeIcon = NOTICE_ICON[notification.kind];
   return (
     <div
       data-kind={notification.kind}
@@ -54,6 +63,8 @@ export function NotificationRow({
             name={notification.actor.username}
             src={notification.actor.avatar_url}
           />
+        ) : NoticeIcon ? (
+          <Avatar size={44} name="Apparule" src={null} />
         ) : null}
         <span className="min-w-0 flex-1">
           {/* Figma master (92:1208): the actor name is semibold, the action
@@ -81,6 +92,14 @@ export function NotificationRow({
         <Button kind="gradient-primary" size="sm" onClick={onFollowBack}>
           Follow
         </Button>
+      ) : NoticeIcon ? (
+        <NoticeIcon
+          size={24}
+          strokeWidth={1.5}
+          aria-hidden
+          data-testid="notice-icon"
+          className="shrink-0 text-text-2"
+        />
       ) : notification.thumb_url ? (
         <span className="relative size-11 shrink-0 overflow-hidden rounded-card bg-border/40">
           <Image

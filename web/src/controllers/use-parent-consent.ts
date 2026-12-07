@@ -13,6 +13,15 @@ export function parentEmailError(error: unknown): string {
     if (error.code === "parent_email_own") {
       return "Use your parent or guardian's email, not your own.";
     }
+    if (error.code === "parent_consent_declined") {
+      return "Only the parent or guardian who declined can be asked again. To ask someone else, contact support.";
+    }
+    if (
+      error.code === "rate_limited" &&
+      error.details?.reason === "parent_consent_daily_limit"
+    ) {
+      return "Too many links sent today. Try again tomorrow.";
+    }
     if (error.code === "rate_limited") {
       return "Wait a few minutes before sending another link.";
     }

@@ -27,6 +27,33 @@ describe("mock parent consent", () => {
     );
   });
 
+  it("after a decline only that parent can be asked again", () => {
+    const store = new MockStore();
+    const me = store.me("kiki.adeyemi");
+    store.setAgeBand(me.username, {
+      band: "13_17",
+      parent_consent: true,
+      parent_email: "mum@example.com",
+    });
+    const account = store.accountByUsername(me.username);
+    account.parent_consent = {
+      ...account.parent_consent!,
+      state: "declined",
+      declined_by: "mum@example.com",
+    };
+    expect(() =>
+      store.sendParentConsent(me.username, "aunt@example.com"),
+    ).toThrow(/Only they can be asked again/);
+    expect(
+      store.sendParentConsent(me.username, "Mum@example.com").parent_consent,
+    ).toMatchObject({ state: "pending", declined_by: "mum@example.com" });
+  });
+
+  it("the wrong-account link is refused as the child's own", () => {
+    const store = new MockStore();
+    expect(() => store.consentLink("demo-self")).toThrow(/parent or guardian/);
+  });
+
   it("a link answers once", () => {
     const store = new MockStore();
     expect(store.decideConsentLink("demo-pending", "approve").state).toBe(

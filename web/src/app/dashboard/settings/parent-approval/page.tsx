@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ParentApprovalPane } from "@/components/dashboard/settings/ParentApprovalPane";
 
 export const metadata: Metadata = {
-  title: "Parent Approval — Apparule",
+  title: "Parent approval — Apparule",
 };
 
 export default function ParentApprovalPage() {

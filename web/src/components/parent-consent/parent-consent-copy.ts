@@ -4,6 +4,20 @@ import type { ParentConsent } from "@/models";
 
 export const PARENT_APPROVAL = "Parent Approval";
 
+/** The address is locked once a parent declined. */
+export const DECLINED_ONLY =
+  "Only the parent or guardian who declined can be asked again. To ask someone else, contact support.";
+
+/** A day as the email writes it: 13 December 2026. */
+export function consentDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(iso));
+}
+
 /** The Settings value for where the approval stands. */
 export function parentConsentLabel(consent: ParentConsent): string {
   if (consent.state === "approved") return "Approved";
@@ -11,7 +25,7 @@ export function parentConsentLabel(consent: ParentConsent): string {
   return consent.expired ? "Link Expired" : "Waiting";
 }
 
-/** Whether the account still waits for a parent or guardian. */
+/** Whether the account still waits for a parent or guardian: held, it sees only Parent Approval. */
 export function waitingForParent(consent: ParentConsent | null | undefined) {
   return Boolean(consent && consent.state !== "approved");
 }
@@ -31,7 +45,7 @@ export function parentConsentBanner(consent: ParentConsent): {
     return {
       tone: "warn",
       message:
-        "Your parent or guardian declined your account. You can still look around, or ask them again.",
+        "Your parent or guardian declined your account. You can ask them again.",
     };
   }
   if (consent.expired) {
@@ -51,6 +65,6 @@ export function parentConsentBanner(consent: ParentConsent): {
   return {
     tone: "info",
     message:
-      "Your parent or guardian has not approved your account yet. Until they do, you can look around but cannot post, message, measure or order.",
+      "Your parent or guardian has not approved your account yet. You can use Apparule once they do.",
   };
 }

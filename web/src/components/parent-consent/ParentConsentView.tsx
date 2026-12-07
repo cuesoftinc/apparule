@@ -11,12 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useParentConsentLink } from "@/controllers/use-parent-consent";
 import type { ParentConsentLink } from "@/models";
-
-function longDate(iso: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(
-    new Date(iso),
-  );
-}
+import { consentDate as longDate } from "./parent-consent-copy";
 
 export function ParentConsentView({ token }: { token: string }) {
   const { page, deciding, error, decide, reload } = useParentConsentLink(token);
@@ -51,13 +46,13 @@ export function ParentConsentView({ token }: { token: string }) {
             <Notice
               icon={<CircleX size={28} aria-hidden />}
               title="This link is not valid"
-              body="Open the newest email from Apparule, or ask the person who gave your address to send a new link from Settings in the app."
+              body="Open the newest email from Apparule, or ask the person who gave your address to send a new link from Parent Approval in the app."
             />
           ) : page.kind === "self" ? (
             <Notice
               icon={<ShieldCheck size={28} aria-hidden />}
               title="Only your parent or guardian can answer this"
-              body="This link was emailed to the parent or guardian you named. They need to open it from their own email."
+              body="This browser is signed in to the account this link is about. If you are their parent or guardian, sign them out of Apparule on this device, or open the link from your own email on another device."
             />
           ) : page.kind === "failed" ? (
             <div className="flex flex-col gap-4">
@@ -152,7 +147,7 @@ function LinkBody({
       <Notice
         icon={<CircleX size={28} aria-hidden />}
         title={`You declined ${name}'s account`}
-        body={`${name} can still look around Apparule but cannot post, message, measure or order. They can ask you again from Settings in the app.`}
+        body={`${name} cannot use Apparule. They can ask you again from Parent Approval in the app; only you can be asked.`}
       />
     );
   }
@@ -161,7 +156,7 @@ function LinkBody({
       <Notice
         icon={<Clock size={28} aria-hidden />}
         title="This link has expired"
-        body={`Ask ${name} to send you a new one from Settings in the app.`}
+        body={`Ask ${name} to send you a new one from Parent Approval in the app.`}
       />
     );
   }
@@ -208,9 +203,9 @@ function LinkBody({
           ))}
         </ul>
         <Banner tone="info">
-          Until you approve, they can look around but cannot do any of these.
-          Accounts under 18 never see ads, and their stories go to followers
-          only.
+          Until you approve, they cannot use Apparule, and nothing of theirs is
+          shown to anyone. Accounts under 18 never see ads, and their stories go
+          to followers only.
         </Banner>
       </div>
       {error ? (

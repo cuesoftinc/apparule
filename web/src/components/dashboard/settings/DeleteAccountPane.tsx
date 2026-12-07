@@ -44,6 +44,40 @@ const GONE = [
 
 export function DeleteAccountPane() {
   const settings = useSettingsData();
+  const router = useRouter();
+  return (
+    <DeleteAccountView
+      loading={settings.loading}
+      loadFailed={
+        !settings.loading && Boolean(settings.error || !settings.account)
+      }
+      onReload={() => void settings.reload()}
+      requestDeletion={settings.requestDeletion}
+      deleting={settings.deleting}
+      onKeep={() => router.push(ACCOUNT_HREF)}
+    />
+  );
+}
+
+/**
+ * The Delete Account steps on their own, for Settings and for the Parent
+ * Approval screen of a held account (which has no Settings).
+ */
+export function DeleteAccountView({
+  loading,
+  loadFailed,
+  onReload,
+  requestDeletion,
+  deleting,
+  onKeep,
+}: {
+  loading: boolean;
+  loadFailed: boolean;
+  onReload: () => void;
+  requestDeletion: () => Promise<unknown>;
+  deleting: boolean;
+  onKeep: () => void;
+}) {
   const auth = useAuth();
   const router = useRouter();
   const [step, setStep] = useState<"review" | "confirm">("review");
@@ -54,16 +88,13 @@ export function DeleteAccountPane() {
   const remove = async () => {
     setFailed(false);
     try {
-      await settings.requestDeletion();
+      await requestDeletion();
       await auth.signOut();
       router.replace("/signin");
     } catch {
       setFailed(true);
     }
   };
-
-  const loading = settings.loading;
-  const loadFailed = !loading && (settings.error || !settings.account);
 
   return (
     <section
@@ -73,22 +104,13 @@ export function DeleteAccountPane() {
     >
       <PaneHeader
         title="Delete Account"
-        onBack={() =>
-          step === "confirm" ? setStep("review") : router.push(ACCOUNT_HREF)
-        }
+        onBack={() => (step === "confirm" ? setStep("review") : onKeep())}
       />
       {loadFailed ? (
         <>
-          <PaneError
-            title="Couldn't load your account"
-            onRetry={() => void settings.reload()}
-          />
+          <PaneError title="Couldn't load your account" onRetry={onReload} />
           <div className="px-4 pb-8">
-            <Button
-              kind="quiet"
-              className="w-full"
-              onClick={() => router.push(ACCOUNT_HREF)}
-            >
+            <Button kind="quiet" className="w-full" onClick={onKeep}>
               Keep My Account
             </Button>
           </div>
@@ -146,11 +168,7 @@ export function DeleteAccountPane() {
             >
               Delete My Account
             </Button>
-            <Button
-              kind="quiet"
-              className="w-full"
-              onClick={() => router.push(ACCOUNT_HREF)}
-            >
+            <Button kind="quiet" className="w-full" onClick={onKeep}>
               Keep My Account
             </Button>
           </div>
@@ -160,7 +178,7 @@ export function DeleteAccountPane() {
           className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (armed && !settings.deleting) void remove();
+            if (armed && !deleting) void remove();
           }}
         >
           <p className="text-body-lg text-text-2">
@@ -183,7 +201,7 @@ export function DeleteAccountPane() {
                 value={typed}
                 autoComplete="off"
                 autoCapitalize="characters"
-                disabled={settings.deleting}
+                disabled={deleting}
                 onChange={(e) => {
                   setTyped(e.target.value);
                   setFailed(false);
@@ -193,7 +211,7 @@ export function DeleteAccountPane() {
               />
             )}
           </LineField>
-          {settings.deleting ? (
+          {deleting ? (
             <div
               role="status"
               className="flex flex-col items-center gap-2 py-4 text-body text-text-2"
@@ -207,7 +225,7 @@ export function DeleteAccountPane() {
               type="submit"
               kind="destructive"
               disabled={!armed}
-              loading={settings.deleting}
+              loading={deleting}
               className="w-full"
               data-testid="confirm-delete-all"
             >
@@ -217,7 +235,7 @@ export function DeleteAccountPane() {
               type="button"
               kind="quiet"
               className="w-full"
-              onClick={() => router.push(ACCOUNT_HREF)}
+              onClick={onKeep}
             >
               Keep My Account
             </Button>

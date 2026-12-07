@@ -1,50 +1,80 @@
 "use client";
 
-// Settings · Parent Approval for a 13 to 17 account: where the approval
-// stands, where the newest link went, and a new link to the same or another
-// parent or guardian until one approves.
+// Parent Approval for a 13 to 17 account: where the approval stands, where
+// the newest link went, and a new link until a parent or guardian approves.
+// Once a parent declined, a new link goes only to that parent. The Settings
+// pane, and the whole screen of a held account (ParentHold).
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail } from "lucide-react";
+import { ArrowLeft, FileText, Lock, Mail, Trash2 } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import {
+  DECLINED_ONLY,
   PARENT_APPROVAL,
+  consentDate,
   parentConsentBanner,
   waitingForParent,
 } from "@/components/parent-consent/parent-consent-copy";
 import { useParentConsentResend } from "@/controllers/use-parent-consent";
+import type { Account } from "@/models";
 import { useToasts } from "../toast-context";
 import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
-import { SETTINGS_HOME } from "./settings-nav";
+import { HELP_ICON, SETTINGS_HOME, SUPPORT_HREF } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function shortDate(iso: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-    new Date(iso),
-  );
-}
 
 export function ParentApprovalPane() {
   const settings = useSettingsData();
   const { refreshAccount } = useAuth();
   const router = useRouter();
+  return (
+    <ParentApprovalView
+      account={settings.account}
+      loading={settings.loading}
+      failed={Boolean(settings.error)}
+      reload={() => {
+        void settings.reload();
+        void refreshAccount();
+      }}
+      onBack={() => router.push(SETTINGS_HOME)}
+    />
+  );
+}
+
+export function ParentApprovalView({
+  account,
+  loading,
+  failed,
+  reload,
+  onBack,
+  held = false,
+  onDelete,
+}: {
+  account: Account | null;
+  loading: boolean;
+  failed: boolean;
+  reload: () => void;
+  /** Settings only: a held account has nowhere to go back to. */
+  onBack?: () => void;
+  /** The only screen of an account no parent has approved yet. */
+  held?: boolean;
+  onDelete?: () => void;
+}) {
+  const auth = useAuth();
+  const router = useRouter();
   const { showToast } = useToasts();
-  const { account } = settings;
   const consent = account?.parent_consent ?? null;
   const [email, setEmail] = useState<string | null>(null);
   const [formatError, setFormatError] = useState<string | null>(null);
-  const resend = useParentConsentResend(() => {
-    void settings.reload();
-    void refreshAccount();
-  });
+  const resend = useParentConsentResend(reload);
   const fieldId = useId();
-  const value = email ?? consent?.parent_email ?? "";
+  const declinedBy = consent?.declined_by ?? null;
+  const value = declinedBy ?? email ?? consent?.parent_email ?? "";
 
   const send = async () => {
     const address = value.trim();
@@ -66,16 +96,14 @@ export function ParentApprovalPane() {
     >
       <PaneHeader
         title={PARENT_APPROVAL}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        headingLevel={held ? 1 : undefined}
+        onBack={onBack}
+        hideBackOnWide={!held}
       />
-      {settings.loading ? (
+      {loading ? (
         <ListSkeleton />
-      ) : settings.error || !account ? (
-        <PaneError
-          title="Couldn't load your account"
-          onRetry={() => void settings.reload()}
-        />
+      ) : failed || !account ? (
+        <PaneError title="Couldn't load your account" onRetry={reload} />
       ) : !consent ? (
         <div className="px-4 py-2">
           <Banner tone="info">
@@ -98,8 +126,8 @@ export function ParentApprovalPane() {
                 waitingForParent(consent) &&
                 !consent.expired &&
                 consent.expires_at
-                  ? `Expires ${shortDate(consent.expires_at)}`
-                  : `Sent ${shortDate(consent.sent_at)}`
+                  ? `Expires ${consentDate(consent.expires_at)}`
+                  : `Sent ${consentDate(consent.sent_at)}`
               }
               chevron={false}
             />
@@ -129,6 +157,7 @@ export function ParentApprovalPane() {
                     autoComplete="email"
                     placeholder="parent@example.com"
                     value={value}
+                    readOnly={declinedBy !== null}
                     error={formatError ?? resend.error ?? undefined}
                     onChange={(event) => {
                       setEmail(event.target.value);
@@ -138,7 +167,9 @@ export function ParentApprovalPane() {
                   />
                   {formatError || resend.error ? null : (
                     <p className="text-caption text-text-2">
-                      A new link replaces the one sent before.
+                      {declinedBy !== null
+                        ? DECLINED_ONLY
+                        : "A new link replaces the one sent before."}
                     </p>
                   )}
                 </div>
@@ -151,6 +182,48 @@ export function ParentApprovalPane() {
                   Send New Link
                 </Button>
               </form>
+            </>
+          ) : null}
+          {held ? (
+            <>
+              <SectionHead>Help and Support</SectionHead>
+              <SettingsRow
+                icon={HELP_ICON}
+                title="Contact Support"
+                href={SUPPORT_HREF}
+                external
+                testId="parent-hold-support"
+              />
+              <SettingsRow
+                icon={FileText}
+                title="Terms of Service"
+                href="https://terms.cuesoft.io"
+                external
+              />
+              <SettingsRow
+                icon={Lock}
+                title="Privacy Policy"
+                href="https://privacy.cuesoft.io"
+                external
+              />
+              <SectionHead>Account</SectionHead>
+              <SettingsRow
+                icon={ArrowLeft}
+                title="Log Out"
+                chevron={false}
+                testId="parent-hold-log-out"
+                onClick={() => {
+                  void auth.signOut().then(() => router.replace("/signin"));
+                }}
+              />
+              <SettingsRow
+                icon={Trash2}
+                title="Delete Account"
+                subtitle="Removes your profile after 30 days"
+                danger
+                testId="parent-hold-delete"
+                onClick={onDelete}
+              />
             </>
           ) : null}
         </div>

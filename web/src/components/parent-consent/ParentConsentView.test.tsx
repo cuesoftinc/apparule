@@ -149,6 +149,22 @@ describe("ParentConsentView", () => {
         name: "Only your parent or guardian can answer this",
       }),
     ).toBeInTheDocument();
+    // The parent on the teen's device is told how to answer.
+    expect(screen.getByText(/sign them out of Apparule/)).toBeInTheDocument();
+  });
+
+  it("writes the day as the email does", async () => {
+    parentConsentLink.mockResolvedValue(link("pending"));
+    render(<ParentConsentView token="t1" />);
+    expect(await screen.findByText(/14 December 2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/December 14, 2026/)).toBeNull();
+  });
+
+  it("a declined page says the teen cannot use Apparule", async () => {
+    parentConsentLink.mockResolvedValue(link("declined"));
+    render(<ParentConsentView token="t1" />);
+    expect(await screen.findByText(/cannot use Apparule/)).toBeInTheDocument();
+    expect(screen.queryByText(/look around/)).toBeNull();
   });
 
   it("a failed answer keeps the buttons and says so", async () => {

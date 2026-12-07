@@ -43,16 +43,18 @@ export interface PrivacyPrefs {
 
 /**
  * Where a 13 to 17 account's approval stands. Until `state` is `approved` the
- * account can look around but cannot post, message, be measured or order.
+ * account is held: it sees only Parent Approval, and the API refuses the rest.
  */
 export interface ParentConsent {
   state: "pending" | "approved" | "declined";
   /** The newest link's address and send time; null when none was sent. */
   parent_email: string | null;
   sent_at: string | null;
-  /** The open link's expiry; `expired` once it ran out unanswered. */
+  /** The newest link's expiry; `expired` once it no longer works. */
   expires_at: string | null;
   expired: boolean;
+  /** Who declined; once set, a new link goes only to that address. */
+  declined_by?: string | null;
 }
 
 /** The parent or guardian's page (GET /parent-consent/{token}). */

@@ -2,8 +2,10 @@
 
 // Notifications controller — activity list + unread badge (MI-16: badge
 // clears on visit via markAllRead).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import type { Notification, NotificationKind } from "@/models";
+import { PARENT_CONSENT_NOTICES } from "@/models/entities/notification";
 import { notificationsRepo } from "@/models/repositories/notifications-repo";
 
 /** Kinds that light the Orders rail badge (MI-16). */
@@ -17,6 +19,19 @@ export function useNotifications() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { refreshAccount } = useAuth();
+  const lastNotice = useRef<string | null>(null);
+
+  // A new parent approval notice reads the account again, so Settings and
+  // the hold show the answer.
+  useEffect(() => {
+    const newest = notifications
+      .filter((n) => PARENT_CONSENT_NOTICES.includes(n.kind))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    if (!newest || newest.read_at !== null) return;
+    if (lastNotice.current !== newest.id) void refreshAccount();
+    lastNotice.current = newest.id;
+  }, [notifications, refreshAccount]);
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
   // promise callbacks; reload() re-arms loading from event handlers.
