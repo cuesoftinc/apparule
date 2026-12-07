@@ -178,6 +178,9 @@ function Status({
   );
 }
 
+/** Under 744 a state sits where the phone screen drew it, under the header. */
+const PHONE_STATE = "max-md:items-stretch max-md:justify-start max-md:py-0";
+
 export function UnderReviewView({ postId }: { postId: string }) {
   const router = useRouter();
   const { account } = useAuth();
@@ -186,19 +189,23 @@ export function UnderReviewView({ postId }: { postId: string }) {
     router.push(account ? `/dashboard/${account.username}` : "/dashboard");
 
   return (
-    <AppPage>
+    // Under 744 the phone column as before: 20 px sides (none from 640, at
+    // most 640 wide), clear of the tab bar, the arrow at the column's edge.
+    <AppPage className="max-md:mx-auto max-md:min-h-screen max-md:max-w-[640px] max-md:px-5 max-md:pb-28 min-[640px]:max-md:px-0">
       <div data-testid="under-review" className="contents">
-        <PageHeader
-          title="Under Review"
-          back={{ label: "Back to profile", onBack: toProfile }}
-        />
+        <div className="flex shrink-0 flex-col max-md:-mx-3">
+          <PageHeader
+            title="Under Review"
+            back={{ label: "Back to profile", onBack: toProfile }}
+          />
+        </div>
         {loading ? (
-          <PageBody className="px-5 md:px-0">
+          <PageBody>
             <Skeleton />
             <Actions onBack={toProfile} loading />
           </PageBody>
         ) : forbidden ? (
-          <PageState>
+          <PageState className={PHONE_STATE}>
             <StatePanel
               kind="denied"
               title="You can’t view this review"
@@ -206,20 +213,22 @@ export function UnderReviewView({ postId }: { postId: string }) {
               actionLabel="Back to Profile"
               actionKind="tonal"
               onAction={toProfile}
+              className="max-md:pt-[210px]"
             />
           </PageState>
         ) : error || !review ? (
-          <PageState>
+          <PageState className={PHONE_STATE}>
             <StatePanel
               kind="error"
               title="Couldn’t load this review"
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={() => void reload()}
+              className="max-md:pt-[205px]"
             />
           </PageState>
         ) : (
-          <PageBody className="px-5 pb-28 md:px-0 md:pb-0">
+          <PageBody>
             <Status review={review}>
               <Actions onBack={toProfile} />
             </Status>

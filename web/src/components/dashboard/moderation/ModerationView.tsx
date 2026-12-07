@@ -29,6 +29,9 @@ import {
 import { ReportDetail } from "./ReportDetail";
 import { actionPast } from "./labels";
 
+/** Under 744 the panel keeps the phone's 48 px under the tabs. */
+const PHONE_PANEL = "max-md:pt-12";
+
 export function ModerationView() {
   const { reports, loading, error, forbidden, reload, act } = useModeration();
   const { showToast } = useToasts();
@@ -64,6 +67,7 @@ export function ModerationView() {
       icon={Shield}
       title="Moderation is for Apparule staff"
       body="Sign in with a staff account to review reports."
+      className={PHONE_PANEL}
     />
   ) : error ? (
     <StatePanel
@@ -72,6 +76,7 @@ export function ModerationView() {
       body="Check your connection and try again."
       actionLabel="Try Again"
       onAction={() => void reload()}
+      className={PHONE_PANEL}
     />
   ) : listed.length === 0 ? (
     <StatePanel
@@ -82,6 +87,7 @@ export function ModerationView() {
           ? "New reports show up here."
           : "Answered reports show up here."
       }
+      className={PHONE_PANEL}
     />
   ) : null;
   // Nothing to list: the state takes the whole body, no pane beside it.
@@ -89,7 +95,8 @@ export function ModerationView() {
   const alone = Boolean(param) && ready && !listless;
 
   return (
-    <AppPage fill={!listless}>
+    // under 744 the phone screen's full height, as before
+    <AppPage fill={!listless} className="max-md:min-h-screen">
       {/* A report's own address under 880: the report is the page. */}
       <div
         className={clsx(
@@ -114,7 +121,10 @@ export function ModerationView() {
         ) : null}
       </div>
       {listless ? (
-        <PageState>{stateBlock}</PageState>
+        // under 744 the state sits under the tabs, as the phone screen drew it
+        <PageState className="max-md:items-stretch max-md:justify-start max-md:py-0">
+          {stateBlock}
+        </PageState>
       ) : (
         <div
           data-testid="moderation-frame"
@@ -139,17 +149,22 @@ export function ModerationView() {
           <div
             data-testid="moderation-report-pane"
             className={clsx(
-              "min-w-0 flex-1 md:-mx-4 min-[880px]:ml-0 min-[880px]:-mr-4 min-[880px]:block min-[880px]:overflow-y-auto",
+              "min-w-0 flex-1 md:-mx-4 min-[880px]:ml-0 min-[880px]:-mr-4 min-[880px]:flex min-[880px]:flex-col min-[880px]:overflow-y-auto",
               alone ? "block" : "hidden",
             )}
           >
             {shown ? (
               <>
-                <div className="relative flex h-[67px] items-end justify-center pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:px-4 md:pb-0 min-[880px]:hidden">
+                {/* The pane title, level with the list's first row; the
+                    arrow back to the list only while the list is not beside. */}
+                <div
+                  data-pane-header=""
+                  className="relative flex h-[67px] shrink-0 items-end justify-center pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:px-4 md:pb-0"
+                >
                   <Link
                     href={MODERATION_HOME}
                     aria-label="Back to reports"
-                    className="absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-2"
+                    className="absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-2 min-[880px]:hidden"
                   >
                     <ChevronLeft size={24} aria-hidden />
                   </Link>
