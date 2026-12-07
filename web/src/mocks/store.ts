@@ -61,6 +61,30 @@ import { uuid } from "@/lib/uuid";
 
 const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
 const RENAME_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
+// The switches PATCH /me accepts (api.md): the phone's set and the web's.
+const NOTIFICATION_KEYS = new Set([
+  "quotes",
+  "order_status",
+  "social",
+  "payouts",
+  "new_requests",
+  "new_followers",
+  "fresh_outfits",
+  "freshness_reminders",
+  "email_digest",
+  "likes",
+  "comments",
+  "messages",
+  "live_started",
+  "event_reminders",
+  "ads_and_offers",
+]);
+const PRIVACY_KEYS = new Set([
+  "ai_processing",
+  "nearby_recommendations",
+  "model_training",
+  "share_links",
+]);
 
 /**
  * QC failure taxonomy (capture-qc.md §1–2) with the canonical retake copy
@@ -464,6 +488,22 @@ export class MockStore {
       // must rank against the CURRENT value (PR #103 review).
       const designer = this.designerByUsername(account.username);
       if (designer) designer.location = patch.profile_location;
+    }
+    // The API refuses a switch it does not know (422), as here.
+    const unknown = [
+      ...Object.keys(patch.notification_prefs ?? {}).filter(
+        (k) => !NOTIFICATION_KEYS.has(k),
+      ),
+      ...Object.keys(patch.privacy_prefs ?? {}).filter(
+        (k) => !PRIVACY_KEYS.has(k),
+      ),
+    ];
+    if (unknown.length > 0) {
+      throw new MockApiError(
+        "validation_failed",
+        `unknown preference ${unknown[0]}`,
+        422,
+      );
     }
     if (patch.notification_prefs !== undefined) {
       account.notification_prefs = {

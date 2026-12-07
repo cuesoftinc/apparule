@@ -462,6 +462,20 @@ describe("profile", () => {
     );
   });
 
+  it("refuses a switch the API does not know", () => {
+    expect(() =>
+      store.updateMe("kiki.adeyemi", {
+        notification_prefs: { sms: true } as never,
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: "validation_failed", status: 422 }),
+    );
+    expect(
+      store.updateMe("kiki.adeyemi", { privacy_prefs: { share_links: true } })
+        .privacy_prefs.share_links,
+    ).toBe(true);
+  });
+
   it("rejects taken usernames with name_taken", () => {
     expect(() =>
       store.updateMe("kiki.adeyemi", { username: "maisonbisi" }),

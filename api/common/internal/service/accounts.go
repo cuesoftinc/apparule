@@ -231,6 +231,18 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 					prefs.FreshnessReminders = v
 				case "email_digest":
 					prefs.EmailDigest = v
+				case "likes":
+					prefs.Likes = v
+				case "comments":
+					prefs.Comments = v
+				case "messages":
+					prefs.Messages = v
+				case "live_started":
+					prefs.LiveStarted = v
+				case "event_reminders":
+					prefs.EventReminders = v
+				case "ads_and_offers":
+					prefs.AdsAndOffers = v
 				default:
 					return invalid("unknown notification preference " + k)
 				}
@@ -245,6 +257,10 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 					prefs.AIProcessing = v
 				case "nearby_recommendations":
 					prefs.NearbyRecommendations = v
+				case "model_training":
+					prefs.ModelTraining = v
+				case "share_links":
+					prefs.ShareLinks = v
 				default:
 					return invalid("unknown privacy preference " + k)
 				}
