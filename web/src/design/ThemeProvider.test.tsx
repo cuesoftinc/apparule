@@ -99,6 +99,19 @@ describe("ThemeProvider", () => {
     expect(screen.getByTestId("resolved")).toHaveTextContent("dark");
   });
 
+  it("puts the stored theme back on an <html> rebuilt without it", () => {
+    // a client render from scratch (an error boundary after a server render
+    // error) drops the attribute the pre-paint script set
+    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    document.documentElement.removeAttribute("data-theme");
+    render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    );
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+  });
+
   it("manual dark override applies the resolved attribute and persists", async () => {
     render(
       <ThemeProvider>
