@@ -31,8 +31,15 @@ func prefFor(kind string, p model.NotificationPrefs) bool {
 		return p.LiveStarted
 	case "event_reminder":
 		return p.EventReminders
+	case "story_reply":
+		return p.Messages
 	}
 	return true
+}
+
+// delivers reports whether the recipient's switches let n through.
+func delivers(n note, p model.NotificationPrefs) bool {
+	return prefFor(n.Kind, p) && (!n.NewRequest || p.NewRequests)
 }
 
 type note struct {
@@ -46,6 +53,9 @@ type note struct {
 	Money      *money
 	// Email marks money events, which commerce mirrors by email (§6.5).
 	Email bool
+	// NewRequest marks a designer's new order request, which the New
+	// Requests switch also gates.
+	NewRequest bool
 }
 
 type money struct {
@@ -62,7 +72,7 @@ func notify(ctx context.Context, tx pgx.Tx, n note) error {
 		if err != nil {
 			return err
 		}
-		if !prefFor(n.Kind, to.Prefs) {
+		if !delivers(n, to.Prefs) {
 			return nil
 		}
 		id, at, err := repository.InsertNotification(ctx, tx, repository.NewNotification{

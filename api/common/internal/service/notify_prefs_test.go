@@ -33,3 +33,36 @@ func TestWebSwitchesGateTheirKinds(t *testing.T) {
 		}
 	}
 }
+
+// A story reply arrives as a message, so the Messages switch silences it.
+func TestMessagesSwitchGatesStoryReplies(t *testing.T) {
+	p := model.DefaultNotificationPrefs()
+	if !prefFor("story_reply", p) {
+		t.Fatal("a story reply is silenced with every switch on")
+	}
+	p.Messages = false
+	if prefFor("story_reply", p) {
+		t.Fatal("a story reply still goes out with Messages off")
+	}
+	if !prefFor("like", p) || !prefFor("status_change", p) {
+		t.Fatal("Messages off silenced another kind")
+	}
+}
+
+// New Requests off drops a designer's new request and keeps every later
+// order update.
+func TestNewRequestsSwitchGatesOnlyTheNewRequest(t *testing.T) {
+	p := model.DefaultNotificationPrefs()
+	request := note{Kind: "status_change", NewRequest: true}
+	update := note{Kind: "status_change"}
+	if !delivers(request, p) || !delivers(update, p) {
+		t.Fatal("silenced with every switch on")
+	}
+	p.NewRequests = false
+	if delivers(request, p) {
+		t.Fatal("a new request still goes out with New Requests off")
+	}
+	if !delivers(update, p) {
+		t.Fatal("New Requests off silenced an order update")
+	}
+}

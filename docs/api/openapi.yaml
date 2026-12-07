@@ -200,7 +200,7 @@ paths:
       requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" } } } } } }
       responses:
         "200": { description: Account }
-        "409": { description: name_taken, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: name_taken (also for a reserved app page name), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/consent:
     get: { tags: [auth], summary: Accepted document versions, responses: { "200": { description: Consent list } } }
     post:
@@ -224,7 +224,7 @@ paths:
       responses:
         "201": { description: "Manual: the complete session. Capture: the session (awaiting_upload) with `upload` — POST the photos to /api/v1/uploads with it", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
         "403": { description: consent_required }
-        "409": { description: template_required (A-10b) }
+        "409": { description: template_required (A-10b) or ai_processing_off }
         "429": { description: "rate_limited (captures 10/min, 100/day; uploads 100 MB/day)" }
     get: { tags: [vault], summary: "Own vault: complete and pending_save sessions, newest first", parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }], responses: { "200": { description: Sessions page } } }
   /api/v1/uploads:
