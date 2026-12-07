@@ -122,6 +122,9 @@ func (s *Services) freeUsername(ctx context.Context, tx pgx.Tx, hint string, att
 	if attempt > 0 {
 		candidate = base + "_" + randomHex(2)
 	}
+	if usernameReserved(candidate) {
+		return base + "_" + randomHex(2), nil
+	}
 	taken, err := repository.UsernameTaken(ctx, tx, candidate)
 	if err != nil || !taken {
 		return candidate, err
@@ -183,14 +186,14 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 			if err != nil {
 				return err
 			}
-			if taken {
+			if taken || usernameReserved(name) {
 				return conflict("name_taken", "That username is taken")
 			}
 			patch.Username = &name
 		}
 		if in.DisplayName != nil {
 			name := strings.TrimSpace(*in.DisplayName)
-			if name == "" || len(name) > 60 {
+			if name == "" || utf8.RuneCountInString(name) > 60 {
 				return invalid("display_name must be 1-60 characters")
 			}
 			patch.DisplayName = &name
@@ -231,6 +234,18 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 					prefs.FreshnessReminders = v
 				case "email_digest":
 					prefs.EmailDigest = v
+				case "likes":
+					prefs.Likes = v
+				case "comments":
+					prefs.Comments = v
+				case "messages":
+					prefs.Messages = v
+				case "live_started":
+					prefs.LiveStarted = v
+				case "event_reminders":
+					prefs.EventReminders = v
+				case "ads_and_offers":
+					prefs.AdsAndOffers = v
 				default:
 					return invalid("unknown notification preference " + k)
 				}
@@ -245,6 +260,10 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 					prefs.AIProcessing = v
 				case "nearby_recommendations":
 					prefs.NearbyRecommendations = v
+				case "model_training":
+					prefs.ModelTraining = v
+				case "share_links":
+					prefs.ShareLinks = v
 				default:
 					return invalid("unknown privacy preference " + k)
 				}
@@ -351,7 +370,7 @@ func (s *Services) EnableDesigner(ctx context.Context, p *Principal, displayName
 	if displayName == "" {
 		return nil, invalid("display_name is required")
 	}
-	if len(bio) > 300 {
+	if utf8.RuneCountInString(bio) > 300 {
 		return nil, invalid("bio is at most 300 characters")
 	}
 	if err := active(p); err != nil {
@@ -375,7 +394,7 @@ func (s *Services) EnableDesigner(ctx context.Context, p *Principal, displayName
 // ── Instance requests (APP-002) ─────────────────────────────────────────
 
 func (s *Services) RequestInstance(ctx context.Context, p *Principal, notes string) (*model.InstanceRequest, error) {
-	if len(notes) > 2000 {
+	if utf8.RuneCountInString(notes) > 2000 {
 		return nil, invalid("notes are at most 2000 characters")
 	}
 	var out *model.InstanceRequest

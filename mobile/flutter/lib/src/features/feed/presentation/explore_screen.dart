@@ -362,79 +362,62 @@ class _Centered extends StatelessWidget {
   );
 }
 
-/// The Figma `Loading Content`: three rail skeletons over a two-row grid of
-/// 172 px skeletons, 2 px apart.
+/// The Figma `Loading Content`: three rail skeletons over two rows of the
+/// picture grid's skeleton tiles.
 class _DiscoverSkeleton extends StatelessWidget {
   const _DiscoverSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final windowClass = context.windowClass;
-    final columns = windowClass.isCompact
-        ? 3
-        : AdaptiveMetrics.gridColumns(windowClass);
-    final height = windowClass.isCompact
-        ? 172.0
-        : AdaptiveMetrics.discoverTileHeight(width, windowClass);
-    final cell = photoGridCellWidth(width, columns);
-    return ListView(
+    final columns = _columnsOf(context);
+    return CustomScrollView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-      children: <Widget>[
-        SizedBox(
-          height: 260,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-            children: <Widget>[
-              for (var i = 0; i < 3; i++)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
-                  child: Skeleton.block(
-                    width: 170,
-                    height: 260,
-                    radius: context.appRadii.lg,
-                  ),
-                ),
-            ],
+      slivers: <Widget>[
+        SliverPadding(
+          padding: const EdgeInsets.only(
+            top: AppSpaceTokens.s8,
+            bottom: AppSpaceTokens.s12,
           ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s12),
-        for (var row = 0; row < 2; row++)
-          Padding(
-            padding: EdgeInsets.only(top: row == 0 ? 0 : photoGridGap),
-            child: Row(
-              children: <Widget>[
-                for (var col = 0; col < columns; col++) ...<Widget>[
-                  if (col > 0) const SizedBox(width: photoGridGap),
-                  Skeleton.block(width: cell, height: height, radius: 0),
+          sliver: SliverToBoxAdapter(
+            child: SizedBox(
+              height: 260,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                ),
+                children: <Widget>[
+                  for (var i = 0; i < 3; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
+                      child: Skeleton.block(
+                        width: 170,
+                        height: 260,
+                        radius: context.appRadii.lg,
+                      ),
+                    ),
                 ],
-              ],
+              ),
             ),
           ),
+        ),
+        SliverGrid(
+          gridDelegate: photoGridDelegate(columns: columns),
+          delegate: SliverChildBuilderDelegate(
+            childCount: 2 * columns,
+            (context, index) => const Skeleton(kind: SkeletonKind.tile),
+          ),
+        ),
       ],
     );
   }
 }
 
-/// The phone's three 172 high columns, or the iPad frames' 3 or 4 squarer ones.
-SliverGridDelegate _gridDelegateOf(
-  BuildContext context,
-) {
-  final windowClass = context.windowClass;
-  if (windowClass.isCompact) {
-    return photoGridDelegate(columns: 3, tileHeight: 172);
-  }
-  return photoGridDelegate(
-    columns: AdaptiveMetrics.gridColumns(windowClass),
-    tileHeight: AdaptiveMetrics.discoverTileHeight(
-      MediaQuery.sizeOf(context).width,
-      windowClass,
-    ),
-  );
-}
+/// Discover's picture grid columns: 3 on phones and iPad portrait, 4 from
+/// 840, on the one tile and gap.
+int _columnsOf(BuildContext context) =>
+    AdaptiveMetrics.gridColumns(context.windowClass);
 
 class _Results extends ConsumerWidget {
   const _Results({
@@ -538,7 +521,7 @@ class _Results extends ConsumerWidget {
           AsyncValue(:final value?) => scroll(<Widget>[
             head(l10n.discoverReelsTitle),
             SliverGrid(
-              gridDelegate: _gridDelegateOf(context),
+              gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
               delegate: SliverChildBuilderDelegate(
                 childCount: value.length,
                 (context, index) => ReelGridTile(
@@ -590,7 +573,7 @@ class _Results extends ConsumerWidget {
   }
 
   Widget _grid(BuildContext context, List<Post> posts) => SliverGrid(
-    gridDelegate: _gridDelegateOf(context),
+    gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
     delegate: SliverChildBuilderDelegate(
       childCount: posts.length,
       (context, index) => _GridTile(post: posts[index]),

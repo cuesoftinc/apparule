@@ -1,6 +1,7 @@
 // Shared plumbing for the mock route handlers (src/app/api/mock/*).
 // Errors use the ecosystem envelope with stable snake_case codes (api.md §4).
 import { NextResponse } from "next/server";
+import { currentUsername } from "./renames";
 
 export class MockApiError extends Error {
   constructor(
@@ -73,7 +74,7 @@ export async function handle(
  * the `x-mock-actor: <username>` header (e.g. designer flows).
  */
 export function actorUsername(request: Request): string {
-  return request.headers.get("x-mock-actor") ?? "kiki.adeyemi";
+  return currentUsername(request.headers.get("x-mock-actor") ?? "kiki.adeyemi");
 }
 
 export async function readJson<T>(request: Request): Promise<T> {

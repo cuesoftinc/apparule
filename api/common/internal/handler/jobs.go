@@ -42,6 +42,9 @@ type Jobs struct {
 	Verifier Verifier
 	Audience string
 	Invoker  string
+	// Deadline ends a job's context, sweep and settle alike, before the scheduler stops waiting for the
+	// answer; zero leaves the request's own.
+	Deadline time.Duration
 }
 
 // Guard passes only the scheduler's invoker: unset configuration fails closed.
@@ -94,8 +97,14 @@ func (j *Jobs) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
-	if err := run(r.Context()); err != nil {
-		slog.ErrorContext(r.Context(), "job failed", "job", name, "error", err)
+	ctx := r.Context()
+	if j.Deadline > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, j.Deadline)
+		defer cancel()
+	}
+	if err := run(ctx); err != nil {
+		slog.ErrorContext(r.Context(), "job failed", "job", name, "ms", time.Since(start).Milliseconds(), "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong", nil)
 		return
 	}
