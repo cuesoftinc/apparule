@@ -10,8 +10,10 @@ export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
 export interface Surface {
   id: SceneId;
-  /** The tall element whose scroll position plays the scene. */
+  /** The element holding the stage and the scrub distance under it. */
   track: HTMLElement;
+  /** The pinned element that hugs the card. */
+  stage: HTMLElement;
   canvas: HTMLCanvasElement;
   onStatus(status: SurfaceStatus): void;
 }
@@ -45,21 +47,20 @@ let teardown: (() => void) | null = null;
 const reducedQuery = () => matchMedia("(prefers-reduced-motion: reduce)");
 const reduced = () => reducedQuery().matches;
 
-function stickyTop(track: HTMLElement): number {
-  const value = parseFloat(
-    getComputedStyle(track).getPropertyValue("--landing-nav-h"),
-  );
-  return Number.isFinite(value) ? value : 84;
+function stickyTop(stage: HTMLElement): number {
+  const value = parseFloat(getComputedStyle(stage).top);
+  return Number.isFinite(value) ? value : 0;
 }
 
 function targetOf(item: Live): number {
   if (reduced()) return 1;
-  const rect = item.surface.track.getBoundingClientRect();
+  const { track, stage } = item.surface;
+  const rect = track.getBoundingClientRect();
   return trackProgress(
     rect.top,
     rect.height,
-    window.innerHeight,
-    stickyTop(item.surface.track),
+    stage.offsetHeight,
+    stickyTop(stage),
   );
 }
 

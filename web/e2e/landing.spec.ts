@@ -237,7 +237,10 @@ test.describe("Landing — states", () => {
       [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
         (track) => ({
           id: track.dataset.scene,
-          tall: track.offsetHeight > window.innerHeight * 2,
+          tall:
+            track.offsetHeight -
+              (track.firstElementChild as HTMLElement).offsetHeight >
+            window.innerHeight,
           stage: getComputedStyle(track.firstElementChild!).position,
           canvases: track.querySelectorAll("canvas").length,
         }),
@@ -252,6 +255,90 @@ test.describe("Landing — states", () => {
       })),
     );
   });
+
+  for (const view of [
+    { name: "desktop", width: 1280, height: 800 },
+    { name: "tablet", width: 834, height: 1112 },
+    { name: "iPad portrait", width: 744, height: 1133 },
+    { name: "phone", width: 390, height: 844 },
+  ]) {
+    test(`${view.name}: the first scene card starts one section gap under the subtitle, pins below the nav and fits the window`, async ({
+      page,
+    }) => {
+      await open(page, view.width, view.height);
+      await page.waitForSelector("[data-scene]");
+      await page.evaluate(() => {
+        const heading = document.getElementById("scenes-heading")!;
+        window.scrollTo(0, heading.getBoundingClientRect().top + scrollY - 200);
+      });
+      const first = await page.evaluate(() => {
+        const sub = document
+          .getElementById("scenes-heading")!
+          .nextElementSibling!.getBoundingClientRect();
+        const stage = document.querySelector("[data-scene]")!
+          .firstElementChild as HTMLElement;
+        const card = stage.firstElementChild!.getBoundingClientRect();
+        return {
+          gap: card.top - sub.bottom,
+          stage: stage.offsetHeight,
+          card: card.height,
+        };
+      });
+      // the normal section spacing (40 px) separates the subtitle from the card, and the stage is the card
+      expect(first.gap).toBeGreaterThanOrEqual(40);
+      expect(first.gap).toBeLessThanOrEqual(41);
+      expect(Math.abs(first.stage - first.card)).toBeLessThanOrEqual(1);
+      for (const id of ["garment", "body", "runway"]) {
+        await page.evaluate((scene) => {
+          const track = document.querySelector<HTMLElement>(
+            `[data-scene="${scene}"]`,
+          )!;
+          const stage = track.firstElementChild as HTMLElement;
+          const travel = track.offsetHeight - stage.offsetHeight;
+          window.scrollTo(
+            0,
+            track.getBoundingClientRect().top +
+              scrollY -
+              parseFloat(getComputedStyle(stage).top) +
+              travel / 2,
+          );
+        }, id);
+        const [state] = await page.evaluate((scene) => {
+          const track = document.querySelector<HTMLElement>(
+            `[data-scene="${scene}"]`,
+          )!;
+          const nav = document
+            .querySelector("nav[aria-label='Home']")!
+            .getBoundingClientRect().bottom;
+          const stage = track.firstElementChild as HTMLElement;
+          const card = stage.firstElementChild!.getBoundingClientRect();
+          return [
+            {
+              nav,
+              top: card.top,
+              bottom: card.bottom,
+              left: card.left,
+              right: card.right,
+              overflowX:
+                document.documentElement.scrollWidth - window.innerWidth,
+              innerWidth: window.innerWidth,
+              innerHeight: window.innerHeight,
+            },
+          ];
+        }, id);
+        // pinned below the nav with room to breathe, fully inside the window, never wider than it
+        expect(state.top, `${id} pinned top`).toBeGreaterThanOrEqual(
+          state.nav + 16,
+        );
+        expect(state.bottom, `${id} pinned bottom`).toBeLessThanOrEqual(
+          state.innerHeight,
+        );
+        expect(state.left).toBeGreaterThanOrEqual(0);
+        expect(state.right).toBeLessThanOrEqual(state.innerWidth);
+        expect(state.overflowX).toBeLessThanOrEqual(0);
+      }
+    });
+  }
 
   for (const theme of ["light", "dark"] as const) {
     test(`${theme}: the ground, surface and text are the Figma variables`, async ({

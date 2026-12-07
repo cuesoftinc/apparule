@@ -157,12 +157,11 @@ async function scrollTo(page: Page, progress: number) {
   await page.evaluate((to) => {
     const track = document.querySelector<HTMLElement>('[data-scene="runway"]');
     if (!track) throw new Error("no runway scene");
-    const nav =
-      parseFloat(getComputedStyle(track).getPropertyValue("--landing-nav-h")) ||
-      84;
+    const stage = track.firstElementChild as HTMLElement;
+    const pin = parseFloat(getComputedStyle(stage).top);
     const rect = track.getBoundingClientRect();
-    const travel = rect.height - (window.innerHeight - nav);
-    window.scrollTo(0, window.scrollY + rect.top - nav + travel * to);
+    const travel = rect.height - stage.offsetHeight;
+    window.scrollTo(0, window.scrollY + rect.top - pin + travel * to);
   }, progress);
 }
 
