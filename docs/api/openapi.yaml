@@ -1263,7 +1263,7 @@ paths:
   /api/v1/me/under-review:
     get:
       tags: ["safety"]
-      summary: "The caller's own items held back for a person to check (a photo sent for review, a story hidden by reports): {items: [{id, kind post|story, posted_at, thumb_url, step, steps}]}"
+      summary: "The caller's own items held back for a person to check (a photo sent for review, a story hidden by reports): {items: [{id, kind post|story, title, posted_at, thumb_url, step, steps}]}"
       x-domain: "safety-feed-glue"
       responses:
         "200": {"description": "Items under review"}
