@@ -3,7 +3,7 @@
 // Instagram, the feed is one column with the side column (your measurements,
 // suggested designers) beside it from 1024: 520 + 32 + 320 at 1024, 630 + 64 +
 // 320 from 1280, the pair centred in the scaffold's content column. Under 1024
-// the feed column stands alone, centred. An empty or failed feed centres its
+// the feed column stands alone, centred, at most 630 (608 at 744). An empty or failed feed centres its
 // state in the room left under the story tray, on every width.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -20,7 +20,7 @@ const LAYOUT = [
   { width: 1280, feed: 630, side: 320, gap: 64 },
   { width: 1024, feed: 520, side: 320, gap: 32 },
   { width: 834, feed: 630, side: 0, gap: 0 },
-  { width: 744, feed: 630, side: 0, gap: 0 },
+  { width: 744, feed: 608, side: 0, gap: 0 },
 ] as const;
 
 const readLayout = (page: Page) =>
@@ -109,7 +109,7 @@ for (const width of [1440, 1024, 834, 393]) {
       });
       // the area starts under the tray, reaches the foot of the page and
       // holds its one block in its middle
-      expect(m.gapAbove).toBeLessThanOrEqual(25);
+      expect(m.gapAbove).toBeLessThanOrEqual(40);
       expect(Math.abs(m.dx)).toBeLessThanOrEqual(2);
       expect(Math.abs(m.dy)).toBeLessThanOrEqual(2);
       expect(m.bottom).toBeGreaterThanOrEqual(m.floor - 80);

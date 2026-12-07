@@ -5,7 +5,8 @@
 // scaffold's width, when its content is a narrow column centred between empty
 // bands (the phone screen lifted into a wide window), when its title is not
 // at the content edge, or when an empty, error or no-access state is not
-// centred on both axes in the space left under the header. To add a page:
+// centred on both axes in the space left under the header (a drill-in page's
+// back arrow leads its title at the content edge). To add a page:
 // put it on the scaffold, then add its route and its states to PAGES.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -122,7 +123,13 @@ const read = (page: Page) =>
   page.evaluate((): Reading => {
     const main = document.querySelector("main")!.getBoundingClientRect();
     const column = document.querySelector("[data-page-content]");
-    const title = document.querySelector("[data-page-header] h1");
+    // A drill-in page leads with its back arrow: the arrow's icon sits at
+    // the content edge and the title follows; otherwise the title does.
+    const header = document.querySelector("[data-page-header]");
+    const arrow = [...(header?.querySelectorAll("button svg") ?? [])].find(
+      (el) => el.getBoundingClientRect().width > 0,
+    );
+    const title = arrow ?? document.querySelector("[data-page-header] h1");
     const content = column?.getBoundingClientRect();
     // Painted leaves: text, pictures and controls, not their wrappers.
     let left = Infinity;

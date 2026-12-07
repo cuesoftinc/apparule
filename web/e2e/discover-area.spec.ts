@@ -49,11 +49,11 @@ test.describe("desktop 1440", () => {
     await expect(
       page.getByRole("heading", { name: "Looks for You" }),
     ).toBeVisible();
-    // four columns of the one picture tile (129.667:172), 2 px apart, in the 1048 px column
+    // four columns of the one picture tile (129.667:172), 2 px apart, in the scaffold's 1200 px column
     const tiles = page.getByTestId("looks-grid").locator("li");
     const a = await tiles.nth(0).boundingBox();
     const b = await tiles.nth(1).boundingBox();
-    expect(Math.abs(a!.width - (1048 - 3 * 2) / 4)).toBeLessThan(0.5);
+    expect(Math.abs(a!.width - (1200 - 3 * 2) / 4)).toBeLessThan(0.5);
     expect(Math.abs(a!.height - (a!.width * 172) / 129.667)).toBeLessThan(0.75);
     expect(Math.round(b!.x - (a!.x + a!.width))).toBe(2);
   });
