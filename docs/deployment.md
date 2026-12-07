@@ -167,7 +167,10 @@ runs after a response: no background publisher, consumer loop or timer
   6 ports per host are held at once with the answered probe; if every one
   completes TCP and is then lost (TLS or SASL), each holds 120 s and the
   150 s startup starts at most 14 in any 120 s, 15 ports with the probe, under
-  the 30 above. Startup gives up after 150 s.
+  the 30 above. Each connect is cut to the time left in the 40 s. When a call
+  gives up, aiokafka logs `Unable connect to node with id N` with the gate's
+  reason: `did not answer` when no probe answered, otherwise `answered the
+  probe, but N connects were lost in 40000 ms`. Startup gives up after 150 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.
 

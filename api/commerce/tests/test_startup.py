@@ -221,7 +221,7 @@ async def test_a_gated_connect_probes_a_host_once_and_then_connects():
 async def test_a_gated_connect_to_an_unanswering_host_raises_kafka_connection_error_without_connecting():
     net, real = DroppedSyns(3600), Connects()
     started = time.monotonic()
-    with pytest.raises(KafkaConnectionError):
+    with pytest.raises(KafkaConnectionError, match=r": b1:9093 did not answer$"):
         await gate(net).create_conn(real)("b1", 9093, request_timeout_ms=200)
     assert time.monotonic() - started < 0.5
     assert real.calls == []
@@ -294,7 +294,7 @@ async def test_connects_that_keep_timing_out_raise_once_request_timeout_ms_has_p
     net, real = DroppedSyns(0), Connects(*["hang"] * 100)
     g = BrokerGate(net.dial, 0.05, (0.01,), connect_timeout=(0.05,))
     started = time.monotonic()
-    with pytest.raises((TimeoutError, KafkaConnectionError)):
+    with pytest.raises(KafkaConnectionError, match=r": b1:9093 answered the probe, but \d+ connects were lost in 400 ms$"):
         await g.create_conn(real)("b1", 9093, request_timeout_ms=400)
     assert 0.35 <= time.monotonic() - started < 1
     assert 3 <= len(real.calls) < 100
@@ -376,7 +376,8 @@ def test_one_call_whose_connects_are_all_lost_starts_five_connects_and_no_second
 
         async def connect():
             async with asyncio.timeout(300):
-                with pytest.raises((TimeoutError, KafkaConnectionError)):
+                # the last connect is lost at 37.5 s and the 4 s backoff runs past 40 s: the probe did answer
+                with pytest.raises(KafkaConnectionError, match=r": b1:9093 answered the probe, but 5 connects were lost in 40000 ms$"):
                     await BrokerGate(dial).create_conn(real)("b1", 9093, request_timeout_ms=40000)
             return loop.time()
 
@@ -384,6 +385,44 @@ def test_one_call_whose_connects_are_all_lost_starts_five_connects_and_no_second
     assert dials == [0.0]
     assert started == [0.0, 2.5, 7.5, 17.5, 29.5]
     assert 37.5 <= ended <= 40.0
+
+
+def test_a_lost_connect_is_cut_to_the_time_left_in_request_timeout_ms(monkeypatch):
+    # The production constants on a virtual clock with a 3 s request_timeout_ms: the second connect would be given 4 s.
+    started: list[float] = []
+
+    with asyncio.Runner(loop_factory=VirtualClockLoop) as runner:
+        loop = runner.get_loop()
+        monkeypatch.setattr(startup, "time", SimpleNamespace(monotonic=loop.time))
+
+        async def dial(host: str, port: int) -> None:
+            return None
+
+        async def real(host, port, **kwargs):
+            started.append(loop.time())
+            await asyncio.sleep(3600)
+
+        async def connect():
+            async with asyncio.timeout(300):
+                with pytest.raises(KafkaConnectionError, match=r": b1:9093 answered the probe, but 2 connects were lost in 3000 ms$"):
+                    await BrokerGate(dial).create_conn(real)("b1", 9093, request_timeout_ms=3000)
+            return loop.time()
+
+        ended = runner.run(connect())
+    assert started == [0.0, 2.5]  # lost at 2 s, redialled after the 0.5 s backoff with the 0.5 s left
+    assert ended == pytest.approx(3.0)
+
+
+@hard_timeout
+async def test_a_backoff_that_outlasts_request_timeout_ms_says_the_probe_answered():
+    net = DroppedSyns(0)
+    real = Connects(KafkaConnectionError("refused"))
+    create = BrokerGate(net.dial, 0.05, (5.0,)).create_conn(real)
+    with pytest.raises(KafkaConnectionError, match="refused"):
+        await create("b1", 9093, request_timeout_ms=5000)
+    with pytest.raises(KafkaConnectionError, match=r": b1:9093 answered the probe, but its backoff outlasts 200 ms$"):
+        await create("b1", 9093, request_timeout_ms=200)
+    assert len(real.calls) == 1
 
 
 @hard_timeout

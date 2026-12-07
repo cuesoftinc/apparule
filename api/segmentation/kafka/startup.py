@@ -40,6 +40,14 @@ def _targets(hosts: Sequence[str]) -> list[tuple[str, int]]:
     return out
 
 
+def _gave_up(host: str, port: int, h: "_Host", lost: int, ms: float) -> KafkaConnectionError:
+    if not h.reached:
+        return KafkaConnectionError(f"{host}:{port} did not answer")
+    if lost:
+        return KafkaConnectionError(f"{host}:{port} answered the probe, but {lost} connects were lost in {ms:.0f} ms")
+    return KafkaConnectionError(f"{host}:{port} answered the probe, but its backoff outlasts {ms:.0f} ms")
+
+
 class _Host:
     def __init__(self) -> None:
         self.lock = asyncio.Lock()
@@ -125,17 +133,19 @@ class BrokerGate:
 
     def create_conn(self, real: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
         """`real` behind the gate; aiokafka connects through create_conn to the bootstrap hosts and every advertised broker.
-        A connect that times out is dialled again, after the backoff, until request_timeout_ms has passed."""
+        A connect that times out is dialled again, after the backoff, until request_timeout_ms has passed; each one is
+        cut to the time left. Giving up raises KafkaConnectionError saying whether the host answered the probe."""
 
         async def gated(host, port, **kwargs):
             h = self._host(host, port)
             async with h.lock:
                 began = time.monotonic()
-                until = began + kwargs.get("request_timeout_ms", 40000) / 1000
+                ms = kwargs.get("request_timeout_ms", 40000)
+                until = began + ms / 1000
                 lost = 0
                 while True:
                     if not await self._reach(h, host, port, until):
-                        raise KafkaConnectionError(f"{host}:{port} did not answer")
+                        raise _gave_up(host, port, h, lost, ms)
                     self.attempts += 1
                     limit = self._connect_timeout[min(lost, len(self._connect_timeout) - 1)]
                     connected = False
@@ -146,10 +156,10 @@ class BrokerGate:
                         if lost:
                             log.info("kafka connect redialled", extra={"broker": f"{host}:{port}", "lost": lost, "waited_s": round(time.monotonic() - began, 1)})
                         return conn
-                    except TimeoutError:
+                    except TimeoutError as exc:
                         lost += 1  # the probe answered, so the host stays reached: the next attempt is a real connect
                         if time.monotonic() >= until:
-                            raise
+                            raise _gave_up(host, port, h, lost, ms) from exc
                     finally:
                         if connected:
                             h.failures, h.next_at = 0, 0.0
