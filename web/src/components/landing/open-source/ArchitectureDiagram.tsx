@@ -109,10 +109,10 @@ export function ArchitectureDiagram() {
   const cardId = useId();
   const active = pinned ?? hover ?? null;
   const activeRef = useRef<string | null>(null);
-  activeRef.current = active;
 
   // Hover and focus lift a block; a pinned block keeps its card until it is dismissed.
   useEffect(() => {
+    activeRef.current = active;
     sceneRef.current?.setHover(active ?? focused);
     invalidate.current();
   }, [active, focused, status]);
@@ -125,7 +125,7 @@ export function ArchitectureDiagram() {
       const chip = chips.current.get(point.id);
       if (!chip) continue;
       chip.style.transform = `translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px) translate(-50%, -50%)`;
-      chip.style.maxWidth = `${Math.max(124, point.w * 1.1).toFixed(0)}px`;
+      chip.style.maxWidth = `${Math.max(140, point.w * 1.1).toFixed(0)}px`;
     }
     for (const point of proj.groups) {
       const label = groupLabels.current.get(point.id);
@@ -158,7 +158,7 @@ export function ArchitectureDiagram() {
     const canvas = canvasRef.current;
     if (!frame || !canvas) return;
     if (!webglAvailable()) {
-      setStatus("unavailable");
+      queueMicrotask(() => setStatus("unavailable"));
       return;
     }
     let disposed = false;

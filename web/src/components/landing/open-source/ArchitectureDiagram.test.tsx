@@ -1,14 +1,16 @@
 // The architecture map without WebGL: the same services and connections as plain lists.
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { GROUPS, LINKS, NODES, nodeById } from "./architecture/services";
 
 describe("ArchitectureDiagram without WebGL", () => {
-  it("lists every group, every service with its role and every connection", () => {
+  it("lists every group, every service with its role and every connection", async () => {
     render(<ArchitectureDiagram />);
     const root = screen.getByTestId("architecture-diagram");
-    expect(root).toHaveAttribute("data-status", "unavailable");
+    await waitFor(() =>
+      expect(root).toHaveAttribute("data-status", "unavailable"),
+    );
     for (const group of GROUPS)
       expect(
         screen.getByRole("heading", { name: group.label }),
@@ -30,8 +32,9 @@ describe("ArchitectureDiagram without WebGL", () => {
     );
   });
 
-  it("explains the colours of the light", () => {
+  it("explains the colours of the light", async () => {
     render(<ArchitectureDiagram />);
+    await screen.findByRole("heading", { name: "Workers" });
     const legend = screen.getByRole("list", { name: "Legend" });
     for (const kind of ["Request", "Kafka event", "Data"])
       expect(within(legend).getByText(kind)).toBeInTheDocument();
