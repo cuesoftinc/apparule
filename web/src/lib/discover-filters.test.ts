@@ -3,8 +3,10 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "@/models";
 import { formatMoney } from "./format";
+import { priceQuery } from "@/controllers/use-explore";
 import {
   applyFilters,
+  bandCurrencyFor,
   bandLabel,
   chipLabel,
   chipSelection,
@@ -116,7 +118,7 @@ describe("applyFilters", () => {
     expect(
       applyFilters(
         posts,
-        { ...DEFAULT_FILTERS, band: "mid" },
+        { ...DEFAULT_FILTERS, band: "mid", currency: "NGN" },
         { searching: false },
       ).map((p) => p.id),
     ).toEqual(["b"]);
@@ -155,5 +157,30 @@ describe("bandLabel", () => {
     expect(bandLabel("mid", "NGN", formatMoney)).toBe("₦25,000 to ₦100,000");
     expect(bandLabel("premium", "GBP", formatMoney)).toBe("Over £1,200");
     expect(bandLabel("budget", "USD", formatMoney)).toBe("Under $500");
+  });
+});
+
+describe("no currency is assumed (C72)", () => {
+  it("the filters start on no band currency, and the viewer's own when bands offer it", () => {
+    expect(DEFAULT_FILTERS.currency).toBeNull();
+    expect(bandCurrencyFor("GBP")).toBe("GBP");
+    expect(bandCurrencyFor("JPY")).toBeNull();
+    expect(bandCurrencyFor(null)).toBeNull();
+  });
+
+  it("a currency with no bands draws no band copy, never naira's", () => {
+    expect(bandLabel("budget", "JPY", formatMoney)).toBeNull();
+  });
+
+  it("the city chip reads Near Me when the viewer has no city", () => {
+    expect(chipLabel("city", false, null)).toBe("Near Me");
+  });
+
+  it("GET /explore gets a band only with the currency it is read in", () => {
+    expect(
+      priceQuery({ ...DEFAULT_FILTERS, band: "mid", currency: "USD" }),
+    ).toEqual({ price_band: "mid", price_currency: "USD" });
+    expect(priceQuery({ ...DEFAULT_FILTERS, band: "mid" })).toEqual({});
+    expect(priceQuery({ ...DEFAULT_FILTERS, currency: "NGN" })).toEqual({});
   });
 });

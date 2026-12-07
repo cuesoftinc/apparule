@@ -32,7 +32,9 @@ const SAMPLE = [/^src\/mocks\//, /\/fixtures\.ts$/, /^src\/app\/dev\//];
 
 const SHAPES: Record<string, RegExp> = {
   "fallback currency": new RegExp(`(?:\\?\\?|\\|\\|)\\s*${LIT}`),
-  "default currency": new RegExp(`\\b\\w+\\s*(?::\\s*string\\s*)?=\\s*${LIT}`),
+  "default currency": new RegExp(
+    `(?:\\b(?:const|let|var|readonly|private|public|protected|static)\\s+\\w+|[(,]\\s*\\w+\\??)(?:\\s*:\\s*string)?\\s*=\\s*${LIT}`,
+  ),
   "ternary currency": new RegExp(
     `\\?\\s*${LIT}\\s*:|\\?\\s*[^?:;]+:\\s*${LIT}\\s*[;,)]`,
   ),

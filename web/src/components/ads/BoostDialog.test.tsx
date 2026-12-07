@@ -128,7 +128,7 @@ describe("BoostDialog (AD6)", () => {
     );
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
     const usd = await screen.findByRole("button", { name: /USD/ });
-    expect(rateCard).toHaveBeenCalledWith(undefined);
+    expect(rateCard).toHaveBeenCalledWith();
     expect(screen.queryByRole("button", { name: /GBP/ })).toBeNull();
     expect(screen.queryByRole("slider")).toBeNull();
     await user.click(usd);
@@ -164,7 +164,7 @@ describe("BoostDialog (AD6)", () => {
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
     expect(await screen.findByText("Choose a currency")).toBeInTheDocument();
     expect(rateCard).toHaveBeenCalledWith("JPY");
-    expect(rateCard).toHaveBeenLastCalledWith(undefined);
+    expect(rateCard).toHaveBeenLastCalledWith();
   });
 
   it("shows the post, a budget from the minimum to four times it, and the price", async () => {
