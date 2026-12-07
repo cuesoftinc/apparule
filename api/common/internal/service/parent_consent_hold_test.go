@@ -74,6 +74,16 @@ func TestAHeldTeenIsShownToNobody(t *testing.T) {
 			t.Errorf("a declined teen's %s is shown", what)
 		}
 	}
+	// No state at all (set by hand) fails closed: hidden, and refused.
+	g.exec(t, `UPDATE account SET parent_consent_state = NULL WHERE id = $1`, kemi.AccountID)
+	for what, ok := range visible() {
+		if ok {
+			t.Errorf("a teen with no consent state shows its %s", what)
+		}
+	}
+	if st, body := g.call(t, kemi, "GET", "/feed", nil); st != 403 || glueReason(body) != "parent_consent_pending" {
+		t.Fatalf("a teen with no consent state reads the feed: %d %v", st, body)
+	}
 	g.exec(t, `UPDATE account SET parent_consent_state = 'approved' WHERE id = $1`, kemi.AccountID)
 	for what, ok := range visible() {
 		if !ok {
