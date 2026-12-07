@@ -300,6 +300,9 @@ function PostFooter({ post }: { post: FeedPostContent }) {
   );
 }
 
+/** The text block under a card photo: one height on every card type, so photos side by side are equally tall. */
+const CARD_BODY = "flex min-h-[8.5rem] flex-col items-start gap-1 p-3";
+
 /** The photo of a look or designer card: at least `minHeight`, and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
 function CardPhoto({
   minHeight,
@@ -309,7 +312,7 @@ function CardPhoto({
   children: ReactNode;
 }) {
   return (
-    <div className="relative w-full flex-1" style={{ minHeight }}>
+    <div data-photo="" className="relative w-full flex-1" style={{ minHeight }}>
       {children}
     </div>
   );
@@ -343,7 +346,7 @@ export function LookCard({
           </Pill>
         ) : null}
       </CardPhoto>
-      <div className="flex flex-col items-start gap-1 p-3">
+      <div className={CARD_BODY}>
         <h3 className={clsx(TYPE.bodyStrong, "w-full truncate")}>
           {look.name}
         </h3>
@@ -378,7 +381,7 @@ export function DesignerCard({
           position={designer.position}
         />
       </CardPhoto>
-      <div className="flex flex-col items-start gap-1 p-3">
+      <div className={CARD_BODY}>
         <div className="flex w-full min-w-0 flex-col gap-0.5">
           <h3 className={clsx(TYPE.name, "w-full truncate")}>
             {designer.name}
