@@ -103,7 +103,10 @@ for (const { route, title } of PAGES) {
     await signIn(page);
     await page.goto(route);
     await expect(
-      page.getByText(title, { exact: true }).filter({ visible: true }),
+      page
+        .locator("header")
+        .getByText(title, { exact: true })
+        .filter({ visible: true }),
     ).toHaveCount(1);
     await expect(page.locator("[data-page-header]")).toBeHidden();
     const overflow = await page.evaluate(

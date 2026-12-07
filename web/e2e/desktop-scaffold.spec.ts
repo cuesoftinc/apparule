@@ -83,6 +83,8 @@ interface Reading {
   main: { left: number; right: number };
   column: { left: number; width: number } | null;
   title: { left: number } | null;
+  /** A drill-in page's back arrow: the glyph's left edge. */
+  back: { left: number } | null;
   leaves: { left: number; right: number; count: number };
   states: {
     area: { top: number; bottom: number; left: number; right: number };
@@ -98,6 +100,14 @@ const read = (page: Page) =>
     const main = document.querySelector("main")!.getBoundingClientRect();
     const column = document.querySelector("[data-page-content]");
     const title = document.querySelector("[data-page-header] h1");
+    const backButton = document.querySelector<HTMLElement>(
+      "[data-page-header] > button",
+    );
+    const glyph = backButton?.querySelector("svg");
+    const back =
+      backButton && glyph && backButton.offsetParent !== null
+        ? { left: glyph.getBoundingClientRect().left }
+        : null;
     const content = column?.getBoundingClientRect();
     // Painted leaves: text, pictures and controls, not their wrappers.
     let left = Infinity;
@@ -167,6 +177,7 @@ const read = (page: Page) =>
       main: { left: main.left, right: main.right },
       column: content ? { left: content.left, width: content.width } : null,
       title: title ? { left: title.getBoundingClientRect().left } : null,
+      back,
       leaves: { left, right, count },
       states,
       strayStates,
@@ -191,8 +202,14 @@ function faults(width: number, state: State, r: Reading): string[] {
       `content column starts ${leftBand} px in, expected ${expectedBand}`,
     );
   }
+  // A drill-in page leads with its back arrow, the glyph on the content edge.
   if (!r.title) out.push("no page title");
-  else if (Math.abs(r.title.left - r.column.left) > 1) {
+  else if (r.back) {
+    if (Math.abs(r.back.left - r.column.left) > 1)
+      out.push(
+        `the back arrow starts ${r.back.left - r.column.left} px off the content edge`,
+      );
+  } else if (Math.abs(r.title.left - r.column.left) > 1) {
     out.push(
       `the title starts ${r.title.left - r.column.left} px off the content edge`,
     );
