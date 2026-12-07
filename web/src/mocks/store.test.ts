@@ -699,6 +699,22 @@ describe("capture path (two-photo upload, B4 — M-10/M-12)", () => {
     }
   });
 
+  it("a fixture the safety check refuses answers refused_unsafe naming its pose, before any QC row", () => {
+    expect(() =>
+      store.createCaptureSession("kiki.adeyemi", {
+        input_height_cm: 168,
+        filenameFront: "front.jpg",
+        filenameSide: "fixture-refused_unsafe-no_body.jpg",
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: "refused_unsafe",
+        status: 422,
+        details: expect.objectContaining({ pose: "side" }),
+      }),
+    );
+  });
+
   it("multi-code fixtures report the FIRST failure by contract table order (pre-checks before pose rows)", () => {
     // capture-qc.md §2: "Multiple failures report the first by the table
     // order above" — undecodable_image (§1 pre-check) outranks no_body.

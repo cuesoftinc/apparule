@@ -45,6 +45,22 @@ describe("qcRows", () => {
     expect(rows[0]!.detail).toMatch(/^We couldn't read your measurements/);
   });
 
+  it("a photo the safety check refused keeps the gateway's sentence and asks for that photo only", () => {
+    const rows = qcRows({
+      code: "refused_unsafe",
+      pose: "side",
+      poses: ["side"],
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({
+      status: "fail",
+      title: "This photo can't be used",
+      detail:
+        "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+      trailing: "Side photo",
+    });
+  });
+
   it("an unknown code gives no rows and is not a QC code", () => {
     expect(isQcCode("pipeline_busy")).toBe(false);
     expect(isQcCode("blurry")).toBe(true);

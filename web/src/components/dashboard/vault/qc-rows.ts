@@ -21,7 +21,14 @@ const QC_TITLE: Record<QcFailCode, string> = {
   arms_position: "Arms are hiding your waist line",
   too_far: "Too far from the camera",
   not_measurable: "We couldn't read your body",
+  refused_unsafe: "This photo can't be used",
 };
+
+/** Codes whose guidance already says what to retake, so no suffix is added. */
+const COMPLETE_GUIDANCE = new Set<QcFailCode>([
+  "not_measurable",
+  "refused_unsafe",
+]);
 
 export interface QcRow {
   key: string;
@@ -63,10 +70,9 @@ export function qcRows(failure: {
     key: `${failure.pose}-fail`,
     status: "fail",
     title: QC_TITLE[code],
-    detail:
-      code === "not_measurable"
-        ? qcGuidance(code, failure.pose)
-        : `${qcGuidance(code, failure.pose)}, then upload ${retake} again.`,
+    detail: COMPLETE_GUIDANCE.has(code)
+      ? qcGuidance(code, failure.pose)
+      : `${qcGuidance(code, failure.pose)}, then upload ${retake} again.`,
     trailing: both ? "Both photos" : POSE_TRAILING[failure.pose],
   });
   return rows;

@@ -33,7 +33,9 @@ describe("UploadPhotosDialog", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Stand 2 to 3 metres from the camera/),
-    ).toBeInTheDocument();
+    ).toHaveTextContent(
+      "Keep your clothes on — a photo that shows nudity can't be used.",
+    );
     expect(screen.getByText("Front Photo")).toBeInTheDocument();
     expect(screen.getByText("Side Photo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
