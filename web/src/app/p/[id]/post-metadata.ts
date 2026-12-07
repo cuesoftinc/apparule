@@ -1,6 +1,8 @@
 // The link preview of /p/{post_id}: OpenGraph and Twitter tags drawn from the
 // post, so a shared link shows the look, its designer and its caption.
 import type { Metadata } from "next";
+import { SITE_NAME, TWITTER_HANDLE } from "@/data/seo";
+import { absoluteUrl } from "@/lib/site";
 import type { PostPreview } from "@/models/repositories/post-preview-repo";
 
 /** What the page says when the post cannot be read for a visitor. */
@@ -38,14 +40,17 @@ export function postMetadata(id: string, post: PostPreview): Metadata {
     description,
     openGraph: {
       type: "article",
-      siteName: "Apparule",
+      siteName: SITE_NAME,
+      locale: "en_GB",
       title,
       description,
-      url: `/p/${id}`,
+      url: absoluteUrl(`/p/${id}`),
       ...(images ? { images } : {}),
     },
     twitter: {
       card: images ? "summary_large_image" : "summary",
+      site: TWITTER_HANDLE,
+      creator: TWITTER_HANDLE,
       title,
       description,
       ...(images ? { images: [{ url: images[0].url, alt }] } : {}),

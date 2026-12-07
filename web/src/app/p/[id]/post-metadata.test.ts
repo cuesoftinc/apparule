@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FALLBACK_METADATA, postMetadata } from "./post-metadata";
 
 const post = {
@@ -15,8 +15,11 @@ const post = {
   ],
 };
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe("postMetadata (the /p/{id} link preview)", () => {
   it("draws title, description, image and card from the post", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     const m = postMetadata("p1", post);
     expect(m.title).toBe("Atelier Zainab on Apparule");
     expect(m.description).toBe(post.caption);
@@ -25,7 +28,8 @@ describe("postMetadata (the /p/{id} link preview)", () => {
       siteName: "Apparule",
       title: "Atelier Zainab on Apparule",
       description: post.caption,
-      url: "/p/p1",
+      url: "https://apparule.cuesoft.io/p/p1",
+      locale: "en_GB",
       images: [
         {
           url: "https://cdn.example/look.jpg?sig=abc",
@@ -37,6 +41,7 @@ describe("postMetadata (the /p/{id} link preview)", () => {
     });
     expect(m.twitter).toMatchObject({
       card: "summary_large_image",
+      site: "@cuesoftinc",
       title: "Atelier Zainab on Apparule",
       images: [
         { url: "https://cdn.example/look.jpg?sig=abc", alt: "Strapless dress" },
@@ -74,6 +79,18 @@ describe("postMetadata (the /p/{id} link preview)", () => {
     expect(bare.description).toBe("A look by zainab.");
     expect(bare.twitter).toMatchObject({ card: "summary" });
     expect(bare.openGraph).not.toHaveProperty("images");
+  });
+
+  it("takes the permalink's host from the edition, never a fixed one", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
+    expect(postMetadata("p1", post).openGraph).toMatchObject({
+      url: "https://apparule.com/p/p1",
+    });
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://atelier.example");
+    expect(postMetadata("p1", post).openGraph).toMatchObject({
+      url: "https://atelier.example/p/p1",
+    });
   });
 
   it("the fallback is the plain Post title", () => {
