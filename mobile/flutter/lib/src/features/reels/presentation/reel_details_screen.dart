@@ -276,11 +276,14 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
                   : () => unawaited(_pickLook(options)),
             ),
             // The tagged look's own price in its currency; before a look is
-            // tagged the empty field reads in the viewer's currency.
+            // tagged, or for one with no price (and so no currency), the
+            // empty field reads in the viewer's currency.
             MoneyInput(
               controller: _price,
-              currency:
-                  look?.currency ?? ref.watch(viewerCurrencyProvider) ?? '',
+              currency: switch (look?.currency) {
+                final String code when code.isNotEmpty => code,
+                _ => ref.watch(viewerCurrencyProvider) ?? '',
+              },
               label: l10n.reelPriceLabel,
               helperText: l10n.reelPriceHelper,
               readOnly: true,
