@@ -55,6 +55,9 @@ export const PENDING: Record<string, string> = {
   // G2: the Fashion Weeks slideshow's mirror, meter bar and floor shadows
   // scale and blur by design until the 3D runway replaces it.
   "g2.transforms.fashion-weeks": "P7",
+  // G3: no row of like cards with pictures (`[data-row]` items holding a
+  // `[data-photo]`) is marked yet: the Marketplace tiles are the first.
+  "g3.photoRows": "P3",
   // G4: stage posters of the scenes and the Fashion Weeks still.
   "g4.stage.scenes": "P5a",
   "g4.stage.fashion-weeks": "P7",
@@ -73,6 +76,26 @@ export const PENDING: Record<string, string> = {
 
 export function pending(id: string): boolean {
   return id in PENDING;
+}
+
+/**
+ * Every rule of a guard reads at least one item (§1.9): the rules that read
+ * none and are not PENDING, as findings. A PENDING rule that reads items is
+ * named too, so its line is deleted when its piece lands.
+ */
+export function floors(
+  prefix: string,
+  counts: Record<string, number>,
+): { empty: string[]; stale: string[] } {
+  const empty: string[] = [];
+  const stale: string[] = [];
+  for (const [rule, n] of Object.entries(counts)) {
+    const id = `${prefix}.${rule}`;
+    if (n === 0 && !pending(id)) empty.push(`${id} read 0 items`);
+    if (n > 0 && pending(id))
+      stale.push(`${id} reads ${n} items: delete its PENDING line`);
+  }
+  return { empty, stale };
 }
 
 /** One line naming what a guard still leaves to later pieces. */
@@ -161,10 +184,14 @@ export async function newView(
   return { context, page };
 }
 
+/** Opens the landing and waits until it has hydrated: the page has set its motion mode, so every part has measured itself. */
 export async function openLanding(page: Page) {
   await page.goto("/", { waitUntil: "load" });
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(".landing").waitFor();
+  await page.locator(".landing[data-motion]").waitFor({ state: "attached" });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => done(null))),
+  );
 }
 
 /** Scroll positions in half-viewport steps from the top to the end of the page. */

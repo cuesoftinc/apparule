@@ -1,13 +1,16 @@
 // G3, geometry (spec C85 §1.9, extends landing-grid.spec.ts): at 1440, 1180,
 // 834, 744 and 393, Light and Dark, in the edition the server was built for:
 // every content column sits on its band's margins; the items of a
-// `[data-row]` share one width, height, picture height and top (±0.5); a
-// fixed-size `[data-device]` is at least its band size and devices in a row
-// match; every child of a `.ln-grid[data-grid]` starts and ends on a column
-// line (±1), centred in its span when `data-centred`, and an `even-3` row is
-// three equal thirds; `[data-text-edge]` link text sits on its column edge
-// (±1); and nothing overflows sideways from 320 to 1920. It prints what it
-// read per rule and fails if it read nothing.
+// `[data-row]` share one width, height and picture height, and the items on
+// one line share one top (±0.5); every `[data-device]` is at least its band
+// size (§1.7: single 340, 300, 260; pair 300, 280, 260, at desktop
+// min(300, (span - gaps) / n) of its row; never under 260) and no row of
+// devices scrolls at desktop; every child of a `.ln-grid[data-grid]` starts and ends on a column line (±1), centred in its
+// span when `data-centred`, and an `even-3` row is three equal thirds; the
+// text of every ghost button, footer link and `[data-text-edge]` that starts
+// a line sits on its column edge (±1); and nothing overflows sideways from
+// 320 to 1920. It prints what each rule read and fails when a rule reads
+// nothing, unless the rule is PENDING on a later piece.
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
@@ -15,6 +18,7 @@ import {
   VIEWS,
   band,
   deviceMin,
+  floors,
   newView,
   openLanding,
   pendingLine,
@@ -38,15 +42,15 @@ function measure(args: {
   margin: number;
   minSingle: number;
   minPair: number;
-  textEdge: boolean;
 }): Measures {
   const out: string[] = [];
   const counts: Record<string, number> = {
     containers: 0,
     rows: 0,
+    photoRows: 0,
     devices: 0,
-    interimDevices: 0,
     gridItems: 0,
+    centred: 0,
     textEdges: 0,
   };
   const vw = document.documentElement.clientWidth;
@@ -56,6 +60,11 @@ function measure(args: {
       .filter((a) => a.name.startsWith("data-"))
       .map((a) => `${a.name}=${a.value}`)
       .join(" ")}]`.slice(0, 90);
+  const contentLeft = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+  };
 
   // containers on the band margins: at most 1200 wide, centred
   const content = Math.min(1200, vw - 2 * args.margin);
@@ -76,7 +85,7 @@ function measure(args: {
       );
   }
 
-  // rows of like items
+  // rows of like items: one width, height and picture height; one top per line
   for (const row of document.querySelectorAll<HTMLElement>(
     ".landing [data-row]",
   )) {
@@ -93,33 +102,72 @@ function measure(args: {
         photo: photo?.height ?? null,
       };
     });
-    for (const key of ["w", "h", "top", "photo"] as const) {
+    if (boxes.filter((b) => b.photo !== null).length > 1) counts.photoRows += 1;
+    for (const key of ["w", "h", "photo"] as const) {
       const values = boxes
         .map((b) => b[key])
         .filter((v) => v !== null) as number[];
       if (values.length > 1 && Math.max(...values) - Math.min(...values) > 0.5)
         out.push(
-          `${name(row)}: items differ in ${key} (${values.map((v) => v.toFixed(1)).join(", ")})`,
+          `${name(row)}: items differ in ${key === "w" ? "width" : key === "h" ? "height" : "picture height"} (${values.map((v) => v.toFixed(1)).join(", ")})`,
+        );
+    }
+    // items whose boxes share most of their height are on one line
+    const lines: (typeof boxes)[] = [];
+    for (const b of boxes) {
+      const line = lines.find(
+        (l) =>
+          Math.min(l[0].top + l[0].h, b.top + b.h) - Math.max(l[0].top, b.top) >
+          Math.min(l[0].h, b.h) / 2,
+      );
+      if (line) line.push(b);
+      else lines.push([b]);
+    }
+    for (const line of lines) {
+      const tops = line.map((b) => b.top);
+      if (Math.max(...tops) - Math.min(...tops) > 0.5)
+        out.push(
+          `${name(row)}: items on one line differ in top (${tops.map((v) => v.toFixed(1)).join(", ")})`,
         );
     }
   }
 
-  // devices
+  // every device at least its band size: at desktop a device in a row is
+  // min(300, (span - gaps) / n) of its row, and no device is under 260
   for (const el of document.querySelectorAll<HTMLElement>(
     ".landing [data-device]",
   )) {
     if (!shown(el)) continue;
+    counts.devices += 1;
     const size = el.dataset.deviceSize;
-    if (size === "interim") {
-      counts.interimDevices += 1;
+    if (size !== "single" && size !== "pair") {
+      out.push(`${name(el)} has no band size (single or pair)`);
       continue;
     }
-    counts.devices += 1;
-    const min = size === "pair" ? args.minPair : args.minSingle;
+    let min = size === "pair" ? args.minPair : args.minSingle;
+    const box = el.closest<HTMLElement>("[data-device-row]");
+    if (size === "pair" && vw >= 1180 && box) {
+      const n = box.querySelectorAll("[data-device]").length;
+      const gap =
+        parseFloat(
+          getComputedStyle(box.querySelector("[data-row]") ?? box).columnGap,
+        ) || 0;
+      min = Math.min(300, (box.clientWidth - (n - 1) * gap) / n);
+    }
+    min = Math.max(260, min);
     const w = el.getBoundingClientRect().width;
     if (w < min - 0.5)
       out.push(`${name(el)} is ${w.toFixed(1)} wide, under ${min.toFixed(1)}`);
   }
+  // a row of devices scrolls only below 1180 (the snap rows of §1.6)
+  if (vw >= 1180)
+    for (const el of document.querySelectorAll<HTMLElement>(
+      '.landing [data-row="devices"]',
+    ))
+      if (shown(el) && el.scrollWidth > el.clientWidth + 1)
+        out.push(
+          `${name(el)}: its devices are ${el.scrollWidth} wide in a ${el.clientWidth} row, so it scrolls at desktop`,
+        );
 
   // children of the grid utility on column lines
   for (const grid of document.querySelectorAll<HTMLElement>(
@@ -157,39 +205,57 @@ function measure(args: {
           `${name(item)} runs ${b.left.toFixed(1)} to ${b.right.toFixed(1)}, off the column lines`,
         );
       if (item.hasAttribute("data-centred")) {
-        const media = item.firstElementChild?.getBoundingClientRect();
-        if (
-          media &&
-          Math.abs(media.left + media.width / 2 - (b.left + b.width / 2)) > 1
+        counts.centred += 1;
+        // the media: its devices where it holds a row of them, else its first child
+        const devices = [
+          ...item.querySelectorAll<HTMLElement>("[data-device]"),
+        ].map((d) => d.getBoundingClientRect());
+        const first = item.firstElementChild?.getBoundingClientRect();
+        const media = devices.length
+          ? {
+              left: Math.min(...devices.map((d) => d.left)),
+              right: Math.max(...devices.map((d) => d.right)),
+            }
+          : first
+            ? { left: first.left, right: first.right }
+            : null;
+        const scrolling = item.querySelector('[data-snap-row="scrolls"]');
+        if (!media) out.push(`${name(item)}: centred, but holds nothing`);
+        // a snap row that scrolls rests its first device on the margin instead
+        else if (scrolling) {
+          if (Math.abs(media.left - b.left) > 1)
+            out.push(
+              `${name(item)}: its snap row starts at ${media.left.toFixed(1)}, not on the margin ${b.left.toFixed(1)}`,
+            );
+        } else if (
+          Math.abs((media.left + media.right) / 2 - (b.left + b.width / 2)) > 1
         )
-          out.push(`${name(item)}: its media is not centred in its span`);
+          out.push(
+            `${name(item)}: its media runs ${media.left.toFixed(1)} to ${media.right.toFixed(1)}, not centred in its span`,
+          );
       }
     }
   }
 
-  // link text on its column edge
-  if (args.textEdge)
-    for (const el of document.querySelectorAll<HTMLElement>(
-      ".landing [data-text-edge]",
-    )) {
-      if (!shown(el)) continue;
-      counts.textEdges += 1;
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const text = range.getBoundingClientRect();
-      const edge =
-        el.closest("[data-column]") ?? el.closest("[data-container]");
-      if (!edge) continue;
-      const er = edge.getBoundingClientRect();
-      const ecs = getComputedStyle(edge);
-      const target =
-        er.left +
-        (edge.hasAttribute("data-container") ? parseFloat(ecs.paddingLeft) : 0);
-      if (Math.abs(text.left - target) > 1)
-        out.push(
-          `${name(el)}: text starts at ${text.left.toFixed(1)}, not on its column edge ${target.toFixed(1)}`,
-        );
-    }
+  // the text of a ghost button, a footer link or a [data-text-edge] that
+  // starts a line sits on its column edge: the content edge of its parent
+  for (const el of document.querySelectorAll<HTMLElement>(
+    '.landing [data-variant="ghost"], .landing footer nav a, .landing [data-text-edge]',
+  )) {
+    if (!shown(el) || !el.parentElement) continue;
+    const edge = contentLeft(el.parentElement);
+    const box = el.getBoundingClientRect();
+    // a link placed after another item on its line keeps its padding
+    if (box.left > edge + 1) continue;
+    counts.textEdges += 1;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect();
+    if (Math.abs(text.left - edge) > 1)
+      out.push(
+        `${name(el)} "${(el.textContent ?? "").trim().slice(0, 30)}": text starts at ${text.left.toFixed(1)}, not on its column edge ${edge.toFixed(1)}`,
+      );
+  }
   return { counts, out };
 }
 
@@ -209,15 +275,14 @@ for (const width of WIDTHS)
         ...b,
         minSingle: deviceMin("single", width, view.height),
         minPair: deviceMin("pair", width, view.height),
-        textEdge: true,
       });
+      const { empty, stale } = floors("g3", result.counts);
       console.info(
-        `G3 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${pendingLine("g3")}`,
+        `G3 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings; ${pendingLine("g3")}`,
       );
-      const read = Object.values(result.counts).reduce((s, n) => s + n, 0);
-      expect(read, "items read").toBeGreaterThan(0);
       expect(result.counts.containers, "containers read").toBeGreaterThan(5);
-      expect(result.out).toEqual([]);
+      // every rule reads items, and what it read is on the spec geometry
+      expect([...empty, ...stale, ...result.out]).toEqual([]);
       await context.close();
     });
 
