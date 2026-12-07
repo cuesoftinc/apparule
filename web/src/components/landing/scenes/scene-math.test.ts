@@ -3,12 +3,18 @@ import { ease, segment, trackProgress } from "./scene-math";
 import { maskOutline } from "./silhouette";
 
 describe("scene progress", () => {
-  it("is 0 before the track reaches the sticky line and 1 at its end", () => {
-    expect(trackProgress(500, 2400, 800, 84)).toBe(0);
-    expect(trackProgress(84, 2400, 800, 84)).toBe(0);
-    expect(trackProgress(84 - (2400 - (800 - 84)), 2400, 800, 84)).toBe(1);
-    expect(trackProgress(-3000, 2400, 800, 84)).toBe(1);
-    expect(trackProgress(84 - 842, 2400, 800, 84)).toBeCloseTo(0.5, 2);
+  it("is 0 before the stage reaches its sticky line and 1 when the track ends under it", () => {
+    // a 700 px stage pinned 108 px down, 1400 px of scrub under it
+    const [height, stage, sticky] = [2100, 700, 108];
+    expect(trackProgress(500, height, stage, sticky)).toBe(0);
+    expect(trackProgress(108, height, stage, sticky)).toBe(0);
+    expect(trackProgress(108 - 1400, height, stage, sticky)).toBe(1);
+    expect(trackProgress(-3000, height, stage, sticky)).toBe(1);
+    expect(trackProgress(108 - 700, height, stage, sticky)).toBeCloseTo(0.5, 5);
+  });
+
+  it("is 1 when the track holds no more than its stage", () => {
+    expect(trackProgress(0, 700, 700, 108)).toBe(1);
   });
 
   it("eases a segment and clamps outside it", () => {
