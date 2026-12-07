@@ -375,7 +375,11 @@ test.describe("tablet 1024 and phone 390", () => {
     await page.getByTestId("looks-grid").getByRole("button").first().click();
     const dialog = page.getByTestId("post-dialog");
     const box = await dialog.boundingBox();
-    expect(Math.round(box!.width)).toBe(880);
+    // 32 px clear of the rail and of the right edge: centred beside the rail
+    expect(Math.round(box!.width)).toBe(888);
+    expect(Math.round(box!.x - 72)).toBe(
+      Math.round(1024 - box!.x - box!.width),
+    );
   });
 
   test("390: three columns, chips scroll sideways, the post is a page with comments in a sheet", async ({
