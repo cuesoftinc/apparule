@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
-import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/data/reference_repository_api.dart';
@@ -301,10 +300,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         earningsRepository ??
         (apiEarnings
-            ? EarningsRepositoryApi(
-                dio: ref.watch(apiClientProvider),
-                country: ref.watch(deviceRegionProvider),
-              )
+            ? EarningsRepositoryApi(dio: ref.watch(apiClientProvider))
             : EarningsRepositoryFake()),
   ),
   // The social set (D84: specified, not built on the API yet): TEST_MODE

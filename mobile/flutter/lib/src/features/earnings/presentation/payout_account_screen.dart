@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -11,6 +12,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
@@ -27,7 +29,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// Actions block. Resolving shows a spinner and "Checking with your bank…",
 /// resolved confirms the account name against the profile, failed offers
 /// Retry and the contact-support link. Paystack handles verification;
-/// Apparule never stores a BVN (footer).
+/// Apparule never stores a BVN (footer). The country is the profile's own:
+/// with none named the screen asks for it, and where a payout account
+/// cannot be completed today it says so instead of offering the form.
 class PayoutAccountScreen extends ConsumerStatefulWidget {
   const PayoutAccountScreen({super.key});
 
@@ -60,16 +64,6 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     }
   }
 
-  /// A tap while no banks are loaded asks for them again, and opens the
-  /// picker once they arrive.
-  Future<void> _reloadBanks() async {
-    await ref.read(payoutAccountViewModelProvider.notifier).reloadBanks();
-    if (!mounted) return;
-    final state = ref.read(payoutAccountViewModelProvider);
-    if (state.banks.isNotEmpty) return _pickBank(state);
-    showAppToast(context, context.l10n.payoutBanksUnavailable);
-  }
-
   Future<void> _save() async {
     final saved = await ref
         .read(payoutAccountViewModelProvider.notifier)
@@ -95,6 +89,63 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final state = ref.watch(payoutAccountViewModelProvider);
+    final where = ref.watch(payoutBanksProvider);
+    void back() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        const SettingsRoute().go(context);
+      }
+    }
+
+    // No form where it cannot be completed: no country, a country payouts
+    // do not reach yet, or a list that could not be read.
+    final Widget? blocked = switch (where) {
+      AsyncData(:final value) when !value.available && value.country == null =>
+        StateMessage(
+          kind: StateMessageKind.empty,
+          icon: AppIcons.mapPin,
+          title: l10n.payoutNoCountryTitle,
+          body: l10n.payoutNoCountryBody,
+          actionLabel: l10n.payoutNoCountryCta,
+          onAction: () =>
+              unawaited(const EditProfileRoute().push<void>(context)),
+        ),
+      AsyncData(:final value) when !value.available => StateMessage(
+        kind: StateMessageKind.empty,
+        icon: AppIcons.wallet,
+        title: l10n.payoutUnavailableTitle(
+          countryByCode(
+                ref.watch(countriesProvider).value,
+                value.country,
+              )?.name ??
+              value.country!,
+        ),
+        body: l10n.payoutUnavailableBody,
+      ),
+      AsyncError() when !where.hasValue => StateMessage(
+        kind: StateMessageKind.error,
+        icon: AppIcons.alert,
+        title: l10n.payoutBanksErrorTitle,
+        body: l10n.payoutBanksErrorBody,
+        actionLabel: l10n.payoutBanksErrorCta,
+        onAction: () => ref.invalidate(payoutBanksProvider),
+      ),
+      _ => null,
+    };
+    if (blocked != null) {
+      return AppScreen(
+        heading: l10n.payoutTitle,
+        onBack: back,
+        backLabel: l10n.screenBackLabel,
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+            child: blocked,
+          ),
+        ),
+      );
+    }
 
     final status = switch (state.phase) {
       PayoutFormPhase.idle => const SizedBox.shrink(),
@@ -185,13 +236,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     return AppScreen(
       heading: l10n.payoutTitle,
       subtitle: l10n.payoutIntro,
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          const SettingsRoute().go(context);
-        }
-      },
+      onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[
         Button(
@@ -211,9 +256,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
             label: l10n.payoutBankLabel,
             value: state.bank?.name,
             hintText: l10n.payoutBankHint,
-            onPressed: state.banks.isEmpty
-                ? () => unawaited(_reloadBanks())
-                : () => _pickBank(state),
+            onPressed: state.banks.isEmpty ? null : () => _pickBank(state),
           ),
           const SizedBox(height: AppSpaceTokens.s16),
           AppTextField(

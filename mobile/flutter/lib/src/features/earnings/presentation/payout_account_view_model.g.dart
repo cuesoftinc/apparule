@@ -72,7 +72,7 @@ final class PayoutAccountViewModelProvider
 }
 
 String _$payoutAccountViewModelHash() =>
-    r'd012635faa99fb4f771fd6f7c673f1de5a155d09';
+    r'bcb6441f35c8e9562204bc63fc619904f4bddd33';
 
 /// C13 payout form — resolve on a complete (bank, 10-digit) pair;
 /// save attaches the resolved account and re-derives the status

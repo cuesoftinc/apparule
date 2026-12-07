@@ -4,6 +4,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/domain/earnings_exception.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -29,6 +30,14 @@ abstract class PayoutFormState with _$PayoutFormState {
   }) = _PayoutFormState;
 }
 
+/// Where the designer is paid out (`GET /designer/banks`): their profile's
+/// country and its banks; a failed read can be asked again by invalidating
+/// it.
+final FutureProvider<PayoutBanks> payoutBanksProvider =
+    FutureProvider.autoDispose<PayoutBanks>(
+      (ref) => ref.watch(earningsRepositoryProvider).banks(),
+    );
+
 /// C13 payout form — resolve on a complete (bank, 10-digit) pair;
 /// save attaches the resolved account and re-derives the status
 /// surfaces (C8 banner, C14 chip, settings row).
@@ -48,22 +57,21 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
 
   @override
   PayoutFormState build() {
-    unawaited(_loadBanks());
-    return const PayoutFormState();
+    // The bank list follows payoutBanksProvider: its first answer and any
+    // answer after a retry fill the picker.
+    ref.listen<AsyncValue<PayoutBanks>>(payoutBanksProvider, (_, next) {
+      if (next case AsyncData(:final value)) {
+        state = state.copyWith(banks: _offered(value));
+      }
+    });
+    final known = ref.read(payoutBanksProvider).value;
+    return PayoutFormState(
+      banks: known == null ? const <BankOption>[] : _offered(known),
+    );
   }
 
-  Future<void> _loadBanks() async {
-    try {
-      final banks = await ref.read(earningsRepositoryProvider).banks();
-      if (ref.mounted) state = state.copyWith(banks: banks);
-    } on Object {
-      // The picker stays closed on an empty list; a tap asks again.
-    }
-  }
-
-  /// The bank picker's tap while no banks are loaded: asks the provider's
-  /// list again.
-  Future<void> reloadBanks() => _loadBanks();
+  static List<BankOption> _offered(PayoutBanks banks) =>
+      banks.available ? banks.banks : const <BankOption>[];
 
   void setBank(BankOption bank) {
     state = state.copyWith(bank: bank);
