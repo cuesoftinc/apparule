@@ -318,7 +318,8 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		tag, err = tx.Exec(ctx, `UPDATE account a SET email = 'deleted+' || a.id || '@invalid', google_sub = 'deleted:' || a.id,
 				apple_sub = NULL, apple_refresh_ciphertext = NULL,
 				username = 'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12), display_name = 'Deleted user',
-				avatar_url = NULL, profile_location = NULL, deletion_state = 'active', suspended_at = coalesce(suspended_at, now())
+				avatar_url = NULL, profile_location = NULL, deletion_state = 'active', suspended_at = coalesce(suspended_at, now()),
+				review_account = false
 			WHERE `+settled+` AND `+hasOrders)
 		if err != nil {
 			return err

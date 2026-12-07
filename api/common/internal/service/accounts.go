@@ -357,6 +357,9 @@ func (s *Services) EnableDesigner(ctx context.Context, p *Principal, displayName
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if p.ReviewAccount { // the store review account stays a plain shopper (flows/auth.md "Store review sign-in")
+		return nil, forbidden("review_account", "The review account cannot set up a designer profile.")
+	}
 	var out *model.DesignerProfile
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		if _, err := repository.EnableDesigner(ctx, tx, p.AccountID, displayName, bio); err != nil {

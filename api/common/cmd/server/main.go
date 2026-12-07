@@ -52,6 +52,9 @@ func run() error {
 	for _, w := range cfg.AuthWarnings() {
 		slog.Warn(w)
 	}
+	if cfg.Auth.ReviewSignInEnabled() {
+		slog.Info("review sign-in enabled: one address signs in with a fixed code", "event", "auth.review_signin.enabled")
+	}
 	slog.Info("capabilities", "report", cfg.CapabilityReport())
 	a, err := app.New(ctx, cfg)
 	if err != nil {

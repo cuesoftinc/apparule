@@ -29,6 +29,9 @@ type Principal struct {
 	// limits of flows/trust-safety.md; nil when none is running.
 	MessagingRestrictedUntil *time.Time
 	LiveSuspendedUntil       *time.Time
+	// ReviewAccount is the one account a store reviewer signs in with
+	// (account.review_account): it stays a plain shopper.
+	ReviewAccount bool
 }
 
 // Minor reports whether the 13_17 rules apply: a declared minor and an account
@@ -191,13 +194,13 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 	var deletion string
 	err := tx.QueryRow(ctx, `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
 			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
-			coalesce(a.age_band, ''), a.messaging_restricted_until, a.live_suspended_until
+			coalesce(a.age_band, ''), a.messaging_restricted_until, a.live_suspended_until, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
-			&p.AgeBand, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil)
+			&p.AgeBand, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil, &p.ReviewAccount)
 	if err != nil {
 		return nil, translate(err)
 	}
