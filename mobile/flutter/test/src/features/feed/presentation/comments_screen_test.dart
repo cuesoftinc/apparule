@@ -59,7 +59,7 @@ void main() {
     expect(find.text('Add a comment…'), findsWidgets);
   });
 
-  testWidgets('a long press on another account\'s comment opens Report '
+  testWidgets("a long press on another account's comment opens Report "
       'Comment and files it', (tester) async {
     final safety = SafetyRepositoryFake();
     final repository = PostRepositoryFake();
@@ -80,7 +80,7 @@ void main() {
     expect(safety.filedReports.single.subject.id, id);
   });
 
-  testWidgets('a long press on the viewer\'s own comment opens nothing', (
+  testWidgets("a long press on the viewer's own comment opens nothing", (
     tester,
   ) async {
     await bootToComments(tester, safety: SafetyRepositoryFake());

@@ -54,7 +54,7 @@ ResponseBody _handle(RequestOptions o, String body) {
   }
   if (path == '/api/v1/conversations/c1/messages/m3/reaction') {
     _savedReaction = o.method == 'PUT'
-        ? RegExp(r'"emoji":"([^"]+)"').firstMatch(body)?.group(1)
+        ? RegExp('"emoji":"([^"]+)"').firstMatch(body)?.group(1)
         : null;
     return ResponseBody.fromString('', 204);
   }
