@@ -321,17 +321,39 @@ export class AdsStore {
 
   // -- rate card and estimate ----------------------------------------------
 
-  rateCard(username: string, currency = "NGN"): AdRateCard {
+  /**
+   * Like the API: the card in the currency asked for, `422
+   * currency_unsupported` for one ads are not sold in, and with no currency
+   * a card that names none and lists the currencies to pick (none assumed).
+   */
+  rateCard(username: string, currency?: string): AdRateCard {
     this.advertiser(username);
-    const code = RATES[currency] ? currency : "NGN";
+    const supported_currencies = Object.entries(RATES).map(([c, v]) => ({
+      currency: c,
+      provider: v.provider,
+      available: v.available,
+    }));
+    const code = (currency ?? "").trim().toUpperCase();
+    if (!code) {
+      return {
+        currency: "",
+        supported_currencies,
+        placements: [],
+        min_budget_minor: 0,
+      };
+    }
     const r = RATES[code];
+    if (!r) {
+      throw new MockApiError(
+        "currency_unsupported",
+        "That currency isn't available for ads",
+        422,
+        { field: "currency" },
+      );
+    }
     return {
       currency: code,
-      supported_currencies: Object.entries(RATES).map(([c, v]) => ({
-        currency: c,
-        provider: v.provider,
-        available: v.available,
-      })),
+      supported_currencies,
       placements: [
         { placement: "feed", cpm_minor: r.feed, min_budget_minor: r.minFeed },
         {

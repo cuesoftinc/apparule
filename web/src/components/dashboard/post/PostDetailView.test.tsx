@@ -23,6 +23,10 @@ vi.mock("@/components/reels/use-media-query", () => ({
   useMediaQuery: () => wideMock(),
 }));
 
+const viewerCurrency = vi.hoisted(() => ({ code: "NGN" as string | null }));
+vi.mock("@/controllers/use-viewer-currency", () => ({
+  useViewerCurrency: () => viewerCurrency.code,
+}));
 import { PostDetailView } from "./PostDetailView";
 import { ToastProvider } from "../toast-context";
 

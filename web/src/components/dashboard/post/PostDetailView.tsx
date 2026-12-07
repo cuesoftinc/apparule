@@ -20,7 +20,8 @@ import {
   useReelComments,
   type CommentAuthorSeed,
 } from "@/controllers/use-reel-comments";
-import { approxNaira, formatAgoLong, formatMoney } from "@/lib/format";
+import { useViewerCurrency } from "@/controllers/use-viewer-currency";
+import { approxIn, formatAgoLong, formatMoney } from "@/lib/format";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { ActionRow } from "@/components/ui/ActionRow";
@@ -238,6 +239,7 @@ export function PostDetailView({
   const { account } = useAuth();
   const { showToast } = useToasts();
   const wide = useMediaQuery("(min-width: 768px)");
+  const viewerCurrency = useViewerCurrency();
   const me: CommentAuthorSeed | null = account
     ? {
         id: account.id,
@@ -286,7 +288,7 @@ export function PostDetailView({
     .join(" · ");
   const approx =
     post.base_price_cents !== null
-      ? approxNaira(post.base_price_cents, post.currency)
+      ? approxIn(post.base_price_cents, post.currency, viewerCurrency)
       : null;
 
   const sendComment = async () => {

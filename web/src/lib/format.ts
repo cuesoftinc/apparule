@@ -90,6 +90,7 @@ export function formatMoney(
 
 /** Static display rates to naira for the "about ₦1.2m" hint (not a quote). */
 const NAIRA_PER_UNIT: Record<string, number> = {
+  NGN: 1,
   USD: 1500,
   GBP: 1650,
   EUR: 1750,
@@ -99,15 +100,30 @@ const NAIRA_PER_UNIT: Record<string, number> = {
   ZAR: 85,
 };
 
-/** "about ₦1.2m" for a price in another currency; null for naira or unknown. */
-export function approxNaira(minor: number, currency: string): string | null {
-  const rate = NAIRA_PER_UNIT[currency];
-  if (!rate) return null;
-  const naira = (minor / 10 ** currencyExponent(currency)) * rate;
-  if (naira >= 1_000_000) {
-    return `about ₦${Math.round(naira / 100_000) / 10}m`;
+/**
+ * "about ₦1.2m": a price in another currency, in the viewer's own (C72);
+ * null when the viewer's currency is unknown or the same, or a rate is missing.
+ */
+export function approxIn(
+  minor: number,
+  from: string,
+  to: string | null,
+): string | null {
+  if (!to) return null;
+  const source = normalize(from);
+  const target = normalize(to);
+  if (source === target) return null;
+  const fromRate = NAIRA_PER_UNIT[source];
+  const toRate = NAIRA_PER_UNIT[target];
+  if (!fromRate || !toRate) return null;
+  const amount = ((minor / 10 ** currencyExponent(source)) * fromRate) / toRate;
+  let symbol = currencySymbol(target);
+  if (/\p{L}$/u.test(symbol)) symbol += NBSP;
+  if (amount >= 1_000_000) {
+    return `about ${symbol}${Math.round(amount / 100_000) / 10}m`;
   }
-  return `about ₦${Math.round(naira / 1000)}k`;
+  if (amount >= 1000) return `about ${symbol}${Math.round(amount / 1000)}k`;
+  return `about ${symbol}${Math.round(amount)}`;
 }
 
 /** Minor units → the text of an amount field ("45000", "42.5"); "" for null. */

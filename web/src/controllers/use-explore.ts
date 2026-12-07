@@ -74,6 +74,17 @@ function readRecent(): RecentSearch[] {
   }
 }
 
+/**
+ * GET /explore's price filter: a band is sent with the currency it is read
+ * in, and never without one (C72: none is assumed).
+ */
+export function priceQuery(
+  filters: DiscoverFilters,
+): Pick<ExploreFilters, "price_band" | "price_currency"> {
+  if (!filters.band || !filters.currency) return {};
+  return { price_band: filters.band, price_currency: filters.currency };
+}
+
 export function useExplore() {
   const [query, setQuery] = useState("");
   /** Submitted query — swaps the grid for sectioned results. */
@@ -88,8 +99,7 @@ export function useExplore() {
   const serverFilters: ExploreFilters = useMemo(
     () => ({
       q: submitted ?? undefined,
-      price_band:
-        filters.currency === "NGN" ? (filters.band ?? undefined) : undefined,
+      ...priceQuery(filters),
       near_me: wantsProximity(filters) || undefined,
     }),
     [submitted, filters],

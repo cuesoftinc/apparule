@@ -257,22 +257,26 @@ describe("engagement", () => {
   });
 
   it("explore price bands follow the decided defaults", () => {
-    const budget = store.explore(
-      "kiki.adeyemi",
-      undefined,
-      undefined,
-      "budget",
-    );
+    const band = (b: "budget" | "premium", currency?: string) =>
+      store
+        .explore(
+          "kiki.adeyemi",
+          undefined,
+          undefined,
+          b,
+          undefined,
+          undefined,
+          currency,
+        )
+        .map((p) => p.id);
     // ₦22,000 shirt is the only sub-25k priced post
-    expect(budget.map((p) => p.id)).toEqual(["post-print-brothers"]);
+    expect(band("budget", "NGN")).toEqual(["post-print-brothers"]);
     // the ₦150,000 bridal gown demos the premium band (P1 realism)
-    const premium = store.explore(
-      "kiki.adeyemi",
-      undefined,
-      undefined,
-      "premium",
-    );
-    expect(premium.map((p) => p.id)).toEqual(["post-bridal-gown"]);
+    expect(band("premium", "NGN")).toEqual(["post-bridal-gown"]);
+    // a band in another currency never matches a naira price
+    expect(band("budget", "USD")).toEqual([]);
+    // a band without a currency assumes none and filters nothing
+    expect(band("budget")).toHaveLength(store.explore("kiki.adeyemi").length);
   });
 
   it("explore max_turnaround_days keeps only posts deliverable in time", () => {
@@ -1101,5 +1105,45 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     expect(store.requestDeletion("kiki.adeyemi").deletion_state).toBe(
       "deletion_pending",
     );
+  });
+});
+
+describe("post price currency (C37, C72)", () => {
+  const look = {
+    caption: "Priced look",
+    style_tags: ["test"],
+    turnaround_days: 7,
+    media: [{ url: "/demo/outfit-w00.jpg", alt_text: "Look" }],
+  };
+
+  it("keeps the currency the composer sends", () => {
+    const post = store.createPost("amara.designs", {
+      ...look,
+      base_price_cents: 8_500,
+      currency: "gbp",
+    });
+    expect(post.currency).toBe("GBP");
+    expect(post.base_price_cents).toBe(8_500);
+  });
+
+  it("refuses a price without a known currency, assuming none", () => {
+    for (const currency of [undefined, "", "XXX"]) {
+      expect(() =>
+        store.createPost("amara.designs", {
+          ...look,
+          base_price_cents: 8_500,
+          currency,
+        }),
+      ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    }
+  });
+
+  it("a post with no price carries no currency", () => {
+    const post = store.createPost("amara.designs", {
+      ...look,
+      base_price_cents: null,
+      currency: "NGN",
+    });
+    expect(post.currency).toBe("");
   });
 });

@@ -25,7 +25,8 @@ import type {
   AdPlacement,
   AdRateCard,
 } from "@/models/entities/ads";
-import { classifyAdsError, type AdsLoad } from "./use-ads";
+import { classifyAdsError, loadRateCard, type AdsLoad } from "./use-ads";
+import { useViewerCurrency } from "./use-viewer-currency";
 
 export const AGE_RANGES = [
   { value: "18-24", label: "18 to 24", min: 18, max: 24 },
@@ -79,7 +80,19 @@ const DAY = 86_400_000;
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-export function defaultDraft(country: string | null | undefined): AdDraft {
+/** The regions of an audience: the chosen country, or everywhere when none is. */
+export function regionsOf(draft: AdDraft): { country: string }[] {
+  return draft.country ? [{ country: draft.country }] : [];
+}
+
+/**
+ * A fresh draft: the audience in the account's own country when ads target
+ * it, and the viewer's own currency (C72); neither is assumed otherwise.
+ */
+export function defaultDraft(
+  country: string | null | undefined,
+  currency: string | null = null,
+): AdDraft {
   const start = Date.now() + 4 * DAY;
   return {
     creativeKind: "feed",
@@ -92,9 +105,9 @@ export function defaultDraft(country: string | null | undefined): AdDraft {
     audienceKind: "interests",
     styleTags: [],
     country:
-      country && COUNTRIES.some((c) => c.value === country) ? country : "NG",
+      country && COUNTRIES.some((c) => c.value === country) ? country : "",
     ageRange: "18-45",
-    currency: country === "NG" || !country ? "NGN" : "USD",
+    currency: currency ?? "",
     budgetText: "",
     startDate: isoDay(start),
     endDate: isoDay(start + 7 * DAY),
@@ -163,7 +176,7 @@ export function campaignInput(draft: AdDraft): AdCampaignInput | null {
     placements: placementsOf(draft),
     audience: {
       kind: draft.audienceKind,
-      regions: [{ country: draft.country }],
+      regions: regionsOf(draft),
       ...(interests ? { style_tags: draft.styleTags } : {}),
       ...(range ? { age_range: { min: range.min, max: range.max } } : {}),
     },
@@ -223,10 +236,11 @@ export function useAdDraft(): DraftContextValue {
 export function AdDraftProvider({ children }: { children: ReactNode }) {
   const { account } = useAuth();
   const country = account?.profile_location?.country;
+  const viewer = useViewerCurrency();
   // Children mount after the shell has signed the person in, so the browser
   // storage is readable on the first render.
   const [draft, setDraft] = useState<AdDraft>(
-    () => readStored() ?? defaultDraft(country),
+    () => readStored() ?? defaultDraft(country, viewer),
   );
   const [rate, setRate] = useState<AdsLoad<AdRateCard>>({ status: "loading" });
   const token = useRef(0);
@@ -251,9 +265,15 @@ export function AdDraftProvider({ children }: { children: ReactNode }) {
   const currency = draft.currency;
   const fetchRate = useCallback(() => {
     const mine = (token.current += 1);
-    adsRepo.rateCard(currency).then(
+    loadRateCard(currency || null).then(
       (data) => {
-        if (mine === token.current) setRate({ status: "ready", data });
+        if (mine !== token.current) return;
+        setRate({ status: "ready", data });
+        // The viewer's currency is not sold: the card names none, or the
+        // currency ads fell back to.
+        if (data.currency !== currency) {
+          setDraft((d) => ({ ...d, currency: data.currency, budgetText: "" }));
+        }
       },
       (error: unknown) => {
         if (mine === token.current) setRate(classifyAdsError(error));
@@ -281,8 +301,8 @@ export function AdDraftProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(() => {
     clearStoredDraft();
     skipPersist.current = true;
-    setDraft(defaultDraft(country));
-  }, [country]);
+    setDraft(defaultDraft(country, viewer));
+  }, [country, viewer]);
 
   const value = useMemo(
     () => ({ draft, update, replace, reset, rate, reloadRate }),
@@ -331,13 +351,18 @@ export function useAdEstimate(
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => {
+      // An estimate is priced: none until a currency is known or picked.
+      if (!draft.currency) {
+        setState({ status: "idle" });
+        return;
+      }
       const range = AGE_RANGES.find((a) => a.value === draft.ageRange);
       adsRepo
         .estimate({
           placements: placementsOf(draft),
           audience: {
             kind: draft.audienceKind,
-            regions: [{ country: draft.country }],
+            regions: regionsOf(draft),
             ...(draft.audienceKind === "interests"
               ? { style_tags: draft.styleTags }
               : {}),

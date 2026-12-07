@@ -84,11 +84,14 @@ export const ordersRepo = {
   /** GET /api/v1/requests/{id} — party-only; others get 404. */
   get: (id: string) => apiFetch<CommissionRequest>(`/v1/requests/${id}`),
 
-  /** POST /api/v1/requests/{id}/quote — designer (7d expiry). */
+  /**
+   * POST /api/v1/requests/{id}/quote — designer (7d expiry). The quote is in
+   * the request's own currency; the body names none.
+   */
   quote: (id: string, quoteCents: number, dueAt: string) =>
     apiFetch<CommissionRequest>(`/v1/requests/${id}/quote`, {
       method: "POST",
-      json: { quote_cents: quoteCents, currency: "NGN", due_at: dueAt },
+      json: { quote_cents: quoteCents, due_at: dueAt },
     }),
 
   /** POST /api/v1/requests/{id}/decline — reason required (flows/designer §2). */

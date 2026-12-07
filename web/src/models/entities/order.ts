@@ -128,7 +128,7 @@ export interface CommissionRequest {
   notes: string;
   budget_cents: number | null;
   quote_cents: number | null;
-  /** ISO 4217; NGN-only v1 (A-1). */
+  /** ISO 4217: the request's own currency. */
   currency: string;
   due_at: string | null;
   target_date: string | null;

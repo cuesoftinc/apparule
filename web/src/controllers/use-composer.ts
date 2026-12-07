@@ -34,9 +34,6 @@ export interface ComposerPhoto {
   refusal: ComposerRefusal | null;
 }
 
-// The posts API takes no currency: a new post is priced in NGN.
-export const POST_CURRENCY = "NGN";
-
 /** Style tags of the composer (Figma "Tags"). */
 export const STYLE_TAGS = [
   "Women",
@@ -84,10 +81,16 @@ function readDraft(username: string): SavedDraft | null {
 export function useComposer({
   username,
   designerName,
+  currency,
   onPublished,
 }: {
   username: string;
   designerName: string;
+  /**
+   * The designer's own currency, the one a price is set in (C72); null when
+   * none is known, and then the look is quoted on request.
+   */
+  currency: string | null;
   onPublished?: (post: Post) => void;
 }) {
   const router = useRouter();
@@ -278,10 +281,11 @@ export function useComposer({
       const post = await postsRepo.create({
         caption: [details.caption.trim(), notes].filter(Boolean).join("\n"),
         style_tags: details.styleTags.map((t) => t.toLowerCase()),
-        base_price_cents: details.quote
-          ? null
-          : inputToMinor(details.price, POST_CURRENCY),
-        currency: POST_CURRENCY,
+        base_price_cents:
+          details.quote || !currency
+            ? null
+            : inputToMinor(details.price, currency),
+        currency: details.quote || !currency ? "" : currency,
         turnaround_days: turnaroundDays,
         media: photos.map((p) => ({
           url: uploaded.get(p.localId)!.url,
@@ -313,6 +317,7 @@ export function useComposer({
     canPublish,
     photos,
     details,
+    currency,
     defaultAlt,
     turnaroundDays,
     username,

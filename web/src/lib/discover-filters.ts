@@ -32,9 +32,13 @@ export const CHIP_LABELS: Record<ChipKey, string> = {
 };
 
 /** The city chip names the viewer's city until tapped, then reads Near Me. */
-export function chipLabel(key: ChipKey, lit: boolean, city: string): string {
+export function chipLabel(
+  key: ChipKey,
+  lit: boolean,
+  city: string | null,
+): string {
   if (key !== "city") return CHIP_LABELS[key];
-  return lit ? "Near Me" : city;
+  return lit || !city ? "Near Me" : city;
 }
 
 /** Style tags each category keeps; "all" keeps everything. */
@@ -100,8 +104,11 @@ export interface DiscoverFilters {
   nearMe: boolean;
   category: Exclude<ExploreCategory, "all"> | null;
   band: PriceBand | null;
-  /** The currency the band is read in; only posts priced in it match. */
-  currency: string;
+  /**
+   * The currency the band is read in; only posts priced in it match. Null
+   * until the viewer's currency or a pick names one (C72).
+   */
+  currency: string | null;
   city: string | null;
   sort: ExploreSort;
 }
@@ -111,7 +118,7 @@ export const DEFAULT_FILTERS: DiscoverFilters = {
   nearMe: false,
   category: null,
   band: null,
-  currency: "NGN",
+  currency: null,
   city: null,
   sort: "bestMatch",
 };
@@ -155,8 +162,15 @@ export function wantsProximity(f: DiscoverFilters): boolean {
   return f.fitsYou || f.nearMe;
 }
 
+/** The band currency the dialog starts on: the viewer's own when the band offers it. */
+export function bandCurrencyFor(viewer: string | null): string | null {
+  return viewer && (PRICE_CURRENCIES as readonly string[]).includes(viewer)
+    ? viewer
+    : null;
+}
+
 function inBand(post: Post, f: DiscoverFilters): boolean {
-  const edges = BAND_EDGES[f.currency];
+  const edges = f.currency ? BAND_EDGES[f.currency] : undefined;
   if (
     f.band === null ||
     post.base_price_cents === null ||
@@ -209,13 +223,14 @@ export function applyFilters(
   return kept;
 }
 
-/** The Figma band chip copy with the currency's own symbol (C60). */
+/** The Figma band chip copy with the currency's own symbol (C60); null for a currency with no bands. */
 export function bandLabel(
   band: PriceBand,
   currency: string,
   money: (minor: number, currency: string) => string,
-): string {
-  const edges = BAND_EDGES[currency] ?? BAND_EDGES.NGN;
+): string | null {
+  const edges = BAND_EDGES[currency];
+  if (!edges) return null;
   if (band === "budget") return `Under ${money(edges[0], currency)}`;
   if (band === "mid") {
     return `${money(edges[0], currency)} to ${money(edges[1], currency)}`;

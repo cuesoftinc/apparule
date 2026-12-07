@@ -14,7 +14,9 @@ import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useExplore } from "@/controllers/use-explore";
 import { useLiveBoard } from "@/controllers/use-live-board";
+import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import {
+  bandCurrencyFor,
   chipLabel,
   chipSelection,
   CHIP_ORDER,
@@ -89,7 +91,8 @@ export function ExploreView() {
   );
   const sentinel = useRef<HTMLDivElement>(null);
 
-  const viewerCity = account?.profile_location?.city ?? "Lagos";
+  const viewerCity = account?.profile_location?.city || null;
+  const bandCurrency = bandCurrencyFor(useViewerCurrency());
   const lit = chipSelection(explore.filters);
   const searching = explore.submitted !== null;
   const { loadMore, caughtUp, loading, loadingMore } = explore;
@@ -124,7 +127,9 @@ export function ExploreView() {
   const looksTitle = searching
     ? "Looks"
     : explore.filters.nearMe
-      ? `Looks Near You · ${viewerCity}`
+      ? viewerCity
+        ? `Looks Near You · ${viewerCity}`
+        : "Looks Near You"
       : "Looks for You";
 
   const designers = allDesigners
@@ -362,6 +367,7 @@ export function ExploreView() {
         filters={explore.filters}
         cities={cities}
         viewerCity={viewerCity}
+        bandCurrency={bandCurrency}
         onApply={explore.setFilters}
       />
 

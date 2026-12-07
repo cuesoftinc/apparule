@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+const viewerCurrency = vi.hoisted(() => ({ code: "NGN" as string | null }));
+vi.mock("@/controllers/use-viewer-currency", () => ({
+  useViewerCurrency: () => viewerCurrency.code,
+}));
 import { PostCard } from "./PostCard";
 import { fixturePost } from "./fixtures";
 
@@ -151,6 +155,19 @@ describe("PostCard (Figma Feed Post)", () => {
     expect(screen.getByText("£720")).toBeInTheDocument();
     expect(screen.getByText("about ₦1.2m")).toBeInTheDocument();
     expect(screen.getByTestId("fits-badge")).toHaveTextContent("Fits You");
+  });
+
+  it("the hint is in the viewer's own currency, and absent when unknown", () => {
+    const post = { ...fixturePost, currency: "GBP", base_price_cents: 72000 };
+    viewerCurrency.code = "USD";
+    const { unmount } = render(<PostCard post={post} />);
+    expect(screen.getByText("about $792")).toBeInTheDocument();
+    expect(screen.queryByText(/about ₦/)).not.toBeInTheDocument();
+    unmount();
+    viewerCurrency.code = null;
+    render(<PostCard post={post} />);
+    expect(screen.queryByText(/^about /)).not.toBeInTheDocument();
+    viewerCurrency.code = "NGN";
   });
 
   it("naira prices carry no hint and no badge without fits_you", () => {

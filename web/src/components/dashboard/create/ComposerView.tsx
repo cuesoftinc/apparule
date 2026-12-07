@@ -29,10 +29,10 @@ import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
   CAPTION_MAX,
   FABRIC_MAX,
-  POST_CURRENCY,
   STYLE_TAGS,
   useComposer,
 } from "@/controllers/use-composer";
+import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { currencySymbol } from "@/lib/format";
 import { useToasts } from "../toast-context";
 
@@ -66,9 +66,11 @@ export function ComposerView() {
   const { account, status } = useAuth();
   const router = useRouter();
   const { showToast } = useToasts();
+  const currency = useViewerCurrency();
   const composer = useComposer({
     username: account?.username ?? "",
     designerName: account?.display_name ?? "designer",
+    currency,
     onPublished: () =>
       showToast({ kind: "success", message: "Outfit published" }),
   });
@@ -212,13 +214,17 @@ export function ComposerView() {
 
             <LineInput
               label="Base Price"
-              prefix={currencySymbol(POST_CURRENCY)}
+              prefix={currency ? currencySymbol(currency) : undefined}
               inputMode="decimal"
               placeholder="0"
-              value={details.quote ? "" : details.price}
-              disabled={details.quote}
+              value={details.quote || !currency ? "" : details.price}
+              disabled={details.quote || !currency}
               onChange={(event) => update({ price: event.target.value })}
-              helper="Customers see this as the starting price."
+              helper={
+                currency
+                  ? "Customers see this as the starting price."
+                  : "Add your country in Settings to set a price. Until then, quote each request."
+              }
             />
 
             <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">

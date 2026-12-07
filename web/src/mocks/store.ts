@@ -30,7 +30,8 @@ import type {
 } from "@/models";
 import { canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
-import { currencyExponent } from "@/lib/format";
+import { CURRENCIES } from "@/lib/currencies.generated";
+import { BAND_EDGES } from "@/lib/discover-filters";
 import { MockApiError } from "./http";
 import { seedChat, type ChatState } from "./messages-store";
 import {
@@ -620,6 +621,7 @@ export class MockStore {
     priceBand?: "budget" | "mid" | "premium",
     maxTurnaroundDays?: number,
     nearMe?: boolean,
+    priceCurrency?: string,
   ): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
     let posts = [...this.posts];
@@ -637,14 +639,18 @@ export class MockStore {
     if (tags && tags.length > 0) {
       posts = posts.filter((p) => tags.some((t) => p.style_tags.includes(t)));
     }
-    if (priceBand) {
-      // bands: budget <25k, mid 25–100k, premium >100k NGN (api.md §5)
+    const edges = priceCurrency ? BAND_EDGES[priceCurrency] : undefined;
+    if (priceBand && edges) {
+      // A band is read in its own currency and matches only posts priced in
+      // it; a band without a currency filters nothing (api.md §5).
       posts = posts.filter((p) => {
-        if (p.base_price_cents === null) return false;
-        const major = p.base_price_cents / 10 ** currencyExponent(p.currency);
-        if (priceBand === "budget") return major < 25_000;
-        if (priceBand === "mid") return major >= 25_000 && major <= 100_000;
-        return major > 100_000;
+        if (p.base_price_cents === null || p.currency !== priceCurrency) {
+          return false;
+        }
+        const minor = p.base_price_cents;
+        if (priceBand === "budget") return minor < edges[0];
+        if (priceBand === "mid") return minor >= edges[0] && minor <= edges[1];
+        return minor > edges[1];
       });
     }
     if (maxTurnaroundDays !== undefined) {
@@ -692,11 +698,23 @@ export class MockStore {
       caption: string;
       style_tags: string[];
       base_price_cents: number | null;
+      /** The ISO 4217 code of the price; a price never goes without one. */
+      currency?: string;
       turnaround_days: number;
       media: { url: string; alt_text: string }[];
     },
   ): Post {
     const account = this.accountByUsername(designerUsername);
+    // Like the API (C37, C72): a price carries the currency its designer
+    // named, none is assumed, and a post with no price carries none.
+    const currency = (input.currency ?? "").trim().toUpperCase();
+    if (input.base_price_cents !== null && !CURRENCIES[currency]) {
+      throw new MockApiError(
+        "validation_failed",
+        "base_price_cents needs its currency: a supported ISO 4217 code",
+        422,
+      );
+    }
     const designer = this.designerByUsername(designerUsername);
     // Posting is allowed pre-KYC; accepting requests is not (flows/designer.md
     // §1 — the A-2 gate lives on createRequest as `post_unavailable`).
@@ -727,7 +745,7 @@ export class MockStore {
       caption: input.caption,
       style_tags: input.style_tags,
       base_price_cents: input.base_price_cents,
-      currency: "NGN",
+      currency: input.base_price_cents === null ? "" : currency,
       turnaround_days: input.turnaround_days,
       media: input.media.map((m, i) => ({
         id: `${postId}-m${i}`,

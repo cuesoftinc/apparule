@@ -63,8 +63,10 @@ export interface DiscoverFiltersDialogProps {
   filters: DiscoverFilters;
   /** Cities of the designers in the loaded results. */
   cities: string[];
-  /** The viewer's own city, the label of the place chip. */
-  viewerCity: string;
+  /** The viewer's own city, the label of the place chip; null when unknown. */
+  viewerCity: string | null;
+  /** The band currency a fresh draft starts on (the viewer's own); null leaves the pick to the viewer. */
+  bandCurrency?: string | null;
   onApply: (filters: DiscoverFilters) => void;
 }
 
@@ -74,6 +76,7 @@ export function DiscoverFiltersDialog({
   filters,
   cities,
   viewerCity,
+  bandCurrency = null,
   onApply,
 }: DiscoverFiltersDialogProps) {
   return (
@@ -90,6 +93,7 @@ export function DiscoverFiltersDialog({
           initial={filters}
           cities={cities}
           viewerCity={viewerCity}
+          bandCurrency={bandCurrency}
           onApply={(next) => {
             onApply(next);
             onOpenChange(false);
@@ -104,14 +108,20 @@ function FiltersBody({
   initial,
   cities,
   viewerCity,
+  bandCurrency,
   onApply,
 }: {
   initial: DiscoverFilters;
   cities: string[];
-  viewerCity: string;
+  viewerCity: string | null;
+  bandCurrency: string | null;
   onApply: (filters: DiscoverFilters) => void;
 }) {
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState<DiscoverFilters>(() =>
+    initial.currency === null
+      ? { ...initial, currency: bandCurrency }
+      : initial,
+  );
   const set = (patch: Partial<DiscoverFilters>) =>
     setDraft((d) => ({ ...d, ...patch }));
 
@@ -145,7 +155,7 @@ function FiltersBody({
             />
           ))}
           <Chip
-            label={viewerCity}
+            label={viewerCity ?? "Near Me"}
             kind={draft.nearMe ? "selected" : "default"}
             onClick={() => set({ nearMe: !draft.nearMe })}
           />
@@ -175,16 +185,25 @@ function FiltersBody({
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-x-2 gap-y-5">
-          {BANDS.map((band) => (
-            <Chip
-              key={band}
-              label={bandLabel(band, draft.currency, formatMoney)}
-              kind={draft.band === band ? "selected" : "default"}
-              onClick={() => set({ band: draft.band === band ? null : band })}
-            />
-          ))}
-        </div>
+        {draft.currency ? (
+          <div className="flex flex-wrap gap-x-2 gap-y-5">
+            {BANDS.map((band) => {
+              const label = draft.currency
+                ? bandLabel(band, draft.currency, formatMoney)
+                : null;
+              return label ? (
+                <Chip
+                  key={band}
+                  label={label}
+                  kind={draft.band === band ? "selected" : "default"}
+                  onClick={() =>
+                    set({ band: draft.band === band ? null : band })
+                  }
+                />
+              ) : null;
+            })}
+          </div>
+        ) : null}
       </Section>
 
       {cities.length > 0 ? (
@@ -216,7 +235,12 @@ function FiltersBody({
       </Section>
 
       <div className="sticky -bottom-5 -mx-5 mt-8 grid grid-cols-2 gap-3 bg-bg-elev px-5 pb-5 pt-1">
-        <Button kind="tonal" onClick={() => setDraft(DEFAULT_FILTERS)}>
+        <Button
+          kind="tonal"
+          onClick={() =>
+            setDraft({ ...DEFAULT_FILTERS, currency: bandCurrency })
+          }
+        >
           Reset
         </Button>
         <Button onClick={() => onApply(draft)}>Show Results</Button>
