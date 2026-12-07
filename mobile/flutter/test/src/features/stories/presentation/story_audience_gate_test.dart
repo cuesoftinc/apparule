@@ -65,6 +65,9 @@ Future<StoryAudience> _postWith(
     await tester.pump(const Duration(milliseconds: 100));
   }
   expect(find.text('Followers'), findsOneWidget);
+  // The edit stage is the first to read the account: let it land.
+  await tester.pump();
+  await tester.pump();
   await tester.tap(find.text('Followers'));
   await tester.pump();
   expect(find.text(shown), findsOneWidget);
