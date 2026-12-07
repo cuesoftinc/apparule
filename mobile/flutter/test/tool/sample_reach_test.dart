@@ -81,6 +81,34 @@ void main() {
     ]);
   });
 
+  test('a fake kept or built outside the fakes, in any form', () {
+    write(
+      'features/a/data/a_service.dart',
+      'class AServiceFake implements AService {\n'
+          '  AServiceFake({this.delay});\n'
+          '  factory AServiceFake.slow() => AServiceFake(delay: 1);\n'
+          '}\n'
+          'final aServiceProvider = Provider<AService>((ref) {\n'
+          '  final s = 1;\n'
+          '  return BServiceFake();\n'
+          '});\n',
+    );
+    write(
+      'features/a/data/a_proof.dart',
+      'final CameraServiceFake _fake = const CameraServiceFake();\n',
+    );
+    write('app/di.dart', 'final o = aServiceProvider.overrideWith(f);\n');
+    expect(scan(), <String>[
+      at('features/a/data/a_proof.dart', 'builds CameraServiceFake'),
+      at('features/a/data/a_service.dart', 'builds AServiceFake'),
+      at('features/a/data/a_service.dart', 'builds BServiceFake'),
+      at(
+        'features/a/data/a_service.dart',
+        'keeps AServiceFake outside a _fake.dart file',
+      ),
+    ]);
+  });
+
   test('a provider defaulting to a fake that di.dart does not override', () {
     write(
       'features/a/data/a_repository.dart',
@@ -97,14 +125,26 @@ void main() {
     ]);
   });
 
-  test('a dev seed path as a value, not as a check', () {
+  test('a dev seed or bundle path, outside the one seed resolver', () {
     write(
       'features/a/domain/a.dart',
       "const front = '/demo/front.jpg';\n"
-          "bool seeded(String u) => u.startsWith('/social/');\n",
+          "bool seeded(String u) => u.startsWith('/social/');\n"
+          "const still = 'assets/seed/dev/still.png';\n",
+    );
+    write(
+      'core/utils/seed_media.dart',
+      "Image a(String u) => u.startsWith('/social/')\n"
+          "    ? AssetImage('assets/seed/dev\$u')\n"
+          '    : NetworkImage(u);\n',
     );
     expect(scan(), <String>[
+      at(
+        'features/a/domain/a.dart',
+        'points at dev bundle assets/seed/dev/still.png',
+      ),
       at('features/a/domain/a.dart', 'points at dev seed path /demo/front.jpg'),
+      at('features/a/domain/a.dart', 'points at dev seed path /social/'),
     ]);
   });
 
@@ -142,7 +182,17 @@ void main() {
       'core/ui/picker.dart',
       "const c = [CurrencyChoice(currency: 'EUR', name: 'Euro')];\n",
     );
+    write(
+      'core/utils/rates.dart',
+      "const r = [(currency: 'GBP', perUnit: 1650), (currency: 'EUR', perUnit: 1400)];\n",
+    );
+    write(
+      'core/utils/bands.dart',
+      "const b = {'GBP': 40000, 'EUR': 100000};\n",
+    );
     expect(scan(), <String>[
+      at('core/utils/bands.dart', 'hard-codes a per-currency table'),
+      at('core/utils/rates.dart', 'hard-codes a per-currency table'),
       at('features/a/domain/a.dart', 'hard-codes NGN as a default'),
       at('features/b/domain/b.dart', 'hard-codes USD as a default'),
       at('features/c/domain/c.dart', 'hard-codes GH as a default'),
@@ -156,13 +206,15 @@ void main() {
       'features/a/data/a_repository_fake.dart',
       'features/a/data/a_repository_states.dart',
       'core/sample/sample_world.dart',
+      'app/prod_overrides.dart',
     ];
     for (final path in dev) {
       write(
         path,
         "import 'package:apparule/src/core/sample/sample_media.dart';\n"
         "const a = '/social/avatars/a.jpg';\n"
-        "final c = x ?? 'NGN';\n",
+        "final c = x ?? 'NGN';\n"
+        "final f = CameraServiceFake();\n",
       );
     }
     expect(scan(), isEmpty);
