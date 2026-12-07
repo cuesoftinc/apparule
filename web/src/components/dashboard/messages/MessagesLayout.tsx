@@ -35,20 +35,31 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
   const inbox = useInbox(folder);
 
   const empty = !inbox.loading && !inbox.error && inbox.items.length === 0;
-  // Bare only when nothing waits in Requests either: the folder tabs stay
-  // while a request is unread, so it is never out of reach.
+  // Bare only once Requests is known to hold nothing, read or unread: the
+  // folder tabs stay while any request waits, or while that is unknown, so a
+  // request is never out of reach.
   const bare =
     folder === "primary" &&
     empty &&
     selectedId === null &&
-    inbox.unread.requests === 0;
+    inbox.hasRequests === false;
+  // What the inbox shows changed: the prompt beside it re-measures its line.
+  const listKey = [
+    folder,
+    inbox.loading,
+    inbox.error,
+    inbox.items.length,
+    query,
+    unreadOnly,
+  ].join("|");
 
   const ctx = useMemo(
     () => ({
       openCompose: () => setComposeOpen(true),
       inboxLoading: inbox.loading && folder === "primary",
+      listKey,
     }),
-    [inbox.loading, folder],
+    [inbox.loading, folder, listKey],
   );
 
   const inboxPane = (

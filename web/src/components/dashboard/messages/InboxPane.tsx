@@ -317,32 +317,47 @@ export function InboxPane({
   );
 }
 
-/** Right pane when no chat is open (DM1 "Your messages"). */
-export function NoChatSelected({ onNew }: { onNew: () => void }) {
+/**
+ * Right pane when no chat is open (DM1 "Your messages"). `topInset` moves the
+ * top of its state area down to the top of a state shown in the inbox beside
+ * it, so the two blocks share one centre line.
+ */
+export function NoChatSelected({
+  onNew,
+  topInset = 0,
+}: {
+  onNew: () => void;
+  topInset?: number;
+}) {
   return (
     <div
       data-testid="no-chat-selected"
-      data-messages-state=""
-      className="flex flex-1 flex-col items-center justify-center px-6"
+      className="flex min-h-0 flex-1 flex-col"
+      style={topInset > 0 ? { paddingTop: topInset } : undefined}
     >
-      <div className="flex flex-col items-center gap-3 text-center">
-        <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent">
-          <Send size={28} aria-hidden />
-        </span>
-        <h2 className="font-display text-[18px] font-medium leading-[22px] text-text">
-          Your messages
-        </h2>
-        <p className="text-body text-text-2">
-          Pick a conversation or start a new one.
-        </p>
-        <Button
-          kind="tonal"
-          size="sm"
-          className="h-11 rounded-card px-5"
-          onClick={onNew}
-        >
-          New Message
-        </Button>
+      <div
+        data-messages-state=""
+        className="flex flex-1 flex-col items-center justify-center px-6"
+      >
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent">
+            <Send size={28} aria-hidden />
+          </span>
+          <h2 className="font-display text-[18px] font-medium leading-[22px] text-text">
+            Your messages
+          </h2>
+          <p className="text-body text-text-2">
+            Pick a conversation or start a new one.
+          </p>
+          <Button
+            kind="tonal"
+            size="sm"
+            className="h-11 rounded-card px-5"
+            onClick={onNew}
+          >
+            New Message
+          </Button>
+        </div>
       </div>
     </div>
   );
