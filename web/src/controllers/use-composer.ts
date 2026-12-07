@@ -274,13 +274,18 @@ export function useComposer({
     if (!live()) return null;
     const alt = details.altText.trim() || defaultAlt;
     const notes = details.fabricNotes.trim();
+    const priceMinor = details.quote
+      ? null
+      : inputToMinor(details.price, POST_CURRENCY);
     try {
       const post = await postsRepo.create({
         caption: [details.caption.trim(), notes].filter(Boolean).join("\n"),
         style_tags: details.styleTags.map((t) => t.toLowerCase()),
-        base_price_cents: details.quote
-          ? null
-          : inputToMinor(details.price, POST_CURRENCY),
+        base_price_cents: priceMinor,
+        price:
+          priceMinor === null
+            ? null
+            : { amount_minor: priceMinor, currency: POST_CURRENCY },
         turnaround_days: turnaroundDays,
         media: photos.map((p) => ({
           url: uploaded.get(p.localId)!.url,

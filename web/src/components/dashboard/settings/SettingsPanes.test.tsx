@@ -287,6 +287,50 @@ describe("LocationPane", () => {
     );
   });
 
+  it("assumes no country: a city waits for one, then saves the pick", async () => {
+    data = settingsData({
+      account: { ...data.account!, profile_location: null },
+    });
+    render(<LocationPane />);
+    expect(screen.getByLabelText("Country")).toHaveTextContent(
+      "Select your country",
+    );
+    await userEvent.type(screen.getByLabelText("City"), "Accra");
+    const save = screen.getByRole("button", { name: "Save Location" });
+    expect(save).toBeDisabled();
+    await userEvent.click(screen.getByLabelText("Country"));
+    await userEvent.click(await screen.findByRole("option", { name: "Ghana" }));
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    expect(data.updateAccount).toHaveBeenCalledWith({
+      profile_location: { city: "Accra", state: "Accra", country: "GH" },
+    });
+  });
+
+  it("saves a country alone, and Not Set with no city clears it", async () => {
+    render(<LocationPane />);
+    await userEvent.clear(screen.getByLabelText("City"));
+    await userEvent.clear(screen.getByLabelText("State"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save Location" }),
+    );
+    expect(data.updateAccount).toHaveBeenLastCalledWith({
+      profile_location: { city: "", state: "", country: "NG" },
+    });
+    await userEvent.clear(screen.getByLabelText("City"));
+    await userEvent.clear(screen.getByLabelText("State"));
+    await userEvent.click(screen.getByLabelText("Country"));
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Not set" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save Location" }),
+    );
+    expect(data.updateAccount).toHaveBeenLastCalledWith({
+      profile_location: null,
+    });
+  });
+
   it("shows a save failure in the pane", async () => {
     data = settingsData({
       updateAccount: vi.fn().mockRejectedValue(new Error()),

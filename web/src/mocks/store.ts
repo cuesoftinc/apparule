@@ -19,6 +19,7 @@ import type {
   NotificationPrefs,
   PrivacyPrefs,
   OrderStatus,
+  PayoutBanks,
   Post,
   PublicProfile,
   Report,
@@ -1865,6 +1866,33 @@ export class MockStore {
       account_name: account.display_name.toUpperCase(),
       bank_code: bankCode,
       account_number: accountNumber,
+    };
+  }
+
+  /**
+   * GET /designer/banks: payouts follow the profile's own country and reach
+   * Nigeria only today (the API's rule); anywhere else, or with no country,
+   * there is no bank list to submit.
+   */
+  payoutBanks(username: string): PayoutBanks {
+    const account = this.accountByUsername(username);
+    if (!this.designerByUsername(username)) {
+      throw new MockApiError(
+        "designer_profile_required",
+        "Enable a designer profile first",
+        403,
+      );
+    }
+    const country = (account.profile_location?.country ?? "").toUpperCase();
+    const available = country === "NG";
+    return {
+      country,
+      available,
+      items: available
+        ? Object.entries(BANK_NAMES)
+            .map(([code, name]) => ({ code, name, country }))
+            .sort((a, b) => a.name.localeCompare(b.name))
+        : [],
     };
   }
 

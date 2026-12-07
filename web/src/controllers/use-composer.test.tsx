@@ -139,6 +139,7 @@ describe("useComposer", () => {
         caption: "First drop",
         style_tags: ["adire"],
         base_price_cents: 8_500_000,
+        price: { amount_minor: 8_500_000, currency: "NGN" },
         turnaround_days: 14,
         media: [
           expect.objectContaining({
@@ -160,7 +161,7 @@ describe("useComposer", () => {
     act(() => result.current.update({ quote: true, price: "5" }));
     await act(() => result.current.publish());
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ base_price_cents: null }),
+      expect.objectContaining({ base_price_cents: null, price: null }),
     );
   });
 
