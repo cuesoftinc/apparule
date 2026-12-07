@@ -35,23 +35,36 @@ void main() {
 
   // The payout-account read fails on purpose: the signed-in account never
   // depends on it.
-  StubAdapter adapter({required bool designer, Object? band = '18_plus'}) =>
-      StubAdapter(
-        (options, _) => switch (options.path) {
-          '/api/v1/me' => stubJson(200, <String, Object?>{
-            'id': 'acct-ada',
-            'username': 'ada.okafor',
-            'display_name': 'Ada Okafor',
-            'avatar_url': 'https://media.example/avatars/ada.jpg',
-            'designer': <String, Object?>{'enabled': designer},
-            'age_band': band,
-          }),
-          _ => stubJson(500, <String, Object?>{}),
+  StubAdapter adapter({
+    required bool designer,
+    Object? band = '18_plus',
+    bool staff = false,
+  }) => StubAdapter(
+    (options, _) => switch (options.path) {
+      '/api/v1/me' => stubJson(200, <String, Object?>{
+        'id': 'acct-ada',
+        'username': 'ada.okafor',
+        'display_name': 'Ada Okafor',
+        'avatar_url': 'https://media.example/avatars/ada.jpg',
+        'designer': <String, Object?>{'enabled': designer},
+        'age_band': band,
+        'is_staff': staff,
+        'profile_location': <String, Object?>{
+          'city': 'Accra',
+          'state': 'Greater Accra',
+          'country': 'GH',
         },
-      );
+      }),
+      _ => stubJson(500, <String, Object?>{}),
+    },
+  );
 
-  Dio server({required bool designer, Object? band = '18_plus'}) =>
-      Dio()..httpClientAdapter = adapter(designer: designer, band: band);
+  Dio server({
+    required bool designer,
+    Object? band = '18_plus',
+    bool staff = false,
+  }) => Dio()
+    ..httpClientAdapter = adapter(designer: designer, band: band, staff: staff);
 
   int meReads(StubAdapter stub) =>
       stub.requests.where((r) => r.options.path == '/api/v1/me').length;
@@ -91,8 +104,54 @@ void main() {
       expect(viewer.isAdult, band == '18_plus');
       expect(viewer.canPostToEveryone, everyone);
       expect(viewer.canHostLive, everyone);
+      expect(viewer.canAdvertise, everyone);
     });
   }
+
+  // live.go checkLiveHost: a designer first, then staff skip the age check;
+  // stories.go and ads.go have no staff exception; events.go lets staff
+  // create, and refuses a venue only from a host designer under 18.
+  for (final (designer, band, staff, live, everyone, events, venue)
+      in <(bool, Object?, bool, bool, bool, bool, bool)>[
+        (true, null, true, true, false, true, false),
+        (true, '13_17', true, true, false, true, false),
+        (true, '18_plus', true, true, true, true, true),
+        (false, null, true, false, false, true, true),
+        (false, '18_plus', false, false, false, false, false),
+        (true, '13_17', false, false, false, true, false),
+        (true, '18_plus', false, true, true, true, true),
+      ]) {
+    test('designer $designer, band $band, staff $staff: live $live, '
+        'everyone $everyone, events $events, venue $venue', () async {
+      final viewer = await read(<Override>[
+        apiClientProvider.overrideWithValue(
+          server(designer: designer, band: band, staff: staff),
+        ),
+        ...prodOverrides(apiUrl: storeApiUrl),
+      ]);
+      expect(viewer.isStaff, staff);
+      expect(viewer.canHostLive, live);
+      expect(viewer.canPostToEveryone, everyone);
+      expect(viewer.canAdvertise, everyone);
+      expect(viewer.canHostEvents, events);
+      expect(viewer.canSetEventVenue, venue);
+    });
+  }
+
+  test("the account's own country comes from its profile location", () async {
+    final viewer = await read(<Override>[
+      apiClientProvider.overrideWithValue(server(designer: true)),
+      ...prodOverrides(apiUrl: storeApiUrl),
+    ]);
+    expect(viewer.country, 'GH');
+    expect(
+      SignedInViewer.fromMe(<String, dynamic>{
+        'id': 'a',
+        'username': 'a',
+      }).country,
+      isEmpty,
+    );
+  });
 
   test('the screens and the social repositories share one /me read, and '
       'the payout account is never read', () async {

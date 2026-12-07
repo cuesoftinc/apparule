@@ -450,6 +450,44 @@ void main() {
       expect(find.byType(EditableText), findsWidgets);
     });
 
+    // live.go checkLiveHost: staff host without a band, but only as designers.
+    for (final band in <String?>['13_17', null]) {
+      testWidgets('a staff designer with age band $band reaches the setup', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          const GoLiveScreen(),
+          me: <String, Object?>{
+            'id': 'acc-zainab',
+            'username': 'zainab',
+            'designer': <String, Object?>{'enabled': true},
+            'age_band': band,
+            'is_staff': true,
+          },
+        );
+        expect(find.text('Live is for designers'), findsNothing);
+        expect(find.byType(EditableText), findsWidgets);
+      });
+    }
+
+    testWidgets('a staff account with no designer profile is told why', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const GoLiveScreen(),
+        me: <String, Object?>{
+          'id': 'acc-staff',
+          'username': 'staff',
+          'age_band': '18_plus',
+          'is_staff': true,
+        },
+      );
+      expect(find.text('Live is for designers'), findsOneWidget);
+      expect(find.byType(EditableText), findsNothing);
+    });
+
     testWidgets('a designer previews, names the live and opens the channel', (
       tester,
     ) async {
