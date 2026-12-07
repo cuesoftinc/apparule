@@ -49,7 +49,7 @@ export function MessageActionsDialog({
       onOpenChange={(o) => !o && close()}
     >
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-scrim/50 motion-reduce:animate-none" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/50 motion-reduce:animate-none" />
         <RadixDialog.Content
           aria-describedby={undefined}
           data-testid="message-actions"

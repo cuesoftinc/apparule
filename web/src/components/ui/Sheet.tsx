@@ -77,7 +77,7 @@ export function Sheet({
       <RadixDialog.Portal>
         <RadixDialog.Overlay
           className={clsx(
-            "fixed inset-0 z-30 motion-reduce:animate-none",
+            "fixed inset-0 z-40 motion-reduce:animate-none",
             compact ? "bg-black/[0.36]" : "bg-black/50",
           )}
         />

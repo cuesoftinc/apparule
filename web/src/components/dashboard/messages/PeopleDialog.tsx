@@ -197,7 +197,7 @@ export function PeopleDialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={close}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-scrim/40 motion-reduce:animate-none" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40 motion-reduce:animate-none" />
         <RadixDialog.Content
           aria-describedby={undefined}
           data-testid="people-dialog"

@@ -25,7 +25,7 @@ export function PostDialog({
   return (
     <RadixDialog.Root open={postId !== null} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-black/50 motion-reduce:animate-none" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/50 motion-reduce:animate-none" />
         <RadixDialog.Content
           aria-modal="true"
           aria-describedby={undefined}
