@@ -418,8 +418,9 @@ describe("profile", () => {
     expect(saved.display_name).toBe(name);
     expect(store.me("amara.designs").bio).toBe("Bridal and aṣọ-òkè.");
     const profile = store.profileFor("amara.designs", "kiki.adeyemi");
-    expect(profile.designer?.display_name).toBe(name);
-    expect(profile.designer?.bio).toBe("Bridal and aṣọ-òkè.");
+    if (profile.kind !== "designer") throw new Error("not a designer profile");
+    expect(profile.designer.display_name).toBe(name);
+    expect(profile.designer.bio).toBe("Bridal and aṣọ-òkè.");
     const posts = store.postsBy("amara.designs", "kiki.adeyemi");
     expect(posts.length).toBeGreaterThan(0);
     expect(posts.every((p) => p.designer.display_name === name)).toBe(true);
@@ -447,7 +448,7 @@ describe("profile", () => {
       store.me(actorUsername(actorRequest("amara.designs"))).username,
     ).toBe("amara.studio");
     const profile = store.profileFor("amara.studio", "kiki.adeyemi");
-    expect(profile.kind).toBe("designer");
+    if (profile.kind !== "designer") throw new Error("not a designer profile");
     expect(profile.viewer_follows).toBe(true);
     expect(
       store.postsBy("amara.studio", "kiki.adeyemi").length,
