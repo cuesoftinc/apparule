@@ -1,4 +1,5 @@
-// Inbox controller: a folder at a time, failures, unread counts, refresh events.
+// Inbox controller: a folder at a time, failures, unread counts, refresh events,
+// late answers for a folder no longer shown, and whether Requests holds anything.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { InboxItem } from "@/models";
@@ -92,5 +93,63 @@ describe("useInbox", () => {
     expect(result.current.items.map((i) => i.id)).toEqual(["a", "b"]);
     expect(result.current.hasMore).toBe(false);
     expect(repo.inbox).toHaveBeenLastCalledWith("primary", "n1");
+  });
+
+  it("an answer for the folder left behind never replaces the one shown", async () => {
+    let lateRequests: (v: unknown) => void = () => undefined;
+    const { result, rerender } = renderHook(({ f }) => useInbox(f), {
+      initialProps: { f: "requests" as "primary" | "requests" },
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    // a refresh of Requests is still on its way when Primary is chosen
+    repo.inbox.mockImplementationOnce(
+      () => new Promise((resolve) => (lateRequests = resolve)),
+    );
+    await act(async () => {
+      window.dispatchEvent(new Event(INBOX_REFRESH_EVENT));
+    });
+    repo.inbox.mockResolvedValue({ items: [row("p1")], next_cursor: null });
+    rerender({ f: "primary" });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      lateRequests({ items: [row("r1")], next_cursor: null });
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.items.map((i) => i.id)).toEqual(["p1"]);
+  });
+
+  it("an empty Primary asks whether Requests holds anything, read or not", async () => {
+    repo.unread.mockResolvedValue({ primary: 0, requests: 0 });
+    repo.inbox.mockImplementation((folder: string) =>
+      Promise.resolve({
+        items: folder === "requests" ? [row("read-request")] : [],
+        next_cursor: null,
+      }),
+    );
+    const { result } = renderHook(() => useInbox("primary"));
+    await waitFor(() => expect(result.current.hasRequests).toBe(true));
+    expect(repo.inbox).toHaveBeenCalledWith("requests");
+  });
+
+  it("Requests is known empty only once it has been read as empty", async () => {
+    repo.inbox.mockImplementation((folder: string) =>
+      folder === "requests"
+        ? Promise.reject(new Error("down"))
+        : Promise.resolve({ items: [], next_cursor: null }),
+    );
+    const { result } = renderHook(() => useInbox("primary"));
+    await waitFor(() => expect(repo.inbox).toHaveBeenCalledWith("requests"));
+    expect(result.current.hasRequests).toBeNull();
+    repo.inbox.mockResolvedValue({ items: [], next_cursor: null });
+    await act(async () => {
+      window.dispatchEvent(new Event(INBOX_REFRESH_EVENT));
+    });
+    await waitFor(() => expect(result.current.hasRequests).toBe(false));
+  });
+
+  it("a Primary with conversations does not ask about Requests", async () => {
+    const { result } = renderHook(() => useInbox("primary"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(repo.inbox).not.toHaveBeenCalledWith("requests");
   });
 });
