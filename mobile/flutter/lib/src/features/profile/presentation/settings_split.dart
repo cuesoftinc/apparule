@@ -112,7 +112,7 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
 
 /// The Settings list's width in panes [width] wide.
 double settingsListWidth(double width) =>
-    width >= 700 ? 389 : (width * 0.44).clamp(280.0, 340.0).roundToDouble();
+    width >= 800 ? 389 : (width * 0.44).clamp(280.0, 340.0).roundToDouble();
 
 /// A Settings route: the page itself on a phone, the panes with that page
 /// open on a medium or expanded window.

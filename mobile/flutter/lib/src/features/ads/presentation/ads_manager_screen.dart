@@ -177,8 +177,13 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
     );
     if (!panes) return YouInset(child: manager);
     return SplitPanes(
-      primaryWidth: (width) =>
-          (width * 0.38).clamp(340.0, 420.0).roundToDouble(),
+      // The list grows with large text so its rows keep their badge.
+      primaryWidth: (width) {
+        final least = YouMetrics.scaledMin(context, 340);
+        final floor = least < width / 2 ? least : width / 2;
+        final roof = floor > 420 ? floor : 420.0;
+        return (width * 0.38).clamp(floor, roof).roundToDouble();
+      },
       primary: manager,
       secondary: PaneBack(
         onBack: () {},

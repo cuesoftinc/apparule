@@ -82,37 +82,23 @@ class CampaignRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpaceTokens.s4),
-                    LayoutBuilder(
-                      builder: (context, line) => Row(
-                        children: <Widget>[
-                          // Never wider than the line: at large text the
-                          // badge ellipsizes instead of overflowing.
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: spendLine == null
-                                  ? line.maxWidth
-                                  : line.maxWidth - AppSpaceTokens.s8,
-                            ),
-                            child: AppBadge(
-                              label: statusLabel,
-                              kind: status.badge,
-                            ),
-                          ),
-                          if (spendLine != null) ...<Widget>[
-                            const SizedBox(width: AppSpaceTokens.s8),
-                            Flexible(
-                              child: Text(
-                                spendLine!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.caption.copyWith(
-                                  color: colors.textSecondary,
-                                ),
+                    Row(
+                      children: <Widget>[
+                        AppBadge(label: statusLabel, kind: status.badge),
+                        if (spendLine != null) ...<Widget>[
+                          const SizedBox(width: AppSpaceTokens.s8),
+                          Flexible(
+                            child: Text(
+                              spendLine!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.caption.copyWith(
+                                color: colors.textSecondary,
                               ),
                             ),
-                          ],
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   ],
                 ),

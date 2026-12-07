@@ -280,8 +280,9 @@ class YouLead extends StatelessWidget {
   }
 }
 
-/// A picture that fills its box from the top, or the Raised fill while it
-/// is missing (the box under it draws the fill).
+/// A picture that fills its box around its centre (a face stays in a wide
+/// band), or the Raised fill while it is missing (the box under it draws
+/// the fill).
 class YouCoverImage extends StatelessWidget {
   const YouCoverImage({required this.image, super.key});
 
@@ -294,7 +295,6 @@ class YouCoverImage extends StatelessWidget {
     return Image(
       image: image,
       fit: BoxFit.cover,
-      alignment: Alignment.topCenter,
       excludeFromSemantics: true,
       errorBuilder: (context, error, stack) => const SizedBox.expand(),
     );
