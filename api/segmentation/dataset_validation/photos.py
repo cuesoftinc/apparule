@@ -311,6 +311,124 @@ def summarise(set_dir: Path, tables: dict[str, Table], estimates: dict[str, Path
     return out
 
 
+def read_records(path: Path) -> list[dict]:
+    """A benchmark subjects.csv as rows with numbers; a measure the estimator did not return has estimate None."""
+    import csv
+
+    with path.open(encoding="utf-8", newline="") as f:
+        return [r | {"truth_cm": float(r["truth_cm"]), "estimate_cm": float(r["estimate_cm"]) if r["estimate_cm"] else None} for r in csv.DictReader(f)]
+
+
+def synthetic_summary(set_dir: Path, results: dict[str, Path], train_dir: Path) -> dict:
+    """A synthetic set scored by the benchmark (results: estimator label to its benchmark.run output folder): per height, sex and measure,
+    the MAE with its interval and the share within target, beside the guess from height and Anny's mass fitted on the training set
+    (fed the same typed height the estimator was given)."""
+    from benchmark.run import typed_height
+    from dataset_validation.synthetic import load as load_synthetic
+
+    truths = {p.name: json.loads((p / "truth.json").read_text(encoding="utf-8")) for p in sorted(set_dir.iterdir()) if (p / "truth.json").exists()}
+    train = load_synthetic(train_dir)
+    out: dict = {"subjects": {s: sum(t["sex"] == s for t in truths.values()) for s in TEMPLATES}, "estimators": {}}
+    for label, folder in results.items():
+        per: dict = {}
+        for heights, name in (("exact", "subjects.csv"), ("typed", "subjects_typed.csv")):
+            recs = read_records(folder / name)
+            for sex in TEMPLATES:
+                answered = sorted({r["subject"] for r in recs if r["sex"] == sex})
+                block = {"subjects": out["subjects"][sex], "answered": len(answered), "measures": {}}
+                ids = [k for k, t in truths.items() if t["sex"] == sex]
+                stature = np.array([truths[k]["height_cm"] for k in ids])
+                given = stature if heights == "exact" else np.array([typed_height(k, h) for k, h in zip(ids, stature, strict=True)])
+                mass = np.array([truths[k]["meta"]["bmi_anny"] for k in ids]) * (stature / 100.0) ** 2
+                t = train[sex]
+                for n in TEMPLATES[sex]:
+                    rows = [r for r in recs if r["sex"] == sex and r["measure"] == n and r["estimate_cm"] is not None]
+                    if len(rows) < 2:
+                        continue
+                    err = np.array([r["estimate_cm"] - r["truth_cm"] for r in rows])
+                    w = np.ones(len(rows))
+                    guess = dict(zip(ids, fit_predict("height_weight", (t.height_cm, t.weight_kg, t.cm[n]), (given, mass)), strict=True))
+                    g_err = np.array([guess[r["subject"]] - r["truth_cm"] for r in rows])
+                    block["measures"][n] = {"estimate_vs_truth": score(err, w, n), "guess_vs_truth": score(g_err, w, n)}
+                per[f"{heights}/{sex}"] = block
+        out["estimators"][label] = per
+    return out
+
+
+def cell(sc: dict) -> str:
+    """MAE [95% interval] (cm)."""
+    m = sc["mae"]
+    return f"{m['value']:.2f} [{m['ci'][0]:.2f}, {m['ci'][1]:.2f}]"
+
+
+def share(sc: dict) -> str:
+    return f"{sc['within_target']:.0%}"
+
+
+def md(head: list[str], rows: list[list[str]]) -> str:
+    align = ["---" if i == 0 else "---:" for i in range(len(head))]
+    return "\n".join("| " + " | ".join(r) + " |" for r in [head, align, *rows])
+
+
+def photo_table(res: dict, heights: str, sex: str, main: str = "anny_fit_v1", old: str = "mediapipe_2d_v2") -> str:
+    """One sex at one height: the estimator against the real tape beside the guess and the old estimator, and its error split into
+    the mesh's own gap to the tape and the photo reading."""
+    est = res["estimators"][main][f"{heights}/{sex}"]
+    prev = res["estimators"].get(old, {}).get(f"{heights}/{sex}")
+    rows = []
+    for n, m in est["measures"].items():
+        e, g = m["estimate_vs_tape"], m["guess_vs_tape"]
+        o = prev["measures"].get(n) if prev else None
+        rows.append(
+            [
+                f"`{n}`",
+                m["tier"],
+                f"{e['target']:.1f}",
+                cell(e),
+                share(e),
+                e["verdict"],
+                cell(g),
+                share(g),
+                cell(o["estimate_vs_tape"]) if o else "none",
+                f"{m['mesh_vs_tape']['mae']['value']:.2f}",
+                f"{m['estimate_vs_mesh']['mae']['value']:.2f}",
+            ]
+        )
+    head = [
+        "Measure",
+        "Match",
+        "Target (cm)",
+        f"{main} MAE (cm) [95% CI]",
+        "Within target",
+        "Result",
+        "Height-and-weight guess MAE [95% CI]",
+        "Guess within target",
+        f"{old} MAE [95% CI]",
+        "Fitted body against tape (cm)",
+        "Photo reading against fitted body (cm)",
+    ]
+    return md(head, rows)
+
+
+def synthetic_table(res: dict, heights: str, sex: str, main: str = "anny_fit_v1", old: str = "mediapipe_2d_v2") -> str:
+    est = res["estimators"][main][f"{heights}/{sex}"]
+    prev = res["estimators"].get(old, {}).get(f"{heights}/{sex}")
+    rows = []
+    for n, m in est["measures"].items():
+        e, g = m["estimate_vs_truth"], m["guess_vs_truth"]
+        o = prev["measures"].get(n) if prev else None
+        rows.append([f"`{n}`", f"{e['target']:.1f}", cell(e), share(e), e["verdict"], cell(g), share(g), cell(o["estimate_vs_truth"]) if o else "none"])
+    head = ["Measure", "Target (cm)", f"{main} MAE (cm) [95% CI]", "Within target", "Result", "Height-and-weight guess MAE [95% CI]", "Guess within target", f"{old} MAE [95% CI]"]
+    return md(head, rows)
+
+
+def verdict_counts(res: dict, key: str, heights: str, sex: str, main: str = "anny_fit_v1", field: str = "estimate_vs_tape") -> dict[str, int]:
+    out = {"meets": 0, "unresolved": 0, "misses": 0}
+    for m in res["estimators"][main][f"{heights}/{sex}"]["measures"].values():
+        out[m[field]["verdict"]] += 1
+    return out
+
+
 # ---- main ------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -330,6 +448,15 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--heights", nargs="+", choices=HEIGHTS, default=list(HEIGHTS))
     e.add_argument("--out", type=Path, required=True)
     e.add_argument("--workers", type=int, default=2)
+    tb = sub.add_parser("table")
+    tb.add_argument("results", type=Path, help="the JSON of summarise or synthetic")
+    tb.add_argument("--heights", required=True)
+    tb.add_argument("--sex", required=True, choices=sorted(TEMPLATES))
+    y = sub.add_parser("synthetic")
+    y.add_argument("set_dir", type=Path)
+    y.add_argument("--train", type=Path, required=True)
+    y.add_argument("--results", nargs="+", required=True, help="LABEL=BENCHMARK_OUT_DIR")
+    y.add_argument("--out", type=Path, required=True)
     s = sub.add_parser("summarise")
     s.add_argument("set_dir", type=Path)
     s.add_argument("--ansur", type=Path, required=True)
@@ -353,6 +480,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.stage == "estimate":
         n = estimate(args.set_dir, args.method, tuple(args.heights), args.out, args.workers)
         print(f"read {n} captures into {args.out}", flush=True)
+        return 0
+    if args.stage == "table":
+        res = json.loads(args.results.read_text(encoding="utf-8"))
+        first = next(iter(next(iter(res["estimators"].values())).values()))["measures"]
+        kind = synthetic_table if "estimate_vs_truth" in next(iter(first.values())) else photo_table
+        print(kind(res, args.heights, args.sex))
+        return 0
+    if args.stage == "synthetic":
+        res = synthetic_summary(args.set_dir, {k: Path(v) for k, v in (x.split("=", 1) for x in args.results)}, args.train)
+        args.out.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote {args.out}", flush=True)
         return 0
     estimates = dict(x.split("=", 1) for x in args.estimates)
     res = summarise(args.set_dir, load(args.ansur), {k: Path(v) for k, v in estimates.items()})
