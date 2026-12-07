@@ -56,12 +56,12 @@ class HelpSupportScreen extends StatelessWidget {
           AppFlatRow(
             icon: AppIcons.link,
             title: l10n.helpTermsRow,
-            onPressed: () => open('https://terms.cuesoft.io'),
+            onPressed: () => open(kTermsUrl),
           ),
           AppFlatRow(
             icon: AppIcons.lock,
             title: l10n.helpPrivacyRow,
-            onPressed: () => open('https://privacy.cuesoft.io'),
+            onPressed: () => open(kPrivacyUrl),
           ),
         ],
       ),

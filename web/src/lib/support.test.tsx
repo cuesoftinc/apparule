@@ -6,10 +6,14 @@ import { FOOTER } from "@/components/landing/landing-content";
 import { SUPPORT_HREF } from "@/components/dashboard/settings/settings-nav";
 import { HELP_HREF } from "@/components/dashboard/vault/MeasurementsPanel";
 import { SUPPORT_URL } from "@/controllers/use-payout-account";
+import { render, screen, within } from "@testing-library/react";
+import { PublicPage } from "@/components/landing/PublicPage";
 import {
   APP_SUPPORT_URL,
   DELETE_ACCOUNT_PATH,
+  PRIVACY_NOTICE_URL,
   SUPPORT_PATH,
+  TERMS_URL,
   supportUrl,
   telHref,
 } from "./support";
@@ -39,7 +43,10 @@ function sources(dir: string, ext: RegExp): string[] {
   });
 }
 
-function strayLinks(): string[] {
+function strayLinks(
+  pattern: RegExp = SUPPORT_LIKE,
+  allowed: Set<string> = ALLOWED,
+): string[] {
   const found: string[] = [];
   let read = 0;
   for (const { dir, ext } of ROOTS) {
@@ -48,8 +55,8 @@ function strayLinks(): string[] {
       const lines = readFileSync(file, "utf8").split("\n");
       lines.forEach((line, index) => {
         if (line.trim() === ESTATE_LINE) return;
-        for (const [, link] of line.matchAll(SUPPORT_LIKE)) {
-          if (!ALLOWED.has(link))
+        for (const [, link] of line.matchAll(pattern)) {
+          if (!allowed.has(link))
             found.push(`${relative(REPO, file)}:${index + 1} ${link}`);
         }
       });
@@ -58,6 +65,9 @@ function strayLinks(): string[] {
   expect(read, "source files read").toBeGreaterThan(500);
   return found;
 }
+
+// Any address on the Cuesoft privacy or terms sites.
+const LEGAL_LIKE = /(https?:\/\/(?:privacy|terms)\.cuesoft\.io[^"'`\s)]*)/g;
 
 describe("the support link", () => {
   it("is the support page on every surface of the web", () => {
@@ -90,6 +100,29 @@ describe("the support link", () => {
 
   it("is the only support or contact address in the web and the app sources", () => {
     expect(strayLinks()).toEqual([]);
+  });
+
+  it("names only the Apparule privacy notice and terms on the web and in the app", () => {
+    expect(PRIVACY_NOTICE_URL).toBe("https://privacy.cuesoft.io/apparule/");
+    expect(TERMS_URL).toBe("https://terms.cuesoft.io/apparule/");
+    expect(
+      strayLinks(LEGAL_LIKE, new Set([PRIVACY_NOTICE_URL, TERMS_URL])),
+    ).toEqual([]);
+  });
+
+  it("leads the footer anchors of a public page back to the home page", () => {
+    render(
+      <PublicPage>
+        <p>Body</p>
+      </PublicPage>,
+    );
+    const footer = screen.getByRole("contentinfo");
+    const anchors = within(footer)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href") ?? "")
+      .filter((href) => href.includes("#"));
+    expect(anchors.length).toBeGreaterThan(3);
+    for (const href of anchors) expect(href).toMatch(/^\/#/);
   });
 
   it("dials the printed number", () => {

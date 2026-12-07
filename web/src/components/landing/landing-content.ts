@@ -3,7 +3,12 @@
 // Motion). Sample designers, looks and prices are rulings D1 and D15; prices
 // show the currency symbol (C60). Fixed content: the landing makes no network
 // call.
-import { DELETE_ACCOUNT_PATH, SUPPORT_PATH } from "@/lib/support";
+import {
+  DELETE_ACCOUNT_PATH,
+  PRIVACY_NOTICE_URL,
+  SUPPORT_PATH,
+  TERMS_URL,
+} from "@/lib/support";
 import type { LandingPicture, PhoneScreen } from "./landing-pictures";
 import type { SceneId } from "./scenes/scene-math";
 
@@ -390,9 +395,9 @@ export const FOOTER = {
     {
       heading: "Legal",
       links: [
-        { label: "Privacy policy", href: "https://privacy.cuesoft.io" },
-        { label: "Terms of use", href: "https://terms.cuesoft.io" },
-        { label: "Age and parent consent", href: "https://privacy.cuesoft.io" },
+        { label: "Privacy policy", href: PRIVACY_NOTICE_URL },
+        { label: "Terms of use", href: TERMS_URL },
+        { label: "Age and parent consent", href: PRIVACY_NOTICE_URL },
       ],
     },
     {
