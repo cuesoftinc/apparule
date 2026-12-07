@@ -44,6 +44,14 @@ export interface BodyPanelProps {
   onEditHeight: () => void;
 }
 
+// From 900 the preview card spans its column with the figures under it; at
+// 744 to 899, where the columns stack, the card keeps its drawing's width
+// and the figures stand beside it, so no narrow card floats in a wide row.
+export const PREVIEW_ROW =
+  "hidden flex-col gap-4 md:flex md:max-[899px]:grid md:max-[899px]:grid-cols-[353px_minmax(0,1fr)] md:max-[899px]:items-start md:max-[899px]:gap-x-8";
+export const FIGURES =
+  "grid grid-cols-3 gap-2 px-1 md:max-[899px]:mt-6 md:max-[899px]:grid-cols-1 md:max-[899px]:gap-5";
+
 const BUTTON_TEXT =
   "cursor-pointer text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none";
 
@@ -79,7 +87,10 @@ export function BodyPanel({
     >
       <SectionTitle className="hidden md:flex">Your 3D Body</SectionTitle>
 
-      <div className="flex items-center gap-4 rounded-card border border-border bg-bg-elev p-4">
+      <div
+        data-summary-card=""
+        className="flex items-center gap-4 rounded-card border border-border bg-bg-elev p-4"
+      >
         <Avatar
           size={44}
           name={accountName}
@@ -110,8 +121,8 @@ export function BodyPanel({
         </span>
       </p>
 
-      <div className="hidden flex-col gap-4 md:flex">
-        <div className="relative mt-6 w-[353px] max-w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
+      <div data-preview-row="" className={PREVIEW_ROW}>
+        <div className="relative mt-6 w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
           <span className="absolute right-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
             3D Preview
           </span>
@@ -206,7 +217,7 @@ export function BodyPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 px-1">
+        <div className={FIGURES}>
           <button
             type="button"
             onClick={onEditHeight}

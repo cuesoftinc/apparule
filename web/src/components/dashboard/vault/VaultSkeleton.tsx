@@ -2,6 +2,8 @@
 // "Vault · Loading"): the 3D Body column with its card outline and three
 // pills, the Measurements column with its banner, switches, rows and the
 // Save block; the page and phone headers draw above it, as when loaded.
+import { FIGURES, PREVIEW_ROW } from "./BodyPanel";
+
 const BLOCK = "rounded-card bg-border/50";
 
 export function VaultSkeleton() {
@@ -18,18 +20,23 @@ export function VaultSkeleton() {
             Your 3D Body
           </span>
         </div>
-        <div className={`h-3.5 ${BLOCK}`} />
-        <div className={`h-3.5 w-3/5 ${BLOCK}`} />
-        <div className="mt-6 rounded-[24px] border border-border p-3.5">
-          <div
-            className={`aspect-[190/310] w-[190px] rounded-[16px] ${BLOCK}`}
-          />
-          <div className="h-[84px]" />
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          <div className={`h-10 ${BLOCK}`} />
-          <div className={`h-10 ${BLOCK}`} />
-          <div className={`h-10 ${BLOCK}`} />
+        <div
+          data-summary-card=""
+          className="h-[78px] rounded-card border border-border"
+        />
+        <div className={`h-3.5 w-40 ${BLOCK}`} />
+        <div data-preview-row="" className={PREVIEW_ROW}>
+          <div className="mt-6 w-full rounded-[24px] border border-border p-3.5">
+            <div
+              className={`mt-8 aspect-[200/327] w-[200px] rounded-[16px] ${BLOCK}`}
+            />
+            <div className="h-[52px]" />
+          </div>
+          <div className={FIGURES}>
+            <div className={`h-10 ${BLOCK}`} />
+            <div className={`h-10 ${BLOCK}`} />
+            <div className={`h-10 ${BLOCK}`} />
+          </div>
         </div>
       </div>
       <div aria-hidden className="flex flex-col gap-4">
@@ -38,7 +45,7 @@ export function VaultSkeleton() {
             Your Measurements
           </span>
         </div>
-        <div className={`h-14 w-full min-[900px]:w-[90%] ${BLOCK}`} />
+        <div className={`h-16 w-full ${BLOCK}`} />
         <div className="flex justify-between">
           <div className="h-9 w-32 rounded-pill bg-border/50" />
           <div className="h-9 w-24 rounded-pill bg-border/50" />
