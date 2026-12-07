@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { FINAL_CALL } from "../open-source-content";
-import { TYPE } from "../landing-type";
+import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Section } from "../parts";
 
@@ -14,7 +14,7 @@ export function FinalCallSection() {
       <Reveal className="flex flex-col items-center gap-6 rounded-[20px] bg-ln-accent-tint px-5 py-10 text-center min-[744px]:px-10 min-[744px]:py-16">
         <h2
           id="final-call-heading"
-          className={clsx(TYPE.section, "max-w-[820px]")}
+          className={clsx(ty("section"), "max-w-[820px]")}
         >
           {FINAL_CALL.title}
         </h2>
@@ -33,7 +33,7 @@ export function FinalCallSection() {
             {FINAL_CALL.selfHost}
           </LandingButton>
         </div>
-        <p className={TYPE.caption}>{FINAL_CALL.note}</p>
+        <p className={ty("caption")}>{FINAL_CALL.note}</p>
       </Reveal>
     </Section>
   );

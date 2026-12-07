@@ -30,6 +30,10 @@ ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 # sections after the landing; unset is the commercial edition.
 ARG NEXT_PUBLIC_EDITION
 ENV NEXT_PUBLIC_EDITION=$NEXT_PUBLIC_EDITION
+# The public origin (canonicals, sitemap, link cards, llms.txt) is build-time
+# too; unset takes the edition's own host.
+ARG NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 RUN mkdir -p public
 RUN npm run build
 

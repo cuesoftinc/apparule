@@ -6,7 +6,7 @@ import {
   DISCORD_URL,
   GITBOOK_ROADMAP_URL,
 } from "../open-source-content";
-import { TYPE } from "../landing-type";
+import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Section, SectionHeader } from "../parts";
 
@@ -27,8 +27,8 @@ export function CommunitySection() {
               <DiscordMark size={22} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className={TYPE.heading}>{card.title}</p>
-              <p data-testid="member-badge" className={TYPE.body}>
+              <p className={ty("heading")}>{card.title}</p>
+              <p data-testid="member-badge" className={ty("body")}>
                 {card.line}
               </p>
             </div>
@@ -51,7 +51,7 @@ export function CommunitySection() {
             >
               {COMMUNITY.roadmap}
             </LandingButton>
-            <p className={TYPE.caption}>{COMMUNITY.note}</p>
+            <p className={ty("caption")}>{COMMUNITY.note}</p>
           </div>
         </div>
       </div>

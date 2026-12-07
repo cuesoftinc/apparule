@@ -6,8 +6,12 @@ import { LandingPage } from "./LandingPage";
 import { StoreBadge, STORE_URLS } from "./StoreBadge";
 import {
   SCENE_CARD_CLASS,
+  SCENE_CARD_COLS_CLASS,
+  SCENE_CARD_COLS_FLIP_CLASS,
   SCENE_PHOTO_CLASS,
   SCENE_PHOTO_FLIP_CLASS,
+  SCENE_SCRUB_CLASS,
+  SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
 } from "./ScrollScenes";
 import {
@@ -179,29 +183,58 @@ describe("LandingPage", () => {
     );
   });
 
-  it("a scene card stacks photo over text up to 1023 px and fills the pinned stage on iPad portrait", () => {
+  it("a scene card stacks photo over text up to 1023 px, then puts the text beside a bigger photo", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const stages = container.querySelectorAll("section[data-scene]");
     stages.forEach((stage, index) => {
       const card = stage.querySelector("canvas")!.parentElement!.parentElement!;
-      expect(card.className).toBe(SCENE_CARD_CLASS);
+      const cols =
+        index === 1 ? SCENE_CARD_COLS_FLIP_CLASS : SCENE_CARD_COLS_CLASS;
+      expect(card.className).toBe(`${SCENE_CARD_CLASS} ${cols}`);
       const photo = stage.querySelector("canvas")!.parentElement!;
       const flip = index === 1 ? ` ${SCENE_PHOTO_FLIP_CLASS}` : "";
       expect(photo.className).toBe(`${SCENE_PHOTO_CLASS}${flip}`);
       expect(photo.nextElementSibling!.className).toBe(SCENE_TEXT_CLASS);
     });
-    // The two columns of the desktop master start at 1024, never at 744.
-    expect(SCENE_CARD_CLASS).toContain(
-      "min-[1024px]:grid-cols-[minmax(0,520fr)_minmax(0,582fr)]",
+    // Two columns start at 1024, never at 744: the photo (58% of the card) and a text column of at most 28rem.
+    expect(SCENE_CARD_COLS_CLASS).toBe(
+      "min-[1024px]:grid-cols-[var(--scene-photo)_minmax(0,28rem)]",
     );
+    expect(SCENE_CARD_COLS_FLIP_CLASS).toBe(
+      "min-[1024px]:grid-cols-[minmax(0,28rem)_var(--scene-photo)]",
+    );
+    expect(SCENE_CARD_CLASS).toContain("min-[1024px]:[--scene-photo:min(58%,");
     expect(SCENE_CARD_CLASS).not.toMatch(/min-\[744px\]:grid-cols/);
+    expect(SCENE_CARD_CLASS).not.toContain("grid-cols-[");
     expect(SCENE_PHOTO_FLIP_CLASS).toBe("min-[1024px]:order-2");
-    // The stacked photo keeps the master's 520:512 ratio and never outgrows the stage.
+    // The stacked photo keeps the master's 520:512 ratio and never outgrows the room under the pinned stage.
     expect(SCENE_PHOTO_CLASS).toContain("min-[744px]:aspect-[520/512]");
     expect(SCENE_PHOTO_CLASS).toContain(
-      "min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-11rem)*520/512))]",
+      "min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-16rem)*520/512))]",
     );
     expect(SCENE_PHOTO_CLASS).toContain("min-[1024px]:w-full");
+  });
+
+  it("a scene stage hugs its card and pins below the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    const stages = container.querySelectorAll("section[data-scene]");
+    stages.forEach((track) => {
+      const stage = track.firstElementChild as HTMLElement;
+      expect(stage.className).toBe(SCENE_STAGE_CLASS);
+      expect(track.className).toBe("relative");
+      const scrub = track.lastElementChild as HTMLElement;
+      expect(scrub.className).toBe(SCENE_SCRUB_CLASS);
+      expect(scrub.getAttribute("aria-hidden")).toBe("true");
+    });
+    expect(SCENE_STAGE_CLASS).toContain(
+      "sticky top-[calc(var(--landing-nav-h)+1rem)]",
+    );
+    expect(SCENE_STAGE_CLASS).toContain(
+      "min-[744px]:top-[calc(var(--landing-nav-h)+1.5rem)]",
+    );
+    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
+    expect(SCENE_STAGE_CLASS).not.toMatch(/\bh-|min-h-/);
+    expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");
   });
 
   it("How It Works carries its five steps and only app screens, no scene stills", () => {

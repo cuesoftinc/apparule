@@ -17,16 +17,16 @@ export const ease = (p: number, a: number, b: number) =>
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
- * Scroll progress of a tall track: 0 when its top reaches the sticky line,
- * 1 when its bottom reaches the bottom of the viewport.
+ * Scroll progress of a track holding a pinned stage: 0 when the stage reaches
+ * its sticky line, 1 when the track's bottom reaches the stage's bottom.
  */
 export function trackProgress(
   top: number,
   height: number,
-  viewport: number,
+  stageHeight: number,
   stickyTop: number,
 ): number {
-  const travel = height - (viewport - stickyTop);
+  const travel = height - stageHeight;
   if (travel <= 0) return 1;
   return clamp01((stickyTop - top) / travel);
 }

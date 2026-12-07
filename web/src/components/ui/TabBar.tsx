@@ -79,9 +79,9 @@ export function TabBar({
             aria-current={active ? "page" : undefined}
             data-state={active ? "active" : "default"}
             className={clsx(
-              "relative flex flex-1 items-center justify-center text-text",
+              "relative flex flex-1 items-center justify-center",
               "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-              !active && "text-text-2 hover:text-text",
+              active ? "text-text" : "text-text-2 hover:text-text",
             )}
           >
             <span className="relative flex flex-col items-center gap-[3px]">

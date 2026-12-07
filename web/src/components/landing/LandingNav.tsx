@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { NAV_LINKS } from "./landing-content";
-import { FOCUS, MOTION, TYPE } from "./landing-type";
+import { FOCUS, MOTION, ty } from "./landing-type";
 import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";
 import { LandingButton } from "./parts";
 
@@ -65,7 +65,7 @@ export function LandingNav({
               <a
                 href={`${homeHref}${link.href}`}
                 className={clsx(
-                  TYPE.bodyStrong,
+                  ty("bodyStrong"),
                   "block rounded-lg px-3 py-3",
                   MOTION,
                   FOCUS,

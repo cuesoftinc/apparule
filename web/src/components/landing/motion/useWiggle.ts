@@ -1,8 +1,7 @@
 import { useEffect, type RefObject } from "react";
-import { registerNudge, wiggle } from "./wiggle";
+import { wiggle } from "./wiggle";
 
-// Hover (mouse or pen) and tap (any pointer) shake the element; the idle
-// nudge picks it up while it is on screen.
+// Hover (mouse or pen) and tap (any pointer) shake the element.
 export function useWiggle(
   ref: RefObject<HTMLElement | null>,
   { enabled = true }: { enabled?: boolean } = {},
@@ -18,11 +17,9 @@ export function useWiggle(
     };
     el.addEventListener("pointerenter", onEnter);
     el.addEventListener("pointerdown", onDown, { passive: true });
-    const unregister = registerNudge(el);
     return () => {
       el.removeEventListener("pointerenter", onEnter);
       el.removeEventListener("pointerdown", onDown);
-      unregister();
     };
   }, [ref, enabled]);
 }

@@ -1,5 +1,4 @@
 import clsx from "clsx";
-import { Magnetic } from "./motion/Magnetic";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
 // restyled). The app is not listed in either store yet, so a badge is a
@@ -91,28 +90,23 @@ export function StoreBadge({
   const frame = clsx("inline-flex items-center rounded-lg", className);
   if (!href) {
     return (
-      <Magnetic
-        as="span"
-        role="img"
-        aria-label={LABEL[store]}
-        className={frame}
-      >
+      <span role="img" aria-label={LABEL[store]} className={frame}>
         <Artwork store={store} />
-      </Magnetic>
+      </span>
     );
   }
   return (
-    <Magnetic
+    <a
       href={href}
       aria-label={LABEL[store]}
       className={clsx(
         frame,
-        "transition-transform duration-200 ease-standard hover:-translate-y-0.5 active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+        "cursor-pointer transition-[scale] duration-200 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ln-accent",
       )}
     >
       <Artwork store={store} />
-    </Magnetic>
+    </a>
   );
 }
 

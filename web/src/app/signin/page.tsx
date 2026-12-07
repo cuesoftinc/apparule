@@ -5,6 +5,7 @@ import { AppleAuthButton } from "@/components/ui/AppleAuthButton";
 import { EmailCodeForm } from "@/components/ui/EmailCodeForm";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
+import { pageMetadata } from "@/data/seo";
 import { signInProviders } from "@/lib/sign-in-providers";
 
 // Single auth screen per flows/auth.md §5 — Google, Apple and an emailed code,
@@ -13,10 +14,13 @@ import { signInProviders } from "@/lib/sign-in-providers";
 // /dashboard and never sees this screen. Apple's button shows only when the
 // API reports Sign in with Apple as configured (a deployment without Apple
 // keys shows Google and email, never a dead button).
-export const metadata: Metadata = {
-  title: "Sign in — Apparule",
-  description: "Sign in to Apparule with Google, Apple or an emailed code",
-};
+export function generateMetadata(): Metadata {
+  return pageMetadata(
+    "/signin",
+    "Sign in — Apparule",
+    "Sign in to Apparule with Google, Apple or an emailed code",
+  );
+}
 
 export default async function SignInPage({
   searchParams,

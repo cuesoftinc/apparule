@@ -2,9 +2,8 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
-import { FOCUS, MOTION, TYPE } from "./landing-type";
+import { FOCUS, INK, MOTION, ty } from "./landing-type";
 import { Counter } from "./motion/Counter";
-import { Magnetic } from "./motion/Magnetic";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { SplitWords } from "./motion/SplitWords";
@@ -78,8 +77,8 @@ export function Pill({
       className={clsx(
         "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1",
         tone === "fits"
-          ? clsx(TYPE.labelFits, "bg-ln-fits-tint")
-          : clsx(TYPE.label, "bg-ln-ground"),
+          ? clsx(ty("label", INK.fits), "bg-ln-fits-tint")
+          : clsx(ty("label"), "bg-ln-ground"),
         className,
       )}
     >
@@ -109,14 +108,14 @@ export function LandingButton({
   variant?: "primary" | "secondary" | "ghost";
 }) {
   return (
-    <Magnetic
+    <a
       href={href}
       className={clsx(
         "inline-flex h-[52px] min-w-11 items-center justify-center gap-2 rounded-xl px-5",
-        TYPE.button,
+        ty("button"),
         MOTION,
         FOCUS,
-        "active:scale-[0.98] motion-reduce:active:scale-100",
+        "cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100",
         variant === "primary" &&
           "bg-ln-accent text-ln-on-accent hover:bg-ln-accent-pressed",
         variant === "secondary" && "bg-ln-raised text-ln-text hover:bg-ln-line",
@@ -127,7 +126,7 @@ export function LandingButton({
       {...rest}
     >
       {children}
-    </Magnetic>
+    </a>
   );
 }
 
@@ -154,12 +153,12 @@ export function SectionHeader({
         center ? "items-center text-center" : "items-start",
       )}
     >
-      <p className={TYPE.eyebrow}>{eyebrow}</p>
-      <Heading id={titleId} data-words="" className={TYPE.section}>
+      <p className={ty("eyebrow")}>{eyebrow}</p>
+      <Heading id={titleId} data-words="" className={ty("section")}>
         <SplitWords text={title} />
       </Heading>
       {subtitle ? (
-        <p className={clsx(TYPE.lead, "max-w-[900px]")}>{subtitle}</p>
+        <p className={clsx(ty("lead"), "max-w-[900px]")}>{subtitle}</p>
       ) : null}
     </Reveal>
   );
@@ -206,7 +205,7 @@ function Action({ glyph, count }: { glyph: GlyphName; count?: string }) {
   return (
     <span className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full p-2.5">
       <Glyph name={glyph} />
-      {count ? <Counter text={count} className={TYPE.count} /> : null}
+      {count ? <Counter text={count} className={ty("count")} /> : null}
     </span>
   );
 }
@@ -240,8 +239,8 @@ export function FeedPost({
           <StoryRing picture="designer-red-gele" name={post.designer} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={clsx(TYPE.name, "truncate")}>{post.designer}</span>
-          <span className={clsx(TYPE.caption, "truncate")}>{post.place}</span>
+          <span className={clsx(ty("name"), "truncate")}>{post.designer}</span>
+          <span className={clsx(ty("caption"), "truncate")}>{post.place}</span>
         </span>
         <span
           aria-hidden="true"
@@ -282,22 +281,40 @@ function PostFooter({ post }: { post: FeedPostContent }) {
         <Action glyph="hanger" />
       </div>
       <div className="flex items-center gap-2 px-4 pt-1 pb-2">
-        <Counter text={post.price} className={TYPE.price} />
-        <span className={clsx(TYPE.caption, "whitespace-nowrap")}>
+        <Counter text={post.price} className={ty("price")} />
+        <span className={clsx(ty("caption"), "whitespace-nowrap")}>
           {post.aboutPrice}
         </span>
         <FitsYou />
       </div>
-      <p className={clsx(TYPE.bodyPrimary, "px-4")}>{post.caption}</p>
+      <p className={clsx(ty("bodyPrimary"), "px-4")}>{post.caption}</p>
       {post.commentsLink ? (
-        <p className={clsx(TYPE.caption, "flex min-h-11 items-center px-4")}>
+        <p className={clsx(ty("caption"), "flex min-h-11 items-center px-4")}>
           {post.commentsLink}
         </p>
       ) : null}
       {post.age ? (
-        <p className={clsx(TYPE.caption, "px-4 pb-4")}>{post.age}</p>
+        <p className={clsx(ty("caption"), "px-4 pb-4")}>{post.age}</p>
       ) : null}
     </>
+  );
+}
+
+/** The text block under a card photo: one height on every card type, so photos side by side are equally tall. */
+const CARD_BODY = "flex min-h-[8.5rem] flex-col items-start gap-1 p-3";
+
+/** The photo of a look or designer card: at least `minHeight`, and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
+function CardPhoto({
+  minHeight,
+  children,
+}: {
+  minHeight: number;
+  children: ReactNode;
+}) {
+  return (
+    <div data-photo="" className="relative w-full flex-1" style={{ minHeight }}>
+      {children}
+    </div>
   );
 }
 
@@ -315,12 +332,12 @@ export function LookCard({
 }) {
   return (
     <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
-      <div className="relative w-full shrink-0" style={{ height: imageHeight }}>
+      <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={look.picture}
           alt={look.alt}
           sizes={sizes}
-          className="size-full object-cover"
+          className="absolute inset-0 size-full object-cover"
           position={look.position}
         />
         {sponsored ? (
@@ -328,15 +345,15 @@ export function LookCard({
             Sponsored
           </Pill>
         ) : null}
-      </div>
-      <div className="flex flex-1 flex-col items-start gap-1 p-3">
-        <h3 className={clsx(TYPE.bodyStrong, "w-full truncate")}>
+      </CardPhoto>
+      <div className={CARD_BODY}>
+        <h3 className={clsx(ty("bodyStrong"), "w-full truncate")}>
           {look.name}
         </h3>
-        <p className={clsx(TYPE.caption, "w-full truncate")}>
+        <p className={clsx(ty("caption"), "w-full truncate")}>
           {look.designer} &middot; {look.city}
         </p>
-        <Counter as="p" text={look.price} className={TYPE.money} />
+        <Counter as="p" text={look.price} className={ty("money")} />
         <FitsYou />
       </div>
     </article>
@@ -355,34 +372,34 @@ export function DesignerCard({
 }) {
   return (
     <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
-      <div className="w-full shrink-0" style={{ height: imageHeight }}>
+      <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={designer.picture}
           alt={designer.alt}
           sizes={sizes}
-          className="size-full object-cover"
+          className="absolute inset-0 size-full object-cover"
           position={designer.position}
         />
-      </div>
-      <div className="flex flex-1 flex-col items-start gap-1 p-3">
+      </CardPhoto>
+      <div className={CARD_BODY}>
         <div className="flex w-full min-w-0 flex-col gap-0.5">
-          <h3 className={clsx(TYPE.name, "w-full truncate")}>
+          <h3 className={clsx(ty("name"), "w-full truncate")}>
             {designer.name}
           </h3>
-          <p className={clsx(TYPE.caption, "w-full truncate")}>
+          <p className={clsx(ty("caption"), "w-full truncate")}>
             {designer.city} &middot; {designer.speciality}
           </p>
         </div>
         <Counter
           as="p"
           text={designer.followers}
-          className={clsx(TYPE.captionPrimary, "w-full truncate")}
+          className={clsx(ty("captionPrimary"), "w-full truncate")}
         />
         <span className="flex h-11 items-center">
           <span
-            data-pop=""
+            data-control=""
             className={clsx(
-              TYPE.label,
+              ty("label"),
               "inline-flex h-8 items-center rounded-full border border-ln-line px-3",
             )}
           >
@@ -419,10 +436,10 @@ export function FeatureCard({
     >
       <IconWrap name={icon} />
       {eyebrow ? (
-        <p className={clsx(TYPE.eyebrow, "w-full")}>{eyebrow}</p>
+        <p className={clsx(ty("eyebrow"), "w-full")}>{eyebrow}</p>
       ) : null}
-      <h3 className={clsx(TYPE.heading, "w-full")}>{title}</h3>
-      <p className={clsx(TYPE.body, "w-full")}>{body}</p>
+      <h3 className={clsx(ty("heading"), "w-full")}>{title}</h3>
+      <p className={clsx(ty("body"), "w-full")}>{body}</p>
       {children}
     </article>
   );

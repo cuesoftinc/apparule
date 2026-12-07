@@ -96,7 +96,7 @@ function HostHeader({
           Replay
         </span>
       )}
-      <ViewerCount count={stream.viewers} className="bg-transparent px-1" />
+      <ViewerCount count={stream.viewers} plain className="px-1" />
       <button
         type="button"
         aria-label="Close"
@@ -118,27 +118,33 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
             className="absolute inset-x-4 top-4 flex items-center gap-2"
             aria-hidden
           >
-            <SkeletonBlock className="rounded-pill size-8 bg-media-track" />
+            <SkeletonBlock onMedia className="rounded-pill size-8" />
             <div className="flex flex-1 flex-col gap-2">
-              <SkeletonBlock className="h-2 w-[72px] rounded-pill bg-media-track" />
-              <SkeletonBlock className="h-2 w-[110px] rounded-pill bg-media-track" />
+              <SkeletonBlock onMedia className="h-2 w-[72px] rounded-pill" />
+              <SkeletonBlock onMedia className="h-2 w-[110px] rounded-pill" />
             </div>
-            <SkeletonBlock className="h-6 w-[52px] rounded-pill bg-media-track" />
-            <SkeletonBlock className="h-6 w-[52px] rounded-pill bg-media-track" />
-            <SkeletonBlock className="rounded-pill size-6 bg-media-track" />
+            <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
+            <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
+            <SkeletonBlock onMedia className="rounded-pill size-6" />
           </div>
           <RoomBanner>Connecting to the live…</RoomBanner>
           <div
             className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3 md:bottom-[190px]"
             aria-hidden
           >
-            <SkeletonBlock className="h-7 w-[136px] rounded-pill bg-media-track" />
+            <SkeletonBlock onMedia className="h-7 w-[136px] rounded-pill" />
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-3">
-                <SkeletonBlock className="rounded-pill size-6 bg-media-track" />
+                <SkeletonBlock onMedia className="rounded-pill size-6" />
                 <div className="flex flex-col gap-2">
-                  <SkeletonBlock className="h-2 w-[56px] rounded-pill bg-media-track" />
-                  <SkeletonBlock className="h-2 w-[150px] rounded-pill bg-media-track" />
+                  <SkeletonBlock
+                    onMedia
+                    className="h-2 w-[56px] rounded-pill"
+                  />
+                  <SkeletonBlock
+                    onMedia
+                    className="h-2 w-[150px] rounded-pill"
+                  />
                 </div>
               </div>
             ))}
@@ -147,9 +153,9 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
             className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7 md:bottom-[132px]"
             aria-hidden
           >
-            <SkeletonBlock className="h-10 flex-1 rounded-pill bg-media-track" />
-            <SkeletonBlock className="rounded-pill size-6 bg-media-track" />
-            <SkeletonBlock className="rounded-pill size-6 bg-media-track" />
+            <SkeletonBlock onMedia className="h-10 flex-1 rounded-pill" />
+            <SkeletonBlock onMedia className="rounded-pill size-6" />
+            <SkeletonBlock onMedia className="rounded-pill size-6" />
           </div>
         </div>
       </RoomCard>

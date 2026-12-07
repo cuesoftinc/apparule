@@ -3,36 +3,45 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { SCENES, SECTION_COPY, type Scene } from "./landing-content";
-import { TYPE } from "./landing-type";
+import { ty } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
 import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 
-// Phone and tablet stack the photo over its text; the two-column card of the
-// desktop master starts where the container can hold its 520 + 582 columns
-// (1024). The stacked photo keeps the master's 520:512 ratio and is capped to
-// the pinned stage height, so the card fills the stage on iPad portrait
-// (744 and 834) without overflowing a short window.
+// The card stacks photo over text below 1024; from 1024 the photo takes 58% of the card with the text beside it.
+// The photo keeps the master's 520:512 ratio and never outgrows the room under the pinned stage.
 export const SCENE_CARD_CLASS =
-  "grid w-full grid-cols-1 gap-5 rounded-[20px] border border-ln-line bg-ln-raised p-[17px] min-[744px]:gap-6 min-[744px]:p-6 min-[1024px]:grid-cols-[minmax(0,520fr)_minmax(0,582fr)] min-[1024px]:items-center min-[1024px]:gap-12";
+  "grid w-full grid-cols-1 gap-5 rounded-[20px] border border-ln-line bg-ln-raised p-[17px] min-[744px]:gap-6 min-[744px]:p-6 min-[1024px]:items-center min-[1024px]:justify-center min-[1024px]:gap-12 min-[1024px]:[--scene-photo:min(58%,calc((100svh-var(--landing-nav-h)-6rem)*520/512))]";
+export const SCENE_CARD_COLS_CLASS =
+  "min-[1024px]:grid-cols-[var(--scene-photo)_minmax(0,28rem)]";
+export const SCENE_CARD_COLS_FLIP_CLASS =
+  "min-[1024px]:grid-cols-[minmax(0,28rem)_var(--scene-photo)]";
 export const SCENE_PHOTO_CLASS =
-  "relative aspect-[327/360] overflow-hidden rounded-[14px] min-[744px]:mx-auto min-[744px]:aspect-[520/512] min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-11rem)*520/512))] min-[1024px]:w-full";
+  "relative aspect-[327/360] overflow-hidden rounded-[14px] min-[744px]:mx-auto min-[744px]:aspect-[520/512] min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-16rem)*520/512))] min-[1024px]:mx-0 min-[1024px]:w-full";
 export const SCENE_PHOTO_FLIP_CLASS = "min-[1024px]:order-2";
-export const SCENE_TEXT_CLASS = "flex min-w-0 flex-col gap-2 min-[1024px]:px-4";
+export const SCENE_TEXT_CLASS =
+  "flex min-w-0 flex-col gap-3 min-[744px]:gap-4 min-[1024px]:gap-5";
+export const SCENE_STAGE_CLASS =
+  "sticky top-[calc(var(--landing-nav-h)+1rem)] min-[744px]:top-[calc(var(--landing-nav-h)+1.5rem)] motion-reduce:static";
+export const SCENE_SCRUB_CLASS =
+  "h-[140svh] min-[744px]:h-[200svh] motion-reduce:hidden";
 
 // One scene: a tall track whose scroll position plays a three.js scene in a
 // sticky canvas. Only the title and the caption of the moment show.
 function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
   const track = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<SurfaceStatus>("loading");
 
   useEffect(() => {
     const trackEl = track.current;
+    const stageEl = stage.current;
     const canvasEl = canvas.current;
-    if (!trackEl || !canvasEl) return;
+    if (!trackEl || !stageEl || !canvasEl) return;
     return registerSurface({
       id: scene.id,
       track: trackEl,
+      stage: stageEl,
       canvas: canvasEl,
       onStatus: setStatus,
     });
@@ -43,10 +52,15 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
       ref={track}
       data-scene={scene.id}
       aria-label={scene.title}
-      className="relative h-[300svh] max-[743px]:h-[240svh] motion-reduce:h-auto"
+      className="relative"
     >
-      <div className="sticky top-(--landing-nav-h) flex h-[calc(100svh-var(--landing-nav-h))] items-center motion-reduce:static motion-reduce:h-auto">
-        <div className={SCENE_CARD_CLASS}>
+      <div ref={stage} className={SCENE_STAGE_CLASS}>
+        <div
+          className={clsx(
+            SCENE_CARD_CLASS,
+            flip ? SCENE_CARD_COLS_FLIP_CLASS : SCENE_CARD_COLS_CLASS,
+          )}
+        >
           <div
             className={clsx(SCENE_PHOTO_CLASS, flip && SCENE_PHOTO_FLIP_CLASS)}
           >
@@ -59,7 +73,7 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
             {status === "loading" ? (
               <p
                 className={clsx(
-                  TYPE.caption,
+                  ty("caption"),
                   "pointer-events-none absolute inset-0 grid place-items-center",
                 )}
               >
@@ -68,18 +82,19 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
             ) : null}
             {status === "unavailable" ? (
               <div className="absolute inset-0 grid place-items-center bg-ln-surface p-6">
-                <p className={TYPE.bodyStrong}>
+                <p className={ty("bodyStrong")}>
                   This device cannot draw the 3D scene.
                 </p>
               </div>
             ) : null}
           </div>
           <div className={SCENE_TEXT_CLASS}>
-            <h3 className={TYPE.heading}>{scene.title}</h3>
-            <p className={TYPE.body}>{scene.description}</p>
+            <h3 className={ty("section")}>{scene.title}</h3>
+            <p className={ty("lead")}>{scene.description}</p>
           </div>
         </div>
       </div>
+      <div aria-hidden="true" className={SCENE_SCRUB_CLASS} />
     </section>
   );
 }

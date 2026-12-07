@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
 import { FAST_SCROLL_SETTLE_MS, LandingMotion } from "./LandingMotion";
 import { LivePhone } from "./LivePhone";
-import { Magnetic } from "./Magnetic";
 import { Parallax } from "./Parallax";
 import { Reveal } from "./Reveal";
 import { SplitWords } from "./SplitWords";
@@ -12,13 +11,7 @@ import { watchedCount } from "./reveal-observer";
 import { scrollSubscribers } from "./scroll-loop";
 import { formatCount, parseCount } from "./useCounter";
 import { exitCount } from "./useExit";
-import {
-  nudgeCount,
-  NUDGE_MAX_MS,
-  NUDGE_MIN_MS,
-  registerNudge,
-  wiggle,
-} from "./wiggle";
+import { WIGGLE_MAX_DEG, WIGGLE_MAX_PX, wiggle } from "./wiggle";
 
 type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
 
@@ -350,44 +343,6 @@ describe("tilt", () => {
   });
 });
 
-describe("magnetic", () => {
-  it("leans toward a mouse, capped, and returns on leave; off under Reduce Motion", () => {
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-      top: 0,
-      left: 0,
-      width: 100,
-      height: 50,
-      bottom: 50,
-      right: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      cb(0);
-      return 1;
-    });
-    const { container, unmount } = render(<Magnetic href="/x">go</Magnetic>);
-    const el = container.firstElementChild as HTMLElement;
-    fireEvent.pointerMove(el, {
-      clientX: 1000,
-      clientY: 25,
-      pointerType: "mouse",
-    });
-    expect(el.style.transform).toBe("translate3d(9px, 0px, 0px)");
-    fireEvent.pointerLeave(el);
-    expect(el.style.transform).toBe("");
-    setMedia({ reduced: true });
-    fireEvent.pointerMove(el, {
-      clientX: 1000,
-      clientY: 25,
-      pointerType: "mouse",
-    });
-    expect(el.style.transform).toBe("");
-    unmount();
-  });
-});
-
 describe("parallax", () => {
   it("follows the scroll only while its section is on screen, then lets go", () => {
     vi.stubGlobal("requestAnimationFrame", () => 1);
@@ -594,33 +549,29 @@ describe("wiggle", () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it("nudges one visible element on a timer and stops when released", () => {
+  it("never swings more than the gentle maximum", () => {
+    const animate = stubAnimate();
+    wiggle(document.createElement("div"));
+    const [frames] = animate.mock.calls[0] as unknown as [Keyframe[]];
+    for (const f of frames) {
+      expect(Math.abs(parseFloat(String(f.rotate)))).toBeLessThanOrEqual(
+        WIGGLE_MAX_DEG,
+      );
+      for (const v of String(f.translate).split(" ")) {
+        expect(Math.abs(parseFloat(v))).toBeLessThanOrEqual(WIGGLE_MAX_PX);
+      }
+    }
+  });
+
+  it("nothing shakes on its own", () => {
     vi.useFakeTimers();
     const animate = stubAnimate();
-    const a = document.createElement("div");
-    const b = document.createElement("div");
-    const stopA = registerNudge(a);
-    const stopB = registerNudge(b);
-    expect(nudgeCount()).toBe(2);
+    const { unmount } = render(<Reveal tilt>card</Reveal>);
     act(() => {
-      vi.advanceTimersByTime(NUDGE_MAX_MS);
+      vi.advanceTimersByTime(60_000);
     });
     expect(animate).not.toHaveBeenCalled();
-    act(() => observer().emit([{ target: a }]));
-    act(() => {
-      vi.advanceTimersByTime(NUDGE_MAX_MS);
-    });
-    expect(animate).toHaveBeenCalledTimes(1);
-    const first = animate.mock.contexts[0] as unknown as HTMLElement;
-    expect(first).toBe(a);
-    stopA();
-    stopB();
-    expect(nudgeCount()).toBe(0);
-    expect(observer().disconnected).toBe(true);
-    act(() => {
-      vi.advanceTimersByTime(NUDGE_MIN_MS * 3);
-    });
-    expect(animate).toHaveBeenCalledTimes(1);
+    unmount();
     vi.useRealTimers();
   });
 
@@ -632,9 +583,7 @@ describe("wiggle", () => {
     expect(el.dataset.alt).toBe("true");
     fireEvent.pointerEnter(el, { pointerType: "mouse" });
     expect(animate).toHaveBeenCalledTimes(1);
-    expect(nudgeCount()).toBe(1);
     unmount();
-    expect(nudgeCount()).toBe(0);
     expect(exitCount()).toBe(0);
   });
 

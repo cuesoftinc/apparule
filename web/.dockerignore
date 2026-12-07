@@ -2,6 +2,7 @@
 node_modules
 .next
 dev-assets
+tools
 out
 .env
 .env.*
