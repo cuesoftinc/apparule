@@ -79,7 +79,7 @@ const List<(String, String)> _ctas = <(String, String)>[
 ];
 
 /// What the picker calls a currency; one it does not name reads as its
-/// symbol. The choices themselves are the rate card's.
+/// symbol. A name table only: the choices are the rate card's.
 const List<({String currency, String name})> _currencyNames =
     <({String currency, String name})>[
       (currency: 'NGN', name: 'Naira'),

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/button_state.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_variant.dart';
 
@@ -70,6 +71,53 @@ void main() {
       'Lagos girl who lives in ankara and lace. '
       'Saving looks for owambe season.',
     );
+  });
+
+  testWidgets("the account's own country is kept, shown by name, and a new "
+      'pick is saved; none is ever assumed', (tester) async {
+    final repository = await bootToEdit(tester);
+    expect(find.text('Country'), findsOneWidget);
+    expect(find.text('Nigeria'), findsOneWidget);
+
+    await tester.tap(find.text('Nigeria'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ghana').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ghana'), findsOneWidget);
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    final me = await repository.me();
+    expect(me!.location?.country, 'GH');
+    expect(me.location?.city, 'Lagos');
+  });
+
+  testWidgets('a city with no country waits for one before Save, then saves '
+      'the pick', (tester) async {
+    final repository = await bootToEdit(tester);
+    await repository.updateMe(clearLocation: true);
+    routerOf(tester).go(const ProfileRoute().location);
+    await tester.pumpAndSettle();
+    routerOf(tester).go(const EditProfileRoute().location);
+    await tester.pumpAndSettle();
+    expect(find.text('Select your country'), findsOneWidget);
+
+    // Display name, City, State: the non-designer has no bio field.
+    await tester.enterText(find.byType(TextField).at(1), 'Accra');
+    await tester.pumpAndSettle();
+    expect(buttonEnabled(tester, 'Save Changes'), isFalse);
+
+    await tester.tap(find.text('Select your country'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ghana').last);
+    await tester.pumpAndSettle();
+    expect(buttonEnabled(tester, 'Save Changes'), isTrue);
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    final me = await repository.me();
+    expect(me!.location?.country, 'GH');
+    expect(me.location?.city, 'Accra');
   });
 
   testWidgets('a designer session gets the bio field and persists it', (

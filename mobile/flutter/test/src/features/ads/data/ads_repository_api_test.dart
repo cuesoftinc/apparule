@@ -298,6 +298,7 @@ void main() {
       'id': 'post-1',
       'kind': 'image',
       'caption': 'Agbada',
+      'currency': 'GBP',
       'style_tags': <String>[],
       'media': [
         {'id': 'm1', 'url': 'https://cdn.example.com/a.jpg', 'alt_text': 'a'},

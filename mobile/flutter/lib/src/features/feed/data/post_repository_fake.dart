@@ -761,6 +761,8 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       likeCount: 0,
       commentCount: 0,
       createdAt: _now(),
+      // The composer sets no price: the dev set's currency stands in.
+      currency: 'NGN',
       snapshotSessionId: snapshotSessionId,
     );
     _posts.insert(0, post);
