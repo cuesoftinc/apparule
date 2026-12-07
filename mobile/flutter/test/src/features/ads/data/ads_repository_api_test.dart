@@ -400,5 +400,25 @@ void main() {
       final viewer = await viewerOf({'id': 'id-2', 'username': 'temi'});
       expect(viewer.isDesigner, isFalse);
     });
+
+    test('the account comes from the shared /me read', () async {
+      var reads = 0;
+      final rec = RecordingDio((o, body) {
+        reads++;
+        return jsonReply(200, {
+          'id': 'id-1',
+          'username': 'maisonadaora',
+          'designer': {'enabled': true},
+        });
+      });
+      final shared = ApiViewer(rec.dio);
+      await shared.me();
+      final viewer = await AdsRepositoryApi(
+        dio: rec.dio,
+        viewer: shared,
+      ).viewer();
+      expect(viewer.username, 'maisonadaora');
+      expect(reads, 1);
+    });
   });
 }

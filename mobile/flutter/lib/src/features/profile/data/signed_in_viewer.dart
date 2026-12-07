@@ -1,42 +1,29 @@
 import 'dart:async';
 
-import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
-import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/core/data/api_client.dart';
+import 'package:apparule/src/core/data/api_viewer.dart';
+import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The signed-in account (`GET /api/v1/me`): who owns "my" content, the
-/// shell's avatar and name, and whether designer-only screens open.
-class SignedInViewer {
-  const SignedInViewer({
-    required this.username,
-    required this.displayName,
-    required this.isDesigner,
-    this.avatarUrl,
-  });
+export 'package:apparule/src/core/data/api_viewer.dart' show SignedInViewer;
 
-  final String username;
-  final String displayName;
-  final String? avatarUrl;
-  final bool isDesigner;
+/// The one `GET /me` reader. It rebuilds only when the session's account
+/// changes (not while the session loads or its token refreshes), so no
+/// repository keeps another account's identity or per-session caches across
+/// a sign-out and a sign-in.
+final Provider<ApiViewer> apiViewerProvider = Provider<ApiViewer>((ref) {
+  ref.watch(authSessionProvider.select((session) => session.value?.uid));
+  return ApiViewer(ref.watch(apiClientProvider));
+});
 
-  /// Whether [username] names this account.
-  bool owns(String username) =>
-      this.username.isNotEmpty && this.username == username;
-}
-
-/// The signed-in account from the profile and designer status. The dev
-/// flavor's fake set overrides it with the sample persona.
+/// The signed-in account for screens, from [apiViewerProvider]'s one read.
+/// Invalidating it reads `/me` again (after a profile edit or a designer
+/// switch). The dev flavor's fake set overrides it with the sample persona.
 final FutureProvider<SignedInViewer> signedInViewerProvider =
-    FutureProvider.autoDispose<SignedInViewer>((ref) async {
-      final me = await ref.watch(profileRepositoryProvider).me();
-      final status = await ref.watch(earningsRepositoryProvider).status();
-      final username = me?.username ?? '';
-      return SignedInViewer(
-        username: username,
-        displayName: me?.displayName ?? username,
-        avatarUrl: me?.avatarUrl,
-        isDesigner: status.enabled,
-      );
+    FutureProvider<SignedInViewer>((ref) {
+      final viewer = ref.watch(apiViewerProvider);
+      ref.onDispose(viewer.forget);
+      return viewer.me();
     });
 
 /// Whether comment, stream or story author [username] is the signed-in

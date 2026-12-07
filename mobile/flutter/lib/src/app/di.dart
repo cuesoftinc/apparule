@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/data/api_client.dart';
-import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
@@ -62,7 +61,6 @@ import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'di.g.dart';
@@ -107,14 +105,6 @@ const bool _discoverStates =
 /// visit.
 const bool _notificationStates =
     String.fromEnvironment('SAMPLE_NOTIFICATIONS') == 'states';
-
-/// The signed-in account for the social API repositories. It rebuilds when
-/// the session's account changes, so no repository keeps another account's
-/// identity or per-session caches across a sign-out and a sign-in.
-final Provider<ApiViewer> apiViewerProvider = Provider<ApiViewer>((ref) {
-  ref.watch(authSessionProvider);
-  return ApiViewer(ref.watch(apiClientProvider));
-});
 
 /// The client every social API repository shares, bound to the signed-in
 /// account so each repository rebuilds with it.
@@ -199,6 +189,7 @@ List<Override> fakeRepositoryOverrides({
   AdsRepository? adsRepository,
   SafetyRepository? safetyRepository,
   ViewerPersona? viewerPersona,
+  SignedInViewer? signedInViewer,
 }) => <Override>[
   persistenceServiceProvider.overrideWith(
     (ref) => persistenceService ?? PersistenceService(),
@@ -306,18 +297,21 @@ List<Override> fakeRepositoryOverrides({
         viewerPersona ??
         ViewerPersona.parse(const String.fromEnvironment('SAMPLE_VIEWER')),
   ),
-  // Off the API the signed-in account is the persona the social fakes are
-  // seeded for; a designer turned on in the earnings fake opens designer
-  // screens too.
+  // Off the API the signed-in account is [signedInViewer], else the persona
+  // the social fakes are seeded for, an adult; a designer turned on in the
+  // earnings fake opens designer screens too.
   if (!apiAuth)
     signedInViewerProvider.overrideWith((ref) async {
+      if (signedInViewer != null) return signedInViewer;
       final persona = ref.watch(viewerPersonaProvider);
       final status = await ref.watch(earningsRepositoryProvider).status();
       return SignedInViewer(
+        id: persona.username,
         username: persona.username,
         displayName: persona.person.displayName,
         avatarUrl: persona.person.avatarAsset,
         isDesigner: persona.isDesigner || status.enabled,
+        isAdult: true,
       );
     }),
   storyRepositoryProvider.overrideWith(
@@ -350,7 +344,10 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         adsRepository ??
         (apiSocial
-            ? AdsRepositoryApi(dio: _socialDio(ref))
+            ? AdsRepositoryApi(
+                dio: _socialDio(ref),
+                viewer: ref.watch(apiViewerProvider),
+              )
             : AdsRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
               )),
@@ -418,13 +415,12 @@ List<Override> fakeRepositoryOverrides({
 /// Integrity on Android, App Attest on iPhone); the fake set sends none,
 /// like web's TEST_MODE. [fakeRepositoryOverrides] builds the same
 /// repository when `apiAuth` is set.
-Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
-  (ref) {
-    final dio = ref.watch(apiClientProvider);
-    return AuthRepositoryApi(
-      dio: dio,
-      persistenceService: ref.watch(persistenceServiceProvider),
-      integrity: platformAppIntegrity(dio),
-    );
-  },
-);
+Override apiAuthRepositoryOverride() =>
+    authRepositoryProvider.overrideWith((ref) {
+      final dio = ref.watch(apiClientProvider);
+      return AuthRepositoryApi(
+        dio: dio,
+        persistenceService: ref.watch(persistenceServiceProvider),
+        integrity: platformAppIntegrity(dio),
+      );
+    });

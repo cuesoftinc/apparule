@@ -6,11 +6,6 @@ import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Who is reading the live and event screens: the signed-in account.
-typedef LiveViewer = SignedInViewer;
-
-final FutureProvider<LiveViewer> liveViewerProvider = signedInViewerProvider;
-
 /// What the Runways page lists: every stream and the fashion weeks.
 class RunwaysData {
   const RunwaysData({required this.streams, required this.weeks});
@@ -107,7 +102,7 @@ final liveRoomPollProvider = Provider<Duration>(
 /// The host's own looks a live can pin.
 final FutureProvider<List<Post>> ownLooksProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
-      final viewer = await ref.watch(liveViewerProvider.future);
+      final viewer = await ref.watch(signedInViewerProvider.future);
       final posts = await ref
           .watch(postRepositoryProvider)
           .postsBy(viewer.username);

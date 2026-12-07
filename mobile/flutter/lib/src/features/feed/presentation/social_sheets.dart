@@ -11,7 +11,7 @@ import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/presentation/look_sheet.dart';
-import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,12 +27,14 @@ import 'package:material_ui/material_ui.dart';
 Future<void> showCreateMenu(BuildContext context) {
   final card = !context.windowClass.isCompact;
   Widget rows(BuildContext sheet, WidgetRef ref) {
-    final designer =
-        ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
-    // A row is drawn only where the deployment can take what it makes.
+    final viewer = ref.watch(signedInViewerProvider).value;
+    final designer = viewer?.isDesigner ?? false;
+    // A row is drawn only where the deployment can take what it makes, and
+    // Go Live only for an account the API lets host (an adult designer).
     final photos = ref.capabilityOn(Capability.uploadsImages);
     final reels = ref.capabilityOn(Capability.reels);
-    final live = ref.capabilityOn(Capability.live);
+    final live =
+        ref.capabilityOn(Capability.live) && (viewer?.canHostLive ?? false);
     void go(GoRouteData route) {
       Navigator.of(sheet).pop();
       if (context.mounted) unawaited(route.push<void>(context));

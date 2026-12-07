@@ -44,9 +44,9 @@ void main() {
         storyRepositoryProvider.overrideWithValue(stories),
         signedInViewerProvider.overrideWith(
           (ref) async => const SignedInViewer(
+            id: 'acct-ada',
             username: 'ada.okafor',
             displayName: 'Ada Okafor',
-            isDesigner: false,
           ),
         ),
       ],
