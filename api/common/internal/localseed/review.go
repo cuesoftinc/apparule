@@ -514,9 +514,11 @@ func CheckReviewReadBack(ctx context.Context, db *repository.DB, store storage.S
 			bad("%s is empty", what)
 		}
 	}
-	if !p.ReviewAccount || p.IsStaff || p.DesignerID == nil || p.KYCVerified || p.Minor() {
-		bad("the review account reads as review=%v staff=%v designer=%v payouts=%v minor=%v; want an adult designer without payouts",
-			p.ReviewAccount, p.IsStaff, p.DesignerID != nil, p.KYCVerified, p.Minor())
+	// A marked account is never staff and never holds payout details
+	// (account_review_is_plain, review_account_no_payout), so only these can differ.
+	if !p.ReviewAccount || p.DesignerID == nil || p.Minor() {
+		bad("the review account reads as review=%v designer=%v minor=%v; want the marked account, an adult designer",
+			p.ReviewAccount, p.DesignerID != nil, p.Minor())
 	}
 	v, err := svc.Following(ctx, p, p.Username, service.Paging{Limit: 50})
 	count("following", v, err, &rb.Following)

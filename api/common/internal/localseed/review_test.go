@@ -317,3 +317,55 @@ func TestReviewReadBackNamesAnEmptyOrShopperOnlyAccount(t *testing.T) {
 		}
 	}
 }
+
+// The read-back names the one thing wrong with the account at the review
+// address: unmarked (which the fixed code cannot open) or under 18, and names
+// nothing for the marked adult designer.
+func TestReviewReadBackNamesAnUnmarkedOrUnderageAccount(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		mark   bool
+		band   string
+		want   string
+		wantOK bool
+	}{
+		{"unmarked", false, repository.AgeBand18Plus, "review=false designer=true minor=false", false},
+		{"under 18", true, repository.AgeBand13to17, "review=true designer=true minor=true", false},
+		{"marked adult designer", true, repository.AgeBand18Plus, "", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db := testDB(t)
+			ctx := context.Background()
+			if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+				id, err := repository.CreateAccount(ctx, tx, repository.NewAccount{Email: testReviewEmail, Username: ReviewUsername, DisplayName: reviewDisplay})
+				if err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `UPDATE account SET age_band = $2 WHERE id = $1`, id, c.band); err != nil {
+					return err
+				}
+				if _, err := repository.EnableDesigner(ctx, tx, id, reviewDisplay, reviewBio); err != nil {
+					return err
+				}
+				if c.mark {
+					return repository.MarkReviewAccount(ctx, tx, id)
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			rb, err := CheckReviewReadBack(ctx, db, newStore(), testReviewEmail)
+			if err != nil {
+				t.Fatal(err)
+			}
+			all := strings.Join(rb.Problems, "; ")
+			named := strings.Contains(all, "the review account reads as")
+			if c.wantOK && named {
+				t.Fatalf("a marked adult designer is named: %q", all)
+			}
+			if !c.wantOK && !strings.Contains(all, "reads as "+c.want+";") {
+				t.Fatalf("read-back problems %q do not name %q", all, c.want)
+			}
+		})
+	}
+}
