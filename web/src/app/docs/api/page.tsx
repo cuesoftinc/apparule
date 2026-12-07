@@ -7,14 +7,14 @@ import type { Metadata } from "next";
 import { HomeNavBar } from "@/components/home/HomeNavBar";
 import { PageViewTracker } from "@/components/home/PageViewTracker";
 import { ScalarApiReferenceLazy } from "@/components/docs/ScalarApiReferenceLazy";
+import { pageMetadata } from "@/data/seo";
 
 const DESCRIPTION =
   "Interactive reference for the Apparule API — every endpoint, schema and error envelope, rendered live from the repo's OpenAPI document.";
 
-export const metadata: Metadata = {
-  title: "API reference — Apparule",
-  description: DESCRIPTION,
-};
+export function generateMetadata(): Metadata {
+  return pageMetadata("/docs/api", "API reference — Apparule", DESCRIPTION);
+}
 
 export default function ApiReferencePage() {
   return (

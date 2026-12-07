@@ -481,6 +481,8 @@ services:
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
         # The local stack is the open-source edition: the landing plus the open-source sections.
         NEXT_PUBLIC_EDITION: ${NEXT_PUBLIC_EDITION:-open-source}
+        # The public origin of this deployment; unset takes the edition's own host.
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
     ports:
       - "3000:3000"
     environment:

@@ -27,6 +27,9 @@ One landing serves both deployments. **`NEXT_PUBLIC_EDITION=open-source`**
 (build variable) appends the open-source sections after the landing on
 apparule.cuesoft.io; apparule.com leaves it unset and shows the landing alone.
 A build variable is read at build time, so changing it needs a new rollout.
+The edition also picks the host every canonical, sitemap entry, link card, JSON-LD
+node and `/llms.txt` link names, and apparule.com refuses every crawler in
+`robots.txt` until `COMMERCIAL_LIVE` in `web/src/lib/site.ts` is set to `true`.
 
 ## 1. What runs where
 
@@ -382,6 +385,7 @@ the money flow has run end to end on the sandbox.
 | ----------------------- | ------------ | ----------------------------------------------------------------- |
 | `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                      |
 | `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com |
+| `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own |
 | `API_URL`               | runtime      | the common URL (`https://…run.app`)                               |
 | `UPLOADS_URL`           | runtime      | the uploads URL                                                   |
 
