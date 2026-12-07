@@ -44,9 +44,7 @@ const handlers = async () => {
           fn(
             new Request("http://test/api/mock/v1/x", {
               method,
-              ...(method === "GET" || method === "HEAD"
-                ? {}
-                : { body: "{}" }),
+              ...(method === "GET" || method === "HEAD" ? {} : { body: "{}" }),
             }),
             anyParams,
           ),
@@ -83,7 +81,8 @@ describe("mock API closed outside TEST_MODE", () => {
       for (const h of all) {
         const res = await h.call();
         const text = await res.text();
-        if (res.status !== 404 || text !== "") open.push(`${h.id} -> ${res.status}`);
+        if (res.status !== 404 || text !== "")
+          open.push(`${h.id} -> ${res.status}`);
       }
       expect(all.length).toBeGreaterThan(100);
       expect(open).toEqual([]);
@@ -122,7 +121,10 @@ describe("no other mock or dev-only route is reachable in a non-test build", () 
       .filter((f) => /\/route\.tsx?$/.test(f) && !f.startsWith(MOCK_DIR))
       .map((f) => relative(APP_DIR, f))
       .sort();
-    expect(outside).toEqual(["api/v1/[...path]/route.ts", "docs/api/openapi.yaml/route.ts"]);
+    expect(outside).toEqual([
+      "api/v1/[...path]/route.ts",
+      "docs/api/openapi.yaml/route.ts",
+    ]);
   });
 
   it("gives every /dev page a production guard or a dev-only extension", () => {
