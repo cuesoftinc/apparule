@@ -6,6 +6,7 @@
 // land on the walker.
 import type { Rgb, WalkerLook } from "@/data/fashion-events";
 import { WALKER_FEET, WALKER_SOLES } from "@/data/walker-feet";
+import { clipHasFigure } from "@/lib/clip-alpha";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -237,47 +238,6 @@ function filmGrain(
   ctx.restore();
 }
 
-/** The figure sits in the first frame's centre column: a draw that leaves it empty did not take. */
-function hasFigure(ctx: Ctx, width: number, height: number): boolean {
-  try {
-    const sample = ctx.getImageData(
-      Math.round(width / 2) - 8,
-      Math.round(height * 0.45),
-      16,
-      16,
-    ).data;
-    for (let i = 3; i < sample.length; i += 4) if (sample[i] > 0) return true;
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-/** The clip's backdrop is transparent: all four corners of the drawn frame have no alpha. A frame decoded without its alpha plane (an engine that plays the HEVC clip but drops its alpha) is opaque there and would lay a solid slab over the runway. */
-export function clipHasAlpha(ctx: Ctx, width: number, height: number): boolean {
-  const patch = 8;
-  try {
-    for (const [x, y] of [
-      [0, 0],
-      [width - patch, 0],
-      [0, height - patch],
-      [width - patch, height - patch],
-    ]) {
-      const sample = ctx.getImageData(
-        Math.max(0, x),
-        Math.max(0, y),
-        patch,
-        patch,
-      ).data;
-      for (let i = 3; i < sample.length; i += 4)
-        if (sample[i] > 8) return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export interface PaintResult {
   /** The canvas shows the figure and can replace the video. */
   drawn: boolean;
@@ -315,7 +275,7 @@ export function paintWalker(
   ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, width, height);
   ctx.drawImage(video, 0, 0, width, height);
-  if (!hasFigure(ctx, width, height)) return { drawn: false, gloss };
+  if (!clipHasFigure(ctx, width, height)) return { drawn: false, gloss };
 
   ctx.globalCompositeOperation = "source-atop";
   for (const [look, w] of [

@@ -1637,7 +1637,19 @@ func TestEmailCodeCallsWaitForTheAddressLock(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := signinSetup(t)
 			ctx := context.Background()
-			holder, err := e.db.Pool.Begin(ctx)
+			// The holder and the lock watcher are sessions of their own: the test pool has the staging pool's one
+			// connection, which the call under test holds while it waits.
+			holderConn, err := pgx.ConnectConfig(ctx, e.db.Pool.Config().ConnConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer holderConn.Close(ctx)
+			watcher, err := pgx.ConnectConfig(ctx, e.db.Pool.Config().ConnConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer watcher.Close(ctx)
+			holder, err := holderConn.Begin(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1649,7 +1661,7 @@ func TestEmailCodeCallsWaitForTheAddressLock(t *testing.T) {
 			go func() { done <- call(e) }()
 			waitingOnTheLock := func() bool {
 				var n int
-				if err := e.db.Pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`).Scan(&n); err != nil {
+				if err := watcher.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`).Scan(&n); err != nil {
 					t.Error(err)
 				}
 				return n > 0

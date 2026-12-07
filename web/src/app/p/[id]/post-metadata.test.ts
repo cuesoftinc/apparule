@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { FALLBACK_METADATA, postMetadata } from "./post-metadata";
+
+const post = {
+  designer: { username: "zainab", display_name: "Atelier Zainab" },
+  caption:
+    "Strapless Ankara dress, cut to your measure and ready in three weeks.",
+  media: [
+    {
+      url: "https://cdn.example/look.jpg?sig=abc",
+      alt_text: "Strapless dress",
+      width: 800,
+      height: 1000,
+    },
+  ],
+};
+
+describe("postMetadata (the /p/{id} link preview)", () => {
+  it("draws title, description, image and card from the post", () => {
+    const m = postMetadata("p1", post);
+    expect(m.title).toBe("Atelier Zainab on Apparule");
+    expect(m.description).toBe(post.caption);
+    expect(m.openGraph).toMatchObject({
+      type: "article",
+      siteName: "Apparule",
+      title: "Atelier Zainab on Apparule",
+      description: post.caption,
+      url: "/p/p1",
+      images: [
+        {
+          url: "https://cdn.example/look.jpg?sig=abc",
+          alt: "Strapless dress",
+          width: 800,
+          height: 1000,
+        },
+      ],
+    });
+    expect(m.twitter).toMatchObject({
+      card: "summary_large_image",
+      title: "Atelier Zainab on Apparule",
+      images: [
+        { url: "https://cdn.example/look.jpg?sig=abc", alt: "Strapless dress" },
+      ],
+    });
+  });
+
+  it("clips a long caption on one line and names the designer when there is no display name", () => {
+    const m = postMetadata("p1", {
+      designer: { username: "zainab" },
+      caption: `${"word ".repeat(80)}\n\nend`,
+    });
+    expect(m.title).toBe("zainab on Apparule");
+    const d = String(m.description);
+    expect(d.length).toBeLessThanOrEqual(200);
+    expect(d.endsWith("…")).toBe(true);
+    expect(d).not.toMatch(/\n/);
+  });
+
+  it("a Reel uses its poster; a post with no picture is a small card", () => {
+    const reel = postMetadata("r1", {
+      designer: { username: "zainab", display_name: "Atelier Zainab" },
+      caption: "Runway walk",
+      playback: { poster_url: "https://cdn.example/poster.jpg" },
+    });
+    expect(reel.openGraph).toMatchObject({
+      images: [{ url: "https://cdn.example/poster.jpg" }],
+    });
+    expect(reel.twitter).toMatchObject({ card: "summary_large_image" });
+
+    const bare = postMetadata("p2", {
+      designer: { username: "zainab" },
+      caption: "",
+    });
+    expect(bare.description).toBe("A look by zainab.");
+    expect(bare.twitter).toMatchObject({ card: "summary" });
+    expect(bare.openGraph).not.toHaveProperty("images");
+  });
+
+  it("the fallback is the plain Post title", () => {
+    expect(FALLBACK_METADATA).toEqual({ title: "Post — Apparule" });
+  });
+});

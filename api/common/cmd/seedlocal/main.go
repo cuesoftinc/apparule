@@ -49,7 +49,7 @@ func run(cfg *localseed.Config) error {
 	if err != nil {
 		return err
 	}
-	return printJSON(map[string]any{"created_this_run": res.Created, "seed_totals": res.Totals, "retired_earlier_seed": res.Retired, "walkers": res.Walkers, "avatars_skipped": res.AvatarsSkipped, "posts_skipped_no_photograph": res.PostsSkipped, "social_created_this_run": res.Social, "social_totals": res.SocialTotals, "live_and_events": res.Live})
+	return printJSON(map[string]any{"created_this_run": res.Created, "seed_totals": res.Totals, "retired_earlier_seed": res.Retired, "walkers": res.Walkers, "posts_skipped_no_photograph": res.PostsSkipped, "social_created_this_run": res.Social, "social_totals": res.SocialTotals, "live_and_events": res.Live})
 }
 
 func logf(f string, a ...any) { fmt.Printf(f+"\n", a...) }
@@ -103,7 +103,7 @@ func runSandbox(ctx context.Context, cfg *localseed.Config, db *repository.DB) e
 	if err != nil {
 		return err
 	}
-	out := map[string]any{"mode": cfg.Mode, "action": cfg.Action, "created_this_run": res.Created, "seed_totals": res.Totals, "avatars_skipped": res.AvatarsSkipped,
+	out := map[string]any{"mode": cfg.Mode, "action": cfg.Action, "created_this_run": res.Created, "seed_totals": res.Totals,
 		"posts_skipped_no_photograph": res.PostsSkipped, "social_created_this_run": res.Social, "live_and_events": res.Live, "read_back": rb}
 	if err := printJSON(out); err != nil {
 		return err

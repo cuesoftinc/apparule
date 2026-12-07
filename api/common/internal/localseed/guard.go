@@ -64,8 +64,8 @@ type Config struct {
 	StorageEndpoint      string
 	StorageAccess        string
 	StorageSecret        string
-	// MediaBaseURL is where phones reach the object store for public media
-	// (avatars), such as http://192.168.100.30:8333.
+	// MediaBaseURL is where phones reach the local stack, which the live
+	// stream manifest URLs name, such as http://192.168.100.30:8333.
 	MediaBaseURL string
 	ImagesDir    string
 	// ReelsDir is optional: the seed Reels' ladders (make seed-reels).

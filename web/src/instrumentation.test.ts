@@ -23,6 +23,7 @@ beforeEach(() => {
   vi.stubEnv("LOG_LEVEL", "");
   vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
   vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+  vi.stubEnv("ORIGIN_PROOF_SECRET", "edge-secret-0123456789");
   vi.stubEnv("API_URL", "http://common.test");
   ask = vi.fn(async () => answer(200, { verified: true }));
   vi.stubGlobal("fetch", ask);
@@ -114,7 +115,15 @@ describe("address signing settings on Cloud Run", () => {
     await expect(register()).rejects.toThrow(/TRUSTED_PROXY_HOPS/);
   });
 
-  it("starts silently when both are set and common accepts the secret", async () => {
+  it("starts with one warning when the origin proof secret is unset", async () => {
+    vi.stubEnv("ORIGIN_PROOF_SECRET", "");
+    await register();
+    expect(lines().map((line) => line.severity)).toEqual(["WARNING"]);
+    expect(lines()[0].message).toMatch(/^ORIGIN_PROOF_SECRET is unset/);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts silently when all are set and common accepts the secret", async () => {
     await register();
     expect(written).toEqual([]);
     const [url, init] = ask.mock.calls[0];
