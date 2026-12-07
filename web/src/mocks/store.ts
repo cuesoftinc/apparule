@@ -58,6 +58,7 @@ import {
   seedSaves,
 } from "./seed";
 import { uuid } from "@/lib/uuid";
+import { isReservedUsername } from "@/lib/reserved-usernames";
 
 const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
 const RENAME_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
@@ -423,8 +424,14 @@ export class MockStore {
     },
   ): Account {
     const account = this.accountByUsername(username);
-    if (patch.username && patch.username !== account.username) {
-      if (!USERNAME_RE.test(patch.username)) {
+    // Every check runs before the first write, as the API's one transaction
+    // refuses the whole save: a rejected PATCH leaves the account untouched.
+    const renaming =
+      patch.username !== undefined && patch.username !== account.username
+        ? patch.username
+        : null;
+    if (renaming !== null) {
+      if (!USERNAME_RE.test(renaming)) {
         throw new MockApiError(
           "validation_failed",
           "Username must be 3-30 chars of a-z 0-9 . _",
@@ -440,54 +447,30 @@ export class MockStore {
         );
       }
       if (
+        isReservedUsername(renaming) ||
         this.accounts.some(
-          (a) => a.username.toLowerCase() === patch.username!.toLowerCase(),
+          (a) => a.username.toLowerCase() === renaming.toLowerCase(),
         )
       ) {
         throw new MockApiError("name_taken", "That username is taken", 409);
       }
-      this.rename(account.username, patch.username);
-      this.usernameChangedAt.set(account.id, Date.now());
     }
-    const designer = this.designerByUsername(account.username);
     // The API trims and counts characters, not UTF-16 units.
-    if (patch.display_name !== undefined) {
-      const name = patch.display_name.trim();
-      if (name === "" || [...name].length > 60) {
-        throw new MockApiError(
-          "validation_failed",
-          "display_name must be 1-60 characters",
-          422,
-        );
-      }
-      account.display_name = name;
-      if (designer) {
-        designer.display_name = name;
-        for (const post of this.posts) {
-          if (post.designer.id === designer.id)
-            post.designer.display_name = name;
-        }
-      }
+    const name = patch.display_name?.trim();
+    if (name !== undefined && (name === "" || [...name].length > 60)) {
+      throw new MockApiError(
+        "validation_failed",
+        "display_name must be 1-60 characters",
+        422,
+      );
     }
-    if (patch.bio !== undefined) {
-      const bio = patch.bio.trim();
-      if ([...bio].length > 300) {
-        throw new MockApiError(
-          "validation_failed",
-          "bio is at most 300 characters",
-          422,
-        );
-      }
-      account.bio = bio;
-      if (designer) designer.bio = bio;
-    }
-    if (patch.profile_location !== undefined) {
-      account.profile_location = patch.profile_location;
-      // The designer profile's cached location mirrors the account's —
-      // settings B7 is the single write path (X-10 tier 1), and near-me
-      // must rank against the CURRENT value (PR #103 review).
-      const designer = this.designerByUsername(account.username);
-      if (designer) designer.location = patch.profile_location;
+    const bio = patch.bio?.trim();
+    if (bio !== undefined && [...bio].length > 300) {
+      throw new MockApiError(
+        "validation_failed",
+        "bio is at most 300 characters",
+        422,
+      );
     }
     // The API refuses a switch it does not know (422), as here.
     const unknown = [
@@ -505,6 +488,46 @@ export class MockStore {
         422,
       );
     }
+    // A-10: the manual-entry field set (flows/vault.md §2) — settable and
+    // editable, never clearable back to null.
+    if (
+      patch.measurement_template !== undefined &&
+      (patch.measurement_template === null ||
+        !["women", "men"].includes(patch.measurement_template))
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "measurement_template must be women or men",
+        422,
+      );
+    }
+
+    if (renaming !== null) {
+      this.rename(account.username, renaming);
+      this.usernameChangedAt.set(account.id, Date.now());
+    }
+    const designer = this.designerByUsername(account.username);
+    if (name !== undefined) {
+      account.display_name = name;
+      if (designer) {
+        designer.display_name = name;
+        for (const post of this.posts) {
+          if (post.designer.id === designer.id)
+            post.designer.display_name = name;
+        }
+      }
+    }
+    if (bio !== undefined) {
+      account.bio = bio;
+      if (designer) designer.bio = bio;
+    }
+    if (patch.profile_location !== undefined) {
+      account.profile_location = patch.profile_location;
+      // The designer profile's cached location mirrors the account's —
+      // settings B7 is the single write path (X-10 tier 1), and near-me
+      // must rank against the CURRENT value (PR #103 review).
+      if (designer) designer.location = patch.profile_location;
+    }
     if (patch.notification_prefs !== undefined) {
       account.notification_prefs = {
         ...account.notification_prefs,
@@ -518,18 +541,6 @@ export class MockStore {
       };
     }
     if (patch.measurement_template !== undefined) {
-      // A-10: the manual-entry field set (flows/vault.md §2) — settable and
-      // editable, never clearable back to null.
-      if (
-        patch.measurement_template === null ||
-        !["women", "men"].includes(patch.measurement_template)
-      ) {
-        throw new MockApiError(
-          "validation_failed",
-          "measurement_template must be women or men",
-          422,
-        );
-      }
       account.measurement_template = patch.measurement_template;
     }
     return deepClone(account);

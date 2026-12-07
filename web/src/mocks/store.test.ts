@@ -483,6 +483,49 @@ describe("profile", () => {
     ).toThrow(expect.objectContaining({ code: "name_taken", status: 409 }));
   });
 
+  it("refuses an app page's name as a username, as the API does", () => {
+    for (const name of ["settings", "notifications", "orders"]) {
+      expect(() => store.updateMe("kiki.adeyemi", { username: name })).toThrow(
+        expect.objectContaining({ code: "name_taken", status: 409 }),
+      );
+    }
+    expect(store.me("kiki.adeyemi").username).toBe("kiki.adeyemi");
+  });
+
+  it("a refused save writes nothing, as the API's one transaction", () => {
+    const before = store.me("amara.designs");
+    const postsBefore = store
+      .postsBy("amara.designs", "kiki.adeyemi")
+      .map((p) => p.designer.display_name);
+    expect(() =>
+      store.updateMe("amara.designs", {
+        username: "amara.renamed",
+        display_name: "Amara Renamed",
+        bio: "A new bio.",
+        notification_prefs: { sms: true } as never,
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: "validation_failed", status: 422 }),
+    );
+    expect(() =>
+      store.updateMe("amara.designs", {
+        display_name: "Amara Renamed",
+        measurement_template: "unisex" as never,
+      }),
+    ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    expect(store.me("amara.designs")).toEqual(before);
+    expect(
+      store
+        .postsBy("amara.designs", "kiki.adeyemi")
+        .map((p) => p.designer.display_name),
+    ).toEqual(postsBefore);
+    expect(() => store.me("amara.renamed")).toThrow();
+    // The rename is still free to make: no 30-day clock started.
+    expect(
+      store.updateMe("amara.designs", { username: "amara.renamed" }).username,
+    ).toBe("amara.renamed");
+  });
+
   it("persists the A-10 measurement template; rejects anything else", () => {
     // maisonbisi seeds null — the one-time chooser's PATCH sets it.
     expect(store.me("maisonbisi").measurement_template).toBeNull();
