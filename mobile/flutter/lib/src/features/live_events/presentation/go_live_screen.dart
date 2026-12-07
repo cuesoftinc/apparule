@@ -17,8 +17,10 @@ import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,6 +84,29 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     final l10n = context.l10n;
     final viewer = ref.watch(liveViewerProvider);
     final notDesigner = viewer.value != null && !viewer.value!.isDesigner;
+    final wide = LiveLayout.wide(context);
+    if (wide && (notDesigner || _denied == _Denied.designer)) {
+      return LiveGatePage(
+        title: l10n.goLiveTitle,
+        media: const LiveAssetPhoto(LivePictures.designers),
+        heading: l10n.goLiveNoAccessTitle,
+        body: l10n.goLiveNoAccessBody,
+        actionLabel: l10n.goLiveNoAccessAction,
+        onAction: () => unawaited(const RunwaysRoute().push<void>(context)),
+      );
+    }
+    if (wide && _denied == _Denied.paused) {
+      return LiveGatePage(
+        title: l10n.goLiveTitle,
+        media: const LiveAssetPhoto(LivePictures.designers),
+        heading: l10n.goLivePausedTitle,
+        body: _pausedUntil == null
+            ? l10n.goLivePausedBody
+            : l10n.goLivePausedUntil(_pausedUntil!),
+        actionLabel: l10n.goLiveNoAccessAction,
+        onAction: () => unawaited(const RunwaysRoute().push<void>(context)),
+      );
+    }
     if (notDesigner || _denied == _Denied.designer) {
       return LivePage(
         title: l10n.goLiveTitle,
@@ -107,6 +132,19 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       );
     }
     final loading = viewer.isLoading || _starting;
+    if (loading && wide) {
+      return LiveFormPage(
+        title: l10n.goLiveTitle,
+        media: const SizedBox.shrink(),
+        fields: const <Widget>[_SetupSkeleton(scrolls: false)],
+        action: Button(
+          label: l10n.goLiveStart,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: null,
+        ),
+      );
+    }
     if (loading) {
       return LivePage(
         title: l10n.goLiveTitle,
@@ -119,6 +157,82 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
             onPressed: null,
           ),
         ],
+      );
+    }
+    final start = Button(
+      label: l10n.goLiveStart,
+      expand: true,
+      onPressed: _ready ? () => unawaited(_goLive()) : null,
+    );
+    if (wide) {
+      return LiveFormPage(
+        title: l10n.goLiveTitle,
+        portraitMediaShare: 0.5,
+        media: _Preview(
+          service: _broadcast,
+          ready: _ready,
+          flipLabel: l10n.goLiveFlip,
+          onFlip: _ready ? () => unawaited(_broadcast.flip()) : null,
+          fill: true,
+        ),
+        notice: _cameraDenied || _failure != null
+            ? AppBannerRow(
+                tone: BannerTone.error,
+                icon: AppIcons.alertCircle,
+                title: _cameraDenied
+                    ? l10n.goLiveCameraErrorTitle
+                    : l10n.goLiveSetupErrorTitle,
+                message: _cameraDenied ? l10n.goLiveCameraErrorBody : _failure!,
+                actionLabel: _cameraDenied ? l10n.liveRetry : null,
+                onAction: _cameraDenied ? () => unawaited(_prepare()) : null,
+              )
+            : null,
+        fields: <Widget>[
+          AppTextField(
+            label: l10n.goLiveFieldTitle,
+            controller: _title,
+            hintText: l10n.goLiveTitleHint,
+            maxLength: 80,
+            textCapitalization: TextCapitalization.sentences,
+            errorText: _titleMissing ? l10n.goLiveTitleHint : null,
+            onChanged: (_) {
+              if (_titleMissing) setState(() => _titleMissing = false);
+            },
+          ),
+          Builder(
+            builder: (context) {
+              final looks = ref.watch(ownLooksProvider).value ?? const <Post>[];
+              final chosen = looks.where((p) => p.id == _lookId).firstOrNull;
+              return UnderlineSelect(
+                label: l10n.goLivePinned,
+                value: chosen == null ? null : lookLabel(chosen),
+                hintText: l10n.goLivePinnedHint,
+                onPressed: looks.isEmpty
+                    ? null
+                    : () => unawaited(_pickLook(looks)),
+              );
+            },
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              _SwitchRow(
+                icon: AppIcons.comment,
+                label: l10n.goLiveComments,
+                value: _allowComments,
+                onChanged: (v) => setState(() => _allowComments = v),
+              ),
+              Text(
+                l10n.goLiveNote,
+                style: context.appType.caption.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ],
+        action: start,
       );
     }
     return LivePage(
@@ -197,13 +311,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
           ),
         ],
       ),
-      actions: <Widget>[
-        Button(
-          label: l10n.goLiveStart,
-          expand: true,
-          onPressed: _ready ? () => unawaited(_goLive()) : null,
-        ),
-      ],
+      actions: <Widget>[start],
     );
   }
 
@@ -321,6 +429,7 @@ class _Preview extends StatelessWidget {
     required this.ready,
     required this.flipLabel,
     required this.onFlip,
+    this.fill = false,
   });
 
   final BroadcastService service;
@@ -328,52 +437,82 @@ class _Preview extends StatelessWidget {
   final String flipLabel;
   final VoidCallback? onFlip;
 
+  /// Fills its box edge to edge (the iPad form's media) instead of the
+  /// phone's rounded 361 by 200 card.
+  final bool fill;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final stack = Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        ColoredBox(color: colors.bgRaised),
+        if (ready) service.buildPreview(),
+        Positioned(
+          right: AppSpaceTokens.s12,
+          bottom: AppSpaceTokens.s12,
+          child: AppTapArea(
+            onPressed: onFlip,
+            radius: BorderRadius.circular(context.appRadii.full),
+            semanticLabel: flipLabel,
+            builder: (context, state) => Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colors.glassPill,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                AppIcons.flip,
+                size: 18,
+                color: colors.textOnMedia,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (fill) return stack;
     return AspectRatio(
       aspectRatio: 361 / 200,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(context.appRadii.lg),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            ColoredBox(color: colors.bgRaised),
-            if (ready) service.buildPreview(),
-            Positioned(
-              right: AppSpaceTokens.s12,
-              bottom: AppSpaceTokens.s12,
-              child: AppTapArea(
-                onPressed: onFlip,
-                radius: BorderRadius.circular(context.appRadii.full),
-                semanticLabel: flipLabel,
-                builder: (context, state) => Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: colors.glassPill,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    AppIcons.flip,
-                    size: 18,
-                    color: colors.textOnMedia,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: stack,
       ),
     );
   }
 }
 
 class _SetupSkeleton extends StatelessWidget {
-  const _SetupSkeleton();
+  const _SetupSkeleton({this.scrolls = true});
+
+  /// False inside the iPad form: the preview is its media and the form
+  /// scrolls the fields itself.
+  final bool scrolls;
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) {
+    if (!scrolls) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (var i = 0; i < 2; i++) ...<Widget>[
+            const LiveBar(width: 60, height: 10),
+            const SizedBox(height: AppSpaceTokens.s8),
+            LayoutBuilder(
+              builder: (context, box) =>
+                  LiveBar(width: box.maxWidth, height: 44),
+            ),
+            const SizedBox(height: AppSpaceTokens.s12),
+          ],
+        ],
+      );
+    }
+    return _phone();
+  }
+
+  Widget _phone() => ListView(
     physics: const NeverScrollableScrollPhysics(),
     padding: const EdgeInsets.all(AppSpaceTokens.s16),
     children: <Widget>[
