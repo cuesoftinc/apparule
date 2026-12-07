@@ -215,7 +215,9 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
-	pool, err := pgxpool.New(ctx, appURL(dbName))
+	// The staging pool is one connection (pool_max_conns=1): a code path that holds a
+	// connection while it acquires another waits on itself, so the tests run on one too.
+	pool, err := pgxpool.New(ctx, appURL(dbName)+"&pool_max_conns=1")
 	if err != nil {
 		t.Fatal(err)
 	}

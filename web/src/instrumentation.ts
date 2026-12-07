@@ -44,7 +44,11 @@ async function requireAddressSigning(): Promise<void> {
   for (const problem of problems) console.error(problem);
   if (problems.length > 0)
     throw new Error(`refusing to start: ${problems.join("; ")}`);
-  const { apiUrl, clientAddressSecret } = serverEnv();
+  const { apiUrl, clientAddressSecret, originProofSecret } = serverEnv();
+  if (!originProofSecret)
+    console.warn(
+      "ORIGIN_PROOF_SECRET is unset: no request is proven to come through Cloudflare, so every web caller is counted by the address the platform saw (Cloudflare's edge), not the visitor's",
+    );
   const { checkSigningWithCommon } = await import("./lib/client-address");
   switch (await checkSigningWithCommon(apiUrl, clientAddressSecret)) {
     case "rejected":

@@ -49,16 +49,17 @@ export const postPreviewRepo = {
   async get(id: string, caller: CallerHeaders): Promise<PostPreview | null> {
     const url = postUrl(id, caller);
     if (!url) return null;
-    const { trustedProxyHops, clientAddressSecret } = serverEnv();
+    const { trustedProxyHops, clientAddressSecret, originProofSecret } =
+      serverEnv();
     // Common counts anonymous reads per caller address; without the signed
     // address every link preview would share this server's one allowance.
     const address = env.testMode
       ? null
       : clientAddressHeader(
-          caller.get("x-forwarded-for"),
+          caller,
           trustedProxyHops,
           clientAddressSecret,
-          caller.get("x-fah-client-ip"),
+          originProofSecret,
         );
     try {
       const res = await fetch(url, {

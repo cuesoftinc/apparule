@@ -16,6 +16,7 @@ describe("postPreviewRepo (the /p/{id} link preview read)", () => {
     process.env.API_URL = "http://common:8080";
     process.env.TRUSTED_PROXY_HOPS = "1";
     process.env.CLIENT_ADDRESS_SECRET = "0123456789abcdef0123456789abcdef";
+    process.env.ORIGIN_PROOF_SECRET = "edge-secret-0123456789";
     answer = () =>
       Response.json({
         designer: { username: "zainab", display_name: "Atelier Zainab" },
@@ -36,6 +37,7 @@ describe("postPreviewRepo (the /p/{id} link preview read)", () => {
     delete process.env.API_URL;
     delete process.env.TRUSTED_PROXY_HOPS;
     delete process.env.CLIENT_ADDRESS_SECRET;
+    delete process.env.ORIGIN_PROOF_SECRET;
     calls.length = 0;
   });
 
@@ -43,7 +45,8 @@ describe("postPreviewRepo (the /p/{id} link preview read)", () => {
     const post = await postPreviewRepo.get(
       ID,
       headers({
-        "x-forwarded-for": "203.0.113.9",
+        "x-origin-proof": "edge-secret-0123456789",
+        "cf-connecting-ip": "203.0.113.9",
         authorization: "Bearer must-not-travel",
         cookie: "session=must-not-travel",
       }),
@@ -56,6 +59,21 @@ describe("postPreviewRepo (the /p/{id} link preview read)", () => {
     );
     expect(Object.keys(sent)).toEqual(["x-apparule-client"]);
     expect(calls[0].init.cache).toBe("no-store");
+  });
+
+  it("counts a forged forwarded address as the platform's, without the edge proof", async () => {
+    await postPreviewRepo.get(
+      ID,
+      headers({
+        "cf-connecting-ip": "198.51.100.200",
+        "x-forwarded-for": "198.51.100.200, 198.51.100.201",
+        "x-fah-client-ip": "203.0.113.9",
+      }),
+    );
+    const sent = calls[0].init.headers as Record<string, string>;
+    expect(sent["x-apparule-client"]).toMatch(
+      /^203\.0\.113\.9;\d+;[0-9a-f]{64}$/,
+    );
   });
 
   it("sends no address when none can be read, and still reads", async () => {

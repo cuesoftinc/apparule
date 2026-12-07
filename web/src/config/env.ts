@@ -47,6 +47,13 @@ export const serverEnv = () => ({
    */
   trustedProxyHops:
     Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "", 10) || 0,
+  /**
+   * The secret header value Cloudflare's edge rule stamps (X-Origin-Proof,
+   * cuesoft-iac originProof). Only a request carrying it is believed about
+   * the visitor's address; without it every request is counted by the address
+   * the platform saw.
+   */
+  originProofSecret: process.env.ORIGIN_PROOF_SECRET?.trim() ?? "",
   /** Shared with api/common (CLIENT_ADDRESS_SECRET): signs the address forwarded. */
   clientAddressSecret: process.env.CLIENT_ADDRESS_SECRET?.trim() ?? "",
 });
