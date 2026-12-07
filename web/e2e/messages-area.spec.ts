@@ -375,7 +375,7 @@ test.describe("desktop 1440", () => {
     await expect(page.getByTestId("group-no-access")).toContainText(
       "You’re no longer in this group",
     );
-    await page.getByRole("button", { name: "Back to chat" }).click();
+    await page.getByRole("button", { name: "Close Group Info" }).click();
     await expect(page.getByRole("textbox")).toBeDisabled();
     await expect(page.getByRole("textbox")).toHaveAttribute(
       "placeholder",
@@ -422,7 +422,7 @@ test.describe("desktop 1440", () => {
     await page.getByRole("button", { name: "Try Again" }).click();
     await expect(inboxRow(page, /Nneka Obi/)).toBeVisible();
 
-    // Requests error is a single centred column
+    // Requests error stays in the inbox pane, beside the prompt
     await page.route("**/api/mock/v1/inbox?folder=requests**", (route) =>
       route.fulfill(fail500),
     );
@@ -430,8 +430,9 @@ test.describe("desktop 1440", () => {
     await expect(page.getByText("Couldn’t load your requests")).toBeVisible();
     await expect(page.getByTestId("messages")).toHaveAttribute(
       "data-layout",
-      "single",
+      "panes",
     );
+    await expect(page.getByTestId("no-chat-selected")).toBeVisible();
     await page.unroute("**/api/mock/v1/inbox?folder=requests**");
 
     // Chat loading: skeleton bubbles while the thread hangs
@@ -465,6 +466,9 @@ test.describe("desktop 1440", () => {
         body: JSON.stringify({ items: [], next_cursor: null }),
       }),
     );
+    await page.route("**/api/mock/v1/inbox/unread", (route) =>
+      route.fulfill({ json: { primary: 0, requests: 0 } }),
+    );
     await page.goto("/dashboard/messages");
     await expect(page.getByText("No messages yet")).toBeVisible();
     await expect(page.getByRole("searchbox")).toHaveCount(0);
@@ -474,6 +478,24 @@ test.describe("desktop 1440", () => {
     );
     await page.getByRole("button", { name: "Find People" }).click();
     await page.waitForURL("**/dashboard/explore");
+  });
+
+  test("an empty Primary with a request waiting keeps Requests in reach", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route("**/api/mock/v1/inbox?folder=primary**", (route) =>
+      route.fulfill({ json: { items: [], next_cursor: null } }),
+    );
+    await page.goto("/dashboard/messages");
+    await expect(page.getByTestId("messages")).toHaveAttribute(
+      "data-layout",
+      "panes",
+    );
+    await expect(page.getByText("No messages yet")).toBeVisible();
+    await expect(page.getByText("No requests")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Requests" }).click();
+    await expect(inboxRow(page, /Tolu Adeyemi/)).toBeVisible();
   });
 
   test("keyboard: rows are reachable, a dialog traps focus and Escape returns it", async ({
