@@ -40,10 +40,17 @@ import {
 import { useToasts } from "../toast-context";
 import { DiscoverFiltersDialog } from "./DiscoverFiltersDialog";
 import { DiscoverSearch } from "./DiscoverSearch";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+  PageToolbar,
+} from "../page-scaffold";
 
-/** Side padding of every section: 16 on a phone, 40 on a tablet, 16 inside the 1080 column. */
-const PAD = "px-4 md:max-[1439px]:px-10";
-const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4 md:max-[1439px]:px-10 min-[1440px]:px-4`;
+/** Side padding of every section: 16 on a phone; from 744 the scaffold's content column. */
+const PAD = "px-4 md:px-0";
+const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
 const DESIGNERS_SHOWN = 3;
 
 function SectionHead({
@@ -56,8 +63,12 @@ function SectionHead({
   const link =
     "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
-    <div className={`flex h-12 items-center justify-between ${PAD}`}>
-      <h2 className="font-sans text-body font-semibold text-text">{title}</h2>
+    <div
+      className={`flex h-12 items-center justify-between md:mt-4 md:h-auto md:min-h-10 md:pb-2 ${PAD}`}
+    >
+      <h2 className="font-sans text-body font-semibold text-text md:font-display md:text-title">
+        {title}
+      </h2>
       {seeAll?.href ? (
         <Link href={seeAll.href} className={link}>
           {seeAll.label ?? "See All"}
@@ -151,40 +162,28 @@ export function ExploreView() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] pb-6 pt-6">
-      <h1 className="sr-only">Discover</h1>
-      <div className={`pb-1 pt-2 ${PAD}`}>
-        <DiscoverSearch
-          query={explore.query}
-          onQueryChange={explore.setQuery}
-          onSubmit={explore.submit}
-          onClear={explore.clearSearch}
-          recent={explore.recent}
-          onOpenFilters={() => setFiltersOpen(true)}
-          filtersActive={sheetActive(explore.filters)}
-        />
-      </div>
-
-      {failed ? (
-        <div className="grid min-h-[60vh] place-items-center">
-          <ErrorState
-            master
-            icon={Bell}
-            title={offline ? "You are offline" : "Couldn't load Discover"}
-            body={
-              offline
-                ? "Couldn't load this. Try again in a moment."
-                : "Check your connection and try again."
-            }
-            onRetry={() => void explore.reload()}
+    <AppPage className="pb-6 pt-6 md:pt-6 lg:pt-8">
+      {/* A phone keeps the search at the top; from 744 the page has its title. */}
+      <PageHeader title="Discover" hideOnPhone />
+      <h1 className="sr-only md:hidden">Discover</h1>
+      <PageToolbar className="md:flex-col md:flex-nowrap md:items-stretch md:gap-y-3">
+        <div className={`pb-1 pt-2 md:p-0 ${PAD}`}>
+          <DiscoverSearch
+            query={explore.query}
+            onQueryChange={explore.setQuery}
+            onSubmit={explore.submit}
+            onClear={explore.clearSearch}
+            recent={explore.recent}
+            onOpenFilters={() => setFiltersOpen(true)}
+            filtersActive={sheetActive(explore.filters)}
           />
         </div>
-      ) : (
-        <>
+
+        {failed ? null : (
           <div
             role="group"
             aria-label="Filters"
-            className={`no-scrollbar flex gap-2 overflow-x-auto py-[14px] ${PAD}`}
+            className={`no-scrollbar flex gap-2 overflow-x-auto py-[14px] md:py-0 ${PAD}`}
           >
             {CHIP_ORDER.map((key) => (
               <Chip
@@ -197,7 +196,25 @@ export function ExploreView() {
               />
             ))}
           </div>
+        )}
+      </PageToolbar>
 
+      {failed ? (
+        <PageState>
+          <ErrorState
+            master
+            icon={Bell}
+            title={offline ? "You are offline" : "Couldn't load Discover"}
+            body={
+              offline
+                ? "Couldn't load this. Try again in a moment."
+                : "Check your connection and try again."
+            }
+            onRetry={() => void explore.reload()}
+          />
+        </PageState>
+      ) : (
+        <PageBody className="md:[&>div:first-child]:mt-0">
           {searching ? (
             <>
               <SectionHead
@@ -333,12 +350,14 @@ export function ExploreView() {
                 city.
               </p>
             ) : (
-              <EmptyState
-                context="explore"
-                line="No looks match these filters."
-                ctaLabel="Reset Filters"
-                onCta={() => explore.setFilters(DEFAULT_FILTERS)}
-              />
+              <PageState>
+                <EmptyState
+                  context="explore"
+                  line="No looks match these filters."
+                  ctaLabel="Reset Filters"
+                  onCta={() => explore.setFilters(DEFAULT_FILTERS)}
+                />
+              </PageState>
             )
           ) : (
             <>
@@ -353,7 +372,7 @@ export function ExploreView() {
               ) : null}
             </>
           )}
-        </>
+        </PageBody>
       )}
 
       <DiscoverFiltersDialog
@@ -397,6 +416,6 @@ export function ExploreView() {
           if (!open) setUnfollowTarget(null);
         }}
       />
-    </div>
+    </AppPage>
   );
 }
