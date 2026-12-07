@@ -534,8 +534,8 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 	if err != nil {
 		return err
 	}
-	actor := &model.Actor{Username: from.Username, AvatarURL: from.AvatarURL}
-	plain := &model.Actor{Username: stripLinks(from.Username), AvatarURL: from.AvatarURL} // no link is live in Requests
+	actor := &model.Actor{Username: from.Username, AvatarURL: from.AvatarURL, AccountID: from.ID}
+	plain := &model.Actor{Username: stripLinks(from.Username), AvatarURL: from.AvatarURL, AccountID: from.ID} // no link is live in Requests
 	now := s.now()
 	for _, o := range others {
 		if blocked[o.AccountID] {

@@ -268,6 +268,10 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 			"outbox":        func() (int64, error) { return repository.PruneOutbox(ctx, tx, 7*24*time.Hour) },
 			"idempotency":   func() (int64, error) { return repository.PruneIdempotency(ctx, tx, 7*24*time.Hour) },
 			"snapshots":     func() (int64, error) { return repository.PruneSnapshots(ctx, tx) },
+			// A withdrawn or declined order's measurement copy goes 30 days after it closes.
+			"order_snapshots": func() (int64, error) { return repository.PruneWithdrawnSnapshots(ctx, tx, 30*24*time.Hour) },
+			// Provider events keep only the money fields (repository.ProviderEventFields).
+			"provider_events": func() (int64, error) { return repository.ScrubProviderEvents(ctx, tx) },
 			"tickets": func() (int64, error) {
 				tag, err := tx.Exec(ctx, `DELETE FROM upload_ticket WHERE expires_at < now() - interval '1 day'`)
 				return tag.RowsAffected(), err

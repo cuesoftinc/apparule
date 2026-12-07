@@ -445,6 +445,8 @@ type ThreadMessage struct {
 type Actor struct {
 	Username  string  `json:"username"`
 	AvatarURL *string `json:"avatar_url"`
+	// AccountID is the account that acted, stored beside the row and never sent.
+	AccountID string `json:"-"`
 }
 
 type Notification struct {

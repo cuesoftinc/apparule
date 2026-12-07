@@ -2,7 +2,9 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -88,15 +90,17 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	d := a.designer(t)
 	campaign := a.running(t, d, campaignBody(a.post(t, d, "A boosted look"), nil))
 	draft := a.create(t, d, campaignBody(a.post(t, d, "A look never paid for"), nil))
-	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE account SET bio = 'Tailor in town' WHERE id = $1`, d.AccountID)
-		if err == nil {
-			_, err = tx.Exec(ctx, `UPDATE designer_profile SET bio = 'Gowns', bank_name = 'A Bank', bank_code = '058',
-				account_last4 = '1234', account_name = 'Ada Obi', recipient_code = 'RCP_1' WHERE id = $1`, *d.DesignerID)
-		}
-		return err
-	})
+	a.execAll(t,
+		[]any{`UPDATE account SET bio = 'Tailor in town', avatar_url = 'https://example.com/a.jpg', profile_location = '{"city": "Town"}',
+			username_changed_at = now(), age_checked_at = now(), is_private = true, notification_prefs = '{"social": false}',
+			privacy_prefs = '{"ai_processing": false}', messaging_restricted_until = now() + interval '7 days',
+			live_suspended_until = now() + interval '7 days', session_epoch = 4 WHERE id = $1`, d.AccountID},
+		[]any{`UPDATE designer_profile SET bio = 'Gowns', bank_name = 'A Bank', bank_code = '058', account_last4 = '1234',
+			account_name = 'Ada Obi', recipient_code = 'RCP_1', verified = true, kyc_state = 'verified', kyc_reason = 'checked',
+			payout_attempt_id = gen_random_uuid() WHERE id = $1`, *d.DesignerID},
+	)
 	plain := a.viewer(t)
+	fresh := a.viewer(t)
 	ledger := func() string {
 		return a.text(t, `SELECT coalesce(string_agg(account || ':' || amount || ':' || currency, ',' ORDER BY account, amount), '')
 			FROM ledger_entry WHERE campaign_id = $1`, campaign)
@@ -128,13 +132,45 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	if n := a.one(t, `SELECT count(*) FROM (SELECT outcome_id FROM ledger_entry WHERE campaign_id = $1 GROUP BY outcome_id HAVING sum(amount) <> 0) x`, campaign); n != 0 {
 		t.Fatalf("%d ledger outcomes no longer sum to zero", n)
 	}
-	row := a.text(t, `SELECT a.email || '|' || a.display_name || '|' || a.bio || '|' || (a.suspended_at IS NOT NULL) || '|' ||
-			d.display_name || '|' || d.bio || '|' || coalesce(d.bank_name, '-') || coalesce(d.bank_code, '-') || coalesce(d.account_last4, '-') ||
-			coalesce(d.account_name, '-') || coalesce(d.recipient_code, '-') || '|' || c.name
-		FROM account a JOIN designer_profile d ON d.account_id = a.id JOIN ad_campaign c ON c.account_id = a.id WHERE a.id = $1`, d.AccountID)
-	want := "deleted+" + d.AccountID + "@invalid|Deleted user||true|Deleted user||-----|Deleted campaign"
-	if row != want {
-		t.Fatalf("kept rows = %q, want %q", row, want)
+	// Every column but the id and the dates reads as an account and a profile nobody made.
+	defaults := a.text(t, `SELECT jsonb_build_object('notification_prefs', notification_prefs, 'privacy_prefs', privacy_prefs)::text FROM account WHERE id = $1`, fresh.AccountID)
+	var def map[string]any
+	if err := json.Unmarshal([]byte(defaults), &def); err != nil {
+		t.Fatal(err)
+	}
+	wantAccount := map[string]any{
+		"email": "deleted+" + d.AccountID + "@invalid", "google_sub": "deleted:" + d.AccountID, "apple_sub": nil,
+		"apple_refresh_ciphertext": nil, "username": "deleted_" + strings.ReplaceAll(d.AccountID, "-", "")[:12],
+		"username_changed_at": nil, "display_name": "Deleted user", "avatar_url": nil, "profile_location": nil, "bio": "",
+		"deletion_state": "active", "deletion_requested_at": nil, "is_staff": false, "notification_prefs": def["notification_prefs"],
+		"privacy_prefs": def["privacy_prefs"], "is_private": false, "age_band": nil, "age_checked_at": nil,
+		"messaging_restricted_until": nil, "live_suspended_until": nil, "seed_set": nil, "session_epoch": float64(5),
+	}
+	wantDesigner := map[string]any{"display_name": "Deleted user", "bio": "", "verified": false, "kyc_state": "none", "kyc_reason": nil,
+		"recipient_code": nil, "bank_code": nil, "bank_name": nil, "account_last4": nil, "account_name": nil, "payout_attempt_id": nil}
+	for name, rows := range map[string]struct {
+		sql      string
+		want     map[string]any
+		reset    map[string]string
+		skip     []string
+		keyValue string
+	}{
+		"account":          {`SELECT (to_jsonb(a) - 'id' - 'created_at' - 'suspended_at')::text FROM account a WHERE id = $1 AND suspended_at IS NOT NULL`, wantAccount, sweep.AnonymousAccount, []string{"suspended_at"}, d.AccountID},
+		"designer_profile": {`SELECT (to_jsonb(d) - 'id' - 'account_id' - 'created_at')::text FROM designer_profile d WHERE id = $1`, wantDesigner, sweep.AnonymousDesigner, nil, *d.DesignerID},
+	} {
+		var got map[string]any
+		if err := json.Unmarshal([]byte(a.text(t, rows.sql, rows.keyValue)), &got); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !reflect.DeepEqual(got, rows.want) {
+			t.Errorf("anonymised %s = %v\nwant %v", name, got, rows.want)
+		}
+		if len(rows.want)+len(rows.skip) != len(rows.reset) {
+			t.Errorf("%s: the test checks %d columns, the purge resets %d", name, len(rows.want)+len(rows.skip), len(rows.reset))
+		}
+	}
+	if got := a.text(t, `SELECT name FROM ad_campaign WHERE id = $1`, campaign); got != "Deleted campaign" {
+		t.Fatalf("kept campaign named %q", got)
 	}
 	// Only the anonymised rows the kept money records point at still name them.
 	if left := keysOf(a.leftovers(t, d.AccountID, *d.DesignerID)); left != "ad_campaign.account_id,ad_campaign.designer_id,designer_profile.account_id" {
@@ -201,12 +237,12 @@ func TestDeletingAnAccountWithOrdersLeavesOnlyTheOrderRecords(t *testing.T) {
 		if err := tx.QueryRow(ctx, `SELECT username FROM account WHERE id = $1`, ada.AccountID).Scan(&username); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text, actor) VALUES ($1, 'like', $2, 'liked your post', $3)`,
-			friend.AccountID, post, fmt.Sprintf(`{"username": %q}`, username)); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text, actor, actor_account_id) VALUES ($1, 'like', $2, 'liked your post', $3, $4)`,
+			friend.AccountID, post, fmt.Sprintf(`{"username": %q}`, username), ada.AccountID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason) VALUES ($1, 'comment', $2, $3, 'spam')`,
-			friend.AccountID, post, fmt.Sprintf(`{"text": "Lovely", "author_username": %q}`, username))
+		_, err := tx.Exec(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, subject_account_id) VALUES ($1, 'comment', $2, $3, 'spam', $4)`,
+			friend.AccountID, post, fmt.Sprintf(`{"text": "Lovely", "author_username": %q}`, username), ada.AccountID)
 		return err
 	})
 
@@ -355,5 +391,209 @@ func TestEveryReferenceToAnAccountHasADeleteRule(t *testing.T) {
 	for ref := range known {
 		t.Errorf("%s is listed as a kept record but no longer blocks a deletion", ref)
 	}
-	t.Logf("%d blocking references, all kept records", len(blocking))
+	t.Logf("%d blocking references, all kept records: %s", len(blocking), strings.Join(blocking, ", "))
+}
+
+// exec runs each statement as the system, failing the test on the first error.
+func (e *signinEnv) execAll(t *testing.T, stmts ...[]any) {
+	t.Helper()
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		for _, st := range stmts {
+			if _, err := tx.Exec(ctx, st[0].(string), st[1:]...); err != nil {
+				return fmt.Errorf("%s: %w", st[0], err)
+			}
+		}
+		return nil
+	})
+}
+
+// A deleted designer's files go from the store with their rows: post images,
+// Reel files and sources, stories, uploads such as event covers and message
+// photos, live recordings and held appeal copies. Another designer's stay.
+func TestDeletingADesignerErasesEveryFileTheyOwn(t *testing.T) {
+	a := adsSetup(t)
+	ctx := context.Background()
+	d := a.designer(t)
+	other := a.designer(t)
+	post, reel, kept := a.post(t, d, "A look"), a.post(t, d, "A Reel"), a.post(t, other, "Another designer's look")
+	p := a.store.Prefix()
+	ladder := p + "/media/video/" + reel + "/"
+	owned := []string{
+		p + "/media/" + post + "/0.jpg", p + "/media/" + post + "/1.jpg",
+		ladder + "poster.jpg", ladder + "master.m3u8", ladder + "720p/seg0.ts",
+		p + "/tmp/reels/" + reel + ".mp4",
+		p + "/media/stories/" + d.AccountID + "/s.jpg", p + "/media/stories/" + d.AccountID + "/s-poster.jpg",
+		p + "/media/covers/" + d.AccountID + "/event.jpg",
+		p + "/attachments/" + d.AccountID + "/photo.jpg",
+		p + "/live/" + d.AccountID + "/recording.mp4",
+		p + "/review/" + d.AccountID + "/appeal.jpg",
+	}
+	keep := p + "/media/" + kept + "/0.jpg"
+	for _, k := range append(owned, keep) {
+		a.store.objects[k] = []byte("x")
+	}
+	var batch, attachments, appealed string
+	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `INSERT INTO media_batch (account_id, kind, status) VALUES ($1, 'event_cover', 'ready') RETURNING id`, d.AccountID).Scan(&batch); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `INSERT INTO media_batch (account_id, kind, status) VALUES ($1, 'attachment', 'ready') RETURNING id`, d.AccountID).Scan(&attachments); err != nil {
+			return err
+		}
+		// The upload the gate held stays open, so only the deletion can take its copy.
+		return tx.QueryRow(ctx, `INSERT INTO media_batch (account_id, kind) VALUES ($1, 'post_media') RETURNING id`, d.AccountID).Scan(&appealed)
+	})
+	a.execAll(t,
+		[]any{`INSERT INTO post_media (post_id, position, object_key, alt_text, width, height) VALUES ($1, 0, $2, '', 1, 1), ($1, 1, $3, '', 1, 1)`, post, owned[0], owned[1]},
+		[]any{`UPDATE post SET kind = 'reel', duration_ms = 15000 WHERE id = $1`, reel},
+		[]any{`INSERT INTO post_media (post_id, position, object_key, alt_text, width, height, poster_object_key, hls_prefix) VALUES ($1, 0, $2, '', 1, 1, $2, $3)`, reel, owned[2], ladder},
+		[]any{`INSERT INTO media_job (owner_id, post_id, source_object_key, state, finished_at) VALUES ($1, $2, $3, 'ready', now())`, d.AccountID, reel, owned[5]},
+		[]any{`INSERT INTO story_item (author_id, object_key, poster_object_key, kind, width, height, duration_ms, expires_at) VALUES ($1, $2, $3, 'video', 1, 1, 1000, now() + interval '1 hour')`, d.AccountID, owned[6], owned[7]},
+		[]any{`INSERT INTO media (batch_id, account_id, kind, position, object_key, width, height) VALUES ($1, $2, 'event_cover', 0, $3, 1, 1)`, batch, d.AccountID, owned[8]},
+		[]any{`INSERT INTO media (batch_id, account_id, kind, position, object_key, width, height) VALUES ($1, $2, 'attachment', 0, $3, 1, 1)`, attachments, d.AccountID, owned[9]},
+		[]any{`INSERT INTO live_stream (host_id, title, status, ended_at, ended_reason, recording_object_key) VALUES ($1, 'Fitting', 'ended', now(), 'host', $2)`, *d.DesignerID, owned[10]},
+		[]any{`INSERT INTO upload_moderation (decision_id, account_id, ticket_id, target_kind, target_id, gate_kind, outcome, reason, checks,
+				model_version, policy_version, items, decided_at, appeal_images, appeal_expires_at, appeal_status)
+			VALUES (gen_random_uuid(), $1, 't', 'post_media', $3, 'post', 'refused_unsure', 'unsure', '{}', 'm', 'p', '[]', now(),
+				jsonb_build_array(jsonb_build_object('key', $2::text)), now() + interval '7 days', 'available')`, d.AccountID, owned[11], appealed},
+		[]any{`INSERT INTO post_media (post_id, position, object_key, alt_text, width, height) VALUES ($1, 0, $2, '', 1, 1)`, kept, keep},
+	)
+
+	a.deleteAndAge(t, d)
+	if err := a.sweeper().Retention(ctx); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM account WHERE id = $1`, d.AccountID); n != 0 {
+		t.Fatal("the designer was not deleted")
+	}
+	var left []string
+	for _, k := range owned {
+		if _, ok := a.store.objects[k]; ok {
+			left = append(left, strings.TrimPrefix(k, p))
+		}
+	}
+	if len(left) > 0 {
+		t.Fatalf("%d of %d files the deleted designer owned are still stored: %s", len(left), len(owned), strings.Join(left, ", "))
+	}
+	if _, ok := a.store.objects[keep]; !ok {
+		t.Fatal("another designer's post image was deleted")
+	}
+}
+
+// Notifications in other people's inboxes and the previews of reports about
+// what an account wrote go with it, though it changed its username after
+// they were written.
+func TestDeletingARenamedAccountRemovesWhatNamesItsOldName(t *testing.T) {
+	a := adsSetup(t)
+	ctx := context.Background()
+	d := a.designer(t)
+	ada := a.viewer(t)
+	friend := a.viewer(t)
+	post := a.post(t, d, "A gown")
+	designer := a.text(t, `SELECT username FROM account WHERE id = $1`, d.AccountID)
+	old := a.text(t, `SELECT username FROM account WHERE id = $1`, ada.AccountID)
+	if err := a.s.SetFollow(ctx, ada, designer, true); err != nil {
+		t.Fatal(err)
+	}
+	c, err := a.s.AddComment(ctx, ada, post, "Lovely work", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.s.FileReport(ctx, friend, "comment", c.ID, "spam", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.s.FileReport(ctx, friend, "account", ada.AccountID, "harassment", nil); err != nil {
+		t.Fatal(err)
+	}
+	renamed := "renamed_" + strings.ReplaceAll(ada.AccountID[:8], "-", "")
+	if _, err := a.s.UpdateMe(ctx, ada, service.MePatch{Username: &renamed}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.s.SetLike(ctx, ada, post, true); err != nil {
+		t.Fatal(err)
+	}
+	naming := `SELECT count(*) FROM notification WHERE account_id = $1 AND (text LIKE $2 || ' %' OR text LIKE $3 || ' %')`
+	if n := a.one(t, naming, d.AccountID, old, renamed); n != 3 {
+		t.Fatalf("%d notifications name the account before its deletion, want the follow, the comment and the like", n)
+	}
+	if n := a.one(t, `SELECT count(*) FROM report WHERE reporter_id = $1 AND subject_preview->>'author_username' = $2`, friend.AccountID, old); n != 2 {
+		t.Fatalf("%d reports name the old username, want 2", n)
+	}
+
+	a.deleteAndAge(t, ada)
+	if err := a.sweeper().Retention(ctx); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM account WHERE id = $1`, ada.AccountID); n != 0 {
+		t.Fatal("the account was not deleted")
+	}
+	if n := a.one(t, naming, d.AccountID, old, renamed); n != 0 {
+		t.Fatalf("%d notifications still name the deleted account in the designer's inbox", n)
+	}
+	if got := a.text(t, `SELECT string_agg(subject_preview::text, ',') FROM report WHERE reporter_id = $1`, friend.AccountID); got != `{"text": ""},{"text": ""}` {
+		t.Fatalf("reports about the deleted account still name it: %s", got)
+	}
+}
+
+// An event a designer hosts goes with them, whoever created it.
+func TestDeletingADesignerRemovesTheEventsTheyHost(t *testing.T) {
+	a := adsSetup(t)
+	ctx := context.Background()
+	d := a.designer(t)
+	organiser := a.viewer(t)
+	var ev string
+	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO event (host_id, created_by, kind, title, starts_at, ends_at, timezone, online, status)
+			VALUES ($1, $2, 'runway_show', 'The show', now() + interval '1 day', now() + interval '2 days', 'UTC', true, 'published') RETURNING id`,
+			*d.DesignerID, organiser.AccountID).Scan(&ev)
+	})
+	a.deleteAndAge(t, d)
+	if err := a.sweeper().Retention(ctx); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM event WHERE id = $1`, ev); n != 0 {
+		t.Fatal("the event the deleted designer hosted survived")
+	}
+}
+
+// Every column of account, designer_profile and request (an order the
+// account placed) is either reset when a kept account is anonymised or kept
+// for a stated reason: a new column fails here until the purge decides.
+func TestEveryAccountColumnIsAnonymisedOrKept(t *testing.T) {
+	e := signinSetup(t)
+	for table, lists := range map[string][2]map[string]string{
+		"account":          {sweep.AnonymousAccount, sweep.KeptAccountColumns},
+		"designer_profile": {sweep.AnonymousDesigner, sweep.KeptDesignerColumns},
+		"request":          {sweep.AnonymousOrder, sweep.KeptOrderColumns},
+	} {
+		var columns []string
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			rows, err := tx.Query(ctx, `SELECT column_name::text FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1`, table)
+			if err != nil {
+				return err
+			}
+			columns, err = pgx.CollectRows(rows, pgx.RowTo[string])
+			return err
+		})
+		if len(columns) == 0 {
+			t.Fatalf("%s: read no columns", table)
+		}
+		seen := map[string]bool{}
+		for _, c := range columns {
+			seen[c] = true
+			_, reset := lists[0][c]
+			_, kept := lists[1][c]
+			if reset == kept {
+				t.Errorf("%s.%s: anonymised %v, kept %v; want exactly one", table, c, reset, kept)
+			}
+		}
+		for _, list := range lists {
+			for c := range list {
+				if !seen[c] {
+					t.Errorf("%s.%s is listed but is not a column", table, c)
+				}
+			}
+		}
+		t.Logf("%s: %d columns classified", table, len(columns))
+	}
 }

@@ -53,7 +53,7 @@ func scanReport(r pgx.Row) (*model.Report, error) {
 // (D86). The upload gate's appeals use it too.
 func InsertReport(ctx context.Context, tx pgx.Tx, reporterID, kind, subjectID, reason string, detail *string, preview model.ReportPreview) (*model.Report, error) {
 	return InsertReportAt(ctx, tx, NewReport{ReporterID: reporterID, Kind: kind, SubjectID: subjectID, Reason: reason, Detail: detail,
-		Preview: preview, DueAt: DueAt(reason, time.Now())})
+		Preview: preview, DueAt: DueAt(reason, time.Now()), SubjectAccountID: &reporterID})
 }
 
 // NewReport is a report to file; an empty ID takes the database's, an empty
@@ -67,6 +67,9 @@ type NewReport struct {
 	Detail     *string
 	Preview    model.ReportPreview
 	DueAt      time.Time
+	// SubjectAccountID is the account the subject belongs to; an account
+	// report takes its subject's (migration 0069).
+	SubjectAccountID *string
 }
 
 // DueAt is the D86 review target: minor_safety within 1 hour, scam and
@@ -88,11 +91,11 @@ func InsertReportAt(ctx context.Context, tx pgx.Tx, n NewReport) (*model.Report,
 		reporter, source = n.ReporterID, "user"
 	}
 	var id string
-	if err := tx.QueryRow(ctx, `INSERT INTO report (id, reporter_id, subject_kind, subject_id, subject_preview, reason, detail, source, due_at)
-		VALUES (coalesce(nullif($1, '')::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+	if err := tx.QueryRow(ctx, `INSERT INTO report (id, reporter_id, subject_kind, subject_id, subject_preview, reason, detail, source, due_at, subject_account_id)
+		VALUES (coalesce(nullif($1, '')::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
 		n.ID, reporter, n.Kind, n.SubjectID,
 		mustJSON(storedPreview{Text: n.Preview.Text, ThumbKey: n.Preview.ThumbKey, AuthorUsername: n.Preview.AuthorUsername}),
-		n.Reason, n.Detail, source, n.DueAt).Scan(&id); err != nil {
+		n.Reason, n.Detail, source, n.DueAt, n.SubjectAccountID).Scan(&id); err != nil {
 		return nil, err
 	}
 	return scanReport(tx.QueryRow(ctx, `SELECT `+reportCols+reportFrom+` WHERE r.id = $1`, id))

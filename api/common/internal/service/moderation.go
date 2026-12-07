@@ -96,7 +96,8 @@ func (s *Services) FileReport(ctx context.Context, p *Principal, kind, subjectID
 		copiesHeld = false
 		var err error
 		out, err = repository.InsertReportAt(ctx, tx, repository.NewReport{ID: reportID, ReporterID: p.AccountID, Kind: kind,
-			SubjectID: target.SubjectID, Reason: reason, Detail: detail, Preview: target.Preview, DueAt: repository.DueAt(reason, s.Now())})
+			SubjectID: target.SubjectID, Reason: reason, Detail: detail, Preview: target.Preview, DueAt: repository.DueAt(reason, s.Now()),
+			SubjectAccountID: target.OwnerID})
 		if err != nil {
 			return err
 		}

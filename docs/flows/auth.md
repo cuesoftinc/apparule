@@ -387,21 +387,42 @@ Settings: see `api/common/.env.example`. Release order is in the
   for the next run and the sweep reports it. Then, one account per
   transaction so an account that cannot go holds back only itself
   (`api/common/internal/sweep/account_purge.go`):
-  - For every account: its hosted events, its personal workspace (vault,
-    captures, measurements) and the notifications and report previews in
-    other people's records that name it go, and the messages it sent are
-    tombstoned.
+  - For every account: its hosted events (by the account or its designer
+    profile), its personal workspace (vault, captures, measurements) and the
+    notifications and report previews in other people's records that name it
+    go, and the messages it sent are tombstoned. Notifications name their
+    actor and reports their subject's owner by account id
+    (`actor_account_id`, `subject_account_id`, migration 0069), so a rename
+    hides nothing; rows from before that migration match on the username.
+  - Every file the account owns is deleted from the store once the
+    transaction commits, read before its rows go (`ownedObjects`): capture
+    photos and exports, post images, posters, Reel files and sources,
+    stories, every upload (message photos, event, live and ad covers), live
+    recordings and the copies the upload gate held for its appeal.
   - An account no order and no paid sponsored post names is deleted, and
     every row that references it goes with it (`ON DELETE CASCADE`, or the
     link cleared where the row is someone else's).
   - An account an order or a paid campaign names is anonymised: every row a
     foreign key ties to it or its designer profile goes as a deletion would
     take it, read from the catalogue; the account, designer profile and paid
-    campaigns stay as Deleted user rows with no name, bio, bank details,
-    creative or audience; orders, payouts, ad charges, receipts and ledger
-    lines read back unchanged. `KeptReferences` lists the references kept on
-    purpose; a new reference with no delete rule fails
-    `TestEveryReferenceToAnAccountHasADeleteRule`.
+    campaigns stay as Deleted user rows. Every column of the account and the
+    profile is reset (`AnonymousAccount`, `AnonymousDesigner`) except the id
+    and the date it was made, and
+    `TestEveryAccountColumnIsAnonymisedOrKept` fails on a column in neither
+    list; a paid campaign keeps its money fields and loses its name,
+    creative and audience. An order the account placed keeps its amounts,
+    dates, status and the country it was sent to, and loses the recipient,
+    phone and address, the measurement copy, the notes, the tracking number
+    and the dispute's words (`AnonymousOrder`; `KeptOrderColumns` gives why
+    each other column stays, and the same test holds it). An order it sold
+    keeps the customer's details, which are the customer's. Payouts, ad
+    charges, receipts and ledger lines read back unchanged. `KeptReferences`
+    lists the references kept on purpose; a new reference with no delete rule
+    fails `TestEveryReferenceToAnAccountHasADeleteRule`.
+  - Payment provider events (`provider_event`) never hold the payer: a
+    webhook is stored and handed to `commerce` with its money fields only
+    (`repository.ProviderEventFields`), and the daily sweep cuts any older
+    row down to them.
   - `apple_sub` is cleared either way.
 
 ## 3. Sequences

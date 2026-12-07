@@ -5,8 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 // KeptReferences are the foreign keys into account and designer_profile that
@@ -44,9 +48,145 @@ const hasKeptRecords = `(EXISTS (SELECT 1 FROM request r WHERE r.customer_accoun
 const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm.account_id = $1
 	AND NOT EXISTS (SELECT 1 FROM workspace_member o WHERE o.workspace_id = wm.workspace_id AND o.account_id <> $1)`
 
+// ownedObjects lists every stored file the account ($1) or its designer
+// profile ($2) owns, read before the rows that point at them go: capture
+// photos and exports of its vault, its posts' images, posters and Reel
+// sources, its stories, every upload it made (message photos, event, live and
+// ad covers, unposted composer files), its live recordings, the copies the
+// upload gate held for its appeal, and an avatar kept in the store.
+const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
+		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
+		WHERE c.account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
+	UNION SELECT se.object_key FROM session_export se
+		LEFT JOIN measurement_session ms ON ms.id = se.session_id LEFT JOIN customer c ON c.id = ms.customer_id
+		WHERE c.account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
+	UNION SELECT k FROM post_media m JOIN post p ON p.id = m.post_id, unnest(ARRAY[m.object_key, m.poster_object_key]) k
+		WHERE p.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT j.source_object_key FROM media_job j
+		WHERE (j.owner_id = $1::uuid OR j.post_id IN (SELECT id FROM post WHERE designer_id = $2::uuid)) AND j.source_deleted_at IS NULL
+	UNION SELECT k FROM story_item s, unnest(ARRAY[s.object_key, s.poster_object_key]) k WHERE s.author_id = $1::uuid AND k IS NOT NULL
+	UNION SELECT k FROM media m, unnest(ARRAY[m.object_key, m.poster_object_key]) k WHERE m.account_id = $1::uuid AND k IS NOT NULL
+	UNION SELECT l.recording_object_key FROM live_stream l WHERE l.host_id = $2::uuid AND l.recording_object_key IS NOT NULL
+	UNION SELECT i->>'key' FROM upload_moderation u, jsonb_array_elements(CASE jsonb_typeof(u.appeal_images) WHEN 'array' THEN u.appeal_images ELSE '[]' END) i
+		WHERE u.account_id = $1::uuid AND i->>'key' IS NOT NULL
+	UNION SELECT a.avatar_url FROM account a WHERE a.id = $1::uuid AND a.avatar_url NOT LIKE '%://%'`
+
+// reelLadder is the folder a Reel's transcoded files sit in, as the
+// transcoder is told to write it (service.transcodeOutputsOwned).
+func reelLadder(store storage.Store, postID string) string {
+	return fmt.Sprintf("%s/media/video/%s/", store.Prefix(), postID)
+}
+
+// AnonymousAccount is what each column of a kept account row becomes; the
+// columns KeptAccountColumns names stay. Neither says who the person was.
+var AnonymousAccount = map[string]string{
+	"email":                      `'deleted+' || a.id || '@invalid'`,
+	"google_sub":                 `'deleted:' || a.id`,
+	"apple_sub":                  `NULL`,
+	"apple_refresh_ciphertext":   `NULL`,
+	"username":                   `'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12)`,
+	"username_changed_at":        `NULL`,
+	"display_name":               `'Deleted user'`,
+	"avatar_url":                 `NULL`,
+	"profile_location":           `NULL`,
+	"bio":                        `''`,
+	"deletion_state":             `'active'`,
+	"deletion_requested_at":      `NULL`,
+	"is_staff":                   `false`,
+	"suspended_at":               `now()`,
+	"notification_prefs":         `DEFAULT`,
+	"privacy_prefs":              `DEFAULT`,
+	"is_private":                 `DEFAULT`,
+	"age_band":                   `NULL`,
+	"age_checked_at":             `NULL`,
+	"messaging_restricted_until": `NULL`,
+	"live_suspended_until":       `NULL`,
+	"seed_set":                   `NULL`,
+	"session_epoch":              `a.session_epoch + 1`,
+}
+
+// KeptAccountColumns stay on a kept account row, with why.
+var KeptAccountColumns = map[string]string{
+	"id":         "the key the kept records point at",
+	"created_at": "the date the account was made",
+}
+
+// AnonymousDesigner is what each column of a kept designer profile becomes.
+var AnonymousDesigner = map[string]string{
+	"display_name":      `'Deleted user'`,
+	"bio":               `''`,
+	"verified":          `false`,
+	"kyc_state":         `'none'`,
+	"kyc_reason":        `NULL`,
+	"recipient_code":    `NULL`,
+	"bank_code":         `NULL`,
+	"bank_name":         `NULL`,
+	"account_last4":     `NULL`,
+	"account_name":      `NULL`,
+	"payout_attempt_id": `NULL`,
+}
+
+// KeptDesignerColumns stay on a kept designer profile, with why.
+var KeptDesignerColumns = map[string]string{
+	"id":         "the key the kept orders and payouts point at",
+	"account_id": "the kept account it belongs to",
+	"created_at": "the date the profile was made",
+}
+
+// AnonymousOrder is what each column of an order the deleted account placed
+// becomes: the recipient, phone and address, the measurement copy, the notes,
+// the tracking number and the dispute's words go; the country it was sent to
+// stays beside the amounts and dates, for the tax record.
+var AnonymousOrder = map[string]string{
+	"delivery":       `jsonb_build_object('recipient_name', 'Deleted user', 'phone', '', 'line1', '', 'city', '', 'state', '', 'country', coalesce(delivery->>'country', ''))`,
+	"snapshot":       `jsonb_set(snapshot, '{measurements}', '[]')`,
+	"notes":          `''`,
+	"tracking":       `NULL`,
+	"dispute_detail": `NULL`,
+}
+
+// KeptOrderColumns stay on an order the deleted account placed, with why.
+var KeptOrderColumns = map[string]string{
+	"id":                  "the key the payment, payout and ledger point at",
+	"order_number":        "the number on the transaction record",
+	"post_id":             "the look bought, cleared when its post goes",
+	"post_caption":        "the designer's description of what was bought",
+	"post_thumb_key":      "the designer's picture of what was bought",
+	"customer_account_id": "the kept, anonymous account",
+	"designer_id":         "the designer who sold it",
+	"designer_account_id": "the designer who sold it",
+	"status":              "how the order ended",
+	"budget_cents":        "an amount on the record",
+	"quote_cents":         "an amount on the record",
+	"currency":            "an amount on the record",
+	"due_at":              "a date on the record",
+	"target_date":         "a date on the record",
+	"decline_reason":      "the designer's words, not the customer's",
+	"dispute_reason":      "a reason from a fixed list",
+	"snapshot_id":         "an id with no values",
+	"quoted_at":           "a date on the record",
+	"shipped_at":          "a date on the record",
+	"terminal_at":         "a date on the record",
+	"created_at":          "a date on the record",
+}
+
+// setList is the SET clause of columns, in name order.
+func setList(columns map[string]string) string {
+	names := make([]string, 0, len(columns))
+	for c := range columns {
+		names = append(names, c)
+	}
+	sort.Strings(names)
+	parts := make([]string, len(names))
+	for i, c := range names {
+		parts[i] = pgx.Identifier{c}.Sanitize() + " = " + columns[c]
+	}
+	return strings.Join(parts, ", ")
+}
+
 // purgeDueAccounts purges or anonymises every account due for it, each in its
 // own transaction, so an account that cannot go holds back only itself. It
-// returns the object keys of the captures that went.
+// returns the object keys of the files that went with them.
 func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64) ([]string, error) {
 	settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
 	var due []string
@@ -61,11 +201,11 @@ func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64)
 	var keys []string
 	var failed []error
 	for _, id := range due {
-		var k []string
+		var k, ladders []string
 		var outcome string
 		err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 			var err error
-			k, outcome, err = s.purgeAccount(ctx, tx, id, settled)
+			k, ladders, outcome, err = s.purgeAccount(ctx, tx, id, settled)
 			return err
 		})
 		if err != nil {
@@ -78,26 +218,38 @@ func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64)
 		if outcome != "" {
 			counts["accounts_"+outcome]++
 		}
+		for _, prefix := range ladders {
+			objects, err := s.Store.List(ctx, prefix)
+			if err != nil {
+				failed = append(failed, fmt.Errorf("list the Reel files of account %s: %w", id, err))
+				continue
+			}
+			for _, o := range objects {
+				keys = append(keys, o.Key)
+			}
+		}
 	}
 	return keys, errors.Join(failed...)
 }
 
 // purgeAccount deletes one account that is due, or anonymises it when an
 // order or a paid campaign names it (flows/auth.md §4). Both ways its vault,
-// posts, stories, social activity, hosted events and personal workspace go,
-// and the text of the messages it sent is erased. The outcome is "deleted",
-// "anonymized", or "" when the account is no longer due. Notifications and
-// report previews in other people's records that name it go too.
-func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled string) ([]string, string, error) {
+// posts, stories, uploads, social activity, hosted events and personal
+// workspace go with their files, and the text of the messages it sent is
+// erased. Report previews in other people's records that name it are blanked;
+// notifications naming it as their actor go by their foreign key. It returns the files to delete once the transaction commits,
+// the Reel folders to empty, and the outcome: "deleted", "anonymized", or ""
+// when the account is no longer due.
+func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled string) (keys, ladders []string, outcome string, err error) {
 	var username string
 	var designerID *string
-	err := tx.QueryRow(ctx, `SELECT a.username, (SELECT d.id::text FROM designer_profile d WHERE d.account_id = a.id)
+	err = tx.QueryRow(ctx, `SELECT a.username, (SELECT d.id::text FROM designer_profile d WHERE d.account_id = a.id)
 		FROM account a WHERE a.id = $1::uuid AND `+settled+` FOR UPDATE OF a`, id).Scan(&username, &designerID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, "", nil // signed in again, or money moved, since the list was read
+		return nil, nil, "", nil // signed in again, or money moved, since the list was read
 	}
 	if err != nil {
-		return nil, "", err
+		return nil, nil, "", err
 	}
 	designer := ""
 	if designerID != nil {
@@ -105,13 +257,18 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 	}
 	// A host whose account goes airs nothing: their open and scheduled streams end first.
 	if err := s.Services.EndHostStreams(ctx, tx, id); err != nil {
-		return nil, "", fmt.Errorf("end streams: %w", err)
+		return nil, nil, "", fmt.Errorf("end streams: %w", err)
 	}
-	keys, err := idList(ctx, tx, `SELECT ca.object_key FROM capture_asset ca
-		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR ca.workspace_id IN (`+soleWorkspaces+`)`, id)
+	if keys, err = idList(ctx, tx, ownedObjects, id, designerID); err != nil {
+		return nil, nil, "", fmt.Errorf("files: %w", err)
+	}
+	reels, err := idList(ctx, tx, `SELECT DISTINCT m.post_id::text FROM post_media m JOIN post p ON p.id = m.post_id
+		WHERE p.designer_id = $1::uuid AND m.hls_prefix IS NOT NULL`, designerID)
 	if err != nil {
-		return nil, "", err
+		return nil, nil, "", fmt.Errorf("reels: %w", err)
+	}
+	for _, post := range reels {
+		ladders = append(ladders, reelLadder(s.Store, post))
 	}
 	steps := []struct {
 		name, sql string
@@ -120,38 +277,40 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 		{"messages", `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 			WHERE sender_id = $1::uuid AND deleted_at IS NULL`, []any{id}},
 		{"events", `DELETE FROM event WHERE created_by = $1::uuid OR host_id = $2::uuid`, []any{id, designerID}},
-		{"notifications", `DELETE FROM notification WHERE actor->>'username' = $1`, []any{username}},
-		// Reports others made stay as safety records, without the account's name or words.
-		{"reports", `UPDATE report SET subject_preview = '{"text": ""}' WHERE subject_preview->>'author_username' = $1
-			OR (subject_kind = 'account' AND subject_id = $2)`, []any{username, id}},
+		// Reports others made stay as safety records, without the account's name or words;
+		// a report from before 0069 that no subject ties to an account matches on the username.
+		{"reports", `UPDATE report SET subject_preview = '{"text": ""}' WHERE subject_account_id = $1::uuid
+			OR (subject_kind = 'account' AND subject_id = $1::text)
+			OR (subject_account_id IS NULL AND lower(subject_preview->>'author_username') = lower($2))`, []any{id, username}},
 		{"workspaces", `DELETE FROM workspace WHERE id IN (` + soleWorkspaces + `)`, []any{id}},
 	}
 	for _, step := range steps {
 		if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
-			return nil, "", fmt.Errorf("%s: %w", step.name, err)
+			return nil, nil, "", fmt.Errorf("%s: %w", step.name, err)
 		}
 	}
 	var kept bool
 	if err := tx.QueryRow(ctx, `SELECT `+hasKeptRecords+` FROM account a WHERE a.id = $1::uuid`, id).Scan(&kept); err != nil {
-		return nil, "", err
+		return nil, nil, "", err
 	}
 	if !kept {
 		if _, err := tx.Exec(ctx, `DELETE FROM account WHERE id = $1::uuid`, id); err != nil {
-			return nil, "", err
+			return nil, nil, "", err
 		}
-		return keys, "deleted", nil
+		return keys, ladders, "deleted", nil
 	}
 	if err := anonymise(ctx, tx, id, designer); err != nil {
-		return nil, "", err
+		return nil, nil, "", err
 	}
-	return keys, "anonymized", nil
+	return keys, ladders, "anonymized", nil
 }
 
 // anonymise keeps the account, its designer profile and its paid campaigns as
 // "Deleted user" rows the kept records point at, and removes everything else
 // that names them: every row a foreign key ties to the account or the
 // designer profile goes as a deletion would take it, read from the catalogue
-// so a new table can't be missed.
+// so a new table can't be missed, and the orders it placed lose the
+// recipient, address, measurements and words AnonymousOrder names.
 func anonymise(ctx context.Context, tx pgx.Tx, accountID, designerID string) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM ad_campaign c WHERE c.account_id = $1::uuid AND NOT `+campaignHasMoney, accountID); err != nil {
 		return fmt.Errorf("unpaid campaigns: %w", err)
@@ -192,17 +351,14 @@ func anonymise(ctx context.Context, tx pgx.Tx, accountID, designerID string) err
 		}
 	}
 	if designerID != "" {
-		if _, err := tx.Exec(ctx, `UPDATE designer_profile SET display_name = 'Deleted user', bio = '', kyc_reason = NULL,
-				recipient_code = NULL, bank_code = NULL, bank_name = NULL, account_last4 = NULL, account_name = NULL, payout_attempt_id = NULL
-			WHERE id = $1::uuid`, designerID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE designer_profile SET `+setList(AnonymousDesigner)+` WHERE id = $1::uuid`, designerID); err != nil {
 			return fmt.Errorf("designer profile: %w", err)
 		}
 	}
-	_, err = tx.Exec(ctx, `UPDATE account a SET email = 'deleted+' || a.id || '@invalid', google_sub = 'deleted:' || a.id,
-			apple_sub = NULL, apple_refresh_ciphertext = NULL,
-			username = 'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12), display_name = 'Deleted user',
-			avatar_url = NULL, profile_location = NULL, bio = '', deletion_state = 'active', suspended_at = coalesce(suspended_at, now())
-		WHERE a.id = $1::uuid`, accountID)
+	if _, err := tx.Exec(ctx, `UPDATE request SET `+setList(AnonymousOrder)+` WHERE customer_account_id = $1::uuid`, accountID); err != nil {
+		return fmt.Errorf("orders placed: %w", err)
+	}
+	_, err = tx.Exec(ctx, `UPDATE account a SET `+setList(AnonymousAccount)+` WHERE a.id = $1::uuid`, accountID)
 	return err
 }
 

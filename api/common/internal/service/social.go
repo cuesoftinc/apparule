@@ -643,9 +643,9 @@ func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, 
 func (s *Services) actor(ctx context.Context, tx pgx.Tx, p *Principal) *model.Actor {
 	a, err := repository.LoadAccountNotify(ctx, tx, p.AccountID)
 	if err != nil {
-		return &model.Actor{Username: p.Username}
+		return &model.Actor{Username: p.Username, AccountID: p.AccountID}
 	}
-	return &model.Actor{Username: a.Username, AvatarURL: a.AvatarURL}
+	return &model.Actor{Username: a.Username, AvatarURL: a.AvatarURL, AccountID: p.AccountID}
 }
 
 // ── Media batches (create-then-upload for post media and attachments) ──

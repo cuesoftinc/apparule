@@ -217,11 +217,44 @@ func UpsertPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currenc
 
 // ── Provider events (S-12) ──────────────────────────────────────────────
 
-// InsertProviderEvent stores a webhook once; a redelivery returns the
-// existing row's id and stored = false.
+// ProviderEventFields are the fields of a provider's event data that the
+// money flow reads (commerce's settle and ads handlers, the late-duplicate
+// check). Nothing else is stored or passed on, so no payer's name, email,
+// phone, card or bank account stays behind (flows/auth.md §4).
+var ProviderEventFields = []string{"amount", "currency", "domain", "id", "provider_ref", "reference", "status", "transfer_code"}
+
+// MoneyFields is a provider's event data with only ProviderEventFields; data
+// that is not an object becomes {}.
+func MoneyFields(data json.RawMessage) json.RawMessage {
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(data, &all); err != nil || all == nil {
+		return json.RawMessage(`{}`)
+	}
+	kept := make(map[string]json.RawMessage, len(ProviderEventFields))
+	for _, k := range ProviderEventFields {
+		if v, ok := all[k]; ok {
+			kept[k] = v
+		}
+	}
+	out, _ := json.Marshal(kept)
+	return out
+}
+
+// ScrubProviderEvents cuts every stored event down to ProviderEventFields;
+// it returns how many rows still carried more.
+func ScrubProviderEvents(ctx context.Context, tx pgx.Tx) (int64, error) {
+	tag, err := tx.Exec(ctx, `UPDATE provider_event SET payload = (SELECT coalesce(jsonb_object_agg(k, v), '{}'::jsonb)
+			FROM jsonb_each(CASE jsonb_typeof(payload) WHEN 'object' THEN payload ELSE '{}' END) AS e(k, v) WHERE k = ANY($1))
+		WHERE jsonb_typeof(payload) <> 'object'
+			OR EXISTS (SELECT 1 FROM jsonb_object_keys(payload) k WHERE k <> ALL($1))`, ProviderEventFields)
+	return tag.RowsAffected(), err
+}
+
+// InsertProviderEvent stores a webhook once, with only its MoneyFields; a
+// redelivery returns the existing row's id and stored = false.
 func InsertProviderEvent(ctx context.Context, tx pgx.Tx, provider, key, event string, payload json.RawMessage) (id string, receivedAt time.Time, stored bool, err error) {
 	err = tx.QueryRow(ctx, `INSERT INTO provider_event (provider, provider_key, event, payload) VALUES ($1, $2, $3, $4)
-		ON CONFLICT (provider, provider_key) DO NOTHING RETURNING id, received_at`, provider, key, event, []byte(payload)).Scan(&id, &receivedAt)
+		ON CONFLICT (provider, provider_key) DO NOTHING RETURNING id, received_at`, provider, key, event, []byte(MoneyFields(payload))).Scan(&id, &receivedAt)
 	if err == pgx.ErrNoRows {
 		err = tx.QueryRow(ctx, `SELECT id, received_at FROM provider_event WHERE provider = $1 AND provider_key = $2`, provider, key).Scan(&id, &receivedAt)
 		return id, receivedAt, false, err
