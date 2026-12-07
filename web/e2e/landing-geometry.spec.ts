@@ -17,7 +17,6 @@ import {
   deviceMin,
   newView,
   openLanding,
-  pending,
   pendingLine,
 } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
@@ -210,7 +209,7 @@ for (const width of WIDTHS)
         ...b,
         minSingle: deviceMin("single", width, view.height),
         minPair: deviceMin("pair", width, view.height),
-        textEdge: !pending("g3.text-edge"),
+        textEdge: true,
       });
       console.info(
         `G3 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${pendingLine("g3")}`,
