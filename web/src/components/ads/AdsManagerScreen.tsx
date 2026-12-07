@@ -92,8 +92,11 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
           data-state={state.status === "ready" ? "empty" : state.status}
           className="contents"
         >
-          {header}
-          {caption}
+          {/* one block, so the state area starts right under the title */}
+          <div className="flex shrink-0 flex-col">
+            {header}
+            {caption}
+          </div>
           <PageState>
             {state.status === "error" ? (
               <AdsStateMessage
