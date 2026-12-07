@@ -170,8 +170,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           .read(tryOnRepositoryProvider)
           .saveLook(
             postId: widget.postId,
-            fabricId: _fabricId ?? look.fabrics.firstOrNull?.id,
-            colourId: _colourId ?? look.colours.firstOrNull?.id,
+            fabricId: _fabricId ?? look.initialFabricId,
+            colourId: _colourId ?? look.initialColourId,
           ),
     );
     if (saved && mounted) {
@@ -186,7 +186,11 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     return AppHeader(
       style: AppHeaderStyle.largeTitle,
       title: l10n.tryOnTitle,
-      eyebrow: look == null ? ' ' : l10n.tryOnEyebrow(look.designer, look.city),
+      eyebrow: look == null
+          ? ' '
+          : look.city.isEmpty
+          ? look.designer
+          : l10n.tryOnEyebrow(look.designer, look.city),
       heading: look?.title ?? ' ',
       onBack: _back,
       backLabel: l10n.bodyBack,
@@ -237,8 +241,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
             ],
           );
         }
-        final fabricId = _fabricId ?? look.fabrics.firstOrNull?.id;
-        final colourId = _colourId ?? look.colours.firstOrNull?.id;
+        final fabricId = _fabricId ?? look.initialFabricId;
+        final colourId = _colourId ?? look.initialColourId;
         return FitScreenFrame(
           header: _header(context, look: look),
           bottom: _OrderBar(
@@ -250,7 +254,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
             FitStageBlock(
               child: _Stage(data: data, platform: widget.platform),
             ),
-            _FitSummary(look: look),
+            if (look.sizeLabel.isNotEmpty || look.sizeNote.isNotEmpty)
+              _FitSummary(look: look),
             _FabricAndColour(
               look: look,
               fabricId: fabricId,
@@ -303,7 +308,7 @@ class _Stage extends StatelessWidget {
         ),
       );
     }
-    final image = seedMediaImage(data.look.renderUrl);
+    final image = seedMediaImageOrNull(data.look.renderUrl);
     if (ios) {
       return SizedBox(
         width: AppTryOnStage.canvas.width,
@@ -346,27 +351,29 @@ class _FitSummary extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Flexible(
-            child: Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s12,
-              ),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.bgSurface,
-                border: Border.all(color: colors.lineStrong),
-                borderRadius: BorderRadius.circular(radii.full),
-              ),
-              child: Text(
-                look.sizeLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: typography.label.copyWith(color: colors.textPrimary),
+          if (look.sizeLabel.isNotEmpty) ...<Widget>[
+            Flexible(
+              child: Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s12,
+                ),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.bgSurface,
+                  border: Border.all(color: colors.lineStrong),
+                  borderRadius: BorderRadius.circular(radii.full),
+                ),
+                child: Text(
+                  look.sizeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: typography.label.copyWith(color: colors.textPrimary),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpaceTokens.s12),
+            const SizedBox(width: AppSpaceTokens.s12),
+          ],
           Expanded(
             child: Text(
               look.sizeNote,
@@ -527,16 +534,21 @@ class _OrderBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              l10n.tryOnReadyIn(look.leadDays),
-              maxLines: 1,
-              style: typography.caption.copyWith(color: colors.textSecondary),
-            ),
-            Text(
-              formatMoney(look.priceCents, currency: look.currency),
-              maxLines: 1,
-              style: typography.heading.copyWith(color: colors.textPrimary),
-            ),
+            if (look.leadDays > 0)
+              Text(
+                l10n.tryOnReadyIn(look.leadDays),
+                maxLines: 1,
+                style: typography.caption.copyWith(color: colors.textSecondary),
+              ),
+            if ((look.priceCents, look.currency) case (
+              final int cents,
+              final String currency,
+            ))
+              Text(
+                formatMoney(cents, currency: currency),
+                maxLines: 1,
+                style: typography.heading.copyWith(color: colors.textPrimary),
+              ),
           ],
         ),
         const SizedBox(width: AppSpaceTokens.s16),

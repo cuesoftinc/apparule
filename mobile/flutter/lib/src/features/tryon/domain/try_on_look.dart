@@ -54,17 +54,24 @@ class TryOnLook {
     required this.sizeLabel,
     required this.sizeNote,
     required this.leadDays,
-    required this.priceCents,
-    this.currency = 'NGN',
-    this.renderUrl = '/demo/try-on-render.jpg',
+    this.priceCents,
+    this.currency,
+    this.renderUrl,
+    this.savedFabricId,
+    this.savedColourId,
   });
 
   /// The post this look belongs to; the order request is made against it.
   final String id;
   final String designer;
+
+  /// The designer's city; empty when the profile names none.
   final String city;
   final String title;
-  final String renderUrl;
+
+  /// The draped render; null until one is stored, which draws the figure
+  /// slot empty.
+  final String? renderUrl;
   final List<TryOnFabric> fabrics;
   final List<TryOnColour> colours;
   final List<TryOnFitPoint> fitPoints;
@@ -74,9 +81,29 @@ class TryOnLook {
 
   /// "Made to measure adds 1.0 in at the hips."
   final String sizeNote;
+
+  /// Days to make it; 0 when the post names none.
   final int leadDays;
-  final int priceCents;
-  final String currency;
+
+  /// The base price in minor units of [currency]; null when the post has
+  /// none.
+  final int? priceCents;
+  final String? currency;
+
+  /// The fabric and colour the customer saved for this look, if any.
+  final String? savedFabricId;
+  final String? savedColourId;
+
+  /// The fabric shown first: the saved one while the look still offers it,
+  /// else the first.
+  String? get initialFabricId => fabrics.any((f) => f.id == savedFabricId)
+      ? savedFabricId
+      : fabrics.firstOrNull?.id;
+
+  /// The colour shown first, on the same rule.
+  String? get initialColourId => colours.any((c) => c.id == savedColourId)
+      ? savedColourId
+      : colours.firstOrNull?.id;
 }
 
 /// One fit read-out: the customer's measurement at a region and whether the

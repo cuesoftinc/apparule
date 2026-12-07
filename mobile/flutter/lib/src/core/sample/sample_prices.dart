@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/reference_repository_fake.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 
@@ -30,7 +31,12 @@ class SamplePrice {
   /// The approximate naira value as `about ₦1.2m`, computed from the rate
   /// table, never typed. Null when the price is already in naira.
   String? get approximateNaira {
-    final compact = convertedCompact(minor, from: currency, to: 'NGN');
+    final compact = convertedCompact(
+      minor,
+      from: currency,
+      to: 'NGN',
+      rates: kSampleFxRates,
+    );
     return compact == null ? null : 'about $compact';
   }
 }

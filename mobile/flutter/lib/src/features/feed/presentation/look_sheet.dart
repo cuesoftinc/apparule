@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -111,6 +112,7 @@ class _LookSheetState extends ConsumerState<LookSheet> {
             post.basePriceCents!,
             from: post.currency,
             to: ref.watch(viewerCurrencyProvider),
+            rates: ref.watch(fxRatesProvider).value,
           );
     final radius = BorderRadius.circular(context.appRadii.lg);
     Widget action(String label, VoidCallback onPressed, {required bool main}) =>
