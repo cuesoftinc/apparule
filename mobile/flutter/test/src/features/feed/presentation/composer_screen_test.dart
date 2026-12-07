@@ -17,9 +17,10 @@ import 'package:apparule/src/features/profile/data/profile_repository_fake.dart'
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily, Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
@@ -34,6 +35,12 @@ import '../../../../helpers/stub_dio.dart';
 /// null-locked inputs) through `runAction` — a failed publish toasts and
 /// KEEPS the draft (CLASS 4), a successful one lands the author on the
 /// feed the new post now leads.
+/// The server's capabilities report, read through [fetchCapabilities].
+final FutureProviderFamily<Capabilities, Dio> _report =
+    FutureProvider.family<Capabilities, Dio>(
+      (ref, dio) => fetchCapabilities(dio),
+    );
+
 void main() {
   const caption = 'Agbada set — brocade, relaxed fit.';
 
@@ -468,10 +475,10 @@ void main() {
       tester,
       postRepository: postRepository,
       overrides: <Override>[
-        // The store build's wiring (di.dart): the one capabilities report.
-        capabilitiesProvider.overrideWith((ref) => fetchCapabilities(dio)),
+        // The capabilities report's answer (its wiring is in
+        // posts_snapshot_capability_test.dart).
         postsSnapshotAllowedProvider.overrideWith(
-          (ref) => postsSnapshotAllowed(ref.watch(capabilitiesProvider)),
+          (ref) => ref.watch(_report(dio)).value?.postsSnapshot ?? false,
         ),
       ],
     );
@@ -519,10 +526,10 @@ void main() {
     await bootToComposer(
       tester,
       overrides: <Override>[
-        // The store build's wiring (di.dart): the one capabilities report.
-        capabilitiesProvider.overrideWith((ref) => fetchCapabilities(dio)),
+        // The capabilities report's answer (its wiring is in
+        // posts_snapshot_capability_test.dart).
         postsSnapshotAllowedProvider.overrideWith(
-          (ref) => postsSnapshotAllowed(ref.watch(capabilitiesProvider)),
+          (ref) => ref.watch(_report(dio)).value?.postsSnapshot ?? false,
         ),
       ],
     );

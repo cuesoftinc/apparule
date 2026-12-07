@@ -5,6 +5,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../../tool/store/prod_env_policy.dart';
 import '../../../../helpers/stub_dio.dart';
@@ -27,6 +28,32 @@ void main() {
     final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
       ..httpClientAdapter = adapter;
     return (dio: dio, adapter: adapter);
+  }
+
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
+  /// A store build's container (prodOverrides) talking to [dio].
+  ProviderContainer store(Dio dio) {
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(dio),
+        ...prodOverrides(apiUrl: storeApiUrl),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(postsSnapshotAllowedProvider, (_, _) {});
+    return container;
+  }
+
+  /// Lets the report's read land and every reader settle.
+  Future<void> answered(StubAdapter adapter) async {
+    for (var i = 0; i < 100 && adapter.requests.isEmpty; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(adapter.requests, isNotEmpty, reason: 'the report was read');
   }
 
   group('Capabilities.postsSnapshot', () {
@@ -64,29 +91,6 @@ void main() {
     });
   });
 
-  group('postsSnapshotAllowed', () {
-    test('nothing is offered while loading or after a failed read', () {
-      expect(postsSnapshotAllowed(const AsyncLoading<Capabilities>()), isFalse);
-      expect(
-        postsSnapshotAllowed(
-          AsyncError<Capabilities>(StateError('down'), StackTrace.empty),
-        ),
-        isFalse,
-      );
-      // fetchCapabilities answers Capabilities.all when the server is down.
-      expect(postsSnapshotAllowed(const AsyncData(Capabilities.all)), isFalse);
-    });
-
-    test('a report that says posts_snapshot: true offers it', () {
-      expect(
-        postsSnapshotAllowed(
-          const AsyncData(Capabilities(postsSnapshot: true)),
-        ),
-        isTrue,
-      );
-    });
-  });
-
   group('postsSnapshotAllowedProvider', () {
     test('the fakes keep the toggle', () {
       final container = ProviderContainer(overrides: fakeRepositoryOverrides());
@@ -98,18 +102,11 @@ void main() {
     test('a store build reads the one capabilities report, which says no '
         'today', () async {
       final stub = server((_, _) => stubJson(200, _todaysReport));
-      final container = ProviderContainer(
-        overrides: [
-          apiClientProvider.overrideWithValue(stub.dio),
-          ...prodOverrides(apiUrl: storeApiUrl),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.listen(postsSnapshotAllowedProvider, (_, _) {});
+      final container = store(stub.dio);
 
+      // Nothing is offered while the report is read.
       expect(container.read(postsSnapshotAllowedProvider), isFalse);
-      await container.read(capabilitiesProvider.future);
-      await container.read(capabilitiesProvider.future);
+      await answered(stub.adapter);
       expect(container.read(postsSnapshotAllowedProvider), isFalse);
       // One read of the report serves every gate: no second request.
       expect(stub.adapter.requests.map((r) => r.options.path), <String>[
@@ -124,16 +121,9 @@ void main() {
           'posts_snapshot': true,
         }),
       );
-      final container = ProviderContainer(
-        overrides: [
-          apiClientProvider.overrideWithValue(stub.dio),
-          ...prodOverrides(apiUrl: storeApiUrl),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.listen(postsSnapshotAllowedProvider, (_, _) {});
+      final container = store(stub.dio);
 
-      await container.read(capabilitiesProvider.future);
+      await answered(stub.adapter);
       expect(container.read(postsSnapshotAllowedProvider), isTrue);
     });
 
@@ -141,16 +131,9 @@ void main() {
       final stub = server(
         (_, _) => stubJson(503, <String, String>{'error': 'unavailable'}),
       );
-      final container = ProviderContainer(
-        overrides: [
-          apiClientProvider.overrideWithValue(stub.dio),
-          ...prodOverrides(apiUrl: storeApiUrl),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.listen(postsSnapshotAllowedProvider, (_, _) {});
+      final container = store(stub.dio);
 
-      await container.read(capabilitiesProvider.future);
+      await answered(stub.adapter);
       expect(container.read(postsSnapshotAllowedProvider), isFalse);
     });
   });
