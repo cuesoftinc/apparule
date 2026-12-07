@@ -204,7 +204,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 600));
         final toast = find.text('Reposted to your profile');
         expect(toast, findsOneWidget);
-        expect(tester.getCenter(toast).dx, closeTo(centre.dx, 40));
+        // Home fills the page beside the rail (C84): the toast stands at the
+        // top centre of that page.
+        final page =
+            (tester.getRect(find.byType(AppSideRail)).right + window.width) / 2;
+        expect(tester.getCenter(toast).dx, closeTo(page, 40));
         expect(tester.getCenter(toast).dy, lessThan(120));
         await tester.pump(const Duration(seconds: 4));
         expect(toast, findsNothing);

@@ -4,6 +4,7 @@ import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show sheetCardWidth;
+import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
@@ -21,6 +22,10 @@ import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
 const String _post = '/post/post-iyabo-agbada-royal';
+
+/// The rail's right edge, where a region page starts.
+double _railRight(WidgetTester tester) =>
+    tester.getRect(find.byType(AppSideRail)).right;
 
 Future<void> _open(
   WidgetTester tester,
@@ -181,8 +186,9 @@ void main() {
           final delegate =
               grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
           final margin = AdaptiveMetrics.pageMargin(size.size.width);
-          final content =
-              size.size.width - AdaptiveMetrics.railClearIos - 2 * margin;
+          final content = phone
+              ? 0.0
+              : size.size.width - _railRight(tester) - 2 * margin;
           expect(
             delegate.crossAxisCount,
             phone ? 3 : FeedPageLayout.gridColumns(content),
@@ -207,8 +213,7 @@ void main() {
             return;
           }
           final margin = AdaptiveMetrics.pageMargin(size.size.width);
-          final content =
-              size.size.width - AdaptiveMetrics.railClearIos - 2 * margin;
+          final content = size.size.width - _railRight(tester) - 2 * margin;
           final columns = FeedPageLayout.feedColumns(content);
           final card =
               (content - (columns - 1) * FeedPageLayout.cardGap) / columns;

@@ -35,13 +35,14 @@ const List<Size> _windows = <Size>[
 
 ({double left, double content, double tileW, double tileH}) _pageOf(
   Size window,
+  double railRight,
 ) {
   final margin = AdaptiveMetrics.pageMargin(window.width);
-  final content = window.width - AdaptiveMetrics.railClearIos - 2 * margin;
+  final content = window.width - railRight - 2 * margin;
   final columns = FeedPageLayout.gridColumns(content);
   final tile = photoGridCellWidth(content, columns);
   return (
-    left: AdaptiveMetrics.railClearIos + margin,
+    left: railRight + margin,
     content: content,
     tileW: tile,
     tileH: FeedPageLayout.tileHeight(tile),
@@ -68,7 +69,11 @@ Future<void> _open(
 
 void main() {
   for (final window in _windows) {
-    final frame = (window: window, page: _pageOf(window));
+    // The test platform draws the docked Android rail.
+    final frame = (
+      window: window,
+      page: _pageOf(window, AdaptiveMetrics.railClearAndroid),
+    );
     final name = '${frame.window.width.toInt()}x${frame.window.height.toInt()}';
     group('Discover at $name', () {
       testWidgets('tiles, rail and search fill the page', (
@@ -254,7 +259,10 @@ void main() {
         // Centred in the page beside the rail (C84).
         expect(
           tester.getCenter(message).dx,
-          closeTo((AdaptiveMetrics.railClearIos + frame.window.width) / 2, 1),
+          closeTo(
+            (AdaptiveMetrics.railClearAndroid + frame.window.width) / 2,
+            1,
+          ),
         );
         await tester.tap(find.text('Try Again'));
         await tester.pumpAndSettle();

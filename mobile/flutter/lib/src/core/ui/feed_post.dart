@@ -373,8 +373,14 @@ class _FeedPostState extends State<FeedPost> {
 
   Widget _actions(BuildContext context, bool sponsored) {
     if (!context.windowClass.isCompact) {
+      // The stacked row needs each glyph's 44 px target beside Try On and
+      // Save; narrower than that, the inline row wraps as on a phone.
+      final ends =
+          (widget.onTryOn != null ? 1 : 0) + (widget.onSave != null ? 1 : 0);
+      final least = 2 * AppSpaceTokens.s6 + (4 + ends) * 44.0;
       return LayoutBuilder(
-        builder: (context, box) => box.maxWidth < FeedPost.stackedActionsBelow
+        builder: (context, box) =>
+            box.maxWidth < FeedPost.stackedActionsBelow && box.maxWidth >= least
             ? _stackedActions(context, sponsored)
             : _inlineActions(context, sponsored),
       );
@@ -398,13 +404,11 @@ class _FeedPostState extends State<FeedPost> {
           if (count != null)
             Transform.translate(
               offset: const Offset(0, -AppSpaceTokens.s6),
-              child: ExcludeSemantics(
-                child: Text(
-                  count,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style,
-                ),
+              child: Text(
+                count,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
               ),
             ),
         ],
@@ -415,56 +419,55 @@ class _FeedPostState extends State<FeedPost> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          stacked(
-            MediaAction(
-              kind: MediaActionKind.like,
-              active: widget.liked,
-              onPressed: widget.onLike,
-              semanticLabel: _counted(
-                widget.liked ? 'Unlike' : 'Like',
-                widget.likeCount,
-              ),
-            ),
-            widget.likeCount,
-          ),
-          stacked(
-            MediaAction(
-              kind: MediaActionKind.comment,
-              onPressed: widget.onComment,
-              semanticLabel: _counted('Comment', widget.commentCount),
-            ),
-            widget.commentCount,
-          ),
-          if (!sponsored && widget.onRepost != null)
-            stacked(
-              MediaAction(
-                kind: MediaActionKind.repost,
-                active: widget.reposted,
-                onPressed: widget.onRepost,
-                semanticLabel: _counted(
-                  widget.reposted ? 'Remove repost' : 'Repost',
-                  widget.repostCount,
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.like,
+                    active: widget.liked,
+                    onPressed: widget.onLike,
+                    semanticLabel: widget.liked ? 'Unlike' : 'Like',
+                  ),
+                  widget.likeCount,
                 ),
-              ),
-              widget.repostCount,
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.comment,
+                    onPressed: widget.onComment,
+                    semanticLabel: 'Comment',
+                  ),
+                  widget.commentCount,
+                ),
+                if (!sponsored && widget.onRepost != null)
+                  stacked(
+                    MediaAction(
+                      kind: MediaActionKind.repost,
+                      active: widget.reposted,
+                      onPressed: widget.onRepost,
+                      semanticLabel: widget.reposted
+                          ? 'Remove repost'
+                          : 'Repost',
+                    ),
+                    widget.repostCount,
+                  ),
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.share,
+                    onPressed: widget.onShare,
+                    semanticLabel: 'Share',
+                  ),
+                  widget.shareCount,
+                ),
+              ],
             ),
-          stacked(
-            MediaAction(
-              kind: MediaActionKind.share,
-              onPressed: widget.onShare,
-              semanticLabel: _counted('Share', widget.shareCount),
-            ),
-            widget.shareCount,
           ),
-          const Spacer(),
           ..._endActions(context),
         ],
       ),
     );
   }
-
-  static String _counted(String label, String? count) =>
-      count == null ? label : '$label, $count';
 
   /// Try On and Save at the end of the action row.
   List<Widget> _endActions(BuildContext context) => <Widget>[
