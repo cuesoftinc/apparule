@@ -190,7 +190,8 @@ for (const width of [1264, 1440]) {
     await page.waitForTimeout(300);
     expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
 
-    await page.locator("main").click({ position: { x: 5, y: 5 } });
+    // The pointer stays clear of the 244px panel: one under it reopens it after Escape.
+    await page.locator("main").click({ position: { x: 400, y: 5 } });
     await page.keyboard.press("Shift+Tab");
     for (let i = 0; i < 40; i++) {
       if (await rail.evaluate((el) => el.contains(document.activeElement)))

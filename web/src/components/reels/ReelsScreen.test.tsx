@@ -187,14 +187,25 @@ describe("ReelsScreen navigation", () => {
 
   it("the wheel steps once per gesture", async () => {
     await ready();
+    // The cooldown reads Date.now: a clock the test moves, so a stalled runner
+    // cannot let it lapse between the three events of one gesture.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(1_000_000);
     const screenEl = screen.getByTestId("reels-screen");
     fireEvent.wheel(screenEl, { deltaY: 120 });
+    vi.setSystemTime(1_000_100);
     fireEvent.wheel(screenEl, { deltaY: 120 });
+    vi.setSystemTime(1_000_200);
     fireEvent.wheel(screenEl, { deltaY: 120 });
     expect(
       await screen.findByRole("link", { name: /Second Look/ }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Third Look/ })).toBeNull();
+    vi.setSystemTime(1_000_700);
+    fireEvent.wheel(screenEl, { deltaY: 120 });
+    expect(
+      await screen.findByRole("link", { name: /Third Look/ }),
+    ).toBeInTheDocument();
   });
 
   it("a small wheel nudge does not step", async () => {

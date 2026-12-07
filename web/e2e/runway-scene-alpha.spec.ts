@@ -6,6 +6,9 @@
 // when that frame is opaque and shows the matted still frame when none has
 // alpha. Sampled on the scene's canvas on a phone and on an iPad in portrait,
 // in Chromium and WebKit (a real iPhone and iPad Safari are checked by hand).
+// Which clips keep alpha depends on the engine build (macOS WebKit keeps the
+// HEVC clip's; WebKit on Linux keeps neither), so the spec probes each clip the
+// engine is offered and expects the still exactly when none of them has alpha.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -49,6 +52,81 @@ async function serveOpaque(route: Route) {
     },
     body: OPAQUE_CLIP.subarray(start, end + 1),
   });
+}
+
+// The clips an engine is offered, in the order the scene tries them.
+const CLIPS = {
+  webkit: ["/landing/runway/walker.mov", "/landing/runway/walker.webm"],
+  chromium: ["/landing/runway/walker.webm"],
+} as const;
+
+// Draws the clip's first frame on a 2D canvas, as the scene does, and reads
+// whether the four corners are clear: "alpha", "opaque" or "unplayable".
+async function clipKeepsAlpha(
+  page: Page,
+  src: string,
+): Promise<"alpha" | "opaque" | "unplayable"> {
+  return page.evaluate(async (url) => {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.crossOrigin = "anonymous";
+    Object.assign(video.style, {
+      position: "fixed",
+      left: "0",
+      top: "0",
+      width: "1px",
+      height: "1px",
+      opacity: "0",
+      pointerEvents: "none",
+    });
+    document.body.appendChild(video);
+    let failed = false;
+    video.addEventListener("error", () => {
+      failed = true;
+    });
+    video.src = url;
+    video.load();
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const alphaAt = (x: number, y: number, w: number, h: number) =>
+      ctx.getImageData(Math.max(0, x), Math.max(0, y), w, h).data;
+    let verdict: "alpha" | "opaque" | "unplayable" = "unplayable";
+    for (let i = 0; i < 300 && !failed; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (video.readyState < 2 || !video.videoWidth) continue;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.globalCompositeOperation = "copy";
+      ctx.drawImage(video, 0, 0);
+      const { width, height } = canvas;
+      const figure = alphaAt(
+        Math.round(width / 2) - 8,
+        Math.round(height * 0.45),
+        16,
+        16,
+      );
+      let drawn = false;
+      for (let k = 3; k < figure.length; k += 4)
+        if (figure[k] > 0) drawn = true;
+      if (!drawn) continue;
+      verdict = "alpha";
+      for (const [x, y] of [
+        [0, 0],
+        [width - 8, 0],
+        [0, height - 8],
+        [width - 8, height - 8],
+      ]) {
+        const corner = alphaAt(x, y, 8, 8);
+        for (let k = 3; k < corner.length; k += 4)
+          if (corner[k] > 8) verdict = "opaque";
+      }
+      break;
+    }
+    video.remove();
+    return verdict;
+  }, src);
 }
 
 async function openRunway(
@@ -134,16 +212,28 @@ for (const view of VIEWS) {
         );
         expect(sample?.red ?? 0).toBeGreaterThan(WALKER_MIN_SHARE);
       }
+      const verdicts: string[] = [];
+      let usable = false;
+      for (const src of CLIPS[browserName as keyof typeof CLIPS]) {
+        const verdict = await clipKeepsAlpha(page, src);
+        verdicts.push(`${src}: ${verdict}`);
+        if (verdict === "alpha") {
+          usable = true;
+          break;
+        }
+      }
       expect(
-        requested,
-        "the still is only for engines with no clip",
-      ).not.toContain("walker-still.webp");
+        requested.includes("walker-still.webp"),
+        `the still is only for engines where no clip keeps alpha (${verdicts.join(", ")})`,
+      ).toBe(!usable);
       // Safari stays on the HEVC clip while it has alpha; the others take the VP9 one.
       if (browserName === "webkit" && process.platform === "darwin") {
+        expect(usable, verdicts.join(", ")).toBe(true);
         expect(requested).toContain("walker.mov");
         expect(requested).not.toContain("walker.webm");
       }
       if (browserName === "chromium") {
+        expect(usable, verdicts.join(", ")).toBe(true);
         expect(requested).toContain("walker.webm");
         expect(requested).not.toContain("walker.mov");
       }
