@@ -1,6 +1,7 @@
 # Flow: The Upload Gate (ruling C25)
 
-> Nothing reaches storage, a post or a thread until the gate has looked at it.
+> Nothing reaches storage, a post, a thread or the measurement pipeline until
+> the gate has looked at it.
 > The gate is a classifier service (`api/moderation`, Python, port 8084) that
 > `api/uploads` calls with the cleaned files. A person sees a plain refusal,
 > and for an unsure photo they can **Ask for Review**; staff answer it in the
@@ -20,7 +21,7 @@
 | A live frame (sampled every 10 s by `api/media`, not an upload, **[Specified]**) | `live_frame` | safety only; an unsafe frame cuts the stream (the gate unreachable for 60 s cuts it too) |
 | Avatar | `avatar` | safety only |
 | Thread attachment | `attachment` | safety only |
-| The two measurement photos of a capture | none | skipped, never sent to the gate |
+| The two measurement photos of a capture (`kind: capture`) | `capture` | safety only: C25 skips the fashion check for them, never safety. A refusal is `422 refused_unsafe` naming `details.pose`; it is never unsure, so never held and never appealed |
 
 A batch is judged by its worst file (unsafe, then not fashion, then unsure).
 An image's size is read from its header and one over `IMAGE_MAX_PIXELS` (50 Mpx,
@@ -41,6 +42,26 @@ The gate **fails closed**: a 503 is never an allow. Every refusal carries
 `details {outcome, index, decision_id}` where `index` is the first refused
 photo in the batch. Copy lives in `api/moderation/gate/copy.py`; the web and
 the app show the gateway's sentence as given.
+
+### Measurement photos and privacy
+
+The two capture photos are judged as one request, both before either is
+stored. An unsafe one is refused with its own sentence ("This photo can't be
+used for measuring. It may show nudity, violence or hateful symbols. Retake it
+in fitted clothes."), nothing reaches `tmp/` or the measurement pipeline, and
+the app and web show it as a Fix row on the failing pose (code
+`refused_unsafe`), retaken like any QC failure. What staff can and cannot see:
+
+| Staff can see | Staff never see |
+| --- | --- |
+| The decision row in `upload_moderation`: outcome, the safety category, the per-photo safety scores, the model and policy versions, the session id | The photos: a refused one is never written anywhere (no `review/` copy, no appeal, no report in the queue, enforced by the `upload_moderation_capture_never_held` check), and an allowed one goes only to the measurement pipeline and the person's own vault (data-model.md §2, high-sensitivity); no staff route or queue reads it |
+
+No measurement photo goes to a human review queue: a capture has no Ask for
+Review, so a false refusal is retaken, or the person enters measurements by
+hand. A gate that is slow or down fails the capture closed (`503`), and a
+deployment without the gate takes no capture (`503 capability_unavailable`,
+`uploads_images`). Capture refusals count toward the pause of section 9, and
+a paused account gets no capture ticket either.
 
 ## 3. The path of one upload
 
@@ -228,7 +249,7 @@ logs and traces; the log contract is the same as the other services'.
 
 ## 9. Too many refusals
 
-`api/common` pauses an account's uploads when too many are turned away
+`api/common` pauses an account's uploads, measurement photos included, when too many are turned away
 (the limits `RefusalsPerHour`, 5, and `RefusalPause`, one hour, in
 `internal/config`). A refusal is any gate decision that is not
 `allowed`: not fashion, unsafe, or unsure. Five of them within an hour pause
