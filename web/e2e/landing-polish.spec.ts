@@ -384,6 +384,7 @@ test.describe("master geometry at 1440", () => {
           "#marketplace article[aria-label^='Sample post']",
         ),
         "look card": box("[data-grid='market'] article:not([aria-label])", 0),
+        "card text block": box("[data-grid='market'] [data-photo] + div", 3),
         "step card": box("[data-grid='steps'] article"),
         "designers copy": box("#designers .grid > div:first-child"),
         "designer features": box("#designers .grid > div:nth-child(2)"),
@@ -393,13 +394,14 @@ test.describe("master geometry at 1440", () => {
         "app screen": box("[data-grid='faces'] > li"),
       };
     });
-    // Desktop frame values: Hero Copy 520 and Hero Art 640; Marketplace Copy 315, Feed Post 365, look card 224 × 343; Feature 227.2; Designers Copy 400, Designer Features 760; Trust Copy 400, Trust Photo 343.2, Trust Checks 376.8 × 194; Phone Mockup 204.5.
+    // Desktop frame values: Hero Copy 520 and Hero Art 640; Marketplace Copy 315, Feed Post 365, look card 224 × 343 with the Designer Card's 130 info; Feature 227.2; Designers Copy 400, Designer Features 760; Trust Copy 400, Trust Photo 343.2, Trust Checks 376.8 × 194; Phone Mockup 204.5.
     const want: Record<string, { w: number; h?: number }> = {
       "hero copy": { w: 520 },
       "hero art": { w: 640 },
       "marketplace copy": { w: 315 },
       "marketplace post": { w: 365 },
       "look card": { w: 224, h: 343.1 },
+      "card text block": { w: 224, h: 130 },
       "step card": { w: 227.2 },
       "designers copy": { w: 400 },
       "designer features": { w: 760 },

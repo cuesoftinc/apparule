@@ -315,10 +315,10 @@ function PostFooter({ post }: { post: FeedPostContent }) {
   );
 }
 
-/** The text block under a card photo: one height on every card type, so photos side by side are equally tall. */
-const CARD_BODY = "flex min-h-[118px] flex-col items-start gap-1 p-3";
+/** The text block under a card photo: the master's Designer Card info height (130) on every card type, so photos side by side are equally tall. */
+const CARD_BODY = "flex min-h-[130px] flex-col items-start gap-1 p-3";
 
-/** The last row of a card body (the Fits You badge, the Follow pill): on the bottom edge, so it lines up across cards. */
+/** The last row of a card body: the Follow pill in its 44 px target, the Fits You badge in a 36 px row, so both end on the same line and the text block holds no slack. */
 const CARD_ACTION = "mt-auto flex items-center";
 
 /** The photo of a look or designer card: at least `minHeight` (or the `--card-photo` its grid sets, so a wide card keeps the master's proportion and never crops a face), and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
@@ -376,7 +376,7 @@ export function LookCard({
           {look.designer} &middot; {look.city}
         </p>
         <Counter as="p" text={look.price} className={ty("money")} />
-        <span className={CARD_ACTION}>
+        <span className={clsx(CARD_ACTION, "h-9")}>
           <FitsYou />
         </span>
       </div>
@@ -419,7 +419,7 @@ export function DesignerCard({
           text={designer.followers}
           className={clsx(ty("captionPrimary"), "w-full truncate")}
         />
-        <span className={CARD_ACTION}>
+        <span className={clsx(CARD_ACTION, "h-11")}>
           <span
             data-control=""
             className={clsx(
