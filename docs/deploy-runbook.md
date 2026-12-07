@@ -265,6 +265,8 @@ make ticketkey KEY_ID=2026-10
 | `CORS_ORIGINS` (the website origin)                                                                                                                                                                                   | ✓                      | ✓       |              |               |
 | `WAKE_COMMON_URL` (the common URL; segmentation settles common after each capture result)                                                                                                                             |                        | ✓       | ✓            |               |
 | `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                                                                                                                                          | ✓                      |         |              |               |
+| `MEASURE_METHOD` (`mediapipe_2d_v2` by default, or `anny_fit_v1`, which needs the image built with `WITH_ANNY=true`)                                                                                                  |                        |         | ✓            |               |
+| `MODEL_THREADS` (torch threads for the Anny fit: the service's vCPUs; unset leaves torch one per core it sees)                                                                                                        |                        |         | ✓            |               |
 
 #### Capabilities: which switch turns which part on
 

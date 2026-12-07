@@ -31,6 +31,8 @@ class Settings(BaseSettings):
 
     # The estimator behind capture.ready (estimators.METHODS): mediapipe_2d_v2, or anny_fit_v1 (needs the ML image and ANNY_FIT_MODELS).
     measure_method: str = Field(default="mediapipe_2d_v2", validation_alias=AliasChoices("MEASURE_METHOD"))
+    # torch threads for the Anny fit: the vCPUs the service has (Cloud Run's quota is not what torch counts). 0 leaves torch's default.
+    model_threads: int = Field(default=0, ge=0, validation_alias=AliasChoices("MODEL_THREADS"))
 
     kafka_brokers: str = Field(min_length=1)
     kafka_username: str = ""

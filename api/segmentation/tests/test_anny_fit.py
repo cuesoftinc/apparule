@@ -5,6 +5,8 @@ scored by `make benchmark` (docs/capture-qc.md) and the body and the refinement 
 """
 
 import json
+import sys
+import types
 from dataclasses import replace
 
 import numpy as np
@@ -260,6 +262,19 @@ def test_warm_loads_the_body_before_the_first_capture_and_the_production_pipelin
     AnnyFitPipeline(None, None, fit=Probe(fit.dir)).warm()
     assert touched == ["builder", "refine_config"]
     assert CapturePipeline(None, None).warm() is None
+
+
+@pytest.mark.parametrize("threads, set_to", [(0, []), (1, [1]), (2, [2])])
+def test_warm_runs_torch_on_the_threads_it_is_given_before_it_loads_the_body(fit, monkeypatch, threads, set_to):
+    order = []
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(set_num_threads=lambda n: order.append(n)))
+
+    class Probe(AnnyFit):
+        builder = property(lambda self: order.append("builder"))
+        refine_config = property(lambda self: None)
+
+    build_pipeline(METHOD, None, None, threads=threads, fit=Probe(fit.dir)).warm()
+    assert order == [*set_to, "builder"]
 
 
 def test_the_production_pipeline_is_unchanged_by_the_hook():

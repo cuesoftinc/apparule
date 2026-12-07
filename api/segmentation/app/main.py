@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI):
     store = from_settings(settings)
     producer = Producer(settings, contract, store)
     analyzer = PoseAnalyzer(settings.pose_model_path, settings.segmentation_model_path)
-    pipeline = build_pipeline(settings.measure_method, store, analyzer)
+    pipeline = build_pipeline(settings.measure_method, store, analyzer, threads=settings.model_threads)
     waker = CommonWaker(settings.wake_common_url, settings.on_cloud_run)
     await asyncio.to_thread(pipeline.warm)  # a missing model or body asset stops the start, not the first capture
 
