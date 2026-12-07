@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart'
+    show photoGridDelegate;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -209,12 +211,13 @@ class SkeletonRow extends StatelessWidget {
           ],
         );
       case SkeletonRowKind.grid:
-        return Row(
+        return GridView(
+          gridDelegate: photoGridDelegate(columns: 3),
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
           children: <Widget>[
-            for (var i = 0; i < 3; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: 2),
-              const Expanded(child: Skeleton(kind: SkeletonKind.tile)),
-            ],
+            for (var i = 0; i < 3; i++) const Skeleton(kind: SkeletonKind.tile),
           ],
         );
       case SkeletonRowKind.reason:
