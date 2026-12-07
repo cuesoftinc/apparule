@@ -30,7 +30,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
         test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
-        dataset-validation dataset-validation-fast dataset-validation-report
+        dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -294,6 +294,15 @@ dataset-validation-fast: ## Navel girths and landmark heights of the synthetic b
 
 dataset-validation: ## Everything above plus the definition check (Anny fitted to 432 real subjects under three runs, about 6 hours on 8 workers): make dataset-validation [WORKERS=5 PER_STRATUM=12]
 	cd api/segmentation && $(call DV_PY,run) all $(DV_ARGS) --workers $(or $(WORKERS),5) --per-stratum $(or $(PER_STRATUM),12)
+
+PHOTOS_OUT ?= $(HOME)/work/apparule-measure-photos
+PHOTOS_PY = $(BENCH_PY) -I -c "import sys; sys.path.insert(0, '.'); from dataset_validation.photos import main; raise SystemExit(main())"
+
+dataset-validation-photos: ## E: render the fitted bodies of a finished fit as photos and score both estimators against the real tape (hours; run on homebox): make dataset-validation-photos [VALIDATION_OUT=... PHOTOS_OUT=... WORKERS=4]
+	cd api/segmentation && $(PHOTOS_PY) render $(VALIDATION_OUT) --ansur $(ANSUR) --out $(PHOTOS_OUT)/ansur432 --workers $(or $(WORKERS),4)
+	cd api/segmentation && for m in anny_fit_v1 mediapipe_2d_v2; do $(PHOTOS_PY) estimate $(PHOTOS_OUT)/ansur432 --method $$m --out $(PHOTOS_OUT)/ansur432-$$m.jsonl --workers $(or $(WORKERS),4) || exit 1; done
+	cd api/segmentation && $(PHOTOS_PY) summarise $(PHOTOS_OUT)/ansur432 --ansur $(ANSUR) --estimates anny_fit_v1=$(PHOTOS_OUT)/ansur432-anny_fit_v1.jsonl mediapipe_2d_v2=$(PHOTOS_OUT)/ansur432-mediapipe_2d_v2.jsonl --out $(PHOTOS_OUT)/ansur432-results.json
+	cd api/segmentation && for h in exact self; do for s in women men; do echo "$$h $$s"; $(PHOTOS_PY) table $(PHOTOS_OUT)/ansur432-results.json --heights $$h --sex $$s; done; done
 
 dataset-validation-report: ## Write the numbers into docs/measurement/dataset-validation.md
 	cd api/segmentation && $(call DV_PY,report) $(VALIDATION_OUT) --doc ../../docs/measurement/dataset-validation.md --benchmark $(BENCH_EXACT) $(BENCH_TYPED)

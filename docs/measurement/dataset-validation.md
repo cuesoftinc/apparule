@@ -17,7 +17,7 @@ Every figure carries its source in the section it comes from. The fitted errors 
 - **Navel against natural waist (C2).** On the same fitted mesh the girth at the navel exceeds the natural waist's by +0.62 [+0.53, +0.72] cm (women) and +0.04 [+0.02, +0.07] (men); the natural waist read off the fitted bodies meets the target (1.73 and 1.56). The +1.3 and +1.0 cm gap between real navel waists and the nearest synthetic body's is the population.
 - **Not shown here.** Whether synthetic lengths vary less than real ones is not settled: the one direct length, the sleeve, is less spread on the synthetic bodies than on the real ones once the synthetic arm angle is held fixed (D). Group effects on the mesh rest on 26 Black men and 73 Black women (C7).
 - **Data.** ANSUR II (US Army, 6,068 people) is the ground truth; Mendeley "Body Measurements" was screened and rejected (whole inches, widths labelled as girths, 92 of 242 "adults" under 130 cm). BodyM and NOMO were not downloaded.
-- **Photos (E).** On front and side photos rendered from the 432 fitted bodies, the estimators are scored against the subjects' own tape; the numbers are in E.
+- **Photos (E).** On front and side photos rendered from the 432 fitted bodies (synthetic photos of real-shaped bodies, not photos of people), `anny_fit_v1` with the measured height meets the target on 9 of 15 women's measures and 2 of 14 men's, and misses on 3 and 7. It beats the height-and-weight guess clearly on women's bust (1.65 against 3.40 cm) and waist and on men's chest (1.76 against 2.49) and waist; the guess is clearly better on the sleeve, which the estimator reads 3 to 4 cm short because it tapes the raised-arm mesh, and on men's thigh, neck, knee, shin and trunk length. The photo reading itself adds 0.2 to 1.0 cm to the fitted body's own error. A typed height makes it worse, most for men. The old estimator is far behind on almost every measure.
 - **Fixes the numbers support** are ranked at the end, in "What the numbers point to".
 
 ## Data used
@@ -894,14 +894,106 @@ Mendeley's height-only guess, for completeness (screened adults only; the spread
 <!-- /table:prior_mendeley -->
 
 
+## E. The photo estimators on real-shaped bodies, against the real tape
+
+**What this measures.** No public set pairs photos of people with their tape, so the 432 bodies of C (`all_matched`, each an Anny body fitted to one soldier's own ANSUR II tape, at the soldier's stature) are posed as the capture guide asks (front: arms 40 to 50 degrees out; side: 5 to 12) and rendered as 960 x 1280 front and side photos with the benchmark's renderer and the held-out profile's clothes, light and framing (`dataset_validation/photos.py`). Each estimator reads the two photos exactly as the service calls it (`benchmark.run.measure_subject`) with a height: the measured stature, or the height the soldier reported (`Heightin`, whole inches, as a customer types it). Its answer is compared with the soldier's ANSUR tape. Beside it: the guess from height and weight (least squares per sex and measure, fitted on every ANSUR subject outside the 432, on the measured stature and weight for the measured-height rows and on the reported height and weight for the typed rows), the old estimator `mediapipe_2d_v2` on the same photos, and the estimator's error split in two: the fitted body's own tape against ANSUR (taped on the front-pose mesh the photo shows, so its arms are raised) and the estimate against that fitted body (the photo reading alone). Weights, intervals and the meets, unresolved and misses rule are those of C (2,000 bootstrap draws over subjects, seed 20261207). The photos are **SYNTHETIC**: a mannequin of a real person's shape in skin-tight clothes on a plain wall, never a photo of a person, and the bodies are the ones the Anny shape space could fit, so an error here is a floor-like reading of what real photos would add to, not a forecast.
+
+**Coverage.** `anny_fit_v1` answered every woman at both heights and 211 of 216 men at the measured height (refused: 4 `body_unreadable`, 1 `multiple_bodies`) and 210 at the typed height (5 and 1). `mediapipe_2d_v2` answered 431 of 432 at each height (1 `multiple_bodies`). Run on homebox with four workers, 7 Dec 2026, at commit 9dfcbc60; median time per capture 15 to 27 s on a machine at a load of 20 to 48.
+
+Women, measured height:
+
+| Measure | Match | Target (cm) | anny_fit_v1 MAE (cm) [95% CI] | Within target | Result | Height-and-weight guess MAE [95% CI] | Guess within target | mediapipe_2d_v2 MAE [95% CI] | Fitted body against tape (cm) | Photo reading against fitted body (cm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `shoulder` | direct | 1.5 | 1.23 [1.10, 1.38] | 66% | meets | 1.13 [1.00, 1.27] | 70% | 2.79 [2.55, 3.02] | 1.17 | 0.25 |
+| `bust` | direct | 2.0 | 1.65 [1.43, 1.91] | 67% | meets | 3.40 [3.04, 3.78] | 34% | 5.55 [4.96, 6.22] | 1.54 | 0.91 |
+| `waist` | proxy | 2.0 | 2.38 [2.13, 2.65] | 47% | misses | 3.87 [3.45, 4.29] | 31% | 8.81 [8.35, 9.26] | 1.73 | 1.04 |
+| `hip` | direct | 2.0 | 1.82 [1.59, 2.06] | 65% | unresolved | 2.13 [1.90, 2.37] | 56% | 3.38 [3.09, 3.71] | 1.85 | 0.88 |
+| `shoulder_to_bust_point` | proxy | 1.5 | 1.07 [0.92, 1.24] | 77% | meets | 1.71 [1.49, 1.94] | 54% | 1.74 [1.52, 1.99] | 1.02 | 0.50 |
+| `shoulder_to_waist` | proxy | 1.5 | 1.52 [1.34, 1.69] | 60% | unresolved | 1.67 [1.47, 1.86] | 56% | 1.96 [1.73, 2.20] | 1.38 | 0.58 |
+| `half_length` | proxy | 1.5 | 1.21 [1.09, 1.35] | 70% | meets | 1.85 [1.65, 2.08] | 47% | 3.18 [2.85, 3.53] | 1.06 | 0.71 |
+| `waist_to_knee` | proxy | 1.5 | 1.22 [1.08, 1.37] | 70% | meets | 1.43 [1.27, 1.58] | 59% | 2.42 [2.19, 2.67] | 1.04 | 0.39 |
+| `gown_length` | proxy | 1.5 | 2.12 [1.96, 2.27] | 30% | misses | 0.85 [0.76, 0.96] | 84% | 1.42 [1.27, 1.56] | 1.84 | 0.56 |
+| `skirt_length` | proxy | 1.5 | 0.79 [0.70, 0.89] | 86% | meets | 1.40 [1.24, 1.57] | 63% | 1.65 [1.47, 1.83] | 0.74 | 0.22 |
+| `trouser_length` | proxy | 1.5 | 1.06 [0.95, 1.17] | 78% | meets | 1.40 [1.24, 1.57] | 63% | 1.65 [1.47, 1.83] | 1.02 | 0.24 |
+| `thigh` | direct | 2.0 | 1.79 [1.60, 1.98] | 64% | meets | 1.69 [1.51, 1.88] | 68% | 28.46 [25.80, 31.06] | 1.50 | 0.57 |
+| `knee` | proxy | 2.0 | 1.97 [1.74, 2.24] | 61% | unresolved | 1.39 [1.23, 1.57] | 78% | 3.57 [3.32, 3.81] | 1.89 | 0.36 |
+| `sleeve_length` | direct | 1.5 | 4.35 [4.13, 4.58] | 1% | misses | 1.38 [1.22, 1.55] | 61% | 2.04 [1.81, 2.26] | 4.11 | 0.31 |
+| `sleeve_width` | proxy | 2.0 | 1.19 [1.04, 1.34] | 83% | meets | 1.00 [0.89, 1.13] | 89% | 144.08 [137.56, 150.20] | 1.13 | 0.53 |
+
+Men, measured height:
+
+| Measure | Match | Target (cm) | anny_fit_v1 MAE (cm) [95% CI] | Within target | Result | Height-and-weight guess MAE [95% CI] | Guess within target | mediapipe_2d_v2 MAE [95% CI] | Fitted body against tape (cm) | Photo reading against fitted body (cm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `shoulder` | direct | 1.5 | 1.21 [1.08, 1.34] | 68% | meets | 1.07 [0.94, 1.20] | 75% | 2.78 [2.60, 2.96] | 1.09 | 0.30 |
+| `chest` | direct | 2.0 | 1.76 [1.53, 2.02] | 68% | unresolved | 2.49 [2.20, 2.78] | 48% | 7.84 [7.01, 8.90] | 1.69 | 0.67 |
+| `waist` | proxy | 2.0 | 2.23 [2.01, 2.45] | 52% | misses | 3.17 [2.78, 3.55] | 41% | 4.06 [3.77, 4.35] | 1.56 | 1.01 |
+| `top_length` | proxy | 1.5 | 2.35 [2.12, 2.60] | 38% | misses | 1.82 [1.61, 2.03] | 49% | 11.67 [11.25, 12.09] | 1.60 | 1.01 |
+| `thigh` | direct | 2.0 | 3.06 [2.73, 3.42] | 39% | misses | 1.82 [1.64, 2.01] | 60% | 15.88 [13.27, 18.50] | 2.98 | 0.39 |
+| `hip` | direct | 2.0 | 2.46 [2.21, 2.71] | 48% | misses | 2.06 [1.83, 2.29] | 57% | 2.20 [1.95, 2.45] | 1.86 | 0.86 |
+| `knee` | proxy | 2.0 | 1.82 [1.64, 2.02] | 61% | unresolved | 1.20 [1.06, 1.35] | 82% | 3.22 [2.99, 3.48] | 1.90 | 0.29 |
+| `shin` | proxy | 1.5 | 1.59 [1.42, 1.78] | 56% | unresolved | 1.20 [1.06, 1.32] | 68% | 1.33 [1.19, 1.49] | 1.40 | 0.34 |
+| `waist_to_knee` | proxy | 1.5 | 1.51 [1.33, 1.69] | 59% | unresolved | 1.50 [1.33, 1.66] | 53% | 1.71 [1.54, 1.90] | 1.32 | 0.38 |
+| `trouser_length` | proxy | 1.5 | 1.48 [1.31, 1.66] | 62% | unresolved | 1.78 [1.58, 1.99] | 49% | 2.11 [1.89, 2.33] | 1.42 | 0.23 |
+| `trouser_inseam` | proxy | 1.5 | 1.79 [1.60, 1.98] | 47% | misses | 1.90 [1.68, 2.13] | 48% | 3.54 [3.15, 3.93] | 1.70 | 0.27 |
+| `biceps` | proxy | 2.0 | 1.69 [1.50, 1.88] | 70% | meets | 1.47 [1.28, 1.68] | 73% | 182.55 [177.57, 186.62] | 1.64 | 0.41 |
+| `sleeve_length` | direct | 1.5 | 3.07 [2.83, 3.33] | 20% | misses | 1.40 [1.25, 1.55] | 61% | 1.85 [1.65, 2.06] | 3.26 | 0.32 |
+| `neck` | proxy | 2.0 | 2.26 [2.06, 2.48] | 48% | misses | 1.13 [0.99, 1.27] | 83% | 37.34 [35.37, 39.20] | 1.83 | 0.55 |
+
+Women, typed (self-reported) height:
+
+| Measure | Match | Target (cm) | anny_fit_v1 MAE (cm) [95% CI] | Within target | Result | Height-and-weight guess MAE [95% CI] | Guess within target | mediapipe_2d_v2 MAE [95% CI] | Fitted body against tape (cm) | Photo reading against fitted body (cm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `shoulder` | direct | 1.5 | 1.21 [1.08, 1.35] | 70% | meets | 1.16 [1.03, 1.30] | 66% | 2.61 [2.38, 2.84] | 1.17 | 0.33 |
+| `bust` | direct | 2.0 | 2.10 [1.86, 2.36] | 59% | unresolved | 3.77 [3.34, 4.22] | 34% | 5.10 [4.53, 5.78] | 1.54 | 1.15 |
+| `waist` | proxy | 2.0 | 2.27 [2.04, 2.53] | 47% | misses | 4.36 [3.88, 4.87] | 30% | 9.46 [8.97, 9.96] | 1.73 | 1.01 |
+| `hip` | direct | 2.0 | 2.14 [1.91, 2.40] | 59% | unresolved | 2.50 [2.22, 2.80] | 47% | 4.03 [3.68, 4.39] | 1.85 | 1.04 |
+| `shoulder_to_bust_point` | proxy | 1.5 | 1.10 [0.95, 1.27] | 77% | meets | 1.73 [1.52, 1.96] | 54% | 1.76 [1.54, 2.00] | 1.02 | 0.51 |
+| `shoulder_to_waist` | proxy | 1.5 | 1.53 [1.35, 1.72] | 57% | unresolved | 1.73 [1.54, 1.93] | 51% | 1.88 [1.64, 2.11] | 1.38 | 0.58 |
+| `half_length` | proxy | 1.5 | 1.22 [1.07, 1.35] | 67% | meets | 1.86 [1.64, 2.08] | 52% | 2.94 [2.64, 3.28] | 1.06 | 0.75 |
+| `waist_to_knee` | proxy | 1.5 | 1.54 [1.37, 1.71] | 59% | unresolved | 1.60 [1.43, 1.77] | 51% | 2.72 [2.47, 2.97] | 1.04 | 0.80 |
+| `gown_length` | proxy | 1.5 | 1.73 [1.54, 1.92] | 57% | misses | 1.59 [1.42, 1.77] | 56% | 2.25 [2.02, 2.50] | 1.84 | 1.26 |
+| `skirt_length` | proxy | 1.5 | 1.23 [1.11, 1.36] | 71% | meets | 1.84 [1.63, 2.06] | 52% | 2.16 [1.94, 2.39] | 0.74 | 0.96 |
+| `trouser_length` | proxy | 1.5 | 1.68 [1.53, 1.84] | 50% | misses | 1.84 [1.63, 2.06] | 52% | 2.16 [1.94, 2.39] | 1.02 | 0.99 |
+| `thigh` | direct | 2.0 | 1.65 [1.47, 1.83] | 67% | meets | 1.89 [1.67, 2.11] | 63% | 29.11 [26.43, 31.70] | 1.50 | 0.67 |
+| `knee` | proxy | 2.0 | 1.89 [1.64, 2.14] | 61% | unresolved | 1.50 [1.33, 1.67] | 77% | 3.87 [3.61, 4.13] | 1.89 | 0.42 |
+| `sleeve_length` | direct | 1.5 | 4.03 [3.81, 4.26] | 4% | misses | 1.48 [1.32, 1.65] | 58% | 1.82 [1.61, 2.04] | 4.11 | 0.49 |
+| `sleeve_width` | proxy | 2.0 | 1.20 [1.04, 1.35] | 80% | meets | 1.19 [1.06, 1.33] | 84% | 145.36 [138.58, 151.43] | 1.13 | 0.48 |
+
+Men, typed (self-reported) height:
+
+| Measure | Match | Target (cm) | anny_fit_v1 MAE (cm) [95% CI] | Within target | Result | Height-and-weight guess MAE [95% CI] | Guess within target | mediapipe_2d_v2 MAE [95% CI] | Fitted body against tape (cm) | Photo reading against fitted body (cm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `shoulder` | direct | 1.5 | 1.38 [1.23, 1.52] | 62% | unresolved | 1.07 [0.95, 1.19] | 77% | 2.40 [2.22, 2.58] | 1.09 | 0.55 |
+| `chest` | direct | 2.0 | 2.29 [2.03, 2.56] | 49% | misses | 2.91 [2.58, 3.27] | 42% | 6.96 [5.99, 8.04] | 1.69 | 1.40 |
+| `waist` | proxy | 2.0 | 2.84 [2.53, 3.11] | 39% | misses | 3.60 [3.20, 4.08] | 36% | 5.20 [4.80, 5.61] | 1.56 | 1.66 |
+| `top_length` | proxy | 1.5 | 2.84 [2.57, 3.12] | 27% | misses | 1.86 [1.62, 2.10] | 49% | 12.56 [12.11, 13.03] | 1.59 | 1.56 |
+| `thigh` | direct | 2.0 | 2.82 [2.51, 3.15] | 41% | misses | 2.19 [1.97, 2.40] | 52% | 16.67 [14.09, 19.17] | 2.97 | 0.77 |
+| `hip` | direct | 2.0 | 3.00 [2.67, 3.34] | 40% | misses | 2.45 [2.18, 2.73] | 49% | 2.81 [2.49, 3.16] | 1.87 | 1.66 |
+| `knee` | proxy | 2.0 | 1.71 [1.53, 1.89] | 63% | meets | 1.32 [1.18, 1.48] | 76% | 3.68 [3.41, 3.97] | 1.90 | 0.53 |
+| `shin` | proxy | 1.5 | 1.91 [1.71, 2.13] | 48% | misses | 1.26 [1.12, 1.42] | 70% | 1.49 [1.30, 1.67] | 1.40 | 0.77 |
+| `waist_to_knee` | proxy | 1.5 | 1.53 [1.35, 1.72] | 59% | unresolved | 1.64 [1.47, 1.80] | 50% | 2.08 [1.87, 2.32] | 1.33 | 0.96 |
+| `trouser_length` | proxy | 1.5 | 2.10 [1.84, 2.39] | 48% | misses | 2.05 [1.80, 2.32] | 41% | 2.87 [2.55, 3.20] | 1.42 | 1.59 |
+| `trouser_inseam` | proxy | 1.5 | 2.56 [2.30, 2.83] | 32% | misses | 2.09 [1.84, 2.35] | 46% | 3.15 [2.80, 3.50] | 1.70 | 1.29 |
+| `biceps` | proxy | 2.0 | 1.84 [1.64, 2.03] | 63% | unresolved | 1.54 [1.35, 1.75] | 72% | 185.08 [180.17, 189.42] | 1.65 | 0.65 |
+| `sleeve_length` | direct | 1.5 | 2.64 [2.39, 2.88] | 28% | misses | 1.49 [1.29, 1.68] | 59% | 1.72 [1.51, 1.94] | 3.26 | 1.04 |
+| `neck` | proxy | 2.0 | 2.56 [2.33, 2.77] | 37% | misses | 1.20 [1.05, 1.35] | 80% | 38.20 [36.24, 40.10] | 1.82 | 0.90 |
+
+- **The photo reading is not where the error is.** At the measured height the estimate is 0.2 to 1.0 cm from the fitted body it was shown (most measures under 0.6); the rest of each error is the fitted body's own gap to the tape (C) plus the pose the body is taped in.
+- **The sleeve is short by the arm raise, on both sexes.** Women -4.35 cm bias (MAE 4.35 [4.13, 4.58]), men -2.98 (3.07 [2.83, 3.33]); the fitted body taped with the arms raised is -4.11 and -3.19 from the tape and the reading adds -0.25 and +0.21. The estimator tapes its mesh in the photo's pose, a tailor tapes the arm hanging (C3). The old estimator, which does not tape a raised mesh, reads the sleeve better (2.04 and 1.85).
+- **Women, measured height: 9 of 15 measures meet the target, 3 are unresolved (hip 1.82, shoulder to waist 1.52, knee 1.97) and 3 miss** (sleeve 4.35, waist 2.38, gown length 2.12). The estimate beats the height-and-weight guess clearly (the two intervals do not overlap) on bust (1.65 [1.43, 1.91] against 3.40 [3.04, 3.78]), waist (2.38 against 3.87), shoulder to bust point, half length and skirt and trouser length, and loses clearly on the sleeve, gown length (2.12 against 0.85) and knee (1.97 against 1.39). The waist misses partly by definition: ANSUR tapes it at the navel, the product returns the natural waist (bias -1.42; on one mesh the navel is +0.62 wider, C2).
+- **Men, measured height: 2 of 14 meet, 5 are unresolved and 7 miss**: thigh 3.06 [2.73, 3.42] (bias -2.78, the trained shape ranges cannot make men's thighs as full as ANSUR's, C6), sleeve 3.07, hip 2.46 (+1.54), `top_length` 2.35 (+2.14), neck 2.26 (+2.18), waist 2.23 (+1.56) and `trouser_inseam` 1.79. The estimate beats the guess clearly only on chest (1.76 [1.53, 2.02] against 2.49 [2.20, 2.78]) and waist (2.23 against 3.17); the guess is clearly better on thigh, neck, knee, shin, `top_length` and sleeve ("clearly": the two intervals do not overlap).
+- **A typed height costs the estimator more than it costs the guess.** The soldiers report a height 1.24 (women) and 2.27 cm (men) taller than their stature on average; the estimator builds the body to the typed height and carries that into every measure (men's photo-reading MAE rises from 0.23 to 1.01 cm at the measured height to 0.53 to 1.66 at the typed one, and men miss 10 of 14), while the guess, fitted on reported heights, learns the offset. Women at a typed height meet 6 of 15 and miss 4 (sleeve, waist, gown, trouser length).
+- **The old estimator is far behind on almost everything** and broken on the thigh, arm and neck girths and men's trunk length (MAE at measured height: women's thigh 28.46 and sleeve width 144.08; men's thigh 15.88, biceps 182.55, neck 37.34 and `top_length` 11.67 cm); it is ahead of `anny_fit_v1` only on the sleeve (both sexes), women's gown length (1.42 against 2.12) and men's hip (2.20 against 2.46) and shin (1.33 against 1.59).
+- **What this cannot show**: real clothes, hair, posture, light and camera, and any body the Anny shape space cannot fit. The fitted body's own gap is part of every number here; on real photos the reading error would be added to a body that may fit worse.
+
 ## What the numbers point to
 
 Ranked by the gain expected on real people, from the corrected numbers above; each row cites what it rests on. None is made here (the estimator is edited on another branch; these numbers describe `anny-fit-v1` at 1ece498 and the 4 Dec round 3 results). No noise floor of the search per measure was measured (C1), so a fix resting on a difference under about half a centimetre is marked as such.
 
 | # | Fix | Evidence | Where |
 | ---: | --- | --- | --- |
-| 1 | Read the sleeve (and men's chest) off the arms-down body, or correct for the arm raise, instead of the 45 degree front-pose mesh; settle which arm definition (chord or surface tape) matches a tailor's tape | The same fitted bodies read the chord sleeve 2.80 (women) and 3.08 cm (men) shorter at 45 degrees than hanging, and 4.11 and 3.16 cm under ANSUR, against -1.31 and -0.08 cm hanging (C3); men's chest is 2.07 cm larger at 45 degrees. That difference is on the mesh; what the estimator's sleeve does against ANSUR on photos is measured in E. The synthetic training and benchmark truth carry the same front pose (15 to 85 degrees), so a reading-only change will not show on the synthetic benchmark; it must be scored on E or real tape | `anny_fit/tape.py` `tape_measure` (taped on `posed_vertices`) and `benchmark/synth/generate.py` (truth taped on the front-pose mesh) |
-| 2 | Take a typed weight as an optional input, and gate each girth's release on beating the height-and-weight guess | Height alone is 5.6 to 8.9 cm off on bust or chest, waist and hip; height and reported weight 3.7 (bust), 2.8 (chest), 4.2 and 4.0 (waist), 2.7 and 2.4 (hip), 2.1 and 2.0 (thigh); the oracle mesh holds men's chest and thigh no better than that guess (2.37 and 2.97 against 2.82 and 2.16, C4) | `anny_fit/` inputs; release gate |
+| 1 | Read the sleeve (and men's chest) off the arms-down body, or correct for the arm raise, instead of the 45 degree front-pose mesh; settle which arm definition (chord or surface tape) matches a tailor's tape | The same fitted bodies read the chord sleeve 2.80 (women) and 3.08 cm (men) shorter at 45 degrees than hanging, and 4.11 and 3.16 cm under ANSUR, against -1.31 and -0.08 cm hanging (C3); men's chest is 2.07 cm larger at 45 degrees. On photos (E) the estimator's sleeve is 4.35 [4.13, 4.58] (women) and 3.07 [2.83, 3.33] cm (men) MAE, bias -4.35 and -2.98, of which the photo reading is -0.25 and +0.21: the whole gap is the raised-arm tape. The synthetic training and benchmark truth carry the same front pose (15 to 85 degrees), so a reading-only change will not show on the synthetic benchmark; it must be scored on E or real tape | `anny_fit/tape.py` `tape_measure` (taped on `posed_vertices`) and `benchmark/synth/generate.py` (truth taped on the front-pose mesh) |
+| 2 | Take a typed weight as an optional input, and gate each girth's release on beating the height-and-weight guess | On photos (E) the estimate beats the guess clearly on women's bust and waist and men's chest and waist only, and the guess is clearly better on men's thigh, neck and knee and women's knee. Height alone is 5.6 to 8.9 cm off on bust or chest, waist and hip; height and reported weight 3.7 (bust), 2.8 (chest), 4.2 and 4.0 (waist), 2.7 and 2.4 (hip), 2.1 and 2.0 (thigh); the oracle mesh holds men's chest and thigh no better than that guess (2.37 and 2.97 against 2.82 and 2.16, C4) | `anny_fit/` inputs; release gate |
 | 3 | Widen the training shape ranges of gender (within its side), age and proportions to what `BodyBuilder` allows (muscle and weight are already as wide) | Men's thigh 2.97 [2.66, 3.29] to 1.91 [1.69, 2.14] (miss to unresolved), women's hip 1.85 to 1.28, waist 1.73 to 1.08 and 1.56 to 1.25, men's neck 1.95 to 1.39, at a cost of up to 0.4 cm on women's thigh and men's hip and shin (C6); 92% of women's fits sit at a range limit at the trained ranges (C1) | `benchmark/synth/generate.py` `TRAIN` |
 | 4 | Replace the 64-body benchmark with a real-shaped one (the 432 fitted bodies plus a draw matched to ANSUR on height, chest, navel girth and hip) and report coverage beside every score | The benchmark covers 29.4% and 33.4% of real bodies on height, chest and hip, 11.0% and 14.4% with the navel girth; the training set 98.6% and 98.0% (B) | `benchmark/` |
 | 5 | State each length target against the guess from a typed height and report the gain over it beside every error | From a typed (self-reported) height the guess is within 1.5 cm on 1 of 9 women's and 2 of 7 men's matched lengths, from the measured stature on 3 and 4 (D); the oracle mesh is no better than the measured-stature guess on shoulder, sleeve and men's shin (C4) | `docs/` targets (C21) |
@@ -924,6 +1016,7 @@ All commands run from the repository root; they read the dataset folders (never 
 | --- | --- | --- |
 | `make dataset-validation-fast` | the synthetic bodies' navel girths and landmark heights (torch and anny), then measure map, coverage and prior baseline | about 5 minutes |
 | `make dataset-validation` | the same plus the definition check (`WORKERS=5 PER_STRATUM=12`) | about 6 hours on 8 workers (1,296 fits, 40 iterations and up to 12 starts each, niced, on a loaded machine) |
+| `make dataset-validation-photos` | E: the 432 fitted bodies rendered as photos, both estimators on them at both heights, the summary and its tables (`PHOTOS_OUT`, `WORKERS=4`); E's tables are pasted from its output | about 2.5 hours on homebox at four workers (loaded) |
 | `make dataset-validation-report` | writes the tables of this document from the numbers | seconds |
 | `make benchmark-test` | the module's tests (`tests_anny/test_dataset_validation.py`) with the rest of the Anny tests | seconds |
 
