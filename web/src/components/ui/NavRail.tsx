@@ -187,7 +187,8 @@ export function NavRail({
     document.addEventListener("pointermove", onMove);
     return () => document.removeEventListener("pointermove", onMove);
   }, [dismissed]);
-  // Touch never hovers: only a mouse or pen opens the rail.
+  // Touch never hovers: only a mouse or pen opens the rail. A move counts as
+  // well as an enter: a rail drawn under a resting pointer gets no enter.
   const onPointerEnter = (event: PointerEvent) => {
     if (event.pointerType !== "touch" && !dismissed) setPointerInside(true);
   };
@@ -210,6 +211,7 @@ export function NavRail({
       data-hover-expand={hoverExpand || undefined}
       aria-label={ariaLabel}
       onPointerEnter={hoverExpand ? onPointerEnter : undefined}
+      onPointerMove={hoverExpand ? onPointerEnter : undefined}
       onPointerLeave={hoverExpand ? () => setPointerInside(false) : undefined}
       onFocus={hoverExpand ? onFocus : undefined}
       onBlur={hoverExpand ? onBlur : undefined}
