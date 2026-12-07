@@ -7,6 +7,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -161,7 +162,8 @@ export function ReelsScreen() {
     [reels],
   );
 
-  useEffect(() => {
+  // Layout effects: the listeners swap in the commit that paints the list or index.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       if (isEditable(e.target)) return;
@@ -184,7 +186,7 @@ export function ReelsScreen() {
   }, [move, sheetComments, commentsOpen, closeComments]);
 
   // Wheel steps once per gesture; the comments list keeps its own scroll.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {

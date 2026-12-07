@@ -121,6 +121,8 @@ export function createRunwayClip(onFrame: () => void): RunwayClip {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
     }
+    // Cleared first: a draw that lands nothing (frame not yet presented) must not leave the last source's pixels to be read.
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = "copy";
     ctx.drawImage(video, 0, 0);
     if (!clipHasFigure(ctx, canvas.width, canvas.height)) return false;

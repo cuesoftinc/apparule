@@ -8,27 +8,38 @@ const CHROME =
 
 // What the drawn frame holds: alpha at the four corners and in the centre column.
 const frame = { corner: 0, figure: 255 };
+// False while the video has presented no frame: a draw then lands nothing.
+const shown = { presented: true };
 let images: { src: string; onload: (() => void) | null }[] = [];
 
 beforeEach(() => {
   vi.useFakeTimers();
   frame.corner = 0;
   frame.figure = 255;
+  shown.presented = true;
   images = [];
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
-    () =>
-      ({
-        globalCompositeOperation: "source-over",
-        drawImage: vi.fn(),
-        getImageData: (_x: number, y: number, w: number, h: number) => {
-          const data = new Uint8ClampedArray(w * h * 4);
-          const centre = y > 20 && y < 800;
-          for (let i = 3; i < data.length; i += 4)
-            data[i] = centre ? frame.figure : frame.corner;
-          return { data };
-        },
-      }) as unknown as CanvasRenderingContext2D,
-  );
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => {
+    const pixels = { corner: 0, figure: 0 };
+    return {
+      globalCompositeOperation: "source-over",
+      clearRect: () => {
+        pixels.corner = 0;
+        pixels.figure = 0;
+      },
+      drawImage: () => {
+        if (!shown.presented) return;
+        pixels.corner = frame.corner;
+        pixels.figure = frame.figure;
+      },
+      getImageData: (_x: number, y: number, w: number, h: number) => {
+        const data = new Uint8ClampedArray(w * h * 4);
+        const centre = y > 20 && y < 800;
+        for (let i = 3; i < data.length; i += 4)
+          data[i] = centre ? pixels.figure : pixels.corner;
+        return { data };
+      },
+    } as unknown as CanvasRenderingContext2D;
+  });
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   vi.stubGlobal(
     "Image",
@@ -105,6 +116,22 @@ describe("createRunwayClip", () => {
     expect(onFrame).not.toHaveBeenCalled();
     frame.corner = 0;
     decoded(video);
+    expect(clip.ready).toBe(true);
+    expect(clip.still).toBe(false);
+  });
+
+  it("never reads the last source's pixels as the next source's first frame", () => {
+    const { clip, video } = setup(SAFARI);
+    frame.corner = 255;
+    decoded(video);
+    expect(file(video)).toBe(RUNWAY_CLIP.webm);
+    frame.corner = 0;
+    shown.presented = false;
+    decoded(video);
+    expect(clip.still).toBe(false);
+    expect(clip.ready).toBe(false);
+    shown.presented = true;
+    vi.advanceTimersByTime(100);
     expect(clip.ready).toBe(true);
     expect(clip.still).toBe(false);
   });
