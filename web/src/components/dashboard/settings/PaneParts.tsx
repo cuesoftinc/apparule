@@ -12,7 +12,7 @@ export function PaneHeader({
   onBack,
   backLabel = "Back",
   hideBackOnWide = false,
-  headingLevel = 1,
+  headingLevel = 2,
 }: {
   title: string;
   onBack?: () => void;
@@ -22,28 +22,41 @@ export function PaneHeader({
   headingLevel?: 1 | 2;
 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
+  // Under 744 the phone header (title centred, arrow at the left); from 744
+  // the pane title (Title/20) sits left at the pane's content edge, the
+  // arrow before it only while the list is not beside the pane (under 880).
   return (
-    <header className="relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5">
+    <header
+      data-pane-header=""
+      className={clsx(
+        "relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5",
+        "md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0",
+      )}
+    >
       {onBack ? (
         <button
           type="button"
           onClick={onBack}
           aria-label={backLabel}
           className={clsx(
-            "absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text",
-            "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
+            "absolute left-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text",
+            "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+            "md:static md:-ml-2",
             hideBackOnWide && "min-[880px]:hidden",
           )}
         >
           <ChevronLeft size={24} aria-hidden />
         </button>
       ) : null}
-      <Heading className="truncate text-body-lg font-semibold text-text">
+      <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title">
         {title}
       </Heading>
     </header>
   );
 }
+
+/** Readable width for a pane's form on tablet and desktop. */
+export const PANE_FORM = "md:max-w-[528px]";
 
 /** One skeleton block: same shimmer as Skeleton, sized by the caller. */
 export function Bone({ className }: { className?: string }) {

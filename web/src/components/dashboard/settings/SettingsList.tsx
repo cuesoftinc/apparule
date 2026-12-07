@@ -61,9 +61,12 @@ function HeightUnitSwitch() {
 export function SettingsList({
   active,
   showBack = true,
+  header = true,
 }: {
   active: SettingsPane | null;
   showBack?: boolean;
+  /** Off inside the Settings page, whose page header is the title. */
+  header?: boolean;
 }) {
   const router = useRouter();
   const auth = useAuth();
@@ -86,12 +89,13 @@ export function SettingsList({
 
   return (
     <nav aria-label="Settings" className="flex min-w-0 flex-col">
-      <PaneHeader
-        title="Settings"
-        onBack={showBack ? goBack : undefined}
-        backLabel="Back to profile"
-        headingLevel={2}
-      />
+      {header ? (
+        <PaneHeader
+          title="Settings"
+          onBack={showBack ? goBack : undefined}
+          backLabel="Back to profile"
+        />
+      ) : null}
       <div className="flex flex-col pb-6">
         <SectionHead>{ACCOUNT_SECTION.title}</SectionHead>
         {ACCOUNT_SECTION.items.map(row)}

@@ -1,88 +1,121 @@
 "use client";
 
-// Settings frame (Figma Web 09): the list on the left and the chosen pane on
-// the right at 880 px and wider; below that one column, the list at the
-// index and the pane alone on its own route. While the account loads or
-// fails at the index, a Settings placeholder takes the pane's place (the
-// whole screen on a phone).
+// Settings frame (Figma Web 09) on the desktop page scaffold: from 744 the
+// page title "Settings" sits left with no back arrow (the rail opens it);
+// from 880 the list column sits beside the chosen pane and both scroll
+// inside the viewport-tall page. Under 880 one column: the list at the index
+// and each pane alone on its own route, with its arrow back to the list.
+// While the account loads or fails at the index, the list's place (under
+// 880) or the pane's place (from 880) shows the skeleton or the error.
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useAuth } from "@/auth/AuthContext";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import {
+  AppPage,
+  PageHeader,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
+import { ListSkeleton, PaneError } from "./PaneParts";
 import { SettingsList } from "./SettingsList";
 import { SettingsProvider, useSettingsData } from "./settings-context";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
 
-function SettingsPlaceholder() {
-  const router = useRouter();
-  const { account } = useAuth();
+function PlaceholderState() {
   const settings = useSettingsData();
-  return (
-    <section
-      aria-label="Settings"
-      data-testid="settings-placeholder"
-      className="flex min-w-0 flex-1 flex-col"
-    >
-      <PaneHeader
-        title="Settings"
-        headingLevel={2}
-        backLabel="Back to profile"
-        onBack={() =>
-          router.push(account ? `/dashboard/${account.username}` : "/dashboard")
-        }
-      />
-      {settings.loading ? (
-        <ListSkeleton />
-      ) : (
-        <PaneError
-          title="Couldn't load settings"
-          onRetry={() => void settings.reload()}
-        />
-      )}
-    </section>
+  return settings.loading ? (
+    <ListSkeleton />
+  ) : (
+    <PaneError
+      title="Couldn't load settings"
+      onRetry={() => void settings.reload()}
+    />
   );
 }
 
 function FrameBody({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { account } = useAuth();
   const settings = useSettingsData();
   const index = isSettingsIndex(pathname);
   const active = paneForPath(pathname);
   const placeholder = index && (settings.loading || Boolean(settings.error));
+  const toProfile = () =>
+    router.push(account ? `/dashboard/${account.username}` : "/dashboard");
 
   return (
-    <>
-      {index ? <h1 className="sr-only min-[880px]:hidden">Settings</h1> : null}
+    <AppPage fill>
+      {/* On a pane's own route under 880 the pane is the page. */}
+      <div
+        className={clsx(
+          "flex shrink-0 flex-col",
+          !index && "hidden min-[880px]:flex",
+        )}
+      >
+        <PageHeader
+          title="Settings"
+          phoneBack={{ label: "Back to profile", onBack: toProfile }}
+        />
+      </div>
+      {placeholder && !settings.loading ? (
+        // The error takes the list's place under 880, centred in the space.
+        <PageState className="min-[880px]:hidden">
+          <PaneError
+            title="Couldn't load settings"
+            onRetry={() => void settings.reload()}
+          />
+        </PageState>
+      ) : null}
       <div
         data-testid="settings-frame"
-        className="mx-auto flex min-h-screen w-full max-w-[1200px] pb-28 min-[880px]:pb-0"
+        className={clsx(
+          "flex min-h-0 w-full flex-1 pb-28 md:pb-0 min-[880px]:mt-6 min-[880px]:gap-8",
+          placeholder && !settings.loading && "max-[879px]:hidden",
+        )}
       >
-        {placeholder ? (
-          <div className="flex min-w-0 flex-1 min-[880px]:hidden">
-            <SettingsPlaceholder />
-          </div>
-        ) : null}
         <div
+          data-testid="settings-list-pane"
           className={clsx(
-            "w-full shrink-0 min-[880px]:block min-[880px]:w-[388px] min-[1264px]:w-[400px] min-[880px]:border-r min-[880px]:border-border",
-            index && !placeholder ? "block" : "hidden",
+            // The rows' own 16 px inset bleeds past the content edge, so
+            // their icons line up with the page title.
+            "w-full shrink-0 md:-mx-4 md:mt-2 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
+            index ? "block" : "hidden",
           )}
         >
-          <div className="min-[880px]:sticky min-[880px]:top-0 min-[880px]:max-h-screen min-[880px]:overflow-y-auto">
-            <SettingsList active={active} showBack />
+          {placeholder ? (
+            <div
+              className="min-[880px]:hidden"
+              data-testid="settings-placeholder"
+            >
+              <PlaceholderState />
+            </div>
+          ) : null}
+          <div className={clsx(placeholder && "max-[879px]:hidden")}>
+            <SettingsList active={active} header={false} />
           </div>
         </div>
         <div
+          data-testid="settings-pane-slot"
           className={clsx(
-            "min-w-0 flex-1 min-[880px]:flex",
-            index ? "hidden" : "flex",
+            "min-w-0 flex-1 md:-mx-4 min-[880px]:ml-0 min-[880px]:-mr-4 min-[880px]:overflow-y-auto",
+            index ? "hidden min-[880px]:flex" : "flex",
           )}
         >
-          {placeholder ? <SettingsPlaceholder /> : children}
+          {placeholder ? (
+            <section
+              aria-label="Settings"
+              data-testid="settings-placeholder-pane"
+              className="flex min-w-0 flex-1 flex-col"
+            >
+              <PlaceholderState />
+            </section>
+          ) : (
+            children
+          )}
         </div>
       </div>
-    </>
+    </AppPage>
   );
 }
 

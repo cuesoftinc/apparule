@@ -2,13 +2,20 @@
 
 // Profile Location (B7, X-10 tier 1): optional city, state and country used
 // to recommend nearby designers; never shown on the profile.
+import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProfileLocation } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
-import { LineField, lineInputClass, PaneError, PaneHeader } from "./PaneParts";
+import {
+  LineField,
+  lineInputClass,
+  PaneError,
+  PaneHeader,
+  PANE_FORM,
+} from "./PaneParts";
 import { FormSkeleton } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -83,7 +90,10 @@ export function LocationPane() {
         />
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (draft !== null && complete && !saving) void save();
