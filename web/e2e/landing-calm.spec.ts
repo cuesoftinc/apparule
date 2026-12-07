@@ -70,11 +70,16 @@ function scanStop(exempt: string[]) {
       el.matches("a, button, [data-display], [data-device], [data-reveal]") &&
       !el.closest("[data-reveal]:not([data-state='done'])")
     ) {
-      if (cs.translate !== "none" && !/^0px( 0px)?( 0px)?$/.test(cs.translate))
+      // half a pixel is at rest: an entrance ends on a sub-pixel frame
+      const off = (cs.translate === "none" ? "" : cs.translate)
+        .split(" ")
+        .map(parseFloat)
+        .some((v) => Math.abs(v) > 0.5);
+      if (off)
         out.push(`${label} rests off its place: translate ${cs.translate}`);
       const m = cs.transform.match(/^matrix\(([^)]*)\)$/);
       const n = m ? m[1].split(",").map(Number) : [];
-      if (n.length === 6 && (Math.abs(n[4]) > 0.01 || Math.abs(n[5]) > 0.01))
+      if (n.length === 6 && (Math.abs(n[4]) > 0.5 || Math.abs(n[5]) > 0.5))
         out.push(`${label} rests off its place: transform ${cs.transform}`);
     }
     const t = cs.transform;
@@ -102,13 +107,26 @@ function scanStop(exempt: string[]) {
 function pose(exempt: string[]): string[] {
   const root = document.querySelector(".landing");
   if (!root) return [];
+  // its lengths to the half pixel: a sub-pixel end frame is at rest
+  const poseOf = (cs: CSSStyleDeclaration) => {
+    const half = (v: string) =>
+      v.replace(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g, (n) =>
+        String(Math.round(Number(n) * 2) / 2),
+      );
+    return [
+      cs.transform === "none" ? "none" : half(cs.transform),
+      cs.translate === "none" ? "none" : half(cs.translate),
+      cs.scale,
+      cs.rotate,
+      cs.filter,
+    ]
+      .join("|")
+      .replace(/\|0px( 0px)*\|/, "|none|");
+  };
   return [...root.querySelectorAll<Element>("*")].map((el) => {
     if (exempt.some((sel) => el.closest(sel))) return "";
     if (el.closest("[data-reveal]:not([data-state='done'])")) return "";
-    const cs = getComputedStyle(el);
-    return [cs.transform, cs.translate, cs.scale, cs.rotate, cs.filter].join(
-      "|",
-    );
+    return poseOf(getComputedStyle(el));
   });
 }
 
@@ -116,6 +134,22 @@ function pose(exempt: string[]): string[] {
 function drift(args: { before: string[]; exempt: string[] }): string[] {
   const root = document.querySelector(".landing");
   if (!root) return [];
+  // its lengths to the half pixel: a sub-pixel end frame is at rest
+  const poseOf = (cs: CSSStyleDeclaration) => {
+    const half = (v: string) =>
+      v.replace(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g, (n) =>
+        String(Math.round(Number(n) * 2) / 2),
+      );
+    return [
+      cs.transform === "none" ? "none" : half(cs.transform),
+      cs.translate === "none" ? "none" : half(cs.translate),
+      cs.scale,
+      cs.rotate,
+      cs.filter,
+    ]
+      .join("|")
+      .replace(/\|0px( 0px)*\|/, "|none|");
+  };
   const els = [...root.querySelectorAll<Element>("*")];
   const out: string[] = [];
   // the markup changed in between (a still became a recording): nothing to pair
@@ -124,14 +158,7 @@ function drift(args: { before: string[]; exempt: string[] }): string[] {
     if (!args.before[i]) return;
     if (args.exempt.some((sel) => el.closest(sel))) return;
     if (el.closest("[data-reveal]:not([data-state='done'])")) return;
-    const cs = getComputedStyle(el);
-    const now = [
-      cs.transform,
-      cs.translate,
-      cs.scale,
-      cs.rotate,
-      cs.filter,
-    ].join("|");
+    const now = poseOf(getComputedStyle(el));
     if (now !== args.before[i])
       out.push(
         `${el.tagName.toLowerCase()}.${String(el.getAttribute("class") ?? "").slice(0, 50)} still moves at rest (${args.before[i]} to ${now})`,
@@ -209,6 +236,23 @@ function style(key: string) {
   };
 }
 
+/** In the page: wait for the control's own state transitions to end (at most 1 s), so a slow machine reads the state, not a frame of the change. */
+async function settle(key: string) {
+  const [kind, index] = [key[0], Number(key.slice(1))];
+  const list =
+    kind === "c"
+      ? document.querySelectorAll<HTMLElement>(".landing a, .landing button")
+      : document.querySelectorAll<HTMLElement>(
+          ".landing [data-display], .landing [data-device]",
+        );
+  const el = list[index];
+  if (!el) return;
+  await Promise.race([
+    Promise.all(el.getAnimations().map((a) => a.finished.catch(() => null))),
+    new Promise((done) => setTimeout(done, 1000)),
+  ]);
+}
+
 async function pressAt(page: Page, x: number, y: number) {
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -280,6 +324,7 @@ for (const width of CONFIGS)
           if (!view.touch) {
             await page.mouse.move(box.x, box.y);
             await page.waitForTimeout(HOVER_MS);
+            await page.evaluate(settle, box.key);
             const hover = await page.evaluate(style, box.key);
             if (hover.colours === rest.colours)
               findings.push(`${rest.name}: no colour change on hover`);
@@ -291,6 +336,7 @@ for (const width of CONFIGS)
           }
           await pressAt(page, box.x, box.y);
           await page.waitForTimeout(PRESS_MS);
+          await page.evaluate(settle, box.key);
           const pressed = await page.evaluate(style, box.key);
           if (pressed.colours === before)
             findings.push(`${rest.name}: no colour change on press`);
