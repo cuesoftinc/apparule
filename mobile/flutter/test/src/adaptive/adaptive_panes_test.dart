@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/sheet.dart' show sheetCardWidth;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
+import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
@@ -91,14 +92,16 @@ void main() {
 
         testWidgets('post: media beside details and comments', (tester) async {
           await _open(tester, size.size, _post, scale: scale);
+          // C84: every iPad window shows the media beside the details with
+          // the comments on the page; the phone keeps its single card.
           expect(
             find.byType(CommentsPanel),
-            expanded ? findsOneWidget : findsNothing,
+            phone ? findsNothing : findsOneWidget,
           );
           final media = find.byWidgetPredicate(
             (w) => w is FeedPost && w.part == FeedPostPart.media,
           );
-          expect(media, expanded ? findsOneWidget : findsNothing);
+          expect(media, phone ? findsNothing : findsOneWidget);
         });
 
         testWidgets('post: comments open as a card', (tester) async {
@@ -168,7 +171,7 @@ void main() {
           );
         });
 
-        testWidgets('discover: three columns, four when expanded', (
+        testWidgets('discover: as many columns as the page takes', (
           tester,
         ) async {
           await _open(tester, size.size, '/discover', scale: scale);
@@ -177,7 +180,13 @@ void main() {
           final grid = tester.widget<SliverGrid>(grids.first);
           final delegate =
               grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-          expect(delegate.crossAxisCount, expanded ? 4 : 3);
+          final margin = AdaptiveMetrics.pageMargin(size.size.width);
+          final content =
+              size.size.width - AdaptiveMetrics.railClearIos - 2 * margin;
+          expect(
+            delegate.crossAxisCount,
+            phone ? 3 : FeedPageLayout.gridColumns(content),
+          );
         });
 
         testWidgets('vault: 3D body beside the measurements', (tester) async {
@@ -188,18 +197,22 @@ void main() {
           );
         });
 
-        testWidgets('home: one centred column', (tester) async {
+        testWidgets('home: rows of cards across the page', (tester) async {
           await _open(tester, size.size, '/', scale: scale);
           final post = find.byType(FeedPost);
           expect(post, findsWidgets);
           final width = tester.getSize(post.first).width;
-          final column = phone
-              ? size.size.width
-              : AdaptiveMetrics.columnWidth(
-                  size.size.width,
-                  AdaptiveMetrics.railClearIos,
-                );
-          expect(width, closeTo(column, 1));
+          if (phone) {
+            expect(width, closeTo(size.size.width, 1));
+            return;
+          }
+          final margin = AdaptiveMetrics.pageMargin(size.size.width);
+          final content =
+              size.size.width - AdaptiveMetrics.railClearIos - 2 * margin;
+          final columns = FeedPageLayout.feedColumns(content);
+          final card =
+              (content - (columns - 1) * FeedPageLayout.cardGap) / columns;
+          expect(width, closeTo(card, 1));
         });
       });
     }

@@ -388,18 +388,27 @@ class _FeedPostState extends State<FeedPost> {
   Widget _stackedActions(BuildContext context, bool sponsored) {
     final colors = context.appColors;
     final style = context.appType.count.copyWith(color: colors.textPrimary);
-    Widget stacked(MediaAction action, String? count) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        action,
-        if (count != null)
-          Transform.translate(
-            offset: const Offset(0, -AppSpaceTokens.s6),
-            child: ExcludeSemantics(
-              child: Text(count, maxLines: 1, style: style),
+    // Each action shares the row, so a long count or a large text size
+    // shortens the count instead of pushing the row past the card.
+    Widget stacked(MediaAction action, String? count) => Flexible(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          action,
+          if (count != null)
+            Transform.translate(
+              offset: const Offset(0, -AppSpaceTokens.s6),
+              child: ExcludeSemantics(
+                child: Text(
+                  count,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),

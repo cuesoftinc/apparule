@@ -368,28 +368,32 @@ class _PostPanes extends ConsumerWidget {
           .floorToDouble();
       return Scaffold(
         backgroundColor: colors.bgSurface,
-        body: Padding(
-          padding: EdgeInsets.symmetric(horizontal: margin),
-          child: Row(
-            children: <Widget>[
-              Center(child: media(width)),
-              const SizedBox(width: AppSpaceTokens.s24),
-              Expanded(
-                child: Column(
-                  children: <Widget>[
-                    SafeArea(bottom: false, child: header),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: page.height * 0.45,
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: margin),
+            child: Row(
+              children: <Widget>[
+                Center(child: media(width)),
+                const SizedBox(width: AppSpaceTokens.s24),
+                Expanded(
+                  child: Column(
+                    children: <Widget>[
+                      SafeArea(bottom: false, child: header),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: page.height * 0.45,
+                        ),
+                        child: details,
                       ),
-                      child: details,
-                    ),
-                    commentsTitle,
-                    comments,
-                  ],
+                      commentsTitle,
+                      comments,
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -402,41 +406,55 @@ class _PostPanes extends ConsumerWidget {
     ].reduce((a, b) => a < b ? a : b).floorToDouble();
     return Scaffold(
       backgroundColor: colors.bgSurface,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          SafeArea(bottom: false, child: header),
-          Padding(
-            padding: EdgeInsets.fromLTRB(margin, AppSpaceTokens.s8, margin, 0),
-            child: SizedBox(
-              height: width * 1.25,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  media(width),
-                  const SizedBox(width: AppSpaceTokens.s24),
-                  Expanded(child: details),
-                ],
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SafeArea(bottom: false, child: header),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                margin,
+                AppSpaceTokens.s8,
+                margin,
+                0,
+              ),
+              child: SizedBox(
+                height: width * 1.25,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    media(width),
+                    const SizedBox(width: AppSpaceTokens.s24),
+                    Expanded(child: details),
+                  ],
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(margin, AppSpaceTokens.s8, margin, 0),
-            child: ColoredBox(
-              color: colors.lineHairline,
-              child: const SizedBox(height: 1),
-            ),
-          ),
-          commentsTitle,
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: FeedPageLayout.phoneInset(context),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                margin,
+                AppSpaceTokens.s8,
+                margin,
+                0,
               ),
-              child: Column(children: <Widget>[comments]),
+              child: ColoredBox(
+                color: colors.lineHairline,
+                child: const SizedBox(height: 1),
+              ),
             ),
-          ),
-        ],
+            commentsTitle,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: FeedPageLayout.phoneInset(context),
+                ),
+                child: Column(children: <Widget>[comments]),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

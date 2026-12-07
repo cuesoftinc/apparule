@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/app_shell.dart';
-import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -226,9 +225,8 @@ Future<void> _open(
 /// edge to the window's) and the state stands centred in it.
 void _expectCentredState(WidgetTester tester, String name) {
   final window = tester.view.physicalSize / tester.view.devicePixelRatio;
-  final state = find.byWidgetPredicate(
-    (w) => w is StateMessage || w is EmptyState,
-  );
+  // An Empty State draws its message through a StateMessage.
+  final state = find.byType(StateMessage);
   expect(state, findsOneWidget, reason: '$name shows no state');
   var start = 0.0;
   final rails = find.byType(AppSideRail);

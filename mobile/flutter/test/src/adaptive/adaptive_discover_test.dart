@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -7,6 +8,7 @@ import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart' show AppPhoto;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
@@ -22,12 +24,29 @@ class _FailingPosts implements PostRepository {
   dynamic noSuchMethod(Invocation invocation) => throw StateError('offline');
 }
 
-const List<({Size window, double column, double tileW, double tileH})> _frames =
-    <({Size window, double column, double tileW, double tileH})>[
-      (window: Size(744, 1133), column: 468, tileW: 154.667, tileH: 168),
-      (window: Size(834, 1194), column: 528, tileW: 174.667, tileH: 183),
-      (window: Size(1133, 744), column: 909, tileW: 225.75, tileH: 263),
-    ];
+/// The iPad windows and the page Discover fills beside the rail (C84): the
+/// content between the page margins, and the tile its columns make.
+const List<Size> _windows = <Size>[
+  Size(744, 1133),
+  Size(834, 1194),
+  Size(1133, 744),
+  Size(1366, 1024),
+];
+
+({double left, double content, double tileW, double tileH}) _pageOf(
+  Size window,
+) {
+  final margin = AdaptiveMetrics.pageMargin(window.width);
+  final content = window.width - AdaptiveMetrics.railClearIos - 2 * margin;
+  final columns = FeedPageLayout.gridColumns(content);
+  final tile = photoGridCellWidth(content, columns);
+  return (
+    left: AdaptiveMetrics.railClearIos + margin,
+    content: content,
+    tileW: tile,
+    tileH: FeedPageLayout.tileHeight(tile),
+  );
+}
 
 Future<void> _open(
   WidgetTester tester,
@@ -48,24 +67,23 @@ Future<void> _open(
 }
 
 void main() {
-  for (final frame in _frames) {
+  for (final window in _windows) {
+    final frame = (window: window, page: _pageOf(window));
     final name = '${frame.window.width.toInt()}x${frame.window.height.toInt()}';
     group('Discover at $name', () {
-      testWidgets('tiles, rail and search follow the Figma frame', (
+      testWidgets('tiles, rail and search fill the page', (
         tester,
       ) async {
         await _open(tester, frame.window);
         expect(find.byType(AppSideRail), findsOneWidget);
         expect(find.byType(AppTabBar), findsNothing);
         final field = tester.getRect(find.byType(SearchField));
-        expect(field.width, closeTo(frame.column - 32, 0.5));
-        expect(
-          field.left,
-          closeTo((frame.window.width - frame.column) / 2 + 16, 1),
-        );
+        expect(field.width, closeTo(frame.page.content, 0.5));
+        expect(field.left, closeTo(frame.page.left, 1));
         final tile = tester.getRect(find.byType(ReelGridTile).first);
-        expect(tile.width, closeTo(frame.tileW, 0.5));
-        expect(tile.height, closeTo(frame.tileH, 0.5));
+        expect(tile.left, closeTo(frame.page.left, 0.5));
+        expect(tile.width, closeTo(frame.page.tileW, 0.5));
+        expect(tile.height, closeTo(frame.page.tileH, 0.5));
         final photo = tester.getSize(
           find
               .descendant(
@@ -74,8 +92,8 @@ void main() {
               )
               .first,
         );
-        expect(photo.width, closeTo(frame.tileW, 0.5));
-        expect(photo.height, closeTo(frame.tileH, 0.5));
+        expect(photo.width, closeTo(frame.page.tileW, 0.5));
+        expect(photo.height, closeTo(frame.page.tileH, 0.5));
         expect(tester.takeException(), isNull);
       });
 
@@ -233,9 +251,10 @@ void main() {
         final field = tester.getRect(find.byType(SearchField));
         final middle = (field.bottom + 4 + frame.window.height) / 2 - 48;
         expect(tester.getCenter(message).dy, closeTo(middle, 2));
+        // Centred in the page beside the rail (C84).
         expect(
           tester.getCenter(message).dx,
-          closeTo(frame.window.width / 2, 1),
+          closeTo((AdaptiveMetrics.railClearIos + frame.window.width) / 2, 1),
         );
         await tester.tap(find.text('Try Again'));
         await tester.pumpAndSettle();
