@@ -90,6 +90,13 @@ bool _isWholeWindow(String path) =>
     _under(path, '/welcome') ||
     _under(path, '/onboarding');
 
+/// The creation forms lay themselves out across the whole window (C84):
+/// the post's photos, or the Reel's poster, beside or above the fields.
+bool _isCreationForm(String path) =>
+    path == '/create/post' ||
+    path == '/create/reel/details' ||
+    path == '/create/reel/posting';
+
 AdaptiveDestination? _destinationOf(
   String path, {
   bool captureResults = false,
@@ -131,8 +138,8 @@ bool _onGround(String path) =>
 
 /// Resolves the frame for [path] in [windowClass]. Compact windows get the
 /// phone layout untouched. [captureResults] is the Capture flow showing its
-/// measurements: that step is a page of the You tab (rail, column or split
-/// panes), the camera steps stay full-screen.
+/// measurements: that step is a page of the You tab (rail, then the region
+/// or split panes), the camera steps stay full-screen.
 AdaptiveSpec adaptiveSpecFor(
   String path,
   WindowClass windowClass, {
@@ -154,7 +161,7 @@ AdaptiveSpec adaptiveSpecFor(
       path == '/create/reel') {
     kind = AdaptiveFrameKind.region;
     immersive = true;
-  } else if (_isWholeWindow(path)) {
+  } else if (_isWholeWindow(path) || _isCreationForm(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
     kind = AdaptiveFrameKind.region;
@@ -170,7 +177,8 @@ AdaptiveSpec adaptiveSpecFor(
   } else if (expanded && _isOrdersPanes(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (results) {
-    kind = expanded ? AdaptiveFrameKind.region : AdaptiveFrameKind.column;
+    // C84: the measurements fill the region beside the rail.
+    kind = AdaptiveFrameKind.region;
   } else if (_under(path, '/capture')) {
     kind = AdaptiveFrameKind.region;
   }
