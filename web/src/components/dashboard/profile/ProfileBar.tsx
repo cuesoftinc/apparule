@@ -48,7 +48,7 @@ export function ProfileBar({
           </IconButton>
         )}
       </div>
-      <h1 className="flex min-w-0 items-center gap-1 font-display text-[18px] font-bold leading-[22px] text-text md:order-2 md:flex-1 md:text-title-lg md:font-semibold">
+      <h1 className="flex min-w-0 items-center gap-1 font-display text-[18px] font-bold leading-[22px] text-text md:order-2 md:flex-1 md:text-title-lg md:font-semibold md:leading-[30px]">
         <span className="truncate">@{handle}</span>
         {own ? (
           <ChevronDown size={16} aria-hidden className="shrink-0 md:hidden" />

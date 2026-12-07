@@ -91,8 +91,14 @@ export function StoryRing({
           <Image
             src={src}
             alt=""
-            width={wide ? 120 : photo}
-            height={wide ? 120 : photo}
+            width={photo}
+            height={photo}
+            // the phone picks the same file as before; from 744 the 120 px one
+            sizes={
+              wide
+                ? `(min-width: 744px) ${ringed ? 104 : 120}px, ${photo}px`
+                : undefined
+            }
             style={{ width: photo, height: photo }}
             className={clsx("object-cover", wide && widePhoto)}
           />
