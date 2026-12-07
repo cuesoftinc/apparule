@@ -407,6 +407,20 @@ the money flow has run end to end on the sandbox.
 | `API_URL`               | runtime      | the common URL (`https://…run.app`)                                  |
 | `UPLOADS_URL`           | runtime      | the uploads URL                                                      |
 
+`web/apphosting.yaml` caps `runConfig.maxInstances` at 20 and keeps `minInstances` at 0: without it App Hosting asks Cloud Run
+for 100 instances, which Cloud Run refuses (it admits at most 20 vCPU per service in the region), and a rollout
+whose refusal is not code 3 fails with no retry. Every `apphosting.<environment>.yaml` sets its own cap, and
+`web/src/config/apphosting.test.ts` checks each one merged over the base.
+
+The Datadog monitor `[staging/apparule-website] App Hosting rollout refused by Cloud Run` (cuesoft-iac
+`stacks/datadog/monitors.yaml`, applied after the capped `web/apphosting.yaml` has rolled out) counts Cloud Run's
+`UpdateService` errors for the website over the last 2 days, grouped by the rollout's revision. Each refused or
+failed rollout is its own group, so it alerts and notifies once when its log arrives and recovers 2 days later:
+three refusals in one day send three alerts. A second error for a revision already in alert sends nothing. It
+sees logs only while the export job runs, so a refusal from Friday 20:00Z to about Saturday 08:00Z is missed,
+and a failed build is not covered. Applied before the capped rollout, it alerts at once for each refusal of the
+last 2 days.
+
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
 Add these to the infrastructure-as-code stack (your GCP project, `us-central1`). The first image can be any tag from

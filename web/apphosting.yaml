@@ -1,0 +1,3 @@
+# Cloud Run admits at most 20 vCPU and 40 GiB per service in this region: maxInstances x cpu <= 20.
+runConfig:
+  maxInstances: 20
