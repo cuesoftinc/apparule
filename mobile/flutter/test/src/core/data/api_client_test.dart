@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/data/api_client.dart';
+import 'package:apparule/src/core/data/parent_consent_refusals.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,9 @@ import 'package:mocktail/mocktail.dart';
 class _MockPersistenceService extends Mock implements PersistenceService {}
 
 class _CapturingAdapter implements HttpClientAdapter {
+  _CapturingAdapter([this.reply]);
+
+  final ResponseBody Function()? reply;
   final List<RequestOptions> requests = [];
 
   @override
@@ -19,7 +24,7 @@ class _CapturingAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    return ResponseBody.fromString('', 204);
+    return reply?.call() ?? ResponseBody.fromString('', 204);
   }
 
   @override
@@ -64,5 +69,52 @@ void main() {
     await dio.get<void>('https://api.example.com/api/v1/me');
 
     expect(adapter.requests.single.headers, isNot(contains('Authorization')));
+  });
+
+  ResponseBody refusal(int status, String reason) => ResponseBody.fromString(
+    jsonEncode(<String, Object?>{
+      'error': <String, Object?>{
+        'code': 'forbidden',
+        'message': 'no',
+        'details': <String, Object?>{'reason': reason},
+      },
+    }),
+    status,
+    headers: <String, List<String>>{
+      Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+    },
+  );
+
+  test('counts a refusal for an account that waits for its parent', () async {
+    when(() => persistence.readSessionToken()).thenAnswer((_) async => 'tok-1');
+    final dio = container.read(apiClientProvider)
+      ..httpClientAdapter = _CapturingAdapter(
+        () => refusal(403, 'parent_consent_pending'),
+      );
+
+    await expectLater(
+      dio.post<void>('https://api.example.com/api/v1/posts'),
+      throwsA(isA<DioException>()),
+    );
+
+    expect(container.read(parentConsentRefusalsProvider), 1);
+  });
+
+  test('other refusals are not counted as the parent wait', () async {
+    when(() => persistence.readSessionToken()).thenAnswer((_) async => 'tok-1');
+    for (final reply in <ResponseBody Function()>[
+      () => refusal(403, 'age_band'),
+      () => refusal(422, 'parent_consent_pending'),
+      () => ResponseBody.fromString('', 500),
+    ]) {
+      final dio = container.read(apiClientProvider)
+        ..httpClientAdapter = _CapturingAdapter(reply);
+      await expectLater(
+        dio.post<void>('https://api.example.com/api/v1/posts'),
+        throwsA(isA<DioException>()),
+      );
+    }
+
+    expect(container.read(parentConsentRefusalsProvider), 0);
   });
 }

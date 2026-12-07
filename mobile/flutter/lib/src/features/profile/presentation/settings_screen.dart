@@ -13,6 +13,8 @@ import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
+import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
@@ -27,7 +29,8 @@ import 'package:material_ui/material_ui.dart';
 /// Account, App and Designers section heads. Edit Profile, Account and Data,
 /// Notifications, Appearance (theme, language and measurement set), Help and
 /// Support, Become a Designer (or the designer and payout status rows) and
-/// Log Out. The Settings frames sit on the Surface fill with the tab bar.
+/// Log Out. A 13 to 17 account also has Parent Approval, with a banner while
+/// it waits. The Settings frames sit on the Surface fill with the tab bar.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({this.inPanes = false, super.key});
 
@@ -93,9 +96,16 @@ class _SettingsBody extends ConsumerWidget {
     final l10n = context.l10n;
     final designer = ref.watch(designerStatusProvider).value;
     final themeMode = ref.watch(themeModeControllerProvider);
+    final parent = ref.watch(parentConsentStatusProvider).value;
     final shown = inPanes
         ? ref.watch(selectedSettingsPageProvider) ?? SettingsPage.accountData
         : null;
+
+    void openParentConsent() => unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const ParentConsentScreen()),
+      ),
+    );
 
     void open(SettingsPage page, GoRouteData route) {
       if (inPanes) {
@@ -121,7 +131,29 @@ class _SettingsBody extends ConsumerWidget {
               message: l10n.settingsDeletionPendingBanner,
             ),
           ),
+        if (parent != null && parent.waiting)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+            ),
+            child: AppBanner(
+              tone: BannerTone.warn,
+              message: l10n.parentConsentHeld,
+              actionLabel: l10n.parentConsentRow,
+              onAction: openParentConsent,
+            ),
+          ),
         AppSectionHead(l10n.settingsAccountSection),
+        if (parent != null)
+          AppFlatRow(
+            icon: AppIcons.shieldCheck,
+            title: l10n.parentConsentRow,
+            value: parentConsentLabel(context, parent),
+            onPressed: openParentConsent,
+          ),
         AppFlatRow(
           icon: AppIcons.user,
           title: l10n.settingsEditProfileRow,

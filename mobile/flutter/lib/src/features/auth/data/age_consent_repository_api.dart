@@ -1,12 +1,13 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
+import 'package:apparule/src/features/auth/domain/parent_consent.dart';
 import 'package:dio/dio.dart';
 
 /// The age step over the engine: `PUT /api/v1/me/age-band` records the band
 /// on the account (the date of birth is never sent), and `GET /api/v1/me`
 /// says whether the signed-in account has answered. A 13 to 17 answer sends
-/// the parent's consent the person ticked; the engine keeps no parent
-/// address and sends no email.
+/// the parent or guardian's address; the engine emails them a link to approve
+/// the account, and `POST /api/v1/me/parent-consent` sends a new one.
 class AgeConsentRepositoryApi implements AgeConsentRepository {
   AgeConsentRepositoryApi({required this._dio});
 
@@ -27,9 +28,28 @@ class AgeConsentRepositoryApi implements AgeConsentRepository {
   Future<void> confirmAdult() => _put(<String, Object?>{'band': '18_plus'});
 
   @override
-  Future<void> requestParentConsent(String parentEmail) => _put(
-    <String, Object?>{'band': '13_17', 'parent_consent': true},
-  );
+  Future<void> requestParentConsent(String parentEmail) =>
+      _put(<String, Object?>{
+        'band': '13_17',
+        'parent_consent': true,
+        'parent_email': parentEmail,
+      });
+
+  @override
+  Future<ParentConsentStatus?> parentConsent() => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/me');
+    return ParentConsentStatus.fromJson(response.data?['parent_consent']);
+  });
+
+  @override
+  Future<ParentConsentStatus?> sendParentConsent(String parentEmail) =>
+      mapApiErrors(() async {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '/api/v1/me/parent-consent',
+          data: <String, Object?>{'parent_email': parentEmail},
+        );
+        return ParentConsentStatus.fromJson(response.data?['parent_consent']);
+      });
 
   Future<void> _put(Map<String, Object?> body) => mapApiErrors(
     () => _dio.put<void>('/api/v1/me/age-band', data: body),

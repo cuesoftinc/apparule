@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/app/adaptive_host.dart';
 import 'package:apparule/src/app/boot_screen.dart';
+import 'package:apparule/src/app/parent_consent_listener.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -101,7 +102,10 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
-        builder: (context, child) => AdaptiveHost(router: router, child: child),
+        builder: (context, child) => ParentConsentListener(
+          router: router,
+          child: AdaptiveHost(router: router, child: child),
+        ),
       );
     }
     return OrientationPolicyHost(

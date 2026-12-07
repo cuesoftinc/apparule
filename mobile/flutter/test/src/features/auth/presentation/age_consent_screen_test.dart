@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/app.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
@@ -156,6 +157,36 @@ void main() {
     await tester.pump();
 
     expect(find.text('Enter a valid email address.'), findsOneWidget);
+    expect(find.byType(AgeConsentScreen), findsOneWidget);
+    expect(_repositoryOf(tester).parentRequests, isEmpty);
+  });
+
+  testWidgets("the account's own address is refused on the field", (
+    tester,
+  ) async {
+    await _bootToAge(tester);
+    _repositoryOf(tester).refuseWith = ApiFailure(
+      'own',
+      status: 422,
+      code: 'parent_email_own',
+    );
+
+    await tester.tap(find.text('I am 13 to 17'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'me@example.com');
+    await tester.tap(find.text('I have asked my parent or guardian'));
+    await tester.pump();
+    await tester.tap(find.text('Send Consent Request'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("Use your parent or guardian's email, not your own."),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Something went wrong signing you in. Try again.'),
+      findsNothing,
+    );
     expect(find.byType(AgeConsentScreen), findsOneWidget);
     expect(_repositoryOf(tester).parentRequests, isEmpty);
   });

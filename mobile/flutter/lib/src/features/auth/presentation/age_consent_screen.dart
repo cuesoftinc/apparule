@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -17,8 +18,10 @@ import 'package:material_ui/material_ui.dart';
 /// Age and Parent Consent (Figma iOS 68:810, Android 69:853, Light and
 /// Dark): the last step of a first sign-in. 18 or older agrees to the terms
 /// alone; 13 to 17 needs a parent or guardian's address and the tick that
-/// they were asked (the 6 Nov ruling). Nothing is sent yet: the API has no
-/// consent endpoint, so the answer goes to the fake repository.
+/// they were asked (the 6 Nov ruling). The engine emails that address a link
+/// to approve the account; until a parent approves, the account can look
+/// around but cannot post, message, be measured or order (Settings · Parent
+/// Approval shows where it stands).
 class AgeConsentScreen extends ConsumerStatefulWidget {
   const AgeConsentScreen({this.platform, super.key});
 
@@ -75,6 +78,8 @@ class _AgeConsentScreenState extends ConsumerState<AgeConsentScreen> {
     final platform = AppPlatform.resolve(context, widget.platform);
     final state = ref.watch(ageConsentViewModelProvider);
     final teen = _band == AgeBand.teen;
+    final ownAddress =
+        state.hasError && apiErrorCode(state.error!) == 'parent_email_own';
 
     return AuthStepScaffold(
       header: AppHeader(
@@ -109,7 +114,8 @@ class _AgeConsentScreenState extends ConsumerState<AgeConsentScreen> {
               controller: _parentEmail,
               hintText: l10n.ageParentEmailHint,
               helperText: l10n.ageParentEmailHelper,
-              errorText: _formatError,
+              errorText:
+                  _formatError ?? (ownAddress ? l10n.ageParentEmailOwn : null),
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               autofillHints: const <String>[AutofillHints.email],
@@ -123,7 +129,7 @@ class _AgeConsentScreenState extends ConsumerState<AgeConsentScreen> {
               onChanged: (value) => setState(() => _askedParent = value),
             ),
           ],
-          if (state.hasError)
+          if (state.hasError && !ownAddress)
             Semantics(
               liveRegion: true,
               child: Text(
