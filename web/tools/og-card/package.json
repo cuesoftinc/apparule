@@ -8,7 +8,7 @@
     "og:check": "cuesoft-og-card --config commercial.config.mjs --check && cuesoft-og-card --config open-source.config.mjs --check"
   },
   "dependencies": {
-    "@cuesoftinc/design-system": "1.125.0"
+    "@cuesoftinc/design-system": "1.126.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"
