@@ -29,7 +29,9 @@ SliverGridDelegateWithFixedCrossAxisCount photoGridDelegate({
 /// profile and Discover grids. It always fills the grid cell, so the picture
 /// meets the cell edges and the grid's gaps are the cell gaps. A Reel shows
 /// its view count with a play glyph, a Post its photo; [reposted] adds the
-/// small repost glyph on the Reposts tab. [views] arrives formatted.
+/// small repost glyph on the Reposts tab. [views] arrives formatted. A
+/// picker passes [selected]: the chosen tile carries the accent frame inside
+/// its edge, so the picture still meets the cell.
 class ReelGridTile extends StatelessWidget {
   const ReelGridTile({
     required this.image,
@@ -38,6 +40,7 @@ class ReelGridTile extends StatelessWidget {
     this.kind = ReelGridKind.reel,
     this.views,
     this.reposted = false,
+    this.selected,
     super.key,
   });
 
@@ -48,6 +51,9 @@ class ReelGridTile extends StatelessWidget {
   final String? views;
   final bool reposted;
 
+  /// Null outside a picker; true draws the accent frame.
+  final bool? selected;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -55,6 +61,7 @@ class ReelGridTile extends StatelessWidget {
       onPressed: onPressed,
       radius: BorderRadius.zero,
       semanticLabel: semanticLabel,
+      selected: selected,
       builder: (context, state) {
         final stack = Stack(
           fit: StackFit.expand,
@@ -86,6 +93,12 @@ class ReelGridTile extends StatelessWidget {
                   AppIcons.repost,
                   size: 16,
                   color: colors.textOnMedia,
+                ),
+              ),
+            if (selected ?? false)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: colors.accentDefault, width: 3),
                 ),
               ),
           ],

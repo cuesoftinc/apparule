@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/reel_grid_tile.dart' show photoGridGap;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,13 +12,12 @@ enum SkeletonRowKind {
   bubbleSent,
   orderCard,
   feedPost,
-  grid,
   reason,
   campaign,
   person,
 }
 
-/// SkeletonRow — the Figma `Skeleton Row` set (529:3953), ten layouts built
+/// SkeletonRow — the Figma `Skeleton Row` set (529:3953), nine layouts built
 /// from [Skeleton] primitives. Nothing here is announced.
 class SkeletonRow extends StatelessWidget {
   const SkeletonRow({required this.kind, super.key});
@@ -207,16 +205,6 @@ class SkeletonRow extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        );
-      case SkeletonRowKind.grid:
-        // One row of the picture grid: the tile kind carries its ratio.
-        return Row(
-          children: <Widget>[
-            for (var i = 0; i < 3; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: photoGridGap),
-              const Expanded(child: Skeleton(kind: SkeletonKind.tile)),
-            ],
           ],
         );
       case SkeletonRowKind.reason:
