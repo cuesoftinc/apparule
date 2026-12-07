@@ -29,10 +29,17 @@ HEADER_WORD = re.compile(rf"(?i)^(-H\s*|--header=|header\s*=\s*\"?)?({HEADER_NAM
 HEADER_TEXT = re.compile(rf"(?i)(^|[\s\"'=])({HEADER_NAMES})\s*:\s*{HEADER_VALUE}")
 BEARER = re.compile(r"(?i)\bbearer\s+(\$|%s|__CMDSUB|[A-Za-z0-9._~+/=-]{16,})")
 URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^\s/:@?]+:[^\s/@?]+@")
+# An option whose name ends in a secret word, wherever it sits: --password, --db-password, --admin-token=, keytool's
+# -storepass and -keypass, Gradle's -Pandroid.injected.signing.store.password=, Java's -Dx.keyStorePassword=.
 SECRET_OPTION = re.compile(
-    r"(?i)^--?(password|passwd|pass|token|api-?key|app-?key|secret|client-secret|access-token|auth-token|oauth2-bearer|private-key)(=(.*))?$"
+    r"(?i)^--?([A-Za-z0-9._-]*?(password|passwd|passphrase|(?<![a-z0-9])pass|(?<=store)pass|(?<=key)pass|token|secret"
+    r"|api-?key|app-?key|access-?key|private-?key|oauth2-bearer))(=(.*))?$"
 )
-USER_OPTION = {"-u", "--user", "--proxy-user"}
+USER_OPTION = re.compile(r"^(-u|--user|--proxy-user)(=(.*))?$")
+USER_PASSWORD = re.compile(r"^[^:]*:(?!\d*$)")
+# A value that names where the secret is rather than holding it: openssl's env:, file: and fd:, docker's id=,src=.
+SECRET_REFERENCE = re.compile(r"^(env|file|fd):|^stdin$|^id=[^,]+,(src|source|env)=")
+LITERAL_PASS = re.compile(r"^pass:.")
 TOKEN_COMMAND = re.compile(
     r"print-access-token|print-identity-token|doppler\s+secrets\s+(get|download)|find-generic-password"
     r"|secrets\s+versions\s+access|get-secret-value|gh\s+auth\s+token"
@@ -581,11 +588,17 @@ def check_args(cmd, args, findings, path, line):
             findings.append(f"{path}:{line}: {cmd} argument {why}")
             return
         m = SECRET_OPTION.match(w)
-        if m and (m.group(3) or (m.group(2) is None and j + 1 < len(args) and not args[j + 1].startswith("-"))):
+        value = (m.group(4) if m.group(3) else args[j + 1] if j + 1 < len(args) else "") if m else ""
+        if value and not (m.group(3) is None and value.startswith("-")) and not SECRET_REFERENCE.match(value):
             findings.append(f"{path}:{line}: {cmd} takes a secret through {w.split('=')[0]}")
             return
-        if w in USER_OPTION and j + 1 < len(args) and ":" in args[j + 1]:
-            findings.append(f"{path}:{line}: {cmd} takes a user:password through {w}")
+        if LITERAL_PASS.match(w) and j > 0 and args[j - 1].startswith("-"):
+            findings.append(f"{path}:{line}: {cmd} takes a literal password through {args[j - 1]} {w[:5]}")
+            return
+        m = USER_OPTION.match(w)
+        value = (m.group(3) if m.group(2) else args[j + 1] if j + 1 < len(args) else "") if m else ""
+        if USER_PASSWORD.match(value):
+            findings.append(f"{path}:{line}: {cmd} takes a user:password through {m.group(1)}")
             return
 
 
@@ -848,7 +861,7 @@ def split_args(text, lang):
 
 def code_secret(expr, lang):
     """Why an expression handed to a process's arguments carries a secret, or None."""
-    i, code = 0, []
+    i, code, prev_body = 0, [], ""
     while i < len(expr):
         c = expr[i]
         if string_start(expr, i, lang):
@@ -864,9 +877,15 @@ def code_secret(expr, lang):
                 return "carries a credential header"
             if URL_PASSWORD.search(body):
                 return "carries a URL with a password"
-            m = SECRET_OPTION.match(body)
-            if m and (m.group(3) or m.group(2) is None):
+            if SECRET_OPTION.match(body):
                 return f"passes {body.split('=')[0]}"
+            m = USER_OPTION.match(prev_body)
+            if m and m.group(2) is None and USER_PASSWORD.match(body):
+                return f"passes a user:password through {m.group(1)}"
+            m = USER_OPTION.match(body)
+            if m and m.group(2) and USER_PASSWORD.match(m.group(3)):
+                return f"passes a user:password through {m.group(1)}"
+            prev_body = body
             for piece in inner:
                 why = code_secret(piece, lang)
                 if why:

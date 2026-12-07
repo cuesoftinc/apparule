@@ -403,6 +403,62 @@ Future<void> main() async {
   await Process.run('psql', ['-h', 'db.example', 'app'], environment: {'PGPASSWORD': password});
 }
 EOF
+# Option rules alone: every value below sits in a variable whose name looks harmless, so only the option catches it.
+plant bad-option-plain-variable.sh <<'EOF'
+x=$(cat pwfile); mysql --password "$x" app
+EOF
+plant bad-user-plain-variable.sh <<'EOF'
+read -r pw < secret.txt; curl --user "me:$pw" https://example.invalid
+EOF
+plant bad-user-short.sh <<'EOF'
+read -r pw < secret.txt; curl -u "me:$pw" https://example.invalid
+EOF
+plant bad-user-equals.sh <<'EOF'
+read -r pw < secret.txt; curl --user="me:$pw" https://example.invalid
+EOF
+plant bad-storepass.sh <<'EOF'
+keytool -list -keystore ks.jks -storepass "$x"
+EOF
+plant bad-keypass.sh <<'EOF'
+keytool -exportcert -keystore ks.jks -alias upload -keypass "$x"
+EOF
+plant bad-gradle-signing.sh <<'EOF'
+./gradlew bundleRelease -Pandroid.injected.signing.store.password="$x"
+EOF
+plant bad-java-property.sh <<'EOF'
+java -Djavax.net.ssl.keyStorePassword="$x" -jar app.jar
+EOF
+plant bad-db-password.sh <<'EOF'
+tool --db-password "$x"
+EOF
+plant bad-admin-token.sh <<'EOF'
+tool --admin-token="$x"
+EOF
+plant bad-openssl-passin.sh <<'EOF'
+openssl pkcs12 -in upload.p12 -passin "pass:$x" -nokeys
+EOF
+plant bad-option-concat.py <<'EOF'
+import subprocess
+
+pw = open("pwfile").read()
+subprocess.run(["mysql", "--password=" + pw, "app"], check=True)
+EOF
+plant bad-user-list.py <<'EOF'
+import subprocess
+
+pw = open("pwfile").read()
+subprocess.run(["curl", "-u", f"me:{pw}", "https://example.invalid"], check=True)
+EOF
+plant good-option-references.sh <<'EOF'
+docker run -u 1000:1000 image
+openssl pkcs12 -in upload.p12 -passin env:P12_PASSWORD -nokeys
+openssl enc -aes-256-cbc -pass env:P12_PASSWORD -in plain -out sealed
+keytool -list -keystore ks.jks -storepass:env STORE_PW
+docker build --secret id=npm,src=.npmrc .
+tool --bypass cache
+tool --password-file pw.txt --token-file token.txt
+printf '%s\n' "$x" | docker login -u me --password-stdin registry.example.invalid
+EOF
 for f in "$work/plant"/*; do
   name=$(basename "$f")
   (cd "$work/plant" && python3 "$checker" "$name") >"$work/check.out" 2>&1
@@ -413,6 +469,22 @@ done
 # The wrapper's own option values are skipped, so the finding names env, not the variable -u unsets.
 (cd "$work/plant" && python3 "$checker" bad-env-unset.sh) >"$work/check.out" 2>&1
 if grep -qx 'bad-env-unset.sh:1: env argument expands .ACCESS_TOKEN' "$work/check.out"; then pass "check-secret-args reads env -u's value as an option value"; else fail "check-secret-args env -u: $(head -n 1 "$work/check.out")"; fi
+
+# With no files named the checker reads what git knows of: tracked and untracked files, never ignored ones.
+repo="$work/repo"
+mkdir -p "$repo/scripts" "$repo/tools" "$repo/ignored"
+cp "$checker" "$repo/scripts/" || exit 1
+printf 'ignored/\n' >"$repo/.gitignore"
+printf '#!/usr/bin/env bash\ncurl --silent https://example.invalid\n' >"$repo/tools/tracked.sh"
+printf 'import { spawnSync } from "node:child_process";\nspawnSync("ls", ["-l"]);\n' >"$repo/tools/tracked.mjs"
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\ncurl --silent -H "Authorization: Bearer $TOKEN" https://example.invalid\n' | tee "$repo/tools/untracked.sh" >"$repo/ignored/bad.sh"
+git -C "$repo" init -q && git -C "$repo" add .gitignore scripts tools/tracked.sh tools/tracked.mjs || exit 1
+python3 "$repo/scripts/check-secret-args.py" >"$work/check.out" 2>&1
+rc=$?
+if [ "$rc" = 3 ] && grep -q '^tools/untracked.sh:2:' "$work/check.out"; then pass "check-secret-args reads an untracked script"; else fail "check-secret-args untracked: exits $rc: $(head -n 2 "$work/check.out")"; fi
+if grep -q '^ignored/' "$work/check.out"; then fail "check-secret-args read an ignored script"; else pass "check-secret-args skips an ignored script"; fi
+if grep -q ' in 2 shell files ' "$work/check.out"; then pass "check-secret-args counts the tracked and untracked shell files"; else fail "check-secret-args file count: $(tail -n 1 "$work/check.out")"; fi
 
 # The repository's own scripts, this one included, pass no secret as an argument.
 if python3 "$checker" >"$work/check.out" 2>&1; then pass "check-secret-args on the repository exits 0"; else fail "check-secret-args on the repository: $(tail -n 3 "$work/check.out")"; fi
