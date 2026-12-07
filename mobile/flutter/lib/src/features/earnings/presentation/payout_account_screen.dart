@@ -24,8 +24,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// number with the Paystack resolution states, then Save pinned in the
 /// Actions block. Resolving shows a spinner and "Checking with your bank…",
 /// resolved confirms the account name against the profile, failed offers
-/// Retry and the contact-support link. Paystack handles verification;
-/// Apparule never stores a BVN (footer).
+/// Retry and the contact-support link, and unavailable (an account the
+/// API never pays) says so with the inputs off and nothing to retry.
+/// Paystack handles verification; Apparule never stores a BVN (footer).
 class PayoutAccountScreen extends ConsumerStatefulWidget {
   const PayoutAccountScreen({super.key});
 
@@ -83,6 +84,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final state = ref.watch(payoutAccountViewModelProvider);
+    final unavailable = state.phase == PayoutFormPhase.unavailable;
 
     final status = switch (state.phase) {
       PayoutFormPhase.idle => const SizedBox.shrink(),
@@ -113,6 +115,26 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
           icon: AppIcons.check,
           title: state.resolution?.accountName ?? '',
           detail: l10n.payoutResolvedHelper,
+        ),
+      ),
+      PayoutFormPhase.unavailable => AppSurface(
+        child: Semantics(
+          liveRegion: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Icon(AppIcons.alert, size: 20, color: colors.stateDanger),
+              Expanded(
+                child: Text(
+                  l10n.payoutUnavailable,
+                  style: typography.bodyStrong.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       PayoutFormPhase.failed => AppSurface(
@@ -182,12 +204,13 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
       },
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[
-        Button(
-          label: l10n.payoutSave,
-          loading: state.saving,
-          expand: true,
-          onPressed: state.phase == PayoutFormPhase.resolved ? _save : null,
-        ),
+        if (!unavailable)
+          Button(
+            label: l10n.payoutSave,
+            loading: state.saving,
+            expand: true,
+            onPressed: state.phase == PayoutFormPhase.resolved ? _save : null,
+          ),
       ],
       body: ListView(
         padding: appScrollPadding(
@@ -199,13 +222,16 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
             label: l10n.payoutBankLabel,
             value: state.bank?.name,
             hintText: l10n.payoutBankHint,
-            onPressed: state.banks.isEmpty ? null : () => _pickBank(state),
+            onPressed: state.banks.isEmpty || unavailable
+                ? null
+                : () => _pickBank(state),
           ),
           const SizedBox(height: AppSpaceTokens.s16),
           AppTextField(
             label: l10n.payoutAccountNumberLabel,
             controller: _accountNumber,
             hintText: l10n.payoutAccountNumberHint,
+            enabled: !unavailable,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[
               FilteringTextInputFormatter.digitsOnly,

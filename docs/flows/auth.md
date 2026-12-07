@@ -409,8 +409,10 @@ screen with a fixed code.
   sides of the app can be walked. It never holds payout details and is never
   paid out (`review_account_no_payout` refuses payout details on its designer
   profile, a payout row for it, and marking an account that has payout
-  details); the payout form answers `403 forbidden`, reason
-  `payouts_unavailable`, "Payout details can't be added to this account.", and
+  details); the payout form's calls answer `403 forbidden`, reason
+  `payouts_unavailable`, and the form on the phone and the web then says
+  "Payout details can't be added to this account." with its inputs off and
+  nothing to retry or save ([pages.md B8](../pages.md)), and
   its looks take no requests, as for any designer without verified payouts. The
   fixed code never creates an account: with no account at the address, or one
   the seed did not mark, it is a wrong guess.

@@ -12,8 +12,10 @@ part 'payout_account_view_model.g.dart';
 
 /// The C13 payout-form phase — the four canvas frames: the idle form,
 /// "Checking with your bank…", the resolved name confirm, and the failed
-/// state with retry (+ support link, pages.md B8's after-3-fails rule).
-enum PayoutFormPhase { idle, resolving, resolved, failed }
+/// state with retry (+ support link, pages.md B8's after-3-fails rule) —
+/// and `unavailable`, the API's final word that this account never takes
+/// payout details: no retry, and the inputs stop taking edits.
+enum PayoutFormPhase { idle, resolving, resolved, failed, unavailable }
 
 /// C13 banking-form state (Paystack resolution states, pages.md B8).
 @freezed
@@ -37,8 +39,9 @@ abstract class PayoutFormState with _$PayoutFormState {
 /// change while a resolve is in flight starts a fresh resolve owning a
 /// new token, and a completed resolve whose token is stale is simply
 /// dropped (the newer one owns the state). `resolving` therefore always
-/// terminates in resolved/failed/idle; the phase can never wedge with
-/// the spinner up and no Save or Retry in reach.
+/// terminates in resolved/failed/unavailable/idle, whatever the call
+/// throws; the phase can never wedge with the spinner up and no Save or
+/// Retry in reach.
 @riverpod
 class PayoutAccountViewModel extends _$PayoutAccountViewModel {
   /// The supersede token — bumped by every resolve start AND every
@@ -58,11 +61,13 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
   }
 
   void setBank(BankOption bank) {
+    if (state.phase == PayoutFormPhase.unavailable) return;
     state = state.copyWith(bank: bank);
     unawaited(_maybeResolve());
   }
 
   void setAccountNumber(String value) {
+    if (state.phase == PayoutFormPhase.unavailable) return;
     state = state.copyWith(accountNumber: value);
     unawaited(_maybeResolve());
   }
@@ -70,7 +75,21 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
   /// The failed state's "Retry verification".
   Future<void> retry() => _maybeResolve();
 
+  /// The phase a failed call leaves: unavailable when the API says this
+  /// account never takes payout details, else failed with one more fail.
+  PayoutFormState _afterFailure(Object error) {
+    if (error is EarningsException &&
+        error.code == EarningsErrorCode.payoutsUnavailable) {
+      return state.copyWith(phase: PayoutFormPhase.unavailable);
+    }
+    return state.copyWith(
+      phase: PayoutFormPhase.failed,
+      failCount: state.failCount + 1,
+    );
+  }
+
   Future<void> _maybeResolve() async {
+    if (state.phase == PayoutFormPhase.unavailable) return;
     final bank = state.bank;
     if (bank == null || state.accountNumber.length != 10) {
       // Incomplete pair: invalidate any in-flight resolve and rest idle.
@@ -92,12 +111,9 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
         phase: PayoutFormPhase.resolved,
         resolution: resolution,
       );
-    } on EarningsException {
+    } on Object catch (error) {
       if (token != _resolveToken) return;
-      state = state.copyWith(
-        phase: PayoutFormPhase.failed,
-        failCount: state.failCount + 1,
-      );
+      state = _afterFailure(error);
     }
   }
 
@@ -114,11 +130,8 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
         ..invalidate(designerStatusProvider)
         ..invalidate(earningsViewModelProvider);
       return true;
-    } on EarningsException {
-      state = state.copyWith(
-        phase: PayoutFormPhase.failed,
-        failCount: state.failCount + 1,
-      );
+    } on Object catch (error) {
+      state = _afterFailure(error);
       return false;
     } finally {
       state = state.copyWith(saving: false);

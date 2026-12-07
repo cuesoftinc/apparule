@@ -141,6 +141,34 @@ describe("PayoutAccountPane", () => {
     ).toHaveAttribute("href", "https://clients.cuesoft.io");
   });
 
+  it("says an account the API never pays can't take payout details, with nothing to retry", async () => {
+    resolveBank.mockRejectedValue(
+      new ApiError(
+        "forbidden",
+        "Payout details can't be added to this account.",
+        403,
+        { reason: "payouts_unavailable" },
+      ),
+    );
+    render(<PayoutAccountPane />);
+    await fill();
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const button = screen.queryByRole("button", { name: "Continue" });
+      if (button) await userEvent.click(button);
+    }
+    expect(await screen.findByTestId("resolution-error")).toHaveTextContent(
+      "Payout details can't be added to this account.",
+    );
+    expect(resolveBank).toHaveBeenCalledTimes(1);
+    for (const name of ["Try Again", "Continue", "Confirm Account"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(
+      screen.queryByRole("link", { name: "Contact Support" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Account Number")).toBeDisabled();
+  });
+
   it("sends a customer to Become a Designer", async () => {
     account = baseAccount();
     render(<PayoutAccountPane />);

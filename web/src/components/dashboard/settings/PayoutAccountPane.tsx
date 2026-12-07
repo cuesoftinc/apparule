@@ -62,7 +62,9 @@ export function PayoutAccountPane() {
   const digits = accountNumber.replace(/\D/g, "").slice(0, 10);
   const ready = digits.length === 10;
   const { resolution } = payout;
-  const busy = resolution.phase === "resolving" || payout.attaching;
+  const unavailable = resolution.phase === "unavailable";
+  const busy =
+    resolution.phase === "resolving" || payout.attaching || unavailable;
   const designer = account?.designer.enabled ?? false;
 
   const edit = (next: () => void) => {
@@ -79,11 +81,13 @@ export function PayoutAccountPane() {
   };
 
   const failedMessage =
-    resolution.phase === "failed"
-      ? payout.exhausted
-        ? "We couldn't verify this account after 3 tries."
-        : resolution.message
-      : null;
+    resolution.phase === "unavailable"
+      ? resolution.message
+      : resolution.phase === "failed"
+        ? payout.exhausted
+          ? "We couldn't verify this account after 3 tries."
+          : resolution.message
+        : null;
 
   return (
     <section
@@ -191,7 +195,7 @@ export function PayoutAccountPane() {
               ) : null}
             </>
           )}
-          {resolution.phase === "failed" ? (
+          {unavailable ? null : resolution.phase === "failed" ? (
             <Button
               key="try-again"
               type="button"

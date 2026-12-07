@@ -1379,6 +1379,10 @@
   "payoutFailedTitle": "We couldn’t verify that account",
   "payoutFailedHelper": "Check the bank and account number, then try again.",
   "payoutRetry": "Retry Verification",
+  "payoutUnavailable": "Payout details can’t be added to this account.",
+  "@payoutUnavailable": {
+    "description": "C13 when the API refuses payout details for the account (403 payouts_unavailable); the web pane shows the same sentence."
+  },
   "payoutContactSupport": "Still stuck after a few tries? Contact support",
   "payoutFooter": "Verification is handled by Paystack. Apparule never stores your BVN.",
   "payoutSavedToast": "Payout account saved",

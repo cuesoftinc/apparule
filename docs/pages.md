@@ -156,7 +156,10 @@ toggle, support (`clients.cuesoft.io`).
 - Intro screen (what you get: posts, commissions, payouts; flows/designer.md
   §1) → banking form: bank Select + account number with **Paystack
   resolution states** (resolving spinner → resolved account-name confirm /
-  mismatch error, retry + support link after 3 fails) → done.
+  mismatch error, retry + support link after 3 fails) → done. An account the
+  API never pays (`403`, reason `payouts_unavailable`) gets a final
+  unavailable state instead: the API's sentence, the inputs off, and no
+  retry, save or support link.
 - KYC-lapse banner state (Banner warn, design.md §8.2b): posts stop accepting
   requests, payouts queue until re-verification — persistent until resolved.
 

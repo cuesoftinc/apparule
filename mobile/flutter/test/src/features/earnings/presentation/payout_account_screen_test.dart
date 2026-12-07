@@ -2,6 +2,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/domain/earnings_exception.dart';
+import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,6 +80,34 @@ void main() {
     expect(buttonEnabled(tester, 'Save Payout Account'), isFalse);
   });
 
+  testWidgets('an account the API never pays says so, with the inputs off '
+      'and no Retry or Save', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const PayoutAccountScreen(),
+      earningsRepository: _NeverPaid(),
+    );
+    await tester.pumpAndSettle();
+    await pickGtBank(tester);
+    await tester.enterText(find.byType(TextField), '0123456789');
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Payout details can’t be added to this account.'),
+      findsOneWidget,
+    );
+    expect(find.text('Checking with your bank…'), findsNothing);
+    expect(find.text('Retry Verification'), findsNothing);
+    expect(find.text('Save Payout Account'), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    expect(
+      tester.widget<AppSelectField>(find.byType(AppSelectField)).onPressed,
+      isNull,
+    );
+  });
+
   for (final variant in screenVariants) {
     testWidgets('draws the ${variant.name} frame', (tester) async {
       await pump(tester, variant: variant);
@@ -92,4 +122,16 @@ void main() {
       expectCleanFrame(tester);
     });
   }
+}
+
+/// The store review account's payout form: the API refuses every payout
+/// detail (403 payouts_unavailable), which the repository maps to this.
+class _NeverPaid extends EarningsRepositoryFake {
+  _NeverPaid() : super(viewer: 'maisonadaora', resolveDelay: Duration.zero);
+
+  @override
+  Future<BankResolution> resolveBank(String bankCode, String accountNumber) =>
+      Future<BankResolution>.error(
+        const EarningsException(EarningsErrorCode.payoutsUnavailable),
+      );
 }
