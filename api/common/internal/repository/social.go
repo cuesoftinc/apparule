@@ -98,7 +98,7 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 // ── Posts ───────────────────────────────────────────────────────────────
 
 const postCols = `p.id, d.id, a.username, d.display_name, a.avatar_url, d.verified, p.caption, p.style_tags,
-	p.base_price_cents, p.currency, p.turnaround_days, p.like_count, p.comment_count, p.save_count, p.share_count,
+	p.base_price_cents, coalesce(p.currency, ''), p.turnaround_days, p.like_count, p.comment_count, p.save_count, p.share_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
 	p.created_at`
@@ -290,7 +290,7 @@ type NewPost struct {
 	Caption        string
 	StyleTags      []string
 	BasePriceCents *int64
-	Currency       string // empty: NGN
+	Currency       string // empty only for a post with no price
 	TurnaroundDays int
 }
 
@@ -302,12 +302,15 @@ type NewPostMedia struct {
 }
 
 func InsertPost(ctx context.Context, tx pgx.Tx, p NewPost, media []NewPostMedia) (string, error) {
+	if p.BasePriceCents != nil && p.Currency == "" {
+		return "", ErrPriceWithoutCurrency
+	}
 	var id string
 	if p.StyleTags == nil {
 		p.StyleTags = []string{}
 	}
 	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days, currency)
-		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, coalesce(nullif($7, ''), 'NGN')) RETURNING id`,
+		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, nullif($7, '')) RETURNING id`,
 		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID, p.Currency).Scan(&id)
 	if err != nil {
 		return "", err

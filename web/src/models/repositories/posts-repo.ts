@@ -34,6 +34,8 @@ export interface PostCreate {
   caption: string;
   style_tags: string[];
   base_price_cents: number | null;
+  /** The ISO 4217 code of `base_price_cents`; the API refuses a price without one. */
+  currency: string;
   turnaround_days: number;
   /** `media_id` names an uploaded image on the real backend (§6.1). */
   media: { url: string; alt_text: string; media_id?: string }[];

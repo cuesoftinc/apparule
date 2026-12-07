@@ -247,7 +247,7 @@ func TestAskForReviewThenApprove(t *testing.T) {
 	}
 	// The approved photo goes on to publish like any other.
 	var in service.PostInput
-	body := `{"caption":"Ankara wrap gown","style_tags":["Ankara"],"base_price_cents":4500000,"media":[{"media_id":"` + got.Items[0].ID + `"}]}`
+	body := `{"caption":"Ankara wrap gown","style_tags":["Ankara"],"base_price_cents":4500000,"currency":"NGN","media":[{"media_id":"` + got.Items[0].ID + `"}]}`
 	if err := json.Unmarshal([]byte(body), &in); err != nil {
 		t.Fatal(err)
 	}

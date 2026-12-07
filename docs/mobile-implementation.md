@@ -388,7 +388,11 @@ mobile CI lane today):
    cover every `core/ui` module (§7). Every displayed price goes through
    `core/utils/money.dart` `formatMoney` and shows its currency symbol;
    `money_display_guard_test.dart` fails the build on a price written as an
-   ISO code or a letter N (C60).
+   ISO code or a letter N (C60). A price shows only in the currency the
+   server names, and a converted price follows the account's own country,
+   then the phone's region (`viewerCurrencyProvider`); none is assumed, and
+   `currency_default_guard_test.dart` fails the build on a hard-coded
+   currency default or fallback (C37, C72).
 5. **E2E smoke** — `patrol` journeys covering the pages.md §8.4-equivalent
    critical paths (sign-in → feed → request → capture → vault), run
    **nightly**, not per-PR (patrol's device-farm cost profile).

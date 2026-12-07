@@ -22,6 +22,10 @@ var ErrNotFound = errors.New("not found")
 // ErrConflict is returned for unique-constraint violations.
 var ErrConflict = errors.New("conflict")
 
+// ErrPriceWithoutCurrency is returned for a price whose currency is not named;
+// none is assumed (C37).
+var ErrPriceWithoutCurrency = errors.New("a price needs its currency")
+
 type DB struct {
 	Pool *pgxpool.Pool
 }

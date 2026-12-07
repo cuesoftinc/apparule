@@ -513,7 +513,7 @@ func (r *run) post(tx pgx.Tx, st *postState, likers []string) error {
 		ph := r.photos[st.file]
 		media := []repository.NewPostMedia{{Key: st.keys[0], AltText: p.AltText(), Width: ph.width, Height: ph.height}}
 		if _, err := repository.InsertPost(r.ctx, tx, repository.NewPost{ID: st.id, DesignerID: r.design[*p.Designer], Caption: p.Caption,
-			StyleTags: p.Hashtags, BasePriceCents: p.PriceMinor, TurnaroundDays: *p.TurnaroundDays}, media); err != nil {
+			StyleTags: p.Hashtags, BasePriceCents: p.PriceMinor, Currency: deref(p.Currency), TurnaroundDays: *p.TurnaroundDays}, media); err != nil {
 			return err
 		}
 		r.res.Created.Posts++

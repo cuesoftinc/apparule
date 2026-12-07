@@ -122,7 +122,10 @@ type PostInput struct {
 	// Tagged are the usernames the look is made for or worn by (at most 10).
 	Tagged         []string `json:"tagged"`
 	BasePriceCents *int64   `json:"base_price_cents"`
-	TurnaroundDays *int     `json:"turnaround_days"`
+	// Currency names the ISO 4217 code of BasePriceCents; a price never
+	// goes without one.
+	Currency       string `json:"currency"`
+	TurnaroundDays *int   `json:"turnaround_days"`
 	Media          []struct {
 		MediaID string `json:"media_id"`
 		URL     string `json:"url"`
@@ -160,14 +163,11 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	if in.BasePriceCents != nil && *in.BasePriceCents <= 0 {
 		return nil, invalid("base_price_cents must be positive or null")
 	}
-	priceCurrency := ""
-	if in.Price != nil {
-		amount, code, err := priceOf(in.Price)
-		if err != nil {
-			return nil, err
-		}
-		in.BasePriceCents, priceCurrency = amount, code
+	amount, priceCurrency, err := postPrice(in)
+	if err != nil {
+		return nil, err
 	}
+	in.BasePriceCents = amount
 	tags := cleanTags(in.StyleTags)
 	ids := make([]string, len(in.Media))
 	for i, m := range in.Media {

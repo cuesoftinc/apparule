@@ -281,6 +281,7 @@ export function useComposer({
         base_price_cents: details.quote
           ? null
           : inputToMinor(details.price, POST_CURRENCY),
+        currency: POST_CURRENCY,
         turnaround_days: turnaroundDays,
         media: photos.map((p) => ({
           url: uploaded.get(p.localId)!.url,

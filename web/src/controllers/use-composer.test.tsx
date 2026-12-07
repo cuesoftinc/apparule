@@ -139,6 +139,7 @@ describe("useComposer", () => {
         caption: "First drop",
         style_tags: ["adire"],
         base_price_cents: 8_500_000,
+        currency: "NGN",
         turnaround_days: 14,
         media: [
           expect.objectContaining({
