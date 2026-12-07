@@ -596,7 +596,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ),
           child: Button(
             label: l10n.safetyRestrictedAsk,
-            kind: ButtonKind.tonal,
+            kind: ButtonKind.secondary,
             expand: true,
             onPressed: _reviewAsked ? null : () => unawaited(_askForReview()),
           ),
