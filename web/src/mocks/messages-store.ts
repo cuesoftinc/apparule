@@ -463,6 +463,16 @@ export function inbox(
   const rows = store.chat.conversations
     .filter((c) => viewerMember(c) !== undefined && !c.declined)
     .filter((c) => c.incoming_request === wantRequests)
+    // A direct chat with a blocked account disappears for the pair
+    // (flows/trust-safety.md §3); a group survives.
+    .filter(
+      (c) =>
+        c.kind !== "direct" ||
+        !c.members.some(
+          (m) =>
+            m.username !== VIEWER && store.blockedEither(VIEWER, m.username),
+        ),
+    )
     .map((c) => inboxItem(store, c))
     .filter((x): x is InboxItem => x !== null);
   const all = wantRequests ? rows : [...rows, ...orderRows(store, viewer)];

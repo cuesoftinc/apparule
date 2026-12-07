@@ -367,7 +367,6 @@ export function ReelsScreen() {
             name: current.designer.display_name,
             avatarUrl: current.designer.avatar_url,
           }}
-          onBlocked={() => reels.retry()}
         />
       ) : null}
 

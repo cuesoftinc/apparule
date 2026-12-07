@@ -194,7 +194,9 @@ export function storyTray(
         .filter((s) => s.author !== viewerUsername && visible(s))
         .map((s) => s.author),
     ),
-  ].filter((a) => store.follows.has(`${viewer.id}:${a}`));
+  ]
+    .filter((a) => store.follows.has(`${viewer.id}:${a}`))
+    .filter((a) => !store.blockedEither(viewerUsername, a));
   const rows = authors.map((author) => {
     const own = store.stories.filter((s) => s.author === author && visible(s));
     const unseen = own.some(

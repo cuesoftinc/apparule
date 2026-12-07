@@ -14,6 +14,7 @@ import type {
 } from "@/models";
 import { ApiError } from "@/lib/api";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
+import { announceBlockChange } from "./block-events";
 
 /** User-side report submission (report post/comment/story, SOC-009). */
 export function useReport() {
@@ -44,18 +45,26 @@ export function useReport() {
   return { submitting, fileReport };
 }
 
-/** Silent block of an account (data-model §6.2). */
+/**
+ * Silent block of an account (data-model §6.2). [from] is the content the
+ * block was made from, which the staff signal names (Apple 1.2). A block that
+ * lands announces itself so every listing screen reloads (block-events).
+ */
 export function useBlock() {
   const [working, setWorking] = useState(false);
 
-  const block = useCallback(async (account: string) => {
-    setWorking(true);
-    try {
-      await moderationRepo.block(account);
-    } finally {
-      setWorking(false);
-    }
-  }, []);
+  const block = useCallback(
+    async (account: string, from?: { kind: string; id: string } | null) => {
+      setWorking(true);
+      try {
+        await moderationRepo.block(account, from);
+        announceBlockChange({ username: account, blocked: true });
+      } finally {
+        setWorking(false);
+      }
+    },
+    [],
+  );
 
   return { working, block };
 }
@@ -110,6 +119,7 @@ export function useBlockedAccounts() {
   const unblock = useCallback(async (username: string) => {
     await moderationRepo.unblock(username);
     setAccounts((prev) => prev.filter((a) => a.account.username !== username));
+    announceBlockChange({ username, blocked: false });
   }, []);
 
   return { accounts, loading, error, reload, unblock };

@@ -249,6 +249,35 @@ const BANK_NAMES: Record<string, string> = {
   "033": "UBA",
 };
 
+const BLOCK_SOURCE_KINDS = new Set([
+  "post",
+  "comment",
+  "account",
+  "story",
+  "reel",
+  "live",
+  "event",
+  "message",
+  "conversation",
+  "ad",
+]);
+
+/** Where a block was made, as the API words it for the staff queue. */
+function blockDetail(
+  from?: { from_kind?: string; from_id?: string } | null,
+): string {
+  const kind = from?.from_kind?.trim() ?? "";
+  const subject = from?.from_id?.trim() ?? "";
+  if (!BLOCK_SOURCE_KINDS.has(kind) || !subject || subject.length > 200) {
+    return "Blocked";
+  }
+  if (kind === "account") return "Blocked from the profile";
+  if (kind === "live" && subject.startsWith("live_comment:")) {
+    return `Blocked from live comment ${subject.slice("live_comment:".length)}`;
+  }
+  return `Blocked from ${kind} ${subject}`;
+}
+
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
   designers: DesignerProfile[] = deepClone(seedDesigners);
@@ -567,6 +596,7 @@ export class MockStore {
     );
     return this.posts
       .filter((p) => followed.has(p.designer.username))
+      .filter((p) => !this.blockedEither(viewerUsername, p.designer.username))
       .sort(
         (a, b) =>
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
@@ -582,7 +612,10 @@ export class MockStore {
     const sponsoredId = sponsoredPostId(this, viewerUsername);
     const ranked = this.posts
       .filter(
-        (p) => p.designer.username !== viewerUsername && p.id !== sponsoredId,
+        (p) =>
+          p.designer.username !== viewerUsername &&
+          p.id !== sponsoredId &&
+          !this.blockedEither(viewerUsername, p.designer.username),
       )
       .sort(
         (a, b) =>
@@ -625,7 +658,9 @@ export class MockStore {
     nearMe?: boolean,
   ): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
-    let posts = [...this.posts];
+    let posts = this.posts.filter(
+      (p) => !this.blockedEither(viewerUsername, p.designer.username),
+    );
     if (q) {
       const needle = q.toLowerCase();
       posts = posts.filter(
@@ -684,7 +719,9 @@ export class MockStore {
 
   post(idOrPermalink: string, viewerUsername: string): Post {
     const post = this.posts.find((p) => p.id === idOrPermalink);
-    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    if (!post || this.blockedEither(viewerUsername, post.designer.username)) {
+      throw new MockApiError("not_found", "Post not found", 404);
+    }
     const viewer = this.accountByUsername(viewerUsername);
     return this.viewPost(post, viewer.id);
   }
@@ -794,6 +831,11 @@ export class MockStore {
     return deepClone(
       this.comments
         .filter((c) => c.post_id === postId && !c.hidden_by_moderation)
+        .filter(
+          (c) =>
+            !viewerUsername ||
+            !this.blockedEither(viewerUsername, c.author.username),
+        )
         .sort(
           (a, b) =>
             new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
@@ -937,6 +979,9 @@ export class MockStore {
 
   profileFor(username: string, viewerUsername: string): PublicProfile {
     const viewer = this.accountByUsername(viewerUsername);
+    if (this.blockedEither(viewerUsername, username)) {
+      throw new MockApiError("not_found", "Account not found", 404);
+    }
     const designer = this.designerByUsername(username);
     if (designer) {
       return {
@@ -964,6 +1009,9 @@ export class MockStore {
 
   postsBy(username: string, viewerUsername: string): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
+    if (this.blockedEither(viewerUsername, username)) {
+      throw new MockApiError("not_found", "Account not found", 404);
+    }
     return this.posts
       .filter((p) => p.designer.username === username)
       .sort(
@@ -2038,23 +2086,84 @@ export class MockStore {
     return deepClone(report);
   }
 
+  /**
+   * POST/DELETE /blocks/{account}. A new block also files a `blocked` row in
+   * the staff queue (Apple 1.2: who blocked whom, from which content), as the
+   * API does; the blocked account is told nothing.
+   */
   setBlock(
     blockerUsername: string,
     blockedUsername: string,
     on: boolean,
+    from?: { from_kind?: string; from_id?: string } | null,
   ): void {
     const blocker = this.accountByUsername(blockerUsername);
     const blocked = this.accountByUsername(blockedUsername);
+    if (blocker.id === blocked.id) {
+      throw new MockApiError(
+        "validation_failed",
+        "You can't block yourself",
+        422,
+      );
+    }
     const key = `${blocker.id}:${blocked.id}`;
     if (on) {
+      const fresh = !this.blocks.has(key);
       this.blocks.add(key);
       if (!this.blockedAt.has(key)) {
         this.blockedAt.set(key, new Date().toISOString());
       }
+      if (fresh) this.blockSignal(blocker, blocked, from);
     } else {
       this.blocks.delete(key);
       this.blockedAt.delete(key);
     }
+  }
+
+  /** Whether a block stands between the two accounts, either way. */
+  blockedEither(aUsername: string, bUsername: string): boolean {
+    const a = this.accounts.find((x) => x.username === aUsername);
+    const b = this.accounts.find((x) => x.username === bUsername);
+    if (!a || !b) return false;
+    return (
+      this.blocks.has(`${a.id}:${b.id}`) || this.blocks.has(`${b.id}:${a.id}`)
+    );
+  }
+
+  private blockSignal(
+    blocker: Account,
+    blocked: Account,
+    from?: { from_kind?: string; from_id?: string } | null,
+  ): void {
+    const open = this.reports.some(
+      (r) =>
+        r.status === "open" &&
+        r.reason === "blocked" &&
+        r.reporter.id === blocker.id &&
+        r.subject_id === blocked.id,
+    );
+    if (open) return;
+    this.reports.unshift({
+      id: id("rep"),
+      reporter: { id: blocker.id, username: blocker.username },
+      subject_kind: "account",
+      subject_id: blocked.id,
+      subject_preview: {
+        text: blocked.username,
+        thumb_url: null,
+        author_username: blocked.username,
+        author_display_name: blocked.display_name,
+        author_prior_actions: 0,
+      },
+      reason: "blocked",
+      detail: blockDetail(from),
+      status: "open",
+      report_count: 1,
+      action: null,
+      actioned_by: null,
+      actioned_at: null,
+      created_at: new Date().toISOString(),
+    });
   }
 
   /** GET /blocks — the accounts [username] blocked, newest block first. */

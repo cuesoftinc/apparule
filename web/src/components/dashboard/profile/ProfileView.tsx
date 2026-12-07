@@ -156,8 +156,7 @@ export function ProfileView({ username }: { username: string }) {
     : null;
 
   // A blocked profile reads as unavailable both ways, so the page leaves.
-  const onBlocked = (target: BlockTarget) => {
-    showToast({ message: `You blocked @${target.username}` });
+  const onBlocked = () => {
     router.push("/dashboard");
   };
 

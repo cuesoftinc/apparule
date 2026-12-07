@@ -3,7 +3,7 @@
 // Live controllers (pages.md D-4, LV1 to LV5): the Runways home, the viewer's
 // room, going live, the broadcast room and the summary. Views never fetch;
 // each hook owns its load state and the mutations that change it.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { useLoad } from "./use-load";
 
@@ -22,6 +22,7 @@ import type {
   LiveStream,
   LiveSummary,
 } from "@/models/entities/live";
+import { useOnBlockChange } from "./block-events";
 
 /** How often a room reads the viewer count and the chat (no socket on web). */
 export const ROOM_POLL_MS = 3000;
@@ -43,6 +44,8 @@ export function useRunways() {
     ]);
     return { home, weeks };
   });
+  // The post-block step: a blocked host's streams leave the board at once.
+  useOnBlockChange(() => reload());
   return { state, reload };
 }
 
@@ -166,6 +169,30 @@ export function useLiveViewer(id: string) {
     setAttempt((n) => n + 1);
   }, []);
 
+  // The post-block step: a blocked commenter's lines leave the chat at once
+  // and stay out of any read already on its way.
+  const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
+  useOnBlockChange(({ username, blocked: on }) =>
+    setBlocked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(username);
+      else next.delete(username);
+      return next;
+    }),
+  );
+  const shown = useMemo(
+    () =>
+      blocked.size === 0
+        ? state
+        : {
+            ...state,
+            comments: state.comments.filter(
+              (c) => !blocked.has(c.author.username),
+            ),
+          },
+    [state, blocked],
+  );
+
   const send = useCallback(
     async (body: string) => {
       const comment = await liveRepo.comment(id, body);
@@ -194,7 +221,7 @@ export function useLiveViewer(id: string) {
     }
   }, []);
 
-  return { state, retry, send, react, setFollow };
+  return { state: shown, retry, send, react, setFollow };
 }
 
 /** LV3: the host's own looks, the pinned look picker's choices. */

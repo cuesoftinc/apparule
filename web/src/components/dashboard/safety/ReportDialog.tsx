@@ -21,7 +21,10 @@ export interface ReportDialogProps {
   subject: { kind: ReportSubjectKind; id: string };
   /** The account behind the subject; adds "Block {name}" once the report is sent. */
   blockTarget?: BlockTarget | null;
-  /** Called once Block from the Sent state blocked the account. */
+  /**
+   * Called once Block from the Sent state blocked the account, exactly as a
+   * direct Block's: a page that is the blocked person's leaves.
+   */
   onBlocked?: (target: BlockTarget) => void;
 }
 
@@ -160,6 +163,7 @@ export function ReportDialog({
           open={open && blocking}
           onOpenChange={change}
           target={blockTarget}
+          from={subject}
           onBlocked={onBlocked}
         />
       ) : null}

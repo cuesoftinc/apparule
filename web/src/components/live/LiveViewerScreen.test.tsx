@@ -346,4 +346,61 @@ describe("LiveViewerScreen", () => {
       await screen.findByRole("button", { name: "Block House of Adé" }),
     ).toBeInTheDocument();
   });
+
+  it("Report then Block on the stream leaves the room, as Block does", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r3" });
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Block Atelier Zainab" }),
+    );
+    await userEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Block Atelier Zainab?" }),
+      ).getByRole("button", { name: "Block Atelier Zainab" }),
+    );
+    await waitFor(() =>
+      expect(back.mock.calls.length + push.mock.calls.length).toBe(1),
+    );
+  });
+
+  it("blocking a commenter takes their lines out of the chat at once", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r4" });
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    expect(
+      screen.getByRole("button", { name: "Report House of Adé's comment" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Report House of Adé's comment" }),
+    );
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Hate or harassment" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Block House of Adé" }),
+    );
+    await userEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Block House of Adé?" }),
+      ).getByRole("button", { name: "Block House of Adé" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", {
+          name: "Report House of Adé's comment",
+        }),
+      ).toBeNull(),
+    );
+    expect(back).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
 });

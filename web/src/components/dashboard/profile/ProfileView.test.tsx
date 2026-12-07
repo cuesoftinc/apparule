@@ -354,7 +354,10 @@ describe("another account's profile", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Block Atelier Zainab" }),
     );
-    expect(blockAccount).toHaveBeenCalledWith("atelier.zainab");
+    expect(blockAccount).toHaveBeenCalledWith("atelier.zainab", {
+      kind: "account",
+      id: "atelier.zainab",
+    });
     expect(push).toHaveBeenCalledWith("/dashboard");
     expect(
       await screen.findByText("You blocked @atelier.zainab"),

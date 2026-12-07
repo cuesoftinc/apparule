@@ -92,6 +92,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** The toasts where a provider is mounted, else null. */
+export function useOptionalToasts(): ToastContextValue | null {
+  return useContext(ToastContext);
+}
+
 export function useToasts(): ToastContextValue {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error("useToasts must be used within <ToastProvider>");

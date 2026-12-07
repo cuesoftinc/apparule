@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Notification, NotificationKind } from "@/models";
 import { notificationsRepo } from "@/models/repositories/notifications-repo";
+import { useOnBlockChange } from "./block-events";
 
 /** Kinds that light the Orders rail badge (MI-16). */
 export const ORDER_NOTIFICATION_KINDS: readonly NotificationKind[] = [
@@ -47,6 +48,9 @@ export function useNotifications() {
     setError(null);
     return load();
   }, [load]);
+
+  // The post-block step: the blocked person's activity leaves at once.
+  useOnBlockChange(() => void load());
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.read_at === null).length,

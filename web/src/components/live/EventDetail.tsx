@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   Calendar,
@@ -171,6 +172,7 @@ function EventBody({
   failure: string | null;
 }) {
   const { showToast } = useToasts();
+  const router = useRouter();
   const [reporting, setReporting] = useState(false);
   const phase = eventPhase(event);
   const { when, people } = infoLines(event, phase);
@@ -224,6 +226,8 @@ function EventBody({
             name: event.host.display_name,
             avatarUrl: event.host.avatar_url,
           }}
+          // A blocked host's event reads as unavailable, so the page leaves.
+          onBlocked={() => router.push(EVENTS_HOME)}
         />
       ) : null}
       <div className="flex flex-1 flex-col px-4 pt-5">

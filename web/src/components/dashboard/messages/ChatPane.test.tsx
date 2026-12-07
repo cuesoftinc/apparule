@@ -16,7 +16,10 @@ vi.mock("@/auth/AuthContext", () => ({
   }),
 }));
 const showToast = vi.fn();
-vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
+vi.mock("../toast-context", () => ({
+  useToasts: () => ({ showToast }),
+  useOptionalToasts: () => ({ showToast }),
+}));
 vi.mock("@/controllers/use-moderation", () => ({
   useReport: () => ({ submitting: false, fileReport: vi.fn() }),
   useBlock: () => ({ working: false, block: vi.fn() }),

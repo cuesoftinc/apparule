@@ -393,6 +393,11 @@ export function ChatPane({ id }: { id: string }) {
           onOpenChange={(o) => !o && setReport(null)}
           subject={{ kind: report.kind, id: report.id }}
           blockTarget={report.blocks}
+          // A blocked direct chat disappears for the blocker, as after Block;
+          // a group survives a block (flows/trust-safety.md §3).
+          onBlocked={() =>
+            isGroup ? void chat.reload() : router.replace("/dashboard/messages")
+          }
         />
       ) : null}
       {blockTarget ? (
@@ -400,10 +405,7 @@ export function ChatPane({ id }: { id: string }) {
           open={blockOpen}
           onOpenChange={setBlockOpen}
           target={blockTarget}
-          onBlocked={() => {
-            toast("Blocked");
-            router.replace("/dashboard/messages");
-          }}
+          onBlocked={() => router.replace("/dashboard/messages")}
         />
       ) : null}
       <PeopleDialog

@@ -424,6 +424,9 @@ function LiveRoom({
                   avatarUrl: reporting.comment.author.avatar_url,
                 }
           }
+          // A blocked host's stream leaves with the room, as after Block; a
+          // blocked commenter's lines leave through the post-block step.
+          onBlocked={reporting.kind === "stream" ? onClose : undefined}
         />
       ) : null}
     </RoomDialog>
