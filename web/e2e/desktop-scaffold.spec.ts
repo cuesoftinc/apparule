@@ -22,6 +22,10 @@ interface PageSpec {
   route: string;
   /** The API path the page lists from, to draw its empty and error states. */
   api?: string;
+  /** More paths answered empty with it (the error state fails `api` only). */
+  alsoEmpty?: string[];
+  /** The empty answer when the list is not `{ items, next_cursor }`. */
+  emptyBody?: Record<string, unknown>;
   states: State[];
 }
 
@@ -41,6 +45,37 @@ const PAGES: PageSpec[] = [
     api: "**/api/mock/v1/notifications",
     states: ["default", "empty", "error"],
   },
+  {
+    route: "/dashboard/explore",
+    api: "**/api/mock/v1/explore**",
+    states: ["default", "empty", "error"],
+  },
+  {
+    route: "/dashboard/live",
+    api: "**/api/mock/v1/live",
+    emptyBody: { now: [], upcoming: [], replays: [] },
+    alsoEmpty: ["**/api/mock/v1/fashion-weeks"],
+    states: ["default", "empty", "error"],
+  },
+  {
+    route: "/dashboard/events",
+    api: "**/api/mock/v1/events**",
+    states: ["default", "empty", "error"],
+  },
+  {
+    route: "/dashboard/events/evt-ankara-night-market",
+    states: ["default"],
+  },
+  {
+    route: "/dashboard/fashion-weeks",
+    api: "**/api/mock/v1/fashion-weeks",
+    emptyBody: { items: [] },
+    states: ["default", "empty", "error"],
+  },
+  {
+    route: "/dashboard/fashion-weeks/africa-fashion-week-nigeria",
+    states: ["default"],
+  },
 ];
 
 async function signIn(page: Page) {
@@ -53,12 +88,20 @@ async function holdState(page: Page, spec: PageSpec, state: State) {
   if (state === "default" || !spec.api) return;
   await page.route(spec.api, (route: Route) =>
     state === "empty"
-      ? route.fulfill({ json: { items: [], next_cursor: null } })
+      ? route.fulfill({
+          json: spec.emptyBody ?? { items: [], next_cursor: null },
+        })
       : route.fulfill({
           status: 500,
           json: { error: { code: "internal", message: "boom" } },
         }),
   );
+  if (state !== "empty") return;
+  for (const api of spec.alsoEmpty ?? []) {
+    await page.route(api, (route: Route) =>
+      route.fulfill({ json: { items: [], next_cursor: null } }),
+    );
+  }
 }
 
 interface Reading {
