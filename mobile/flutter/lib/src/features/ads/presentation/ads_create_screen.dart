@@ -42,7 +42,7 @@ import 'package:material_ui/material_ui.dart';
 final FutureProvider<List<Post>> adsOwnPostsProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
       final viewer = await ref.watch(adsViewerProvider.future);
-      if (!viewer.isDesigner) return const <Post>[];
+      if (!viewer.canAdvertise) return const <Post>[];
       return ref.watch(postRepositoryProvider).postsBy(viewer.username);
     });
 

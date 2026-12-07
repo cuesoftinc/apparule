@@ -46,6 +46,7 @@ class AdsRepositoryFake implements AdsRepository {
   Future<AdViewer> viewer() async => AdViewer(
     username: _viewerName,
     isDesigner: _viewerName == 'maisonadaora' || _mine.isNotEmpty,
+    isAdult: true,
   );
 
   @override
@@ -207,10 +208,8 @@ class AdsRepositoryFake implements AdsRepository {
       _swap(id, (c) => c.copyWith(status: CampaignStatus.inReview));
 
   @override
-  Future<Campaign> submit(String id) async => _swap(
-    id,
-    (c) => c.copyWith(status: CampaignStatus.inReview),
-  );
+  Future<Campaign> submit(String id) async =>
+      _swap(id, (c) => c.copyWith(status: CampaignStatus.inReview));
 
   @override
   Future<AdCheckout> pay(String id) async {

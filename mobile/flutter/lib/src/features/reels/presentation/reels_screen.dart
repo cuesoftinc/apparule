@@ -210,7 +210,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         .setFollow(reel.designer, follow: true);
   }
 
-  /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel.
+  /// A Reel's ⋯: Report, and Boost Reel on an advertiser's own Reel.
   Future<void> _menu(Reel reel) async {
     AdViewer? viewer;
     try {
@@ -220,7 +220,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
     if (!mounted) return;
     final own =
-        viewer != null && viewer.isDesigner && viewer.username == reel.designer;
+        viewer != null &&
+        viewer.canAdvertise &&
+        viewer.username == reel.designer;
     if (own) {
       final boost = await Sheet.show<bool>(
         context,

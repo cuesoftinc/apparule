@@ -19,15 +19,17 @@ Future<void> _pump(WidgetTester tester, ReelRepository repository) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// An ads fake whose signed-in account is the designer [username].
+/// An ads fake whose signed-in account is the designer [username], aged 18
+/// and over unless [adult] is false.
 class _DesignerAds extends AdsRepositoryFake {
-  _DesignerAds(this.username);
+  _DesignerAds(this.username, {this.adult = true});
 
   final String username;
+  final bool adult;
 
   @override
   Future<AdViewer> viewer() async =>
-      AdViewer(username: username, isDesigner: true);
+      AdViewer(username: username, isDesigner: true, isAdult: adult);
 }
 
 void main() {
@@ -71,6 +73,26 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Boost Post'), findsOneWidget);
+  });
+
+  // ads.go adsEligible refuses every advertiser route below 18_plus.
+  testWidgets('a designer under 18 gets no Boost Reel on their own Reel', (
+    tester,
+  ) async {
+    final first = (await ReelRepositoryFake().reels()).first;
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const ReelsScreen(),
+      reelRepository: ReelRepositoryFake(),
+      adsRepository: _DesignerAds(first.designer, adult: false),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.bySemanticsLabel('More options').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Boost Reel'), findsNothing);
   });
 
   testWidgets('reposting shows the Reposted toast under the header', (

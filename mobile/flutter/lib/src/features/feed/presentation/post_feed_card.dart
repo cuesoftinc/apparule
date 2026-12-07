@@ -138,7 +138,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     final viewer = ref.watch(adsViewerProvider).value;
     final own =
         viewer != null &&
-        viewer.isDesigner &&
+        viewer.canAdvertise &&
         viewer.username == post.designer.username;
     final city = ref
         .watch(designerLocalityProvider(post.designer.username))
@@ -255,9 +255,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     switch (ad.cta) {
       case 'view_profile':
         unawaited(
-          PublicProfileRoute(username: ad.advertiserUsername).push<void>(
-            context,
-          ),
+          PublicProfileRoute(
+            username: ad.advertiserUsername,
+          ).push<void>(context),
         );
       default:
         unawaited(PostDetailRoute(id: post.id).push<void>(context));

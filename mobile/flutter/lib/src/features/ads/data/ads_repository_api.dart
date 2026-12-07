@@ -53,7 +53,11 @@ class AdsRepositoryApi implements AdsRepository {
   @override
   Future<AdViewer> viewer() async {
     final me = await mapApiErrors(_account.me);
-    return AdViewer(username: me.username, isDesigner: me.isDesigner);
+    return AdViewer(
+      username: me.username,
+      isDesigner: me.isDesigner,
+      isAdult: me.isAdult,
+    );
   }
 
   @override

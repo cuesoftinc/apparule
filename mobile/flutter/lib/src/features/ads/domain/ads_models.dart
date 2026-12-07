@@ -301,11 +301,23 @@ class AdControls {
 }
 
 /// Who is signed in as far as ads care: the username (to tell their own
-/// posts) and whether they may advertise (a designer profile).
+/// posts) and whether they may advertise.
 @immutable
 class AdViewer {
-  const AdViewer({required this.username, required this.isDesigner});
+  const AdViewer({
+    required this.username,
+    required this.isDesigner,
+    required this.isAdult,
+  });
 
   final String username;
   final bool isDesigner;
+
+  /// The account's age band is `18_plus`; no band is held to the under-18
+  /// rules.
+  final bool isAdult;
+
+  /// Every advertiser route (Ads, Boost) opens: a designer profile aged 18
+  /// and over (ads.go adsEligible).
+  bool get canAdvertise => isDesigner && isAdult;
 }
