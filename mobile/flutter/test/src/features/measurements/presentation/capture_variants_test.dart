@@ -160,6 +160,40 @@ void main() {
         expect(find.text('One Small Fix Needed'), findsNothing);
       });
 
+      testWidgets('photo check, the safety check refused the side photo', (
+        tester,
+      ) async {
+        await pumpVariant(
+          tester,
+          Scaffold(
+            body: SafeArea(
+              child: PhotoCheckView(
+                code: QcFailCode.refusedUnsafe,
+                pose: CapturePose.side,
+                onBack: () {},
+                onHelp: () {},
+                onRetake: () {},
+                onEnterManually: () {},
+              ),
+            ),
+          ),
+          brightness,
+          platform,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('This photo can’t be used'), findsOneWidget);
+        expect(
+          find.text(
+            'This photo can’t be used for measuring. It may show nudity, '
+            'violence or hateful symbols. Retake it in fitted clothes.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Retake Side Photo'), findsOneWidget);
+        expect(find.text('Enter Manually Instead'), findsOneWidget);
+      });
+
       testWidgets('measurements list with a Verify row and a chevron per row', (
         tester,
       ) async {

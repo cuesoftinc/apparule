@@ -40,6 +40,7 @@ _FixRow _fixRow(QcFailCode code, CapturePose pose) => switch (code) {
         : 'Arms are too close to your body',
   ),
   QcFailCode.notSideProfile => (row: 3, title: 'You aren’t turned side-on'),
+  QcFailCode.refusedUnsafe => (row: 3, title: 'This photo can’t be used'),
 };
 
 /// The guidance line under the Fix row.
@@ -47,7 +48,8 @@ String _fixDetail(QcFailCode code, CapturePose pose) {
   if (code == QcFailCode.armsPosition && pose == CapturePose.side) {
     return 'Keep arms straight down at your sides, then retake the side photo.';
   }
-  return '${code.guidanceFor(pose)}.';
+  final guidance = code.guidanceFor(pose);
+  return guidance.endsWith('.') ? guidance : '$guidance.';
 }
 
 /// Photo Check, Figma `Capture · Checking` (27:292, 37:478): the quality-check

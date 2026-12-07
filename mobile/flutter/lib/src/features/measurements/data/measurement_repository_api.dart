@@ -257,15 +257,22 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   }
 
   /// An upload the gateway refused names the pose; what it cannot name is a
-  /// network or service failure the capture retries.
+  /// network or service failure the capture retries. A photo the safety
+  /// check refused is never stored and is retaken like any QC failure.
   Exception _uploadFailure(DioException error) {
     final code = _errorCode(error);
+    final pose = _details(error)?['pose'] as String?;
+    final failing = pose == null
+        ? CapturePose.front
+        : CapturePose.fromWireName(pose);
     if (code == 'undecodable_image' || code == 'unsupported_type') {
-      final pose = _details(error)?['pose'] as String?;
       return CaptureQcException(
         QcFailCode.undecodableImage.wireName,
-        pose: pose == null ? CapturePose.front : CapturePose.fromWireName(pose),
+        pose: failing,
       );
+    }
+    if (code == QcFailCode.refusedUnsafe.wireName) {
+      return CaptureQcException(code!, pose: failing);
     }
     return CaptureUnavailableException(code ?? error.type.name);
   }

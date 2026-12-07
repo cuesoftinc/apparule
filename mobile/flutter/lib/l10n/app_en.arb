@@ -331,6 +331,10 @@
   "guideStep2Title": "Get Ready",
   "guideStep2Body1": "Wear fitted clothes — loose fabric hides your shape. Tie long hair back.",
   "guideStep2Body2": "Bare feet on the floor — socks are fine.",
+  "guideStep2Body3": "Keep your clothes on — a photo that shows nudity can’t be used.",
+  "@guideStep2Body3": {
+    "description": "GuidePage step=ready clothing bullet: the upload gate's safety check refuses a measurement photo showing nudity (refused_unsafe)."
+  },
   "guideStep3Title": "Set Your Phone Up",
   "guideStep3Body1": "Stand your phone upright on a flat surface, camera facing you, and step 5–6 feet back.",
   "guideStep3Body2": "Make sure no one else is in the frame.",

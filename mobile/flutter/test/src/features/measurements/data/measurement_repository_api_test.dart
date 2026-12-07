@@ -247,6 +247,26 @@ void main() {
     );
   });
 
+  test('a photo the safety check refused is retaken on its pose', () async {
+    uploadReply = (_) => stubJson(
+      422,
+      _error('refused_unsafe', {
+        'outcome': 'refused_unsafe',
+        'index': 1,
+        'pose': 'side',
+      }),
+    );
+
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureQcException>()
+            .having((e) => e.code, 'code', 'refused_unsafe')
+            .having((e) => e.pose, 'pose', CapturePose.side),
+      ),
+    );
+  });
+
   test('an unavailable gateway or a failed pipeline can be retried', () async {
     uploadReply = (_) => stubJson(503, _error('service_unavailable'));
     await expectLater(submit(), throwsA(isA<CaptureUnavailableException>()));
