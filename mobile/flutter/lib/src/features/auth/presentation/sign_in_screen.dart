@@ -18,9 +18,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// The Welcome screen (Figma `Welcome`, iOS 68:586 and Android 567:22985,
 /// Light and Dark): the full-width hero photo with its media pill, the mark,
-/// the promise, then Apple, Google and Email and the legal line. Google and
-/// Apple go through the system browser tab; Email pushes the emailed-code
-/// request (X-1: never a password).
+/// the promise, then Apple, Google and Email and the legal line. Apple is the
+/// system sheet on iPhone and iPad and a browser tab elsewhere, Google is the
+/// browser tab; Email pushes the emailed-code request (X-1: never a password).
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({this.platform, super.key});
 

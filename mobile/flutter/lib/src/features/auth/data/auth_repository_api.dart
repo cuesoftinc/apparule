@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/features/auth/data/app_integrity.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/auth/data/native_apple_sign_in.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
 import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
@@ -48,6 +49,15 @@ Future<String> _defaultWebAuthenticate({
 /// only it try that code, so nobody else can guess the code or use up its
 /// attempts. An app that restarts asks for a new code.
 ///
+/// On iPhone and iPad "Continue with Apple" is the system sheet
+/// ([NativeAppleSignIn]), not a browser tab: `POST
+/// /api/v1/auth/sso/apple/native/start` gives a single-use state and the
+/// nonce the sheet signs into its identity token, then `POST
+/// /api/v1/auth/sso/apple/native {state, identity_token, authorization_code,
+/// given_name, family_name}` returns the same `access_token`. A server
+/// without the native flow (`404`, or `503 apple_native_unavailable`) gets
+/// the browser handoff instead, as Android and the dev build always do.
+///
 /// `proof` is the device check ([AppIntegrity]): a Play Integrity token on
 /// Android, an App Attest assertion on iPhone, each bound to that binding. A
 /// 403 that says the API does not know the iPhone's key (or its challenge
@@ -58,6 +68,7 @@ class AuthRepositoryApi implements AuthRepository {
     required this._persistenceService,
     this._webAuthenticate = _defaultWebAuthenticate,
     this._integrity = const NoAppIntegrity(),
+    this._nativeApple = const NoNativeAppleSignIn(),
     Random? random,
   }) : _random = random ?? Random.secure();
 
@@ -66,6 +77,9 @@ class AuthRepositoryApi implements AuthRepository {
 
   static const String _googleStartPath = '/api/v1/auth/sso/google';
   static const String _appleStartPath = '/api/v1/auth/sso/apple';
+  static const String _appleNativeStartPath =
+      '/api/v1/auth/sso/apple/native/start';
+  static const String _appleNativePath = '/api/v1/auth/sso/apple/native';
   static const String _emailCodePath = '/api/v1/auth/email/code';
   static const String _emailVerifyPath = '/api/v1/auth/email/verify';
   static const String _exchangePath = '/api/v1/auth/sso/exchange';
@@ -85,6 +99,7 @@ class AuthRepositoryApi implements AuthRepository {
   final PersistenceService _persistenceService;
   final WebAuthenticate _webAuthenticate;
   final AppIntegrity _integrity;
+  final NativeAppleSignIn _nativeApple;
   final Random _random;
   final Map<String, String> _emailBindings = {};
   final StreamController<AuthSession?> _changes =
@@ -118,7 +133,83 @@ class AuthRepositoryApi implements AuthRepository {
       _signInWithProvider(_googleStartPath);
 
   @override
-  Future<AuthSession> signInWithApple() => _signInWithProvider(_appleStartPath);
+  Future<AuthSession> signInWithApple() async {
+    if (await _nativeApple.available()) {
+      final start = await _startNativeApple();
+      if (start != null) return _finishNativeApple(start);
+    }
+    return _signInWithProvider(_appleStartPath);
+  }
+
+  /// The native start's state and nonce, or null when this server has no
+  /// native flow and the browser handoff should run instead.
+  Future<({String state, String nonce})?> _startNativeApple() async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        _appleNativeStartPath,
+      );
+      final state = response.data?['state'];
+      final nonce = response.data?['nonce'];
+      if (state is! String ||
+          state.isEmpty ||
+          nonce is! String ||
+          nonce.isEmpty) {
+        throw const AuthException(
+          AuthErrorCode.unknown,
+          'Apple start returned no state',
+        );
+      }
+      return (state: state, nonce: nonce);
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      final detail = _errorBody(error)?['error'];
+      final code = detail is Map ? detail['code'] : null;
+      if (status == 404 ||
+          (status == 503 && code == 'apple_native_unavailable')) {
+        return null;
+      }
+      throw _mapNativeDio(error);
+    }
+  }
+
+  Future<AuthSession> _finishNativeApple(
+    ({String state, String nonce}) start,
+  ) async {
+    final NativeAppleCredential credential;
+    try {
+      credential = await _nativeApple.signIn(start.nonce);
+    } on NativeAppleCanceled {
+      throw const AuthException(AuthErrorCode.canceled);
+    } on PlatformException catch (error) {
+      throw AuthException(AuthErrorCode.unknown, error.code);
+    }
+    final String token;
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        _appleNativePath,
+        data: {
+          'state': start.state,
+          'identity_token': credential.identityToken,
+          'authorization_code': credential.authorizationCode,
+          if (credential.givenName != null) 'given_name': credential.givenName,
+          if (credential.familyName != null)
+            'family_name': credential.familyName,
+        },
+        options: Options(contentType: Headers.jsonContentType),
+      );
+      final value = response.data?['access_token'];
+      if (value is! String || value.isEmpty) {
+        throw const AuthException(
+          AuthErrorCode.unknown,
+          'Apple sign-in returned no access token',
+        );
+      }
+      token = value;
+    } on DioException catch (error) {
+      throw _mapNativeDio(error);
+    }
+    return _adoptToken(token);
+  }
 
   @override
   Future<EmailCodeSent> requestEmailCode(String email) async {
@@ -380,6 +471,23 @@ class AuthRepositoryApi implements AuthRepository {
         (400 || 422, _) => AuthErrorCode.invalidEmail,
         (401, _) => AuthErrorCode.codeInvalid,
         (403, 'account_disabled') => AuthErrorCode.userDisabled,
+        _ => null,
+      };
+      if (mapped != null) return AuthException(mapped, _apiMessage(error));
+    }
+    return _mapDio(error);
+  }
+
+  /// The native Apple endpoints answer refusals with JSON statuses, the
+  /// same codes the browser flow carries in its redirect.
+  static AuthException _mapNativeDio(DioException error) {
+    if (error.type == DioExceptionType.badResponse) {
+      final detail = _errorBody(error)?['error'];
+      final code = detail is Map ? detail['code'] : null;
+      final mapped = switch ((error.response?.statusCode, code)) {
+        (403, 'account_disabled') => AuthErrorCode.userDisabled,
+        (409, 'account_conflict') => AuthErrorCode.accountConflict,
+        (429, _) => AuthErrorCode.rateLimited,
         _ => null,
       };
       if (mapped != null) return AuthException(mapped, _apiMessage(error));

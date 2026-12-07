@@ -15,6 +15,7 @@ import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/auth/data/native_apple_sign_in.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
@@ -210,6 +211,7 @@ List<Override> fakeRepositoryOverrides({
                 dio: ref.watch(apiClientProvider),
                 persistenceService: ref.watch(persistenceServiceProvider),
                 integrity: platformAppIntegrity(ref.watch(apiClientProvider)),
+                nativeApple: platformNativeAppleSignIn(),
               )
             : AuthRepositoryFake(
                 persistenceService: ref.watch(persistenceServiceProvider),
@@ -410,6 +412,7 @@ Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
       dio: dio,
       persistenceService: ref.watch(persistenceServiceProvider),
       integrity: platformAppIntegrity(dio),
+      nativeApple: platformNativeAppleSignIn(),
     );
   },
 );

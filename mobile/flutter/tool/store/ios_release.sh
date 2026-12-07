@@ -33,6 +33,7 @@ case "$step" in
     app="$ARCHIVE/Products/Applications/Runner.app"
     entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null)
     grep -q 'appattest-environment' <<<"$entitlements" || { echo "the archive lost the App Attest entitlement" >&2; exit 1; }
+    grep -q 'com.apple.developer.applesignin' <<<"$entitlements" || { echo "the archive lost the Sign in with Apple entitlement" >&2; exit 1; }
     plist=$(plutil -p "$app/Info.plist")
     for dev in NSLocalNetworkUsageDescription NSAllowsLocalNetworking; do
       if grep -q "$dev" <<<"$plist"; then echo "the archive still carries $dev" >&2; exit 1; fi
