@@ -32,12 +32,8 @@ export async function register(): Promise<void> {
   }
 }
 
-// On Cloud Run the web app refuses to start without the settings that let
-// common tell its callers apart, or when common does not accept its secret:
-// with either wrong, every web caller shares this server's one sign-in source
-// and the per-source limits become one limit for the whole site. Common not
-// answering is not a reason to stop (the two release on their own), so a check
-// that cannot be made is a warning.
+// On Cloud Run: refuse to start without the address settings or when common
+// rejects the secret; a check that cannot be made is only a warning.
 async function requireAddressSigning(): Promise<void> {
   if (env.testMode) return;
   const problems = addressSigningProblems();

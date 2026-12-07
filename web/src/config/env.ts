@@ -63,10 +63,8 @@ export const serverEnv = () => ({
 const MIN_CLIENT_ADDRESS_SECRET = 32;
 
 /**
- * What is wrong with the settings that let common tell web callers apart. With
- * either wrong, every caller shares this server's own source and the
- * per-source sign-in limits become one limit for the whole site. Common
- * refuses to start on Cloud Run without its half of these; this is the web half.
+ * What is wrong with the settings that let common tell web callers apart; the
+ * web half of what common requires on Cloud Run.
  */
 export const addressSigningProblems = (
   settings: ReturnType<typeof serverEnv> = serverEnv(),
@@ -74,7 +72,7 @@ export const addressSigningProblems = (
   const problems: string[] = [];
   if (settings.trustedProxyHops < 1)
     problems.push(
-      "TRUSTED_PROXY_HOPS is unset or 0: the caller's address cannot be read, so every web caller shares one sign-in source",
+      "TRUSTED_PROXY_HOPS is unset or 0: a stamped request without CF-Connecting-IP cannot be read, so it shares this server's one sign-in source",
     );
   if (settings.clientAddressSecret.length < MIN_CLIENT_ADDRESS_SECRET)
     problems.push(

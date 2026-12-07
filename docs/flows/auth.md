@@ -202,9 +202,11 @@ resend_after}` for any address. A code is six digits, valid 10 minutes,
   caller shares one source, too high and a caller writes the address it is
   counted under. The web app's `/api/v1` proxy reaches common through its own
   egress, so on Cloud Run common's `X-Forwarded-For` names the web server, not
-  the person. The proxy therefore reads the person's address from its own
-  `X-Forwarded-For` (`TRUSTED_PROXY_HOPS` on the web app; see below for what is and is not known
-  of its value on Firebase App Hosting) and sends it in `X-Apparule-Client` as `<ip>;<unix seconds>;<hex
+  the person. The proxy therefore reads the person's address as the next
+  bullet describes (Cloudflare's `CF-Connecting-IP` on a request the edge
+  stamped, `x-fah-client-ip` on any other, and only as the fallback for a
+  stamped request without `CF-Connecting-IP` the entry `TRUSTED_PROXY_HOPS`
+  from the right of its own `X-Forwarded-For`) and sends it in `X-Apparule-Client` as `<ip>;<unix seconds>;<hex
 HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   the same secret in both services. Common believes the header only when the
   signature is valid and within two minutes of its own clock; otherwise it reads
@@ -229,9 +231,9 @@ HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   warning (at most one a minute) when a call carries an `X-Apparule-Client`
   value it cannot verify. Neither check can see a hop count of 1 or more that is
   wrong; the proxy reads the hop count only on the rare request described below
-  and vouches for nothing it cannot prove. Without either, every web caller would share the web
-  app's own source, so one attacker could reach the per-source limits for the
-  whole site: a site-wide `429`, not a bypass. In the Helm chart the web app
+  and vouches for nothing it cannot prove. Without the secret every web caller
+  would share the web app's own source, so one attacker could reach the
+  per-source limits for the whole site: a site-wide `429`, not a bypass. In the Helm chart the web app
   reaches common over the cluster with no proxy in between and forwards the
   ingress's `X-Forwarded-For` unchanged, so `TRUSTED_PROXY_HOPS` 1 reads the
   person on both paths and the secret is optional (the web app's own checks run

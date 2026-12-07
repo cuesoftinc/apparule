@@ -299,10 +299,11 @@ start (`GET /api/v1/auth/client-address`) whether it accepts the signature, so a
 secret that differs between the two stops the web rollout; a common that does not
 answer (an older release) only draws a warning.
 
-A wrong `TRUSTED_PROXY_HOPS` on the web app turns every web caller into one
-source (too low), so one flood of wrong codes, 60 an hour, answers every web
-person's email verify `429` until the hour ends (a lockout, not a bypass). Read
-the value as described below before setting it, and check it after each change.
+The web app reads its `TRUSTED_PROXY_HOPS` only on the rare request stamped by
+Cloudflare that arrives without `CF-Connecting-IP`; a wrong value leaves that
+request unattributed, with a warning, and changes nothing for any other web
+caller. Read the value as described below before setting it, and check it after
+each change.
 
 The two services read a caller differently. A direct caller (an app) is read
 from `X-Forwarded-For`: too low a hop count makes every caller share one limit,
@@ -312,13 +313,15 @@ person as the web server; the web proxy sends the person's address in a header
 signed with `CLIENT_ADDRESS_SECRET`, and common believes it only when the
 signature is valid, so a direct caller cannot spoof it (flows/auth.md). A
 secret or hop count missing from the web app stops its start; a hop count that
-is wrong but at least 1 is not detected at start. Too low (it reads one of
-Google's own addresses) and every web caller is one source: that source gets 20
-code requests an hour and 4 per address a day for the whole web audience, so one
-attacker's 4 requests shut an address to every web user for the day, and 60
-wrong codes an hour from anyone answer email verify `429` for every web user
-until the hour ends. Too high and a web caller picks its own source, which
-removes the per-source limits for the web path. The guess caps (5 a code, 20 a
+is wrong but at least 1 is not detected at start. Through Cloudflare the web
+proxy takes the person's address from `CF-Connecting-IP` and does not read the
+hop count, and a request without the edge's stamp is counted by
+`x-fah-client-ip`. Only a stamped request without `CF-Connecting-IP` reads it,
+and the entry it names is believed only when the entry after it is the last one
+equal to `x-fah-client-ip`: a wrong count, too low or too high, leaves that
+request unattributed (common counts it by the web server's own address, which
+every unattributed web caller shares) and logs the warning below; it never lets
+a caller pick the address it is counted under. The guess caps (5 a code, 20 a
 day a binding) are in the database and do not depend on the source either way.
 The web proxy vouches for no address it cannot prove and logs a warning (at most
 one a minute for each reason, "web caller not attributed: …; N such requests
@@ -354,7 +357,8 @@ address cannot be used to pick a source, except that a peer in Cloudflare's
 published ranges is an edge and is not vouched for (the warning above). Rollout order: apply the cloudflare stack
 (stamp), run `make doppler-names-apply CONFIG=apparule/stg` in cuesoft-iac, then
 release the web app; a web app released before the secret exists starts with a
-warning and vouches for no caller that arrives through Cloudflare. The documents do not give it: App Hosting serves through Google's load
+warning and vouches for no caller that arrives through Cloudflare. For another
+environment, the documents do not give the count: App Hosting serves through Google's load
 balancer with Cloud CDN, and the external Application Load Balancer appends the
 client's address and then its own forwarding rule's address, which would make
 the client second from the right (value `2`), but nothing says what App Hosting
@@ -367,13 +371,14 @@ once more with a forged `X-Forwarded-For: 198.51.100.77` sent by the caller;
 (3) read both log lines: the entry counted from the right that equals the known
 address, in both requests, is the value, and the forged request must not change
 the entry read; (4) if the web app's run.app URL answers a call that skips the
-load balancer, repeat (2) against it, and if the forged value is then read, say
-so to the owner, since the count is then spoofable on that path. After the apply
+load balancer, repeat (2) against it: that call carries no `x-fah-client-ip`, so
+the proxy must vouch for no address, forged or not. After the apply
 with the read value, request a code for one address three times from one network,
 then once from a second network (mobile data): the fourth must be accepted, not
 `429`; and there must be no "web caller not attributed" or "web caller vouched for as a shared hop" line in the web app's logs. If it is
 refused, the web shares one source: check `CLIENT_ADDRESS_SECRET` on both
-services and the web's `TRUSTED_PROXY_HOPS`. The same read confirms common's
+services, the web's `ORIGIN_PROOF_SECRET` against the edge's stamp, and the two
+warnings above. The same read confirms common's
 `1` from its own `X-Forwarded-For`. Outside Cloud Run the server logs a warning when `TRUSTED_PROXY_HOPS` is
 unset, compose sets it to 0, and the Helm chart
 (`services.common.env.TRUSTED_PROXY_HOPS`, default 1) refuses to render without
