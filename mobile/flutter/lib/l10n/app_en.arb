@@ -571,14 +571,6 @@
   "@feedNotificationsLabel": {
     "description": "C2 top-bar bell semantics label (icon-only control) → C10."
   },
-  "feedMessagesLabel": "Messages",
-  "@feedMessagesLabel": {
-    "description": "C2 top-bar send-plane semantics label — order threads are the only messaging surface (SOC-010: full DMs are Later), so it lands on the Orders tab."
-  },
-  "feedStoriesLabel": "Fresh outfits",
-  "@feedStoriesLabel": {
-    "description": "C2 story-rail section semantics (MI-8; web aria-label parity)."
-  },
   "feedShareCopied": "Link copied",
   "feedFirstSaveToast": "Saved to your looks",
   "@feedFirstSaveToast": {
@@ -1591,30 +1583,6 @@
   "@feedPriceOnRequest": {
     "description": "Price line when a look has no base price."
   },
-  "feedLikeLabel": "Like",
-  "@feedLikeLabel": {
-    "description": "Action Rail like button name."
-  },
-  "feedUnlikeLabel": "Unlike",
-  "@feedUnlikeLabel": {
-    "description": "Action Rail like button name when liked."
-  },
-  "feedCommentsLabel": "Comments",
-  "@feedCommentsLabel": {
-    "description": "Action Rail comments button name."
-  },
-  "feedSaveLabel": "Save",
-  "@feedSaveLabel": {
-    "description": "Action Rail save button name."
-  },
-  "feedUnsaveLabel": "Remove from saved",
-  "@feedUnsaveLabel": {
-    "description": "Action Rail save button name when saved."
-  },
-  "feedShareLabel": "Share",
-  "@feedShareLabel": {
-    "description": "Action Rail share button name."
-  },
   "feedViewProfile": "View {username} profile",
   "@feedViewProfile": {
     "description": "Designer name on a feed look opens that profile.",
@@ -1623,10 +1591,6 @@
         "type": "String"
       }
     }
-  },
-  "feedOpenPost": "Open post",
-  "@feedOpenPost": {
-    "description": "Caption of a feed look opens the post detail."
   },
   "postViewAllComments": "View all {count} comments",
   "@postViewAllComments": {
