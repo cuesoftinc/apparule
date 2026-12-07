@@ -111,13 +111,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     setState(() => _reviewAsked = true);
     try {
       await ref.read(safetyRepositoryProvider).askForReview();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.safetyRestrictedAsked)),
+      showAppToastOn(
+        messenger,
+        l10n.safetyRestrictedAsked,
+        kind: ToastKind.success,
       );
     } on Object {
       if (mounted) setState(() => _reviewAsked = false);
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.safetyRestrictedAskFailed)),
+      showAppToastOn(
+        messenger,
+        l10n.safetyRestrictedAskFailed,
+        kind: ToastKind.error,
       );
     }
   }
