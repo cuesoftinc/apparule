@@ -758,7 +758,11 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "post_unavailable" {
 		t.Fatalf("want post_unavailable, got %v", err)
 	}
-	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "NG", "058", "0123456789")
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, designer.AccountID)
+		return err
+	})
+	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "058", "0123456789")
 	if err != nil || pa.KYCState != "pending" {
 		t.Fatalf("payout account: %v %+v", err, pa)
 	}

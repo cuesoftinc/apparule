@@ -32,3 +32,12 @@ type Bank struct {
 	Name    string `json:"name"`
 	Country string `json:"country"`
 }
+
+// PayoutBanks is GET /designer/banks: the designer's own country (ISO 3166,
+// "" when the profile names none), whether a payout account can be added
+// there today, and the provider's banks when it can.
+type PayoutBanks struct {
+	Country   string `json:"country"`
+	Available bool   `json:"available"`
+	Items     []Bank `json:"items"`
+}

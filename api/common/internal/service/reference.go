@@ -90,9 +90,21 @@ func (s *Services) FxRates(ctx context.Context, p *Principal) (*model.FxRates, e
 	return out, err
 }
 
-// paystackCountries are the countries Paystack pays out to, by the name its
-// bank list takes.
-var paystackCountries = map[string]string{"NG": "nigeria", "GH": "ghana", "KE": "kenya", "ZA": "south africa"}
+// payoutCountries are where a payout account can be added end to end today,
+// by the name Paystack's bank list takes: the account number is a 10-digit
+// NUBAN and commerce resolves the holder's name with Paystack's Nigerian
+// account check. A designer anywhere else reads payouts as unavailable.
+var payoutCountries = map[string]string{"NG": "nigeria"}
+
+// localBanks is what a server without a Paystack key offers off Cloud Run
+// (the local stack), so a payout account can still be tried there.
+var localBanks = map[string][]model.Bank{"NG": {
+	{Code: "044", Name: "Access Bank", Country: "NG"},
+	{Code: "011", Name: "First Bank", Country: "NG"},
+	{Code: "058", Name: "GTBank", Country: "NG"},
+	{Code: "033", Name: "UBA", Country: "NG"},
+	{Code: "057", Name: "Zenith Bank", Country: "NG"},
+}}
 
 var errPayoutsOff = newErr(http.StatusServiceUnavailable, "payouts_unavailable", "Payouts are not available on this server")
 
@@ -104,25 +116,54 @@ type bankCache struct {
 
 const bankListTTL = 6 * time.Hour
 
-// PayoutBanks lists the banks the payment provider pays out to in country
-// (ISO 3166 alpha-2); a country it does not pay out to has none.
-func (s *Services) PayoutBanks(ctx context.Context, p *Principal, countryCode string) ([]model.Bank, error) {
+// payoutCountry is the caller's own country (the profile location's, as an
+// ISO 3166 code) and whether a payout account can be added there; "" when
+// the profile names no country.
+func (s *Services) payoutCountry(ctx context.Context, p *Principal) (string, bool, error) {
+	var code string
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if c, ok := country(facts.Country); ok {
+			code = c.Code
+		}
+		return nil
+	})
+	_, ok := payoutCountries[code]
+	return code, ok, err
+}
+
+// PayoutBanks is GET /designer/banks: the caller's own country, whether a
+// payout account can be added there, and the provider's banks when it can.
+func (s *Services) PayoutBanks(ctx context.Context, p *Principal) (*model.PayoutBanks, error) {
 	if _, err := requireDesigner(p, "Enable a designer profile first"); err != nil {
 		return nil, err
 	}
-	c, ok := country(countryCode)
-	if !ok {
-		return nil, tryOnInvalid("country", "Pick a country")
+	code, ok, err := s.payoutCountry(ctx, p)
+	if err != nil {
+		return nil, err
 	}
-	return s.providerBanks(ctx, c.Code)
+	out := &model.PayoutBanks{Country: code, Available: ok, Items: []model.Bank{}}
+	if !ok {
+		return out, nil
+	}
+	if out.Items, err = s.providerBanks(ctx, code); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (s *Services) providerBanks(ctx context.Context, code string) ([]model.Bank, error) {
-	slug, ok := paystackCountries[code]
+	slug, ok := payoutCountries[code]
 	if !ok {
 		return []model.Bank{}, nil
 	}
 	if s.Config.Paystack.SecretKey == "" {
+		if !s.Config.OnCloudRun {
+			return append([]model.Bank{}, localBanks[code]...), nil
+		}
 		return nil, errPayoutsOff
 	}
 	cache := &s.banks
@@ -146,31 +187,27 @@ func (s *Services) providerBanks(ctx context.Context, code string) ([]model.Bank
 	return out, nil
 }
 
-// payoutBank finds bankCode among the provider's banks in countryCode, or in
-// every country it pays out to when countryCode is empty.
-func (s *Services) payoutBank(ctx context.Context, countryCode, bankCode string) (model.Bank, error) {
-	codes := []string{}
-	if countryCode != "" {
-		c, ok := country(countryCode)
-		if !ok {
-			return model.Bank{}, tryOnInvalid("country", "Pick a country")
-		}
-		codes = append(codes, c.Code)
-	} else {
-		for code := range paystackCountries {
-			codes = append(codes, code)
-		}
-		sort.Strings(codes)
+// payoutBank finds bankCode among the provider's banks in the caller's own
+// country; a country without payouts, or no country, is refused.
+func (s *Services) payoutBank(ctx context.Context, p *Principal, bankCode string) (model.Bank, error) {
+	code, ok, err := s.payoutCountry(ctx, p)
+	switch {
+	case err != nil:
+		return model.Bank{}, err
+	case code == "":
+		return model.Bank{}, &Error{Status: http.StatusUnprocessableEntity, Code: "payout_country_missing",
+			Message: "Add your country to your profile to set up payouts"}
+	case !ok:
+		return model.Bank{}, &Error{Status: http.StatusUnprocessableEntity, Code: "payout_country_unavailable",
+			Message: "Payouts aren't available in your country yet", Details: map[string]any{"country": code}}
 	}
-	for _, code := range codes {
-		banks, err := s.providerBanks(ctx, code)
-		if err != nil {
-			return model.Bank{}, err
-		}
-		for _, b := range banks {
-			if b.Code == bankCode {
-				return b, nil
-			}
+	banks, err := s.providerBanks(ctx, code)
+	if err != nil {
+		return model.Bank{}, err
+	}
+	for _, b := range banks {
+		if b.Code == bankCode {
+			return b, nil
 		}
 	}
 	return model.Bank{}, invalid("Pick your bank")

@@ -679,15 +679,14 @@ func (s *Services) Earnings(ctx context.Context, p *Principal) (*model.Earnings,
 // SubmitPayoutAccount starts verifying a bank account: commerce resolves
 // the name with Paystack and creates the transfer recipient, and the
 // profile reads pending until its outcome arrives (pages.md B8 states). The
-// bank is one the provider lists for countryCode (GET /designer/banks), or
-// for any country it pays out to when countryCode is empty; the stored name
-// is the provider's, never the code.
-func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, countryCode, bankCode, accountNumber string) (*model.PayoutAccount, error) {
+// bank is one the provider lists for the designer's own country (GET
+// /designer/banks); the stored name is the provider's, never the code.
+func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCode, accountNumber string) (*model.PayoutAccount, error) {
 	designerID, err := requireDesigner(p, "Enable a designer profile first")
 	if err != nil {
 		return nil, err
 	}
-	listed, err := s.payoutBank(ctx, countryCode, bankCode)
+	listed, err := s.payoutBank(ctx, p, bankCode)
 	if err != nil {
 		return nil, err
 	}

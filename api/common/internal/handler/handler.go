@@ -543,7 +543,6 @@ func (h *Handlers) PayoutAccount(w http.ResponseWriter, r *http.Request) {
 // pending, and GET /designer/payout-account shows the result.
 func (h *Handlers) SubmitPayoutAccount(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Country       string `json:"country"`
 		BankCode      string `json:"bank_code"`
 		AccountNumber string `json:"account_number"`
 	}
@@ -554,7 +553,7 @@ func (h *Handlers) SubmitPayoutAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "bank_code and account_number are required", nil)
 		return
 	}
-	a, err := h.S.SubmitPayoutAccount(r.Context(), principal(r), in.Country, in.BankCode, in.AccountNumber)
+	a, err := h.S.SubmitPayoutAccount(r.Context(), principal(r), in.BankCode, in.AccountNumber)
 	h.respond(w, r, http.StatusAccepted, a, err)
 }
 

@@ -49,12 +49,9 @@ func (h *Handlers) FxRates(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
-// PayoutBanks is GET /designer/banks?country=.
+// PayoutBanks is GET /designer/banks: the banks of the designer's own
+// country.
 func (h *Handlers) PayoutBanks(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.PayoutBanks(r.Context(), principal(r), r.URL.Query().Get("country"))
-	if err != nil {
-		h.respond(w, r, http.StatusOK, nil, err)
-		return
-	}
-	h.respond(w, r, http.StatusOK, model.Page[model.Bank]{Items: out}, nil)
+	out, err := h.S.PayoutBanks(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
 }

@@ -9,8 +9,7 @@ import (
 )
 
 // paystackBankList answers Paystack's GET /bank in tests: two Nigerian
-// banks, a deleted one and a duplicate over two cursor pages, and one
-// Ghanaian bank.
+// banks, a deleted one and a duplicate over two cursor pages.
 func paystackBankList(r *http.Request) *http.Response {
 	page := map[string]any{"status": true, "data": []map[string]any{}, "meta": map[string]any{"next": nil}}
 	switch r.URL.Query().Get("country") {
@@ -27,8 +26,6 @@ func paystackBankList(r *http.Request) *http.Response {
 				{"name": "Zenith Bank", "code": "057", "active": true, "is_deleted": false},
 			}
 		}
-	case "ghana":
-		page["data"] = []map[string]any{{"name": "GCB Bank", "code": "040100", "active": true, "is_deleted": false}}
 	}
 	raw, _ := json.Marshal(page)
 	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
@@ -114,6 +111,21 @@ func TestTryOnReadsThePostsGarmentAndSavesTheCallersChoice(t *testing.T) {
 		t.Fatalf("another account's choice leaked: %v", other["choice"])
 	}
 
+	// The designer's city passes the profile's age gate: nothing for a 13 to 17
+	// designer, to anyone but the designer.
+	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, ada.AccountID)
+	if _, minor := g.call(t, viewer, "GET", "/posts/"+post+"/try-on", nil); minor["city"] != "" {
+		t.Fatalf("a 13 to 17 designer's city reached a stranger: %v", minor["city"])
+	}
+	if _, own := g.call(t, ada, "GET", "/posts/"+post+"/try-on", nil); own["city"] != "Accra" {
+		t.Fatalf("the designer reads their own city: %v", own["city"])
+	}
+	g.exec(t, `UPDATE account SET age_band = NULL WHERE id = $1`, ada.AccountID)
+	if _, unanswered := g.call(t, viewer, "GET", "/posts/"+post+"/try-on", nil); unanswered["city"] != "" {
+		t.Fatalf("a designer with no age band shows a city: %v", unanswered["city"])
+	}
+	g.exec(t, `UPDATE account SET age_band = '18_plus' WHERE id = $1`, ada.AccountID)
+
 	// A post the caller cannot see has no look.
 	g.call(t, viewer, "POST", "/blocks/"+ada.Username, nil)
 	if st, _ := g.call(t, viewer, "GET", "/posts/"+post+"/try-on", nil); st != 404 {
@@ -165,32 +177,44 @@ func TestReferenceDataServesCountriesRatesAndTheProvidersBanks(t *testing.T) {
 		t.Fatalf("rates: %v", per)
 	}
 
-	if st, _ := g.call(t, viewer, "GET", "/designer/banks?country=NG", nil); st != 403 {
+	if st, _ := g.call(t, viewer, "GET", "/designer/banks", nil); st != 403 {
 		t.Fatalf("a customer reads payout banks: %d", st)
 	}
-	if st, _ := g.call(t, ada, "GET", "/designer/banks?country=XX", nil); st != 422 {
-		t.Fatalf("an unknown country: %d", st)
+
+	// The country is the profile's own, never the caller's say: none named, none offered.
+	submit := map[string]any{"bank_code": "058", "account_number": "0123456789"}
+	st, page = g.call(t, ada, "GET", "/designer/banks?country=NG", nil)
+	if st != 200 || page["country"] != "" || page["available"] != false || len(glueItems(t, page)) != 0 {
+		t.Fatalf("no profile country: %d %v", st, page)
 	}
-	st, page = g.call(t, ada, "GET", "/designer/banks?country=ng", nil)
+	if st, body := g.call(t, ada, "POST", "/designer/payout-account", submit); st != 422 || glueErrCode(body) != "payout_country_missing" {
+		t.Fatalf("submit with no profile country: %d %v", st, body)
+	}
+	// A country the account check cannot complete in reads unavailable, by code or by name.
+	for _, named := range []string{"GH", "Ghana", "GB"} {
+		g.exec(t, `UPDATE account SET profile_location = jsonb_build_object('city', 'Accra', 'state', '', 'country', $2::text) WHERE id = $1`, ada.AccountID, named)
+		st, page = g.call(t, ada, "GET", "/designer/banks", nil)
+		if st != 200 || page["available"] != false || len(glueItems(t, page)) != 0 || page["country"] == "" {
+			t.Fatalf("%s: %d %v", named, st, page)
+		}
+		if st, body := g.call(t, ada, "POST", "/designer/payout-account", submit); st != 422 || glueErrCode(body) != "payout_country_unavailable" {
+			t.Fatalf("submit in %s: %d %v", named, st, body)
+		}
+	}
+
+	g.exec(t, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, ada.AccountID)
+	st, page = g.call(t, ada, "GET", "/designer/banks?country=GH", nil)
 	banks := glueItems(t, page)
-	if st != 200 || len(banks) != 2 || banks[0]["code"] != "058" || banks[0]["name"] != "Guaranty Trust Bank" || banks[1]["code"] != "057" || banks[0]["country"] != "NG" {
-		t.Fatalf("NG banks (both pages, no deleted or repeated bank): %d %v", st, banks)
-	}
-	if _, page = g.call(t, ada, "GET", "/designer/banks?country=JP", nil); len(glueItems(t, page)) != 0 {
-		t.Fatalf("a country the provider does not pay out to: %v", page)
+	if st != 200 || page["country"] != "NG" || page["available"] != true || len(banks) != 2 || banks[0]["code"] != "058" ||
+		banks[0]["name"] != "Guaranty Trust Bank" || banks[1]["code"] != "057" || banks[0]["country"] != "NG" {
+		t.Fatalf("NG banks (both pages, no deleted or repeated bank, the query ignored): %d %v", st, page)
 	}
 
 	// The account is checked against the provider's list, and the stored name is the provider's.
 	if st, body := g.call(t, ada, "POST", "/designer/payout-account", map[string]any{"bank_code": "011", "account_number": "0123456789"}); st != 422 {
 		t.Fatalf("a bank the provider does not list: %d %v", st, body)
 	}
-	if st, body := g.call(t, ada, "POST", "/designer/payout-account", map[string]any{"country": "NG", "bank_code": "040100", "account_number": "0123456789"}); st != 422 {
-		t.Fatalf("a Ghanaian bank named for Nigeria: %d %v", st, body)
-	}
-	if st, body := g.call(t, ada, "POST", "/designer/payout-account", map[string]any{"bank_code": "040100", "account_number": "0123456789"}); st != 202 {
-		t.Fatalf("a bank found in any country the provider pays out to: %d %v", st, body)
-	}
-	if st, body := g.call(t, ada, "POST", "/designer/payout-account", map[string]any{"country": "NG", "bank_code": "058", "account_number": "0123456789"}); st != 202 || body["bank_name"] != "Guaranty Trust Bank" {
+	if st, body := g.call(t, ada, "POST", "/designer/payout-account", submit); st != 202 || body["bank_name"] != "Guaranty Trust Bank" {
 		t.Fatalf("submit: %d %v", st, body)
 	}
 	if n := g.count(t, `SELECT count(*) FROM designer_profile WHERE id = $1 AND bank_code = '058' AND bank_name = 'Guaranty Trust Bank'`, *ada.DesignerID); n != 1 {
@@ -198,5 +222,32 @@ func TestReferenceDataServesCountriesRatesAndTheProvidersBanks(t *testing.T) {
 	}
 	if st, body := g.call(t, ada, "GET", "/designer/payout-account", nil); st != 200 || body["bank_code"] != "058" || body["bank_name"] != "Guaranty Trust Bank" {
 		t.Fatalf("the account reads back the submitted bank: %d %v", st, body)
+	}
+}
+
+func TestPayoutBanksWithoutAProviderKey(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.maker(t, "ada")
+	g.exec(t, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, ada.AccountID)
+	g.s.Config.Paystack.SecretKey = ""
+
+	// The local stack (off Cloud Run) keeps the seeded list, and a submit against it works.
+	g.s.Config.OnCloudRun = false
+	st, page := g.call(t, ada, "GET", "/designer/banks", nil)
+	banks := glueItems(t, page)
+	if st != 200 || page["available"] != true || len(banks) != 5 || banks[0]["name"] != "Access Bank" {
+		t.Fatalf("local banks: %d %v", st, page)
+	}
+	if st, body := g.call(t, ada, "POST", "/designer/payout-account", map[string]any{"bank_code": "058", "account_number": "0123456789"}); st != 202 || body["bank_name"] != "GTBank" {
+		t.Fatalf("local submit: %d %v", st, body)
+	}
+
+	// On Cloud Run a missing key never falls back to the seeded list.
+	g.s.Config.OnCloudRun = true
+	if st, body := g.call(t, ada, "GET", "/designer/banks", nil); st != 503 || glueErrCode(body) != "payouts_unavailable" {
+		t.Fatalf("Cloud Run without a key: %d %v", st, body)
+	}
+	if st, body := g.call(t, ada, "POST", "/designer/payout-account", map[string]any{"bank_code": "058", "account_number": "0123456789"}); st != 503 {
+		t.Fatalf("Cloud Run submit without a key: %d %v", st, body)
 	}
 }
