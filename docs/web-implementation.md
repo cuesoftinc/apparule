@@ -481,6 +481,7 @@ feed at the base itself.
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Part A (A1–A10 + A4b/A7b/A7c/A9b/A9c) | `/`                                                                                                                                     | Public home page                                                                                                                                                                                |
 | B2 permalink note                     | `/p/{post_id}`                                                                                                                          | Public post detail (MI-9 share target; request CTA for signed-in users)                                                                                                                         |
+| B6 profile address                    | `/{username}`                                                                                                                           | Forwards to `/dashboard/{username}` (307); a reserved or impossible name is a 404                                                                                                               |
 | flows/auth.md §5                      | `/signin`                                                                                                                               | Single auth screen — GoogleAuthButton + legal links (Terms/Privacy open the canonical https://terms.cuesoft.io / https://privacy.cuesoft.io in a new tab) **[Decided 2026-07-18, route canon]** |
 | F0-8 / APP-004                        | `/docs/api`                                                                                                                             | Public API reference — Scalar embed rendering `docs/api/openapi.yaml` (served at `/docs/api/openapi.yaml`); marketing nav chrome, minimal legal strip **[Ratified 2026-07-20]**                 |
 | B1                                    | `/dashboard`                                                                                                                            | Feed (story rail, PostCard column, freshness + suggestions)                                                                                                                                     |
@@ -497,7 +498,13 @@ feed at the base itself.
 `/dashboard/{username}` is a dynamic segment; static siblings (explore,
 orders, …) win route precedence by App Router rules, and those segment
 names are reserved usernames at claim time (api.md `/me` — `409
-name_taken`). Part C (mobile) has no web routes — it is the Flutter phase
+name_taken`). `/{username}` is the profile's public address, the one the
+Settings helper shows on this deployment's host (`siteHost()`); it forwards
+to `/dashboard/{username}`, whose canonical and card url name `/{username}`.
+The site root's own routes and files (`api`, `auth`, `dashboard`, `dev`,
+`docs`, `signin`, `_next`, `robots.txt`, `sitemap.xml`,
+`manifest.webmanifest`, `llms.txt`, `favicon.ico`, `icon.svg`) are reserved
+too, and `src/lib/reserved-usernames.test.ts` fails on a new one that is not. Part C (mobile) has no web routes — it is the Flutter phase
 (§8).
 
 ## 5. TEST_MODE contract
@@ -646,7 +653,8 @@ Discoverability layer (per-product values only):
   is the only place a host is written: `https://apparule.cuesoft.io` on the
   open-source edition, `https://apparule.com` on the commercial one, or
   `NEXT_PUBLIC_SITE_URL` when set. Every canonical, sitemap entry, card url,
-  JSON-LD url, `/p/{post_id}` card url and `/llms.txt` link is built from it.
+  JSON-LD url, `/p/{post_id}` card url, `/{username}` profile address and
+  `/llms.txt` link is built from it.
 - **`src/app/sitemap.ts`** — public marketing routes only: `/` and
   `/docs/api`. No `/dashboard/*`, no `/signin`; `/p/{post_id}` permalinks
   are runtime content, not build-time sitemap entries.

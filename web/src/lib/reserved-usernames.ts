@@ -1,22 +1,36 @@
-// Usernames no account may take: a profile lives at /dashboard/{username}, so
-// a name equal to an app page under /dashboard would open that page instead.
+// Usernames no account may take: a profile lives at /dashboard/{username} and
+// its public address is /{username}, so a name equal to an app page under
+// /dashboard, or to a route or file at the site root, would open that instead.
 // The API keeps the same list (api/common/internal/service/usernames.go).
 export const RESERVED_USERNAMES: readonly string[] = [
+  "_next",
   "admin",
   "ads",
+  "api",
+  "auth",
   "create",
+  "dashboard",
   "designer",
+  "dev",
+  "docs",
   "earnings",
   "events",
   "explore",
+  "favicon.ico",
+  "icon.svg",
   "live",
+  "llms.txt",
+  "manifest.webmanifest",
   "messages",
   "notifications",
   "orders",
   "profile",
   "reels",
   "review",
+  "robots.txt",
   "settings",
+  "signin",
+  "sitemap.xml",
   "vault",
 ];
 
