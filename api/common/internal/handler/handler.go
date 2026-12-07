@@ -236,7 +236,7 @@ func (h *Handlers) Post(w http.ResponseWriter, r *http.Request) {
 	if principal(r) == nil {
 		w.Header().Set("Cache-Control", "no-store")
 		p, err := h.S.PublicPostOrReel(r.Context(), h.anonymousSource(r), r.PathValue("id"))
-		respond(w, r, http.StatusOK, p, err)
+		h.respond(w, r, http.StatusOK, p, err)
 		return
 	}
 	p, err := h.S.PostOrReel(r.Context(), principal(r), r.PathValue("id"))
@@ -281,7 +281,7 @@ func (h *Handlers) Comments(w http.ResponseWriter, r *http.Request) {
 	if principal(r) == nil {
 		w.Header().Set("Cache-Control", "no-store")
 		out, err := h.S.PublicComments(r.Context(), h.anonymousSource(r), r.PathValue("id"), paging(r))
-		respond(w, r, http.StatusOK, out, err)
+		h.respond(w, r, http.StatusOK, out, err)
 		return
 	}
 	out, err := h.S.Comments(r.Context(), principal(r), r.PathValue("id"), paging(r))

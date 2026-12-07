@@ -81,7 +81,7 @@ func (s *Services) PublicComments(ctx context.Context, source, postID string, pg
 			return err
 		}
 		var err error
-		list, err = repository.ListComments(ctx, tx, repository.AnonymousViewer, postID, pg.Offset, pg.Limit+1)
+		list, err = repository.PublicListComments(ctx, tx, postID, pg.Offset, pg.Limit+1)
 		return err
 	})
 	for i := range list {

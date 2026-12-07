@@ -444,6 +444,23 @@ func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offse
 	return collect(rows, scanComment)
 }
 
+// publicCommentAuthors keeps a signed-out reader to comments whose author, and
+// whose thread top's author, anyone may read.
+const publicCommentAuthors = `a.deletion_state = 'active' AND NOT a.is_private
+	AND (t.id IS NULL OR (ta.deletion_state = 'active' AND NOT ta.is_private))`
+
+// PublicListComments is ListComments for a reader who is not signed in.
+func PublicListComments(ctx context.Context, tx pgx.Tx, postID string, offset, limit int) ([]model.Comment, error) {
+	rows, err := tx.Query(ctx, `SELECT `+commentCols+`
+		FROM `+commentFrom+`
+		WHERE c.post_id = $2 AND `+commentVisible+` AND `+publicCommentAuthors+`
+		ORDER BY c.created_at, c.id OFFSET $3 LIMIT $4`, AnonymousViewer, postID, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, scanComment)
+}
+
 // InsertComment adds a comment; a reply names a top-level comment of the same
 // post as parentID, and a reply to a reply is stored under its top-level parent.
 func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string, parentID *string) (*model.Comment, error) {

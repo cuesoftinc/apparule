@@ -301,3 +301,32 @@ func TestPermalinkReadsAreLimitedPerCallerAddress(t *testing.T) {
 		t.Fatalf("a signed-in reader is not held to the anonymous limit: %d", st)
 	}
 }
+
+func TestPermalinkHidesCommentsByPrivateOrLeavingAccounts(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.maker(t, "ada")
+	sam := g.person(t, "sam")
+	pia := g.person(t, "pia")
+	lee := g.person(t, "lee")
+	post := g.post(t, ada, "ankara dress", 2)
+	g.postMedia(t, post)
+	open := g.comment(t, sam, post, "lovely", nil)
+	g.comment(t, pia, post, "private voice", nil)
+	g.comment(t, pia, post, "private reply", &open)
+	top := g.comment(t, lee, post, "leaving soon", nil)
+	g.comment(t, sam, post, "reply under a leaving author", &top)
+	g.exec(t, `UPDATE account SET is_private = true WHERE id = $1`, pia.AccountID)
+	g.exec(t, `UPDATE account SET deletion_state = 'deletion_pending' WHERE id = $1`, lee.AccountID)
+
+	st, c := g.call(t, nil, "GET", "/posts/"+post+"/comments", nil)
+	if st != 200 {
+		t.Fatalf("anonymous comments: %d %v", st, c)
+	}
+	items := glueItems(t, c)
+	if len(items) != 1 || items[0]["body"] != "lovely" {
+		t.Fatalf("anonymous reader saw comments it may not: %v", items)
+	}
+	if st, c := g.call(t, sam, "GET", "/posts/"+post+"/comments", nil); st != 200 || len(glueItems(t, c)) < 3 {
+		t.Fatalf("signed-in reader lost comments: %d %v", st, c)
+	}
+}
