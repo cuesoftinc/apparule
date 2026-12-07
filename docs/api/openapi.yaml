@@ -147,7 +147,7 @@ paths:
   /api/v1/capabilities:
     get:
       tags: [system]
-      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime), so a client hides an entry point that would answer capability_unavailable
+      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime, try-on renders, body views), so a client hides an entry point that would answer capability_unavailable
       security: []
       responses:
         "200":
@@ -156,7 +156,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [uploads_images, uploads_video, reels, live, ads_media, realtime]
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, try_on_render, body_views]
                 properties:
                   uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
                   uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
@@ -164,6 +164,8 @@ paths:
                   live: { type: boolean, description: "Going live: a live channel provider answers" }
                   ads_media: { type: boolean, description: "Ad creatives: api/moderation checks them" }
                   realtime: { type: boolean, description: "Sockets: api/realtime is configured; apps poll without it" }
+                  try_on_render: { type: boolean, description: "A look's draped render on Try On (render_url); false on every deployment until a service stores renders" }
+                  body_views: { type: boolean, description: "The rendered views of a person's own body (a session's views); false on every deployment until a service stores them" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
