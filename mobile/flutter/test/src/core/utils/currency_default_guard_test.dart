@@ -4,31 +4,92 @@ import 'package:apparule/src/core/utils/currencies.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Rulings C37 and C72: money follows the currency the server names and the
-/// viewer's own region, so no code in `lib/` assumes a currency. This guard
-/// fails on a currency code used as a fallback (`?? 'NGN'`), a model or
-/// constructor default (`@Default('NGN')`, `this.currency = 'NGN'`), a
-/// field or constant seeded with one (`String _currency = 'NGN'`) or a fixed
-/// conversion target (`to: 'NGN'`). Tables that list currencies, and sample
-/// content that names its own, are not defaults and pass.
+/// viewer's own region, so no code in `lib/` assumes a currency.
+///
+/// A currency code is written in `lib/` only in the tables that list
+/// currencies and in sample content that names its own, each listed below
+/// with the number of lines that name one; anywhere else, and any line
+/// beyond a listed count, fails. On top of that, every file (listed or not)
+/// fails on the shapes of an assumed currency: a fallback (`?? 'NGN'`), a
+/// model or constructor default, a field or constant seeded with a code, a
+/// fixed conversion target or a ternary branch that picks one.
 
 final String _codes = kCurrencies.keys.join('|');
 
-final Map<String, RegExp> _rules = <String, RegExp>{
-  'fallback currency': RegExp("\\?\\?\\s*'(?:$_codes)'"),
-  'model default currency': RegExp("@Default\\(\\s*'(?:$_codes)'\\s*\\)"),
-  'constructor default currency': RegExp(
-    "this\\.\\w+\\s*=\\s*'(?:$_codes)'",
-  ),
-  'field seeded with a currency': RegExp(
-    "\\bString\\??\\s+\\w+\\s*=\\s*'(?:$_codes)'",
-  ),
-  'fixed conversion target': RegExp("\\bto:\\s*'(?:$_codes)'"),
+/// A currency code as a whole string literal.
+final RegExp _literal = RegExp(_code);
+
+/// The files that may name currencies, with how many lines do and why.
+const Map<String, int> _tables = <String, int>{
+  // The money table and the countries that price in each currency,
+  // generated from api/common/contract/currency.
+  'lib/src/core/utils/currencies.g.dart': -1,
+  // The sample rates behind "about ₦…" until C37's daily rate lands.
+  'lib/src/core/utils/price_conversion.dart': 11,
+  // Explore's price band edges, one row per currency.
+  'lib/src/features/feed/presentation/explore_filters.dart': 5,
+  // The names the currency picker shows.
+  'lib/src/core/ui/currency_picker.dart': 7,
+  // Sample content: prices that name their own currency.
+  'lib/src/core/sample/sample_prices.dart': 5,
+  // The ads fake's currencies (dev flavor).
+  'lib/src/features/ads/data/ads_repository_fake.dart': 4,
+  // TryOnRepositoryFake's sample look (dev flavor).
+  'lib/src/features/tryon/data/try_on_repository.dart': 1,
 };
 
-List<String> _defects(String line) => <String>[
-  for (final entry in _rules.entries)
-    if (entry.value.hasMatch(line)) entry.key,
-];
+/// A currency code as a whole quoted literal, for the shapes below.
+final String _code = '[\'"](?:$_codes)[\'"]';
+
+final Map<String, RegExp> _shapes = <String, RegExp>{
+  'fallback currency': RegExp(r'\?\?\s*' + _code),
+  'model default currency': RegExp(r'@Default\(\s*' + _code + r'\s*\)'),
+  'constructor default currency': RegExp(r'\bthis\.\w+\s*=\s*' + _code),
+  'field or constant seeded with a currency': RegExp(
+    r'\b(?:String\??|const|final|var)\s+(?:String\??\s+)?\w+\s*=\s*' + _code,
+  ),
+  'fixed conversion target': RegExp(r'\bto:\s*' + _code),
+  'ternary currency': RegExp(
+    r'\?\s*' + _code + r'\s*:|\?\s*[^?:;]+:\s*' + _code + r'\s*[;,)]',
+  ),
+};
+
+bool _isComment(String line) {
+  final t = line.trimLeft();
+  return t.startsWith('//') || t.startsWith('*') || t.startsWith('/*');
+}
+
+/// The defects of one file, `path:line [rule] text`.
+List<String> scan(String path, List<String> lines) {
+  final findings = <String>[];
+  final named = <int>[];
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (_isComment(line)) continue;
+    for (final entry in _shapes.entries) {
+      if (entry.value.hasMatch(line)) {
+        findings.add('$path:${i + 1} [${entry.key}] ${line.trim()}');
+      }
+    }
+    if (_literal.hasMatch(line)) named.add(i);
+  }
+  final allowed = _tables[path];
+  if (allowed == null) {
+    for (final i in named) {
+      findings.add(
+        '$path:${i + 1} [currency outside a table] '
+        '${lines[i].trim()}',
+      );
+    }
+  } else if (allowed >= 0 && named.length != allowed) {
+    findings.add(
+      '$path [table count] ${named.length} lines name a '
+      'currency, $allowed are listed: '
+      '${named.map((i) => i + 1).join(', ')}',
+    );
+  }
+  return findings;
+}
 
 void main() {
   test('the rules catch every assumed-currency form', () {
@@ -38,20 +99,50 @@ void main() {
       "this.currency = 'GBP',",
       "  String _currency = 'NGN';",
       "const String _viewerCurrency = 'USD';",
+      "const fallbackCurrency = 'NGN';",
+      "  static const _fallback = 'EUR';",
+      "final c = 'GHS';",
       "convertedCompact(minor, from: currency, to: 'NGN')",
+      "final c = country == 'NG' ? 'NGN' : 'USD';",
+      "return known ? code : 'NGN';",
     ]) {
-      expect(_defects(bad), isNotEmpty, reason: bad);
+      expect(scan('lib/x.dart', <String>[bad]), isNotEmpty, reason: bad);
+    }
+    // A literal outside the tables, in any form.
+    for (final bad in <String>[
+      "formatMoney(x, currency: 'NGN')",
+      "CurrencyChoice(currency: 'NGN', name: 'Naira'),",
+      'final list = <String>["USD"];',
+    ]) {
+      expect(scan('lib/x.dart', <String>[bad]), isNotEmpty, reason: bad);
     }
     for (final good in <String>[
       "currency: json['currency'] as String? ?? '',",
-      "CurrencyChoice(currency: 'NGN', name: 'Naira'),",
-      "(currency: 'NGN', nairaPerUnit: 1),",
-      "const SamplePrice.ngn(this.minor) : currency = 'NGN';",
-      "'NG': 'NGN', 'GH': 'GHS',",
       "status: json['status'] as String? ?? 'APR',",
+      "final code = currency ?? '';",
+      "// Falls back to 'NGN' nowhere.",
+      "final label = isOn ? 'On' : 'Off';",
     ]) {
-      expect(_defects(good), isEmpty, reason: good);
+      expect(scan('lib/x.dart', <String>[good]), isEmpty, reason: good);
     }
+  });
+
+  test('a table file fails on a line beyond its count', () {
+    const path = 'lib/src/features/feed/presentation/explore_filters.dart';
+    final source = File(path).readAsLinesSync();
+    expect(scan(path, source), isEmpty);
+    // The reviewer's mutation: an untyped constant and a fallback to it.
+    final mutated = <String>[
+      ...source,
+      "const fallbackCurrency = 'NGN';",
+      'String band(String? c) => c ?? fallbackCurrency;',
+    ];
+    expect(scan(path, mutated), isNotEmpty);
+    // A bare literal in a table file, in a shape no rule names.
+    expect(
+      scan(path, <String>[...source, "  formatMoney(1, currency: 'NGN');"]),
+      isNotEmpty,
+    );
   });
 
   test('no code in lib/ assumes a currency', () {
@@ -62,21 +153,21 @@ void main() {
         .toList();
     final findings = <String>[];
     var lines = 0;
+    final seen = <String>{};
     for (final file in files) {
+      final path = file.path.replaceAll(r'\', '/');
       final source = file.readAsLinesSync();
-      for (var i = 0; i < source.length; i++) {
-        final line = source[i];
-        if (line.trimLeft().startsWith('//')) continue;
-        lines++;
-        for (final defect in _defects(line)) {
-          findings.add('${file.path}:${i + 1} [$defect] ${line.trim()}');
-        }
-      }
+      lines += source.length;
+      seen.add(path);
+      findings.addAll(scan(path, source));
     }
     // Prints the count line so a run that read nothing is visible.
     // ignore: avoid_print
     print('currency default guard: ${files.length} files, $lines lines');
     expect(files.length, greaterThan(100), reason: 'the scan read lib/');
+    for (final table in _tables.keys) {
+      expect(seen, contains(table), reason: 'a listed table moved: $table');
+    }
     expect(findings, isEmpty, reason: findings.join('\n'));
   });
 }
