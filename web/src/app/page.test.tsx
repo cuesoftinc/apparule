@@ -48,8 +48,7 @@ describe("HomePage editions", () => {
       ...OPEN_SOURCE_IDS,
     ]);
     expect(container.querySelector("main")!.lastElementChild).toHaveAttribute(
-      "data-tone",
-      "ground",
+      "data-section",
     );
   });
 
