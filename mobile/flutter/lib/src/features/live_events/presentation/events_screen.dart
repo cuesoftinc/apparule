@@ -42,7 +42,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     final viewer = ref.watch(signedInViewerProvider).value;
     return LivePage(
       title: l10n.eventsTitle,
-      trailing: viewer != null && viewer.isDesigner
+      trailing: viewer != null && viewer.canHostEvents
           ? AppHeaderAction(
               label: l10n.eventsHost,
               onPressed: () =>
