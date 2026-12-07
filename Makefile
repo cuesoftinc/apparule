@@ -176,7 +176,7 @@ verify: verify-common verify-uploads verify-moderation verify-segmentation verif
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
 
-check-deploy-registry: ## Fail when a Cloud Run deploy pulls from anywhere but Artifact Registry by digest, or retries a missing image
+check-deploy-registry: ## Fail when a Cloud Run deploy pulls from anywhere but Artifact Registry by digest, retries a missing image, or segmentation is built without the Anny fit
 	@scripts/check-deploy-registry.sh
 
 test-deploy-scripts: ## Run the Artifact Registry copy and deploy retry scripts against stub docker and gcloud

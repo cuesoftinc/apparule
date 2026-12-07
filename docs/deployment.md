@@ -70,7 +70,7 @@ calls carry a Cloud Run ID token).
 | Workflow | Trigger | Does |
 | --- | --- | --- |
 | `build-and-test.yml` | PRs **and** push to `main` | per service: Go vet + tests (with a Postgres service for the RLS suite), uploads typecheck/lint/test/build, ruff + pytest for segmentation, moderation and commerce, web and mobile gates — **no deploy, no image push** (X-6) |
-| `release.yml` | **push to `main` touching `api/**`** | builds and pushes `cuesoft/apparule-api-{common,moderation,uploads,segmentation,commerce}` (tags: sha, `latest`), then in the `Sandbox` environment authenticates by WIF, copies each **digest** to the project's Artifact Registry and points the Cloud Run services at it; fails unless every new revision is Ready and `common` answers `/ready` |
+| `release.yml` | **push to `main` touching `api/**`** | builds and pushes `cuesoft/apparule-api-{common,moderation,uploads,segmentation,commerce}` (tags: sha, `latest`; segmentation with `WITH_ANNY=true`, so it carries the Anny fit, its pinned weights and its model cache), then in the `Sandbox` environment authenticates by WIF, copies each **digest** to the project's Artifact Registry and points the Cloud Run services at it; fails unless every new revision is Ready and `common` answers `/ready` |
 
 **Gating (X-6, revised 2026-10-27):** `stg` (sandbox) is the only
 environment. A merge to `main` that touches `api/**` deploys the API services
@@ -89,7 +89,8 @@ Two hard-won rules, non-negotiable:
    `<region>-docker.pkg.dev/<project>/cuesoft`, proves the registry serves it
    and its linux/amd64 image, and only then deploys it;
    `make check-deploy-registry` and `make test-deploy-scripts` fail the build
-   otherwise. A copy that cannot push (no repository, or no write access for
+   otherwise, and `make check-deploy-registry` also fails when the segmentation
+   image is built without `WITH_ANNY=true`. A copy that cannot push (no repository, or no write access for
    the deploy account) stops the release before the first deploy, so every
    service keeps its serving revision.
 2. **WIF only** (`google-github-actions/auth`) — no JSON keys.

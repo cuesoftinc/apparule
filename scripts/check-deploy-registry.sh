@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fails when a Cloud Run deploy in .github/workflows or .github/scripts takes its image from anywhere but the
 # project's Artifact Registry by digest, when a workflow deploys before copy-to-artifact-registry.sh has verified its
-# digests there, or when deploy-with-retry.sh retries an image Cloud Run cannot pull.
+# digests there, when deploy-with-retry.sh retries an image Cloud Run cannot pull, or when the release builds the segmentation image
+# without the Anny fit (WITH_ANNY=true), which a MEASURE_METHOD=anny_fit_v1 revision needs to start.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -45,6 +46,21 @@ if [ -f "$retry" ]; then
   fi
 fi
 
-echo "checked $checked image deploys, $bad off Artifact Registry or retrying pull failures"
+release=.github/workflows/release.yml
+fit=0
+if [ -f "$release" ]; then
+  entry=$(grep -E '"service":"segmentation"' "$release" || true)
+  if [[ "$entry" == *'"build_args":"WITH_ANNY=true"'* ]] && grep -qE '^[[:space:]]+build-args:[[:space:]]+\$\{\{ matrix\.build_args \}\}' "$release"; then
+    fit=1
+  else
+    bad=$((bad + 1))
+    echo "$release: the segmentation image is not built with WITH_ANNY=true (its SERVICES entry and the build step's build-args)"
+  fi
+else
+  bad=$((bad + 1))
+  echo "$release is missing: nothing builds the segmentation image"
+fi
+
+echo "checked $checked image deploys and $fit segmentation build with the Anny fit, $bad off Artifact Registry, retrying pull failures or without the fit"
 [ "$checked" -gt 0 ] || { echo "read zero Cloud Run image deploys" >&2; exit 1; }
 [ "$bad" -eq 0 ] || exit 3
