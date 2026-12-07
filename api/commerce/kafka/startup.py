@@ -43,15 +43,17 @@ def _targets(hosts: Sequence[str]) -> list[tuple[str, int]]:
 def _gave_up(host: str, port: int, h: "_Host", lost: int, ms: float) -> KafkaConnectionError:
     if not h.reached:
         return KafkaConnectionError(f"{host}:{port} did not answer")
+    probed = f"{host}:{port} answered a probe {time.monotonic() - h.reached_at:.0f} s ago"
     if lost:
-        return KafkaConnectionError(f"{host}:{port} answered the probe, but {lost} connects were lost in {ms:.0f} ms")
-    return KafkaConnectionError(f"{host}:{port} answered the probe, but its backoff outlasts {ms:.0f} ms")
+        return KafkaConnectionError(f"{probed}, but {lost} connects were lost in {ms:.0f} ms")
+    return KafkaConnectionError(f"{probed}, but its backoff outlasts {ms:.0f} ms")
 
 
 class _Host:
     def __init__(self) -> None:
         self.lock = asyncio.Lock()
         self.reached = False
+        self.reached_at = 0.0
         self.failures = 0
         self.next_at = 0.0
 
@@ -101,7 +103,7 @@ class BrokerGate:
             except (TimeoutError, OSError):
                 self._fail(h)  # a cancelled probe is not a failed one: CancelledError passes through
             else:
-                h.reached = True
+                h.reached, h.reached_at = True, time.monotonic()
                 h.failures, h.next_at = 0, 0.0  # the network answered: the probes' backoff does not hold back a connect
 
     async def reach(self, host: str, port: int, deadline: float) -> bool:
@@ -134,7 +136,7 @@ class BrokerGate:
     def create_conn(self, real: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
         """`real` behind the gate; aiokafka connects through create_conn to the bootstrap hosts and every advertised broker.
         A connect that times out is dialled again, after the backoff, until request_timeout_ms has passed; each one is
-        cut to the time left. Giving up raises KafkaConnectionError saying whether the host answered the probe."""
+        cut to the time left. Giving up raises KafkaConnectionError saying whether, and how long ago, the host answered a probe."""
 
         async def gated(host, port, **kwargs):
             h = self._host(host, port)

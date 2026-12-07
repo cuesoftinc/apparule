@@ -168,9 +168,17 @@ runs after a response: no background publisher, consumer loop or timer
   completes TCP and is then lost (TLS or SASL), each holds 120 s and the
   150 s startup starts at most 14 in any 120 s, 15 ports with the probe, under
   the 30 above. Each connect is cut to the time left in the 40 s. When a call
-  gives up, aiokafka logs `Unable connect to node with id N` with the gate's
-  reason: `did not answer` when no probe answered, otherwise `answered the
-  probe, but N connects were lost in 40000 ms`. Startup gives up after 150 s.
+  gives up, aiokafka logs the gate's reason in one of two lines: a bootstrap
+  connect logs `Unable connect to "<host>:<port>": <reason>` and a connect to
+  an advertised broker logs `Unable connect to node with id N: <reason>`. The
+  reason is `<host>:<port> did not answer` when no probe answered, otherwise
+  `<host>:<port> answered a probe S s ago, but N connects were lost in 40000 ms`,
+  where S counts from the probe that answered, which stays answered for the
+  life of the process (a call that gives up hours after the cold start says
+  so). After a rollout count both lines with the Cloud Logging query
+  `resource.type="cloud_run_revision" AND
+  resource.labels.service_name=("apparule-api-commerce" OR "apparule-api-segmentation")
+  AND jsonPayload.message:"Unable connect to"`. Startup gives up after 150 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.
 
