@@ -93,8 +93,7 @@ class _Engine {
 
   ReelRepositoryApi get reels => ReelRepositoryApi(dio: rig.dio);
 
-  PostRepositoryApi get posts =>
-      PostRepositoryApi(dio: rig.dio, fallback: PostRepositoryFake());
+  PostRepositoryApi get posts => PostRepositoryApi(dio: rig.dio);
 }
 
 /// The owner's iPhone showed the sheet as the grabber, the title "Look" and

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 
@@ -137,6 +138,95 @@ class MediaUploader {
     );
     onChecking?.call();
     return _ready(batch['id']! as String);
+  }
+
+  /// A composer batch: one ticket for every file in [sources], all files in
+  /// one multipart upload, then the ready media ids in the order sent. A
+  /// photo the gate refuses throws [MediaRefusedException] naming its index;
+  /// nothing of the batch is kept.
+  Future<List<String>> uploadAll(
+    List<UploadSource> sources, {
+    String kind = 'post',
+  }) async {
+    final ticket = await mapApiErrors(
+      () => _dio.post<Map<String, dynamic>>(
+        '/api/v1/media/tickets',
+        data: <String, Object?>{'kind': kind, 'count': sources.length},
+      ),
+    );
+    final batch = ticket.data!;
+    final upload = mapOf(batch['upload']);
+    final fields = (upload['fields'] as List<dynamic>? ?? <dynamic>['images'])
+        .cast<String>();
+    final field = fields.isEmpty ? 'images' : fields.first;
+    final form = FormData();
+    for (final source in sources) {
+      form.files.add(
+        MapEntry<String, MultipartFile>(
+          field,
+          MultipartFile.fromBytes(
+            await source.bytes(),
+            filename: source.filename,
+            contentType: DioMediaType.parse(source.mimeType),
+          ),
+        ),
+      );
+    }
+    await mapApiErrors(() async {
+      try {
+        // The upload service is a separate origin: no bearer, only the ticket.
+        await _uploadDio.post<void>(
+          upload['url']! as String,
+          data: form,
+          options: Options(
+            headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+            validateStatus: (status) => status != null && status < 300,
+          ),
+        );
+      } on DioException catch (error) {
+        final refused = _refusalOf(error.response?.data);
+        if (refused != null) throw refused;
+        rethrow;
+      }
+    });
+    return _readyAll(batch['id']! as String, sources.length);
+  }
+
+  /// The gate's 422 `{error: {code: refused_*, message, details: {index,
+  /// appeal_token?}}}` as the refusal it names; null for any other answer.
+  static MediaRefusedException? _refusalOf(Object? body) {
+    if (body is! Map || body['error'] is! Map) return null;
+    final error = body['error'] as Map;
+    final code = error['code'];
+    if (code is! String || !MediaRefusal.codes.contains(code)) return null;
+    final details = error['details'] is Map
+        ? error['details'] as Map
+        : const <String, Object?>{};
+    return MediaRefusedException(
+      index: details['index'] is int ? details['index'] as int : 0,
+      refusal: MediaRefusal(
+        code: code,
+        message: error['message'] as String? ?? '',
+        appealToken: details['appeal_token'] as String?,
+      ),
+    );
+  }
+
+  Future<List<String>> _readyAll(String batchId, int count) async {
+    for (var poll = 0; poll < _maxPolls; poll++) {
+      final response = await mapApiErrors(
+        () => _dio.get<Map<String, dynamic>>('/api/v1/media/batches/$batchId'),
+      );
+      final data = response.data!;
+      if (data['status'] == 'ready') {
+        final items = listOf(data['items']);
+        if (items.length == count) {
+          return <String>[for (final item in items) item['id']! as String];
+        }
+      }
+      await Future<void>.delayed(pollEvery);
+    }
+    throw ApiFailure('Upload still processing', status: 202, code: 'timeout');
   }
 
   Future<String> _ready(String batchId) async {

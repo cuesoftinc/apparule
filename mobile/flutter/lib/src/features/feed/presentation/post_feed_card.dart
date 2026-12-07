@@ -22,10 +22,10 @@ import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart'
-    show sharePostLink, toggleSaveWithFirstSaveToast;
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
+import 'package:apparule/src/features/feed/presentation/post_share_actions.dart'
+    show sharePostLink, toggleSaveWithFirstSaveToast;
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';

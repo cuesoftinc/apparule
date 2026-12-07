@@ -146,9 +146,8 @@ Dio _socialDio(Ref ref) {
 /// the vault, the capture upload and its processing, saves and exports.
 ///
 /// [apiPosts] swaps the default post fake for [PostRepositoryApi], which
-/// calls the API for feed, explore, posts, likes, saves, follows, comments
-/// and reports and keeps the fake (same persistence seam) for what the API
-/// has no endpoint for.
+/// calls the API for feed, explore, posts, likes, saves, follows, comments,
+/// reports, the composer publish and the review appeal.
 ///
 /// [persistenceService] swaps the persistence seam — tests pass an
 /// in-memory service (secure storage has no plugin in widget tests);
@@ -245,15 +244,13 @@ List<Override> fakeRepositoryOverrides({
     // The default fake binds the persistence seam: the viewer's like/save
     // sets and follow list survive a relaunch (D01's restart half —
     // engagement truth stays repository-owned, storage just carries it).
-    (ref) {
-      if (postRepository != null) return postRepository;
-      final fake = PostRepositoryFake(
-        persistence: ref.watch(persistenceServiceProvider),
-      );
-      return apiPosts
-          ? PostRepositoryApi(dio: ref.watch(apiClientProvider), fallback: fake)
-          : fake;
-    },
+    (ref) =>
+        postRepository ??
+        (apiPosts
+            ? PostRepositoryApi(dio: ref.watch(apiClientProvider))
+            : PostRepositoryFake(
+                persistence: ref.watch(persistenceServiceProvider),
+              )),
   ),
   measurementRepositoryProvider.overrideWith(
     (ref) =>

@@ -1,7 +1,8 @@
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
@@ -14,7 +15,8 @@ import '../../../../helpers/in_memory_persistence.dart';
 /// FollowGraphController two-surface contract (CLASS 1 + CLASS 2 locks):
 /// the overlay flips SYNCHRONOUSLY (optimistic-by-construction), one
 /// mutation re-derives EVERY declared surface — C12 lists, C9 headers,
-/// C3 sections, C10's viewer set, and the C2 feed (D02) — and a failed
+/// C3 sections, C10's viewer set, and the Home list and story tray (D02) —
+/// and a failed
 /// reconcile rolls the overlay back and rethrows.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +25,8 @@ void main() {
 
   late ProviderContainer container;
   late PostRepositoryFake repository;
+  late int homeRebuilds;
+  late int trayRebuilds;
 
   setUp(() async {
     repository = PostRepositoryFake(now: () => DateTime.utc(2026, 7, 22, 12));
@@ -35,8 +39,15 @@ void main() {
     addTearDown(container.dispose);
 
     // Keep-alive listeners on every declared fan-out surface.
+    homeRebuilds = 0;
+    trayRebuilds = 0;
     container
-      ..listen(homeFeedViewModelProvider, (previous, next) {})
+      ..listen(homeFeedListProvider(FeedTab.following), (previous, next) {
+        if (next.hasValue) homeRebuilds++;
+      })
+      ..listen(homeStoryTrayProvider, (previous, next) {
+        if (next.hasValue) trayRebuilds++;
+      })
       ..listen(
         followListProvider(username: designer, kind: FollowListKind.followers),
         (previous, next) {},
@@ -46,7 +57,8 @@ void main() {
       ..listen(exploreViewModelProvider(query: designer), (previous, next) {})
       ..listen(viewerFollowingSetProvider, (previous, next) {});
 
-    await container.read(homeFeedViewModelProvider.future);
+    await container.read(homeFeedListProvider(FeedTab.following).future);
+    await container.read(homeStoryTrayProvider.future);
     await container.read(
       followListProvider(
         username: designer,
@@ -57,6 +69,8 @@ void main() {
     await container.read(profileViewModelProvider.future);
     await container.read(exploreViewModelProvider(query: designer).future);
     await container.read(viewerFollowingSetProvider.future);
+    homeRebuilds = 0;
+    trayRebuilds = 0;
   });
 
   test('the overlay flips synchronously — the morph never waits for the '
@@ -75,10 +89,14 @@ void main() {
         .read(followGraphControllerProvider.notifier)
         .setFollow(designer, follow: true);
 
-    // D02: the mounted Home branch re-derives — iyabo's posts join.
-    final feed = await container.read(homeFeedViewModelProvider.future);
+    // D02: the mounted Home branch re-derives — the list and the rings.
+    await container.read(homeFeedListProvider(FeedTab.following).future);
+    await container.read(homeStoryTrayProvider.future);
+    expect(homeRebuilds, greaterThanOrEqualTo(1));
+    expect(trayRebuilds, greaterThanOrEqualTo(1));
+    // iyabo's posts join the followed feed the list reads.
     expect(
-      feed.posts.map((post) => post.designer.username).toSet(),
+      (await repository.homeFeed()).map((post) => post.designer.username),
       contains(designer),
     );
 
@@ -128,9 +146,8 @@ void main() {
       isFalse,
     );
     // …and the repository never mutated.
-    final feed = await container.read(homeFeedViewModelProvider.future);
     expect(
-      feed.posts.map((post) => post.designer.username).toSet(),
+      (await repository.homeFeed()).map((post) => post.designer.username),
       isNot(contains(designer)),
     );
   });
