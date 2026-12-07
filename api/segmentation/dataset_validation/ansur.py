@@ -12,6 +12,7 @@ from dataset_validation.measure_map import EXTRA, MAP, UNMATCHED, ansur_columns
 FILES = {"women": "ANSUR_II_FEMALE_Public.csv", "men": "ANSUR_II_MALE_Public.csv"}
 SEGMENT_COLUMNS = ("acromionradialelength", "radialestylionlength", "sleeveoutseam")
 LB_KG = 0.45359237
+CM_PER_IN = 2.54
 DOD_RACE = {1: "white", 2: "black", 3: "hispanic", 4: "asian", 5: "native american", 6: "pacific islander", 8: "other"}
 
 
@@ -30,6 +31,7 @@ class Table:
     cm: dict[str, np.ndarray]  # every matched template measure and the extra mesh measures, nan where a source column is blank
     weight_self_kg: np.ndarray  # the weight the person reported (Weightlbs), what a customer would type
     segments: dict[str, np.ndarray]  # acromion to radiale, radiale to stylion and the sleeve outseam, cm
+    height_self_cm: np.ndarray | None = None  # the height the person reported (Heightin, whole inches), what a customer would type
 
     @property
     def bmi(self) -> np.ndarray:
@@ -56,7 +58,7 @@ def _number(text: str) -> float:
 
 def read_csv(path: Path) -> dict[str, np.ndarray]:
     """The columns the map needs plus stature, weight, age and race, as float arrays (blank cells are nan)."""
-    wanted = set(ansur_columns()) | {"stature", "weightkg", "Weightlbs", "Age", "DODRace", *SEGMENT_COLUMNS}
+    wanted = set(ansur_columns()) | {"stature", "weightkg", "Weightlbs", "Heightin", "Age", "DODRace", *SEGMENT_COLUMNS}
     with path.open(encoding="latin-1", newline="") as f:
         reader = csv.DictReader(f)
         missing = wanted - set(reader.fieldnames or ())
@@ -91,5 +93,5 @@ def load(folder: Path) -> dict[str, Table]:
                 total = total + coef * raw[col]
             cm[measure] = total / 10.0
         segments = {c: raw[c] / 10.0 for c in SEGMENT_COLUMNS}
-        out[sex] = Table(sex, len(height), height, raw["weightkg"] / 10.0, raw["Age"], raw["DODRace"], cm, raw["Weightlbs"] * LB_KG, segments)
+        out[sex] = Table(sex, len(height), height, raw["weightkg"] / 10.0, raw["Age"], raw["DODRace"], cm, raw["Weightlbs"] * LB_KG, segments, raw["Heightin"] * CM_PER_IN)
     return out

@@ -183,3 +183,41 @@ def test_sleeve_outseam_follows_the_outside_of_the_arm_from_the_acromion_to_the_
     quarter_arc_excess = (np.pi / 2 - 1.0) * radius * 100  # the shoulder's dome: a quarter circle of the radius against its straight drop
     assert surface == pytest.approx(chord + quarter_arc_excess, abs=0.15)
     assert landmarks.sleeve_outseam(tape) == pytest.approx(surface, abs=0.15)
+
+
+def test_photo_score_weights_subjects_and_counts_the_target_share():
+    from dataset_validation import photos
+
+    err = np.array([0.5, -1.0, 3.0, -4.0])
+    w = np.array([0.4, 0.4, 0.1, 0.1])
+    s = photos.score(err, w, "bust")
+    assert s["mae"]["value"] == pytest.approx(0.4 * 0.5 + 0.4 * 1.0 + 0.1 * 3.0 + 0.1 * 4.0)
+    assert s["bias"]["value"] == pytest.approx(0.4 * 0.5 - 0.4 * 1.0 + 0.1 * 3.0 - 0.1 * 4.0)
+    assert s["within_target"] == pytest.approx(0.8)  # the two errors under 2.0 cm carry 80% of the weight
+    assert s["mae"]["ci"][0] <= s["mae"]["value"] <= s["mae"]["ci"][1]
+    assert photos.score(err, w, "shoulder")["target"] == 1.5
+
+
+def test_photo_worst_cases_are_the_largest_absolute_errors():
+    from dataset_validation import photos
+
+    rows = [{"id": k} for k in "abc"]
+    out = photos.worst(rows, np.array([10.0, 20.0, 30.0]), np.array([11.0, 15.0, 30.5]), k=2)
+    assert [d["id"] for d in out] == ["b", "a"] and out[0]["error_cm"] == 5.0
+
+
+def test_photo_guess_is_fitted_without_the_scored_subjects():
+    from dataset_validation import photos
+
+    rng = np.random.default_rng(5)
+    n = 400
+    h = rng.normal(170, 8, n)
+    w = rng.normal(70, 10, n)
+    cm = {name: 0.5 * h + 0.3 * w + rng.normal(0, 1, n) for name in photos.matched("men")}
+    t = ansur.Table("men", n, h, w, np.full(n, 30.0), np.full(n, 1.0), cm, w + 1.0, {}, h + 2.0)
+    truths = {f"s{i}": {"sex": "men", "meta": {"ansur_row": i}} for i in range(5)}
+    t.cm["chest"][:5] += 1000.0  # a scored subject leaking into the fit would drag every guess up
+    guess = photos.prior_guess({"men": t}, truths)
+    for i in range(5):
+        assert guess["exact"][f"s{i}"]["chest"] == pytest.approx(0.5 * h[i] + 0.3 * w[i], abs=1.0)
+        assert guess["self"][f"s{i}"]["chest"] == pytest.approx(0.5 * (h[i] + 2.0) + 0.3 * (w[i] + 1.0), abs=1.0)

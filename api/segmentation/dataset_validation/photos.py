@@ -1,0 +1,368 @@
+"""E. The photo estimators on real-shaped bodies, scored against the real people's own tape.
+
+No public set pairs photos of people with their tape. So each subject's body from the oracle fit of C (`all_matched`: an Anny body fitted to
+the subject's own ANSUR II tape) is posed as the capture guide asks (front arms 40 to 50 degrees out, side 5 to 12) and rendered as front and
+side photos the way the synthetic benchmark renders them. An estimator reads those photos with a height (the measured stature, or the
+height the person reported, as a customer types it) and its answer is compared with the subject's ANSUR tape, with the mesh's own tape
+(the photo-reading error alone) and with the guess from height and weight. The photos are SYNTHETIC: a mannequin of a real person's shape,
+never a photo of a person, so this cannot show what real clothes, hair, light or cameras do.
+
+    render   FIT_DIR --ansur DIR --out SET_DIR [--workers 2]
+    estimate SET_DIR --method anny_fit_v1 --heights exact self --out FILE.jsonl [--workers 2]
+    summarise SET_DIR --ansur DIR --estimates NAME=FILE.jsonl ... --out RESULTS.json
+
+Run from api/segmentation with `python -I -c "import sys; sys.path.insert(0, '.'); from dataset_validation.photos import main; raise SystemExit(main())" ...`.
+"""
+
+import argparse
+import json
+import multiprocessing as mp
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+from benchmark.fields import TEMPLATES
+from dataset_validation.analysis import interval, verdict
+from dataset_validation.ansur import Table, load
+from dataset_validation.measure_map import MAP, UNMATCHED, target_of
+from dataset_validation.prior import fit_predict
+
+SEED = 20261207
+BOOT = 2000
+FRONT_DEG = (40.0, 50.0)  # the capture guide's arms (benchmark/synth/generate.py FRONT_DEG, SIDE_DEG)
+SIDE_DEG = (5.0, 12.0)
+LABEL = "SYNTHETIC photos of an Anny body fitted to a real ANSUR II subject's own tape (C, all_matched); not a photo of a person"
+HEIGHTS = ("exact", "self")  # the measured stature; the height the person reported (Heightin)
+
+
+def subject_id(sex: str, row: int) -> str:
+    return f"ansur_{sex}_{row:04d}"
+
+
+def matched(sex: str) -> tuple[str, ...]:
+    """The template's measures that have an ANSUR II column (direct or proxy)."""
+    return tuple(n for n in TEMPLATES[sex] if MAP[n].tier != UNMATCHED)
+
+
+# ---- render ----------------------------------------------------------------------------------------------------------------------------
+
+_W: dict = {}
+
+
+def _init_render(size: tuple[int, int]) -> None:
+    import torch
+
+    torch.set_num_threads(1)
+    from anny_fit.body import FitModel
+
+    _W["model"] = FitModel()
+    _W["size"] = size
+
+
+def render_subject(model, job: dict, size: tuple[int, int]) -> dict:
+    """One subject's photos and truth.json content; the measures are taped on the front-pose mesh the front photo shows."""
+    from benchmark.body_truth import BodyTape
+    from benchmark.synth.anny_body import arm_pose
+    from benchmark.synth.generate import HELDOUT, draw_look
+    from benchmark.synth.render import render
+    from dataset_validation.fit import to_stature
+
+    bodies, sex, stature = model.bodies, job["sex"], job["height_cm"]
+    rng = np.random.default_rng([SEED, job["row"], 0 if sex == "women" else 1])
+    front_deg, side_deg = float(rng.uniform(*FRONT_DEG)), float(rng.uniform(*SIDE_DEG))
+    meshes = {}
+    for view, deg in (("front", front_deg), ("side", side_deg)):
+        body = bodies.build(job["shape"], arm_pose(bodies, job["shape"], deg, 80))
+        meshes[view] = to_stature(body.vertices, body.joints, stature / 100.0)
+    v, j = meshes["front"]
+    truth = BodyTape(v, model.faces, j, bodies.arm_mask, bodies.waist_ring(v)).measure(sex)
+    look = draw_look(rng, HELDOUT)
+    seed = int(rng.integers(1 << 31))
+    images = {view: render(meshes[view][0], model.faces, view, bodies.region, look, size, seed + k) for k, view in enumerate(("front", "side"))}
+    data = {
+        "schema": 1,
+        "source": "synthetic-anny",
+        "label": LABEL,
+        "sex": sex,
+        "height_cm": round(stature, 1),
+        "measures": truth.cm,
+        "meta": {
+            "ansur_row": job["row"],
+            "sample_weight": job["weight"],
+            "height_self_cm": job["height_self_cm"],
+            "weight_kg": job["weight_kg"],
+            "weight_self_kg": job["weight_self_kg"],
+            "dod_race": job["race"],
+            "ansur_cm": job["ansur_cm"],
+            "arm_abduction_deg": {"front": round(front_deg, 1), "side": round(side_deg, 1)},
+            "phenotype": {k: round(float(x), 4) for k, x in job["shape"].items()},
+            "camera": {"vfov_deg": round(look.vfov_deg, 1), "camera_height": round(look.camera_height, 3), "fill": round(look.fill, 3)},
+        },
+    }
+    return {"truth": data, "images": images}
+
+
+def _render_task(job: dict) -> str:
+    import cv2
+
+    folder = Path(job["out"]) / subject_id(job["sex"], job["row"])
+    if (folder / "truth.json").exists():
+        return f"{folder.name}: kept"
+    try:
+        res = render_subject(_W["model"], job, _W["size"])
+    except Exception as e:  # one body the tape cannot read is recorded, never the end of the run
+        return f"{folder.name}: FAILED {type(e).__name__}: {e}"
+    folder.mkdir(parents=True, exist_ok=True)
+    for view, img in res["images"].items():
+        cv2.imwrite(str(folder / f"{view}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    (folder / "truth.json").write_text(json.dumps(res["truth"], indent=2) + "\n", encoding="utf-8")
+    return f"{folder.name}: {res['truth']['height_cm']} cm"
+
+
+def render_jobs(fit_dir: Path, tables: dict[str, Table], out: Path, run_name: str = "all_matched") -> list[dict]:
+    """One job per sampled subject whose oracle fit has a body; the sample weights come from the fit's own sample (fit_sample.json)."""
+    sample = json.loads((fit_dir / "fit_sample.json").read_text(encoding="utf-8"))
+    jobs = []
+    for sex, t in tables.items():
+        weights = dict(zip(sample[sex]["rows"], sample[sex]["weights"], strict=True))
+        for line in (fit_dir / f"fit_{run_name}_{sex}.jsonl").read_text(encoding="utf-8").splitlines():
+            r = json.loads(line)
+            if not r.get("final"):
+                continue
+            i = r["row"]
+            jobs.append(
+                {
+                    "out": str(out),
+                    "sex": sex,
+                    "row": i,
+                    "weight": weights[i],
+                    "shape": r["final"]["shape"],
+                    "height_cm": float(t.height_cm[i]),
+                    "height_self_cm": float(t.height_self_cm[i]),
+                    "weight_kg": float(t.weight_kg[i]),
+                    "weight_self_kg": float(t.weight_self_kg[i]),
+                    "race": int(t.race[i]),
+                    "ansur_cm": {n: round(float(t.cm[n][i]), 2) for n in matched(sex)},
+                }
+            )
+    return jobs
+
+
+# ---- estimate --------------------------------------------------------------------------------------------------------------------------
+
+
+def _init_estimate(method: str) -> None:
+    import torch
+
+    torch.set_num_threads(1)
+    from benchmark.run import build_pipeline
+
+    _W["pipeline"], _W["analyzer"] = build_pipeline(method)
+
+
+def _estimate_task(job: dict) -> dict:
+    from benchmark.dataset import load_subject
+    from benchmark.run import measure_subject
+
+    s = load_subject(Path(job["folder"]))
+    meta = json.loads((s.path / "truth.json").read_text(encoding="utf-8"))["meta"]
+    height = s.height_cm if job["heights"] == "exact" else float(meta["height_self_cm"])
+    pipeline = _W["pipeline"]
+    started = time.perf_counter()
+    out = {"id": s.id, "sex": s.sex, "heights": job["heights"], "height_cm": height}
+    try:
+        result = measure_subject(pipeline, s, height)
+    except Exception as e:  # recorded, never the end of the run
+        return out | {"status": "error", "error": f"{type(e).__name__}: {e}", "seconds": time.perf_counter() - started}
+    out |= {"status": result["status"], "seconds": time.perf_counter() - started}
+    if result["status"] != "measured":
+        out |= {"qc": result.get("qc"), "refusal": getattr(pipeline, "last_refusal", None)}
+    else:
+        out |= {
+            "height_suspect": bool(result["meta"].get("height_suspect")),
+            "cm": {m["name"]: m["value_cm"] for m in result["measurements"]},
+        }
+    return out
+
+
+def estimate(set_dir: Path, method: str, heights: tuple[str, ...], out: Path, workers: int) -> int:
+    """Every subject at every height, appended to `out` as it lands; subjects already in `out` are kept (a run resumes)."""
+    done = set()
+    if out.exists():
+        done = {(r["id"], r["heights"]) for r in map(json.loads, out.read_text(encoding="utf-8").splitlines())}
+    folders = sorted(p for p in set_dir.iterdir() if (p / "truth.json").exists())
+    jobs = [{"folder": str(p), "heights": h} for h in heights for p in folders if (p.name, h) not in done]
+    print(f"{method}: {len(jobs)} captures to read ({len(done)} kept)", flush=True)
+    started = time.time()
+    with mp.get_context("spawn").Pool(workers, _init_estimate, (method,)) as pool:
+        for k, res in enumerate(pool.imap_unordered(_estimate_task, jobs, chunksize=1), 1):
+            res["method"] = method
+            with out.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(res) + "\n")
+            if k % 20 == 0:
+                print(f"{method} {k}/{len(jobs)} {time.time() - started:.0f} s", flush=True)
+    return len(jobs)
+
+
+# ---- summarise -------------------------------------------------------------------------------------------------------------------------
+
+
+def weighted(values: np.ndarray, w: np.ndarray, idx: np.ndarray) -> dict:
+    """Weighted mean with its 95% interval over subjects (the bootstrap draws are row indices into `values`)."""
+    point = float((values * w).sum() / w.sum())
+    draws = (values[idx] * w[idx]).sum(axis=1) / w[idx].sum(axis=1)
+    return {"value": point, "ci": interval(draws)}
+
+
+def score(err: np.ndarray, w: np.ndarray, name: str, seed: int = SEED) -> dict:
+    """MAE and bias with intervals, the weighted share within the target and the verdict, of errors (estimate minus tape) of one measure."""
+    idx = np.random.default_rng(seed).integers(0, len(err), (BOOT, len(err)))
+    a = np.abs(err)
+    mae = weighted(a, w, idx)
+    target = target_of(name)
+    return {
+        "n": int(len(err)),
+        "mae": mae,
+        "bias": weighted(err, w, idx),
+        "within_target": float((w * (a <= target)).sum() / w.sum()),
+        "target": target,
+        "verdict": verdict(mae["ci"], target),
+    }
+
+
+def worst(rows: list[dict], est: np.ndarray, tape: np.ndarray, k: int = 5) -> list[dict]:
+    """The `k` subjects with the largest error against the tape, largest first."""
+    items = [{"id": r["id"], "error_cm": round(float(x - y), 2), "estimate": float(x), "tape": float(y)} for r, x, y in zip(rows, est, tape, strict=True)]
+    return sorted(items, key=lambda d: -abs(d["error_cm"]))[:k]
+
+
+def read_set(set_dir: Path) -> dict[str, dict]:
+    return {p.name: json.loads((p / "truth.json").read_text(encoding="utf-8")) for p in sorted(set_dir.iterdir()) if (p / "truth.json").exists()}
+
+
+def prior_guess(tables: dict[str, Table], truths: dict[str, dict]) -> dict[str, dict[str, dict[str, float]]]:
+    """Per subject, per measure: the height-and-weight guess fitted on every ANSUR subject of the sex outside the sample, from the measured
+    stature and weight (`exact`) and from the height and weight the person reported (`self`)."""
+    out: dict[str, dict[str, dict[str, float]]] = {"exact": {}, "self": {}}
+    for sex, t in tables.items():
+        ids = [k for k, v in truths.items() if v["sex"] == sex]
+        rows = np.array([truths[k]["meta"]["ansur_row"] for k in ids], dtype=int)
+        train = np.ones(t.n, dtype=bool)
+        train[rows] = False
+        for n in matched(sex):
+            ok = train & np.isfinite(t.cm[n]) & np.isfinite(t.weight_kg)
+            fitted = (t.height_cm[ok], t.weight_kg[ok], t.cm[n][ok])
+            for mode, (h, w) in {"exact": (t.height_cm[rows], t.weight_kg[rows]), "self": (t.height_self_cm[rows], t.weight_self_kg[rows])}.items():
+                pred = fit_predict("height_weight", fitted, (h, w))
+                for k, p in zip(ids, pred, strict=True):
+                    out[mode].setdefault(k, {})[n] = float(p)
+    return out
+
+
+def summarise(set_dir: Path, tables: dict[str, Table], estimates: dict[str, Path]) -> dict:
+    """Per estimator, height and sex: coverage, and per measure the error against ANSUR's tape and against the mesh's, beside the guess from
+    height and weight and the mesh's own error on the same subjects (those the estimator answered)."""
+    truths = read_set(set_dir)
+    guess = prior_guess(tables, truths)
+    out: dict = {"subjects": {s: sum(v["sex"] == s for v in truths.values()) for s in TEMPLATES}, "estimators": {}}
+    for label, path in estimates.items():
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        per_est: dict = {}
+        for heights in HEIGHTS:
+            for sex in TEMPLATES:
+                recs = [r for r in records if r["heights"] == heights and r["sex"] == sex]
+                if not recs:
+                    continue
+                answered = [r for r in recs if r["status"] == "measured"]
+                refusals: dict[str, int] = {}
+                for r in recs:
+                    if r["status"] != "measured":
+                        why = r.get("refusal") or (r.get("qc") or {}).get("code") or r.get("error", "error")
+                        refusals[why] = refusals.get(why, 0) + 1
+                block = {
+                    "subjects": len(recs),
+                    "answered": len(answered),
+                    "refused": refusals,
+                    "seconds_median": float(np.median([r["seconds"] for r in recs])),
+                    "measures": {},
+                }
+                for n in matched(sex):
+                    rows = [r for r in answered if n in r["cm"]]
+                    if len(rows) < 2:
+                        continue
+                    t = [truths[r["id"]] for r in rows]
+                    w = np.array([x["meta"]["sample_weight"] for x in t])
+                    est = np.array([r["cm"][n] for r in rows])
+                    tape = np.array([x["meta"]["ansur_cm"][n] for x in t])
+                    mesh = np.array([x["measures"][n] for x in t])
+                    prior = np.array([guess[heights][r["id"]][n] for r in rows])
+                    block["measures"][n] = {
+                        "tier": MAP[n].tier,
+                        "estimate_vs_tape": score(est - tape, w, n),
+                        "estimate_vs_mesh": score(est - mesh, w, n),
+                        "mesh_vs_tape": score(mesh - tape, w, n),
+                        "guess_vs_tape": score(prior - tape, w, n),
+                        "worst": worst(rows, est, tape),
+                    }
+                per_est[f"{heights}/{sex}"] = block
+        out["estimators"][label] = per_est
+    return out
+
+
+# ---- main ------------------------------------------------------------------------------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="stage", required=True)
+    r = sub.add_parser("render")
+    r.add_argument("fit_dir", type=Path)
+    r.add_argument("--ansur", type=Path, required=True)
+    r.add_argument("--out", type=Path, required=True)
+    r.add_argument("--workers", type=int, default=2)
+    r.add_argument("--size", default="960x1280")
+    r.add_argument("--limit", type=int, default=0)
+    e = sub.add_parser("estimate")
+    e.add_argument("set_dir", type=Path)
+    e.add_argument("--method", required=True)
+    e.add_argument("--heights", nargs="+", choices=HEIGHTS, default=list(HEIGHTS))
+    e.add_argument("--out", type=Path, required=True)
+    e.add_argument("--workers", type=int, default=2)
+    s = sub.add_parser("summarise")
+    s.add_argument("set_dir", type=Path)
+    s.add_argument("--ansur", type=Path, required=True)
+    s.add_argument("--estimates", nargs="+", required=True, help="LABEL=FILE.jsonl")
+    s.add_argument("--out", type=Path, required=True)
+    args = ap.parse_args(argv)
+
+    if args.stage == "render":
+        jobs = render_jobs(args.fit_dir, load(args.ansur), args.out)
+        if args.limit:
+            jobs = jobs[: args.limit]
+        args.out.mkdir(parents=True, exist_ok=True)
+        size = tuple(int(x) for x in args.size.split("x"))
+        failed = 0
+        with mp.get_context("spawn").Pool(args.workers, _init_render, (size,)) as pool:
+            for k, line in enumerate(pool.imap_unordered(_render_task, jobs, chunksize=1), 1):
+                failed += "FAILED" in line
+                print(f"{k}/{len(jobs)} {line}", flush=True)
+        print(f"rendered {len(jobs) - failed} of {len(jobs)}", flush=True)
+        return 0 if failed < len(jobs) else 1
+    if args.stage == "estimate":
+        n = estimate(args.set_dir, args.method, tuple(args.heights), args.out, args.workers)
+        print(f"read {n} captures into {args.out}", flush=True)
+        return 0
+    estimates = dict(x.split("=", 1) for x in args.estimates)
+    res = summarise(args.set_dir, load(args.ansur), {k: Path(v) for k, v in estimates.items()})
+    if not any(res["estimators"].values()):
+        print("no estimate read", file=sys.stderr)
+        return 1
+    args.out.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {args.out}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

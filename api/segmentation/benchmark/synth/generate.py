@@ -118,6 +118,27 @@ def sample_params(rng: np.random.Generator, template: str, profile: Profile) -> 
     return params, float(np.clip(rng.normal(mean, sd), lo, hi))
 
 
+def draw_look(rng: np.random.Generator, profile: Profile) -> Look:
+    """Clothes, light, framing and camera of one subject's photos, drawn as the profile says."""
+    if profile.random_colours:
+        skin, top, bottom = (tuple(int(c) for c in rng.integers(40, 235, 3)) for _ in range(3))
+    else:
+        skin, top, bottom = SKIN[int(rng.integers(len(SKIN)))], TOPS[int(rng.integers(len(TOPS)))], BOTTOMS[int(rng.integers(len(BOTTOMS)))]
+    look = Look(
+        skin_bgr=skin,
+        top_bgr=top,
+        bottom_bgr=bottom,
+        fill=float(rng.uniform(*profile.fill)),
+        light=(float(rng.uniform(0.2, 0.5)), float(rng.uniform(0.4, 0.7))),
+        noise_sigma=float(rng.uniform(*profile.noise)),
+        shift=(float(rng.uniform(-profile.shift[0], profile.shift[0])), float(rng.uniform(-profile.shift[1], profile.shift[1]))),
+    )
+    if profile.varied_camera:
+        (v_lo, v_hi), (c_lo, c_hi) = profile.varied_camera
+        look = replace(look, vfov_deg=float(rng.uniform(v_lo, v_hi)), camera_height=float(rng.uniform(c_lo, c_hi)))
+    return look
+
+
 def make_subject(
     bodies: AnnyBodies,
     anthro,
@@ -149,22 +170,7 @@ def make_subject(
             print(f"  resampling: outside the vault advisory range: {odd}", file=sys.stderr)
             continue
         side = bodies.build(params, arm_pose(bodies, params, side_deg, profile.pose_steps))
-        if profile.random_colours:
-            skin, top, bottom = (tuple(int(c) for c in rng.integers(40, 235, 3)) for _ in range(3))
-        else:
-            skin, top, bottom = SKIN[int(rng.integers(len(SKIN)))], TOPS[int(rng.integers(len(TOPS)))], BOTTOMS[int(rng.integers(len(BOTTOMS)))]
-        look = Look(
-            skin_bgr=skin,
-            top_bgr=top,
-            bottom_bgr=bottom,
-            fill=float(rng.uniform(*profile.fill)),
-            light=(float(rng.uniform(0.2, 0.5)), float(rng.uniform(0.4, 0.7))),
-            noise_sigma=float(rng.uniform(*profile.noise)),
-            shift=(float(rng.uniform(-profile.shift[0], profile.shift[0])), float(rng.uniform(-profile.shift[1], profile.shift[1]))),
-        )
-        if profile.varied_camera:
-            (v_lo, v_hi), (c_lo, c_hi) = profile.varied_camera
-            look = replace(look, vfov_deg=float(rng.uniform(v_lo, v_hi)), camera_height=float(rng.uniform(c_lo, c_hi)))
+        look = draw_look(rng, profile)
         seed = int(rng.integers(1 << 31))
         img_front = render(front.vertices, bodies.faces, "front", bodies.region, look, size, seed)
         img_side = render(side.vertices, bodies.faces, "side", bodies.region, look, size, seed + 1)
