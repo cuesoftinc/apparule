@@ -16,8 +16,8 @@ import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show Scaffold, TextField, TextInputAction, WidgetsApp;
@@ -273,12 +273,11 @@ void _expectCentredState(WidgetTester tester, Size window, String name) {
 }
 
 /// A widget test on the iPad platform.
-void _iosTest(String description, WidgetTesterCallback callback) =>
-    testWidgets(
-      description,
-      callback,
-      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-    );
+void _iosTest(String description, WidgetTesterCallback callback) => testWidgets(
+  description,
+  callback,
+  variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+);
 
 void main() {
   group('the family takes region frames on the iPad', () {
