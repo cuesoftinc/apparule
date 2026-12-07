@@ -204,8 +204,13 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 		}
 		if in.ProfileLocation != nil || in.ClearLocation {
 			loc := in.ProfileLocation
-			if loc != nil && (loc.City == "" || loc.State == "" || loc.Country == "") {
-				return invalid("profile_location needs city, state and country")
+			if loc != nil {
+				// A country alone is a location (payouts need only it); a city
+				// or state needs its country.
+				loc.City, loc.State, loc.Country = strings.TrimSpace(loc.City), strings.TrimSpace(loc.State), strings.TrimSpace(loc.Country)
+				if loc.Country == "" {
+					return invalid("profile_location needs a country")
+				}
 			}
 			patch.ProfileLocation = &loc
 		}
