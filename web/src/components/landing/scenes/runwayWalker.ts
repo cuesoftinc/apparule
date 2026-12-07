@@ -126,9 +126,11 @@ export async function loadWalker(
     if (mesh.morphTargetInfluences) mesh.morphTargetInfluences.fill(0);
     const source = mesh.material as MeshStandardMaterial;
     if (source.name === "gown") {
-      // silk-like: a sheen over the print, and both faces drawn where the hem turns
+      // silk-like: a sheen over the print, and both faces drawn where the hem turns; the
+      // print's cream is a dyed cloth's white (about 0.7), not a screen's, so a spot never burns it
       gown = new MeshPhysicalMaterial({
         map: source.map,
+        color: new Color(0.82, 0.82, 0.82),
         normalMap: source.normalMap,
         roughness: 0.5,
         metalness: 0,

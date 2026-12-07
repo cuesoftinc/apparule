@@ -250,7 +250,7 @@ def curtain(name, width, height, loc, mat, depth=0.06, folds=0.32):
 # Light: a warm, pale hall with a pale lacquered runway; Dark: a black box with black lacquer,
 # lit only by the spots' pools and a faint glow from backstage.
 if DARK:
-    LACQUER = (0.012, 0.011, 0.011)
+    LACQUER = (0.03, 0.028, 0.027)
     WALL = (0.022, 0.02, 0.019)
     FLOOR = (0.016, 0.016, 0.017)
     CEIL = (0.008, 0.008, 0.008)
@@ -413,7 +413,8 @@ vs.inputs["Density"].default_value = 0.05 if DARK else 0.035
 vs.inputs["Anisotropy"].default_value = 0.3
 haze_mat.node_tree.links.new(vs.outputs[0], hn["Material Output"].inputs["Volume"])
 haze_box = box("backstage_air", (DOOR_W, PASSAGE - 0.3, DOOR_H - 0.05), (0, WALL_Y + PASSAGE / 2 + 0.05, DOOR_H / 2), haze_mat)
-box("led_head", (DOOR_W + 6, 0.05, 0.06), (0, WALL_Y - 0.05, DOOR_H + 0.7), led_mat)
+# the strip over the door, kept out of the lacquer's gloss, where it lay as faint bars at the frame's foot
+box("led_head", (DOOR_W + 6, 0.05, 0.06), (0, WALL_Y - 0.05, DOOR_H + 0.7), led_mat).visible_glossy = False
 # side walls and ceiling
 for sign in (-1, 1):
     box("side", (0.4, 60, WALL_H + RISE), (sign * (SIDE_X + 0.2), 9, (WALL_H - RISE) / 2), wall_mat)
@@ -478,9 +479,10 @@ def area(name, loc, size, energy, color, rot=(0, 0, 0), shape="RECTANGLE"):
     return obj
 
 
-# soft overhead washes: on the runway (Light only) and on the audience, so the dark is not black
+# soft overhead washes: on the runway (Light only: a pale hall lit evenly, so she is never burnt
+# walking into a spot) and on the audience, so the dark is not black
 if not DARK:
-    wash = area("runway_wash", (0, 8, WALL_H - 0.5), (3.0, 20), 420, (1.0, 0.92, 0.82), shape="ELLIPSE")
+    wash = area("runway_wash", (0, 8, WALL_H - 0.5), (3.0, 20), 900, (1.0, 0.92, 0.82), shape="ELLIPSE")
     wash.visible_glossy = False
 for sign in (-1, 1):
     cw = area("crowd_wash", (sign * (FIRST_X + 1.5), 9, WALL_H - 0.5), (3, 20), 2.5 if DARK else 26, (0.84, 0.87, 1.0), shape="ELLIPSE")

@@ -71,7 +71,7 @@ export const FLOOR_LOOK: Record<
   light: {
     reflection: 0.45,
     shadow: 0.85,
-    ambient: 60,
+    ambient: 7,
     contact: 0.5,
     grain: 0.028,
     black: 7 / 255,
@@ -79,7 +79,7 @@ export const FLOOR_LOOK: Record<
   dark: {
     reflection: 0.6,
     shadow: 0.85,
-    ambient: 2.5,
+    ambient: 1,
     contact: 0.7,
     grain: 0.042,
     black: 7 / 255,
