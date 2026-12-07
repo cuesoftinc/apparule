@@ -55,6 +55,12 @@ func TestAdsRateCardIsTheSeedPerCurrencyAndDerivesTheRest(t *testing.T) {
 	if !available["NGN"] || available["GBP"] {
 		t.Fatalf("availability %v", available)
 	}
+	// No currency named: the card assumes none, prices nothing and lists the
+	// currencies to pick from.
+	r = a.must(t, a.call(t, d, "GET", "/ads/rate-card", nil), 200)
+	if r.Body["currency"] != "" || len(r.Body["placements"].([]any)) != 0 || r.num("min_budget_minor") != 0 || len(r.Body["supported_currencies"].([]any)) == 0 {
+		t.Fatalf("no currency: %s", r.Raw)
+	}
 }
 
 func TestAdsEstimateNeverNamesAReachUnderAThousand(t *testing.T) {

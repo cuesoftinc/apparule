@@ -272,6 +272,7 @@ paths:
         - { name: q, in: query, schema: { type: string } }
         - { name: tags, in: query, schema: { type: string } }
         - { name: price_band, in: query, schema: { enum: [budget, mid, premium] } }
+        - { name: price_currency, in: query, description: "The currency price_band is read in; a band without one filters nothing", schema: { type: string, pattern: "^[A-Z]{3}$" } }
         - { $ref: "#/components/parameters/Cursor" }
       responses: { "200": { description: Posts page } }
   /api/v1/posts:

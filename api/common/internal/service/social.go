@@ -84,7 +84,7 @@ func (s *Services) Explore(ctx context.Context, p *Principal, f repository.Explo
 	if f.MaxTurnaroundDays > 0 {
 		turnaround = strconv.Itoa(f.MaxTurnaroundDays)
 	}
-	fingerprint := strings.Join([]string{"explore", f.Q, strings.Join(f.Tags, ","), f.PriceBand, turnaround, near}, "|")
+	fingerprint := strings.Join([]string{"explore", f.Q, strings.Join(f.Tags, ","), f.PriceBand, f.PriceCurrency, turnaround, near}, "|")
 	return s.rankedPage(ctx, p, fingerprint, cursor, limit, func(tx pgx.Tx) ([]string, error) {
 		var home *model.Location
 		if f.NearMe {

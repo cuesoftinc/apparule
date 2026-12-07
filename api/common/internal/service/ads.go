@@ -139,20 +139,21 @@ func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*mod
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}
+	// No currency named: the card names none and lists the currencies to
+	// pick (C72), with no prices; none is assumed.
 	cur = strings.ToUpper(strings.TrimSpace(cur))
-	if cur == "" {
-		cur = "NGN"
-	}
-	out := &model.AdRateCard{Currency: cur}
+	out := &model.AdRateCard{Currency: cur, Placements: []model.AdRatePlacement{}}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		rates, err := adRates(ctx, tx, cur)
-		if err != nil {
-			return err
+		if cur != "" {
+			rates, err := adRates(ctx, tx, cur)
+			if err != nil {
+				return err
+			}
+			for _, pl := range []string{ads.PlacementFeed, ads.PlacementStory} {
+				out.Placements = append(out.Placements, model.AdRatePlacement{Placement: pl, CPMMinor: rates[pl], MinBudgetMinor: adMinBudget(rates, []string{pl})})
+			}
+			out.MinBudgetMinor = adMinBudget(rates, []string{ads.PlacementFeed, ads.PlacementStory})
 		}
-		for _, pl := range []string{ads.PlacementFeed, ads.PlacementStory} {
-			out.Placements = append(out.Placements, model.AdRatePlacement{Placement: pl, CPMMinor: rates[pl], MinBudgetMinor: adMinBudget(rates, []string{pl})})
-		}
-		out.MinBudgetMinor = adMinBudget(rates, []string{ads.PlacementFeed, ads.PlacementStory})
 		codes, err := repository.AdRateCurrencies(ctx, tx)
 		if err != nil {
 			return err

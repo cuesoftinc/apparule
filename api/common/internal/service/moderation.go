@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -368,8 +369,9 @@ func (s *Services) CutLiveStream(ctx context.Context, tx pgx.Tx, streamID, reaso
 	return err
 }
 
-// ExploreFilter parses explore's query (api.md §5).
-func ExploreFilter(q, tags, band, turnaround, near string) repository.ExploreFilter {
+// ExploreFilter parses explore's query (api.md §5). A price band is read in
+// priceCurrency; without one it filters nothing.
+func ExploreFilter(q, tags, band, priceCurrency, turnaround, near string) repository.ExploreFilter {
 	f := repository.ExploreFilter{Q: strings.TrimSpace(q)}
 	for _, t := range strings.Split(tags, ",") {
 		if t = strings.ToLower(strings.TrimSpace(t)); t != "" {
@@ -378,6 +380,9 @@ func ExploreFilter(q, tags, band, turnaround, near string) repository.ExploreFil
 	}
 	if band == "budget" || band == "mid" || band == "premium" {
 		f.PriceBand = band
+	}
+	if code := strings.ToUpper(strings.TrimSpace(priceCurrency)); currency.Known(code) {
+		f.PriceCurrency = code
 	}
 	if n := atoiPositive(turnaround); n > 0 {
 		f.MaxTurnaroundDays = n
