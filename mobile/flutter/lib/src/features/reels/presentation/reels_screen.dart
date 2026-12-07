@@ -51,6 +51,9 @@ const double _playerGap = 24;
 /// The Header sits 12 below the card's top edge on the iPad frames.
 const double _playerHeaderTop = 12;
 
+/// The comments panel's width beside the player on a tall portrait window.
+const double _portraitPanel = 380;
+
 /// The card's top and bottom margin on the iPad frames: 24 on a 744 high
 /// window (landscape), 38 on 1133 and 40 on 1194 (portrait).
 double playerInset(double windowHeight) =>
@@ -375,10 +378,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       width = math.max<double>(0, room);
       height = size.height - 2 * inset;
     } else if (panel) {
-      width = math.max<double>(
-        0,
-        math.min(fromHeight, (room - _playerGap) / 2),
-      );
+      // A tall portrait window gives the player all but a 380 panel, so it
+      // grows into the height; landscape splits the width as Figma does.
+      final share = AdaptiveMetrics.isLandscape(context.windowSize)
+          ? (room - _playerGap) / 2
+          : room - _playerGap - _portraitPanel;
+      width = math.max<double>(0, math.min(fromHeight, share));
       height = width * 16 / 9;
     } else if (!AdaptiveMetrics.isLandscape(context.windowSize)) {
       // Portrait: the player takes the width beside the rail and the full
