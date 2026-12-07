@@ -301,6 +301,21 @@ function PostFooter({ post }: { post: FeedPostContent }) {
   );
 }
 
+/** The photo of a look or designer card: at least `minHeight`, and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
+function CardPhoto({
+  minHeight,
+  children,
+}: {
+  minHeight: number;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative w-full flex-1" style={{ minHeight }}>
+      {children}
+    </div>
+  );
+}
+
 /** A look card: picture, name, designer and city, price, the Fits You badge. */
 export function LookCard({
   look,
@@ -315,12 +330,12 @@ export function LookCard({
 }) {
   return (
     <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
-      <div className="relative w-full shrink-0" style={{ height: imageHeight }}>
+      <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={look.picture}
           alt={look.alt}
           sizes={sizes}
-          className="size-full object-cover"
+          className="absolute inset-0 size-full object-cover"
           position={look.position}
         />
         {sponsored ? (
@@ -328,8 +343,8 @@ export function LookCard({
             Sponsored
           </Pill>
         ) : null}
-      </div>
-      <div className="flex flex-1 flex-col items-start gap-1 p-3">
+      </CardPhoto>
+      <div className="flex flex-col items-start gap-1 p-3">
         <h3 className={clsx(TYPE.bodyStrong, "w-full truncate")}>
           {look.name}
         </h3>
@@ -355,16 +370,16 @@ export function DesignerCard({
 }) {
   return (
     <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
-      <div className="w-full shrink-0" style={{ height: imageHeight }}>
+      <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={designer.picture}
           alt={designer.alt}
           sizes={sizes}
-          className="size-full object-cover"
+          className="absolute inset-0 size-full object-cover"
           position={designer.position}
         />
-      </div>
-      <div className="flex flex-1 flex-col items-start gap-1 p-3">
+      </CardPhoto>
+      <div className="flex flex-col items-start gap-1 p-3">
         <div className="flex w-full min-w-0 flex-col gap-0.5">
           <h3 className={clsx(TYPE.name, "w-full truncate")}>
             {designer.name}
