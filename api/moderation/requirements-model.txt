@@ -1,7 +1,7 @@
 # The real classifier (classifier/siglip.py). The image installs torch from the
 # CPU index first (see Dockerfile); the dev and CI installs do not need any of this.
 torch==2.15.0
-transformers==5.25.1
+transformers==5.26.0
 tokenizers==0.23.3
 safetensors==0.8.0
 huggingface-hub==2.5.0
