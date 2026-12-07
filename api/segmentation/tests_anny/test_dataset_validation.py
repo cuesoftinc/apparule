@@ -314,3 +314,14 @@ def test_a_route_changes_only_when_it_beats_the_trained_one_on_the_tune_half_by_
     routes = accuracy.tune_routes(recs, truths, set(truths), {"neck": "direct", "chest": "direct"})
     assert routes["neck"]["route"] == "mesh"  # 0.5 against 2.0 cm
     assert routes["chest"]["route"] == "direct"  # 0.00 against 0.02: within the margin, the trained route stays
+
+
+def test_a_route_bought_on_real_people_is_refused_when_it_costs_on_the_synthetic_held_out_captures():
+    from dataset_validation import accuracy
+
+    truths = {f"ansur_men_{i:04d}": {"sex": "men", "meta": {"sample_weight": 1.0, "ansur_cm": {"neck": 40.0}}} for i in range(20)}
+    recs = [{"id": k, "sex": "men", "direct": {"neck": 42.0}, "mesh": {"neck": 40.5}} for k in truths]
+    costly = {"heldout_mae_cm": {"neck": {"direct_typed": 0.60, "mesh": 0.90, "mean": 0.64}}}
+    free = {"heldout_mae_cm": {"neck": {"direct_typed": 0.60, "mesh": 0.62, "mean": 0.70}}}
+    assert accuracy.tune_routes(recs, truths, set(truths), {"neck": "direct"}, costly)["neck"]["route"] == "mean"  # mesh costs 0.3 cm there
+    assert accuracy.tune_routes(recs, truths, set(truths), {"neck": "direct"}, free)["neck"]["route"] == "mesh"

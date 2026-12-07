@@ -30,7 +30,8 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
         test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
-        dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos
+        dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
+        measurement-retape measurement-accuracy-predict measurement-accuracy
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -306,6 +307,21 @@ dataset-validation-photos: ## E: render the fitted bodies of a finished fit as p
 
 dataset-validation-report: ## Write the numbers into docs/measurement/dataset-validation.md
 	cd api/segmentation && $(call DV_PY,report) $(VALIDATION_OUT) --doc ../../docs/measurement/dataset-validation.md --benchmark $(BENCH_EXACT) $(BENCH_TYPED)
+
+# Round 2 (docs/measurement/real-people-accuracy.md): the truth re-taped with the arms hanging, and the estimator scored on the held-out half of the stand-ins.
+ACCURACY_OUT ?= $(HOME)/work/apparule-measure-accuracy
+ACC_PY = $(BENCH_PY) -m dataset_validation.accuracy
+
+measurement-retape: ## Re-tape an old synthetic set (KIND=set) or feature array (KIND=npz) with the arms hanging: make measurement-retape KIND=set SRC=... DST=... [WORKERS=4]
+	cd api/segmentation && $(BENCH_PY) -I -c "import sys; sys.path.insert(0, '.'); from benchmark.synth.retape import main; raise SystemExit(main())" $(KIND) $(SRC) $(DST) --workers $(or $(WORKERS),4) --check 16
+
+measurement-accuracy-predict: ## A model's direct prediction and arms-down tape on every scoring set's cached features: make measurement-accuracy-predict MODEL=dir TAG=name [WORKERS=4]
+	cd api/segmentation && for s in ansur432 ansur432-wide; do $(ACC_PY) predict --model $(MODEL) --features $(ACCURACY_OUT)/feat/feat-$$s.npz --set $(ACCURACY_OUT)/sets/$$s --heights exact self --out $(ACCURACY_OUT)/pred/$(TAG)-$$s.jsonl --workers $(or $(WORKERS),4) || exit 1; done
+	cd api/segmentation && for s in v2-heldout arms_low arms_high arms_t; do $(ACC_PY) predict --model $(MODEL) --features $(ACCURACY_OUT)/feat/feat-$$s.npz --set $(ACCURACY_OUT)/sets/synth-down/$$s --heights exact typed --out $(ACCURACY_OUT)/pred/$(TAG)-$$s.jsonl --workers $(or $(WORKERS),4) || exit 1; done
+
+measurement-accuracy: ## Score models on the held-out half of both stand-in sets and the synthetic sets, beside the estimator before: make measurement-accuracy MODELS="tag=dir ..." OUT=results.json
+	cd api/segmentation && $(ACC_PY) compare --ansur $(ANSUR) --fits $(VALIDATION_OUT) --sets $(ACCURACY_OUT)/sets --pred $(ACCURACY_OUT)/pred --models $(MODELS) \
+		--before trained=$(PHOTOS_OUT)/ansur432-anny_fit_v1.jsonl wide=$(ACCURACY_OUT)/before-wide-anny_fit_v1.jsonl --before-synth $(PHOTOS_OUT)/synth --out $(OUT)
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .

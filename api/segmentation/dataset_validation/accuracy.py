@@ -96,18 +96,21 @@ def _tape(job: dict) -> dict:
     return {"key": job["key"], "mesh": taped}
 
 
-def heights_of(truth: dict, subject_id: str, mode: str) -> float:
-    """The height an estimator is given: the stature (`exact`), the height the soldier reported (`self`), or the benchmark's typed height."""
+def heights_of(truth: dict, subject_id: str, mode: str, offset: dict[str, float] | None = None) -> float:
+    """The height an estimator is given: the stature (`exact`), the height the soldier reported (`self`), that height less the sex's mean
+    over-report (`self_corrected`, `offset` per sex), or the benchmark's typed height."""
     if mode == "exact":
         return float(truth["height_cm"])
     if mode == "self":
         return float(truth["meta"]["height_self_cm"])
+    if mode == "self_corrected":
+        return float(truth["meta"]["height_self_cm"]) - (offset or {})[truth["sex"]]
     from benchmark.run import typed_height
 
     return typed_height(subject_id, float(truth["height_cm"]))
 
 
-def predict(model_dir: Path, features: Path, set_dir: Path, heights: tuple[str, ...], workers: int) -> list[dict]:
+def predict(model_dir: Path, features: Path, set_dir: Path, heights: tuple[str, ...], workers: int, offset: dict[str, float] | None = None) -> list[dict]:
     """The learned part and the arms-down tape for every capture at every height."""
     from anny_fit.dataset import SEXES, Arrays
     from anny_fit.envelope import Envelope
@@ -123,7 +126,7 @@ def predict(model_dir: Path, features: Path, set_dir: Path, heights: tuple[str, 
     k = len(ALL_NAMES)
     records, jobs = [], []
     for mode in heights:
-        h = np.array([heights_of(truths[i], i, mode) for i in arrays.ids])
+        h = np.array([heights_of(truths[i], i, mode, offset) for i in arrays.ids])
         x = np.concatenate([to_cm(arrays.raw, h), arrays.sex[:, None].astype(float)], axis=1)
         members = net.predict_members(x)
         mean, sd = members.mean(axis=0), members.std(axis=0)
@@ -286,9 +289,17 @@ def apply_gate(estimates: list[dict], truths: dict[str, dict], gate: dict, mode:
 # ---- routes tuned on real people -----------------------------------------------------------------------------------------------------------
 
 
-def tune_routes(records: list[dict], truths: dict[str, dict], ids: set[str], base: dict[str, str], margin: float = MARGIN_CM) -> dict[str, dict]:
+def synthetic_mae(meta: dict, name: str, route: str) -> float:
+    """The route's MAE on the model's own held-out training captures (typed heights; anny_fit/train.py), nan when not recorded."""
+    rec = meta.get("heldout_mae_cm", {}).get(name, {})
+    return float(rec.get("direct_typed" if route == "direct" else route, float("nan")))
+
+
+def tune_routes(records: list[dict], truths: dict[str, dict], ids: set[str], base: dict[str, str], meta: dict | None = None, margin: float = MARGIN_CM) -> dict[str, dict]:
     """Per measure, the route (direct, arms-down tape or their mean) with the lowest weighted MAE against the real tape on the tune half,
-    both heights and both sexes pooled; the base route is kept unless another beats it by `margin` cm. Returns {measure: {route, mae by route}}."""
+    both heights and both sexes pooled. The base route is kept unless another beats it there by `margin` cm and, on the model's own held-out
+    training captures (synthetic, never a benchmark set), is no worse than the base route by more than `margin`: so a route bought on real
+    people costs nothing measurable on synthetic bodies. Returns {measure: {route, base, tune_mae by route, synthetic_mae by route}}."""
     out: dict[str, dict] = {}
     names = sorted({n for sex in TEMPLATES for n in matched(sex)})
     for n in names:
@@ -306,8 +317,15 @@ def tune_routes(records: list[dict], truths: dict[str, dict], ids: set[str], bas
                 wts.append(t["meta"]["sample_weight"])
             maes[route] = float(np.dot(err, wts) / np.sum(wts)) if wts else float("nan")
         keep = base.get(n, "direct")
-        best = min(maes, key=maes.get)
-        out[n] = {"route": best if maes[best] < maes[keep] - margin else keep, "base": keep, "tune_mae": {k: round(v, 3) for k, v in maes.items()}}
+        synth = {route: synthetic_mae(meta or {}, n, route) for route in SOURCES}
+        allowed = [r for r in SOURCES if r == keep or not (synth[r] > synth[keep] + margin)]  # nan (not recorded) never blocks
+        best = min(allowed, key=lambda r: maes[r])
+        out[n] = {
+            "route": best if maes[best] < maes[keep] - margin else keep,
+            "base": keep,
+            "tune_mae": {k: round(v, 3) for k, v in maes.items()},
+            "synthetic_mae": {k: round(v, 3) for k, v in synth.items()},
+        }
     return out
 
 
@@ -466,6 +484,9 @@ def compare(args) -> dict:
     out: dict = {"split": {h: {sex: len(halves[h][sex]) for sex in TEMPLATES} for h in SPLITS}, "models": {}, "before": {}}
     for item in args.before or []:
         key, path = item.split("=", 1)
+        if not Path(path).is_file():
+            print(f"no estimates before for {key}: {path}", file=sys.stderr)
+            continue
         sd = standins[key]
         out["before"][key] = score_ansur({"before": read_jsonl(Path(path))}, sd["truths"], tables, sd["ids"]["score"], sd["down"])["estimators"]["before"]
     synth_truths = {s: read_truths(args.sets / "synth-down" / s) for s in SYNTHETIC if (args.sets / "synth-down" / s).is_dir()}
@@ -486,7 +507,7 @@ def compare(args) -> dict:
         base = base_routes(meta)
         recs = {k: read_jsonl(args.pred / f"{tag}-{sd['name']}.jsonl") for k, sd in standins.items()}
         wide = standins["wide"]
-        routes = tune_routes(recs["wide"], wide["truths"], wide["ids"]["tune"], base)
+        routes = tune_routes(recs["wide"], wide["truths"], wide["ids"]["tune"], base, meta)
         tuned = base | {n: r["route"] for n, r in routes.items()}
         tuned_est = {k: as_estimates(v, tuned) for k, v in recs.items()}
         gates = {mode: fit_gate(tuned_est["wide"], wide["truths"], wide["ids"]["tune"], guess[mode], mode) for mode in ("exact", "self")}
@@ -596,6 +617,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--heights", nargs="+", default=["exact"])
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--self-offset", nargs=2, type=float, metavar=("WOMEN", "MEN"), help="the mean over-report of a reported height, for `self_corrected`")
     c = sub.add_parser("compare")
     c.add_argument("--ansur", type=Path, required=True)
     c.add_argument("--fits", type=Path, required=True, help="the oracle fits' folder (fit_sample.json, fit_<run>_<sex>.jsonl)")
@@ -611,7 +633,8 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--model", type=Path, required=True)
     args = ap.parse_args(argv)
     if args.stage == "predict":
-        records = predict(args.model, args.features, args.set, tuple(args.heights), args.workers)
+        offset = dict(zip(("women", "men"), args.self_offset, strict=True)) if args.self_offset else None
+        records = predict(args.model, args.features, args.set, tuple(args.heights), args.workers, offset)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
         refused = sum(bool(r["refused"]) for r in records)
