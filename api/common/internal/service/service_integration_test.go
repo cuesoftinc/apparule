@@ -711,7 +711,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 	price := int64(4_500_000)
 	post, err := e.s.CreatePost(ctx, designer, service.PostInput{Caption: "Ankara wrap gown — made to measure", StyleTags: []string{"Ankara"},
-		BasePriceCents: &price, Media: []struct {
+		BasePriceCents: &price, Currency: "NGN", Media: []struct {
 			MediaID string `json:"media_id"`
 			URL     string `json:"url"`
 			AltText string `json:"alt_text"`
