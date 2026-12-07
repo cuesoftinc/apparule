@@ -67,6 +67,9 @@ jobs:
       - name: Check deploy images
         run: make check-deploy-registry
 
+      - name: Test deploy scripts
+        run: make test-deploy-scripts
+
   common:
     name: api/common · vet + test + build
     runs-on: ubuntu-latest

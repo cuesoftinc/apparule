@@ -83,9 +83,12 @@ Two hard-won rules, non-negotiable:
 1. **Deploy by digest from Artifact Registry, never by tag and never from
    Docker Hub** — Cloud Run pulls Docker Hub images through the `mirror.gcr.io`
    cache, which has served stale manifests for tags and lagged fresh digests
-   (7 Dec 2026: 66 failed revisions in one release). The deploy job copies each
-   digest into `<region>-docker.pkg.dev/<project>/cuesoft` and deploys that;
-   `make check-deploy-registry` fails the build otherwise.
+   (582 retried deploys, each a failed revision, across 28 releases from
+   27 Oct to 7 Dec 2026). The deploy job copies each digest into
+   `<region>-docker.pkg.dev/<project>/cuesoft`, proves the registry serves it
+   and its linux/amd64 image, and only then deploys it;
+   `make check-deploy-registry` and `make test-deploy-scripts` fail the build
+   otherwise.
 2. **WIF only** (`google-github-actions/auth`) — no JSON keys.
 
 ## 4. Runtime contract (Cloud Run) **[Decided]**

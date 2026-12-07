@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fails when a Cloud Run deploy in .github/workflows or .github/scripts takes its image from anywhere but the
-# project's Artifact Registry by digest, or when deploy-with-retry.sh retries an image Cloud Run cannot pull.
+# project's Artifact Registry by digest, when a workflow deploys before copy-to-artifact-registry.sh has verified its
+# digests there, or when deploy-with-retry.sh retries an image Cloud Run cannot pull.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -26,6 +27,14 @@ for file in "${files[@]}"; do
       echo "$file: statement $checked does not deploy from Artifact Registry by digest: ${image:0:140}"
     fi
   done <<<"$joined"
+  first_deploy=$(grep -nE 'gcloud[[:space:]]+run[[:space:]]+(deploy|services[[:space:]]+update|jobs[[:space:]]+(update|deploy))[[:space:]].*--image' "$file" | head -n 1 | cut -d: -f1)
+  if [ -n "$first_deploy" ] && [[ "$file" == .github/workflows/* ]]; then
+    first_copy=$(grep -n 'copy-to-artifact-registry\.sh' "$file" | head -n 1 | cut -d: -f1)
+    if [ -z "$first_copy" ] || [ "$first_copy" -gt "$first_deploy" ]; then
+      bad=$((bad + 1))
+      echo "$file: deploys (line $first_deploy) before copy-to-artifact-registry.sh verifies the digests in the registry"
+    fi
+  fi
 done
 
 retry=.github/scripts/deploy-with-retry.sh

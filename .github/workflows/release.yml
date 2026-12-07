@@ -228,25 +228,9 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       # Cloud Run pulls Docker Hub through mirror.gcr.io, which lags fresh digests: deploy only from the project's registry.
-      # The tag is unique per commit and digest, so the registry's immutable tags are never re-pointed.
+      # Each tag names its commit and digest, so the registry's immutable tags are never re-pointed.
       - name: Copy the images to Artifact Registry
-        run: |
-          set -euo pipefail
-          for ref in "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE"; do
-            repo=${ref%@*}
-            digest=${ref#*@}
-            source="docker.io/cuesoft/${repo##*/}@${digest}"
-            tag="sha-${GITHUB_SHA::7}-${digest:7:12}"
-            for attempt in 1 2 3; do
-              docker buildx imagetools create --tag "${repo}:${tag}" "$source" && break
-              [ "$attempt" -lt 3 ] || { echo "::error::copying $source to Artifact Registry failed"; exit 1; }
-              echo "Copy failed, retrying in 15s (attempt ${attempt})"
-              sleep 15
-            done
-            resolved=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest) || resolved=""
-            [ "$resolved" = "$digest" ] || { echo "::error::$ref resolves to '${resolved}', not the built digest"; exit 1; }
-            echo "- Copied \`$source\` to \`${repo}:${tag}\`" >> "$GITHUB_STEP_SUMMARY"
-          done
+        run: .github/scripts/copy-to-artifact-registry.sh "sha-${GITHUB_SHA::7}" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE"
 
       # Deploy by digest from Artifact Registry, never by tag and never from Docker Hub.
       # common first: it runs the database migrations on start.
