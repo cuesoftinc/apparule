@@ -8,19 +8,15 @@ import 'package:dio/dio.dart';
 ///   flags),
 ///   `GET /me/export`, `POST /me/deletion`.
 ///
-/// The API has no field for the privacy switches or the
-/// newRequests/newFollowers/freshOutfits/freshnessReminders/emailDigest
-/// switches, so those live in memory for the session. The API's four
-/// notification flags map onto the app's switches: quotes and order_status
-/// follow quotesOrderStatus, social follows likesComments, payouts is kept
-/// as read.
+/// Every switch of Settings is saved on the account: `notification_prefs`
+/// carries the seven notification switches (quotes and order_status follow
+/// quotesOrderStatus, social follows likesComments, payouts is kept as read)
+/// and `privacy_prefs` the two privacy switches.
 class ProfileRepositoryApi implements ProfileRepository {
   ProfileRepositoryApi({required this._dio});
 
   final Dio _dio;
 
-  NotificationPrefs _localPrefs = const NotificationPrefs();
-  PrivacyPrefs _privacy = const PrivacyPrefs();
   bool _payouts = true;
 
   @override
@@ -62,25 +58,29 @@ class ProfileRepositoryApi implements ProfileRepository {
       _patch(<String, Object?>{'measurement_template': template.name});
 
   @override
-  Future<Profile> setNotificationPrefs(NotificationPrefs prefs) {
-    _localPrefs = prefs;
-    return _patch(<String, Object?>{
-      'notification_prefs': <String, bool>{
-        'quotes': prefs.quotesOrderStatus,
-        'order_status': prefs.quotesOrderStatus,
-        'social': prefs.likesComments,
-        'payouts': _payouts,
-      },
-    });
-  }
+  Future<Profile> setNotificationPrefs(NotificationPrefs prefs) =>
+      _patch(<String, Object?>{
+        'notification_prefs': <String, bool>{
+          'quotes': prefs.quotesOrderStatus,
+          'order_status': prefs.quotesOrderStatus,
+          'social': prefs.likesComments,
+          'payouts': _payouts,
+          'new_requests': prefs.newRequests,
+          'new_followers': prefs.newFollowers,
+          'fresh_outfits': prefs.freshOutfits,
+          'freshness_reminders': prefs.freshnessReminders,
+          'email_digest': prefs.emailDigest,
+        },
+      });
 
   @override
-  Future<Profile> setPrivacyPrefs(PrivacyPrefs prefs) async {
-    _privacy = prefs;
-    final profile = await me();
-    if (profile == null) throw StateError('No signed-in profile');
-    return profile;
-  }
+  Future<Profile> setPrivacyPrefs(PrivacyPrefs prefs) =>
+      _patch(<String, Object?>{
+        'privacy_prefs': <String, bool>{
+          'ai_processing': prefs.aiProcessing,
+          'nearby_recommendations': prefs.nearbyRecommendations,
+        },
+      });
 
   @override
   Future<Map<String, Object?>> exportData() async {
@@ -111,17 +111,11 @@ class ProfileRepositoryApi implements ProfileRepository {
 
   Profile _profile(Map<String, dynamic> json) {
     final prefs = json['notification_prefs'] as Map<String, dynamic>?;
+    final privacy = json['privacy_prefs'] as Map<String, dynamic>?;
     final location = json['profile_location'] as Map<String, dynamic>?;
     final template = json['measurement_template'] as String?;
-    if (prefs != null) {
-      _payouts = prefs['payouts'] as bool? ?? _payouts;
-      _localPrefs = _localPrefs.copyWith(
-        quotesOrderStatus:
-            (prefs['quotes'] as bool? ?? true) &&
-            (prefs['order_status'] as bool? ?? true),
-        likesComments: prefs['social'] as bool? ?? _localPrefs.likesComments,
-      );
-    }
+    if (prefs != null) _payouts = prefs['payouts'] as bool? ?? _payouts;
+    const defaults = NotificationPrefs();
     return Profile(
       id: json['id'] as String,
       username: json['username'] as String,
@@ -139,8 +133,26 @@ class ProfileRepositoryApi implements ProfileRepository {
               state: location['state'] as String,
               country: location['country'] as String,
             ),
-      notificationPrefs: _localPrefs,
-      privacyPrefs: _privacy,
+      notificationPrefs: prefs == null
+          ? defaults
+          : NotificationPrefs(
+              quotesOrderStatus:
+                  (prefs['quotes'] as bool? ?? true) &&
+                  (prefs['order_status'] as bool? ?? true),
+              likesComments: prefs['social'] as bool? ?? true,
+              newRequests: prefs['new_requests'] as bool? ?? true,
+              newFollowers: prefs['new_followers'] as bool? ?? true,
+              freshOutfits: prefs['fresh_outfits'] as bool? ?? true,
+              freshnessReminders: prefs['freshness_reminders'] as bool? ?? true,
+              emailDigest: prefs['email_digest'] as bool? ?? false,
+            ),
+      privacyPrefs: privacy == null
+          ? const PrivacyPrefs()
+          : PrivacyPrefs(
+              aiProcessing: privacy['ai_processing'] as bool? ?? true,
+              nearbyRecommendations:
+                  privacy['nearby_recommendations'] as bool? ?? true,
+            ),
       consent: <ConsentRecord>[
         for (final record in json['consent'] as List<dynamic>? ?? <dynamic>[])
           ConsentRecord(

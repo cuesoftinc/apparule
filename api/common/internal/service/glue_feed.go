@@ -255,6 +255,54 @@ func (s *Services) Reposts(ctx context.Context, p *Principal, username, cursor s
 	return out, err
 }
 
+// Tagged is the Tagged tab: the looks designers tagged the account in, newest
+// first, under the same profile and visibility rules as the Reposts tab.
+func (s *Services) Tagged(ctx context.Context, p *Principal, username, cursor string, limit int) (model.Page[model.FeedItem], error) {
+	out := model.Page[model.FeedItem]{Items: []model.FeedItem{}}
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		accountID, _, err := visibleProfile(ctx, tx, p, username)
+		if err != nil {
+			return err
+		}
+		ids, times, err := repository.TaggedIDs(ctx, tx, p.AccountID, accountID, decodeRepostCursor(cursor), limit+1)
+		if err != nil {
+			return err
+		}
+		more := len(ids) > limit
+		if more {
+			ids, times = ids[:limit], times[:limit]
+		}
+		items, err := s.feedItems(ctx, tx, p, ids, false)
+		if err != nil {
+			return err
+		}
+		if items != nil {
+			out.Items = items
+		}
+		if more {
+			next := encodeRepostCursor(times[len(times)-1], ids[len(ids)-1])
+			out.NextCursor = &next
+		}
+		return nil
+	})
+	s.signFeedItems(ctx, out.Items)
+	return out, err
+}
+
+// UntagSelf is DELETE /posts/{id}/tags/me: a tagged account takes its own tag off.
+func (s *Services) UntagSelf(ctx context.Context, p *Principal, postID string) error {
+	if !repository.IsUUID(postID) {
+		return repository.ErrNotFound
+	}
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		ok, err := repository.UntagSelf(ctx, tx, postID, p.AccountID)
+		if err == nil && !ok {
+			return repository.ErrNotFound
+		}
+		return err
+	})
+}
+
 // BlockedAccounts is GET /blocks.
 func (s *Services) BlockedAccounts(ctx context.Context, p *Principal, pg Paging) (any, error) {
 	var list []model.BlockedAccount

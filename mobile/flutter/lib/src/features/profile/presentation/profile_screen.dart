@@ -1,11 +1,13 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -18,6 +20,7 @@ import 'package:apparule/src/features/measurements/presentation/create_chooser.d
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,7 +126,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onTab: (tab) => setState(() => _tab = tab),
                 ),
                 AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-                AsyncError(:final error) when isNotFound(error) =>
+                AsyncError(:final error)
+                    when isNotFound(error) || isNoAccess(error) =>
                   NotFoundState(
                     kind: EmptyStateKind.profileUnavailable,
                     onBack: () => leaveScreen(context),
@@ -143,7 +147,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
-class _OwnBody extends StatelessWidget {
+class _OwnBody extends ConsumerWidget {
   const _OwnBody({required this.state, required this.tab, required this.onTab});
 
   final OwnProfileState state;
@@ -151,10 +155,28 @@ class _OwnBody extends StatelessWidget {
   final ValueChanged<ProfileTab> onTab;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final profile = state.profile;
+    final l10n = context.l10n;
+    // Items held back for a person to check: the banner opens the first.
+    final held = ref.watch(underReviewListProvider).value;
     return CustomScrollView(
       slivers: <Widget>[
+        if (held != null && held.isNotEmpty)
+          SliverToBoxAdapter(
+            child: AppBannerRow(
+              title: held.first.story
+                  ? l10n.safetyReviewBannerStory
+                  : l10n.safetyReviewBannerPost,
+              message: l10n.safetyReviewBannerBody,
+              icon: AppIcons.alertCircle,
+              tone: BannerTone.warn,
+              actionLabel: l10n.safetyReviewSeeDetails,
+              onAction: () => unawaited(
+                UnderReviewRoute(id: held.first.id).push<void>(context),
+              ),
+            ),
+          ),
         SliverToBoxAdapter(child: _ownHeader(context, state)),
         SliverToBoxAdapter(
           child: ProfileTabs(selected: tab, onSelect: onTab),

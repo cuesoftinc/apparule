@@ -115,6 +115,16 @@ func (h *Handlers) DeleteConversationMessage(w http.ResponseWriter, r *http.Requ
 	noContent(w, r, h.S.DeleteMessage(r.Context(), principal(r), r.PathValue("id"), r.PathValue("message_id")))
 }
 
+func (h *Handlers) ReactToMessage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Emoji string `json:"emoji"`
+	}
+	if r.Method == http.MethodPut && !decode(w, r, &in) {
+		return
+	}
+	noContent(w, r, h.S.ReactToMessage(r.Context(), principal(r), r.PathValue("id"), r.PathValue("message_id"), in.Emoji))
+}
+
 func (h *Handlers) ReadConversation(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		MessageID string `json:"message_id"`

@@ -76,21 +76,49 @@ type SharedRef struct {
 }
 
 type ChatMessage struct {
-	ID             string      `json:"id"`
-	ConversationID string      `json:"conversation_id"`
-	Sender         *AccountRef `json:"sender,omitempty"`
-	Kind           string      `json:"kind"`
-	Body           *string     `json:"body"`
-	ImageURL       *string     `json:"image_url,omitempty"`
-	SharedRef      *SharedRef  `json:"shared_ref,omitempty"`
-	Reaction       *string     `json:"reaction,omitempty"`
-	ReplyToID      *string     `json:"reply_to_id"`
-	CreatedAt      time.Time   `json:"created_at"`
-	Deleted        bool        `json:"deleted"`
+	ID             string          `json:"id"`
+	ConversationID string          `json:"conversation_id"`
+	Sender         *AccountRef     `json:"sender,omitempty"`
+	Kind           string          `json:"kind"`
+	Body           *string         `json:"body"`
+	ImageURL       *string         `json:"image_url,omitempty"`
+	SharedRef      *SharedRef      `json:"shared_ref,omitempty"`
+	Reaction       *string         `json:"reaction,omitempty"`
+	Reactions      []ReactionCount `json:"reactions,omitempty"`
+	MyReaction     *string         `json:"my_reaction,omitempty"`
+	ReplyToID      *string         `json:"reply_to_id"`
+	CreatedAt      time.Time       `json:"created_at"`
+	Deleted        bool            `json:"deleted"`
+}
+
+// ReactionCount is one emoji and how many members left it on a message.
+type ReactionCount struct {
+	Emoji string `json:"emoji"`
+	Count int    `json:"count"`
 }
 
 type RealtimeTicket struct {
 	URL       string    `json:"url"`
 	Ticket    string    `json:"ticket"`
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// UnderReviewItem is one of the caller's own items held back for a person to
+// check; the app reads the stage as step of steps.
+type UnderReviewItem struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	// Title is the item's own words (a story's text); empty when it has none.
+	Title    string    `json:"title"`
+	PostedAt time.Time `json:"posted_at"`
+	ThumbURL *string   `json:"thumb_url"`
+	Step     int       `json:"step"`
+	Steps    int       `json:"steps"`
+	ThumbKey *string   `json:"-"`
+}
+
+// RestrictionReview answers Ask for Review on a messaging restriction.
+type RestrictionReview struct {
+	Status  string    `json:"status"`
+	AskedAt time.Time `json:"asked_at"`
 }

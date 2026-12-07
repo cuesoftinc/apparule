@@ -209,19 +209,20 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 // GetAccount reads the caller's own account (GET /me).
 func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Account, error) {
 	var a model.Account
-	var location, prefs []byte
+	var location, prefs, privacy []byte
 	var designerID *string
 	var kyc *string
 	var hasApple bool
 	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
-			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, a.bio
+			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, a.bio, a.privacy_prefs,
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -231,6 +232,7 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 		_ = json.Unmarshal(location, a.ProfileLocation)
 	}
 	_ = json.Unmarshal(prefs, &a.NotificationPrefs)
+	_ = json.Unmarshal(privacy, &a.PrivacyPrefs)
 	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified"}
 	consent, err := ListConsent(ctx, tx, accountID)
 	if err != nil {
@@ -267,6 +269,7 @@ type AccountPatch struct {
 	Bio                 *string
 	ProfileLocation     **model.Location
 	NotificationPrefs   *model.NotificationPrefs
+	PrivacyPrefs        *model.PrivacyPrefs
 	MeasurementTemplate *string
 }
 
@@ -293,6 +296,11 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 	}
 	if p.NotificationPrefs != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET notification_prefs = $2 WHERE id = $1`, accountID, mustJSON(p.NotificationPrefs)); err != nil {
+			return err
+		}
+	}
+	if p.PrivacyPrefs != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET privacy_prefs = $2 WHERE id = $1`, accountID, mustJSON(p.PrivacyPrefs)); err != nil {
 			return err
 		}
 	}

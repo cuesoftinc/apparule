@@ -19,8 +19,10 @@ func prefFor(kind string, p model.NotificationPrefs) bool {
 		return p.Quotes
 	case "status_change":
 		return p.OrderStatus
-	case "like", "follow", "comment":
+	case "like", "comment":
 		return p.Social
+	case "follow":
+		return p.Social && p.NewFollowers
 	case "payout":
 		return p.Payouts
 	}

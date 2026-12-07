@@ -154,6 +154,7 @@ type MePatch struct {
 	ProfileLocation     *model.Location  `json:"profile_location"`
 	ClearLocation       bool             `json:"-"`
 	NotificationPrefs   *map[string]bool `json:"notification_prefs"`
+	PrivacyPrefs        *map[string]bool `json:"privacy_prefs"`
 	MeasurementTemplate *string          `json:"measurement_template"`
 	TemplateSet         bool             `json:"-"`
 }
@@ -220,11 +221,35 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 					prefs.Social = v
 				case "payouts":
 					prefs.Payouts = v
+				case "new_requests":
+					prefs.NewRequests = v
+				case "new_followers":
+					prefs.NewFollowers = v
+				case "fresh_outfits":
+					prefs.FreshOutfits = v
+				case "freshness_reminders":
+					prefs.FreshnessReminders = v
+				case "email_digest":
+					prefs.EmailDigest = v
 				default:
 					return invalid("unknown notification preference " + k)
 				}
 			}
 			patch.NotificationPrefs = &prefs
+		}
+		if in.PrivacyPrefs != nil {
+			prefs := current.PrivacyPrefs
+			for k, v := range *in.PrivacyPrefs {
+				switch k {
+				case "ai_processing":
+					prefs.AIProcessing = v
+				case "nearby_recommendations":
+					prefs.NearbyRecommendations = v
+				default:
+					return invalid("unknown privacy preference " + k)
+				}
+			}
+			patch.PrivacyPrefs = &prefs
 		}
 		if in.TemplateSet {
 			// A-10: settable and editable, never cleared back to null.

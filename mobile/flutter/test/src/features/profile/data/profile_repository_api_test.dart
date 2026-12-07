@@ -25,6 +25,15 @@ const Map<String, Object?> _account = <String, Object?>{
     'order_status': false,
     'social': true,
     'payouts': true,
+    'new_requests': true,
+    'new_followers': false,
+    'fresh_outfits': true,
+    'freshness_reminders': false,
+    'email_digest': true,
+  },
+  'privacy_prefs': <String, bool>{
+    'ai_processing': true,
+    'nearby_recommendations': false,
   },
   'consent': <Map<String, String>>[
     <String, String>{
@@ -48,6 +57,12 @@ void main() {
     expect(profile?.deletionPending, isFalse);
     // quotes on, order_status off: the combined switch reads off.
     expect(profile?.notificationPrefs.quotesOrderStatus, isFalse);
+    // The other switches and the privacy switches come from the account.
+    expect(profile?.notificationPrefs.newFollowers, isFalse);
+    expect(profile?.notificationPrefs.freshnessReminders, isFalse);
+    expect(profile?.notificationPrefs.emailDigest, isTrue);
+    expect(profile?.privacyPrefs.nearbyRecommendations, isFalse);
+    expect(profile?.privacyPrefs.aiProcessing, isTrue);
   });
 
   test('me maps sign_in_method onto how the account signs in', () async {
@@ -132,8 +147,40 @@ void main() {
         'order_status': true,
         'social': false,
         'payouts': true,
+        'new_requests': true,
+        'new_followers': false,
+        'fresh_outfits': true,
+        'freshness_reminders': true,
+        'email_digest': false,
       },
     });
+  });
+
+  test('every switch is saved on the account, none in memory', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    await repository.setNotificationPrefs(
+      const NotificationPrefs(newRequests: false, emailDigest: true),
+    );
+    await repository.setPrivacyPrefs(const PrivacyPrefs(aiProcessing: false));
+
+    final notifications =
+        (jsonDecode(rig.requests[0].body)
+                as Map<String, Object?>)['notification_prefs']!
+            as Map<String, Object?>;
+    expect(notifications['new_requests'], isFalse);
+    expect(notifications['email_digest'], isTrue);
+    expect(jsonDecode(rig.requests[1].body), <String, Object?>{
+      'privacy_prefs': <String, bool>{
+        'ai_processing': false,
+        'nearby_recommendations': true,
+      },
+    });
+    // A fresh repository reads the saved values back from the account.
+    final again = await ProfileRepositoryApi(dio: rig.dio).me();
+    expect(again?.notificationPrefs.emailDigest, isTrue);
+    expect(again?.privacyPrefs.nearbyRecommendations, isFalse);
   });
 
   test('deletion and export hit their endpoints', () async {

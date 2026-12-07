@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_people.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -11,6 +12,7 @@ import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,16 @@ import '../../../../helpers/notched.dart';
 import '../../../../helpers/pending_morph.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/pump_variant.dart';
+
+/// A fake whose profile read is refused, as for an account that closed its
+/// doors to the viewer.
+class _Closed extends PostRepositoryFake {
+  _Closed({super.now});
+
+  @override
+  Future<PublicProfile> publicProfile(String username) async =>
+      throw NoAccessError('closed');
+}
 
 /// C9 designer public profile: the B6 header off the graph, the MI-7
 /// morph with the unfollow confirm, the published grid.
@@ -205,6 +217,23 @@ void main() {
 
     expect(find.text('No tagged looks yet'), findsOneWidget);
     expect(find.text('Looks that tag them show up here.'), findsOneWidget);
+  });
+
+  testWidgets('a profile the engine refuses is the No Access page, not an '
+      'error', (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      reducedMotion: true,
+      const PublicProfileScreen(username: 'maisonadaora'),
+      postRepository: _Closed(now: () => pinned),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NotFoundState), findsOneWidget);
+    expect(find.text('This profile is not available'), findsOneWidget);
+    expect(find.byType(AppLoadFailed), findsNothing);
   });
 
   testWidgets('an unknown username renders the not-found state', (
