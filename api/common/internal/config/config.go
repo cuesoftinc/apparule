@@ -254,6 +254,7 @@ type Limits struct {
 	CapturesPerMin               int
 	CapturesPerDay               int
 	SocialPerMin                 int
+	PublicReadsPerMin            int // per caller address, for the reads open without signing in
 	CommentsPerMin               int
 	AppealsPerHour               int
 	RefusalsPerHour              int           // refused uploads in an hour that pause an account's uploads
@@ -350,6 +351,7 @@ func Load() (*Config, error) {
 			CapturesPerMin:               10,
 			CapturesPerDay:               100,
 			SocialPerMin:                 60,
+			PublicReadsPerMin:            120,
 			CommentsPerMin:               10,
 			AppealsPerHour:               10,
 			RefusalsPerHour:              5,

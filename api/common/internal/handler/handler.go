@@ -223,7 +223,22 @@ func (h *Handlers) Explore(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, http.StatusOK, out, err)
 }
 
+// anonymousSource is the caller's address bucket for the reads open without
+// signing in.
+func (h *Handlers) anonymousSource(r *http.Request) string {
+	a := h.S.Config.Auth
+	return callerSource(a.ClientAddressSecret, a.TrustedProxyHops, r)
+}
+
+// Post serves the share permalink's post: signing in is optional, and a reader
+// who has not gets only what anyone may read.
 func (h *Handlers) Post(w http.ResponseWriter, r *http.Request) {
+	if principal(r) == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		p, err := h.S.PublicPostOrReel(r.Context(), h.anonymousSource(r), r.PathValue("id"))
+		respond(w, r, http.StatusOK, p, err)
+		return
+	}
 	p, err := h.S.PostOrReel(r.Context(), principal(r), r.PathValue("id"))
 	respond(w, r, http.StatusOK, p, err)
 }
@@ -263,6 +278,12 @@ func (h *Handlers) Save(on bool) http.HandlerFunc {
 }
 
 func (h *Handlers) Comments(w http.ResponseWriter, r *http.Request) {
+	if principal(r) == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		out, err := h.S.PublicComments(r.Context(), h.anonymousSource(r), r.PathValue("id"), paging(r))
+		respond(w, r, http.StatusOK, out, err)
+		return
+	}
 	out, err := h.S.Comments(r.Context(), principal(r), r.PathValue("id"), paging(r))
 	respond(w, r, http.StatusOK, out, err)
 }

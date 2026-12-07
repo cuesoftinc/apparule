@@ -291,12 +291,15 @@ paths:
     get:
       tags: ["social", "reels"]
       summary: "Post detail (public permalink /p/{id}); a Reel adds kind, duration_ms, view_count, repost_count, reposted and playback; a post that is not ready is 404 to everyone but its author"
+      description: "Needs no session. Without one, only a post anyone may read is answered (ready, not hidden by moderation, its author active, not deleting the account and not private); any other is 404 not_found. The answer carries no viewer state (liked, saved and reposted are false) and is Cache-Control no-store. Counted per caller address: 429 rate_limited (Retry-After) past 120 a minute, shared with the comments read. A bad or expired credential is 401."
       x-domain: "stories-reels"
       parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
       security: []
       responses:
         "200": {"description": "Post or Reel", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reel"}}}}
+        "401": {"description": "unauthenticated | token_expired (a credential was sent and is not valid)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (Retry-After); an anonymous reader only", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete own post, responses: { "204": { description: Deleted } } }
   /api/v1/posts/{id}/like:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like (idempotent toggle), responses: { "204": { description: OK } } }
@@ -306,7 +309,7 @@ paths:
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Unsave, responses: { "204": { description: OK } } }
   /api/v1/posts/{id}/comments:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Comment (<=500 chars); body {body, parent_id?} makes a reply", responses: { "201": { description: Comment } } }
-    get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: List comments, responses: { "200": { description: Page } } }
+    get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], security: [], summary: "List comments (no session needed for a post anyone may read, with no comment liked; 404 otherwise; 429 past 120 a minute per caller address)", responses: { "200": { description: Page }, "401": { description: A credential was sent and is not valid }, "404": { description: not_found }, "429": { description: rate_limited (Retry-After); an anonymous reader only } } }
   /api/v1/comments/{id}/like:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like a comment (idempotent), responses: { "200": { description: Comment } } }
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Unlike a comment, responses: { "200": { description: Comment } } }
