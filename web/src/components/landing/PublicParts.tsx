@@ -26,17 +26,13 @@ export function InfoCard({
   className?: string;
 }) {
   return (
-    <Reveal
-      as="article"
-      tilt
-      radius={20}
-      fill
-      className={clsx(CARD, className)}
-    >
-      <IconWrap name={icon} />
-      <Heading className={clsx(ty("heading"), "w-full")}>{title}</Heading>
-      <p className={clsx(ty("body"), "w-full")}>{body}</p>
-      {children}
+    <Reveal tilt radius={20} fill className={className}>
+      <article className={CARD}>
+        <IconWrap name={icon} />
+        <Heading className={clsx(ty("heading"), "w-full")}>{title}</Heading>
+        <p className={clsx(ty("body"), "w-full")}>{body}</p>
+        {children}
+      </article>
     </Reveal>
   );
 }
