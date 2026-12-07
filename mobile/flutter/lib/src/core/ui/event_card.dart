@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -282,8 +283,11 @@ class FashionWeekCard extends StatelessWidget {
         ),
       ],
     );
-    // A week's own page shows the card as its head, with nothing to tap.
-    if (onPressed == null) return content(context);
+    // A week's own iPad page shows the card as its head, with nothing to
+    // tap; the phone keeps its drawing unchanged.
+    if (onPressed == null && !context.windowClass.isCompact) {
+      return content(context);
+    }
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
