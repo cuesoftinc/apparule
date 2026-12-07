@@ -41,7 +41,7 @@ const PLATE_PAD = 0.5;
 /** Strip along the back of a plate inside the Cloud that carries its group name. */
 export const PLATE_LABEL = 1.0;
 /** Bands only: a lane under a group's caption, so arrows coming down into the band's first row pass under the name. */
-const BAND_LANE = 0.9;
+const BAND_LANE = 1.2;
 const ZONE_PAD = 0.55;
 /** Strip along the back of a zone that carries its name. */
 export const ZONE_LABEL = 0.95;
@@ -426,7 +426,7 @@ function walls(layout: Layout, link: ArchLink, card: boolean): Rect[] {
   for (const plate of layout.plates) {
     if (!groups.has(plate.id)) out.push(grow(plate, 0.1, 0.1));
     if (plate.drawn)
-      out.push(grow(captionRect(plate), LABEL_CLEAR, LABEL_CLEAR));
+      out.push(grow(captionRect(plate), LABEL_CLEAR, LABEL_CLEAR * 1.5));
   }
   for (const zone of layout.zones)
     out.push(grow(zoneLabelRect(zone), LABEL_CLEAR, LABEL_CLEAR * 1.5));
