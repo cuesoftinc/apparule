@@ -105,6 +105,8 @@ export interface Projection {
   icon: number;
   /** The ground opened for a card in the bands, on screen, px. */
   open: { left: number; right: number; top: number; bottom: number } | null;
+  /** Width of a band (a group's plate) on screen, px. */
+  band: number;
 }
 
 export interface MapScene {
@@ -961,7 +963,11 @@ export function createMapScene(
         bottom: Math.max(...corners.map(py)),
       };
     }
-    return { nodes, groups, zones, icon: Math.abs(px(b) - px(a)), open };
+    const plate = layout?.plates.find((p) => p.drawn);
+    const band = plate
+      ? Math.abs(px(at(plate.maxX, 0, 0)) - px(at(plate.minX, 0, 0)))
+      : 0;
+    return { nodes, groups, zones, icon: Math.abs(px(b) - px(a)), open, band };
   }
 
   return {

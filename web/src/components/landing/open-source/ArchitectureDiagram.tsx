@@ -243,9 +243,16 @@ export function ArchitectureDiagram() {
     }
     const current = openRef.current?.id ?? null;
     if (current === pinned) return;
-    const icon = projection.current?.icon ?? 60;
+    const proj = projection.current;
+    const card = cardRef.current;
+    // Measure the card at the width it will take (its band's) before opening the ground, so the map moves once.
+    let tall = CARD_GUESS;
+    if (pinned && card && proj?.band) {
+      card.style.width = `${(proj.band - CARD_INSET * 2).toFixed(0)}px`;
+      tall = card.offsetHeight || CARD_GUESS;
+    }
     openRef.current = pinned
-      ? { id: pinned, depth: openDepth(CARD_GUESS, icon, "bands") }
+      ? { id: pinned, depth: openDepth(tall, proj?.icon ?? 60, "bands") }
       : null;
     relayout.current();
   }, [pinned, mode, status]);
@@ -294,14 +301,16 @@ export function ArchitectureDiagram() {
           // On the ground opened under the tile's row, as wide as its band.
           const w = Math.max(160, open.right - open.left - CARD_INSET * 2);
           card.style.width = `${w.toFixed(0)}px`;
-          card.style.visibility = "visible";
           card.style.transform = `translate(${(open.left + CARD_INSET).toFixed(0)}px, ${(open.top + CARD_INSET).toFixed(0)}px)`;
-          // Once measured at its real width, the ground is made exactly as deep as the card needs.
+          // Once measured at its real width, the ground is made as deep as the card needs; until then the card stays
+          // hidden, so it is never seen over a row.
           const need = card.offsetHeight + CARD_INSET * 2;
-          if (
-            card.offsetHeight > 0 &&
-            Math.abs(need - (open.bottom - open.top)) > 3
-          ) {
+          const have = open.bottom - open.top;
+          // It fits when it lies inside the ground with little to spare (a few px either way do not move the map).
+          const fits =
+            card.offsetHeight > 0 && need <= have + 1 && have - need <= 20;
+          card.style.visibility = fits ? "visible" : "hidden";
+          if (!fits && card.offsetHeight > 0) {
             openRef.current = {
               id,
               depth: openDepth(card.offsetHeight, proj.icon, "bands"),
@@ -381,6 +390,8 @@ export function ArchitectureDiagram() {
       const h = cardHeight(width, layout);
       canvasH.current = h;
       setHeight(h);
+      // The camera takes the new height at once, so nothing is placed against the old frame while the page catches up.
+      scene?.resize(width, h);
       request();
     };
     relayout.current = lay;
