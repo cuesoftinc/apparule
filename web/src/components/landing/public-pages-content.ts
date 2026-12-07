@@ -60,7 +60,7 @@ export const DELETE_PAGE = {
     {
       icon: "send",
       title: "By Email",
-      body: `No longer have the app, or can't sign in? Email ${SUPPORT_EMAIL} from the address you sign in with and ask us to delete your account. We answer within one month.`,
+      body: `No longer have the app, or can’t sign in? Email ${SUPPORT_EMAIL} from the address you sign in with and ask us to delete your account. We answer within one month.`,
       steps: [],
     },
   ] satisfies {
@@ -80,11 +80,11 @@ export const DELETE_PAGE = {
       },
       {
         title: "Open orders come first",
-        body: "You can't delete your account while an order is open or a payout is pending. Finish or cancel it first.",
+        body: "You can’t delete your account while an order is open or a payout is pending. Finish or cancel it first.",
       },
       {
         title: "Apple sign-in is ended",
-        body: "If you signed in with Apple, we also end Apparule's access to your Apple ID.",
+        body: "If you signed in with Apple, we also end Apparule’s access to your Apple ID.",
       },
       {
         title: "Keep a copy first",
@@ -101,7 +101,7 @@ export const DELETE_PAGE = {
       },
       {
         title: "Your body photos and measurements",
-        body: "Every capture's photos, your measurements and your 3D body.",
+        body: "Every capture’s photos, your measurements and your 3D body.",
       },
       {
         title: "Your posts",
@@ -125,12 +125,12 @@ export const DELETE_PAGE = {
         body: "If you placed or received an order, your account stays as an anonymous record named Deleted user, and your comments, likes, follows and messages stay under that name.",
       },
       {
-        title: "Messages in other people's chats",
+        title: "Messages in other people’s chats",
         body: "Messages you sent stay in the chats of the people you sent them to.",
       },
       {
         title: "Short-lived copies",
-        body: "Server logs are kept for no more than 30 days, and deleted files stay in our storage provider's recovery copy for up to 7 more days.",
+        body: "Server logs are kept for no more than 30 days, and deleted files stay in our storage provider’s recovery copy for up to 7 more days.",
       },
     ] satisfies PublicFact[],
   },
