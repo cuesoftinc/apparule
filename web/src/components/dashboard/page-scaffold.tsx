@@ -31,29 +31,19 @@ import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
 
-/** The widest the content column grows, in CSS px. */
-export const PAGE_MAX_WIDTH = 1200;
-
-/** Outer margin per band (px): md, lg, xl. */
-export const PAGE_MARGINS = { md: 32, lg: 40, xl: 48 } as const;
-
 export function AppPage({
   children,
   fill = false,
-  label,
   className,
 }: {
   children: ReactNode;
   /** Exactly the viewport tall from 880: split panes scroll inside. */
   fill?: boolean;
-  /** Region name when the page has no visible h1 of its own. */
-  label?: string;
   className?: string;
 }) {
   return (
     <div
       data-page=""
-      aria-label={label}
       className={clsx(
         "flex w-full flex-col",
         "min-h-[calc(100dvh-6rem)] md:min-h-dvh md:px-8 md:pb-12 md:pt-6 lg:px-10 lg:pt-8 xl:px-12",

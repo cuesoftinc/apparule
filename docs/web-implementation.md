@@ -487,6 +487,7 @@ feed at the base itself.
 | B2                                    | `/dashboard/explore`                                                                                                                    | Discover (masonry, filters, search-results state)                                                                                                                                               |
 | B3                                    | `/dashboard/orders` · `/dashboard/orders/{id}`                                                                                          | Requests & orders — tabs, detail (snapshot, thread, timeline, payment box, decline sheet, dispute flow)                                                                                         |
 | B4                                    | `/dashboard/vault`                                                                                                                      | Measurement vault                                                                                                                                                                               |
+| Notifications (mobile C10)            | `/dashboard/notifications`                                                                                                              | Activity: New over Earlier, read on open, the post open beside the list from 880                                                                                                                |
 | B5                                    | `/dashboard/create`                                                                                                                     | Post an outfit (designer) / creator upsell                                                                                                                                                      |
 | B6                                    | `/dashboard/{username}`                                                                                                                 | Profiles (designer / regular; followers/following sheets)                                                                                                                                       |
 | B7                                    | `/dashboard/settings` + sub-screens `/dashboard/settings/notifications` · `/dashboard/settings/privacy` · `/dashboard/settings/account` | Settings + the three 2026-07-18 sub-screens                                                                                                                                                     |
@@ -495,10 +496,19 @@ feed at the base itself.
 | B9                                    | `/dashboard/earnings`                                                                                                                   | Earnings & payouts (designer)                                                                                                                                                                   |
 
 `/dashboard/{username}` is a dynamic segment; static siblings (explore,
-orders, …) win route precedence by App Router rules, and those segment
-names are reserved usernames at claim time (api.md `/me` — `409
-name_taken`). Part C (mobile) has no web routes — it is the Flutter phase
-(§8).
+orders, notifications, …) win route precedence by App Router rules.
+`src/app/dashboard/routes.test.ts` fails any in-app link that has no page
+or whose worded first segment would fall through to the profile (the rail's
+Notifications did, 7 Dec 2026). Those segment names must also be refused as
+usernames at claim time; common does not refuse them yet (it answers `409
+name_taken` only for a name an account holds). Part C (mobile) has no web
+routes — it is the Flutter phase (§8).
+
+Every dashboard page from 744 (md) up sits on the desktop page scaffold,
+`src/components/dashboard/page-scaffold.tsx` (its header comment is the
+recipe: content column, margins, header, toolbar, body, state area);
+`e2e/desktop-scaffold.spec.ts` lists the pages on it and fails a page that
+is a narrow column between empty bands or a state that is not centred.
 
 ## 5. TEST_MODE contract
 
