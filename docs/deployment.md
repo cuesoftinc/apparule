@@ -69,8 +69,8 @@ calls carry a Cloud Run ID token).
 
 | Workflow | Trigger | Does |
 | --- | --- | --- |
-| `build-and-test.yml` | PRs **and** push to `main` | per service: Go vet + tests (with a Postgres service for the RLS suite), uploads typecheck/lint/test/build, ruff + pytest for segmentation and commerce, web and mobile gates — **no deploy, no image push** (X-6) |
-| `release.yml` | **push to `main` touching `api/**`** | builds and pushes `cuesoft/apparule-api-{common,uploads,segmentation,commerce}` (tags: sha, `latest`), then in the `Sandbox` environment authenticates by WIF and points the Cloud Run services at the new **digests**; fails unless every new revision is Ready and `common` answers `/ready` |
+| `build-and-test.yml` | PRs **and** push to `main` | per service: Go vet + tests (with a Postgres service for the RLS suite), uploads typecheck/lint/test/build, ruff + pytest for segmentation, moderation and commerce, web and mobile gates — **no deploy, no image push** (X-6) |
+| `release.yml` | **push to `main` touching `api/**`** | builds and pushes `cuesoft/apparule-api-{common,moderation,uploads,segmentation,commerce}` (tags: sha, `latest`), then in the `Sandbox` environment authenticates by WIF, copies each **digest** to the project's Artifact Registry and points the Cloud Run services at it; fails unless every new revision is Ready and `common` answers `/ready` |
 
 **Gating (X-6, revised 2026-10-27):** `stg` (sandbox) is the only
 environment. A merge to `main` that touches `api/**` deploys the API services
@@ -80,9 +80,18 @@ tags: images carry the commit sha and `latest`. The web keeps App Hosting rollou
 
 Two hard-won rules, non-negotiable:
 
-1. **Deploy by digest, never by tag** — Cloud Run pulls Docker Hub images
-   through the `mirror.gcr.io` cache, which has served stale manifests for
-   tags.
+1. **Deploy by digest from Artifact Registry, never by tag and never from
+   Docker Hub** — Cloud Run pulls Docker Hub images through the `mirror.gcr.io`
+   cache, which has served stale manifests for tags and lagged fresh digests
+   (616 retried deploys, each after a revision that could not pull its image,
+   in 31 of the 41 release runs from 27 Oct to 7 Dec 2026, counted over all
+   55 attempts including re-runs). The deploy job copies each digest into
+   `<region>-docker.pkg.dev/<project>/cuesoft`, proves the registry serves it
+   and its linux/amd64 image, and only then deploys it;
+   `make check-deploy-registry` and `make test-deploy-scripts` fail the build
+   otherwise. A copy that cannot push (no repository, or no write access for
+   the deploy account) stops the release before the first deploy, so every
+   service keeps its serving revision.
 2. **WIF only** (`google-github-actions/auth`) — no JSON keys.
 
 ## 4. Runtime contract (Cloud Run) **[Decided]**

@@ -54,7 +54,7 @@ jobs:
               - '.github/workflows/build-and-test.yml'
 
   release-identity:
-    name: release · DD_VERSION on every deploy
+    name: release · DD_VERSION and Artifact Registry on every deploy
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -63,6 +63,12 @@ jobs:
 
       - name: Check deploy statements
         run: make check-dd-version
+
+      - name: Check deploy images
+        run: make check-deploy-registry
+
+      - name: Test deploy scripts
+        run: make test-deploy-scripts
 
   common:
     name: api/common · vet + test + build
