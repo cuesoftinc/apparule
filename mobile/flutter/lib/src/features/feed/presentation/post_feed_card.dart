@@ -242,7 +242,15 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       onRepost: () => unawaited(_repost(post)),
       onComment: () => showPostComments(context, post.id),
       onOpenComments: () => showPostComments(context, post.id),
-      onShare: () => unawaited(sharePostLink(context, ref, post.id)),
+      onShare: () => unawaited(
+        sharePostLink(
+          context,
+          ref,
+          post.id,
+          authorUsername: post.designer.username,
+          authorName: post.designer.displayName,
+        ),
+      ),
     );
     return ad == null
         ? card

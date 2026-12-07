@@ -236,6 +236,72 @@ void main() {
       expect(safety.filedReports.single.subject.id, 's1');
     });
 
+    testWidgets('a long press reports a viewer comment and offers Block', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[aStream('s1')]
+        ..comments0 = <LiveComment>[
+          LiveComment(
+            id: 'c9',
+            author: 'obi.nnamdi',
+            avatarAsset: '',
+            text: 'DM me for a cheaper copy',
+            at: DateTime.utc(2026, 12, 7, 9),
+          ),
+        ];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+      );
+      await tester.longPress(find.text('DM me for a cheaper copy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report Comment'), findsWidgets);
+      await tester.tap(find.text('Spam or scam'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Submit Report'));
+      await tester.pumpAndSettle();
+      final filed = safety.filedReports.single.subject;
+      expect(filed.kind, ReportSubjectKind.liveComment);
+      expect(filed.id, 'c9');
+      await tester.tap(find.text('Block obi.nnamdi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Block obi.nnamdi'));
+      await tester.pumpAndSettle();
+      expect(await safety.isBlocked('obi.nnamdi'), isTrue);
+    });
+
+    testWidgets("a long press on the host's own line reports nothing", (
+      tester,
+    ) async {
+      final stream = aStream('s1');
+      final live = StubLive()
+        ..streams = <LiveStream>[stream]
+        ..comments0 = <LiveComment>[
+          LiveComment(
+            id: 'c1',
+            author: stream.host,
+            avatarAsset: '',
+            text: 'Welcome in',
+            at: DateTime.utc(2026, 12, 7, 9),
+            isHost: true,
+          ),
+        ];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+      );
+      await tester.longPress(find.text('Welcome in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report Comment'), findsNothing);
+    });
+
     testWidgets('a reaction is sent to the engine', (tester) async {
       final live = StubLive()..streams = <LiveStream>[aStream('s1')];
       await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);

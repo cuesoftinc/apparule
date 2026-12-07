@@ -448,6 +448,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       showReportSheet(
         context,
         ReportSubject(ReportSubjectKind.live, stream.id),
+        blockUsername: stream.host,
+        blockName: stream.hostName,
       ),
     ),
     radius: BorderRadius.circular(context.appRadii.full),
@@ -502,12 +504,31 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
           for (final c in shown)
-            LiveCommentRow(
+            // Long press reports a viewer's comment, as on a post (D81).
+            GestureDetector(
               key: ValueKey<String>(c.id),
-              name: c.author,
-              image: livePicture(c.avatarAsset),
-              text: c.text,
-              kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
+              behavior: HitTestBehavior.opaque,
+              onLongPress: c.isHost
+                  ? null
+                  : () => unawaited(
+                      reportComment(
+                        context,
+                        id: c.id,
+                        author: c.author,
+                        live: true,
+                      ),
+                    ),
+              child: Semantics(
+                onLongPressHint: c.isHost ? null : l10n.reportSheetTitleComment,
+                child: LiveCommentRow(
+                  name: c.author,
+                  image: livePicture(c.avatarAsset),
+                  text: c.text,
+                  kind: c.isHost
+                      ? LiveCommentKind.host
+                      : LiveCommentKind.comment,
+                ),
+              ),
             ),
         ],
       ),

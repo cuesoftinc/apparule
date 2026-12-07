@@ -87,7 +87,8 @@ String _title(BuildContext context, ReportSubjectKind kind) {
   final l10n = context.l10n;
   return switch (kind) {
     ReportSubjectKind.post => l10n.reportSheetTitlePost,
-    ReportSubjectKind.comment => l10n.reportSheetTitleComment,
+    ReportSubjectKind.comment ||
+    ReportSubjectKind.liveComment => l10n.reportSheetTitleComment,
     ReportSubjectKind.reel => l10n.reportSheetTitleReel,
     ReportSubjectKind.story => l10n.reportSheetTitleStory,
     ReportSubjectKind.account => l10n.reportSheetTitleProfile,
@@ -103,7 +104,8 @@ String _noun(BuildContext context, ReportSubjectKind kind) {
   final l10n = context.l10n;
   return switch (kind) {
     ReportSubjectKind.post => l10n.reportNounPost,
-    ReportSubjectKind.comment => l10n.reportNounComment,
+    ReportSubjectKind.comment ||
+    ReportSubjectKind.liveComment => l10n.reportNounComment,
     ReportSubjectKind.reel => l10n.reportNounReel,
     ReportSubjectKind.story => l10n.reportNounStory,
     ReportSubjectKind.account => l10n.reportNounProfile,
@@ -432,15 +434,24 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
 }
 
 /// Report Comment: opens the Report Sheet over comment [id] unless it is the
-/// viewer's own (the engine refuses a report on one's own content).
+/// viewer's own (the engine refuses a report on one's own content); Sent
+/// offers Block of its [author]. [live] marks a comment in a live chat.
 Future<void> reportComment(
   BuildContext context, {
   required String id,
   required String author,
+  bool live = false,
 }) async {
   final viewer = ProviderScope.containerOf(
     context,
   ).read(viewerPersonaProvider).username;
   if (author == viewer) return;
-  await showReportSheet(context, ReportSubject(ReportSubjectKind.comment, id));
+  await showReportSheet(
+    context,
+    ReportSubject(
+      live ? ReportSubjectKind.liveComment : ReportSubjectKind.comment,
+      id,
+    ),
+    blockUsername: author,
+  );
 }

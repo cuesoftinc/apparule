@@ -114,6 +114,13 @@ class _PrivacyBody extends ConsumerWidget {
               .setPrivacyPrefs(prefs.copyWith(nearbyRecommendations: v)),
         ),
         helper(l10n.privacyNearbyHelper),
+        AppSectionHead(l10n.privacySafetySection),
+        AppFlatRow(
+          icon: AppIcons.block,
+          title: l10n.blockedAccountsTitle,
+          detail: l10n.blockedAccountsRowMeta,
+          onPressed: () => const BlockedAccountsRoute().push<void>(context),
+        ),
         AppSectionHead(l10n.privacyConsentSection),
         for (final record in profile.consent)
           AppFlatRow(

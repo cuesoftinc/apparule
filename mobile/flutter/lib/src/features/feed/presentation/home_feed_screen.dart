@@ -573,7 +573,15 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
               ),
             ),
             onComment: () => showPostComments(context, post.id),
-            onShare: () => unawaited(sharePostLink(context, ref, post.id)),
+            onShare: () => unawaited(
+              sharePostLink(
+                context,
+                ref,
+                post.id,
+                authorUsername: post.designer.username,
+                authorName: post.designer.displayName,
+              ),
+            ),
           ),
         ),
         // The media zone: the photo clear of the Fit Badge, the rail and the
@@ -597,8 +605,14 @@ class _FeedPlateState extends ConsumerState<_FeedPlate> {
             ),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onLongPress: () =>
-                  unawaited(showPostOptionsSheet(context, postId: post.id)),
+              onLongPress: () => unawaited(
+                showPostOptionsSheet(
+                  context,
+                  postId: post.id,
+                  authorUsername: post.designer.username,
+                  authorName: post.designer.displayName,
+                ),
+              ),
               onHorizontalDragEnd: post.media.length > 1 ? _swipe : null,
             ),
           ),
@@ -698,10 +712,18 @@ Future<void> maybeShowFirstSaveToast(
 Future<void> sharePostLink(
   BuildContext context,
   WidgetRef ref,
-  String postId,
-) async {
+  String postId, {
+  String? authorUsername,
+  String? authorName,
+}) async {
   if (!context.windowClass.isCompact) {
-    await _shareCard(context, ref, postId);
+    await _shareCard(
+      context,
+      ref,
+      postId,
+      authorUsername: authorUsername,
+      authorName: authorName,
+    );
     return;
   }
   final l10n = context.l10n;
@@ -798,8 +820,10 @@ enum _ShareChoice { message, copyLink, measurements, report }
 Future<void> _shareCard(
   BuildContext context,
   WidgetRef ref,
-  String postId,
-) async {
+  String postId, {
+  String? authorUsername,
+  String? authorName,
+}) async {
   final l10n = context.l10n;
   final choice = await Sheet.show<_ShareChoice>(
     context,
@@ -860,6 +884,8 @@ Future<void> _shareCard(
       await showReportSheet(
         context,
         ReportSubject(ReportSubjectKind.post, postId),
+        blockUsername: authorUsername,
+        blockName: authorName,
       );
   }
 }

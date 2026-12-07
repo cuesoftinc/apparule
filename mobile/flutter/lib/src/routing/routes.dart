@@ -65,6 +65,7 @@ import 'package:apparule/src/features/reels/presentation/reel_details_screen.dar
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
+import 'package:apparule/src/features/safety/presentation/blocked_accounts_screen.dart';
 import 'package:apparule/src/features/safety/presentation/under_review_screen.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
@@ -538,6 +539,16 @@ class PrivacySettingsRoute extends GoRouteData with $PrivacySettingsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SettingsEntry(page: SettingsPage.privacy);
+}
+
+/// B7 sub-screen of Privacy and Consent — Blocked Accounts with Unblock.
+@TypedGoRoute<BlockedAccountsRoute>(path: '/settings/privacy/blocked')
+class BlockedAccountsRoute extends GoRouteData with $BlockedAccountsRoute {
+  const BlockedAccountsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BlockedAccountsScreen();
 }
 
 /// B7 sub-screen — account & data (the danger ladder lives here).

@@ -24,8 +24,12 @@ class SafetyRepositoryApi implements SafetyRepository {
     () => _dio.post<void>(
       '/api/v1/reports',
       data: <String, Object?>{
-        'subject_kind': subject.kind.name,
-        'subject_id': subject.id,
+        'subject_kind': subject.kind == ReportSubjectKind.liveComment
+            ? ReportSubjectKind.live.name
+            : subject.kind.name,
+        'subject_id': subject.kind == ReportSubjectKind.liveComment
+            ? 'live_comment:${subject.id}'
+            : subject.id,
         'reason': reason.wireName,
         if (detail != null && detail.isNotEmpty) 'detail': detail,
       },
@@ -47,6 +51,27 @@ class SafetyRepositoryApi implements SafetyRepository {
       (row) => AccountRef.fromJson(mapOf(row['account'])).username == username,
     );
   });
+
+  // Every page: an account past a capped read could never be unblocked.
+  @override
+  Future<List<BlockedAccount>> blocked() => mapApiErrors(() async {
+    final rows = await fetchAll(_dio, '/api/v1/blocks', maxPages: 1000);
+    return <BlockedAccount>[
+      for (final row in rows)
+        _blockedAccount(
+          AccountRef.fromJson(mapOf(row['account'])),
+          row['blocked_at'],
+        ),
+    ];
+  });
+
+  BlockedAccount _blockedAccount(AccountRef account, Object? at) =>
+      BlockedAccount(
+        username: account.username,
+        displayName: account.displayName,
+        avatarUrl: account.avatarUrl,
+        blockedAt: at is String ? DateTime.parse(at).toLocal() : DateTime.now(),
+      );
 
   @override
   Future<MessagingRestriction?> restrictionFor(String username) =>

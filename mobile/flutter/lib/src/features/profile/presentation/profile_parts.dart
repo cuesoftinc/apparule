@@ -123,6 +123,9 @@ class ProfileMoreButton extends StatelessWidget {
               MenuItem(
                 icon: entry.icon,
                 label: entry.label,
+                kind: entry.destructive
+                    ? MenuItemKind.destructive
+                    : MenuItemKind.defaultKind,
                 onPressed: () {
                   Navigator.of(sheetContext).pop();
                   entry.onPressed();
@@ -137,11 +140,19 @@ class ProfileMoreButton extends StatelessWidget {
 
 /// One row of a profile's more menu.
 class ProfileMenuEntry {
-  const ProfileMenuEntry(this.icon, this.label, this.onPressed);
+  const ProfileMenuEntry(
+    this.icon,
+    this.label,
+    this.onPressed, {
+    this.destructive = false,
+  });
 
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
+
+  /// A danger row (Block).
+  final bool destructive;
 }
 
 /// The tab bar a profile screen draws under itself where it sits outside the

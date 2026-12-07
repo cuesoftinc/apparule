@@ -16,6 +16,9 @@ abstract class SafetyRepository {
 
   Future<bool> isBlocked(String username);
 
+  /// Every account the viewer blocked, newest block first.
+  Future<List<BlockedAccount>> blocked();
+
   /// The viewer's messaging restriction, if one is active.
   Future<MessagingRestriction?> restrictionFor(String username);
 
@@ -36,6 +39,12 @@ final safetyRepositoryProvider = Provider<SafetyRepository>(
     'safetyRepositoryProvider is overridden by fakeRepositoryOverrides',
   ),
 );
+
+/// The Blocked Accounts list (Settings, Privacy and Consent).
+final FutureProvider<List<BlockedAccount>> blockedAccountsProvider =
+    FutureProvider.autoDispose<List<BlockedAccount>>(
+      (ref) => ref.watch(safetyRepositoryProvider).blocked(),
+    );
 
 /// The viewer's items under review; the own profile points at the first.
 final FutureProvider<List<ReviewItem>> underReviewListProvider =

@@ -177,6 +177,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                         showReportSheet(
                           context,
                           ReportSubject(ReportSubjectKind.event, event.id),
+                          blockUsername: event.host.isEmpty ? null : event.host,
+                          blockName: event.hostName,
                         ),
                       ),
                 moreLabel: l10n.reportMoreLabel,
