@@ -25,7 +25,7 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && matches(REDUCED);
 }
 
-/** A mouse or trackpad that can hover (tilt and magnetic pull need one). */
+/** A mouse or trackpad that can hover (tilt needs one). */
 export function hasFineHover(): boolean {
   return typeof window !== "undefined" && matches(FINE_HOVER);
 }
@@ -40,7 +40,7 @@ export function motionMode(): MotionMode {
   return prefersReducedMotion() ? "reduced" : "on";
 }
 
-/** Pointer-driven effects (tilt, magnetic): fine hover and no Reduce Motion. */
+/** Pointer-driven effects (tilt): fine hover and no Reduce Motion. */
 export function canPointerMotion(): boolean {
   return motionMode() === "on" && hasFineHover();
 }

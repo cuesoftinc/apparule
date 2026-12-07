@@ -22,6 +22,9 @@ const TONE: Record<AdStatusTone, string> = {
   neutral: "border border-border bg-bg text-text-2",
 };
 
+// Budget Used and Ended sit on the raised ground with no border.
+const TONE_RETIRED = "bg-raised text-text-2";
+
 const ICONS: Partial<Record<AdStatus, LucideIcon>> = {
   active: Play,
   scheduled: CalendarDays,
@@ -41,15 +44,13 @@ export function AdsStatusBadge({
 }) {
   const meta = STATUS_META[status];
   const Icon = ICONS[status];
-  const neutral =
-    status === "budget_used" || status === "ended" ? "bg-raised border-0" : "";
+  const retired = status === "budget_used" || status === "ended";
   return (
     <span
       data-status={status}
       className={clsx(
         "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-pill px-2.5 text-caption font-semibold",
-        TONE[meta.tone],
-        neutral,
+        retired ? TONE_RETIRED : TONE[meta.tone],
         className,
       )}
     >

@@ -10,13 +10,22 @@ export interface SkeletonProps {
   className?: string;
 }
 
-function Shimmer({ className, kind }: { className?: string; kind: string }) {
+function Shimmer({
+  className,
+  kind,
+  onMedia = false,
+}: {
+  className?: string;
+  kind: string;
+  onMedia?: boolean;
+}) {
   return (
     <div
       data-kind={kind}
       aria-hidden="true"
       className={clsx(
-        "relative overflow-hidden bg-border",
+        "relative overflow-hidden",
+        onMedia ? "bg-media-track" : "bg-border",
         "after:absolute after:inset-0 after:-translate-x-full after:bg-gradient-to-r after:from-transparent after:via-white/8 after:to-transparent",
         "after:animate-[shimmer_1.2s_linear_infinite] motion-reduce:after:animate-none",
         className,
@@ -25,9 +34,15 @@ function Shimmer({ className, kind }: { className?: string; kind: string }) {
   );
 }
 
-/** A bare shimmer block: the caller sets every dimension (layout-matched skeletons). */
-export function SkeletonBlock({ className }: { className?: string }) {
-  return <Shimmer kind="block" className={className} />;
+/** A bare shimmer block: the caller sets every dimension (layout-matched skeletons); `onMedia` takes the track colour for blocks drawn over a picture. */
+export function SkeletonBlock({
+  className,
+  onMedia = false,
+}: {
+  className?: string;
+  onMedia?: boolean;
+}) {
+  return <Shimmer kind="block" className={className} onMedia={onMedia} />;
 }
 
 export function Skeleton({ kind = "line", className }: SkeletonProps) {

@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { GITBOOK_DEPLOYMENT_URL, SELF_HOST } from "../open-source-content";
-import { TYPE } from "../landing-type";
+import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Section, SectionHeader } from "../parts";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
@@ -29,8 +29,8 @@ export function SelfHostSection() {
               <CodeSnippet tabs={copy.tabs} />
             </div>
             <div className="flex flex-col gap-1">
-              <p className={TYPE.caption}>{copy.note}</p>
-              <p className={TYPE.caption}>
+              <p className={ty("caption")}>{copy.note}</p>
+              <p className={ty("caption")}>
                 Ships{" "}
                 {copy.ships.map((name, index) => (
                   <span key={name}>

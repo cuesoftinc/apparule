@@ -93,10 +93,14 @@ function DayPicker({
                 className={clsx(
                   "tnum grid size-9 cursor-pointer place-items-center rounded-pill text-body",
                   "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                  day.getMonth() !== month.getMonth() && "text-text-2",
                   selected
                     ? "bg-accent font-semibold text-on-accent"
-                    : "text-text hover:bg-hover active:bg-pressed",
+                    : clsx(
+                        day.getMonth() !== month.getMonth()
+                          ? "text-text-2"
+                          : "text-text",
+                        "hover:bg-hover active:bg-pressed",
+                      ),
                   id === today && !selected && "border border-accent",
                   "disabled:cursor-not-allowed disabled:text-text-2 disabled:opacity-40 disabled:hover:bg-transparent",
                 )}

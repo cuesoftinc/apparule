@@ -3,7 +3,7 @@
 // `[data-grid]` container that is on screen it measures its children and
 // requires: nothing overlaps, nothing leaves the container, one gap
 // everywhere (the same between columns and rows), rows hold cards of equal height, a column's cards are
-// equally wide in every row, every column ends on the grid's bottom edge, and
+// equally wide in every row, every card picture is equally tall, every column ends on the grid's bottom edge, and
 // no row is left ragged (it fills the width, or sits centred).
 import { expect, test, type Page } from "@playwright/test";
 import { motionOff } from "./slideshow-helpers";
@@ -18,6 +18,7 @@ interface Cell {
   width: number;
   height: number;
   span: boolean;
+  photo: number | null;
 }
 interface Measured {
   name: string;
@@ -47,7 +48,9 @@ async function measureGrids(page: Page): Promise<Measured[]> {
           .filter((child) => child.getBoundingClientRect().width > 0)
           .map((child) => {
             const r = child.getBoundingClientRect();
+            const photo = child.querySelector<HTMLElement>("[data-photo]");
             return {
+              photo: photo ? photo.getBoundingClientRect().height : null,
               left: r.left,
               top: r.top,
               width: r.width,
@@ -98,6 +101,13 @@ function findings(grid: Measured): string[] {
         Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
       if (w > TOL && h > TOL) out.push(`${label(i)} overlaps ${label(j)}`);
     }
+  // every card picture in the grid is the same height
+  const photos = cells.filter((c) => !c.span && c.photo !== null);
+  for (const c of photos)
+    if (Math.abs((c.photo as number) - (photos[0].photo as number)) > TOL)
+      out.push(
+        `${name}: card pictures are ${(photos[0].photo as number).toFixed(1)} and ${(c.photo as number).toFixed(1)} tall`,
+      );
   // rows by top edge
   const rows: Cell[][] = [];
   for (const c of [...cells].sort((a, b) => a.top - b.top || a.left - b.left)) {

@@ -26,7 +26,7 @@ import { formatEventStart } from "@/lib/format";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { GridTile } from "@/components/ui/GridTile";
+import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 import { LiveTile } from "@/components/ui/LiveTile";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
@@ -43,9 +43,7 @@ import { DiscoverSearch } from "./DiscoverSearch";
 
 /** Side padding of every section: 16 on a phone, 40 on a tablet, 16 inside the 1080 column. */
 const PAD = "px-4 md:max-[1439px]:px-10";
-const GRID =
-  "grid grid-cols-3 gap-px md:grid-cols-4 md:gap-1 md:max-[1439px]:px-10 min-[1440px]:px-4";
-const TILE = "h-[168px] md:h-[263px]";
+const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4 md:max-[1439px]:px-10 min-[1440px]:px-4`;
 const DESIGNERS_SHOWN = 3;
 
 function SectionHead({
@@ -138,8 +136,6 @@ export function ExploreView() {
       {explore.posts.map((post) => (
         <li key={post.id}>
           <GridTile
-            fill
-            className={TILE}
             src={post.media[0]?.url ?? ""}
             alt={
               post.media[0]?.alt_text ?? `Look by ${post.designer.display_name}`
@@ -327,12 +323,7 @@ export function ExploreView() {
           {loading ? (
             <div aria-busy="true" className={GRID} data-testid="looks-loading">
               {[0, 1, 2, 3].map((i) => (
-                <GridTile
-                  key={i}
-                  skeleton
-                  fill
-                  className="h-[168px] md:h-[248px]"
-                />
+                <GridTile key={i} skeleton />
               ))}
             </div>
           ) : explore.posts.length === 0 ? (
@@ -354,9 +345,9 @@ export function ExploreView() {
               {grid}
               <div ref={sentinel} aria-hidden className="h-px" />
               {explore.loadingMore ? (
-                <div aria-busy="true" className={`${GRID} pt-1`}>
+                <div aria-busy="true" className={`${GRID} pt-0.5`}>
                   {[0, 1, 2, 3].map((i) => (
-                    <GridTile key={i} skeleton fill className={TILE} />
+                    <GridTile key={i} skeleton />
                   ))}
                 </div>
               ) : null}

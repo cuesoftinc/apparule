@@ -250,8 +250,9 @@ type Consumer struct {
 	attempts int
 	backoff  time.Duration
 	running  atomic.Bool
-	// draining keeps two settles from fetching on one reader at once.
-	draining sync.Mutex
+	// drainSlot keeps two settles from fetching on one reader at once; a settle waits for it no longer than its budget.
+	drainSlot     chan struct{}
+	drainSlotOnce sync.Once
 	// idle overrides drainIdle (tests).
 	idle time.Duration
 	// caughtUp answers whether the group has committed everything on the topic.
@@ -322,10 +323,15 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 		}
 		return true, nil
 	}
-	c.draining.Lock()
-	defer c.draining.Unlock()
 	bctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
+	c.drainSlotOnce.Do(func() { c.drainSlot = make(chan struct{}, 1) })
+	select {
+	case c.drainSlot <- struct{}{}:
+		defer func() { <-c.drainSlot }()
+	case <-bctx.Done():
+		return false, nil // another settle held the reader for the whole budget
+	}
 	idle := c.idle
 	if idle == 0 {
 		idle = drainIdle

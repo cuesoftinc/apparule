@@ -78,8 +78,8 @@ export function BroadcastScreen({ id }: { id: string }) {
               className="absolute inset-x-4 top-4 flex items-center gap-2"
               aria-hidden
             >
-              <SkeletonBlock className="h-6 w-[52px] rounded-pill bg-media-track" />
-              <SkeletonBlock className="h-6 w-[52px] rounded-pill bg-media-track" />
+              <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
+              <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
             </div>
             {state.phase === "error" ? (
               <div className="absolute inset-x-4 top-[88px] flex flex-col gap-3">
@@ -111,10 +111,7 @@ export function BroadcastScreen({ id }: { id: string }) {
             </RoomMedia>
             <div className="absolute inset-x-4 top-4 z-20 flex items-center gap-3 md:top-[27px]">
               <LiveBadge />
-              <ViewerCount
-                count={stream.viewers}
-                className="bg-transparent px-0"
-              />
+              <ViewerCount count={stream.viewers} plain className="px-0" />
             </div>
             {state.reconnecting ? (
               <RoomBanner>Reconnecting… your connection is weak</RoomBanner>

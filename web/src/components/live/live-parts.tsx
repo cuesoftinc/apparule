@@ -102,14 +102,22 @@ export function LiveBadge({ className }: { className?: string }) {
 /** The viewer count chip: an eye and the count. */
 export function ViewerCount({
   count,
+  plain = false,
   className,
 }: {
   count: number;
+  /** Drops the pill fill, for a count that sits straight on the picture. */
+  plain?: boolean;
   className?: string;
 }) {
   return (
     <span
-      className={clsx(PILL, "bg-media-pill font-semibold", className)}
+      className={clsx(
+        PILL,
+        "font-semibold",
+        !plain && "bg-media-pill",
+        className,
+      )}
       aria-label={`${formatCount(count)} watching`}
     >
       <Eye size={13} aria-hidden />

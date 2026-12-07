@@ -176,6 +176,16 @@
     will-change: opacity, translate, scale, filter;
   }
 
+  /* a reveal holding a control: opacity only, no spring */
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-plain][data-state="in"]:not(
+      [data-from="group"]
+    ):not([data-from="ground"]) {
+    transition: opacity calc(var(--ln-dur) * 0.7) var(--ln-ease);
+    transition-delay: calc(var(--ln-i, 0) * var(--ln-step));
+    will-change: opacity;
+  }
+
   /* children that arrive one after another (a header's lines, a card's rows) */
   .landing[data-motion="on"]
     [data-reveal="view"]:is([data-from="group"], [data-stagger]):not(
@@ -423,6 +433,23 @@
       ln-move 960ms var(--ln-spring) backwards;
     animation-delay: calc(90ms + var(--ln-i, 0) * 110ms);
   }
+  .landing
+    [data-reveal="load"]:has(
+      a[href],
+      button,
+      input,
+      select,
+      textarea,
+      summary,
+      [role="button"],
+      [role="tab"],
+      [role="link"],
+      [tabindex]:not([tabindex="-1"]),
+      [data-control]
+    ):not([data-from="group"]):not([data-from="ground"]) {
+    animation: ln-opacity calc(var(--ln-dur) * 0.8) var(--ln-ease) backwards;
+    animation-delay: calc(90ms + var(--ln-i, 0) * 110ms);
+  }
   .landing [data-reveal="load"] .ln-w > i {
     animation: ln-word 950ms var(--ln-spring) backwards;
     animation-delay: calc(
@@ -488,7 +515,7 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
   }
 }
 
-/* ======================= pointer effects: tilt and magnetic =============== */
+/* ======================= pointer effects: tilt ========================== */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .landing[data-motion="on"] [data-tilt] {
     position: relative;
@@ -542,19 +569,5 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
   }
   .landing[data-motion="on"] [data-tilt][data-tilting] img {
     scale: 1.045;
-  }
-
-  .landing[data-motion="on"] [data-magnetic] {
-    transition:
-      transform 560ms var(--ln-spring),
-      translate var(--ap-duration-base, 200ms) var(--ln-ease),
-      scale var(--ap-duration-base, 200ms) var(--ln-ease),
-      background-color var(--ap-duration-base, 200ms) var(--ln-ease),
-      color var(--ap-duration-base, 200ms) var(--ln-ease),
-      box-shadow var(--ap-duration-base, 200ms) var(--ln-ease);
-  }
-  .landing[data-motion="on"] [data-magnetic][data-pulled] {
-    transition-duration: 160ms, 200ms, 200ms, 200ms, 200ms, 200ms;
-    transition-timing-function: ease-out, var(--ln-ease);
   }
 }
