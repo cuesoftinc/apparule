@@ -1,7 +1,7 @@
 // Open-source edition, Self-Host: the architecture map in three.js. The commercial build has no such section, so there the spec
 // checks it is absent; on the open-source build (NEXT_PUBLIC_EDITION=open-source) it checks the canvas draws its illustrated
 // tiles crisply, a tile shows its role on hover, tap and Enter, Reduce Motion holds a still, and the layout stacks on an iPad in
-// portrait and a phone with every name whole and the card never over the row above.
+// portrait and a phone with every name whole, and an open card never covers a tile, a name or a zone or group caption.
 import { expect, test, type Page } from "@playwright/test";
 import {
   LINKS,
@@ -79,6 +79,64 @@ async function wholeNames(page: Page) {
   expect(cut).toEqual([]);
 }
 
+// The open card covers no tile (illustration and name), no zone name and no group caption, and stays inside the map.
+async function coversNothing(page: Page) {
+  const found = await page.evaluate(() => {
+    const card = document
+      .querySelector('[data-testid="architecture-card"]')!
+      .getBoundingClientRect();
+    const frame = document
+      .querySelector('[data-testid="architecture-frame"]')!
+      .getBoundingClientRect();
+    const hits: string[] = [];
+    const over = (r: {
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+    }) =>
+      card.left < r.right - 1 &&
+      r.left < card.right - 1 &&
+      card.top < r.bottom - 1 &&
+      r.top < card.bottom - 1;
+    const tiles = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="architecture-diagram"] li > button[data-node]',
+      ),
+    ];
+    for (const name of tiles) {
+      const r = name.getBoundingClientRect();
+      const w = Number(name.dataset.tileW);
+      const top = frame.top + Number(name.dataset.tileTop);
+      const cx = (r.left + r.right) / 2;
+      const tile = {
+        left: Math.min(r.left, cx - w / 2),
+        right: Math.max(r.right, cx + w / 2),
+        top,
+        bottom: r.bottom,
+      };
+      if (over(tile)) hits.push(name.dataset.node!);
+    }
+    for (const label of document.querySelectorAll<HTMLElement>(
+      '[data-testid="architecture-diagram"] span[data-zone], [data-testid="architecture-diagram"] span[data-group]',
+    ))
+      if (over(label.getBoundingClientRect()))
+        hits.push(label.textContent ?? "");
+    return {
+      hits,
+      tiles: tiles.length,
+      inside:
+        card.left >= frame.left - 1 &&
+        card.right <= frame.right + 1 &&
+        card.top >= frame.top - 1 &&
+        card.bottom <= frame.bottom + 1,
+    };
+  });
+  expect(found.tiles).toBe(NODES.length);
+  expect(found.hits).toEqual([]);
+  expect(found.inside).toBe(true);
+}
+
 test.describe("Architecture map", () => {
   if (!OPEN_SOURCE) {
     test("is only in the open-source edition", async ({ page }) => {
@@ -144,6 +202,13 @@ function openSourceBuild() {
       await common.hover();
       await expect(page.locator(CARD)).toBeVisible();
       await expect(page.locator(CARD)).toContainText(COMMON_ROLE);
+      // Docked in the strip under the scene: it covers nothing on the map.
+      const canvas = (await page
+        .locator('[data-testid="architecture-canvas"]')
+        .boundingBox())!;
+      const card = (await page.locator(CARD).boundingBox())!;
+      expect(card.y).toBeGreaterThanOrEqual(canvas.y + canvas.height);
+      await coversNothing(page);
       await page.mouse.move(5, 5);
       await expect(page.locator(CARD)).toBeHidden();
     });
@@ -244,23 +309,18 @@ function openSourceBuild() {
           );
           await expect(page.locator(CARD)).toContainText(role);
           await expect(chip).toHaveAttribute("aria-expanded", "true");
-          // The card opens below the tile's name: it never covers the row above, and stays inside the map.
+          // The map opens ground under the tile's row for the card: it sits below the name and covers nothing.
+          await expect(page.locator(CARD)).toBeVisible();
+          await page.waitForTimeout(400);
           const card = (await page.locator(CARD).boundingBox())!;
           const after = (await chip.boundingBox())!;
-          const frame = (await page
-            .locator('[data-testid="architecture-frame"]')
-            .boundingBox())!;
           expect(card.y).toBeGreaterThanOrEqual(after.y + after.height - 1);
-          expect(card.y + card.height).toBeLessThanOrEqual(
-            frame.y + frame.height + 1,
-          );
-          expect(card.x).toBeGreaterThanOrEqual(frame.x);
-          expect(card.x + card.width).toBeLessThanOrEqual(
-            frame.x + frame.width,
-          );
+          await coversNothing(page);
+          await wholeNames(page);
+          const again = (await chip.boundingBox())!;
           await page.touchscreen.tap(
-            box.x + box.width / 2,
-            box.y + box.height / 2,
+            again.x + again.width / 2,
+            again.y + again.height / 2,
           );
           await expect(chip).toHaveAttribute("aria-expanded", "false");
         }
