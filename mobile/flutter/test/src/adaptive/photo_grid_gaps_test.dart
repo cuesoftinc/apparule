@@ -4,7 +4,9 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/cover_picker.dart';
+import 'package:apparule/src/core/ui/live_tile.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -20,6 +22,7 @@ import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/rendering.dart' show MatrixUtils, RenderSliverGrid;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -31,8 +34,11 @@ import 'adaptive_helpers.dart';
 /// Tile` ratio (129.667 by 172) on one 2 px gap across and down, on every
 /// screen and window; only the column count changes. The measures read the
 /// drawn picture of each tile on the real screens, never only its cell, so a
-/// picture drawn smaller than its cell fails here; the source scan fails on
-/// any grid, Wrap or Row of Expanded that draws pictures another way.
+/// picture drawn smaller than its cell fails here, and every picture grid on
+/// screen is measured where it paints. The source scan fails on any grid,
+/// Wrap or Row that draws pictures another way, and on any picture grid of
+/// lib that no screen test measures. The one named exemption is the Live
+/// Tile card layout ([_liveTileLayouts]).
 const List<Size> _windows = <Size>[
   Size(360, 800),
   Size(393, 852),
@@ -169,6 +175,166 @@ double _standardHeight(double width) => width / photoGridTileAspect;
     );
   }
   return (columns: columns, width: tiles.first.picture.width);
+}
+
+/// The lib sites (`path:line` of the grid call) whose picture grids the
+/// screen tests measured where they paint; the coverage test compares them
+/// with every picture grid the source scan finds.
+final Set<String> _measuredSites = <String>{};
+
+/// Whether [widget] paints a picture.
+bool _paintsPicture(Widget widget) =>
+    widget is AppPhoto ||
+    widget is Image ||
+    widget is RawImage ||
+    widget is FadeInImage ||
+    (widget is Skeleton &&
+        (widget.kind == SkeletonKind.tile ||
+            widget.kind == SkeletonKind.media));
+
+/// Whether [picture] sits in a part that is not a picture tile (a face, a
+/// Live Tile card) below [grid].
+bool _inCardOrFace(Element picture, Element grid) {
+  var inside = false;
+  picture.visitAncestorElements((e) {
+    if (identical(e, grid)) return false;
+    if (e.widget is Avatar || e.widget is LiveTile) {
+      inside = true;
+      return false;
+    }
+    return true;
+  });
+  return inside;
+}
+
+/// The lib call that built [element] or its nearest ancestor, as
+/// `lib/...dart:line`.
+String? _libSite(Element element) {
+  final root = '${Directory.current.path}/lib/';
+  final delegate = InspectorSerializationDelegate(
+    service: WidgetInspectorService.instance,
+  );
+  String? site;
+  bool visit(Element e) {
+    final location = e.toDiagnosticsNode().toJsonMap(
+      delegate,
+    )['creationLocation'];
+    if (location is Map) {
+      final file = '${location['file']}';
+      final at = file.indexOf(root);
+      if (at >= 0) {
+        site = 'lib/${file.substring(at + root.length)}:${location['line']}';
+        return false;
+      }
+    }
+    return true;
+  }
+
+  if (visit(element)) element.visitAncestorElements(visit);
+  return site;
+}
+
+Rect _paintedRect(RenderBox box) =>
+    MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+
+/// Measures every picture grid on screen where it paints, whatever builds
+/// it: the grid takes [photoGridDelegate]'s one ratio and gap, every cell is
+/// one size at that ratio and 2 px from its neighbours both ways, and every
+/// picture in a cell fills the cell edge to edge, so padding, an inset or a
+/// wrapper inside a cell fails. Returns the lib sites measured.
+Set<String> _expectPaintedPictureGrids(
+  WidgetTester tester, {
+  required String where,
+}) {
+  final sites = <String>{};
+  for (final element in find.byType(SliverGrid).evaluate()) {
+    final grid = element.widget as SliverGrid;
+    final render = element.renderObject! as RenderSliverGrid;
+    final pictures = <Element>[
+      for (final p
+          in find
+              .descendant(
+                of: find.byElementPredicate((e) => identical(e, element)),
+                matching: find.byWidgetPredicate(_paintsPicture),
+              )
+              .evaluate())
+        if (!_inCardOrFace(p, element)) p,
+    ];
+    if (pictures.isEmpty) continue;
+    final site = _libSite(element);
+    expect(site, isNotNull, reason: '$where: the picture grid has a lib site');
+    sites.add(site!);
+    final at = '$where $site';
+    final delegate = grid.gridDelegate;
+    expect(
+      delegate.runtimeType,
+      SliverGridDelegateWithFixedCrossAxisCount,
+      reason: '$at: photoGridDelegate',
+    );
+    delegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.mainAxisSpacing, photoGridGap, reason: '$at down');
+    expect(delegate.crossAxisSpacing, photoGridGap, reason: '$at across');
+    expect(delegate.childAspectRatio, photoGridTileAspect, reason: at);
+    expect(delegate.mainAxisExtent, isNull, reason: at);
+    final cells = <RenderBox>[];
+    for (var c = render.firstChild; c != null; c = render.childAfter(c)) {
+      cells.add(c);
+    }
+    for (final picture in pictures) {
+      final box = picture.renderObject! as RenderBox;
+      RenderObject cell = box;
+      while (!identical(cell.parent, render)) {
+        cell = cell.parent!;
+      }
+      final painted = _paintedRect(box);
+      final drawn = _paintedRect(cell as RenderBox);
+      for (final (edge, a, b) in <(String, double, double)>[
+        ('left', painted.left, drawn.left),
+        ('top', painted.top, drawn.top),
+        ('right', painted.right, drawn.right),
+        ('bottom', painted.bottom, drawn.bottom),
+      ]) {
+        expect(
+          a,
+          closeTo(b, _tolerance),
+          reason: '$at: ${picture.widget.runtimeType} fills its cell ($edge)',
+        );
+      }
+    }
+    final rects = cells.map(_paintedRect).toList()
+      ..sort(
+        (a, b) =>
+            a.top != b.top ? a.top.compareTo(b.top) : a.left.compareTo(b.left),
+      );
+    for (final r in rects) {
+      expect(r.width, closeTo(rects.first.width, _tolerance), reason: at);
+      expect(
+        r.height,
+        closeTo(_standardHeight(r.width), _tolerance),
+        reason: at,
+      );
+    }
+    for (var i = 1; i < rects.length; i++) {
+      final a = rects[i - 1];
+      final b = rects[i];
+      if ((b.top - a.top).abs() < _tolerance) {
+        expect(
+          b.left - a.right,
+          closeTo(photoGridGap, _tolerance),
+          reason: '$at across',
+        );
+      } else {
+        expect(
+          b.top - a.bottom,
+          closeTo(photoGridGap, _tolerance),
+          reason: '$at down',
+        );
+      }
+    }
+  }
+  expect(sites, isNotEmpty, reason: '$where: a picture grid was measured');
+  _measuredSites.addAll(sites);
+  return sites;
 }
 
 /// The first read of Discover waits until the test ends: the skeleton.
@@ -399,23 +565,47 @@ String _uncommented(String text) =>
     text.replaceAll(RegExp(r'(?<!:)//[^\n]*'), '');
 
 /// Parts that carry a picture but are not picture tiles: a person's round
-/// face, and the Live Tile card (Figma `Live Tile` 282:1715, 170 by 260 with
-/// its badge, viewer count, host chip and title over a scrim, the web
-/// LiveTile's twin). A grid of either is a card or chip layout.
+/// face in a row or chip.
 const Map<String, String> _notPictureTiles = <String, String>{
   'Avatar': "a person's round face in a row or chip",
-  'LiveTile': 'the Live Tile card: badge, count, host chip and title',
 };
+
+/// The one exemption from C86, by name: layouts of the Figma `Live Tile`
+/// card (282:1715; a fixed 260 high, its badge, viewer count, host chip and
+/// title over a scrim; the web LiveTile's twin). The Figma Runways screen
+/// (419:7653) stretches it to fill the row, 174.5 by 260 two across at 393,
+/// so its shape follows the width and it is a card row, never the picture
+/// grid. Each entry is `path layout` with its reason, and each must be found
+/// exactly once; a Live Tile layout anywhere else, or one that also draws a
+/// picture tile, fails.
+const Map<String, String> _liveTileLayouts = <String, String>{
+  'lib/src/features/live_events/presentation/runways_screen.dart Wrap':
+      'RunwayTiles: the Runways Live, Upcoming and Replays rows, Live Tiles '
+      'stretched across the row at a fixed 260 high (Figma 419:7653)',
+  'lib/src/features/feed/presentation/explore_screen.dart Wrap':
+      'Discover search Live results: Live Tile cards, 170 by 260',
+};
+
+/// The marker [_Index.pictures] records for a Live Tile card.
+const String _liveTile = 'LiveTile';
 
 /// A route or screen a part opens: what it navigates to, never what it
 /// draws.
 final RegExp _destination = RegExp(r'(Route|Screen)$');
 
-/// Rows that lay pictures edge to edge on purpose, each with its reason.
-const Map<String, String> _pictureStrips = <String, String>{
+/// Rows that lay pictures side by side on purpose and are not the picture
+/// grid, each with its reason; each holds exactly one such Row, so another
+/// picture Row in the same file fails.
+const Map<String, String> _pictureRows = <String, String>{
   'lib/src/core/ui/trim_bar.dart':
       "the trim bar film strip: a Reel's frames edge to edge under the "
       'trim handles, a timeline and not a grid',
+  'lib/src/features/measurements/presentation/photo_check_screen.dart':
+      'the photo check: the front and side captures as two Photo Thumb '
+      'parts (photo, pose label and check result) to compare the poses',
+  'lib/src/features/feed/presentation/post_detail_screen.dart':
+      "post detail on wide windows: the post's media pane beside its "
+      'details and comments pane, a two-pane screen',
 };
 
 /// What a picture is drawn with.
@@ -423,15 +613,6 @@ final RegExp _pictureCall = RegExp(
   r'\b(AppPhoto|Image|RawImage|FadeInImage|SkeletonImage|DecorationImage|'
   r'ReelGridTile|AppPhotoSlot)\s*(\.\w+)?\(|SkeletonKind\.(tile|media)\b',
 );
-
-/// Whether a widget expression is itself a picture.
-bool _isPicture(String child) {
-  final expression = child.replaceFirst(RegExp(r'^const\s+'), '');
-  if (expression.startsWith('Skeleton(')) {
-    return RegExp(r'SkeletonKind\.(tile|media)\b').hasMatch(expression);
-  }
-  return _pictureCall.matchAsPrefix(expression) != null;
-}
 
 /// Every class and every widget-returning function of lib, by name; a
 /// private name is kept per file.
@@ -475,7 +656,8 @@ class _Index {
       _parts['$path#$name'] ?? _parts[name];
 
   /// The pictures [text] of [path] draws, itself or through the parts it
-  /// builds, as a set of the drawing calls found.
+  /// builds, as a set of the drawing calls found; a Live Tile card is
+  /// recorded as [_liveTile] and not followed.
   Set<String> pictures(String path, String text, [Set<String>? seen]) {
     final visited = seen ?? <String>{};
     final found = <String>{
@@ -483,6 +665,13 @@ class _Index {
     };
     for (final m in RegExp(r'\b(_?\w+)\s*(?:<[^>(]*>)?\(').allMatches(text)) {
       final name = m.group(1)!;
+      if (name == _liveTile) {
+        found.add(_liveTile);
+        continue;
+      }
+      // A Skeleton draws a picture only as a tile or media, which the call
+      // itself names; its other kinds are bones.
+      if (name == 'Skeleton') continue;
       if (_notPictureTiles.containsKey(name) || _destination.hasMatch(name)) {
         continue;
       }
@@ -504,11 +693,67 @@ List<_Source> _libSources() => <_Source>[
       (path: entity.path, text: _uncommented(entity.readAsStringSync())),
 ];
 
-/// Every call of [opener] in [src], as its full text.
-Iterable<String> _calls(_Source src, RegExp opener) sync* {
-  for (final m in opener.allMatches(src.text)) {
-    yield src.text.substring(m.start, _close(src.text, m.end - 1) + 1);
+/// Every grid call: SliverGrid and GridView with any named constructor,
+/// and any other `...Grid` or `...GridView` widget (a masonry or aligned
+/// grid, the calendar's date grid).
+final RegExp _gridOpener = RegExp(
+  r'\b(SliverGrid|GridView|[A-Z]\w*Grid(?:View)?)(?:\.\w+)?\(',
+);
+
+/// Inside a picture grid's cells, anything that moves or shrinks a picture
+/// off its cell edges.
+final RegExp _cellInset = RegExp(
+  r'\bPadding\(|\bmargin:|EdgeInsets\.(?!zero\b)\w+|\bAspectRatio\(|'
+  r'\bFractionallySizedBox\(|\bTransform(?:\.\w+)?\(|\bAlign\(|\bCenter\(',
+);
+
+/// The 1-based line of [offset] in [text]; comments are blanked, never
+/// removed, so the lines match the file.
+int _lineOf(String text, int offset) =>
+    '\n'.allMatches(text.substring(0, offset)).length + 1;
+
+/// Every picture grid call of lib by `path:line`, with its text and the
+/// pictures it draws; Live Tile layouts are left to [_liveTileLayouts].
+Map<String, ({String path, String call, Set<String> pictures})> _pictureGrids(
+  List<_Source> sources,
+  _Index index,
+) => {
+  for (final src in sources)
+    for (final m in _gridOpener.allMatches(src.text))
+      if (src.text.substring(m.start, _close(src.text, m.end - 1) + 1)
+          case final call)
+        if (index.pictures(src.path, call) case final pictures
+            when pictures.isNotEmpty && !_onlyLiveTiles(pictures))
+          '${src.path}:${_lineOf(src.text, m.start)}': (
+            path: src.path,
+            call: call,
+            pictures: pictures,
+          ),
+};
+
+bool _onlyLiveTiles(Set<String> pictures) =>
+    pictures.length == 1 && pictures.single == _liveTile;
+
+/// The top-level entries of the list literal [list] (`<Widget>[...]` or
+/// `[...]`), or null when it is not a literal.
+List<String>? _entries(String list) {
+  final open = list.indexOf('[');
+  if (open < 0 || list.substring(0, open).contains('(')) return null;
+  final end = _close(list, open);
+  final entries = <String>[];
+  var depth = 0;
+  var start = open + 1;
+  for (var i = open + 1; i <= end; i++) {
+    final c = list[i];
+    if (c == '(' || c == '[' || c == '{') depth++;
+    if (c == ')' || c == ']' || c == '}') depth--;
+    if ((c == ',' && depth == 0) || i == end) {
+      final entry = list.substring(start, i).trim();
+      if (entry.isNotEmpty) entries.add(entry);
+      start = i + 1;
+    }
   }
+  return entries;
 }
 
 void main() {
@@ -542,6 +787,7 @@ void main() {
           _tiles(tester),
           where: 'Discover $name',
         );
+        _expectPaintedPictureGrids(tester, where: 'Discover $name');
         expect(grid.columns, columns, reason: 'Discover $name columns');
         if (phone) {
           expect(grid.width, closeTo(cell, _tolerance), reason: 'full width');
@@ -555,6 +801,7 @@ void main() {
           _tiles(tester),
           where: 'Discover search Looks $name',
         );
+        _expectPaintedPictureGrids(tester, where: 'Discover Looks $name');
         expect(looks.columns, columns);
         await tester.tap(find.text('Reels').first);
         await tester.pumpAndSettle();
@@ -562,6 +809,7 @@ void main() {
           _tiles(tester),
           where: 'Discover search Reels $name',
         );
+        _expectPaintedPictureGrids(tester, where: 'Discover Reels $name');
         expect(reels.columns, columns);
         expect(
           reels.width,
@@ -577,6 +825,7 @@ void main() {
           _skeletonTiles(tester),
           where: 'Discover skeleton $name',
         );
+        _expectPaintedPictureGrids(tester, where: 'Discover skeleton $name');
         expect(grid.columns, columns);
         expect(tester.takeException(), isNull);
       });
@@ -607,6 +856,10 @@ void main() {
               _tiles(tester, on),
               where: 'Profile ${screen.name} ${tab.name} $name',
             );
+            _expectPaintedPictureGrids(
+              tester,
+              where: 'Profile ${screen.name} ${tab.name} $name',
+            );
             expect(grid.columns, 3);
             if (phone) {
               expect(
@@ -629,6 +882,7 @@ void main() {
           _skeletonTiles(tester),
           where: 'Profile skeleton $name',
         );
+        _expectPaintedPictureGrids(tester, where: 'Profile skeleton $name');
         expect(skeleton.columns, 3);
         posts.release();
         await tester.pumpAndSettle();
@@ -636,18 +890,21 @@ void main() {
           _tiles(tester),
           where: 'Profile loaded $name',
         );
+        _expectPaintedPictureGrids(tester, where: 'Profile loaded $name');
         expect(skeleton.width, closeTo(loaded.width, _tolerance));
       });
 
       testWidgets('the ad post picker', (tester) async {
         await _bootAs(tester, size, '/ads/new', count: 12);
         _expectStandardGrid(_tiles(tester), where: 'Ad picker $name');
+        _expectPaintedPictureGrids(tester, where: 'Ad picker $name');
         await tester.tap(find.byType(ReelGridTile).first);
         await tester.pumpAndSettle();
         final grid = _expectStandardGrid(
           _tiles(tester),
           where: 'Ad picker chosen $name',
         );
+        _expectPaintedPictureGrids(tester, where: 'Ad picker chosen $name');
         expect(grid.columns, 3);
         expect(tester.takeException(), isNull);
       });
@@ -660,6 +917,7 @@ void main() {
           _composerCells(tester),
           where: 'Composer $name',
         );
+        _expectPaintedPictureGrids(tester, where: 'Composer $name');
         expect(grid.columns, 3);
         expect(tester.takeException(), isNull);
       });
@@ -691,6 +949,7 @@ void main() {
           where: 'Cover picker $name',
           minRows: 1,
         );
+        _expectPaintedPictureGrids(tester, where: 'Cover picker $name');
         expect(
           grid.columns,
           math.min(
@@ -707,11 +966,11 @@ void main() {
     final sources = _libSources();
     final index = _Index(sources);
 
-    test('every grid delegate and GridView has one gap on both axes', () {
+    test('every grid delegate and grid has one gap on both axes', () {
       var grids = 0;
       final offenders = <String>[];
       final opener = RegExp(
-        r'(SliverGridDelegateWith\w+|GridView(?:\.\w+)?)\(',
+        '(SliverGridDelegateWith\\w+\\(|${_gridOpener.pattern})',
       );
       for (final src in sources) {
         for (final m in opener.allMatches(src.text)) {
@@ -726,75 +985,161 @@ void main() {
       expect(offenders, isEmpty);
     });
 
-    test('a grid that draws pictures is built with photoGridDelegate', () {
-      final opener = RegExp(r'\b(SliverGrid|GridView(?:\.\w+)?)\(');
+    test('a grid that draws pictures is the standard grid, cells edge to '
+        'edge', () {
       var grids = 0;
-      var pictureGrids = 0;
       final offenders = <String>[];
+      final liveTiles = <String>[];
       for (final src in sources) {
-        for (final call in _calls(src, opener)) {
+        for (final m in _gridOpener.allMatches(src.text)) {
           grids++;
-          if (index.pictures(src.path, call).isEmpty) continue;
-          pictureGrids++;
-          if (!call.contains('photoGridDelegate(') ||
-              call.contains('childAspectRatio') ||
-              call.contains('mainAxisExtent')) {
-            offenders.add('${src.path}: ${call.split('\n').first}');
+          final call = src.text.substring(
+            m.start,
+            _close(src.text, m.end - 1) + 1,
+          );
+          final pictures = index.pictures(src.path, call);
+          if (_onlyLiveTiles(pictures)) liveTiles.add('${src.path} Grid');
+        }
+      }
+      final pictureGrids = _pictureGrids(sources, index);
+      for (final MapEntry(:key, :value) in pictureGrids.entries) {
+        final call = value.call;
+        final head = call.split('\n').first;
+        if (value.pictures.contains(_liveTile)) {
+          offenders.add('$key: a Live Tile among picture tiles: $head');
+        }
+        if (!call.contains('photoGridDelegate(') ||
+            call.contains('childAspectRatio') ||
+            call.contains('mainAxisExtent') ||
+            RegExp(r'gridDelegate:(?!\s*photoGridDelegate\()').hasMatch(call)) {
+          offenders.add('$key: not photoGridDelegate: $head');
+        }
+        final args = _args(call, call.indexOf('('));
+        for (final name in <String>[
+          'itemBuilder',
+          'children',
+          'delegate',
+          'childrenDelegate',
+        ]) {
+          final cell = args[name];
+          if (cell == null) continue;
+          for (final inset in _cellInset.allMatches(cell)) {
+            offenders.add('$key: a cell inset ${inset.group(0)} in $name');
           }
         }
       }
-      expect(grids, greaterThan(pictureGrids), reason: 'a non-picture grid');
-      // Discover Looks, Reels and skeleton; profile tabs and skeleton; the
+      for (final key in liveTiles) {
+        offenders.add('$key: a grid of Live Tiles is not a named exemption');
+      }
+      expect(
+        grids,
+        greaterThan(pictureGrids.length),
+        reason: 'a non-picture grid',
+      );
+      // Discover browse, Reels and skeleton; profile tabs and skeleton; the
       // ad post picker; the composer; the Reel cover picker.
-      expect(pictureGrids, greaterThanOrEqualTo(8), reason: 'picture grids');
+      expect(
+        pictureGrids.length,
+        greaterThanOrEqualTo(8),
+        reason: 'picture grids',
+      );
       expect(offenders, isEmpty);
     });
 
-    test('no Wrap lays out pictures', () {
+    test('no Wrap, Table or Flow lays out pictures; Live Tile rows are '
+        'named', () {
       var wraps = 0;
       final offenders = <String>[];
+      final liveTiles = <String>[];
+      final opener = RegExp(r'\b(Wrap|Table|Flow)\(');
       for (final src in sources) {
-        for (final call in _calls(src, RegExp(r'\bWrap\('))) {
+        for (final m in opener.allMatches(src.text)) {
           wraps++;
+          final call = src.text.substring(
+            m.start,
+            _close(src.text, m.end - 1) + 1,
+          );
           final pictures = index.pictures(src.path, call);
-          if (pictures.isNotEmpty) offenders.add('${src.path}: $pictures');
+          if (pictures.isEmpty) continue;
+          final key = '${src.path} ${m.group(1)}';
+          if (_onlyLiveTiles(pictures) && _liveTileLayouts.containsKey(key)) {
+            liveTiles.add(key);
+          } else {
+            offenders.add('$key line ${_lineOf(src.text, m.start)}: $pictures');
+          }
         }
       }
       expect(wraps, greaterThan(10), reason: 'the scan read the wraps');
       expect(offenders, isEmpty);
+      expect(
+        liveTiles..sort(),
+        _liveTileLayouts.keys.toList()..sort(),
+        reason: 'every named Live Tile layout is real, each found once',
+      );
     });
 
-    test('no Row of Expanded lays out pictures', () {
+    test('no Row lays out picture cells', () {
       var rows = 0;
-      var strips = 0;
+      final strips = <String>[];
       final offenders = <String>[];
-      final cell = RegExp(r'\b(Expanded|Flexible)\(');
       for (final src in sources) {
-        for (final row in _calls(src, RegExp(r'\bRow\('))) {
+        for (final m in RegExp(r'\bRow\(').allMatches(src.text)) {
           rows++;
-          // A cell whose child is itself a picture.
-          final pictures = <String>[
-            for (final m in cell.allMatches(row))
-              if (_isPicture(_args(row, m.end - 1)['child'] ?? '')) m.group(0)!,
-          ];
-          final grid =
-              pictures.length > 1 ||
-              (pictures.isNotEmpty && row.contains('for ('));
-          if (!grid) continue;
-          if (_pictureStrips.containsKey(src.path)) {
-            strips++;
+          final row = src.text.substring(
+            m.start,
+            _close(src.text, m.end - 1) + 1,
+          );
+          final children = _args(row, 3)['children'];
+          if (children == null) continue;
+          final entries = _entries(children);
+          var pictureCells = 0;
+          var liveCells = 0;
+          var repeated = false;
+          final drawn = <Set<String>>[];
+          for (final entry in entries ?? <String>[children]) {
+            // A cell, whatever wraps its picture: Expanded, Padding,
+            // ClipRRect, AspectRatio or a private tile widget.
+            final pictures = index.pictures(src.path, entry);
+            if (pictures.isEmpty) continue;
+            final many =
+                entries == null ||
+                entry.startsWith('for ') ||
+                entry.startsWith('for(') ||
+                entry.startsWith('...');
+            if (_onlyLiveTiles(pictures)) {
+              liveCells += many ? 2 : 1;
+            } else {
+              pictureCells++;
+              drawn.add(pictures);
+              repeated = repeated || many;
+            }
+          }
+          final at = '${src.path} line ${_lineOf(src.text, m.start)}';
+          if (liveCells > 1) {
+            offenders.add('$at: a Row of Live Tiles is not a named exemption');
+          }
+          if (pictureCells < 2 && !repeated) continue;
+          if (_pictureRows.containsKey(src.path)) {
+            strips.add(src.path);
           } else {
-            offenders.add('${src.path}: ${row.split('\n').first}');
+            offenders.add('$at: ${row.split('\n').first} $drawn');
           }
         }
       }
       expect(rows, greaterThan(50), reason: 'the scan read the rows');
-      expect(strips, _pictureStrips.length, reason: 'every strip is real');
       expect(offenders, isEmpty);
+      expect(
+        strips..sort(),
+        _pictureRows.keys.toList()..sort(),
+        reason: 'every named picture Row is real, one per file',
+      );
     });
 
     test('every part that is not a picture tile is real and draws one', () {
-      for (final MapEntry(:key, :value) in _notPictureTiles.entries) {
+      for (final MapEntry(:key, :value) in <String, String>{
+        ..._notPictureTiles,
+        _liveTile: 'the Live Tile card',
+      }.entries) {
         final part = index._lookup('', key);
         expect(part, isNotNull, reason: '$key is a part of lib');
         expect(
@@ -817,6 +1162,26 @@ void main() {
         }
       }
       expect(offenders, isEmpty);
+    });
+  });
+
+  // Runs after every screen test above: each picture grid of lib must have
+  // been measured where it paints by one of them.
+  group('picture grid coverage', () {
+    test('every picture grid of lib is measured on a screen', () {
+      final sources = _libSources();
+      final grids = _pictureGrids(sources, _Index(sources)).keys.toSet();
+      expect(grids, isNotEmpty);
+      expect(
+        grids.difference(_measuredSites),
+        isEmpty,
+        reason: 'a picture grid no screen test measures',
+      );
+      expect(
+        _measuredSites.difference(grids),
+        isEmpty,
+        reason: 'a measured grid the source scan missed',
+      );
     });
   });
 }
