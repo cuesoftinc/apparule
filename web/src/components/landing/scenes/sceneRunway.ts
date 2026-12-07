@@ -5,7 +5,8 @@
 // perspective. She is graded to the venue's light, with a rim from the lamps
 // behind her, a contact shadow and a soft upside-down reflection in the
 // lacquer, all drawn from her own cut-out; scroll scrubs the clip and walks her
-// towards the camera.
+// towards the camera, one clip frame per step so she never glides, and her key
+// rises and falls as she walks through the spots' pools.
 import {
   CanvasTexture,
   Color,
@@ -32,12 +33,13 @@ import {
   GRADE,
   placeVenueCamera,
   plateCover,
+  STILL_PROGRESS,
   VENUE,
   walkerDistance,
+  walkerFrame,
+  walkerKey,
 } from "./venue";
 
-const STILL = 0.8;
-const CLIP_SECONDS = VENUE.clipFrames / WALKER.fps;
 const STILL_SECONDS = VENUE.stillFrame / WALKER.fps;
 // Her distance at the start and at the end of the walk, for the haze that fades her far away.
 const FAR = walkerDistance(0);
@@ -177,6 +179,7 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
     haze: { value: new Vector3() },
     hazeK: { value: 0 },
     sat: { value: 1 },
+    gain: { value: 1 },
     keyTop: { value: 0 },
     keyFall: { value: 0 },
     floorV: { value: 0 },
@@ -196,6 +199,7 @@ export function createRunwayScene(kit: SceneKit): LandingScene {
       uHaze: grade.haze,
       uHazeK: grade.hazeK,
       uSat: grade.sat,
+      uGain: grade.gain,
       uKeyTop: grade.keyTop,
       uKeyFall: grade.keyFall,
       uFloorV: grade.floorV,
@@ -211,6 +215,7 @@ uniform float uRimK;
 uniform vec3 uHaze;
 uniform float uHazeK;
 uniform float uSat;
+uniform float uGain;
 uniform float uKeyTop;
 uniform float uKeyFall;
 uniform float uFloorV;
@@ -251,7 +256,7 @@ void main() {`,
           c = mix(c, inner, 0.9 * (1.0 - smoothstep(0.5, 0.98, diffuseColor.a)));
           float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(vec3(lum), c, uSat) * uTint;
-          c *= mix(1.0 - uKeyFall, 1.0 + uKeyTop, smoothstep(uFloorV, 0.9, vMapUv.y));
+          c *= uGain * mix(1.0 - uKeyFall, 1.0 + uKeyTop, smoothstep(uFloorV, 0.9, vMapUv.y));
           c = uLift + c * (1.0 - uLift);
           c += (c * 0.9 + 0.012) * uRim * edge * aboveFloor * uRimK;
           c = mix(c, uHaze, uHazeK);
@@ -359,11 +364,11 @@ void main() {`,
       });
     },
     update(progress: number, aspect: number, theme: SceneTheme) {
-      // Reduce Motion shows one still: mid-stride, before the skirt edge frays.
-      // The still frame stands for her where no clip has alpha: she is frozen there too.
+      // Reduce Motion shows one still, mid-stride; the still frame also stands for her
+      // where no clip has alpha, and she is frozen where it was taken.
       const p =
         matchMedia("(prefers-reduced-motion: reduce)").matches || clip?.still
-          ? STILL
+          ? STILL_PROGRESS
           : progress;
       const mode: Mode = theme.mode === "dark" ? "dark" : "light";
       const look = GRADE[mode];
@@ -388,12 +393,15 @@ void main() {`,
       grade.haze.value.set(...look.haze);
       grade.hazeK.value = look.hazeStrength * far;
       grade.sat.value = look.saturation;
+      const key = walkerKey(walkerDistance(clamp01(p)), mode);
+      grade.gain.value = key.gain;
       grade.keyTop.value = look.keyTop;
-      grade.keyFall.value = look.keyFall;
+      // the floor always shades her hem a little; steep light from above shades it more
+      grade.keyFall.value = Math.min(look.keyFall, 0.06 + key.fall);
       echoUniforms.uStrength.value = look.reflection;
       shadowMat.opacity = look.shadow;
 
-      const seconds = clip?.still ? STILL_SECONDS : clamp01(p) * CLIP_SECONDS;
+      const seconds = clip?.still ? STILL_SECONDS : walkerFrame(p) / WALKER.fps;
       if (clip) clip.seek(seconds);
       const ready = (clip?.ready ?? false) && walkerMat.map !== null;
       walker.visible = ready;
