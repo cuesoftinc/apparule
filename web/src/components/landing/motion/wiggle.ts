@@ -1,20 +1,19 @@
 import { motionMode } from "./env";
-import { watch } from "./reveal-observer";
 
-// A springy shake of one card or phone: rotate and translate on top of
-// whatever the element is already doing (hover lift, tilt, float), so it
-// never fights them. Hover and tap play it; one visible element at a time
-// gets an idle nudge every 8 to 12 seconds to invite a tap.
-export const WIGGLE_MS = 460;
-export const NUDGE_MIN_MS = 8000;
-export const NUDGE_MAX_MS = 12000;
+// A gentle springy shake of one card or phone: rotate and translate on top
+// of whatever the element is already doing (hover lift, tilt, float), so it
+// never fights them. Only hover and tap play it; nothing shakes on its own.
+export const WIGGLE_MS = 380;
+// Largest swing of the shake (owner: half the earlier 2 degrees and 3 px).
+export const WIGGLE_MAX_DEG = 1;
+export const WIGGLE_MAX_PX = 1.5;
 
 const KEYFRAMES: Keyframe[] = [
   { rotate: "0deg", translate: "0px 0px", offset: 0 },
-  { rotate: "-2deg", translate: "-3px -1px", offset: 0.16 },
-  { rotate: "1.7deg", translate: "3px -2px", offset: 0.38 },
-  { rotate: "-1.1deg", translate: "-2px 0px", offset: 0.6 },
-  { rotate: "0.55deg", translate: "1px 0px", offset: 0.8 },
+  { rotate: "-1deg", translate: "-1.5px -0.5px", offset: 0.16 },
+  { rotate: "0.85deg", translate: "1.5px -1px", offset: 0.38 },
+  { rotate: "-0.55deg", translate: "-1px 0px", offset: 0.6 },
+  { rotate: "0.3deg", translate: "0.5px 0px", offset: 0.8 },
   { rotate: "0deg", translate: "0px 0px", offset: 1 },
 ];
 
@@ -33,53 +32,4 @@ export function wiggle(el: HTMLElement): boolean {
   run.addEventListener("finish", release);
   run.addEventListener("cancel", release);
   return true;
-}
-
-// ---- idle nudge: one element at a time, only while it is on screen ----------
-interface Candidate {
-  visible: boolean;
-}
-const candidates = new Map<HTMLElement, Candidate>();
-let timer: ReturnType<typeof setTimeout> | undefined;
-
-function nextDelay(): number {
-  return NUDGE_MIN_MS + Math.random() * (NUDGE_MAX_MS - NUDGE_MIN_MS);
-}
-
-function tick() {
-  timer = undefined;
-  if (candidates.size === 0) return;
-  if (!document.hidden && motionMode() === "on") {
-    const pool = [...candidates].filter(([, c]) => c.visible).map(([el]) => el);
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (pick) wiggle(pick);
-  }
-  timer = setTimeout(tick, nextDelay());
-}
-
-/** Adds an element to the idle nudge; returns the disposer. */
-export function registerNudge(el: HTMLElement): () => void {
-  const entry: Candidate = { visible: false };
-  candidates.set(el, entry);
-  const stop = watch(
-    el,
-    ({ isIntersecting }) => {
-      entry.visible = isIntersecting;
-    },
-    { ranked: false, once: false },
-  );
-  timer ??= setTimeout(tick, nextDelay());
-  return () => {
-    stop();
-    candidates.delete(el);
-    if (candidates.size === 0 && timer) {
-      clearTimeout(timer);
-      timer = undefined;
-    }
-  };
-}
-
-/** Elements waiting for a nudge (read by the tests). */
-export function nudgeCount(): number {
-  return candidates.size;
 }

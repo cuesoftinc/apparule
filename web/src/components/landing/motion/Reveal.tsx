@@ -54,7 +54,7 @@ export interface RevealProps extends Omit<
   stagger?: boolean;
   /** Pointer tilt, lift, shadow and highlight (fine pointers only). */
   tilt?: boolean;
-  /** Springy shake on hover or tap, and an idle nudge (defaults to on with `tilt`). */
+  /** Gentle shake on hover or tap (defaults to on with `tilt`). */
   wiggle?: boolean;
   /** Slides out through the top and back in (defaults to on with `tilt` and `fan`). */
   exit?: boolean;
