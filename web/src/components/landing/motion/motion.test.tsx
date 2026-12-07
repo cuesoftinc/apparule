@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
 import { FAST_SCROLL_SETTLE_MS, LandingMotion } from "./LandingMotion";
 import { LivePhone } from "./LivePhone";
-import { Magnetic } from "./Magnetic";
 import { Parallax } from "./Parallax";
 import { Reveal } from "./Reveal";
 import { SplitWords } from "./SplitWords";
@@ -341,44 +340,6 @@ describe("tilt", () => {
       expect.arrayContaining(["pointermove", "pointerleave", "pointercancel"]),
     );
     expect(el.dataset.tilting).toBeUndefined();
-  });
-});
-
-describe("magnetic", () => {
-  it("leans toward a mouse, capped, and returns on leave; off under Reduce Motion", () => {
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-      top: 0,
-      left: 0,
-      width: 100,
-      height: 50,
-      bottom: 50,
-      right: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      cb(0);
-      return 1;
-    });
-    const { container, unmount } = render(<Magnetic href="/x">go</Magnetic>);
-    const el = container.firstElementChild as HTMLElement;
-    fireEvent.pointerMove(el, {
-      clientX: 1000,
-      clientY: 25,
-      pointerType: "mouse",
-    });
-    expect(el.style.transform).toBe("translate3d(9px, 0px, 0px)");
-    fireEvent.pointerLeave(el);
-    expect(el.style.transform).toBe("");
-    setMedia({ reduced: true });
-    fireEvent.pointerMove(el, {
-      clientX: 1000,
-      clientY: 25,
-      pointerType: "mouse",
-    });
-    expect(el.style.transform).toBe("");
-    unmount();
   });
 });
 

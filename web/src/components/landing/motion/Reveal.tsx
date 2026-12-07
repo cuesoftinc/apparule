@@ -1,13 +1,16 @@
 "use client";
 
 import {
+  useLayoutEffect,
   useRef,
+  useState,
   type CSSProperties,
   type ElementType,
   type HTMLAttributes,
   type ReactNode,
 } from "react";
 import { SplitWords } from "./SplitWords";
+import { holdsControl } from "./controls";
 import { useExit } from "./useExit";
 import { useReveal } from "./useReveal";
 import { useTilt } from "./useTilt";
@@ -68,6 +71,7 @@ export interface RevealProps extends Omit<
   children?: ReactNode;
 }
 
+// A reveal holding a control (read from the DOM on mount) fades in plainly and never tilts, shakes or slides out.
 // The landing's reveal wrapper. It adds nothing to the markup but its own
 // element (`as` keeps list items, sections and headings what they were) and
 // never hides anything itself: the stylesheet hides it only once the page
@@ -90,27 +94,35 @@ export function Reveal({
   ...rest
 }: RevealProps) {
   const ref = useRef<HTMLElement | null>(null);
+  const [holdsControls, setHoldsControls] = useState(false);
+  useLayoutEffect(() => {
+    setHoldsControls(holdsControl(ref.current));
+  }, []);
+  const plain = holdsControls && from !== "ground";
+  const arrival: RevealFrom = plain ? "fade" : from;
+  const tilts = tilt && !plain;
+  const shakes = !plain && (wiggle ?? tilt);
+  const leaves = !plain && (exit ?? (tilt || from === "fan"));
   useReveal(ref, { on, index, ranked: from !== "ground" });
-  useTilt(ref, { enabled: tilt });
-  const shakes = wiggle ?? tilt;
-  const leaves = exit ?? (tilt || from === "fan");
+  useTilt(ref, { enabled: tilts });
   useWiggle(ref, { enabled: shakes });
   useExit(ref, { enabled: leaves });
   const Element = Component as ElementType;
   const merged: CSSProperties = {
     ...(index !== undefined ? { ["--ln-i" as string]: index } : null),
-    ...(tilt ? { ["--ln-r" as string]: `${radius}px` } : null),
+    ...(tilts ? { ["--ln-r" as string]: `${radius}px` } : null),
     ...style,
   };
   return (
     <Element
       ref={ref}
       data-reveal={on}
-      data-from={from}
-      data-stagger={stagger || undefined}
-      data-tilt={tilt || undefined}
+      data-from={arrival}
+      data-plain={plain || undefined}
+      data-stagger={(stagger && !plain) || undefined}
+      data-tilt={tilts || undefined}
       data-leave={leaves || undefined}
-      data-alt={(tilt && on === "view" && from === "rise") || undefined}
+      data-alt={(tilts && on === "view" && arrival === "rise") || undefined}
       data-fill={fill || undefined}
       data-words={words || undefined}
       className={className}

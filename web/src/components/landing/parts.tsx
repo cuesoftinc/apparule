@@ -4,7 +4,6 @@ import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
 import { FOCUS, MOTION, TYPE } from "./landing-type";
 import { Counter } from "./motion/Counter";
-import { Magnetic } from "./motion/Magnetic";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { SplitWords } from "./motion/SplitWords";
@@ -109,14 +108,14 @@ export function LandingButton({
   variant?: "primary" | "secondary" | "ghost";
 }) {
   return (
-    <Magnetic
+    <a
       href={href}
       className={clsx(
         "inline-flex h-[52px] min-w-11 items-center justify-center gap-2 rounded-xl px-5",
         TYPE.button,
         MOTION,
         FOCUS,
-        "active:scale-[0.98] motion-reduce:active:scale-100",
+        "cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100",
         variant === "primary" &&
           "bg-ln-accent text-ln-on-accent hover:bg-ln-accent-pressed",
         variant === "secondary" && "bg-ln-raised text-ln-text hover:bg-ln-line",
@@ -127,7 +126,7 @@ export function LandingButton({
       {...rest}
     >
       {children}
-    </Magnetic>
+    </a>
   );
 }
 
@@ -395,7 +394,7 @@ export function DesignerCard({
         />
         <span className="flex h-11 items-center">
           <span
-            data-pop=""
+            data-control=""
             className={clsx(
               TYPE.label,
               "inline-flex h-8 items-center rounded-full border border-ln-line px-3",
