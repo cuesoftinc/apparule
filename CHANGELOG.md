@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Landing page adds a fashion weeks calendar linking to event pages.
+- Upload gate refuses non-fashion and unsafe photos and videos before storing them.
+- Video check scores every 0.5 seconds and every cut to a new picture.
+- Five refused uploads in an hour pause that account's uploads for an hour.
+- Video uploads wait 105 seconds for the gate, then fail closed.
+- Video sandbox runs under a narrow seccomp profile, never unconfined.
+- Sandboxed ffmpeg cannot make namespaces or mount filesystems.
+- Video check scores a cut that only looks like a safe frame at thumbnail size.
+- Unreadable or oversized uploads are refused plainly, not told to retry later.
+- Ask for Review sends an unsure photo to the staff moderation queue.
+- Composer shows refused photos as Not accepted on web and mobile.
 - Sign in with Apple on web and mobile.
 - `GET /api/v1/auth/providers` reports which sign-in methods are configured; web hides Apple until it is.
 - Sign in with an emailed one-time code on web and mobile.
@@ -181,6 +192,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Footer legal line now credits Cuesoft Inc. as the maker of Apparule™.
 - `NEXT_PUBLIC_TEST_MODE` is switched on with `true` instead of `1`.
 - Docs describe provisioning without naming internal repositories.
 - Release workflow deploys the API services on merge to main, not tags.

@@ -59,14 +59,14 @@ def shoulder_z_delta(d: Detection) -> float:
 
 
 def shoulder_span_ratio(d: Detection) -> float:
-    """Shoulder span over torso length, in pixels: about 0.5 facing the
-    camera, near 0.1 in profile. Unlike shoulder/hip width (both shrink in
+    """Shoulder span over torso length (shoulder to hip midpoints), in pixels: about 0.5 facing the
+    camera, near 0.1 in profile, in any rotation of the photo. Unlike shoulder/hip width (both shrink in
     profile) it separates the two poses."""
     lm = d.landmarks
     span = g.calculate_shoulder_width(lm, d.width, d.height)
-    _, shoulder_y = g.midpoint(lm[g.LEFT_SHOULDER], lm[g.RIGHT_SHOULDER])
-    _, hip_y = g.midpoint(lm[g.LEFT_HIP], lm[g.RIGHT_HIP])
-    torso = abs(hip_y - shoulder_y) * d.height
+    shoulder_x, shoulder_y = g.midpoint(lm[g.LEFT_SHOULDER], lm[g.RIGHT_SHOULDER])
+    hip_x, hip_y = g.midpoint(lm[g.LEFT_HIP], lm[g.RIGHT_HIP])
+    torso = math.hypot((hip_x - shoulder_x) * d.width, (hip_y - shoulder_y) * d.height)
     return span / torso if torso > 0 else math.inf
 
 

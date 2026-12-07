@@ -5,6 +5,8 @@
 // pages.md A10's privacy/terms/clause links live in the Legal column now.
 import clsx from "clsx";
 import { ShieldCheck } from "lucide-react";
+import { BrandWordmark } from "./BrandWordmark";
+import { LanguageSelect } from "./LanguageSelect";
 
 export interface FooterColumn {
   heading: string;
@@ -75,12 +77,9 @@ export function MarketingFooter({
           max-w-5xl (1024) drifted off the section grid (W2.1 live-QA). */}
       <div className="mx-auto grid max-w-[1080px] grid-cols-2 gap-8 md:grid-cols-5">
         <div className="col-span-2 md:col-span-1">
-          <span className="bg-accent-gradient bg-clip-text text-title font-bold text-transparent">
-            Apparule
-          </span>
+          <BrandWordmark className="block h-7 w-auto" />
           <p className="mt-2 text-caption text-text-2">
-            AI body measurement and made-to-measure fashion — open-source, made
-            for Lagos.
+            AI body measurement and made-to-measure fashion — open-source.
           </p>
         </div>
         {columns.map((column) => (
@@ -108,8 +107,8 @@ export function MarketingFooter({
           (Security affordance 328:8010 sits with the language selector).
           flex-wrap keeps the cluster flowing under the © line at 390. */}
       <div className="mx-auto mt-10 flex max-w-[1080px] flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 text-caption text-text-2">
-        {/* Verbatim legal line (parity canon): © Cuesoft Inc. 2026.
-            Apparule. CueLABS™ Division. MIT License. */}
+        {/* Verbatim legal line (ruling C39): © Cuesoft Inc. 2026. Apparule™ is
+            a Product of Cuesoft Inc. All Rights Reserved. */}
         <span>
           ©{" "}
           <a
@@ -120,25 +119,16 @@ export function MarketingFooter({
           >
             Cuesoft Inc.
           </a>{" "}
-          2026. Apparule.{" "}
+          2026. Apparule™ is a Product of{" "}
           <a
-            href="https://cuelabs.cuesoft.io"
+            href="https://cuesoft.io"
             target="_blank"
             rel="noreferrer"
             className="hover:text-text"
           >
-            CueLABS™ Division
-          </a>
-          .{" "}
-          <a
-            href="https://github.com/cuesoftinc/apparule/blob/main/LICENSE"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-text"
-          >
-            MIT License
-          </a>
-          .
+            Cuesoft Inc.
+          </a>{" "}
+          All Rights Reserved.
         </span>
         <div
           data-testid="legal-bar-utilities"
@@ -153,16 +143,7 @@ export function MarketingFooter({
             <ShieldCheck size={14} aria-hidden />
             Security policy
           </a>
-          <label className="flex items-center gap-2">
-            <span className="sr-only">Language</span>
-            <select
-              aria-label="Language"
-              defaultValue="en"
-              className="rounded-card border border-border bg-bg-elev px-2 py-1 text-caption text-text"
-            >
-              <option value="en">English</option>
-            </select>
-          </label>
+          <LanguageSelect />
         </div>
       </div>
     </footer>

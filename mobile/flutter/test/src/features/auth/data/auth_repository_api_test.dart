@@ -54,16 +54,16 @@ ResponseBody _json(int status, Object body) => ResponseBody.fromString(
 
 const _account = {
   'id': 'acct-1',
-  'email': 'kiki.adeyemi@example.com',
-  'display_name': 'Kiki Adeyemi',
-  'avatar_url': 'https://cdn.example.com/kiki.png',
+  'email': 'temi.adeyemi@example.com',
+  'display_name': 'Temitope Adeyemi',
+  'avatar_url': 'https://cdn.example.com/temi.png',
 };
 
 const _expectedSession = AuthSession(
   uid: 'acct-1',
-  email: 'kiki.adeyemi@example.com',
-  displayName: 'Kiki Adeyemi',
-  photoUrl: 'https://cdn.example.com/kiki.png',
+  email: 'temi.adeyemi@example.com',
+  displayName: 'Temitope Adeyemi',
+  photoUrl: 'https://cdn.example.com/temi.png',
 );
 
 String _s256(String verifier) => base64Url

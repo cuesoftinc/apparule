@@ -71,7 +71,7 @@ a later re-architecture decision made with real demand data.
 **Recommendation ⭐:** report post/user, block user, designer-verification
 badge, and a minimal admin moderation queue (hide post, suspend account) are
 **launch-blocking for the social phase** — UGC without them doesn't go public.
-Automated media moderation deferred.
+Automated media moderation was deferred here and is now the upload gate (A-12).
 
 ☑ Ratified
 
@@ -105,8 +105,8 @@ user's choice.
 
 **Recommendation ⭐:** adopt the field list collected from a practicing
 Nigerian tailor as the canonical MANUAL measurement vocabulary, split into
-two per-customer templates, **women** (17 measures) and **men** (14; 7
-shared), selected by a new `CUSTOMER.measurement_template` field
+two per-customer templates, **women** (18 measures; `hip` added 2026-12-03,
+C24) and **men** (14; 8 shared), selected by a new `CUSTOMER.measurement_template` field
 (`women | men`, nullable): the manual sheet interposes a one-time chooser
 when unset and persists the answer, editable in profile settings. The
 canonical field lists + advisory ranges live in flows/vault.md §2.
@@ -138,6 +138,22 @@ make-me-this-style requests. Body data NEVER rides a share by default:
 the post option is a deliberate per-share choice, unchecked every time.
 
 ☑ Ratified 2026-07-31
+
+## A-12 · Upload gate: nothing is stored before it is checked
+
+**Recommendation ⭐:** every post photo or video and every thread attachment
+is judged before it is stored: fashion and safety for posts, products, shows
+and videos, safety only for avatars and attachments; the two measurement
+photos are skipped. A refusal is a plain reason, never a silent drop; an
+**unsure** photo (never a clear refusal) can be sent to staff with **Ask for
+Review**, once, within 7 days, and staff approve or dismiss it in the existing
+moderation queue. The gate fails closed (a slow or absent gate is a 503, never
+an allow). It is a separate Python service (`api/moderation`) with the model
+behind one seam; the model is SigLIP2 with Falconsai and SigLIP2 safety
+checks, calibrated on a held-out set ([flows/upload-gate.md §7](flows/upload-gate.md#7-the-model)).
+[flows/upload-gate.md](flows/upload-gate.md)
+
+☑ Ratified as ruling C25 (3 Dec 2026)
 
 ## System design (S-1 … S-15)
 
@@ -335,8 +351,8 @@ gateway answers `503` with `Retry-After` while the bus is away.
   and the legacy `provider ^6.0.5` package is superseded outright, not
   bridged; **go_router + go_router_builder** typed routes accepted **in
   maintenance mode** (first-party; revisit only on a successor package),
-  `StatefulShellRoute` driving the Home·Explore·➕·Orders·Profile tab
-  shell (pages.md Part C) with one top-level auth `redirect` off the
+  `StatefulShellRoute` driving the tab shell (pages.md Part C: built
+  Home·Explore·➕·Orders·Profile, target Home·Reels·Messages·Discover·You, C43) with one top-level auth `redirect` off the
   session provider. ☑
 - **M-3 Legacy auth retirement, X-1 execution via the quarantine
   pattern (RATIFIED 2026-07-21, revised same day)**:

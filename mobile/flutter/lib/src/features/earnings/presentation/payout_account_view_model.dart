@@ -76,18 +76,12 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
       // Incomplete pair: invalidate any in-flight resolve and rest idle.
       _resolveToken++;
       if (state.phase != PayoutFormPhase.idle) {
-        state = state.copyWith(
-          phase: PayoutFormPhase.idle,
-          resolution: null,
-        );
+        state = state.copyWith(phase: PayoutFormPhase.idle, resolution: null);
       }
       return;
     }
     final token = ++_resolveToken;
-    state = state.copyWith(
-      phase: PayoutFormPhase.resolving,
-      resolution: null,
-    );
+    state = state.copyWith(phase: PayoutFormPhase.resolving, resolution: null);
     try {
       final resolution = await ref
           .read(earningsRepositoryProvider)

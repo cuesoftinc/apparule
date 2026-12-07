@@ -1,0 +1,123 @@
+// GENERATED CODE — do not modify by hand.
+//
+// Source: design/tokens/apparule.tokens.json (type), read from the
+// Figma file A Foundations frames.
+// Regenerate from mobile/flutter/ with: dart tool/gen_tokens.dart
+import 'package:flutter/painting.dart';
+
+/// Text styles — the Figma text styles; colour is applied by the
+/// consumer, letter spacing is 0 everywhere.
+abstract final class AppTypeTokens {
+  static const TextStyle display = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 36,
+    fontWeight: FontWeight.w700,
+    height: 42 / 36,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle title = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 26,
+    fontWeight: FontWeight.w700,
+    height: 32 / 26,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle heading = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    height: 22 / 18,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle barTitle = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    height: 22 / 17,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle body = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 21 / 14,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle bodyStrong = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 20 / 14,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle label = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    height: 16 / 12,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle caption = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    height: 16 / 12,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle measureFigure = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 20,
+    fontWeight: FontWeight.w500,
+    height: 24 / 20,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle button = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    height: 20 / 15,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle name = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    height: 20 / 14,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle count = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    height: 16 / 12,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle countLarge = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    height: 20 / 14,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle price = TextStyle(
+    fontFamily: 'Space Grotesk',
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    height: 20 / 16,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+}

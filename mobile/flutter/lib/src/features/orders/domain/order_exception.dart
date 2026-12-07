@@ -10,6 +10,9 @@ enum OrderErrorCode {
   /// `snapshot_invalid`).
   snapshotInvalid,
 
+  /// The checkout could not be started, opened or completed (pay).
+  paymentFailed,
+
   /// Anything else — the generic "try again" banner.
   networkFailed,
 }

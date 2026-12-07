@@ -47,7 +47,7 @@ export function CaptureResults({
             "inline-flex h-6 items-center rounded-pill px-2 text-micro font-semibold",
             lowCount > 0
               ? "bg-warn/14 text-warn-text"
-              : "bg-success/14 text-success-text",
+              : "bg-fits-tint text-success-text",
           )}
         >
           {lowCount > 0 ? `${lowCount} low confidence` : "High confidence"}

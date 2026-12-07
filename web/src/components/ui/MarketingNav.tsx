@@ -15,6 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
 import { Menu, Star, X } from "lucide-react";
+import { BrandWordmark } from "./BrandWordmark";
 import { Button } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";
 
@@ -125,11 +126,8 @@ export function MarketingNav({
           column (design.md container canon — x 180–1260 at 1440) so the
           logo and CTAs line up with every section edge (W2.1 live-QA). */}
       <div className="mx-auto flex h-full w-full max-w-[1080px] items-center gap-6">
-        <Link
-          href="/"
-          className="bg-accent-gradient bg-clip-text text-title font-bold text-transparent"
-        >
-          Apparule
+        <Link href="/">
+          <BrandWordmark className="block h-7 w-auto" />
         </Link>
         <div className="hidden items-center gap-5 md:flex">
           {links.map((link) => (

@@ -1,0 +1,346 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_switch.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// AppSectionHead — the Figma `Section Head` (527:3538): a 48 px row with the
+/// Body Strong [title], 16 px sides, centred in its height. With
+/// [actionLabel] and [onAction] it ends in the action variant (527:3544):
+/// the Label text then a 16 px chevron, such as See All.
+class AppSectionHead extends StatelessWidget {
+  const AppSectionHead(
+    this.title, {
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final action = actionLabel != null && onAction != null;
+    return Semantics(
+      header: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: AppSpaceTokens.s16,
+            right: action ? 0 : AppSpaceTokens.s16,
+            top: action ? 0 : AppSpaceTokens.s8,
+            bottom: action ? 0 : AppSpaceTokens.s8,
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                ),
+              ),
+              if (action)
+                AppTapArea(
+                  onPressed: onAction,
+                  radius: BorderRadius.circular(context.appRadii.md),
+                  semanticLabel: actionLabel,
+                  dim: false,
+                  builder: (context, state) => ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 44,
+                      minWidth: 44,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: AppSpaceTokens.s8,
+                        right: AppSpaceTokens.s16,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: <Widget>[
+                          Text(
+                            actionLabel!,
+                            maxLines: 1,
+                            style: type.label.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpaceTokens.s2),
+                          Icon(
+                            AppIcons.chevronRight,
+                            size: 16,
+                            color: colors.textSecondary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// AppFlatRow — the Figma `List Row` (527:3552): a flat 56 px row with a 24 px
+/// [icon], a Body [title] over an optional Caption [detail], an optional
+/// secondary [value], and a 20 px chevron, 16 px sides and 14 px between the
+/// parts. No card, no fill. [AppFlatRow.toggle] ends in a switch,
+/// [AppFlatRow.choice] in a check when [selected]; [destructive] draws the
+/// danger ink.
+class AppFlatRow extends StatelessWidget {
+  const AppFlatRow({
+    required this.title,
+    this.icon,
+    this.detail,
+    this.value,
+    this.onPressed,
+    this.chevron = true,
+    this.destructive = false,
+    this.plainIcon = false,
+    this.focusNode,
+    this.open = false,
+    super.key,
+  }) : _kind = _FlatRowKind.navigate,
+       selected = false,
+       toggled = false,
+       onToggle = null,
+       trailing = null;
+
+  /// A row that ends in its own control (a segmented switch) in place of the
+  /// chevron.
+  const AppFlatRow.trailing({
+    required this.title,
+    required Widget this.trailing,
+    this.icon,
+    this.detail,
+    super.key,
+  }) : _kind = _FlatRowKind.trailing,
+       value = null,
+       onPressed = null,
+       chevron = false,
+       destructive = false,
+       plainIcon = false,
+       focusNode = null,
+       open = false,
+       selected = false,
+       toggled = false,
+       onToggle = null;
+
+  /// A switch row; [onChanged] `null` renders it disabled.
+  const AppFlatRow.toggle({
+    required this.title,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+    this.icon,
+    this.detail,
+    this.focusNode,
+    super.key,
+  }) : _kind = _FlatRowKind.toggle,
+       toggled = value,
+       onToggle = onChanged,
+       trailing = null,
+       value = null,
+       onPressed = null,
+       chevron = false,
+       destructive = false,
+       plainIcon = false,
+       open = false,
+       selected = false;
+
+  /// A single-choice row: a check shows on the selected one.
+  const AppFlatRow.choice({
+    required this.title,
+    required this.selected,
+    required VoidCallback? onSelect,
+    this.icon,
+    this.detail,
+    this.focusNode,
+    super.key,
+  }) : _kind = _FlatRowKind.choice,
+       onPressed = onSelect,
+       value = null,
+       chevron = false,
+       destructive = false,
+       plainIcon = false,
+       open = false,
+       toggled = false,
+       onToggle = null,
+       trailing = null;
+
+  final String title;
+  final IconData? icon;
+  final String? detail;
+
+  /// A secondary text before the chevron ("System").
+  final String? value;
+  final VoidCallback? onPressed;
+  final bool chevron;
+  final bool destructive;
+
+  /// Keep the icon in the primary ink when [destructive] (Figma Account and
+  /// Data: only the words are red).
+  final bool plainIcon;
+  final bool selected;
+
+  /// The row whose page is open in the detail pane (iPad panes).
+  final bool open;
+  final bool toggled;
+  final ValueChanged<bool>? onToggle;
+  final FocusNode? focusNode;
+  final Widget? trailing;
+  final _FlatRowKind _kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final ink = destructive ? colors.stateDanger : colors.textPrimary;
+
+    Widget content(Widget? end) => DecoratedBox(
+      decoration: BoxDecoration(color: open ? colors.accentTint : null),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          // A row ending in a 44 px control keeps the 56 px row (6 px sides).
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16,
+            vertical: _kind == _FlatRowKind.trailing ? 6 : AppSpaceTokens.s8,
+          ),
+          child: Row(
+            spacing: 14,
+            children: <Widget>[
+              if (icon != null)
+                Icon(
+                  icon,
+                  size: 24,
+                  color: plainIcon ? colors.textPrimary : ink,
+                ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpaceTokens.s2,
+                  children: <Widget>[
+                    Text(title, style: type.body.copyWith(color: ink)),
+                    if (detail != null)
+                      Text(
+                        detail!,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (value != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.body.copyWith(color: colors.textSecondary),
+                  ),
+                ),
+              ?end,
+            ],
+          ),
+        ),
+      ),
+    );
+
+    switch (_kind) {
+      case _FlatRowKind.trailing:
+        return content(trailing);
+      case _FlatRowKind.toggle:
+        return content(
+          AppSwitch(
+            value: toggled,
+            onChanged: onToggle,
+            semanticLabel: title,
+            focusNode: focusNode,
+          ),
+        );
+      case _FlatRowKind.choice:
+        return AppTapArea(
+          onPressed: onPressed,
+          radius: BorderRadius.circular(context.appRadii.xs),
+          selected: selected,
+          semanticLabel: title,
+          focusNode: focusNode,
+          builder: (context, state) => content(
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: selected
+                  ? Icon(AppIcons.check, size: 20, color: colors.accentDefault)
+                  : null,
+            ),
+          ),
+        );
+      case _FlatRowKind.navigate:
+        if (onPressed == null) {
+          return content(
+            chevron ? _Chevron(color: colors.textSecondary) : null,
+          );
+        }
+        return AppTapArea(
+          onPressed: onPressed,
+          radius: BorderRadius.circular(context.appRadii.xs),
+          focusNode: focusNode,
+          excludeSemantics: false,
+          builder: (context, state) =>
+              content(chevron ? _Chevron(color: colors.textSecondary) : null),
+        );
+    }
+  }
+}
+
+enum _FlatRowKind { navigate, toggle, choice, trailing }
+
+class _Chevron extends StatelessWidget {
+  const _Chevron({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(AppIcons.chevronRight, size: 20, color: color);
+}
+
+/// AppFlatSkeleton — the Figma Loading list (605:23530): [rows] 68 px
+/// Skeleton Rows in the loaded list's place.
+class AppFlatSkeleton extends StatelessWidget {
+  const AppFlatSkeleton({this.rows = 8, super.key});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Column(
+        children: <Widget>[
+          for (var i = 0; i < rows; i++)
+            const SizedBox(
+              height: 68,
+              child: Center(
+                child: SkeletonRow(kind: SkeletonRowKind.notification),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

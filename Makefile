@@ -5,12 +5,34 @@
 DEPS   ?= postgres kafka kafka-init redis seaweedfs
 KEY_ID ?= $(shell date +%Y-%m)
 JOB    ?= captures
+DEPLOYED_REF ?= origin/main
+
+# LIVE_PUBLIC_HOST is where a phone reaches MediaMTX (RTMP 1935, HLS 8888) on this machine; compose reads it from the environment.
+export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo localhost)
+
+# seed-local reaches the compose stack through its published ports; SEED_HOST is where phones reach this machine.
+SEED_HOST         ?= $(shell ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
+# Stripe's hosted Checkout and Paystack's payout calls emulated: every order and ad currency pays on a phone and payouts release.
+STRIPE_EMULATED = PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_BASE=http://stripe-emulator:8091 COMMERCE_PAYSTACK_SECRET_KEY=sk_test_local PAYSTACK_BASE_URL=http://paystack-emulator:8092 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091
+SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
+SEED_DETECT       ?= 1
+# The seed photographs are about 66 MB, so they stay out of git: seed-images copies them from SEED_IMAGES_SRC.
+SEED_IMAGES_DIR   ?= $(CURDIR)/dev/seed/images
+SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
+# The seed clips (9:16, 720p, at most 20 s) become HLS ladders by seed-reels; seed-local uploads them with the Reels and stories.
+SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
+SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
+# seed-sandbox and seed-sandbox-remove plan unless CONFIRM=sandbox; DATABASE_URL and STORAGE_* come from Doppler apparule/stg (ruling C76).
+SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' \
+	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        deps-up ticketkey run-common jobs run-uploads run-segmentation run-commerce run-web run-mobile \
-        test-common-short check-dd-version verify verify-common verify-uploads verify-segmentation verify-commerce verify-web
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes web-glyph walker-clip ankara-print \
+        test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
+        body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
 help: ## List available targets
-	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 up: ## Build and start the full stack (detached)
 	docker compose up --build -d
@@ -39,6 +61,42 @@ clean: ## Stop the stack and remove volumes + orphans
 mobile-goldens: ## Regenerate mobile CI goldens on Linux when mobile is implemented
 	@test -x mobile/flutter/tool/update_goldens.sh || (echo "mobile-goldens is unavailable until mobile/flutter/tool/update_goldens.sh exists" >&2; exit 2)
 	cd mobile/flutter && ./tool/update_goldens.sh
+
+seed-images: ## Copy the generated seed photographs into dev/seed/images (SEED_IMAGES_SRC=<folder>; not in git)
+	@test -d '$(SEED_IMAGES_SRC)' || { echo "seed-images: $(SEED_IMAGES_SRC) not found; set SEED_IMAGES_SRC" >&2; exit 2; }
+	scripts/seed-images.sh '$(SEED_IMAGES_SRC)' '$(SEED_IMAGES_DIR)'
+
+seed-reels-fetch: ## Download and cut the stock seed clips listed in reel_sources.json into SEED_REELS_SRC (needs ffmpeg and node; originals deleted)
+	node scripts/seed-reels-fetch.mjs api/common/internal/localseed/reel_sources.json '$(SEED_REELS_SRC)'
+
+seed-reels: ## Build the seed Reels' HLS ladders into dev/seed/reels (SEED_REELS_SRC=<folder>; needs ffmpeg; not in git)
+	@test -d '$(SEED_REELS_SRC)' || { echo "seed-reels: $(SEED_REELS_SRC) not found; set SEED_REELS_SRC" >&2; exit 2; }
+	scripts/seed-reels.sh '$(SEED_REELS_SRC)' '$(SEED_REELS_DIR)'
+
+seed-local: ## Fill the running local stack with the international synthetic seed: designers, shoppers, posts, orders (local only; safe to rerun)
+	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-local: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }
+	@test -n "$(SEED_HOST)" || { echo "seed-local: set SEED_HOST to this machine's LAN address" >&2; exit 2; }
+	cd api/common && SEED_TARGET=local DATABASE_URL='$(SEED_DATABASE_URL)' STORAGE_DRIVER=s3 \
+		STORAGE_BUCKET=apparule-local STORAGE_PREFIX=apparule/local STORAGE_ENDPOINT=localhost:8333 \
+		STORAGE_ACCESS_KEY=minioadmin STORAGE_SECRET_KEY=minioadmin SEED_MEDIA_BASE_URL=http://$(SEED_HOST):8333 \
+		SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_REELS_DIR='$(SEED_REELS_DIR)' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
+	@docker compose exec -T common printenv STORAGE_ENDPOINT 2>/dev/null | grep -qx '$(SEED_HOST):8333' || \
+		echo "seed-local: phones load post images from the API's STORAGE_ENDPOINT; set STORAGE_ENDPOINT=$(SEED_HOST):8333 in .env and run: docker compose up -d common"
+
+seed-sandbox: ## Plan the international seed on the sandbox; CONFIRM=sandbox writes it (needs doppler and Google credentials; docs/deploy-runbook.md)
+	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-sandbox: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }
+	cd api/common && doppler run --project apparule --config stg -- env $(SEED_SANDBOX_ENV) go run ./cmd/seedlocal
+
+seed-sandbox-remove: ## Plan removing exactly the seed accounts and their content from the sandbox; CONFIRM=sandbox deletes them
+	cd api/common && doppler run --project apparule --config stg -- env $(SEED_SANDBOX_ENV) SEED_ACTION=remove go run ./cmd/seedlocal
+
+gen-currencies: ## Regenerate the web and Flutter currency tables and the golden cases from api/common/contract/currency/currencies.json
+	node scripts/gen-currencies.mjs
+	cd web && npx prettier --write src/lib/currencies.generated.ts
+	cd mobile/flutter && dart format lib/src/core/utils/currencies.g.dart
+
+check-currencies: gen-currencies ## Fail when the generated currency tables or golden cases differ from the canonical table
+	git diff --exit-code -- web/src/lib/currencies.generated.ts mobile/flutter/lib/src/core/utils/currencies.g.dart api/common/contract/currency/golden.json
 
 tf-init: ## Init terraform (deploy/terraform)
 	terraform -chdir=deploy/terraform init
@@ -70,8 +128,14 @@ apple-issuer: ## Run the test-only local Apple on :9099 and print the APPLE_* se
 jobs: api/common/.env ## Run one api/common sweep: make jobs JOB=captures|orders|payments|retention|reconcile|migrate
 	cd api/common && go run ./cmd/jobs "$(JOB)"
 
+sandbox-migrate-preflight: ## Read-only: applied against pending migrations on the sandbox DB, refuses on a file that differs from DEPLOYED_REF (default origin/main)
+	DEPLOYED_REF="$(DEPLOYED_REF)" doppler run -p apparule -c stg -- scripts/sandbox-migrate-preflight.sh
+
 run-uploads: api/uploads/.env ## Run api/uploads natively on :8082
 	cd api/uploads && npm ci && npm run dev
+
+run-moderation: api/moderation/.env ## Run api/moderation natively on :8084
+	cd api/moderation && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8084
 
 run-segmentation: api/segmentation/.env ## Run api/segmentation natively on :8081
 	cd api/segmentation && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8081
@@ -82,16 +146,38 @@ run-commerce: api/commerce/.env ## Run api/commerce natively on :8083
 run-web: ## Run the web app natively on :3000
 	cd web && npm install && npm run dev
 
+caption-boxes: ## Re-measure the landing caption boxes (web app on BASE, default :3311), then record their hash
+	cd web && node scripts/measure-caption-boxes.mjs && UPDATE_CAPTION_BOXES=1 npx vitest run src/data/caption-boxes.test.ts
+
+web-glyph: ## Pixel measurements of the landing slideshow (caption glyph contrast, walker grain and light) in Chromium and WebKit, once per integration batch (web app on PW_PORT, default :3311)
+	cd web && GLYPH=1 npx playwright test --workers=6
+
+WALKER_SRC  ?= $(CURDIR)/web/public/landing/runway/runway-720p.mp4
+WALKER_WORK ?= $(HOME)/work/walker-clip
+WALKER_PY   ?= python
+
+walker-clip: ## Cut the runway model out of the clip (WALKER_SRC, WALKER_WORK, WALKER_PY with torch and cv2): matte, VP9 and HEVC alpha, walkerTrack.ts
+	web/scripts/walker-clip/build.sh $(WALKER_SRC) $(CURDIR)/web $(WALKER_WORK) $(WALKER_PY)
+
+ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scene dress (WALKER_PY with numpy and cv2)
+	$(WALKER_PY) web/scripts/ankara-print/make_print.py web/public/landing/models/ankara-print.webp
+
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
+
+verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-media verify-web ## Run every service's tests and checks
 
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
 
-verify: verify-common verify-uploads verify-segmentation verify-commerce verify-web ## Run every service's tests and checks
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
 	cd api/common && go test ./...
+
+test-ads-redis: ## Run the ad counters and the serving path on a throwaway Redis (the tests skip without TEST_REDIS_ADDR)
+	@id=$$(docker run -d --rm -p 127.0.0.1:0:6379 redis:7-alpine) && trap "docker rm -f $$id >/dev/null" EXIT && sleep 2 && \
+	  addr=127.0.0.1:$$(docker port $$id 6379/tcp | head -1 | sed 's/.*://') && \
+	  cd api/common && TEST_REDIS_ADDR=$$addr go test ./internal/ads ./internal/service -run 'TestRedisCounters|TestAdsServeCountAndFlushOnRedis' -count=1
 
 test-common-short: ## Run only api/common's unit tests
 	cd api/common && go test -short ./...
@@ -99,11 +185,100 @@ test-common-short: ## Run only api/common's unit tests
 verify-uploads: ## Test, lint and typecheck api/uploads
 	cd api/uploads && npm test && npm run lint && npm run typecheck
 
+# The video sandbox (bubblewrap) runs in a container that has Docker's default seccomp profile plus five calls, all capabilities dropped,
+# no privilege gain and its system paths masked. On a Linux host with AppArmor, Docker's default AppArmor profile also denies the
+# mounts bubblewrap makes: pass SANDBOX_APPARMOR=unconfined there (CI does).
+SANDBOX_PROFILE  := deploy/helm/files/seccomp/apparule-uploads-bwrap.json
+SANDBOX_APPARMOR ?= docker-default
+SANDBOX_IMAGE    := apparule-uploads-sandbox-check
+SANDBOX_RUN      := docker run --rm --cap-drop ALL --security-opt no-new-privileges --security-opt apparmor=$(SANDBOX_APPARMOR) -v "$(CURDIR)/api/uploads/scripts:/check:ro"
+
+check-video-sandbox: ## Build the api/uploads image; run a real sandboxed re-encode and the confinement checks under the custom seccomp profile, and show Docker's default profile fails closed
+	docker build --target runner -f api/uploads/Dockerfile -t $(SANDBOX_IMAGE) .
+	$(SANDBOX_RUN) --security-opt seccomp=$(SANDBOX_PROFILE) $(SANDBOX_IMAGE) node /check/video-sandbox-check.mjs
+	$(SANDBOX_RUN) $(SANDBOX_IMAGE) node /check/video-sandbox-check.mjs --expect-unavailable
+
+seccomp-profile: ## Rebuild the uploads seccomp profile from the pinned Docker default profile
+	python3 scripts/seccomp-profile.py write $(SANDBOX_PROFILE)
+
+check-seccomp-profile: ## Fail unless the committed uploads seccomp profile is the pinned Docker default plus the five calls
+	python3 scripts/seccomp-profile.py check $(SANDBOX_PROFILE)
+
+check-helm: ## Render the chart and prove it refuses to render the uploads sandbox without user namespaces
+	sh deploy/helm/check.sh
+
+run-moderation-model: api/moderation/.env ## Run api/moderation natively with the real fashion classifier (downloads about 2 GB of weights on first start)
+	cd api/moderation && pip install -r requirements-dev.txt -r requirements-model.txt && CLASSIFIER=classifier.siglip:create TEST_MODE=false uvicorn app.main:app --port 8084
+
+up-moderation-model: ## Start the full stack with the real fashion classifier in the moderation image
+	CLASSIFIER=classifier.siglip:create MODERATION_TEST_MODE=false MODERATION_WITH_MODEL=true docker compose up --build -d
+
+up-measure: ## Start the full stack with the Anny fit measuring captures and Stripe's hosted Checkout emulated (orders and ads pay on a phone)
+	$(STRIPE_EMULATED) SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose --profile stripe-emulator up --build -d
+
+up-stripe-emulator: up-measure ## Same as up-measure (the name the ads and orders docs use)
+
+verify-moderation: ## Test and lint api/moderation
+	cd api/moderation && pytest && ruff check .
+
 verify-segmentation: ## Test and lint api/segmentation
 	cd api/segmentation && pytest && ruff check .
 
+BENCH_PY ?= $(HOME)/work/venvs/apparule-ml/bin/python
+
+benchmark-test: ## Run api/segmentation's Anny ground-truth tests in the shared venv (~/work/venvs/apparule-ml)
+	cd api/segmentation && $(BENCH_PY) -m pytest tests_anny
+
+benchmark-synth: ## Generate synthetic Anny subjects: make benchmark-synth OUT=~/work/apparule-ml/synth/v1 COUNT=48 [ARGS="--profile heldout --seed 7"]
+	cd api/segmentation && $(BENCH_PY) -m benchmark.synth.generate $(OUT) --count $(or $(COUNT),48) $(ARGS)
+
+benchmark: ## Score the estimator at exact and typed heights: make benchmark DATA=~/work/apparule-ml/synth/v1 OUT=results [METHOD=anny_fit_v1]
+	cd api/segmentation && $(BENCH_PY) -m benchmark.run $(DATA) $(if $(OUT),--out $(OUT)) $(if $(METHOD),--method $(METHOD))
+
+anny-fit-features: ## Photos to feature arrays for the learned fit: make anny-fit-features DATA=~/work/apparule-ml/synth/train-v2 OUT=~/work/apparule-ml/learned/train-v2.npz
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.dataset $(DATA) $(OUT) --workers $(or $(WORKERS),4)
+
+anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-fit-train SETS="--set NAME TRAIN.npz PHOTOS_DIR [--set ...]" OUT=~/work/apparule-ml/models/anny_fit_v1
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.train $(SETS) --out $(OUT) --workers $(or $(WORKERS),4) $(ARGS)
+
+anny-fit-figure: ## Fitted-body outlines over photos: make anny-fit-figure DATA=~/work/apparule-ml/synth/v2-heldout OUT=overlays.png ARGS="--pick 0 11 22 33"
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.figure $(DATA) $(OUT) $(ARGS)
+
+anny-fit-probe: ## Does the refusal hold through the pipeline? make anny-fit-probe SIDES=~/work/apparule-ml/synth/v2-heldout ARGS="--photo PHOTO --height 168 --other IMAGE ..."
+	cd api/segmentation && $(BENCH_PY) -m anny_fit.probe --sides $(SIDES) $(ARGS)
+
+BODY3D_PY  ?= python
+BODY3D_BPY ?= python
+PRESET     ?= amara
+OUT        ?= $(CURDIR)/$(PRESET).glb
+TEXTURE    ?= 2048
+
+body3d-assets: ## Download the CC0 assets the 3D body export needs (MakeHuman pack, Poly Haven HDRI)
+	cd api/segmentation && $(BODY3D_PY) -m body3d.fetch_assets
+
+body3d-export: ## Export a body to .glb (PRESET=amara OUT=path TEXTURE=2048; RINGS=--rings; PARAMS=body.json overrides preset fields)
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset $(PRESET) --out $(OUT) --texture-size $(TEXTURE) $(RINGS) $(if $(PARAMS),--params $(PARAMS))
+
+body3d-sample: ## Rebuild the web dev sample body with a Cycles-baked occlusion map (BODY3D_PY, BODY3D_BPY set the interpreters)
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset amara --height-cm 172 --texture-size 1024 --rings --out $(CURDIR)/web/dev-assets/sample.glb
+	$(BODY3D_BPY) api/segmentation/body3d/tools/bake_ao.py $(CURDIR)/web/dev-assets/sample.glb $(CURDIR)/web/dev-assets/.sample-ao.png --size 1024 --samples 48
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset amara --height-cm 172 --texture-size 1024 --rings --ao $(CURDIR)/web/dev-assets/.sample-ao.png --out $(CURDIR)/web/dev-assets/sample.glb
+	rm -f web/dev-assets/.sample-ao.png
+
+body3d-review: ## Render the four review bodies with Blender Cycles (OUT=dir; BODY3D_PY, BODY3D_BPY set the interpreters)
+	PY_BODY3D=$(BODY3D_PY) PY_BPY=$(BODY3D_BPY) bash api/segmentation/body3d/tools/review.sh $(OUT)
+
+verify-body3d: ## Test the 3D body exporter against real Anny (needs requirements-body3d.txt and body3d-assets)
+	cd api/segmentation && $(BODY3D_PY) -m pytest -c tests_body3d/pytest.ini tests_body3d && ruff check body3d tests_body3d && ruff format --check body3d tests_body3d
+
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
+
+check-video-pipeline: ## Post a real clip as a Reel and a story on the running stack and play the ladder (deletes what it makes)
+	node scripts/check-video-pipeline.mjs $$(docker compose exec -T postgres psql -U postgres -d apparule -Atc "select d.account_id from designer_profile d join account a on a.id = d.account_id where a.deletion_state = 'active' and a.suspended_at is null and a.session_epoch = 0 order by a.username limit 1")
+
+verify-media: ## Test and lint api/media (needs ffmpeg)
+	cd api/media && pytest && ruff check .
 
 verify-web: ## Test the web app
 	cd web && npm test

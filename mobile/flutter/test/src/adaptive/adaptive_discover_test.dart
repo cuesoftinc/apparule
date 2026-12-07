@@ -1,0 +1,246 @@
+import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
+import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart' show AppPhoto;
+import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/boot_app.dart';
+import 'adaptive_helpers.dart';
+
+/// Discover on the iPad frames: tile sizes from Figma, the error state with
+/// the search field alone, and every tap, scroll, drag, fling and swipe.
+class _FailingPosts implements PostRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError('offline');
+}
+
+const List<({Size window, double column, double tileW, double tileH})> _frames =
+    <({Size window, double column, double tileW, double tileH})>[
+      (window: Size(744, 1133), column: 468, tileW: 154.667, tileH: 168),
+      (window: Size(834, 1194), column: 528, tileW: 174.667, tileH: 183),
+      (window: Size(1133, 744), column: 909, tileW: 225.75, tileH: 263),
+    ];
+
+Future<void> _open(
+  WidgetTester tester,
+  Size size, {
+  PostRepository? posts,
+}) async {
+  useWindow(tester, size);
+  await pumpBootedApp(
+    tester,
+    reducedMotion: true,
+    authRepository: AuthRepositoryFake(
+      initialSession: AuthRepositoryFake.seedSession,
+    ),
+    postRepository: posts,
+  );
+  routerOf(tester).go('/discover');
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  for (final frame in _frames) {
+    final name = '${frame.window.width.toInt()}x${frame.window.height.toInt()}';
+    group('Discover at $name', () {
+      testWidgets('tiles, rail and search follow the Figma frame', (
+        tester,
+      ) async {
+        await _open(tester, frame.window);
+        expect(find.byType(AppSideRail), findsOneWidget);
+        expect(find.byType(AppTabBar), findsNothing);
+        final field = tester.getRect(find.byType(SearchField));
+        expect(field.width, closeTo(frame.column - 32, 0.5));
+        expect(
+          field.left,
+          closeTo((frame.window.width - frame.column) / 2 + 16, 1),
+        );
+        final tile = tester.getRect(find.byType(ReelGridTile).first);
+        expect(tile.width, closeTo(frame.tileW, 0.5));
+        expect(tile.height, closeTo(frame.tileH, 0.5));
+        final photo = tester.getSize(
+          find
+              .descendant(
+                of: find.byType(ReelGridTile).first,
+                matching: find.byType(AppPhoto),
+              )
+              .first,
+        );
+        expect(photo.width, closeTo(frame.tileW, 0.5));
+        expect(photo.height, closeTo(frame.tileH, 0.5));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('scrolls to the end and back by drag, fling and scroll', (
+        tester,
+      ) async {
+        await _open(tester, frame.window);
+        final scrollable = find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final position = tester.state<ScrollableState>(scrollable).position;
+        await tester.drag(
+          find.byType(ReelGridTile).first,
+          const Offset(0, -300),
+        );
+        await tester.pump();
+        expect(position.pixels, greaterThan(250));
+        final scroller = find.byType(CustomScrollView);
+        await tester.fling(scroller, const Offset(0, -600), 3000);
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(500));
+        await tester.scrollUntilVisible(
+          find.byType(ReelGridTile).last,
+          300,
+          scrollable: scrollable,
+        );
+        await tester.pumpAndSettle();
+        expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+        for (var i = 0; i < 8 && position.pixels > 0; i++) {
+          await tester.fling(scroller, const Offset(0, 900), 3000);
+          await tester.pumpAndSettle();
+        }
+        expect(position.pixels, 0);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the Runways rail swipes both ways', (tester) async {
+        await _open(tester, frame.window);
+        final rail = find.text('Runways and Events');
+        expect(rail, findsOneWidget);
+        final tile = find.descendant(
+          of: find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is ListView &&
+                    widget.scrollDirection == Axis.horizontal,
+              )
+              .at(1),
+          matching: find.byType(Scrollable),
+        );
+        final position = tester.state<ScrollableState>(tile).position;
+        expect(position.axis, Axis.horizontal);
+        await tester.fling(tile, const Offset(-300, 0), 2000);
+        await tester.pumpAndSettle();
+        final moved = position.pixels;
+        if (position.maxScrollExtent > 0) {
+          expect(moved, greaterThan(0));
+          await tester.fling(tile, const Offset(300, 0), 2000);
+          await tester.pumpAndSettle();
+          expect(position.pixels, 0);
+        }
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a pull from the top refreshes and settles', (tester) async {
+        await _open(tester, frame.window);
+        await tester.fling(
+          find.byType(ReelGridTile).first,
+          const Offset(0, 400),
+          1000,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ReelGridTile), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a tap on a tile opens the post and Back returns', (
+        tester,
+      ) async {
+        await _open(tester, frame.window);
+        await tester.tap(find.byType(ReelGridTile).first);
+        await tester.pumpAndSettle();
+        expect(find.byType(PostDetailScreen), findsOneWidget);
+        routerOf(tester).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(ReelGridTile), findsWidgets);
+      });
+
+      testWidgets('a long press peeks and lets go', (tester) async {
+        await _open(tester, frame.window);
+        final tile = find.byType(ReelGridTile).first;
+        final gesture = await tester.startGesture(tester.getCenter(tile));
+        await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 200));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(find.byType(PostDetailScreen), findsNothing);
+      });
+
+      testWidgets('chips scroll and tap; search shows the result tabs', (
+        tester,
+      ) async {
+        await _open(tester, frame.window);
+        await tester.tap(find.text('Women'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Women'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'bridal');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(find.text('Designers'), findsWidgets);
+        for (final label in <String>['Looks', 'Designers', 'Reels', 'Live']) {
+          final chip = find.widgetWithText(AppChip, label).first;
+          await tester.ensureVisible(chip);
+          await tester.pumpAndSettle();
+          await tester.tap(chip);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: label);
+        }
+        await tester.tap(find.bySemanticsLabel('Clear Search'));
+        await tester.pumpAndSettle();
+        expect(find.text('Runways and Events'), findsOneWidget);
+      });
+
+      testWidgets('the filter sheet is a centred card, drags and closes', (
+        tester,
+      ) async {
+        await _open(tester, frame.window);
+        await tester.tap(find.bySemanticsLabel('Filter'));
+        await tester.pumpAndSettle();
+        final title = tester.getCenter(find.text('Filters'));
+        expect(title.dx, closeTo(frame.window.width / 2, 2));
+        await tester.drag(find.text('Filters'), const Offset(0, -80));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ankara').last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Show Results'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show Results'));
+        await tester.pumpAndSettle();
+        expect(find.text('Filters'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the error state shows the search field alone, centred', (
+        tester,
+      ) async {
+        await _open(tester, frame.window, posts: _FailingPosts());
+        final message = find.byType(StateMessage);
+        expect(message, findsOneWidget);
+        expect(find.byType(AppChip), findsNothing);
+        final field = tester.getRect(find.byType(SearchField));
+        final middle = (field.bottom + 4 + frame.window.height) / 2 - 48;
+        expect(tester.getCenter(message).dy, closeTo(middle, 2));
+        expect(
+          tester.getCenter(message).dx,
+          closeTo(frame.window.width / 2, 1),
+        );
+        await tester.tap(find.text('Try Again'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+}

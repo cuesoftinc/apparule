@@ -30,6 +30,7 @@ import (
 const (
 	EventCaptureUploaded       = "apparule.capture.uploaded"
 	EventMediaUploaded         = "apparule.media.uploaded"
+	EventModerationDecided     = "apparule.moderation.decided"
 	EventCaptureReady          = "apparule.capture.ready"
 	EventOrdersTransition      = "apparule.orders.transition"
 	EventPaymentsProviderEvent = "apparule.payments.provider_event"
@@ -38,6 +39,15 @@ const (
 	EventNotificationsCreated  = "apparule.notifications.created"
 	EventCaptureMeasured       = "apparule.capture.measured"
 	EventPaymentsOutcome       = "apparule.payments.outcome"
+
+	// The social set (docs/social-contract.md): transcoding, live channels, ads.
+	EventMediaTranscodeRequested = "apparule.media.transcode_requested"
+	EventMediaTranscodeResult    = "apparule.media.transcode_result"
+	EventLiveRequested           = "apparule.live.requested"
+	EventLiveState               = "apparule.live.state"
+	EventAdsSpendBatch           = "apparule.ads.spend_batch"
+	EventAdsCampaignState        = "apparule.ads.campaign_state"
+	EventAdsRefundRequested      = "apparule.ads.refund_requested"
 )
 
 // Topics are the lanes of the CueLABS shared message bus, which every
@@ -56,6 +66,7 @@ const Product = "apparule."
 var TopicFor = map[string]string{
 	EventCaptureUploaded:       TopicUploads,
 	EventMediaUploaded:         TopicUploads,
+	EventModerationDecided:     TopicUploads,
 	EventCaptureReady:          TopicRequests,
 	EventOrdersTransition:      TopicRequests,
 	EventPaymentsProviderEvent: TopicRequests,
@@ -64,6 +75,14 @@ var TopicFor = map[string]string{
 	EventNotificationsCreated:  TopicRequests,
 	EventCaptureMeasured:       TopicResults,
 	EventPaymentsOutcome:       TopicResults,
+
+	EventMediaTranscodeRequested: TopicRequests,
+	EventMediaTranscodeResult:    TopicResults,
+	EventLiveRequested:           TopicRequests,
+	EventLiveState:               TopicResults,
+	EventAdsSpendBatch:           TopicRequests,
+	EventAdsCampaignState:        TopicResults,
+	EventAdsRefundRequested:      TopicRequests,
 }
 
 // Producers send envelopeVersion; consumers accept supportedMajor only.

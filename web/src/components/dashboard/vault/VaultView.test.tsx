@@ -1,0 +1,461 @@
+// B4 vault page (Figma file A, Web pages 07): loading, empty, error, the two
+// columns, and the capture, manual, history and height flows end to end over
+// mocked repositories.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { ApiError } from "@/lib/api";
+import type { MeasurementSession } from "@/models";
+import { ToastProvider } from "../toast-context";
+
+const useVaultMock = vi.fn();
+const createCaptureSession = vi.fn();
+const saveSession = vi.fn();
+const deleteSession = vi.fn();
+const back = vi.fn();
+
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({
+    account: {
+      username: "kiki",
+      display_name: "Kiki Adeyemi",
+      measurement_template: "women",
+    },
+    refreshAccount: vi.fn(),
+  }),
+}));
+vi.mock("@/controllers/use-vault", () => ({
+  useVault: () => useVaultMock(),
+}));
+vi.mock("@/models/repositories/vault-repo", () => ({
+  vaultRepo: {
+    createCaptureSession: (...a: unknown[]) => createCaptureSession(...a),
+    saveSession: (...a: unknown[]) => saveSession(...a),
+    deleteSession: (...a: unknown[]) => deleteSession(...a),
+  },
+}));
+vi.mock("@/models/repositories/account-repo", () => ({
+  accountRepo: { updateMe: vi.fn().mockResolvedValue({}) },
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ back, push: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("@/config/env", () => ({ env: { testMode: true } }));
+
+import { VaultView } from "./VaultView";
+
+const daysAgo = (n: number) =>
+  new Date(Date.now() - n * 86_400_000).toISOString();
+
+const row = (
+  session_id: string,
+  name: string,
+  value_cm: number,
+  confidence: number | null,
+) => ({
+  id: `${session_id}-${name}`,
+  session_id,
+  name,
+  value_cm,
+  source: "pipeline" as const,
+  confidence,
+});
+
+const scan: MeasurementSession = {
+  id: "scan",
+  customer_id: "acc",
+  method: "mediapipe_2d_v2",
+  input_height_cm: 168,
+  status: "complete",
+  measurements: [
+    row("scan", "shoulder", 38.1, 0.9),
+    row("scan", "bust", 92.7, 0.9),
+    row("scan", "waist", 73.7, 0.5),
+    row("scan", "hip", 104.1, 0.9),
+  ],
+  pipeline_meta: {},
+  created_at: daysAgo(12),
+};
+
+const old: MeasurementSession = {
+  ...scan,
+  id: "old",
+  method: "manual",
+  input_height_cm: null,
+  measurements: [row("old", "shoulder", 37.9, null)],
+  created_at: daysAgo(60),
+};
+
+function vaultState(over: Record<string, unknown> = {}) {
+  return {
+    sessions: [scan, old],
+    latest: [],
+    freshness: "fresh",
+    loading: false,
+    refreshing: false,
+    error: null,
+    reload: vi.fn(),
+    refresh: vi.fn().mockResolvedValue(undefined),
+    addManualSession: vi.fn().mockResolvedValue(old),
+    deleteSession: vi.fn().mockResolvedValue(undefined),
+    exportSession: vi
+      .fn()
+      .mockResolvedValue({ url: "data:text/csv,a", format: "csv" }),
+    ...over,
+  };
+}
+
+const jpeg = (name: string) => new File(["x"], name, { type: "image/jpeg" });
+
+function renderView(props: Parameters<typeof VaultView>[0] = {}) {
+  return render(
+    <ToastProvider>
+      <VaultView {...props} />
+    </ToastProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  localStorage.setItem("apparule.unit_system", "imperial");
+  useVaultMock.mockReturnValue(vaultState());
+  URL.createObjectURL = () => "blob:mock";
+  URL.revokeObjectURL = () => {};
+});
+
+async function openUpload() {
+  fireEvent.click(screen.getByTestId("vault-retake"));
+  fireEvent.click(screen.getByTestId("capture-option-photo-upload"));
+  await screen.findByRole("dialog", { name: "Upload Two Photos" });
+}
+
+function pickBoth() {
+  fireEvent.change(screen.getByTestId("capture-file-front"), {
+    target: { files: [jpeg("front.jpg")] },
+  });
+  fireEvent.change(screen.getByTestId("capture-file-side"), {
+    target: { files: [jpeg("side.jpg")] },
+  });
+}
+
+describe("VaultView states", () => {
+  it("loading mirrors the loaded layout", () => {
+    useVaultMock.mockReturnValue(vaultState({ loading: true }));
+    renderView();
+    expect(screen.getByTestId("vault-loading")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(screen.queryByTestId("measurements-panel")).toBeNull();
+  });
+
+  it("error offers a retry", () => {
+    const reload = vi.fn();
+    useVaultMock.mockReturnValue(vaultState({ error: "boom", reload }));
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("empty: the first-measurement call to action opens the options", () => {
+    useVaultMock.mockReturnValue(vaultState({ sessions: [] }));
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Get measured" }));
+    expect(
+      screen.getByRole("dialog", { name: "Take Measurements" }),
+    ).toBeInTheDocument();
+  });
+
+  it("the Create chooser hands off with the options already open", () => {
+    renderView({ initialSheet: "options" });
+    expect(
+      screen.getByRole("dialog", { name: "Take Measurements" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("VaultView page", () => {
+  it("shows both columns from the newest scan", () => {
+    renderView();
+    expect(screen.getByTestId("body-panel")).toBeInTheDocument();
+    expect(screen.getByText("Measured 12 days ago")).toBeInTheDocument();
+    expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
+      "15.0 in",
+    );
+    expect(screen.getByTestId("measure-row-bust")).toHaveTextContent("36.5 in");
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "1 Field to Verify",
+    );
+    expect(screen.getByTestId("save-to-vault")).toBeDisabled();
+    expect(screen.getByTestId("height-stat")).toHaveTextContent("5 ft 6 in");
+  });
+
+  it("switching the unit changes every figure at once", () => {
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Centimetres" }));
+    expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
+      "38.1 cm",
+    );
+    expect(screen.getByTestId("height-stat")).toHaveTextContent("168 cm");
+    expect(localStorage.getItem("apparule.unit_system")).toBe("metric");
+  });
+
+  it("the Men set lists the men's fields", () => {
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Men" }));
+    expect(screen.getByTestId("measure-row-chest")).toBeInTheDocument();
+    expect(screen.queryByTestId("measure-row-bust")).toBeNull();
+  });
+
+  it("Share Measurements copies the values", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    renderView();
+    fireEvent.click(screen.getByTestId("vault-share"));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Shoulder"));
+    expect(await screen.findByText("Measurements copied")).toBeInTheDocument();
+  });
+
+  it("Back goes back", () => {
+    renderView();
+    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
+    expect(back).toHaveBeenCalled();
+  });
+});
+
+describe("VaultView history", () => {
+  it("a row opens the history with the newest session chosen; refresh runs", () => {
+    const state = vaultState();
+    useVaultMock.mockReturnValue(state);
+    renderView();
+    fireEvent.click(screen.getByTestId("measure-row-shoulder"));
+    expect(state.refresh).toHaveBeenCalled();
+    const radios = within(screen.getByTestId("history-list")).getAllByRole(
+      "radio",
+    );
+    expect(radios[0]).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("choosing the older session shows only its values; the newest returns to the merged view", () => {
+    renderView();
+    fireEvent.click(screen.getByTestId("measure-row-shoulder"));
+    const radios = screen.getAllByRole("radio");
+    fireEvent.click(radios[1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
+      "14.9 in",
+    );
+    expect(screen.getByTestId("measure-row-bust")).toHaveTextContent("—");
+    expect(screen.queryByTestId("confidence-summary")).toBeNull();
+  });
+
+  it("deleting the selected session deletes it and tells the person", async () => {
+    const state = vaultState();
+    useVaultMock.mockReturnValue(state);
+    renderView();
+    fireEvent.click(screen.getByTestId("measure-row-shoulder"));
+    fireEvent.click(screen.getByTestId("history-delete"));
+    await waitFor(() =>
+      expect(state.deleteSession).toHaveBeenCalledWith("scan"),
+    );
+    expect(await screen.findByText("Session deleted")).toBeInTheDocument();
+  });
+});
+
+describe("VaultView manual entry", () => {
+  it("Enter Manually opens the form filled from the vault and saves a session", async () => {
+    const state = vaultState();
+    useVaultMock.mockReturnValue(state);
+    renderView();
+    fireEvent.click(screen.getByTestId("vault-retake"));
+    fireEvent.click(screen.getByTestId("capture-option-manual-entry"));
+    expect(
+      await screen.findByTestId("manual-entry-dialog"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("manual-shoulder")).toHaveValue("15.0");
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await waitFor(() => expect(state.addManualSession).toHaveBeenCalled());
+    expect(await screen.findByText("Saved to your vault")).toBeInTheDocument();
+    expect(localStorage.getItem("apparule.height_cm")).not.toBeNull();
+  });
+});
+
+describe("VaultView height", () => {
+  it("the height figure opens Edit Height and remembers the new height", async () => {
+    renderView();
+    fireEvent.click(screen.getByTestId("height-stat"));
+    expect(await screen.findByTestId("edit-height-dialog")).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("height-field-ft"), {
+      target: { value: "6" },
+    });
+    fireEvent.change(screen.getByTestId("height-field-in"), {
+      target: { value: "0" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Height" }));
+    expect(await screen.findByText("Height saved")).toBeInTheDocument();
+    expect(localStorage.getItem("apparule.height_cm")).toBe("182.9");
+    expect(screen.getByTestId("height-stat")).toHaveTextContent("6 ft 0 in");
+  });
+});
+
+describe("VaultView upload capture", () => {
+  const pending: MeasurementSession = {
+    ...scan,
+    id: "pending",
+    status: "pending_save",
+    created_at: new Date().toISOString(),
+    measurements: [
+      row("pending", "shoulder", 40, 0.95),
+      row("pending", "bust", 95, 0.95),
+    ],
+  };
+
+  it("photos, height, checking, then the results wait on the page to be saved", async () => {
+    createCaptureSession.mockResolvedValue(pending);
+    saveSession.mockResolvedValue({ ...pending, status: "complete" });
+    const state = vaultState();
+    useVaultMock.mockReturnValue(state);
+    renderView();
+    await openUpload();
+    expect(screen.getByTestId("measure-me")).toBeDisabled();
+    pickBoth();
+    fireEvent.click(screen.getByTestId("measure-me"));
+
+    const height = await screen.findByRole("dialog", { name: "Your Height" });
+    expect(
+      within(height).getByText("Step 1 of 2 · Height"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("height-field-ft")).toHaveValue("5");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(
+      await screen.findByRole("dialog", { name: "Checking Your Photos" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(createCaptureSession).toHaveBeenCalled(), {
+      timeout: 4000,
+    });
+    expect(createCaptureSession.mock.calls[0]![2]).toBeCloseTo(167.6, 0);
+
+    await waitFor(
+      () => expect(screen.getByTestId("save-to-vault")).toBeEnabled(),
+      {
+        timeout: 4000,
+      },
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
+      "15.7 in",
+    );
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "High Confidence",
+    );
+
+    fireEvent.click(screen.getByTestId("save-to-vault"));
+    await waitFor(() => expect(saveSession).toHaveBeenCalledWith("pending"));
+    expect(await screen.findByText("Saved to your vault")).toBeInTheDocument();
+    expect(state.refresh).toHaveBeenCalled();
+  });
+
+  it("a quality failure returns to the photos with the rows; only the failing pose is re-picked", async () => {
+    createCaptureSession.mockRejectedValueOnce(
+      new ApiError("arms_position", "Keep arms slightly away", 422, {
+        pose: "side",
+        guidance: "Keep arms slightly away from your body",
+      }),
+    );
+    createCaptureSession.mockResolvedValueOnce(pending);
+    renderView();
+    await openUpload();
+    pickBoth();
+    fireEvent.click(screen.getByTestId("measure-me"));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+
+    const rows = await screen.findByTestId("qc-rows", {}, { timeout: 4000 });
+    expect(rows).toHaveTextContent("Whole body in frame");
+    expect(rows).toHaveTextContent("Arms are hiding your waist line");
+    expect(screen.getByAltText("Front Photo preview")).toBeInTheDocument();
+    expect(screen.getByTestId("measure-me")).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId("capture-file-side"), {
+      target: { files: [jpeg("side2.jpg")] },
+    });
+    expect(screen.getByTestId("measure-me")).toBeEnabled();
+    expect(screen.queryByTestId("qc-rows")).toBeNull();
+    fireEvent.click(screen.getByTestId("measure-me"));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await waitFor(
+      () => expect(screen.getByTestId("save-to-vault")).toBeEnabled(),
+      {
+        timeout: 4000,
+      },
+    );
+  });
+
+  it("a failed upload shows the error card and Try Again measures once more", async () => {
+    createCaptureSession.mockRejectedValueOnce(
+      new ApiError("pipeline_busy", "busy", 503),
+    );
+    createCaptureSession.mockResolvedValueOnce(pending);
+    renderView();
+    await openUpload();
+    pickBoth();
+    fireEvent.click(screen.getByTestId("measure-me"));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    const card = await screen.findByTestId(
+      "upload-error-dialog",
+      {},
+      { timeout: 4000 },
+    );
+    expect(card).toHaveTextContent("Couldn’t upload your photos");
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    await waitFor(
+      () => expect(screen.getByTestId("save-to-vault")).toBeEnabled(),
+      {
+        timeout: 4000,
+      },
+    );
+    expect(createCaptureSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("a wrong file type marks the tile and keeps Measure Me off", async () => {
+    renderView();
+    await openUpload();
+    fireEvent.change(screen.getByTestId("capture-file-front"), {
+      target: { files: [new File(["x"], "a.gif", { type: "image/gif" })] },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Use a JPEG, PNG or WebP under 10 MB",
+    );
+    expect(screen.getByTestId("measure-me")).toBeDisabled();
+  });
+
+  it("a pending scan can be discarded with Retake", async () => {
+    createCaptureSession.mockResolvedValue(pending);
+    deleteSession.mockResolvedValue(undefined);
+    renderView();
+    await openUpload();
+    pickBoth();
+    fireEvent.click(screen.getByTestId("measure-me"));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await waitFor(
+      () => expect(screen.getByTestId("save-to-vault")).toBeEnabled(),
+      {
+        timeout: 4000,
+      },
+    );
+    fireEvent.click(screen.getByTestId("vault-retake"));
+    await waitFor(() => expect(deleteSession).toHaveBeenCalledWith("pending"));
+    expect(
+      await screen.findByRole("dialog", { name: "Take Measurements" }),
+    ).toBeInTheDocument();
+  });
+});

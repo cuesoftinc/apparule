@@ -19,7 +19,7 @@ void main() {
           GoldenTestScenario(
             name: state.name,
             child: StoryRailItem(
-              username: 'eniola.stitches',
+              username: 'aisha.garba.atelier',
               state: state,
             ),
           ),

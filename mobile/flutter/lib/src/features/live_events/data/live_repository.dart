@@ -1,0 +1,90 @@
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Live: who is live, a stream, its chat, going live and ending.
+abstract class LiveRepository {
+  /// Live and upcoming first, then replays.
+  Future<List<LiveStream>> liveNow();
+
+  Future<LiveStream> stream(String id);
+
+  Future<List<LiveComment>> comments(String id);
+
+  Future<LiveComment> sendComment(String id, String text);
+
+  /// Opens a stream for the viewer (designer accounts only); its channel
+  /// opens at the provider, then [ingest] gives the address to publish to.
+  Future<LiveStream> goLive({
+    required String title,
+    String? lookPostId,
+    bool allowComments = true,
+  });
+
+  /// The address and key to publish to, handed out once; null while the
+  /// channel is still opening.
+  Future<LiveIngest?> ingest(String id);
+
+  /// Moves a stream whose encoder is connected to live.
+  Future<LiveStream> start(String id);
+
+  /// Ends the viewer's stream; it becomes a replay.
+  Future<LiveStream> end(String id);
+
+  /// How an ended stream went, for its host.
+  Future<LiveSummary> summary(String id);
+
+  /// Adds [count] reactions of [kind] (`heart`, `applause`, `fire`).
+  Future<void> react(String id, String kind, {int count = 1});
+
+  /// Posts the recording of an ended stream as a Reel.
+  Future<void> publishReplay(String id);
+}
+
+/// Events and fashion weeks.
+abstract class EventRepository {
+  /// Soonest first; [fashionWeekId] limits to one week.
+  Future<List<Event>> events({String? fashionWeekId});
+
+  Future<Event> event(String id);
+
+  Future<Event> rsvp(String id, Rsvp value);
+
+  Future<Event> create({
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required String city,
+    DateTime? endsAt,
+    String description = '',
+    String? fashionWeekId,
+    String timezone = 'UTC',
+    String country = '',
+  });
+
+  /// Usernames going to an event.
+  Future<List<String>> attendees(String id);
+
+  /// The guest list a host reads: people going, or interested.
+  Future<List<EventAttendee>> guests(String id, {required bool going});
+
+  /// The event as an iCalendar file's text.
+  Future<String> calendar(String id);
+
+  Future<List<FashionWeek>> fashionWeeks();
+
+  Future<FashionWeek> fashionWeek(String id);
+}
+
+/// Overridden per entrypoint (di.dart).
+final liveRepositoryProvider = Provider<LiveRepository>(
+  (ref) => throw UnimplementedError(
+    'liveRepositoryProvider is overridden by fakeRepositoryOverrides',
+  ),
+);
+
+/// Overridden per entrypoint (di.dart).
+final eventRepositoryProvider = Provider<EventRepository>(
+  (ref) => throw UnimplementedError(
+    'eventRepositoryProvider is overridden by fakeRepositoryOverrides',
+  ),
+);

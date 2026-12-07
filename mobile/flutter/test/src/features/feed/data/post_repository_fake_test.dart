@@ -1,5 +1,7 @@
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,22 +24,27 @@ void main() {
         final repository = fake();
         final feed = await repository.homeFeed();
 
-        // kiki follows amara.designs + maisonbisi → 7 of the 11 posts.
+        // temi follows maisonadaora + yabathreadclub → 7 of the 11 posts.
         expect(feed, hasLength(7));
+        expect(feed.map((post) => post.designer.username).toSet(), <String>{
+          'maisonadaora',
+          'yabathreadclub',
+        });
         expect(
-          feed.map((post) => post.designer.username).toSet(),
-          <String>{'amara.designs', 'maisonbisi'},
-        );
-        expect(feed.first.id, 'post-print-couple'); // 1d — newest followed
-        expect(feed.last.id, 'post-evening-gown'); // 20d — oldest followed
+          feed.first.id,
+          'post-adaora-lace-aso-ebi',
+        ); // 1d — newest followed
+        expect(feed.last.id, 'post-ytc-co-ord'); // 20d — oldest followed
       },
     );
 
     test('viewer engagement projects from the seeded like/save sets', () async {
       final repository = fake();
       final feed = await repository.homeFeed();
-      final asooke = feed.singleWhere((post) => post.id == 'post-asooke-set');
-      final bridal = feed.singleWhere((post) => post.id == 'post-bridal-gown');
+      final asooke = feed.singleWhere(
+        (post) => post.id == 'post-ytc-ankara-bomber',
+      );
+      final bridal = feed.singleWhere((post) => post.id == 'post-ytc-varsity');
 
       expect(asooke.liked, isTrue);
       expect(asooke.saved, isFalse);
@@ -50,7 +57,7 @@ void main() {
       final repository = fake();
       final explore = await repository.explore();
 
-      expect(explore.posts, hasLength(11));
+      expect(explore.posts, hasLength(31));
       for (final post in explore.posts) {
         final comments = await repository.comments(post.id);
         expect(
@@ -65,45 +72,58 @@ void main() {
   group('engagement mutations', () {
     test('toggleLike moves the count and persists across reads', () async {
       final repository = fake();
-      var post = await repository.post('post-print-couple');
+      var post = await repository.post('post-adaora-lace-aso-ebi');
       expect(post.liked, isFalse);
       expect(post.likeCount, 18);
 
-      post = await repository.toggleLike('post-print-couple');
+      post = await repository.toggleLike('post-adaora-lace-aso-ebi');
       expect(post.liked, isTrue);
       expect(post.likeCount, 19);
 
       // The mutation is repository state, not a response-local echo.
       final feed = await repository.homeFeed();
-      final fromFeed = feed.singleWhere((p) => p.id == 'post-print-couple');
+      final fromFeed = feed.singleWhere(
+        (p) => p.id == 'post-adaora-lace-aso-ebi',
+      );
       expect(fromFeed.liked, isTrue);
       expect(fromFeed.likeCount, 19);
 
-      post = await repository.toggleLike('post-print-couple');
+      post = await repository.toggleLike('post-adaora-lace-aso-ebi');
       expect(post.liked, isFalse);
       expect(post.likeCount, 18);
     });
 
     test('toggleSave flips the viewer save', () async {
       final repository = fake();
-      var post = await repository.toggleSave('post-print-couple');
+      var post = await repository.toggleSave('post-adaora-lace-aso-ebi');
       expect(post.saved, isTrue);
-      post = await repository.toggleSave('post-print-couple');
+      post = await repository.toggleSave('post-adaora-lace-aso-ebi');
       expect(post.saved, isFalse);
+    });
+
+    test('toggleSave moves the save count by one each way', () async {
+      final repository = fake();
+      final before = (await repository.post(
+        'post-adaora-lace-aso-ebi',
+      )).saveCount;
+      var post = await repository.toggleSave('post-adaora-lace-aso-ebi');
+      expect(post.saveCount, before + 1);
+      post = await repository.toggleSave('post-adaora-lace-aso-ebi');
+      expect(post.saveCount, before);
     });
 
     test('addComment appends and bumps the count in lockstep', () async {
       final repository = fake();
-      final before = await repository.post('post-ankara-gown');
+      final before = await repository.post('post-adaora-ivory-mermaid');
 
       final comment = await repository.addComment(
-        'post-ankara-gown',
+        'post-adaora-ivory-mermaid',
         'Beautiful drape!',
       );
-      expect(comment.author.username, 'kiki.adeyemi');
+      expect(comment.author.username, 'temi.adeyemi');
 
-      final after = await repository.post('post-ankara-gown');
-      final comments = await repository.comments('post-ankara-gown');
+      final after = await repository.post('post-adaora-ivory-mermaid');
+      final comments = await repository.comments('post-adaora-ivory-mermaid');
       expect(after.commentCount, before.commentCount + 1);
       expect(comments, hasLength(after.commentCount));
       expect(comments.last.body, 'Beautiful drape!');
@@ -121,13 +141,13 @@ void main() {
 
     test('setFollow re-derives the feed from the graph', () async {
       final repository = fake();
-      await repository.setFollow('tunde.o', follow: true);
+      await repository.setFollow('iyabo.asooke', follow: true);
       var feed = await repository.homeFeed();
-      expect(feed, hasLength(10)); // + tunde's 3 posts
+      expect(feed, hasLength(10)); // + iyabo's 3 posts
 
-      await repository.setFollow('amara.designs', follow: false);
+      await repository.setFollow('maisonadaora', follow: false);
       feed = await repository.homeFeed();
-      expect(feed, hasLength(7)); // − amara's 3
+      expect(feed, hasLength(7)); // − adaora's 3
     });
   });
 
@@ -137,18 +157,20 @@ void main() {
       var rail = await repository.storyRail();
 
       expect(rail, hasLength(2));
-      final amara = rail.singleWhere(
-        (entry) => entry.username == 'amara.designs',
+      final adaora = rail.singleWhere(
+        (entry) => entry.username == 'maisonadaora',
       );
-      final bisi = rail.singleWhere((entry) => entry.username == 'maisonbisi');
-      expect(amara.unseen, isTrue); // print-couple is 1d old
-      expect(amara.newestPostId, 'post-print-couple');
-      expect(bisi.unseen, isFalse); // newest bisi post is 4d old
+      final yaba = rail.singleWhere(
+        (entry) => entry.username == 'yabathreadclub',
+      );
+      expect(adaora.unseen, isTrue); // print-couple is 1d old
+      expect(adaora.newestPostId, 'post-adaora-lace-aso-ebi');
+      expect(yaba.unseen, isFalse); // newest yaba post is 4d old
 
-      await repository.markStorySeen('amara.designs');
+      await repository.markStorySeen('maisonadaora');
       rail = await repository.storyRail();
       expect(
-        rail.singleWhere((entry) => entry.username == 'amara.designs').unseen,
+        rail.singleWhere((entry) => entry.username == 'maisonadaora').unseen,
         isFalse,
       );
     });
@@ -157,16 +179,19 @@ void main() {
   group('explore (C3)', () {
     test('a query returns sectioned designers + posts', () async {
       final repository = fake();
-      final results = await repository.explore(query: 'ankara');
+      final results = await repository.explore(query: 'bridal');
 
-      // amara matches via her bio (web /designers?q= behavior).
+      // adaora matches via her bio (web /designers?q= behavior).
       expect(
         results.designers.map((designer) => designer.username),
-        contains('amara.designs'),
+        contains('maisonadaora'),
       );
       expect(
         results.posts.map((post) => post.id),
-        containsAll(<String>['post-ankara-gown', 'post-fabric-drop']),
+        containsAll(<String>[
+          'post-adaora-ivory-mermaid',
+          'post-adaora-blush-ballgown',
+        ]),
       );
     });
 
@@ -175,109 +200,124 @@ void main() {
 
       // Recency order: the Abuja atelier post (0.3d) leads.
       final recency = await repository.explore();
-      expect(recency.posts.first.id, 'post-atelier-abuja');
+      expect(recency.posts.first.id, 'post-aisha-linen-kaftan');
 
-      // Near me (kiki is Lagos): eniola re-ranks below every Lagos
+      // Near me (temi is Lagos): aisha re-ranks below every Lagos
       // designer but is still present — ranking, not a gate.
       final nearMe = await repository.explore(nearMe: true);
-      expect(nearMe.posts, hasLength(11));
-      expect(nearMe.posts.first.id, 'post-print-couple');
-      expect(nearMe.posts.last.id, 'post-atelier-abuja');
+      expect(nearMe.posts, hasLength(31));
+      expect(nearMe.posts.first.id, 'post-adaora-lace-aso-ebi');
+      final ids = nearMe.posts.map((post) => post.id).toList();
+      final aisha = ids.indexOf('post-aisha-linen-kaftan');
+      for (final post in nearMe.posts) {
+        if (<String>{
+          'maisonadaora',
+          'yabathreadclub',
+        }.contains(post.designer.username)) {
+          expect(ids.indexOf(post.id), lessThan(aisha), reason: post.id);
+        }
+      }
     });
 
     test('tag chips filter by style tag', () async {
       final repository = fake();
       final results = await repository.explore(tag: 'bridal');
-      expect(results.posts.map((post) => post.id), <String>[
-        'post-bridal-gown',
-      ]);
+      final ids = results.posts.map((post) => post.id);
+      expect(
+        ids,
+        containsAll(<String>[
+          'post-adaora-ivory-mermaid',
+          'post-adaora-blush-ballgown',
+        ]),
+      );
+      expect(ids, isNot(contains('post-ytc-varsity')));
     });
 
     test('follow state rides the designer rows', () async {
       final repository = fake();
-      var results = await repository.explore(query: 'amara');
+      var results = await repository.explore(query: 'adaora');
       expect(results.designers.single.viewerFollows, isTrue);
 
-      await repository.setFollow('amara.designs', follow: false);
-      results = await repository.explore(query: 'amara');
+      await repository.setFollow('maisonadaora', follow: false);
+      results = await repository.explore(query: 'adaora');
       expect(results.designers.single.viewerFollows, isFalse);
     });
   });
 
   group('profiles & social lists (C9/C12 — web store parity)', () {
-    test('the follower lists mirror the seed graph exactly (amara 8 · '
-        'tunde 4 · bisi 6 · eniola 1)', () async {
+    test('the follower lists mirror the seed graph exactly (adaora 8 · '
+        'iyabo 4 · yaba 6 · aisha 1)', () async {
       final repository = fake();
 
-      expect(await repository.followersOf('amara.designs'), hasLength(8));
-      expect(await repository.followersOf('tunde.o'), hasLength(4));
-      expect(await repository.followersOf('maisonbisi'), hasLength(6));
-      expect(await repository.followersOf('eniola.stitches'), hasLength(1));
+      expect(await repository.followersOf('maisonadaora'), hasLength(8));
+      expect(await repository.followersOf('iyabo.asooke'), hasLength(4));
+      expect(await repository.followersOf('yabathreadclub'), hasLength(6));
+      expect(await repository.followersOf('aisha.garba.atelier'), hasLength(1));
     });
 
     test('publicProfile counts NEVER disagree with the lists (the web '
         'P1 realism invariant), before and after a morph', () async {
       final repository = fake();
 
-      var profile = await repository.publicProfile('amara.designs');
+      var profile = await repository.publicProfile('maisonadaora');
       expect(
         profile.followersCount,
-        (await repository.followersOf('amara.designs')).length,
+        (await repository.followersOf('maisonadaora')).length,
       );
       expect(profile.viewerFollows, isTrue);
       expect(profile.postsCount, 3);
-      expect(profile.bio, contains('Ankara'));
+      expect(profile.bio, contains('Bridal'));
 
-      await repository.setFollow('amara.designs', follow: false);
-      profile = await repository.publicProfile('amara.designs');
-      final followers = await repository.followersOf('amara.designs');
+      await repository.setFollow('maisonadaora', follow: false);
+      profile = await repository.publicProfile('maisonadaora');
+      final followers = await repository.followersOf('maisonadaora');
       expect(profile.followersCount, followers.length);
       expect(profile.followersCount, 7);
       expect(profile.viewerFollows, isFalse);
       expect(
         followers.map((row) => row.username),
-        isNot(contains('kiki.adeyemi')),
+        isNot(contains('temi.adeyemi')),
       );
 
-      await repository.setFollow('amara.designs', follow: true);
+      await repository.setFollow('maisonadaora', follow: true);
       expect(
-        (await repository.publicProfile('amara.designs')).followersCount,
+        (await repository.publicProfile('maisonadaora')).followersCount,
         8,
       );
     });
 
     test('followingOf walks the graph for any account', () async {
       final repository = fake();
-      final following = await repository.followingOf('kiki.adeyemi');
+      final following = await repository.followingOf('temi.adeyemi');
 
-      expect(
-        following.map((row) => row.username),
-        <String>['amara.designs', 'maisonbisi'],
-      );
+      expect(following.map((row) => row.username), <String>[
+        'maisonadaora',
+        'yabathreadclub',
+      ]);
       expect(following.every((row) => row.isDesigner), isTrue);
       expect(following.every((row) => row.viewerFollows), isTrue);
 
-      // Community accounts resolve too (zainab follows 3 designers).
-      expect(await repository.followingOf('zainab.k'), hasLength(3));
+      // Community accounts resolve too (ifeoma follows 3 designers).
+      expect(await repository.followingOf('hessa.almarri'), hasLength(3));
     });
 
     test('community accounts render as plain UserRows (no follow '
         'morph target)', () async {
       final repository = fake();
-      final followers = await repository.followersOf('amara.designs');
-      final ada = followers.singleWhere((row) => row.username == 'ada.eze');
+      final followers = await repository.followersOf('maisonadaora');
+      final ada = followers.singleWhere((row) => row.username == 'chloe.mr');
 
-      expect(ada.displayName, 'Ada Eze');
+      expect(ada.displayName, 'Chloe Mensah-Roberts');
       expect(ada.isDesigner, isFalse);
       expect(ada.viewerFollows, isFalse);
     });
 
     test('a non-designer public profile carries no designer block', () async {
       final repository = fake();
-      final profile = await repository.publicProfile('zainab.k');
+      final profile = await repository.publicProfile('hessa.almarri');
 
       expect(profile.isDesigner, isFalse);
-      expect(profile.displayName, 'Zainab Kassim');
+      expect(profile.displayName, 'Hessa Al Marri');
       expect(profile.postsCount, 0);
       expect(profile.followersCount, 0);
       expect(profile.followingCount, 3);
@@ -285,17 +325,14 @@ void main() {
 
     test('postsBy is the designer grid, newest first', () async {
       final repository = fake();
-      final posts = await repository.postsBy('amara.designs');
+      final posts = await repository.postsBy('maisonadaora');
 
       expect(posts, hasLength(3));
       expect(
-        posts.every((post) => post.designer.username == 'amara.designs'),
+        posts.every((post) => post.designer.username == 'maisonadaora'),
         isTrue,
       );
-      expect(
-        posts.first.createdAt.isAfter(posts.last.createdAt),
-        isTrue,
-      );
+      expect(posts.first.createdAt.isAfter(posts.last.createdAt), isTrue);
     });
 
     test('likedPosts/savedPosts project the viewer sets and track '
@@ -304,17 +341,14 @@ void main() {
       expect(await repository.likedPosts(), hasLength(3));
       expect(await repository.savedPosts(), hasLength(2));
 
-      await repository.toggleSave('post-asooke-set');
+      await repository.toggleSave('post-ytc-ankara-bomber');
       final saved = await repository.savedPosts();
       expect(saved, hasLength(3));
       expect(saved.every((post) => post.saved), isTrue);
     });
 
     test('unknown usernames throw (the C9 not-found state)', () async {
-      expect(
-        () => fake().publicProfile('nobody.here'),
-        throwsStateError,
-      );
+      expect(() => fake().publicProfile('nobody.here'), throwsStateError);
     });
   });
 
@@ -331,28 +365,29 @@ void main() {
       final repository = fake()..failNext = Exception('server 500');
 
       await expectLater(
-        repository.toggleLike('post-print-couple'),
+        repository.toggleLike('post-adaora-lace-aso-ebi'),
         throwsException,
       );
       // Nothing mutated on the failed call…
-      final post = await repository.post('post-print-couple');
+      final post = await repository.post('post-adaora-lace-aso-ebi');
       expect(post.liked, isFalse);
       expect(post.likeCount, 18);
 
       // …and the seam is disarmed: the retry succeeds.
-      final retried = await repository.toggleLike('post-print-couple');
+      final retried = await repository.toggleLike('post-adaora-lace-aso-ebi');
       expect(retried.liked, isTrue);
     });
 
     test('every mutating surface honours the seam', () async {
       final repository = fake();
       final mutations = <String, Future<void> Function()>{
-        'toggleLike': () => repository.toggleLike('post-print-couple'),
-        'toggleSave': () => repository.toggleSave('post-print-couple'),
-        'setFollow': () => repository.setFollow('tunde.o', follow: true),
-        'addComment': () => repository.addComment('post-print-couple', 'hi'),
+        'toggleLike': () => repository.toggleLike('post-adaora-lace-aso-ebi'),
+        'toggleSave': () => repository.toggleSave('post-adaora-lace-aso-ebi'),
+        'setFollow': () => repository.setFollow('iyabo.asooke', follow: true),
+        'addComment': () =>
+            repository.addComment('post-adaora-lace-aso-ebi', 'hi'),
         'toggleCommentLike': () => repository.toggleCommentLike('cmt-asooke-1'),
-        'markStorySeen': () => repository.markStorySeen('amara.designs'),
+        'markStorySeen': () => repository.markStorySeen('maisonadaora'),
       };
       for (final entry in mutations.entries) {
         repository.failNext = Exception('armed for ${entry.key}');
@@ -376,31 +411,33 @@ void main() {
           now: () => DateTime.utc(2026, 7, 22, 12),
           persistence: persistence,
         );
-        await before.toggleLike('post-print-couple');
-        await before.toggleSave('post-print-couple');
-        await before.setFollow('tunde.o', follow: true);
+        await before.toggleLike('post-adaora-lace-aso-ebi');
+        await before.toggleSave('post-adaora-lace-aso-ebi');
+        await before.setFollow('iyabo.asooke', follow: true);
         // Un-mutations persist too — the overlay is the whole truth.
-        await before.toggleLike('post-asooke-set'); // seed-liked → unliked
+        await before.toggleLike(
+          'post-ytc-ankara-bomber',
+        ); // seed-liked → unliked
 
         // "Restart": a fresh fake over the same key-value store.
         final after = PostRepositoryFake(
           now: () => DateTime.utc(2026, 7, 22, 12),
           persistence: persistence,
         );
-        final restored = await after.post('post-print-couple');
+        final restored = await after.post('post-adaora-lace-aso-ebi');
         expect(restored.liked, isTrue);
         expect(restored.saved, isTrue);
-        final unliked = await after.post('post-asooke-set');
+        final unliked = await after.post('post-ytc-ankara-bomber');
         expect(unliked.liked, isFalse);
 
-        // The follow graph restored: tunde.o's posts join the feed and the
+        // The follow graph restored: iyabo.asooke's posts join the feed and the
         // C12/profile counts read the same truth.
         final feed = await after.homeFeed();
         expect(
           feed.map((post) => post.designer.username).toSet(),
-          contains('tunde.o'),
+          contains('iyabo.asooke'),
         );
-        final profile = await after.publicProfile('tunde.o');
+        final profile = await after.publicProfile('iyabo.asooke');
         expect(profile.viewerFollows, isTrue);
       },
     );
@@ -411,9 +448,93 @@ void main() {
         now: () => DateTime.utc(2026, 7, 22, 12),
         persistence: PersistenceService(),
       );
-      final post = await repository.post('post-asooke-set');
+      final post = await repository.post('post-ytc-ankara-bomber');
       expect(post.liked, isTrue); // the seeded like set
       expect(await repository.homeFeed(), hasLength(7));
+    });
+  });
+  group('upload gate (docs/flows/upload-gate.md)', () {
+    const media = <PostMedia>[
+      PostMedia(url: '/social/looks/adaora-lace-aso-ebi.jpg', altText: 'a'),
+      PostMedia(url: '/social/looks/iyabo-agbada-royal.jpg', altText: 'b'),
+      PostMedia(url: '/social/looks/aisha-linen-kaftan.jpg', altText: 'c'),
+    ];
+
+    test('createPost refuses the first refused photo, names its index and '
+        'publishes nothing', () async {
+      final repository = fake()
+        ..gateRefusals['/social/looks/aisha-linen-kaftan.jpg'] =
+            const MediaRefusal(code: 'refused_unsafe', message: 'No.')
+        ..gateRefusals['/social/looks/iyabo-agbada-royal.jpg'] =
+            const MediaRefusal(
+              code: 'refused_not_fashion',
+              message: 'Not fashion.',
+            );
+      final before = (await repository.homeFeed()).length;
+
+      await expectLater(
+        repository.createPost(caption: 'x', media: media),
+        throwsA(
+          isA<MediaRefusedException>()
+              .having((e) => e.index, 'index', 1)
+              .having((e) => e.refusal.code, 'code', 'refused_not_fashion'),
+        ),
+      );
+      expect(await repository.homeFeed(), hasLength(before));
+    });
+
+    test('an unrefused post still publishes', () async {
+      final repository = fake()
+        ..gateRefusals['/social/looks/ytc-tee-pack.jpg'] = const MediaRefusal(
+          code: 'refused_unsafe',
+          message: 'No.',
+        );
+      final post = await repository.createPost(caption: 'ok', media: media);
+      expect(post.caption, 'ok');
+    });
+
+    test('only an unsure refusal carries a token to ask for review', () {
+      const unsure = MediaRefusal(
+        code: 'refused_unsure',
+        message: 'Not sure.',
+        appealToken: 'tok',
+      );
+      const notFashion = MediaRefusal(
+        code: 'refused_not_fashion',
+        message: 'No.',
+      );
+      expect(unsure.canAskForReview, isTrue);
+      expect(notFashion.canAskForReview, isFalse);
+    });
+
+    test('askForReview records the token once; asking again is not an '
+        'error; an unknown token throws', () async {
+      final repository = fake()
+        ..gateRefusals['/social/looks/iyabo-agbada-royal.jpg'] =
+            const MediaRefusal(
+              code: 'refused_unsure',
+              message: 'Not sure.',
+              appealToken: 'tok',
+            );
+
+      await repository.askForReview('tok');
+      await repository.askForReview('tok');
+      expect(repository.reviewRequests, <String>{'tok'});
+      await expectLater(repository.askForReview('nope'), throwsStateError);
+      expect(repository.reviewRequests, <String>{'tok'});
+    });
+
+    test('askForReview honours the failNext seam', () async {
+      final repository = fake()
+        ..gateRefusals['/social/looks/iyabo-agbada-royal.jpg'] =
+            const MediaRefusal(
+              code: 'refused_unsure',
+              message: 'Not sure.',
+              appealToken: 'tok',
+            )
+        ..failNext = Exception('down');
+      await expectLater(repository.askForReview('tok'), throwsException);
+      expect(repository.reviewRequests, isEmpty);
     });
   });
 }

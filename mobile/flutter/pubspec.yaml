@@ -24,6 +24,9 @@ dependencies:
   # ride `CameraServiceFake` (bundled sample frame, no hardware).
   camera: ^0.12.2
   crypto: ^3.0.8
+  # iOS 26 Liquid Glass surface under the floating tab bar (C62): the native
+  # glass behind Apparule's own tab items, the technique cueprise-mobile uses.
+  cupertino_native_better: 2.12.0
   dio: ^5.11.1
   firebase_core: ^5.2.0
   flutter:
@@ -38,6 +41,10 @@ dependencies:
   flutter_web_auth_2: ^5.1.0
   freezed_annotation: ^3.1.0
   go_router: ^18.1.4
+  # Pin-ledger addition (live): the host's phone publishes camera and
+  # microphone over RTMP behind the `BroadcastService` seam (SwiftPM on iOS,
+  # Android API 24+); dev/CI ride `BroadcastServiceFake`.
+  haishin_kit: ^0.20.0
   # Pin-ledger addition (C15 composer wave) — FLAGGED: not yet in the
   # ratified standards-research ledger. The first-party media picker
   # (Android Photo Picker / iOS PHPicker) behind the abstract
@@ -54,12 +61,21 @@ dependencies:
   lucide_icons_flutter: ^4.0.5
   # 1.4.0+ needs Flutter 3.47; ^1.2.0 resolves to 1.2.0 on the 3.44.7 pin.
   material_ui: ^1.2.0
+  # Pin-ledger addition (3D body viewer) — FLAGGED: not yet in the ratified
+  # ledger. model-viewer (three.js PBR: clearcoat, sheen, HDRI lighting, ACES)
+  # in a web view; maintained, renders the exact .glb the web viewer shows.
+  model_viewer_plus: ^1.10.0
+  riverpod: any
   riverpod_annotation: ^4.0.3
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   # Pin-ledger addition (auth cutover): C1's legal links open the
   # canonical Cuesoft policies in the system browser (flows/auth.md §5).
   url_launcher: ^6.3.3
+  # Reel, feed Reel card and video story playback (HLS on iOS and Android)
+  # behind one `ReelVideo` part and the `ReelVideoController` seam; the live
+  # viewer plays its HLS manifest the same way.
+  video_player: ^2.14.0
 
 dev_dependencies:
   alchemist: ^0.15.0
@@ -91,6 +107,7 @@ dev_dependencies:
   # and the resolved version is pubspec.lock.
   patrol_finders: ^3.7.1
   riverpod_generator: ^4.0.4
+  share_plus_platform_interface: any
   very_good_analysis: ^10.3.0
 
 # riverpod_lint 3.x is a NATIVE analyzer plugin (analysis_server_plugin) —
@@ -100,24 +117,28 @@ dev_dependencies:
 # is retired upstream (custom_lint still caps analyzer at ^8 and cannot
 # co-resolve with the modern codegen stack).
 
-# Launcher icons — the design.md §2 brand construction (the web favicon
-# adjudication): white Inter-Bold "A" on the accent gradient. Sources are
-# generated from tokens by tool/gen_brand_assets.mjs (committed
-# provenance — the mobile sibling of web's generate-brand-assets.mjs);
-# regenerate with `dart run flutter_launcher_icons` after re-running the
-# generator. Both flavors ship the same mark — the per-flavor display
-# name (Apparule Dev / Apparule) distinguishes side-by-side installs.
+# Launcher icons — the Story mark (design.md §2): a white "a" stepping out
+# of a stitched ring on Violet. Sources are drawn by tool/gen_brand_assets.mjs
+# from assets/brand/src/ (committed provenance — the mobile sibling of web's
+# generate-brand-assets.mjs); regenerate with `dart run flutter_launcher_icons`
+# after re-running the generator. Both flavors ship the same mark — the
+# per-flavor display name (Apparule Dev / Apparule) distinguishes
+# side-by-side installs.
 flutter_launcher_icons:
   android: "launcher_icon" # the AndroidManifest icon name
   ios: true
-  # Pre-26 launchers render the PNG as-is → the rounded web-favicon tile;
-  # iOS masks full-bleed itself.
+  # Pre-26 launchers render the PNG as-is → the rounded Violet tile; iOS
+  # masks full-bleed itself.
   image_path_android: "assets/brand/icon_android_legacy.png"
   image_path_ios: "assets/brand/icon_ios.png"
-  # Adaptive icon (26+): gradient background + white-A foreground in the
-  # 72/108 safe zone; monochrome feeds Android 13+ themed icons.
+  # iOS 18 dark appearance: the opaque Violet Dark tile of the Figma App Icon.
+  image_path_ios_dark_transparent: "assets/brand/icon_ios_dark.png"
+  # Adaptive icon (26+): Violet background + white-mark foreground, ring 38.8
+  # of 108 dp as in the Figma App Icon; monochrome feeds Android 13+ themed
+  # icons. The inset is 0 because the size is already in the artwork.
   adaptive_icon_background: "assets/brand/icon_adaptive_bg.png"
   adaptive_icon_foreground: "assets/brand/icon_adaptive_fg.png"
+  adaptive_icon_foreground_inset: 0
   adaptive_icon_monochrome: "assets/brand/icon_adaptive_mono.png"
   min_sdk_android: 24 # ratified Android floor (decisions.md M-4)
   remove_alpha_ios: true # App Store rejects alpha in iOS icons
@@ -130,6 +151,17 @@ flutter:
 
   assets:
     - assets/images/
+    # The in-app wordmark (BrandWordmark); the other assets/brand files are
+    # tool inputs and never bundled.
+    - assets/brand/src/wordmark-light.svg
+    - assets/brand/src/wordmark-dark.svg
+    # The standalone mark (BrandMark), its ring and a layers (SplashMark) on
+    # the boot frame, and the five first-run onboarding photos (C36).
+    - assets/brand/src/mark.svg
+    - assets/brand/src/mark-dark.svg
+    - assets/brand/src/mark-ring.svg
+    - assets/brand/src/mark-a.svg
+    - assets/onboarding/
     # §6 seed narrative + the fake camera's sample frame — dev-flavor
     # scoped so seed data never ships in prod bundles (`flutter test`
     # bundles flavorless entries AND every flavored entry, so the fakes
@@ -143,15 +175,29 @@ flutter:
     - path: assets/seed/dev/demo/
       flavors:
         - dev
+    # The social sample world's stills (people and looks), same flavor scope.
+    - path: assets/seed/dev/social/avatars/
+      flavors:
+        - dev
+    - path: assets/seed/dev/social/looks/
+      flavors:
+        - dev
 
-  # Inter is bundled, never fetched at runtime (mobile-implementation.md §7).
-  # Weights per design.md §2: 400 / 600 / 700. License: assets/fonts/OFL.txt.
+  # Space Grotesk and Plus Jakarta Sans are bundled, never fetched at runtime
+  # (mobile-implementation.md §7). Weights follow Figma file A's text styles.
+  # License: assets/fonts/OFL.txt.
   fonts:
-    - family: Inter
+    - family: Space Grotesk
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/SpaceGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SpaceGrotesk-Bold.ttf
+          weight: 700
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Inter-SemiBold.ttf
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
           weight: 700

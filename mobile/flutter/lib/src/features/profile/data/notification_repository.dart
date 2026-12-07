@@ -27,6 +27,18 @@ abstract class NotificationRepository {
   Future<int> unreadOrderCount();
 }
 
+/// A repository whose last read could not load the order updates: the list
+/// shows its other rows under the Figma `Banner Row`.
+abstract interface class NotificationOrdersStatus {
+  bool get orderUpdatesFailed;
+}
+
+/// A repository told each time the Notifications screen opens a read, apart
+/// from the Home bell's own reads (the sample states step per visit).
+abstract interface class NotificationVisits {
+  void beginVisit();
+}
+
 /// Overridden per entrypoint (di.dart) — no default implementation exists
 /// until the API wave lands `*Remote` (mobile-implementation.md §6).
 @Riverpod(keepAlive: true)

@@ -83,6 +83,36 @@ describe("useRequestStepper", () => {
     );
   });
 
+  it("fills the form from the account when there is no earlier order", async () => {
+    listOrders.mockResolvedValue({ items: [], next_cursor: null });
+    const { result } = renderHook(() =>
+      useRequestStepper(post, {
+        recipient_name: "Kiki Adeyemi",
+        city: "Lagos",
+        state: "Lagos",
+        country: "NG",
+      }),
+    );
+    await waitFor(() =>
+      expect(result.current.details.delivery.city).toBe("Lagos"),
+    );
+    expect(result.current.details.delivery.recipient_name).toBe("Kiki Adeyemi");
+    // the street address and phone are still the person's to type
+    expect(result.current.canContinue).toBe(true);
+    act(() => result.current.next());
+    expect(result.current.canContinue).toBe(false);
+  });
+
+  it("a failed read of the snapshots is an error, and reading again recovers", async () => {
+    sessions.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() => expect(result.current.sessionsError).toBe(true));
+    expect(result.current.sessionsLoading).toBe(false);
+    act(() => result.current.reloadSessions());
+    await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    expect(result.current.sessionsError).toBe(false);
+  });
+
   it("warns on stale (>90d) selections — warning, not block", async () => {
     const { result } = renderHook(() => useRequestStepper(post));
     await waitFor(() => expect(result.current.sessions.length).toBe(2));

@@ -6,7 +6,7 @@ import 'package:apparule/src/features/profile/presentation/follow_list_view_mode
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
 
-/// C12 (canvas 205:7203) — amara's followers under the count tabs:
+/// C12 (canvas 205:7203) — adaora's followers under the count tabs:
 /// UserRows with the MI-7 morph on designer rows, both themes.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
@@ -19,10 +19,10 @@ void main() {
       columns: 1,
       children: <GoldenTestScenario>[
         GoldenTestScenario(
-          name: 'followers of amara.designs',
+          name: 'followers of maisonadaora',
           child: screenFrame(
             const FollowListScreen(
-              username: 'amara.designs',
+              username: 'maisonadaora',
               initialKind: FollowListKind.followers,
             ),
             postRepository: PostRepositoryFake(now: () => pinned),

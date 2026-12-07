@@ -53,13 +53,13 @@ export function ThreadBubble({
     >
       <div
         className={clsx(
-          // Figma master (91:1114): sent = inverse surface (text-token
-          // fill), received = soft border-token fill; sending fades.
-          "max-w-[75%] overflow-hidden rounded-card text-body",
+          // Figma Thread Bubble: sent = accent fill, received = hairline
+          // fill; sending fades.
+          "max-w-[75%] overflow-hidden rounded-2xl text-body",
           content !== "image" && "px-4 py-2.5",
-          sent ? "bg-text text-bg" : "bg-border/40 text-text",
+          sent ? "bg-accent text-on-accent" : "bg-border text-text",
           content === "image" &&
-            (sent ? "border-4 border-text" : "border-4 border-border/40"),
+            (sent ? "border-4 border-accent" : "border-4 border-border"),
           state === "sending" && content !== "typing" && "opacity-60",
         )}
       >

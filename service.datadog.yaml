@@ -94,6 +94,7 @@ spec:
     - service:apparule-website
     - service:apparule-api-common
     - service:apparule-api-uploads
+    - service:apparule-api-moderation
     - service:apparule-api-segmentation
     - service:apparule-api-commerce
     - datastore:apparule-postgres
@@ -167,6 +168,35 @@ spec:
     - datastore:apparule-storage
     - datastore:cuelabs-kafka
     - service:apparule-api-common
+    - service:apparule-api-moderation
+---
+apiVersion: v3
+kind: service
+metadata:
+  name: apparule-api-moderation
+  displayName: apparule-api-moderation
+  description: Python upload gate that refuses non-fashion and unsafe images before they are stored
+  owner: cuesoft
+  tags:
+    - app:apparule
+    - component:api
+  contacts:
+    - type: email
+      contact: cuelabs@cuesoft.io
+  additionalOwners:
+    - name: platform
+      type: SRE
+  links:
+    - name: Repository
+      type: repo
+      provider: github
+      url: https://github.com/cuesoftinc/apparule
+spec:
+  lifecycle: production
+  tier: "1"
+  type: web
+  languages:
+    - python
 ---
 apiVersion: v3
 kind: service

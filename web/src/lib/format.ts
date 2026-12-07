@@ -1,14 +1,125 @@
 // Formatting utilities — money and measurements render with tabular
 // numerals (design.md §2 Type); pair these with the `tnum` class.
 
-/** Kobo/cents → "₦45,000" (whole naira; v1 amounts are whole-naira). */
-export function formatNaira(cents: number, currency = "NGN"): string {
-  const naira = cents / 100;
-  const formatted = new Intl.NumberFormat("en-NG", {
-    maximumFractionDigits: naira % 1 === 0 ? 0 : 2,
-  }).format(Math.abs(naira));
-  const symbol = currency === "NGN" ? "₦" : `${currency} `;
-  return `${cents < 0 ? "−" : ""}${symbol}${formatted}`;
+import { CURRENCIES, type CurrencyInfo } from "@/lib/currencies.generated";
+
+export interface MoneyOptions {
+  /** Two currencies sharing a symbol on one screen: US$, CA$, A$ instead of a bare $. */
+  disambiguate?: boolean;
+}
+
+const NBSP = "\u00a0";
+const MINUS = "\u2212";
+
+const normalize = (currency: string): string => currency.trim().toUpperCase();
+
+function infoOf(currency: string): CurrencyInfo | undefined {
+  return CURRENCIES[normalize(currency)];
+}
+
+/** Minor-unit digits of an ISO 4217 code (2 for pence, 0 for yen); 2 when unknown. */
+export function currencyExponent(currency: string): number {
+  return infoOf(currency)?.exponent ?? 2;
+}
+
+/**
+ * The currency's own symbol ("₦", "£", "€", "$"); a currency CLDR has no
+ * symbol for keeps its code, and so does a code outside the table. The table
+ * is api/common/contract/currency/currencies.json, shared with Go and Flutter.
+ */
+export function currencySymbol(
+  currency: string,
+  { disambiguate = false }: MoneyOptions = {},
+): string {
+  const info = infoOf(currency);
+  if (!info) return normalize(currency);
+  return disambiguate ? info.disambiguated : info.symbol;
+}
+
+/**
+ * True when two different currencies in `currencies` share a plain symbol (a
+ * USD and a CAD price are both "$"), the case that needs `disambiguate`.
+ * Compute it from the currencies actually on the screen.
+ */
+export function currenciesClash(currencies: readonly string[]): boolean {
+  const seen = new Map<string, string>();
+  for (const currency of currencies) {
+    const info = infoOf(currency);
+    if (!info) continue;
+    const code = normalize(currency);
+    const previous = seen.get(info.symbol);
+    if (previous !== undefined && previous !== code) return true;
+    seen.set(info.symbol, code);
+  }
+  return false;
+}
+
+/** The `formatMoney` options for a screen showing amounts in `currencies`. */
+export function moneyOptionsFor(currencies: readonly string[]): MoneyOptions {
+  return { disambiguate: currenciesClash(currencies) };
+}
+
+/**
+ * Minor units → "₦45,000" / "£85" / "$85" (C60: the symbol joined to the
+ * number, never an ISO code). The minor-unit exponent follows the currency
+ * (yen and CFA francs have none). Whole units drop the decimals; a negative
+ * amount leads with "−". `disambiguate` writes US$ / CA$ / A$ where two
+ * currencies sharing a symbol are on one screen or message.
+ */
+export function formatMoney(
+  minor: number,
+  currency: string,
+  { disambiguate = false }: MoneyOptions = {},
+): string {
+  const divisor = 10 ** currencyExponent(currency);
+  const abs = Math.abs(minor);
+  const fraction = abs % divisor;
+  let units = String(Math.floor(abs / divisor));
+  for (let i = units.length - 3; i > 0; i -= 3) {
+    units = `${units.slice(0, i)},${units.slice(i)}`;
+  }
+  const digits = String(divisor).length - 1;
+  const number =
+    fraction === 0
+      ? units
+      : `${units}.${String(fraction).padStart(digits, "0")}`;
+  let symbol = currencySymbol(currency, { disambiguate });
+  if (/\p{L}$/u.test(symbol)) symbol += NBSP;
+  return `${minor < 0 ? MINUS : ""}${symbol}${number}`;
+}
+
+/** Static display rates to naira for the "about ₦1.2m" hint (not a quote). */
+const NAIRA_PER_UNIT: Record<string, number> = {
+  USD: 1500,
+  GBP: 1650,
+  EUR: 1750,
+  CAD: 1100,
+  GHS: 100,
+  KES: 12,
+  ZAR: 85,
+};
+
+/** "about ₦1.2m" for a price in another currency; null for naira or unknown. */
+export function approxNaira(minor: number, currency: string): string | null {
+  const rate = NAIRA_PER_UNIT[currency];
+  if (!rate) return null;
+  const naira = (minor / 10 ** currencyExponent(currency)) * rate;
+  if (naira >= 1_000_000) {
+    return `about ₦${Math.round(naira / 100_000) / 10}m`;
+  }
+  return `about ₦${Math.round(naira / 1000)}k`;
+}
+
+/** Minor units → the text of an amount field ("45000", "42.5"); "" for null. */
+export function minorToInput(minor: number | null, currency: string): string {
+  return minor === null ? "" : String(minor / 10 ** currencyExponent(currency));
+}
+
+/** What a person typed in an amount field → minor units; null when it is not a number. */
+export function inputToMinor(text: string, currency: string): number | null {
+  const parsed = Number(text.replace(/[^\d.]/g, ""));
+  if (text === "" || !Number.isFinite(parsed)) return null;
+  return Math.round(parsed * 10 ** currencyExponent(currency));
 }
 
 /** Unit-toggle conversion canon (MI-13): storage is always cm. */
@@ -110,10 +221,46 @@ export function formatDateTimeUtc(iso: string): string {
   return `${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${formatTimeUtc(iso)}`;
 }
 
+/** "4 Dec 2026, 14:02" — UTC date with year + time (audit trail stamps). */
+export function formatStampUtc(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getUTCDate()} ${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${formatTimeUtc(iso)}`;
+}
+
 /** True when both instants fall on the same UTC calendar day. */
 export function isSameUtcDay(a: string | Date, b: string | Date): boolean {
   return (
     new Date(a).toISOString().slice(0, 10) ===
     new Date(b).toISOString().slice(0, 10)
   );
+}
+
+/** An event start in the viewer's time zone: "Sat 5 Dec · 7 PM" (7:30 PM when off the hour). */
+export function formatEventStart(iso: string): string {
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(d);
+  const time = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: d.getMinutes() === 0 ? undefined : "2-digit",
+  }).format(d);
+  return `${day.replace(",", "")} · ${time.replace(/\s/g, " ")}`;
+}
+
+/** "19 hours ago", "2 days ago", "just now"; a month or more reads "on 22 May". */
+export function formatAgoLong(iso: string, now: Date = new Date()): string {
+  const ms = now.getTime() - new Date(iso).getTime();
+  const minutes = Math.floor(ms / 60_000);
+  const unit = (n: number, word: string) =>
+    `${n} ${word}${n === 1 ? "" : "s"} ago`;
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return unit(minutes, "minute");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return unit(hours, "hour");
+  const days = Math.floor(hours / 24);
+  if (days < 30) return unit(days, "day");
+  return `on ${formatAgo(iso, now)}`;
 }

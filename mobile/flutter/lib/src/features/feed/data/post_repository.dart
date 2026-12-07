@@ -1,8 +1,8 @@
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
-import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -42,6 +42,13 @@ abstract class PostRepository {
   /// MI-3 save toggle.
   Future<Post> toggleSave(String id);
 
+  /// Repost toggle — returns the updated post.
+  Future<Post> toggleRepost(String id);
+
+  /// Counts one share of a post (the share sheet's send or copy) and returns
+  /// the new total.
+  Future<int> countShare(String id);
+
   /// MI-7 follow morph — feed and story rail re-derive from the graph.
   Future<void> setFollow(String username, {required bool follow});
 
@@ -60,14 +67,6 @@ abstract class PostRepository {
   /// C11 comment heart toggle.
   Future<PostComment> toggleCommentLike(String commentId);
 
-  /// SOC-009 moderation report on a post (web store `fileReport('post',…)`
-  /// parity) — the PostCard ⋯ overflow's report flow.
-  Future<void> reportPost(
-    String postId,
-    ReportReason reason, {
-    String? detail,
-  });
-
   /// The C9 `/profile/{username}` header — counts derive from the same
   /// follow graph the feed re-derives from (the web store's P1 realism
   /// invariant: the header and the followers sheet never disagree).
@@ -82,6 +81,14 @@ abstract class PostRepository {
   /// The viewer's saved grid — viewer-private (pages.md B6 [Decided
   /// 2026-07-20]; web `savedPosts`).
   Future<List<Post>> savedPosts();
+
+  /// The posts [username] reposted, newest repost first (the profile's
+  /// Reposts tab). Empty when the account reposted nothing.
+  Future<List<Post>> repostsOf(String username);
+
+  /// The looks that tag [username] (the profile's Tagged tab). Empty until a
+  /// designer tags the account.
+  Future<List<Post>> taggedIn(String username);
 
   /// Accounts following [username], seed-graph order (C12; web
   /// `followersOf`). Empty for non-designers — nothing throws, so C12
@@ -98,12 +105,20 @@ abstract class PostRepository {
   /// own-profile grid. [media] carries 1–10 items (the caller validated
   /// type/size; the repository re-asserts the count like the web store's
   /// `validation_failed`); [snapshotSessionId] is the vault's frozen
-  /// measurement-snapshot ref when the attach toggle is ON.
+  /// measurement-snapshot ref when the attach toggle is ON. Throws
+  /// [MediaRefusedException] when the upload gate refuses a photo
+  /// (docs/flows/upload-gate.md): nothing is published.
   Future<Post> createPost({
     required String caption,
     required List<PostMedia> media,
     String? snapshotSessionId,
   });
+
+  /// Ask our team to look at a photo the gate was unsure about
+  /// (`POST /media/appeals`); [appealToken] is the refusal's own. Sent
+  /// once: asking again for the same photo is not an error. Throws when
+  /// the token is unknown, expired or already answered.
+  Future<void> askForReview(String appealToken);
 }
 
 /// Overridden per entrypoint (di.dart) — no default implementation exists

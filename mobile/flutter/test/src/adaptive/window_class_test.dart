@@ -1,0 +1,203 @@
+import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:flutter/painting.dart' show Size;
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('WindowClass', () {
+    test('bands follow the window width', () {
+      expect(WindowClass.of(const Size(375, 812)), WindowClass.compact);
+      expect(WindowClass.of(const Size(599, 900)), WindowClass.compact);
+      expect(WindowClass.of(const Size(600, 900)), WindowClass.medium);
+      expect(WindowClass.of(const Size(744, 1133)), WindowClass.medium);
+      expect(WindowClass.of(const Size(834, 1194)), WindowClass.medium);
+      expect(WindowClass.of(const Size(839, 1194)), WindowClass.medium);
+      expect(WindowClass.of(const Size(840, 700)), WindowClass.expanded);
+      expect(WindowClass.of(const Size(1133, 744)), WindowClass.expanded);
+      expect(WindowClass.of(const Size(1194, 834)), WindowClass.expanded);
+    });
+
+    test('a phone turned sideways stays compact', () {
+      expect(WindowClass.of(const Size(852, 393)), WindowClass.compact);
+      expect(WindowClass.of(const Size(932, 430)), WindowClass.compact);
+    });
+
+    test('only compact has no rail', () {
+      expect(WindowClass.compact.hasRail, isFalse);
+      expect(WindowClass.medium.hasRail, isTrue);
+      expect(WindowClass.expanded.hasRail, isTrue);
+    });
+  });
+
+  group('AdaptiveMetrics', () {
+    test('the rail pill measures match the frames', () {
+      expect(AdaptiveMetrics.railWidth, 72);
+      expect(AdaptiveMetrics.railHeight, 408);
+      expect(AdaptiveMetrics.railInset, 23);
+      expect(AdaptiveMetrics.railClearIos, 95);
+      expect(AdaptiveMetrics.splitStart, 111);
+      expect(
+        AdaptiveMetrics.railPadding * 2 +
+            AdaptiveMetrics.railItem +
+            AdaptiveMetrics.railPitch * 6,
+        AdaptiveMetrics.railHeight,
+      );
+    });
+
+    test('column widths match the frames', () {
+      const clear = AdaptiveMetrics.railClearIos;
+      expect(AdaptiveMetrics.columnWidth(744, clear), 468);
+      expect(AdaptiveMetrics.columnWidth(834, clear), 528);
+      expect(AdaptiveMetrics.columnWidth(1133, clear), 561);
+      expect(AdaptiveMetrics.columnWidth(1194, clear), 561);
+    });
+
+    test('a column is centred on the window and never under the rail', () {
+      const clear = AdaptiveMetrics.railClearIos;
+      for (var width = 600.0; width <= 1400; width += 7) {
+        final column = AdaptiveMetrics.columnWidth(width, clear);
+        final left = (width - column) / 2;
+        expect(left, greaterThanOrEqualTo(clear + AdaptiveMetrics.railGap));
+      }
+      expect(AdaptiveMetrics.columnWidth(600, clear), 372);
+    });
+
+    test('discover and post columns fit beside the rail', () {
+      const clear = AdaptiveMetrics.railClearIos;
+      expect(
+        AdaptiveMetrics.discoverWidth(744, WindowClass.medium, clear),
+        468,
+      );
+      expect(
+        AdaptiveMetrics.discoverWidth(1133, WindowClass.expanded, clear),
+        911,
+      );
+      expect(
+        AdaptiveMetrics.discoverWidth(1194, WindowClass.expanded, clear),
+        960,
+      );
+      expect(AdaptiveMetrics.postWidth(1133, clear), 999);
+      expect(AdaptiveMetrics.postWidth(1194, clear), 999);
+      expect(AdaptiveMetrics.postWidth(1000, clear), 873);
+      expect(AdaptiveMetrics.postLeft(1133, 999), 111);
+      expect(AdaptiveMetrics.postLeft(1600, 999), 300.5);
+    });
+
+    test('discover tiles are 168 at 468, 183 at 528, 263 at 911', () {
+      expect(AdaptiveMetrics.discoverTileHeight(468, WindowClass.medium), 168);
+      expect(AdaptiveMetrics.discoverTileHeight(528, WindowClass.medium), 183);
+      expect(
+        AdaptiveMetrics.discoverTileHeight(911, WindowClass.expanded),
+        263,
+      );
+    });
+
+    test('discover columns: 3 under 840, 4 from 840', () {
+      expect(AdaptiveMetrics.gridColumns(WindowClass.medium), 3);
+      expect(AdaptiveMetrics.gridColumns(WindowClass.expanded), 4);
+    });
+  });
+
+  group('adaptiveSpecFor', () {
+    test('compact windows get the phone frame for every path', () {
+      for (final path in <String>['/', '/reels', '/messages', '/settings']) {
+        final spec = adaptiveSpecFor(path, WindowClass.compact);
+        expect(spec.rail, isFalse, reason: path);
+      }
+    });
+
+    test('rail tabs and their active item', () {
+      final cases = <String, AdaptiveDestination>{
+        '/': AdaptiveDestination.home,
+        '/post/abc': AdaptiveDestination.home,
+        '/reels': AdaptiveDestination.reels,
+        '/messages': AdaptiveDestination.messages,
+        '/messages/c1': AdaptiveDestination.messages,
+        '/discover': AdaptiveDestination.discover,
+        '/notifications': AdaptiveDestination.notifications,
+        '/profile': AdaptiveDestination.you,
+        '/settings/account': AdaptiveDestination.you,
+        '/vault': AdaptiveDestination.you,
+      };
+      for (final entry in cases.entries) {
+        final spec = adaptiveSpecFor(entry.key, WindowClass.medium);
+        expect(spec.rail, isTrue, reason: entry.key);
+        expect(spec.active, entry.value, reason: entry.key);
+      }
+    });
+
+    test('capture, create, stories and sign-in hide the rail', () {
+      for (final path in <String>[
+        '/capture',
+        '/capture/guide',
+        '/create/story',
+        '/stories/own',
+        '/signin',
+        '/welcome',
+        '/live/go',
+      ]) {
+        expect(adaptiveSpecFor(path, WindowClass.medium).rail, isFalse);
+      }
+    });
+
+    test('feed pages are a column, panes lay themselves in a region', () {
+      expect(
+        adaptiveSpecFor('/', WindowClass.medium).kind,
+        AdaptiveFrameKind.column,
+      );
+      expect(
+        adaptiveSpecFor('/discover', WindowClass.expanded).kind,
+        AdaptiveFrameKind.column,
+      );
+      expect(
+        adaptiveSpecFor('/messages', WindowClass.medium).kind,
+        AdaptiveFrameKind.column,
+      );
+      expect(
+        adaptiveSpecFor('/messages', WindowClass.expanded).kind,
+        AdaptiveFrameKind.region,
+      );
+      expect(
+        adaptiveSpecFor('/stories/a', WindowClass.medium).immersive,
+        isTrue,
+      );
+      expect(adaptiveSpecFor('/capture', WindowClass.medium).grey, isTrue);
+      expect(adaptiveSpecFor('/', WindowClass.medium).grey, isFalse);
+      expect(adaptiveSpecFor('/reels', WindowClass.medium).immersive, isTrue);
+    });
+
+    test('notifications, profile and settings split only when expanded', () {
+      for (final path in <String>['/notifications', '/profile']) {
+        expect(
+          adaptiveSpecFor(path, WindowClass.medium).kind,
+          AdaptiveFrameKind.column,
+          reason: path,
+        );
+        expect(
+          adaptiveSpecFor(path, WindowClass.expanded).kind,
+          AdaptiveFrameKind.region,
+          reason: path,
+        );
+      }
+      expect(
+        adaptiveSpecFor('/settings/account', WindowClass.medium).kind,
+        AdaptiveFrameKind.column,
+      );
+      expect(
+        adaptiveSpecFor('/settings/account', WindowClass.expanded).kind,
+        AdaptiveFrameKind.region,
+      );
+    });
+
+    test('post detail widens to its two panes when expanded', () {
+      expect(
+        adaptiveSpecFor('/post/p', WindowClass.medium).column,
+        AdaptiveColumn.standard,
+      );
+      expect(
+        adaptiveSpecFor('/post/p', WindowClass.expanded).column,
+        AdaptiveColumn.post,
+      );
+    });
+  });
+}

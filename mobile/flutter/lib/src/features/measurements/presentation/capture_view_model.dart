@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/ui/countdown_ring.dart';
+import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
@@ -13,15 +15,12 @@ import 'package:apparule/src/features/measurements/domain/measurement_exception.
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'capture_view_model.freezed.dart';
 part 'capture_view_model.g.dart';
-
-/// Height bounds (flows/vault.md §1: 100–230 cm ↔ 39–91 in).
-const double kMinHeightCm = 100;
-const double kMaxHeightCm = 230;
 
 /// The searching beat between the viewfinder going live and the 3-2-1
 /// arming (the canvas capture frames carry no
@@ -51,6 +50,10 @@ abstract class CaptureState with _$CaptureState {
     /// The camera acquired and previewing.
     @Default(false) bool cameraReady,
 
+    /// The Timer chip: off (default, Figma) only the shutter captures; on, the
+    /// viewfinder arms the 3-2-1 by itself after the searching beat.
+    @Default(false) bool autoTimer,
+
     /// Non-null while the 3-2-1 runs (MI-12).
     CountdownCount? countdown,
 
@@ -60,15 +63,20 @@ abstract class CaptureState with _$CaptureState {
     CapturePhoto? frontPhoto,
     CapturePhoto? sidePhoto,
 
-    /// Height is canonical cm; the unit is a display preference (MI-13,
-    /// inches by default — A-9). Pre-filled from the newest session —
-    /// when on file, the height step is skipped (flows/vault.md §1).
+    /// Height is canonical cm; how it is entered and read is the account's
+    /// height unit (C68). Pre-filled from the newest session — when on file,
+    /// the height step is skipped (flows/vault.md §1). [unit] is the
+    /// measurements list's unit.
     double? heightCm,
     @Default(MeasureUnit.inch) MeasureUnit unit,
     @Default(false) bool heightInvalid,
 
     /// The `pending_save` result (results step).
     MeasurementSession? session,
+
+    /// The field set [session] was measured with; the results switch re-reads
+    /// the photos with the other one.
+    MeasurementTemplate? template,
 
     /// First-failure-only QC wire code + its failing pose (qc-fail step).
     String? qcFailCode,
@@ -96,6 +104,7 @@ abstract class CaptureState with _$CaptureState {
 class CaptureViewModel extends _$CaptureViewModel {
   Timer? _alignTimer;
   Timer? _countdownTimer;
+  bool _capturing = false;
 
   /// Dispose-safe mirrors of the pending/saved state — Riverpod forbids
   /// touching `ref`/`state` inside onDispose, so the cleanup closure
@@ -163,7 +172,46 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// control layer). Leaving the screen cancels it (provider dispose).
   void _armAutoCapture() {
     _alignTimer?.cancel();
+    if (!state.autoTimer) return;
     _alignTimer = Timer(kCaptureAlignDelay, _startCountdown);
+  }
+
+  void _disarmAutoCapture() {
+    _alignTimer?.cancel();
+    _countdownTimer?.cancel();
+    if (state.countdown != null) state = state.copyWith(countdown: null);
+  }
+
+  /// The Timer chip: turns the automatic 3-2-1 on or off (the shutter always
+  /// captures at once).
+  void toggleAutoTimer() {
+    final next = !state.autoTimer;
+    state = state.copyWith(autoTimer: next);
+    if (state.step != CaptureStep.camera || !state.cameraReady) return;
+    if (next) {
+      _armAutoCapture();
+    } else {
+      _disarmAutoCapture();
+    }
+  }
+
+  /// The shutter: captures the current pose now, skipping the searching
+  /// beat and any running countdown.
+  Future<void> captureNow() async {
+    if (state.step != CaptureStep.camera || !state.cameraReady) return;
+    if (_capturing) return;
+    _disarmAutoCapture();
+    await _capturePose();
+  }
+
+  /// Help opens the guide over the viewfinder: nothing may fire behind it.
+  void pauseCapture() => _disarmAutoCapture();
+
+  /// The guide closed: re-arm the automatic capture when it is on.
+  void resumeCapture() {
+    if (state.step == CaptureStep.camera && state.cameraReady) {
+      _armAutoCapture();
+    }
   }
 
   /// Runs the 3-2-1 (MI-12), then captures the current pose on
@@ -187,8 +235,15 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// Captures the current pose's frame, then advances the sequence:
   /// front → side (the counter's ONLY advance), side → height/submit.
   Future<void> _capturePose() async {
+    if (_capturing) return;
+    _capturing = true;
     final pose = state.pose;
-    final photo = await ref.read(cameraServiceProvider).takePhoto(pose: pose);
+    final CapturePhoto photo;
+    try {
+      photo = await ref.read(cameraServiceProvider).takePhoto(pose: pose);
+    } finally {
+      _capturing = false;
+    }
     if (!ref.mounted) return;
     switch (pose) {
       case CapturePose.front:
@@ -214,8 +269,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// entry's advisory ranges, an implausible scale input breaks every
   /// output) and submits the session.
   Future<void> continueFromHeight() async {
-    final height = state.heightCm;
-    if (height == null || height < kMinHeightCm || height > kMaxHeightCm) {
+    if (!heightInRange(state.heightCm)) {
       state = state.copyWith(heightInvalid: true);
       return;
     }
@@ -225,14 +279,14 @@ class CaptureViewModel extends _$CaptureViewModel {
 
   /// One request carries both images + height (api.md `POST /measure`:
   /// `image_front` + `image_side` + `user_height_cm`).
-  Future<void> _submit() async {
+  Future<void> _submit([MeasurementTemplate? chosen]) async {
     final front = state.frontPhoto;
     final side = state.sidePhoto;
     if (front == null || side == null) return;
     // A-10b: a scan maps the customer's full template; the capture screen
     // gates on a null template exactly like manual entry, so a missing
     // one here is a programming error, not a user state.
-    final template = await ref.read(manualTemplateProvider.future);
+    final template = chosen ?? await ref.read(manualTemplateProvider.future);
     if (template == null) {
       throw StateError('capture submitted without a measurement template');
     }
@@ -249,7 +303,11 @@ class CaptureViewModel extends _$CaptureViewModel {
           );
       _pendingSessionId = session.id;
       if (!ref.mounted) return;
-      state = state.copyWith(step: CaptureStep.results, session: session);
+      state = state.copyWith(
+        step: CaptureStep.results,
+        session: session,
+        template: template,
+      );
     } on CaptureQcException catch (error) {
       if (!ref.mounted) return;
       // Per-pose, first-failure-only — the repository already reports
@@ -259,19 +317,32 @@ class CaptureViewModel extends _$CaptureViewModel {
         qcFailCode: error.code,
         qcFailPose: error.pose,
       );
+    } on CaptureUnavailableException {
+      if (!ref.mounted) return;
+      // The network or the pipeline was away: both photos stay and the
+      // height step's Continue sends them again.
+      state = state.copyWith(step: CaptureStep.height);
     }
   }
 
   /// QC-fail "Retake": re-enters the FAILING pose's camera only — the
   /// pose counter never advances on retry, and the other pose's accepted
-  /// frame is kept (flows/vault.md §1).
+  /// frame is kept (flows/vault.md §1). A refusal about both photos
+  /// together (`not_measurable`) keeps neither: both poses are retaken,
+  /// from Pose 1.
   void retakeFailedPose() {
-    final pose = state.qcFailPose ?? CapturePose.front;
+    final both = switch (state.qcFailCode) {
+      final wire? => QcFailCode.fromWireName(wire)?.failsBothPoses ?? false,
+      null => false,
+    };
+    final pose = both
+        ? CapturePose.front
+        : state.qcFailPose ?? CapturePose.front;
     state = state.copyWith(
       step: CaptureStep.camera,
       pose: pose,
-      frontPhoto: pose == CapturePose.front ? null : state.frontPhoto,
-      sidePhoto: pose == CapturePose.side ? null : state.sidePhoto,
+      frontPhoto: both || pose == CapturePose.front ? null : state.frontPhoto,
+      sidePhoto: both || pose == CapturePose.side ? null : state.sidePhoto,
       qcFailCode: null,
       qcFailPose: null,
     );
@@ -298,6 +369,21 @@ class CaptureViewModel extends _$CaptureViewModel {
     _armAutoCapture();
   }
 
+  /// The results Women and Men switch: the account's measurement set (the one
+  /// Settings edits) becomes [template], the pending session is discarded and
+  /// the same two photos are read again with that set.
+  Future<void> switchTemplate(MeasurementTemplate template) async {
+    final session = state.session;
+    if (session == null || state.template == template || state.saving) return;
+    await ref.read(profileRepositoryProvider).setMeasurementTemplate(template);
+    ref.invalidate(manualTemplateProvider);
+    await ref.read(measurementRepositoryProvider).discardSession(session.id);
+    _pendingSessionId = null;
+    if (!ref.mounted) return;
+    state = state.copyWith(session: null);
+    await _submit(template);
+  }
+
   /// "Save to vault" — flips the pending session `complete` through the
   /// VaultActions façade (its declared fan-out re-derives C7 AND the C9
   /// header's MI-11 freshness ring, D16); the View routes to C7 on
@@ -310,6 +396,30 @@ class CaptureViewModel extends _$CaptureViewModel {
     _sessionSaved = true;
     if (!ref.mounted) return;
     state = state.copyWith(saving: false, saved: true);
+  }
+
+  /// The pencil on a result row: corrects one scanned value
+  /// (`PATCH /sessions/{id}/measurements`, a `manual_correction` row).
+  Future<void> correctMeasurement(String name, double valueCm) async {
+    final session = state.session;
+    if (session == null) return;
+    final updated = await ref
+        .read(measurementRepositoryProvider)
+        .correctMeasurement(
+          sessionId: session.id,
+          name: name,
+          valueCm: valueCm,
+        );
+    if (!ref.mounted) return;
+    state = state.copyWith(session: updated);
+  }
+
+  /// The inline height field's sheet: true when the value sits in the
+  /// 100–230 cm band, otherwise flags it and returns false.
+  bool confirmHeight() {
+    final valid = heightInRange(state.heightCm);
+    state = state.copyWith(heightInvalid: !valid);
+    return valid;
   }
 
   /// Dev-flavor QC selector (documented seam, mobile-implementation.md

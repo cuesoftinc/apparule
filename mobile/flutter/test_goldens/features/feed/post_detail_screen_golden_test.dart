@@ -22,7 +22,7 @@ void main() {
         GoldenTestScenario(
           name: 'agbada post',
           child: screenFrame(
-            const PostDetailScreen(postId: 'post-agbada'),
+            const PostDetailScreen(postId: 'post-iyabo-agbada-royal'),
             postRepository: PostRepositoryFake(now: () => pinned),
             overrides: <Override>[
               clockProvider.overrideWith(

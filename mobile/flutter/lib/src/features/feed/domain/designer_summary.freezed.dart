@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DesignerSummary {
 
- String get username; String get displayName;/// "City, State" meta line (canvas: "Amara Okafor · Lagos Island"
+ String get username; String get displayName;/// "City, State" meta line (canvas: "Adaora Okafor · Lagos Island"
 /// composes display name · locality).
  String get locality; String? get avatarUrl; bool get verified;/// MI-7 Follow/Following morph state for the signed-in viewer.
  bool get viewerFollows;
@@ -220,7 +220,7 @@ class _DesignerSummary implements DesignerSummary {
 
 @override final  String username;
 @override final  String displayName;
-/// "City, State" meta line (canvas: "Amara Okafor · Lagos Island"
+/// "City, State" meta line (canvas: "Adaora Okafor · Lagos Island"
 /// composes display name · locality).
 @override final  String locality;
 @override final  String? avatarUrl;

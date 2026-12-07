@@ -80,9 +80,7 @@ class MeasurementCard extends StatelessWidget {
                       humanizeMeasureName(name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: typography.caption13.copyWith(
-                        color: colors.text2,
-                      ),
+                      style: typography.caption13.copyWith(color: colors.text2),
                     ),
                   ),
                   const SizedBox(width: 8),

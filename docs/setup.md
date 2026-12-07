@@ -16,6 +16,7 @@ so only a few values matter locally:
 
 | Variable | Used by | Description |
 |----------|---------|-------------|
+| `CLASSIFIER` / `TEST_MODE` | moderation | The upload gate's model seam (`classifier.siglip:create` is the real model; `fake` only with `TEST_MODE=true`). With no classifier the service refuses to start. The real model also reads `MODEL_CACHE_DIR`, `MODEL_OFFLINE` and `MODEL_THREADS` (`make up-moderation-model`). `MODERATION_URL`, `MODERATION_TIMEOUT_MS`, `MODERATION_VIDEO_TIMEOUT_MS` and `REVIEW_RETENTION_HOURS` are uploads' side (docs/flows/upload-gate.md). |
 | `UPLOAD_TICKET_PRIVATE_KEY` / `UPLOAD_TICKET_PUBLIC_KEYS` | common / uploads | The upload-ticket key pair (a local-only pair ships in `.env.example`; `make ticketkey` makes real ones). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | common | A Google OAuth web client. Register `GOOGLE_REDIRECT_URI` (default `http://localhost:3000/api/v1/auth/sso/google/callback`) as an authorized redirect URI. |
 | `APPLE_CLIENT_ID` / `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` / `APPLE_REDIRECT_URI` | common | Sign in with Apple, all five or none: a Services ID, the team id, a Sign in with Apple key id and its PEM, and the registered return URL (default `http://localhost:3000/api/v1/auth/sso/apple/callback`). `APPLE_BUNDLE_IDS` adds native app ids as accepted audiences. `APPLE_AUTH_BASE_URL` points at the local test Apple (`make apple-issuer`). |
@@ -30,6 +31,7 @@ so only a few values matter locally:
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | common, commerce | Paystack test keys. Empty: checkout is off and commerce runs notify-only. |
 | `BREVO_*` | commerce | Optional email delivery. |
 | `CORS_ORIGINS` | common, uploads | Browser origins allowed. |
+| `NEXT_PUBLIC_EDITION` | web (build) | `open-source` appends the open-source sections (developers, self-host, FAQ, community, final call to action) after the landing and adds their nav and footer links; unset or any other value is the commercial edition (apparule.com). Compose builds `open-source` by default. |
 
 Each service's `.env.example` lists its full set (names follow
 system-design.md §10.3).
@@ -45,13 +47,30 @@ make down      # stop and remove
 
 - Web: http://localhost:3000, sign in with Google (redirect flow)
 - API (common): http://localhost:8080 — `/health`, `/ready`
-- Uploads: http://localhost:8082 · Segmentation: :8081 · Commerce: :8083
+- Uploads: http://localhost:8082 · Segmentation: :8081 · Commerce: :8083 · Moderation: :8084
 - S3 (SeaweedFS): :8333 ·
   Kafka: localhost:9094 · Postgres: :5432
 
 The web reaches the API through its `/api/v1` proxy, so the browser only
 ever talks to :3000. `NEXT_PUBLIC_*` values are inlined into the web image at
-build time, so `make up` rebuilds the web image when they change.
+build time, so `make up` rebuilds the web image when they change. One
+landing serves both editions: the open-source deployment (apparule.cuesoft.io)
+builds with `NEXT_PUBLIC_EDITION=open-source`, apparule.com leaves it unset.
+
+`make seed-local` fills the running stack with an international synthetic
+seed: 15 designers and 25 shoppers across Africa, the UK and Europe, North
+America and the Middle East and Asia, posts priced in each designer's own
+currency, follows, likes, multilingual comments, saved looks, measurements and
+orders in every state. The photographs are about 66 MB, so they are not in
+git: run `make seed-images` once to copy them into `dev/seed/images` from
+`SEED_IMAGES_SRC` (default `~/work/apparule-seed-intl/images`). The seed is
+for the `owner-walk@apparule.test` user and for any other account already
+signed in (the sign-in code is in `docker compose logs common | grep 'mail
+stub'`). It refuses any target but the local stack, removes the earlier seed
+accounts, and is safe to rerun. A post whose photograph is missing is skipped
+and listed in the output. Phones load images from presigned URLs, so set
+`STORAGE_ENDPOINT=<this machine's LAN address>:8333` in `.env` first (the
+target warns when it is not).
 
 For the web alone on fixtures (no backend), build with
 `NEXT_PUBLIC_TEST_MODE=true`: the app runs on its in-app mock server.
@@ -68,6 +87,7 @@ make jobs JOB=captures  # one sweep
 make run-uploads        # :8082
 make run-segmentation   # :8081
 make run-commerce       # :8083
+make run-moderation     # :8084 (the upload gate; the deterministic fake under TEST_MODE)
 make run-web            # :3000
 make run-mobile
 ```
@@ -80,6 +100,7 @@ make verify-common       # includes the RLS integration suite (embedded Postgres
 make verify-uploads
 make verify-segmentation
 make verify-commerce
+make verify-moderation
 make verify-web
 ```
 

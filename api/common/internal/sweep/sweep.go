@@ -40,11 +40,21 @@ const defaultPaymentVerificationBatchSize = 25
 // Jobs maps the job names to their functions.
 func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
-		"captures":  s.Captures,
-		"orders":    s.Orders,
-		"retention": s.Retention,
-		"reconcile": s.Reconcile,
-		"payments":  s.Payments,
+		"captures":        s.Captures,
+		"orders":          s.Orders,
+		"retention":       s.Retention,
+		"reconcile":       s.Reconcile,
+		"payments":        s.Payments,
+		"stories":         s.Stories,
+		"media":           s.Media,
+		"live_reaper":     s.Services.LiveReaper,
+		"event_reminders": s.Services.EventReminders,
+		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.
+		"ads_flush":    s.AdsFlush,
+		"ads_schedule": s.AdsSchedule,
+		// Evidence holds past 30 days; messaging and live add their parts in
+		// social_retention.go.
+		"social_retention": s.SocialRetention,
 	}
 }
 
@@ -262,6 +272,13 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 				return err
 			}
 		}
+		// Held copies of unsure uploads leave as soon as their appeal can't be answered.
+		held, err := repository.ExpireAppeals(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("appeals: %w", err)
+		}
+		keys = append(keys, held...)
+		counts["appeal_copies"] = int64(len(held))
 		for name, prune := range map[string]func() (int64, error){
 			"threads":       func() (int64, error) { return repository.PruneThreads(ctx, tx, 30*24*time.Hour) },
 			"notifications": func() (int64, error) { return repository.PruneNotifications(ctx, tx, 90*24*time.Hour) },
@@ -286,6 +303,16 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		// party's orders still reference it.
 		settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
 		hasOrders := `EXISTS (SELECT 1 FROM request r WHERE r.customer_account_id = a.id OR r.designer_account_id = a.id)`
+		// A host whose account goes airs nothing: their open and scheduled streams end first.
+		leaving, err := idList(ctx, tx, `SELECT a.id::text FROM account a WHERE `+settled)
+		if err != nil {
+			return err
+		}
+		for _, id := range leaving {
+			if err := s.Services.EndHostStreams(ctx, tx, id); err != nil {
+				return fmt.Errorf("end streams of %s: %w", id, err)
+			}
+		}
 		k, err = idList(ctx, tx, `SELECT ca.object_key FROM capture_asset ca JOIN measurement_session s ON s.id = ca.session_id
 			JOIN customer c ON c.id = s.customer_id JOIN account a ON a.id = c.account_id WHERE `+settled)
 		if err != nil {
@@ -400,6 +427,10 @@ func (s *Sweeper) sweepStore(ctx context.Context, keys []string, counts map[stri
 // be before the sweep removes it.
 const objectGrace = 24 * time.Hour
 
+// reviewGrace is how old a review/ object must be before the sweep removes it
+// whatever its row says: the longest an appeal may be held, with a day to spare.
+const reviewGrace = 15 * 24 * time.Hour
+
 // objectTally counts one pass of object deletions. A deletion counts as
 // deleted only once the store accepted it, as absent when the object was
 // already gone, and as failed otherwise; oldest is the creation time of the
@@ -459,9 +490,12 @@ func (s *Sweeper) sweepObjects(ctx context.Context, keys []string, now time.Time
 	for _, k := range keys {
 		rowObjects.delete(ctx, s.Store, k, time.Time{})
 	}
-	cutoff := now.Add(-objectGrace)
 	var listFailed int64
-	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store)} {
+	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store), storage.ReviewPrefix(s.Store)} {
+		cutoff := now.Add(-objectGrace)
+		if prefix == storage.ReviewPrefix(s.Store) {
+			cutoff = now.Add(-reviewGrace)
+		}
 		objects, err := s.Store.List(ctx, prefix)
 		if err != nil {
 			listFailed++

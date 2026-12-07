@@ -51,8 +51,6 @@ abstract class BankResolution with _$BankResolution {
 /// One NG bank the C13 Select offers (web store `BANK_NAMES` parity).
 @freezed
 abstract class BankOption with _$BankOption {
-  const factory BankOption({
-    required String code,
-    required String name,
-  }) = _BankOption;
+  const factory BankOption({required String code, required String name}) =
+      _BankOption;
 }

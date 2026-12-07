@@ -21,12 +21,12 @@ class MediaPickerServiceFake implements MediaPickerService {
 
   /// The §6 demo pool, rotated round-robin across invocations.
   static const List<String> samplePool = <String>[
-    '/demo/outfit-w16.jpg',
-    '/demo/outfit-w17.jpg',
-    '/demo/outfit-w18.jpg',
-    '/demo/outfit-w19.jpg',
-    '/demo/outfit-w00.jpg',
-    '/demo/outfit-w01.jpg',
+    '/social/looks/adaora-lace-aso-ebi.jpg',
+    '/social/looks/iyabo-agbada-royal.jpg',
+    '/social/looks/aisha-linen-kaftan.jpg',
+    '/social/looks/ytc-co-ord.jpg',
+    '/social/looks/ytc-varsity.jpg',
+    '/social/looks/adaora-ivory-mermaid.jpg',
   ];
 
   final Queue<List<PickedMedia>> _scripted = Queue<List<PickedMedia>>();
@@ -37,6 +37,19 @@ class MediaPickerServiceFake implements MediaPickerService {
   /// platform sheet can't always cap the selection; the composer
   /// re-gates).
   void enqueue(List<PickedMedia> result) => _scripted.add(result);
+
+  @override
+  Future<PickedMedia?> pickMedia() async {
+    final next = await pickImages(limit: 1);
+    return next.isEmpty ? null : next.first;
+  }
+
+  @override
+  Future<PickedMedia?> pickVideo() async => const PickedMedia(
+    url: '/social/looks/iyabo-agbada-royal.jpg',
+    sizeBytes: 512 * 1024,
+    mimeType: 'image/jpeg',
+  );
 
   @override
   Future<List<PickedMedia>> pickImages({required int limit}) async {

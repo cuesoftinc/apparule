@@ -1,62 +1,64 @@
+import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The persistent five-tab shell — Home · Explore · ➕ · Orders · Profile
-/// (pages.md Part C; design.md §3) — hosting the StatefulShellRoute's
-/// branch navigators over the C-series AppTabBar module (49:384; the
-/// design wave's replacement for the Material-icon stand-in).
+/// The persistent five-tab shell: Home, Reels, Messages, Discover, You
+/// (Figma `Tab Bar`, C43), hosting the StatefulShellRoute's branch
+/// navigators over [AppTabBar]. Branch order equals [AppTab] order. On iOS
+/// the body extends behind the floating glass pill (C42).
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.navigationShell,
-    required this.onCreate,
-    this.ordersBadge,
+    this.messagesUnread = false,
+    this.youImage,
+    this.youName = 'You',
+    this.platform,
     super.key,
   });
 
-  /// Branch order ↔ tab mapping: ➕ is an entry GESTURE with no branch
-  /// behind it (the `/create` placeholder was dropped: no pages.md
-  /// spec, no canvas frame), so the four
-  /// shell branches skip [AppTab.create] while the bar keeps its five
-  /// canvas slots.
-  static const List<AppTab> _branchTabs = <AppTab>[
-    AppTab.home,
-    AppTab.explore,
-    AppTab.orders,
-    AppTab.profile,
-  ];
-
   final StatefulNavigationShell navigationShell;
 
-  /// ➕ tab gesture (pages.md Part C: the customer branch pushes the
-  /// full-screen C6 capture flow over the shell; the designer composer
-  /// arrives with its own canvas frames).
-  final VoidCallback onCreate;
-
-  /// MI-16 Orders-tab badge count (pass-through to the AppTabBar axis).
-  final int? ordersBadge;
+  /// Unread messages and unread order notifications dot the Messages tab.
+  final bool messagesUnread;
+  final ImageProvider<Object>? youImage;
+  final String youName;
+  final AppPlatform? platform;
 
   @override
   Widget build(BuildContext context) {
+    final ios = AppPlatform.resolve(context, platform).isIos;
+    final active = AppTab.values[navigationShell.currentIndex];
+    final onMedia = active == AppTab.reels;
+    final bar = AppTabBar(
+      active: active,
+      messagesUnread: messagesUnread,
+      youImage: youImage,
+      youName: youName,
+      onMedia: onMedia,
+      platform: platform,
+      onSelect: (tab) {
+        final branch = tab.index;
+        navigationShell.goBranch(
+          branch,
+          // Re-tapping the active tab pops that branch back to its root.
+          initialLocation: branch == navigationShell.currentIndex,
+        );
+      },
+    );
+    // From medium up the side rail replaces the bottom bar.
+    final rail = context.windowClass.hasRail;
     return Scaffold(
+      extendBody: ios && !rail,
       body: navigationShell,
-      bottomNavigationBar: AppTabBar(
-        active: _branchTabs[navigationShell.currentIndex],
-        ordersBadge: ordersBadge,
-        onSelect: (tab) {
-          if (tab == AppTab.create) {
-            onCreate();
-            return;
-          }
-          final branch = _branchTabs.indexOf(tab);
-          navigationShell.goBranch(
-            branch,
-            // Re-tapping the active tab pops that branch back to its root
-            // — the fix for the legacy back-at-root re-push chains (CV-7).
-            initialLocation: branch == navigationShell.currentIndex,
-          );
-        },
-      ),
+      // Reels is always drawn on its dark immersive ground, in Light too.
+      bottomNavigationBar: rail
+          ? null
+          : onMedia
+          ? Theme(data: AppTheme.dark(), child: bar)
+          : bar,
     );
   }
 }

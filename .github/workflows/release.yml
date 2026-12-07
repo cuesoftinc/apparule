@@ -27,6 +27,7 @@ env:
   SERVICES: |
     [
       {"service":"common","image":"cuesoft/apparule-api-common","context":"api/common","file":"api/common/Dockerfile","paths":["api/common"]},
+      {"service":"moderation","image":"cuesoft/apparule-api-moderation","context":".","file":"api/moderation/Dockerfile","paths":["api/moderation","api/common/contract"]},
       {"service":"uploads","image":"cuesoft/apparule-api-uploads","context":".","file":"api/uploads/Dockerfile","paths":["api/uploads","api/common/contract"]},
       {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"]},
       {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]}
@@ -136,6 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       common: ${{ steps.digests.outputs.common }}
+      moderation: ${{ steps.digests.outputs.moderation }}
       uploads: ${{ steps.digests.outputs.uploads }}
       segmentation: ${{ steps.digests.outputs.segmentation }}
       commerce: ${{ steps.digests.outputs.commerce }}
@@ -189,6 +191,7 @@ jobs:
     env:
       REGION: ${{ vars.GCP_REGION }}
       COMMON: docker.io/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
+      MODERATION: docker.io/cuesoft/apparule-api-moderation@${{ needs.images.outputs.moderation }}
       UPLOADS: docker.io/cuesoft/apparule-api-uploads@${{ needs.images.outputs.uploads }}
       SEGMENTATION: docker.io/cuesoft/apparule-api-segmentation@${{ needs.images.outputs.segmentation }}
       COMMERCE: docker.io/cuesoft/apparule-api-commerce@${{ needs.images.outputs.commerce }}
@@ -215,6 +218,10 @@ jobs:
       - name: Deploy api-common
         run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
+      # moderation before uploads: the gateway asks it before it stores anything.
+      - name: Deploy api-moderation
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --region "$REGION" --image "$MODERATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
       - name: Deploy api-uploads
         run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --region "$REGION" --image "$UPLOADS" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
@@ -228,7 +235,7 @@ jobs:
       # service's latest revision must be the one serving and Ready.
       - name: Verify revisions are ready
         run: |
-          for svc in apparule-api-common apparule-api-uploads apparule-api-segmentation apparule-api-commerce; do
+          for svc in apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce; do
             ready=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestReadyRevisionName)')
             created=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestCreatedRevisionName)')
             echo "$svc: created=$created ready=$ready"

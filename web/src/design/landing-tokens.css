@@ -1,0 +1,101 @@
+/**
+ * apparule.com landing tokens: the Figma file A variables (Landing · apparule.com),
+ * Light and Dark, scoped to the `.landing` wrapper so the dashboard's
+ * `--ap-*` layer is untouched. Values are the variables' own: nothing is
+ * darkened or lightened here.
+ *
+ * Theming follows tokens.css: Light on `.landing`, Dark on
+ * `[data-theme="dark"] .landing`, and the system preference when no manual
+ * choice is set.
+ */
+
+.landing {
+  --ln-ground: #eef1f6; /* bg/ground */
+  --ln-surface: #ffffff; /* bg/surface */
+  --ln-raised: #f5f7fa; /* bg/raised */
+  --ln-line: #dde2eb; /* line/hairline */
+  --ln-text: #1e2433; /* text/primary */
+  --ln-text-2: #5a6478; /* text/secondary */
+  --ln-accent: #6d5be8; /* accent/default */
+  --ln-accent-pressed: #5b49d6; /* accent/pressed */
+  --ln-accent-tint: #ece9fd; /* accent/tint */
+  --ln-on-accent: #ffffff; /* text/on-accent */
+  --ln-fits: #1f7a4d; /* state/fits */
+  --ln-fits-tint: #e3f5ec; /* state/fits-tint */
+  --ln-scrim: #1e2433; /* overlay/scrim */
+  --ln-on-media: #ffffff; /* text/on-media */
+  --ln-badge-rim: #a6a6a6; /* store/badge-rim */
+  --ln-line-strong: #b9c2d2; /* line/strong */
+  --ln-hover: rgb(30 36 51 / 0.06); /* overlay/hover */
+  --ln-pressed: rgb(30 36 51 / 0.12); /* overlay/pressed */
+
+  /* Row height of the nav: the pinned fashion weeks stage sits under it. */
+  --landing-nav-h: 84px;
+}
+
+[data-theme="dark"] .landing {
+  --ln-ground: #1b2130;
+  --ln-surface: #242b3b;
+  --ln-raised: #2c3447;
+  --ln-line: #3a4358;
+  --ln-text: #eef1f6;
+  --ln-text-2: #aeb8cb;
+  --ln-accent: #a296f4;
+  --ln-accent-pressed: #b4aaf8;
+  --ln-accent-tint: #342f66;
+  --ln-on-accent: #141824;
+  --ln-fits: #72d3a3;
+  --ln-fits-tint: #1f3b33;
+  --ln-scrim: #0e1220;
+  --ln-on-media: #ffffff;
+  --ln-badge-rim: #a6a6a6;
+  --ln-line-strong: #56627c;
+  --ln-hover: rgb(238 241 246 / 0.08);
+  --ln-pressed: rgb(238 241 246 / 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
+    --ln-ground: #1b2130;
+    --ln-surface: #242b3b;
+    --ln-raised: #2c3447;
+    --ln-line: #3a4358;
+    --ln-text: #eef1f6;
+    --ln-text-2: #aeb8cb;
+    --ln-accent: #a296f4;
+    --ln-accent-pressed: #b4aaf8;
+    --ln-accent-tint: #342f66;
+    --ln-on-accent: #141824;
+    --ln-fits: #72d3a3;
+    --ln-fits-tint: #1f3b33;
+    --ln-scrim: #0e1220;
+    --ln-on-media: #ffffff;
+    --ln-badge-rim: #a6a6a6;
+    --ln-line-strong: #56627c;
+    --ln-hover: rgb(238 241 246 / 0.08);
+    --ln-pressed: rgb(238 241 246 / 0.14);
+  }
+}
+
+/* Phone Mockup pictures: the one that matches the page theme is shown. */
+.landing .landing-phone[data-phone-theme="dark"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-phone[data-phone-theme="light"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-phone[data-phone-theme="dark"] {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-phone[data-phone-theme="light"] {
+    display: none;
+  }
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-phone[data-phone-theme="dark"] {
+    display: block;
+  }
+}

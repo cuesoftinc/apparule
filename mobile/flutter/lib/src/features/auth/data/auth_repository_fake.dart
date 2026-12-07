@@ -28,18 +28,18 @@ class AuthRepositoryFake implements AuthRepository {
        _persistence = persistenceService;
 
   /// The §6 signed-in test user — the same persona as the web mock seed
-  /// (`kiki.adeyemi`), so the phone and the web dashboard tell one
+  /// (`temi.adeyemi`), so the phone and the web dashboard tell one
   /// coherent demo story (web-implementation.md §6 parity).
   static const AuthSession seedSession = AuthSession(
-    uid: 'test-uid-kiki',
-    email: 'kiki.adeyemi@example.com',
-    displayName: 'Kiki Adeyemi',
+    uid: 'test-uid-temi',
+    email: 'temi.adeyemi@example.com',
+    displayName: 'Temitope Adeyemi',
   );
 
   /// The marker written where the real flow keeps its ID token — clearly
   /// labeled so a captured device/keychain dump can never be mistaken
   /// for a real credential.
-  static const String fakeSessionToken = 'fake-session:kiki.adeyemi';
+  static const String fakeSessionToken = 'fake-session:temi.adeyemi';
 
   /// The code the fake accepts for any address.
   static const String fakeEmailCode = '123456';

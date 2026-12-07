@@ -8,10 +8,27 @@ import { pollUntil, uploadWithTicket, type UploadTicket } from "./upload";
 
 interface MediaBatch {
   id: string;
-  status: "awaiting_upload" | "ready";
+  status: "awaiting_upload" | "ready" | "in_review" | "refused";
   items: { id: string; url: string; width: number; height: number }[];
   upload?: UploadTicket;
 }
+
+/** POST /v1/media/appeals: the photo now waits for staff. */
+export interface AppealResult {
+  batch_id: string;
+  status: "in_review";
+  message: string;
+}
+
+/** The upload gate's refusal codes (docs/flows/upload-gate.md); a 422. */
+export const GATE_REFUSALS = [
+  "refused_not_fashion",
+  "refused_unsure",
+  "refused_unsafe",
+] as const;
+
+/** What an upload is for: a post's photos, a story, or a Reel's video. */
+export type MediaKind = "post" | "story" | "reel";
 
 export interface PostCreate {
   caption: string;
@@ -23,6 +40,24 @@ export interface PostCreate {
 }
 
 export const postsRepo = {
+  /** POST /v1/posts/{id}/repost — idempotent (C43). */
+  repost: (id: string) =>
+    apiFetch<{ reposted: boolean; repost_count: number }>(
+      `/v1/posts/${id}/repost`,
+      { method: "POST" },
+    ),
+  unrepost: (id: string) =>
+    apiFetch<{ reposted: boolean; repost_count: number }>(
+      `/v1/posts/${id}/repost`,
+      { method: "DELETE" },
+    ),
+
+  /** POST /v1/posts/{id}/share — counts one share per account (the link copied or sent). */
+  share: (id: string) =>
+    apiFetch<{ share_count: number }>(`/v1/posts/${id}/share`, {
+      method: "POST",
+    }),
+
   /** GET /api/v1/posts/{id} — public permalink /p/{id}. */
   get: (id: string) => apiFetch<Post>(`/v1/posts/${id}`),
 
@@ -31,13 +66,29 @@ export const postsRepo = {
    * stand-in). Real backend: reserve a media batch (ticket) → upload to
    * api/uploads → poll until stored; `url` is a short-lived preview.
    */
-  uploadMedia: async (image: File): Promise<{ id: string; url: string }> => {
+  uploadMedia: async (
+    image: File,
+    options: {
+      kind?: MediaKind;
+      durationMs?: number;
+      /** The share of the file sent, 0 to 1. */
+      onProgress?: (fraction: number) => void;
+      /** The file is up and the gate is judging it. */
+      onChecking?: () => void;
+    } = {},
+  ): Promise<{ id: string; url: string }> => {
+    const kind = options.kind ?? "post";
     if (!env.testMode) {
       const batch = await apiFetch<MediaBatch>("/v1/media/tickets", {
         method: "POST",
-        json: { count: 1 },
+        json: { kind, count: 1 },
       });
-      await uploadWithTicket(batch.upload!, [["images", image]]);
+      await uploadWithTicket(
+        batch.upload!,
+        [["images", image]],
+        options.onProgress,
+      );
+      options.onChecking?.();
       const ready = await pollUntil(
         () => apiFetch<MediaBatch>(`/v1/media/batches/${batch.id}`),
         (b) => b.status === "ready",
@@ -50,11 +101,26 @@ export const postsRepo = {
     }
     const form = new FormData();
     form.set("image", image);
-    return apiFetch<{ id: string; url: string }>("/v1/media", {
+    form.set("kind", kind);
+    if (options.durationMs) form.set("duration_ms", String(options.durationMs));
+    const uploaded = await apiFetch<{ id: string; url: string }>("/v1/media", {
       method: "POST",
       body: form,
+      onUploadProgress: options.onProgress,
     });
+    options.onChecking?.();
+    return uploaded;
   },
+
+  /**
+   * Ask staff to look at a photo the gate was unsure about. `token` is the
+   * `details.appeal_token` of the refused_unsure error.
+   */
+  askForReview: (token: string) =>
+    apiFetch<AppealResult>("/v1/media/appeals", {
+      method: "POST",
+      json: { appeal_token: token },
+    }),
 
   /** POST /api/v1/posts (designer, KYC-gated). */
   create: (input: PostCreate) =>

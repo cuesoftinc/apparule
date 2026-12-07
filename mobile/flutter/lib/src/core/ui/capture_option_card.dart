@@ -82,9 +82,7 @@ class CaptureOptionCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       mode.body,
-                      style: typography.caption13.copyWith(
-                        color: colors.text2,
-                      ),
+                      style: typography.caption13.copyWith(color: colors.text2),
                     ),
                   ],
                 ),

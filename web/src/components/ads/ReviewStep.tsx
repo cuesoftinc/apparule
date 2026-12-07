@@ -1,0 +1,188 @@
+"use client";
+
+// AD10 · Review and Pay: the summary of the campaign with its VAT line and
+// the total, then "Submit for Review". The card is entered on Campaign
+// Payment once the review has passed (flows/ads.md §5: nobody is charged for
+// an ad that is rejected).
+import { Bell } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
+import {
+  AGE_RANGES,
+  COUNTRIES,
+  budgetMinor,
+  campaignInput,
+  endsAtIso,
+  startsAtIso,
+  useAdDraft,
+} from "@/controllers/use-ad-draft";
+import { ApiError } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
+import { adsRepo } from "@/models/repositories/ads-repo";
+import { AdsContinue } from "./AdsContinue";
+import { AdsStepFrame } from "./AdsStepFrame";
+import { SummaryRows, amountRows } from "./AdSummary";
+import { CTA_LABELS, formatClock, formatDateSpan } from "./ads-format";
+
+const KIND_LABEL = { feed: "Feed Post", story: "Story" } as const;
+const AUDIENCE_LABEL = {
+  everyone: "Everyone",
+  followers: "Followers",
+  interests: "Interests",
+} as const;
+
+function submitMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === "budget_too_low")
+      return "Your budget is under the minimum";
+    if (error.code === "audience_invalid")
+      return "Pick a style or a region first";
+    if (error.code === "validation_failed")
+      return "Check the dates: the ad starts at least an hour from now";
+  }
+  return "Couldn’t submit";
+}
+
+export function ReviewStep() {
+  const router = useRouter();
+  const { account } = useAuth();
+  const { draft, update, reset } = useAdDraft();
+  const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const budget = budgetMinor(draft);
+  const country = account?.profile_location?.country;
+  const amounts =
+    budget === null ? null : amountRows(budget, draft.currency, country);
+  const ready = Boolean(draft.postId || draft.mediaId);
+  const place =
+    COUNTRIES.find((c) => c.value === draft.country)?.label ?? draft.country;
+  const age = AGE_RANGES.find((a) => a.value === draft.ageRange)?.label;
+
+  const submit = async () => {
+    const input = campaignInput(draft);
+    if (!input) return;
+    setSubmitting(true);
+    setFailure(null);
+    try {
+      let id = draft.campaignId;
+      if (id) {
+        await adsRepo.update(id, {
+          name: input.name,
+          creative: input.creative,
+          placements: input.placements,
+          audience: input.audience,
+          budget_minor: input.budget_minor,
+          starts_at: input.starts_at,
+          ends_at: input.ends_at,
+        });
+      } else {
+        const created = await adsRepo.create(input);
+        id = created.id;
+        update({ campaignId: id });
+      }
+      await adsRepo.submit(id);
+      router.push(`/dashboard/ads/${id}/review`);
+      reset();
+    } catch (error) {
+      setFailure(submitMessage(error));
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <AdsStepFrame>
+      <div data-testid="review-step" className="mt-6">
+        <div className="flex items-center gap-3 px-3 pb-3">
+          <span className="relative block size-[54px] shrink-0 overflow-hidden rounded-card bg-raised">
+            {draft.mediaUrl ? (
+              <Image
+                src={draft.mediaUrl}
+                alt=""
+                fill
+                sizes="54px"
+                className="object-cover"
+              />
+            ) : null}
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-body-lg font-semibold text-text">
+              {draft.headline}
+            </span>
+            <span className="text-caption text-text-2">
+              {KIND_LABEL[draft.creativeKind]} · Sponsored ·{" "}
+              {CTA_LABELS[draft.cta]}
+            </span>
+          </span>
+        </div>
+        {ready && amounts ? (
+          <SummaryRows
+            className="border-t border-border"
+            rows={[
+              {
+                label: "Audience",
+                value: `${AUDIENCE_LABEL[draft.audienceKind]} · ${place} · ${age ?? ""}`,
+              },
+              {
+                label: "Dates",
+                value: `${formatDateSpan(startsAtIso(draft), endsAtIso(draft))}, ${formatClock(startsAtIso(draft))}`,
+              },
+              ...amounts.rows,
+            ]}
+          />
+        ) : null}
+        {ready && amounts ? (
+          <section
+            aria-label="Total"
+            className="mx-auto mt-6 flex w-full max-w-[336px] flex-col gap-3"
+          >
+            <div className="flex items-baseline justify-between">
+              <span className="text-caption font-semibold text-text">
+                Total
+              </span>
+              <span className="tnum font-display text-title-lg font-semibold text-text">
+                {formatMoney(amounts.totalMinor, draft.currency)}
+              </span>
+            </div>
+            <p className="text-micro text-text-2">
+              You pay after the review passes. Nothing is charged for an ad that
+              is not accepted.
+            </p>
+          </section>
+        ) : (
+          <p role="alert" className="py-6 text-center text-body text-text-2">
+            Choose a look and a budget first.
+          </p>
+        )}
+        {failure ? (
+          <p
+            role="alert"
+            className="mt-4 text-center text-caption font-semibold text-error"
+          >
+            {failure}
+          </p>
+        ) : null}
+        <div className="mx-auto mt-6 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3">
+          <Bell size={20} className="shrink-0 text-accent" aria-hidden />
+          <div className="flex flex-col">
+            <p className="text-body font-semibold text-text">
+              Ad review takes up to a day
+            </p>
+            <p className="text-caption text-text-2">
+              We check every ad before it runs.
+            </p>
+          </div>
+        </div>
+        <AdsContinue
+          disabled={!ready || amounts === null}
+          loading={submitting}
+          onClick={() => void submit()}
+        >
+          {failure ? "Try Again" : "Submit for Review"}
+        </AdsContinue>
+      </div>
+    </AdsStepFrame>
+  );
+}

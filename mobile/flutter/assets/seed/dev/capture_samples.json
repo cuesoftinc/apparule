@@ -97,6 +97,14 @@
       "pose": "front"
     },
     {
+      "id": "qc_not_measurable",
+      "label": "Estimator refusal — arms near level with the shoulders (89° > 80° ceiling)",
+      "metrics": {
+        "arm_angle_degrees": 89
+      },
+      "pose": "front"
+    },
+    {
       "id": "multi_fault",
       "label": "Multi-fault — dark + blurry + far (reports poor_lighting only)",
       "metrics": {

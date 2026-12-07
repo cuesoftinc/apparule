@@ -3,22 +3,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_app.dart';
+import '../../adaptive/adaptive_helpers.dart';
 
 void main() {
   group('Sheet', () {
     testWidgets('renders the centred title and a named close control', (
       tester,
     ) async {
+      useWindow(tester, const Size(390, 844));
       var closes = 0;
       await tester.pumpApp(
         Sheet(
-          title: 'Report post',
+          title: 'Report Post',
           onClose: () => closes++,
           child: const Text('Body'),
         ),
       );
 
-      expect(find.text('Report post'), findsOneWidget);
+      expect(find.text('Report Post'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Close'));
       await tester.pump();
@@ -42,6 +44,7 @@ void main() {
     });
 
     testWidgets('Sheet.show presents and Close dismisses', (tester) async {
+      useWindow(tester, const Size(390, 844));
       await tester.pumpApp(
         Scaffold(
           body: Builder(
@@ -49,7 +52,7 @@ void main() {
               child: ElevatedButton(
                 onPressed: () => Sheet.show<void>(
                   context,
-                  title: 'Report post',
+                  title: 'Report Post',
                   child: const Text('Body'),
                 ),
                 child: const Text('Open'),

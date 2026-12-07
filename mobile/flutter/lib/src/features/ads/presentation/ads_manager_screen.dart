@@ -1,0 +1,300 @@
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/campaign_row.dart';
+import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/stat.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
+import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The totals over the last 30 days that the Ads Manager stat row shows.
+class AdsTotals {
+  const AdsTotals({
+    required this.reached,
+    required this.clicks,
+    required this.active,
+  });
+
+  final int reached;
+  final int clicks;
+  final int active;
+}
+
+/// Reach and clicks summed over every campaign's report, and the running count.
+final FutureProvider<AdsTotals> adsTotalsProvider =
+    FutureProvider.autoDispose<AdsTotals>((ref) async {
+      final campaigns = await ref.watch(adsCampaignsProvider.future);
+      final repo = ref.watch(adsRepositoryProvider);
+      final paid = campaigns.where((c) => c.paid).take(20).toList();
+      final reports = await Future.wait(<Future<CampaignReport>>[
+        for (final c in paid) repo.report(c.id),
+      ]);
+      var reached = 0;
+      var clicks = 0;
+      for (final report in reports) {
+        reached += report.reach;
+        clicks += report.clicks;
+      }
+      return AdsTotals(
+        reached: reached,
+        clicks: clicks,
+        active: campaigns
+            .where((c) => c.status == CampaignStatus.active)
+            .length,
+      );
+    });
+
+enum _Filter { all, active, scheduled, ended }
+
+/// Ads Manager: the stat row, the status filter and a row per campaign, with
+/// New Campaign pinned at the bottom. States: loading skeleton, empty, error
+/// with retry, no access (not a designer, or under 18) and populated.
+class AdsManagerScreen extends ConsumerStatefulWidget {
+  const AdsManagerScreen({super.key});
+
+  @override
+  ConsumerState<AdsManagerScreen> createState() => _AdsManagerScreenState();
+}
+
+class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
+  _Filter _filter = _Filter.all;
+
+  bool _matches(Campaign c) => switch (_filter) {
+    _Filter.all => true,
+    _Filter.active =>
+      c.status == CampaignStatus.active || c.status == CampaignStatus.paused,
+    _Filter.scheduled =>
+      c.status == CampaignStatus.scheduled ||
+          c.status == CampaignStatus.approved ||
+          c.status == CampaignStatus.inReview,
+    _Filter.ended =>
+      c.status == CampaignStatus.ended ||
+          c.status == CampaignStatus.budgetUsed ||
+          c.status == CampaignStatus.cancelled,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(adsCampaignsProvider);
+    // Without the ad checks no campaign can be submitted: no start button.
+    final adsOn = ref.capabilityOn(Capability.adsMedia);
+    final denied = state.hasError && isNoAccess(state.error!);
+    final minor =
+        denied &&
+        state.error is NoAccessError &&
+        (state.error! as NoAccessError).reason == 'age_band';
+    return AppScreen(
+      title: AdsText.managerTitle,
+      onBack: () =>
+          context.canPop() ? context.pop() : const ProfileRoute().go(context),
+      backLabel: AdsText.back,
+      headerActionWidth: 96,
+      headerAction: denied
+          ? null
+          : AppHeaderAction(
+              label: AdsText.receipts,
+              onPressed: () => const AdReceiptsRoute().push<void>(context),
+            ),
+      actions: denied || !adsOn
+          ? const <Widget>[]
+          : <Widget>[
+              Button(
+                label: AdsText.newCampaign,
+                icon: AppIcons.plus,
+                expand: true,
+                onPressed: () => const AdsCreateRoute().push<void>(context),
+              ),
+            ],
+      body: switch (state) {
+        AsyncData(:final value) when value.isEmpty => EmptyStateBody(
+          kind: EmptyStateKind.adsNoCampaigns,
+          body: adsOn ? null : 'Boosting posts isn’t available yet.',
+          onCta: adsOn
+              ? () => const AdsCreateRoute().push<void>(context)
+              : null,
+        ),
+        AsyncData(:final value) => _Body(
+          campaigns: value.where(_matches).toList(),
+          filter: _filter,
+          onFilter: (f) => setState(() => _filter = f),
+        ),
+        AsyncError() when minor => const EmptyStateBody(
+          kind: EmptyStateKind.adsMinor,
+        ),
+        AsyncError() when denied => EmptyStateBody(
+          kind: EmptyStateKind.adsDesignerOnly,
+          onCta: () => const DesignerOnboardingRoute().push<void>(context),
+        ),
+        AsyncError() => AppLoadFailed(
+          message: AdsText.loadFailed,
+          retryLabel: AdsText.retry,
+          onRetry: () => ref.invalidate(adsCampaignsProvider),
+        ),
+        _ => const _Skeleton(),
+      },
+    );
+  }
+}
+
+class _Skeleton extends StatelessWidget {
+  const _Skeleton();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    ),
+    children: const <Widget>[
+      AppBone(height: 16, width: 90),
+      SizedBox(height: AppSpaceTokens.s24),
+      AppBone(height: 48),
+      SizedBox(height: AppSpaceTokens.s24),
+      AppBone(height: 32, width: 260),
+      SizedBox(height: AppSpaceTokens.s16),
+      AppBone(height: 56),
+      SizedBox(height: AppSpaceTokens.s12),
+      AppBone(height: 56),
+      SizedBox(height: AppSpaceTokens.s12),
+      AppBone(height: 56),
+    ],
+  );
+}
+
+class _Body extends ConsumerWidget {
+  const _Body({
+    required this.campaigns,
+    required this.filter,
+    required this.onFilter,
+  });
+
+  final List<Campaign> campaigns;
+  final _Filter filter;
+  final ValueChanged<_Filter> onFilter;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final totals = ref.watch(adsTotalsProvider).value;
+    final type = context.appType;
+    final colors = context.appColors;
+    String filterLabel(_Filter f) => switch (f) {
+      _Filter.all => AdsText.filterAll,
+      _Filter.active => AdsText.filterActive,
+      _Filter.scheduled => AdsText.filterScheduled,
+      _Filter.ended => AdsText.filterEnded,
+    };
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref
+          ..invalidate(adsCampaignsProvider)
+          ..invalidate(adsTotalsProvider);
+        await ref.read(adsCampaignsProvider.future);
+      },
+      child: ListView(
+        padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+            child: Text(
+              AdsText.last30Days,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: AppStat(
+                    label: 'Reached',
+                    value: totals == null ? '–' : formatCount(totals.reached),
+                  ),
+                ),
+                Expanded(
+                  child: AppStat(
+                    label: 'Clicks',
+                    value: totals == null ? '–' : formatCount(totals.clicks),
+                  ),
+                ),
+                Expanded(
+                  child: AppStat(
+                    label: 'Active',
+                    value: totals == null ? '–' : '${totals.active}',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s20),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              children: <Widget>[
+                for (final f in _Filter.values) ...<Widget>[
+                  AppChip(
+                    label: filterLabel(f),
+                    selected: f == filter,
+                    onPressed: () => onFilter(f),
+                  ),
+                  const SizedBox(width: AppSpaceTokens.s8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          if (campaigns.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(AppSpaceTokens.s24),
+              child: Text(
+                'No campaigns here.',
+                textAlign: TextAlign.center,
+                style: type.body.copyWith(color: colors.textSecondary),
+              ),
+            ),
+          for (final c in campaigns)
+            CampaignRow(
+              name: c.name,
+              status: campaignRowStatus(c.status),
+              statusLabel: campaignStatusLabel(c),
+              spendLine: campaignSpendLine(c),
+              image: seedMediaImageOrNull(
+                c.mediaUrl ??
+                    (c.creative.mediaAsset.isEmpty
+                        ? null
+                        : c.creative.mediaAsset),
+              ),
+              onPressed: () => switch (c.status) {
+                CampaignStatus.draft ||
+                CampaignStatus.inReview ||
+                CampaignStatus.rejected ||
+                CampaignStatus.approved => CampaignReviewRoute(
+                  id: c.id,
+                ).push<void>(context),
+                _ => AdsCampaignRoute(id: c.id).push<void>(context),
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}

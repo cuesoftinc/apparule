@@ -199,6 +199,9 @@ func TestAppleFirstSignInCreatesTheAccountAndKeepsTheTokenSealed(t *testing.T) {
 	if err != nil || me.GoogleSub != "" || me.Email != "ada@example.com" {
 		t.Fatalf("me = %+v, %v", me, err)
 	}
+	if me.SignInMethod != "apple" {
+		t.Fatalf("sign_in_method = %q, want apple", me.SignInMethod)
+	}
 }
 
 func TestAppleWithoutAGivenNameUsesAFriendlyName(t *testing.T) {
@@ -448,6 +451,9 @@ func TestEmailCodeSignInAndReplay(t *testing.T) {
 	email, display, google, apple, _, _ := e.accountRow(t, claims.Subject)
 	if email != "grace@example.com" || display != "grace" || google != nil || apple != nil {
 		t.Fatalf("new account = %q %q google=%v apple=%v", email, display, google, apple)
+	}
+	if me, err := e.s.Me(ctx, p); err != nil || me.SignInMethod != "email" {
+		t.Fatalf("sign_in_method = %+v, %v; want email", me, err)
 	}
 
 	// A code works once.

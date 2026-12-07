@@ -18,6 +18,7 @@ void main() {
           child: const SizedBox(
             width: 390,
             child: TransactionRow(
+              currency: 'NGN',
               kind: TransactionKind.payout,
               amountCents: -5580000,
               label: 'Payout to GTBank ••• 4521',
@@ -31,6 +32,7 @@ void main() {
           child: const SizedBox(
             width: 390,
             child: TransactionRow(
+              currency: 'NGN',
               kind: TransactionKind.escrowHeld,
               amountCents: 4500000,
               orderNumber: '#APR-1042',
@@ -44,6 +46,7 @@ void main() {
           child: const SizedBox(
             width: 390,
             child: TransactionRow(
+              currency: 'NGN',
               kind: TransactionKind.feeLine,
               amountCents: -620000,
               orderNumber: '#APR-1058',

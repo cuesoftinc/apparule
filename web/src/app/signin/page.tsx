@@ -3,6 +3,7 @@ import { SignInGate } from "@/auth/SignInGate";
 import { SignInFailureNotice } from "@/auth/SignInFailureNotice";
 import { AppleAuthButton } from "@/components/ui/AppleAuthButton";
 import { EmailCodeForm } from "@/components/ui/EmailCodeForm";
+import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
 import { signInProviders } from "@/lib/sign-in-providers";
 
@@ -39,8 +40,8 @@ export default async function SignInPage({
       <SignInGate>
         <div className="flex w-full max-w-sm flex-col items-stretch gap-8">
           <header className="flex flex-col items-center gap-2 text-center">
-            <h1 className="bg-accent-gradient bg-clip-text text-display font-bold text-transparent">
-              Apparule
+            <h1>
+              <BrandWordmark className="block h-10 w-auto" />
             </h1>
             <p className="text-body text-text-2">
               Precision measurement meets social fashion

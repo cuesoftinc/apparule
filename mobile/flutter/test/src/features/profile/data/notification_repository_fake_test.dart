@@ -9,23 +9,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   NotificationRepositoryFake fake({
-    Set<String> audienceIds = const <String>{'acc-kiki'},
+    Set<String> audienceIds = const <String>{'acc-temi'},
   }) => NotificationRepositoryFake(
     now: () => DateTime.utc(2026, 7, 22, 12),
     audienceIds: audienceIds,
   );
 
-  test('kiki sees her six rows, newest first, three unread', () async {
+  test('temi sees her six rows, newest first, three unread', () async {
     final notifications = await fake().notifications();
 
     expect(notifications, hasLength(6));
     expect(notifications.first.id, 'ntf-4'); // 36 minutes ago
     expect(notifications.where((n) => n.unread), hasLength(3));
     // The designer-audience rows never leak into her sheet.
-    expect(
-      notifications.map((n) => n.id),
-      isNot(contains('ntf-payout-bisi')),
-    );
+    expect(notifications.map((n) => n.id), isNot(contains('ntf-payout-yaba')));
   });
 
   test('the MI-16 Orders badge counts unread ORDER kinds only', () async {
@@ -55,19 +52,16 @@ void main() {
   test('a designer audience sees the designer-side rows (role-switch '
       'seam)', () async {
     final notifications = await fake(
-      audienceIds: <String>{'des-tunde'},
+      audienceIds: <String>{'des-iyabo'},
     ).notifications();
 
-    expect(
-      notifications.map((n) => n.id).toSet(),
-      <String>{'ntf-request-tunde', 'ntf-follow-tunde'},
-    );
-    expect(
-      notifications.map((n) => n.kind).toSet(),
-      <NotificationKind>{
-        NotificationKind.statusChange,
-        NotificationKind.follow,
-      },
-    );
+    expect(notifications.map((n) => n.id).toSet(), <String>{
+      'ntf-request-iyabo',
+      'ntf-follow-iyabo',
+    });
+    expect(notifications.map((n) => n.kind).toSet(), <NotificationKind>{
+      NotificationKind.statusChange,
+      NotificationKind.follow,
+    });
   });
 }

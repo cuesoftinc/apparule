@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- dev flavor only: the local stack on the developer's Mac is plain
+         HTTP at a LAN address, and 127.0.0.1 serves the 3D body. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

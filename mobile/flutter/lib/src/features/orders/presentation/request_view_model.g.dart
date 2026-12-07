@@ -62,7 +62,7 @@ final class RequestViewModelProvider
   }
 }
 
-String _$requestViewModelHash() => r'29d8b5e023976c0f9f0b2169ddb009d95cc76138';
+String _$requestViewModelHash() => r'984c4106bcf1eaaee8629f2d171b6f7cbd4513d1';
 
 /// C5's ViewModel — the one place three repositories meet (ViewModels
 /// orchestrate; repositories never reference each other,

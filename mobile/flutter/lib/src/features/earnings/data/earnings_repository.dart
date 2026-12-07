@@ -43,6 +43,11 @@ abstract class EarningsRepository {
   /// empty state).
   Future<Earnings> earnings();
 
+  /// Whether the ellipsis early-payout control exists: the engine releases
+  /// each payout by itself when delivery is confirmed, so it has no route to
+  /// ask for one.
+  bool get canRequestPayout => true;
+
   /// Requests an early payout of the released balance: the fake mutates
   /// honestly — available moves into a processing payout row, never a
   /// cosmetic reset.

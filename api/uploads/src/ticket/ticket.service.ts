@@ -4,7 +4,15 @@ import { CONFIG, type Config } from "../config/config";
 import { ApiError } from "../errors/api-error";
 
 export type Pose = "front" | "side";
-export type TargetKind = "capture" | "post_media" | "attachment";
+export type TargetKind =
+  | "capture"
+  | "post_media"
+  | "attachment"
+  | "story"
+  | "reel"
+  | "ad_creative"
+  | "event_cover"
+  | "live_cover";
 
 export interface TicketClaims {
   kid: string;
@@ -21,7 +29,16 @@ export interface TicketClaims {
 }
 
 const SKEW_SECONDS = 30;
-const KINDS: readonly string[] = ["capture", "post_media", "attachment"];
+const KINDS: readonly string[] = [
+  "capture",
+  "post_media",
+  "attachment",
+  "story",
+  "reel",
+  "ad_creative",
+  "event_cover",
+  "live_cover",
+];
 const POSES: readonly string[] = ["front", "side"];
 
 /**

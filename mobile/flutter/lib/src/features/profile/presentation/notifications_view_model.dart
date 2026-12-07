@@ -33,8 +33,13 @@ Future<Set<String>> viewerFollowingSet(Ref ref) async {
 @riverpod
 class NotificationsViewModel extends _$NotificationsViewModel {
   @override
-  Future<List<AppNotification>> build() =>
-      ref.watch(notificationRepositoryProvider).notifications();
+  Future<List<AppNotification>> build() {
+    final repository = ref.watch(notificationRepositoryProvider);
+    if (repository is NotificationVisits) {
+      (repository as NotificationVisits).beginVisit();
+    }
+    return repository.notifications();
+  }
 
   Future<void> markAllRead() async {
     await ref.read(notificationRepositoryProvider).markAllRead();

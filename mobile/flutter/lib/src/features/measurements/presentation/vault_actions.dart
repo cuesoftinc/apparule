@@ -45,6 +45,19 @@ class VaultActions extends _$VaultActions {
   }
 
   /// The C7 history sheet's per-session delete.
+  /// The pencil on a vault row: a `manual_correction` on the newest session
+  /// that holds the measure.
+  Future<void> correctMeasurement({
+    required String sessionId,
+    required String name,
+    required double valueCm,
+  }) async {
+    await ref
+        .read(measurementRepositoryProvider)
+        .correctMeasurement(sessionId: sessionId, name: name, valueCm: valueCm);
+    _fanOut();
+  }
+
   Future<void> deleteSession(String sessionId) async {
     await ref.read(measurementRepositoryProvider).deleteSession(sessionId);
     _fanOut();

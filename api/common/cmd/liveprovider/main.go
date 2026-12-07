@@ -1,0 +1,121 @@
+// Command liveprovider is the local live channel provider: it answers
+// live.requested with live.state for a MediaMTX server (LIVE_PROVIDER
+// mediamtx) and serves MediaMTX's auth callback. Cloud runs the Google Live
+// Stream API provider instead (C66).
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"golang.org/x/sync/errgroup"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
+	"github.com/cuesoftinc/apparule/api/common/internal/logging"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
+)
+
+func main() {
+	slog.SetDefault(logging.New(os.Stdout, os.Getenv("LOG_LEVEL")))
+	if err := run(); err != nil {
+		slog.Error("exiting", "error", err)
+		os.Exit(1)
+	}
+}
+
+func envOr(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func envInt(name string, fallback int) int {
+	if n, err := strconv.Atoi(os.Getenv(name)); err == nil && n > 0 {
+		return n
+	}
+	return fallback
+}
+
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	store, err := storage.Open(ctx, cfg.Storage)
+	if err != nil {
+		return err
+	}
+	contract, err := kafka.LoadContract()
+	if err != nil {
+		return err
+	}
+	producer, err := kafka.NewProducer(cfg.Kafka, contract, store)
+	if err != nil {
+		return err
+	}
+	defer producer.Close()
+
+	provider := liveprovider.New(liveprovider.Config{
+		PublicHost: envOr("LIVE_PUBLIC_HOST", "localhost"),
+		RTMPPort:   envInt("LIVE_RTMP_PORT", 1935),
+		HLSPort:    envInt("LIVE_HLS_PORT", 8888),
+		// MediaMTX writes each stream here; empty turns replays off.
+		RecordingsDir: os.Getenv("LIVE_RECORDINGS_DIR"),
+	}, store, liveprovider.NewMediaMTX(envOr("MEDIAMTX_API", "http://mediamtx:9997")), liveprovider.KafkaEmitter{Producer: producer})
+
+	handlers := map[string]kafka.Handler{
+		kafka.EventLiveRequested: func(ctx context.Context, data json.RawMessage) error {
+			return provider.OnRequest(ctx, kafka.RequestID(ctx), data)
+		},
+	}
+	consumer, err := kafka.NewConsumer(cfg.Kafka, "apparule-live-provider", kafka.TopicRequests, handlers, nil, contract, store)
+	if err != nil {
+		return err
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle("POST /auth", liveprovider.AuthHandler(provider))
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		if !consumer.Running() {
+			http.Error(w, "consumer stopped", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	srv := &http.Server{Addr: ":" + envOr("LIVE_PROVIDER_PORT", "8090"), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return consumer.Run(gctx) })
+	g.Go(func() error {
+		provider.Run(gctx, time.Second, func(err error) { slog.WarnContext(gctx, "live poll failed", "error", err) })
+		return nil
+	})
+	g.Go(func() error {
+		slog.Info("live provider listening", "addr", srv.Addr)
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	})
+	g.Go(func() error {
+		<-gctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdown)
+	})
+	return g.Wait()
+}

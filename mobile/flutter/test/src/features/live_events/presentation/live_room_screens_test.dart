@@ -1,0 +1,607 @@
+import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/ui/app_switch.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/look_tag_chip.dart';
+import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_summary_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/live_video.dart';
+import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
+
+import '../../../../helpers/in_memory_persistence.dart';
+import '../../../../helpers/reduced_motion.dart';
+import 'live_stubs.dart';
+
+/// What the stub video builder saw.
+class _Video {
+  String? url;
+  VoidCallback? fail;
+  VoidCallback? playing;
+}
+
+class _Rig {
+  _Rig({
+    required this.router,
+    required this.live,
+    required this.events,
+    required this.broadcast,
+    required this.video,
+    required this.container,
+  });
+
+  final GoRouter router;
+  final StubLive live;
+  final StubEvents events;
+  final BroadcastServiceFake broadcast;
+  final _Video video;
+  final ProviderContainer container;
+}
+
+Future<_Rig> _pump(
+  WidgetTester tester,
+  Widget screen, {
+  StubLive? live,
+  StubEvents? events,
+  BroadcastServiceFake? broadcast,
+  bool designer = true,
+  bool settle = true,
+  Duration poll = Duration.zero,
+  List<Override> overrides = const <Override>[],
+}) async {
+  disableTestAnimations(tester);
+  tester.view
+    ..physicalSize = const Size(393, 852)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final stubLive = live ?? StubLive();
+  final stubEvents = events ?? StubEvents();
+  final stubBroadcast = broadcast ?? BroadcastServiceFake();
+  final video = _Video();
+  final router = GoRouter(
+    routes: <RouteBase>[
+      GoRoute(path: '/', builder: (context, state) => screen),
+      GoRoute(
+        path: '/live/go/broadcast/:id',
+        builder: (context, state) =>
+            Text('BROADCAST ${state.pathParameters['id']}'),
+      ),
+      GoRoute(
+        path: '/live/go/summary/:id',
+        builder: (context, state) =>
+            Text('SUMMARY ${state.pathParameters['id']}'),
+      ),
+      GoRoute(
+        path: '/runways',
+        builder: (context, state) => const Text('RUNWAYS'),
+      ),
+    ],
+  );
+  final container = ProviderContainer(
+    overrides: <Override>[
+      ...fakeRepositoryOverrides(
+        persistenceService: InMemoryPersistenceService(),
+        liveRepository: stubLive,
+        eventRepository: stubEvents,
+        broadcastService: stubBroadcast,
+        earningsRepository: EarningsRepositoryFake(
+          viewer: designer
+              ? ViewerPersona.designer.username
+              : ViewerPersona.shopper.username,
+          resolveDelay: Duration.zero,
+        ),
+      ),
+      liveRoomPollProvider.overrideWithValue(poll),
+      ...overrides,
+      liveVideoBuilderProvider.overrideWithValue(
+        (
+          context, {
+          required url,
+          required poster,
+          required onError,
+          required onPlaying,
+        }) {
+          video
+            ..url = url
+            ..fail = onError
+            ..playing = onPlaying;
+          return const ColoredBox(color: Color(0xFF223344));
+        },
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+      ),
+    ),
+  );
+  if (settle) await tester.pumpAndSettle();
+  return _Rig(
+    router: router,
+    live: stubLive,
+    events: stubEvents,
+    broadcast: stubBroadcast,
+    video: video,
+    container: container,
+  );
+}
+
+LiveComment _comment(String id, String text, {bool host = false}) =>
+    LiveComment(
+      id: id,
+      author: host ? 'zainab' : 'chidi',
+      avatarAsset: '',
+      text: text,
+      at: day,
+      isHost: host,
+    );
+
+void main() {
+  group('Live Viewer', () {
+    testWidgets('a live stream shows the host, the chat, and sends a comment', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[
+          aStream('s1', manifest: 'http://host:8888/live/s1/index.m3u8'),
+        ]
+        ..comments0 = <LiveComment>[
+          _comment('c1', 'That Ankara suit is beautiful'),
+          _comment('c2', 'Five days, cut to measure.', host: true),
+        ];
+      final rig = await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        settle: false,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Atelier Zainab'), findsOneWidget);
+      expect(find.text('Ankara Fittings Live'), findsOneWidget);
+      expect(find.text('1.2k'), findsOneWidget);
+      expect(find.text('LIVE'), findsOneWidget);
+      expect(find.text('That Ankara suit is beautiful'), findsOneWidget);
+      expect(find.text('Host'), findsOneWidget);
+      expect(rig.video.url, 'http://host:8888/live/s1/index.m3u8');
+      await tester.enterText(find.byType(EditableText), 'Lovely');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(live.calls, contains('comment Lovely'));
+      expect(find.text('Lovely'), findsOneWidget);
+    });
+
+    testWidgets('a pinned look shows its chip and a quiet chat says so', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[
+          aStream(
+            's1',
+            commentsEnabled: false,
+            lookPostId: 'post-ifeoma-lace-gown',
+          ),
+        ];
+      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      expect(find.byType(LookTagChip), findsOneWidget);
+      expect(find.text('Comments are off'), findsOneWidget);
+    });
+
+    testWidgets('a reaction is sent to the engine', (tester) async {
+      final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      await tester.tap(find.text('🔥'));
+      await tester.pump();
+      expect(live.calls, contains('react fire 1'));
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('a stream with no chat yet invites the first hello', (
+      tester,
+    ) async {
+      final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      expect(find.text('Be the first to say hi'), findsOneWidget);
+    });
+
+    testWidgets('new comments and reactions arrive with the next read', (
+      tester,
+    ) async {
+      final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        poll: const Duration(seconds: 3),
+      );
+      live
+        ..comments0 = <LiveComment>[_comment('c1', 'Hello from later')]
+        ..streams = <LiveStream>[
+          aStream('s1', reactions: const <String, int>{'heart': 2}),
+        ];
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(find.text('Hello from later'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('loading says it is connecting', (tester) async {
+      final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        settle: false,
+      );
+      expect(find.text('Connecting to the live…'), findsOneWidget);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a player that fails says it is reconnecting', (tester) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[
+          aStream('s1', manifest: 'http://host:8888/live/s1/index.m3u8'),
+        ];
+      final rig = await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        settle: false,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Connecting to the live…'), findsOneWidget);
+      rig.video.fail!();
+      await tester.pump();
+      expect(find.text('Connection lost. Reconnecting…'), findsOneWidget);
+    });
+
+    testWidgets('an ended stream says so and goes back to Runways', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[aStream('s1', state: LiveState.ended)];
+      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      expect(find.text('This live has ended'), findsOneWidget);
+      expect(find.text('Replay'), findsOneWidget);
+      expect(find.text('Back to Runways'), findsOneWidget);
+      expect(find.text('Add a comment'), findsNothing);
+    });
+
+    testWidgets('a 410 from the engine is the ended state', (tester) async {
+      final live = StubLive()
+        ..oneError = ApiFailure('gone', status: 410, code: 'live_ended');
+      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      expect(find.text('This live has ended'), findsOneWidget);
+    });
+
+    testWidgets('a stream that has not started shows when and a reminder', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[
+          aStream(
+            's1',
+            state: LiveState.upcoming,
+            eventId: 'e1',
+            startsAt: day,
+          ),
+        ];
+      final events = StubEvents()..list = <Event>[event('e1')];
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        events: events,
+      );
+      expect(find.text('Atelier Zainab is not live yet'), findsOneWidget);
+      await tester.tap(find.text('Remind Me'));
+      await tester.pumpAndSettle();
+      expect(events.calls, contains('rsvp e1 interested'));
+      expect(find.text('We will remind you'), findsOneWidget);
+    });
+
+    testWidgets(
+      'a failed read offers Try Again; a missing one is not available',
+      (
+        tester,
+      ) async {
+        final live = StubLive()..oneError = StateError('offline');
+        await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+        expect(find.text('Couldn’t load this live'), findsOneWidget);
+        live
+          ..oneError = null
+          ..streams = <LiveStream>[aStream('s1')];
+        await tester.tap(find.text('Try Again'));
+        await tester.pumpAndSettle();
+        expect(find.text('Atelier Zainab'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a missing stream is not available', (tester) async {
+      final live = StubLive()..oneError = NotFoundError('no');
+      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      expect(find.text('This live isn’t available'), findsOneWidget);
+    });
+  });
+
+  group('Go Live setup', () {
+    testWidgets('a shopper cannot go live and is told why', (tester) async {
+      await _pump(tester, const GoLiveScreen(), designer: false);
+      expect(find.text('Live is for designers'), findsOneWidget);
+      expect(find.text('Go Live'), findsOneWidget);
+    });
+
+    testWidgets('a designer previews, names the live and opens the channel', (
+      tester,
+    ) async {
+      final live = StubLive();
+      final rig = await _pump(tester, const GoLiveScreen(), live: live);
+      expect(rig.broadcast.calls, contains('prepare'));
+      expect(
+        find.text(
+          'Streams last up to 4 hours and end after 5 minutes with no signal.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Go Live').last);
+      await tester.pumpAndSettle();
+      expect(find.text('What are you showing?'), findsWidgets);
+      expect(live.calls.where((c) => c.startsWith('goLive')), isEmpty);
+      await tester.enterText(
+        find.byType(EditableText).first,
+        'Ankara Fittings Live',
+      );
+      await tester.tap(find.text('Go Live').last);
+      await tester.pumpAndSettle();
+      expect(
+        live.calls,
+        containsAllInOrder(<String>[
+          'goLive Ankara Fittings Live',
+          'ingest new',
+        ]),
+      );
+      expect(find.text('BROADCAST new'), findsOneWidget);
+      expect(
+        rig.container.read(broadcastLaunchProvider).ingest?.publishUrl,
+        'rtmp://host:1935/live/abc?key=k',
+      );
+    });
+
+    testWidgets('a pinned look and the chat switch go to the engine', (
+      tester,
+    ) async {
+      final live = StubLive();
+      final looks = await PostRepositoryFake().postsBy('maisonadaora');
+      await _pump(
+        tester,
+        const GoLiveScreen(),
+        live: live,
+        overrides: <Override>[
+          ownLooksProvider.overrideWith((ref) async => looks),
+        ],
+      );
+      await tester.enterText(find.byType(EditableText).first, 'Show');
+      await tester.tap(find.text('Choose a look'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AppChoiceRow).at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AppSwitch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Go Live').last);
+      await tester.pumpAndSettle();
+      expect(live.pinnedLook, isNotNull);
+      expect(live.commentsAllowed, isFalse);
+    });
+
+    testWidgets('a denied camera says so and offers Try Again', (tester) async {
+      await _pump(
+        tester,
+        const GoLiveScreen(),
+        broadcast: BroadcastServiceFake(permissionDenied: true),
+      );
+      expect(find.text('Couldn’t open the camera'), findsOneWidget);
+      expect(find.text('Try Again'), findsOneWidget);
+    });
+
+    testWidgets('a host under 18 is refused with the reason', (tester) async {
+      final live = StubLive()..goLiveError = denied('age_band');
+      await _pump(tester, const GoLiveScreen(), live: live);
+      await tester.enterText(find.byType(EditableText).first, 'Show');
+      await tester.tap(find.text('Go Live').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Live is for designers'), findsOneWidget);
+    });
+
+    testWidgets('a paused host is told hosting is paused', (tester) async {
+      final live = StubLive()..goLiveError = denied('strike');
+      await _pump(tester, const GoLiveScreen(), live: live);
+      await tester.enterText(find.byType(EditableText).first, 'Show');
+      await tester.tap(find.text('Go Live').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Live hosting is paused'), findsOneWidget);
+    });
+  });
+
+  group('Go Live broadcast', () {
+    Future<_Rig> open(
+      WidgetTester tester, {
+      StubLive? live,
+      BroadcastServiceFake? broadcast,
+    }) async {
+      final stub = live ?? (StubLive()..streams = <LiveStream>[aStream('s1')]);
+      final rig = await _pump(
+        tester,
+        const GoLiveBroadcastScreen(id: 's1'),
+        live: stub,
+        broadcast: broadcast,
+        settle: false,
+      );
+      return rig;
+    }
+
+    testWidgets('connects the encoder with the address, then goes live', (
+      tester,
+    ) async {
+      final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+      final rig = await open(tester, live: live);
+      await tester.pumpAndSettle();
+      expect(
+        rig.broadcast.calls,
+        containsAllInOrder(<String>[
+          'prepare',
+          'start rtmp://host:1935/live/abc?key=k',
+        ]),
+      );
+      expect(live.calls, containsAllInOrder(<String>['ingest s1', 'start s1']));
+      expect(find.text('Connecting to the live…'), findsNothing);
+      expect(find.text('LIVE'), findsOneWidget);
+      expect(
+        find.text(
+          'Comments from viewers appear here. '
+          'Share your live to get people watching.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('waits while the media server has not seen the encoder', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[aStream('s1')]
+        ..notReadyStarts = 2;
+      await open(tester, live: live);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Connecting to the live…'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Connecting to the live…'), findsNothing);
+      expect(live.calls.where((c) => c == 'start s1'), hasLength(3));
+    });
+
+    testWidgets('the controls drive the encoder', (tester) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Mute microphone'));
+      await tester.tap(find.bySemanticsLabel('Turn camera off'));
+      await tester.tap(find.bySemanticsLabel('Flip camera'));
+      await tester.pump();
+      expect(
+        rig.broadcast.calls,
+        containsAll(<String>['microphone false', 'camera false', 'flip']),
+      );
+    });
+
+    testWidgets(
+      'End stops the encoder, ends the stream and opens the summary',
+      (
+        tester,
+      ) async {
+        final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+        final rig = await open(tester, live: live);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('End'));
+        await tester.pumpAndSettle();
+        expect(
+          rig.broadcast.calls,
+          containsAllInOrder(<String>['stop', 'release']),
+        );
+        expect(live.calls, contains('end s1'));
+        expect(find.text('SUMMARY s1'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a lost link is retried in view; a weak one is named', (
+      tester,
+    ) async {
+      final rig = await open(tester);
+      await tester.pumpAndSettle();
+      // The fake exposes its stream through the service the screen listens to.
+      final service = rig.broadcast..emit(BroadcastState.reconnecting);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Connection lost. Reconnecting…'), findsOneWidget);
+      service.emit(BroadcastState.failed);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Your connection is weak'), findsOneWidget);
+    });
+  });
+
+  group('Go Live summary', () {
+    testWidgets('shows the totals and the replay still processing', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[aStream('s1', state: LiveState.ended)];
+      await _pump(tester, const GoLiveSummaryScreen(id: 's1'), live: live);
+      expect(find.text('Live Ended'), findsOneWidget);
+      expect(find.text('2.4k'), findsOneWidget);
+      expect(find.text('1.4k'), findsOneWidget);
+      expect(find.text('42:18'), findsOneWidget);
+      expect(find.text('318'), findsOneWidget);
+      expect(find.text('4.1k'), findsOneWidget);
+      expect(find.text('Processing the video'), findsOneWidget);
+      expect(find.text('New Followers'), findsOneWidget);
+      expect(find.text('86'), findsOneWidget);
+      final post = tester.widget<Button>(
+        find.widgetWithText(Button, 'Post as Reel'),
+      );
+      expect(post.onPressed, isNull);
+      expect(find.text('Discard'), findsOneWidget);
+    });
+
+    testWidgets('a replay that is ready can be posted as a Reel', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[aStream('s1', state: LiveState.ended)]
+        ..summaryValue = const LiveSummary(
+          durationSeconds: 60,
+          peak: 1,
+          unique: 2,
+          comments: 3,
+          hearts: 4,
+          replay: ReplayState.ready,
+        );
+      await _pump(tester, const GoLiveSummaryScreen(id: 's1'), live: live);
+      await tester.tap(find.text('Post as Reel'));
+      await tester.pumpAndSettle();
+      expect(live.calls, contains('replay s1'));
+    });
+
+    testWidgets('a failed read offers Try Again', (tester) async {
+      final live = StubLive()..summaryError = StateError('offline');
+      await _pump(tester, const GoLiveSummaryScreen(id: 's1'), live: live);
+      expect(find.text('Couldn’t load your summary'), findsOneWidget);
+    });
+  });
+}

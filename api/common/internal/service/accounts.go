@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -149,6 +150,7 @@ func (s *Services) Me(ctx context.Context, p *Principal) (*model.Account, error)
 type MePatch struct {
 	Username            *string          `json:"username"`
 	DisplayName         *string          `json:"display_name"`
+	Bio                 *string          `json:"bio"`
 	ProfileLocation     *model.Location  `json:"profile_location"`
 	ClearLocation       bool             `json:"-"`
 	NotificationPrefs   *map[string]bool `json:"notification_prefs"`
@@ -191,6 +193,13 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 				return invalid("display_name must be 1-60 characters")
 			}
 			patch.DisplayName = &name
+		}
+		if in.Bio != nil {
+			bio := strings.TrimSpace(*in.Bio)
+			if utf8.RuneCountInString(bio) > 300 {
+				return invalid("bio is at most 300 characters")
+			}
+			patch.Bio = &bio
 		}
 		if in.ProfileLocation != nil || in.ClearLocation {
 			loc := in.ProfileLocation
