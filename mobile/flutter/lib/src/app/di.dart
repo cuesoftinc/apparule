@@ -50,6 +50,7 @@ import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_states.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
@@ -305,6 +306,20 @@ List<Override> fakeRepositoryOverrides({
         viewerPersona ??
         ViewerPersona.parse(const String.fromEnvironment('SAMPLE_VIEWER')),
   ),
+  // Off the API the signed-in account is the persona the social fakes are
+  // seeded for; a designer turned on in the earnings fake opens designer
+  // screens too.
+  if (!apiAuth)
+    signedInViewerProvider.overrideWith((ref) async {
+      final persona = ref.watch(viewerPersonaProvider);
+      final status = await ref.watch(earningsRepositoryProvider).status();
+      return SignedInViewer(
+        username: persona.username,
+        displayName: persona.person.displayName,
+        avatarUrl: persona.person.avatarAsset,
+        isDesigner: persona.isDesigner || status.enabled,
+      );
+    }),
   storyRepositoryProvider.overrideWith(
     (ref) =>
         storyRepository ??

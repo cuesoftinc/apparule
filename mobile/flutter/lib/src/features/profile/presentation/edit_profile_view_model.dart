@@ -1,4 +1,5 @@
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -45,6 +46,8 @@ class EditProfileViewModel extends _$EditProfileViewModel {
             ),
       clearLocation: trimmedCity.isEmpty && trimmedState.isEmpty,
     );
-    ref.invalidate(profileViewModelProvider);
+    ref
+      ..invalidate(profileViewModelProvider)
+      ..invalidate(signedInViewerProvider);
   }
 }

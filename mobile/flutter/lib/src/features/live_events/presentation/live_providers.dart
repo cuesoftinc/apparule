@@ -1,30 +1,15 @@
 import 'package:apparule/src/core/utils/money.dart';
-import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
-import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Who is reading the live and event screens: the account name and whether it
-/// can host (a designer account).
-class LiveViewer {
-  const LiveViewer({required this.username, required this.isDesigner});
+/// Who is reading the live and event screens: the signed-in account.
+typedef LiveViewer = SignedInViewer;
 
-  final String username;
-  final bool isDesigner;
-}
-
-final FutureProvider<LiveViewer> liveViewerProvider =
-    FutureProvider.autoDispose<LiveViewer>((ref) async {
-      final me = await ref.watch(profileRepositoryProvider).me();
-      final status = await ref.watch(earningsRepositoryProvider).status();
-      return LiveViewer(
-        username: me?.username ?? '',
-        isDesigner: status.enabled,
-      );
-    });
+final FutureProvider<LiveViewer> liveViewerProvider = signedInViewerProvider;
 
 /// What the Runways page lists: every stream and the fashion weeks.
 class RunwaysData {

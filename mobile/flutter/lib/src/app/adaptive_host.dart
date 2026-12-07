@@ -1,7 +1,5 @@
 import 'dart:async' show unawaited;
 
-import 'package:apparule/src/core/sample/sample_media.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_frame.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
@@ -10,9 +8,11 @@ import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,13 +116,13 @@ class _RailHost extends ConsumerWidget {
     final unreadChats = ref.watch(messagesUnreadCountProvider).value ?? 0;
     final unreadNotes =
         ref.watch(homeUnreadNotificationsProvider).value ?? false;
-    final persona = ref.watch(viewerPersonaProvider);
+    final viewer = ref.watch(signedInViewerProvider).value;
     final rail = AppSideRail(
       active: spec.active,
       messagesUnread: ordersBadge > 0 || unreadChats > 0,
       notificationsUnread: unreadNotes,
-      youImage: sampleAvatar(persona.username),
-      youName: persona.person.displayName,
+      youImage: seedMediaImageOrNull(viewer?.avatarUrl),
+      youName: viewer?.displayName ?? 'You',
       onMedia: spec.immersive,
       onSelect: (item) {
         final path = item.path;

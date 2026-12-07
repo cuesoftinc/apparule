@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -19,17 +20,23 @@ import 'package:apparule/src/features/live_events/presentation/go_live_summary_s
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/in_memory_persistence.dart';
 import '../../../../helpers/reduced_motion.dart';
 import 'live_stubs.dart';
+
+class _Account extends Mock implements ProfileRepository {}
 
 /// What the stub video builder saw.
 class _Video {
@@ -66,6 +73,7 @@ Future<_Rig> _pump(
   bool settle = true,
   Duration poll = Duration.zero,
   SafetyRepositoryFake? safety,
+  ProfileRepository? account,
   List<Override> overrides = const <Override>[],
 }) async {
   disableTestAnimations(tester);
@@ -99,6 +107,9 @@ Future<_Rig> _pump(
   final container = ProviderContainer(
     overrides: <Override>[
       ...fakeRepositoryOverrides(
+        // A signed-in [account] reads the real viewer, not the persona.
+        apiAuth: account != null,
+        profileRepository: account,
         persistenceService: InMemoryPersistenceService(),
         liveRepository: stubLive,
         eventRepository: stubEvents,
@@ -234,6 +245,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(safety.filedReports.single.subject.kind, ReportSubjectKind.live);
       expect(safety.filedReports.single.subject.id, 's1');
+    });
+
+    testWidgets('a host watching their own stream gets no Report control', (
+      tester,
+    ) async {
+      final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+      final account = _Account();
+      when(account.me).thenAnswer(
+        (_) async => const Profile(
+          id: 'acc-zainab',
+          username: 'zainab',
+          displayName: 'Atelier Zainab',
+          email: 'zainab@example.com',
+        ),
+      );
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        account: account,
+        overrides: <Override>[apiClientProvider.overrideWithValue(Dio())],
+      );
+      expect(find.text('Ankara Fittings Live'), findsOneWidget);
+      expect(find.bySemanticsLabel('More'), findsNothing);
     });
 
     testWidgets('a reaction is sent to the engine', (tester) async {

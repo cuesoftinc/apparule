@@ -4,8 +4,6 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/sample_media.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -18,6 +16,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
@@ -52,7 +51,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final state = ref.watch(publicProfileViewModelProvider(widget.username));
-    final persona = ref.watch(viewerPersonaProvider);
+    final viewer = ref.watch(signedInViewerProvider).value;
     final profile = state.value?.profile;
 
     return Scaffold(
@@ -63,8 +62,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       bottomNavigationBar: context.windowClass.hasRail
           ? null
           : ProfileShellBar(
-              youImage: sampleAvatar(persona.username),
-              youName: persona.person.displayName,
+              youImage: seedMediaImageOrNull(viewer?.avatarUrl),
+              youName: viewer?.displayName ?? 'You',
             ),
       body: SafeArea(
         bottom: false,

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -33,6 +32,7 @@ import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
@@ -590,7 +590,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     // bottom ones 24 higher than on the phone (the Figma Edit frames).
     final top = story != null ? 10.0 : m.top;
     final bump = story != null ? 24.0 : 0.0;
-    final designer = ref.watch(viewerPersonaProvider).isDesigner;
+    final designer =
+        ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.black,
