@@ -23,6 +23,7 @@ import {
 } from "@/components/create/ComposerMedia";
 import { CreatorDialog } from "@/components/create/CreatorDialog";
 import { CreatorState } from "@/components/create/CreatorState";
+import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
 import { Hanger } from "@/components/create/icons";
 import { LineArea, LineInput } from "@/components/create/fields";
 import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
@@ -34,19 +35,24 @@ import {
   useComposer,
 } from "@/controllers/use-composer";
 import { currencySymbol } from "@/lib/format";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
 import { useToasts } from "../toast-context";
 
-function PageHeader() {
+/** The page title and its one line, from 744 (the phone keeps its bar). */
+function ComposerHeader() {
   return (
-    <header className="hidden flex-col gap-1.5 py-2 md:flex">
-      <h1 className="font-display text-title-lg font-bold text-text">
-        Post an Outfit
-      </h1>
-      <p className="text-body text-text-2">
+    <>
+      <PageHeader title="Post an Outfit" hideOnPhone />
+      <p className="hidden text-body text-text-2 md:mt-1 md:block">
         Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
         as Reels.
       </p>
-    </header>
+    </>
   );
 }
 
@@ -77,38 +83,50 @@ export function ComposerView() {
 
   if (status === "loading" || !account) {
     return (
-      <div className="mx-auto w-full max-w-[760px] px-4 py-6 min-[1264px]:max-w-[935px]">
+      <AppPage>
         <PhoneHeader />
-        <div
-          aria-busy="true"
-          data-testid="composer-loading"
-          className="flex flex-col gap-4 pt-2"
-        >
-          <Skeleton kind="line" className="h-8! w-56! rounded-card!" />
-          <Skeleton kind="line" className="h-[300px]! rounded-[16px]!" />
-        </div>
-      </div>
+        <ComposerHeader />
+        <PageBody className="px-4 pt-2 md:px-0 md:pt-0">
+          <div
+            aria-busy="true"
+            data-testid="composer-loading"
+            className={clsx(CREATOR_FORM_GRID, "gap-y-8")}
+          >
+            <Skeleton
+              kind="line"
+              className="aspect-[408/350] h-auto! rounded-[16px]!"
+            />
+            <div className="flex flex-col gap-4">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} kind="line" className="h-14! rounded-card!" />
+              ))}
+            </div>
+          </div>
+        </PageBody>
+      </AppPage>
     );
   }
 
   // Creator-profile upsell for non-designers (pages.md B5).
   if (!account.designer.enabled) {
     return (
-      <div className="mx-auto flex w-full max-w-[760px] md:max-[1263px]:max-w-[808px] flex-col gap-6 px-4 pb-6 md:pt-6 min-[1264px]:max-w-[935px] min-[1264px]:px-0 md:max-[1263px]:px-6">
+      <AppPage>
         <PhoneHeader />
-        <PageHeader />
-        <CreatorState
-          kind="locked"
-          icon={Hanger}
-          state="designer-upsell"
-          title="Become a designer"
-          body="Post outfits, take requests made to measure and get paid in Apparule."
-          actionLabel="Become a Designer"
-          actionHref="/dashboard/designer/onboarding"
-          actionTestId="become-designer"
-          className="py-[100px]"
-        />
-      </div>
+        <ComposerHeader />
+        <PageState>
+          <CreatorState
+            kind="locked"
+            icon={Hanger}
+            state="designer-upsell"
+            title="Become a designer"
+            body="Post outfits, take requests made to measure and get paid in Apparule."
+            actionLabel="Become a Designer"
+            actionHref="/dashboard/designer/onboarding"
+            actionTestId="become-designer"
+            className="py-0"
+          />
+        </PageState>
+      </AppPage>
     );
   }
 
@@ -119,11 +137,10 @@ export function ComposerView() {
   const count = composer.photos.length;
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] md:max-[1263px]:max-w-[808px] flex-col gap-4 min-[1264px]:max-w-[935px] max-md:gap-0">
+    <AppPage>
       <PhoneHeader />
-      <div className="flex flex-col gap-4 px-4 pb-6 max-md:pt-1 md:pt-6 md:max-[1263px]:px-6 min-[1264px]:px-0">
-        <PageHeader />
-
+      <ComposerHeader />
+      <PageBody className="gap-4 px-4 pb-6 max-md:pt-1 md:px-0 md:pb-0">
         {kycPending ? (
           <Banner
             tone="warn"
@@ -153,7 +170,7 @@ export function ComposerView() {
         ) : null}
 
         <form
-          className="grid gap-8 min-[900px]:grid-cols-[340px_minmax(0,1fr)] min-[1264px]:grid-cols-[420px_minmax(0,1fr)]"
+          className={clsx(CREATOR_FORM_GRID, "gap-y-8")}
           onSubmit={(event) => {
             event.preventDefault();
             void composer.publish();
@@ -292,7 +309,7 @@ export function ComposerView() {
             </div>
           </div>
         </form>
-      </div>
+      </PageBody>
 
       <CreatorDialog
         open={uploading}
@@ -343,6 +360,6 @@ export function ComposerView() {
           />
         ) : null}
       </CreatorDialog>
-    </div>
+    </AppPage>
   );
 }

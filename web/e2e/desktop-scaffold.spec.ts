@@ -17,13 +17,18 @@ const margin = (width: number) => (width >= 1280 ? 48 : 40);
 const columnWidth = (width: number) =>
   Math.min(MAX, width - RAIL - 2 * margin(width));
 
-type State = "default" | "empty" | "error";
+/** no-access: the persona cannot use the page, so the page is its state. */
+type State = "default" | "empty" | "error" | "no-access";
 interface PageSpec {
   route: string;
   /** The API path the page lists from, to draw its empty and error states. */
   api?: string;
   states: State[];
+  /** A seeded persona other than the default buyer (a designer). */
+  actor?: string;
 }
+
+const DESIGNER = "tunde.o";
 
 const PAGES: PageSpec[] = [
   {
@@ -41,16 +46,29 @@ const PAGES: PageSpec[] = [
     api: "**/api/mock/v1/notifications",
     states: ["default", "empty", "error"],
   },
+  // The creator pages: a buyer meets the upsell or no-access state, a
+  // designer the form with its picture beside the fields.
+  { route: "/dashboard/create", states: ["no-access"] },
+  { route: "/dashboard/create", actor: DESIGNER, states: ["default"] },
+  { route: "/dashboard/live/go", states: ["no-access"] },
+  { route: "/dashboard/live/go", actor: DESIGNER, states: ["default"] },
+  { route: "/dashboard/events/new", states: ["no-access"] },
+  { route: "/dashboard/events/new", actor: DESIGNER, states: ["default"] },
 ];
 
-async function signIn(page: Page) {
+async function signIn(page: Page, actor?: string) {
+  if (actor) {
+    await page.addInitScript((who) => {
+      sessionStorage.setItem("apparule.testmode.actor", who);
+    }, actor);
+  }
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");
 }
 
 async function holdState(page: Page, spec: PageSpec, state: State) {
-  if (state === "default" || !spec.api) return;
+  if (state === "default" || state === "no-access" || !spec.api) return;
   await page.route(spec.api, (route: Route) =>
     state === "empty"
       ? route.fulfill({ json: { items: [], next_cursor: null } })
@@ -233,11 +251,12 @@ function faults(width: number, state: State, r: Reading): string[] {
 for (const width of WIDTHS) {
   for (const spec of PAGES) {
     for (const state of spec.states) {
-      test(`${width} ${spec.route} ${state}: designed for the width`, async ({
+      const who = spec.actor ? ` as ${spec.actor}` : "";
+      test(`${width} ${spec.route}${who} ${state}: designed for the width`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
-        await signIn(page);
+        await signIn(page, spec.actor);
         await holdState(page, spec, state);
         await page.goto(spec.route);
         await expect(page.locator("[data-page-header] h1")).toBeVisible();
