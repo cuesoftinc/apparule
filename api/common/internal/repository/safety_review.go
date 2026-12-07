@@ -13,11 +13,11 @@ import (
 // a photo upload sent for review and a story hidden by reports, newest first.
 func UnderReviewOf(ctx context.Context, tx pgx.Tx, account string) ([]model.UnderReviewItem, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT target_id::text, 'post', decided_at, (appeal_images->0->>'key')
+		SELECT target_id::text, 'post', decided_at, (appeal_images->0->>'key'), ''
 		  FROM upload_moderation
 		 WHERE account_id = $1::uuid AND appeal_status = 'in_review' AND target_kind = 'post_media'
 		UNION ALL
-		SELECT id::text, 'story', created_at, coalesce(poster_object_key, object_key)
+		SELECT id::text, 'story', created_at, coalesce(poster_object_key, object_key), coalesce(text_overlay, '')
 		  FROM story_item
 		 WHERE author_id = $1::uuid AND hidden_by_moderation AND deleted_at IS NULL AND expires_at > now()
 		ORDER BY 3 DESC`, account)
@@ -29,7 +29,7 @@ func UnderReviewOf(ctx context.Context, tx pgx.Tx, account string) ([]model.Unde
 	for rows.Next() {
 		var it model.UnderReviewItem
 		var key *string
-		if err := rows.Scan(&it.ID, &it.Kind, &it.PostedAt, &key); err != nil {
+		if err := rows.Scan(&it.ID, &it.Kind, &it.PostedAt, &key, &it.Title); err != nil {
 			return nil, err
 		}
 		it.ThumbKey = key

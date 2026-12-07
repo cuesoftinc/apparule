@@ -106,8 +106,10 @@ type RealtimeTicket struct {
 // UnderReviewItem is one of the caller's own items held back for a person to
 // check; the app reads the stage as step of steps.
 type UnderReviewItem struct {
-	ID       string    `json:"id"`
-	Kind     string    `json:"kind"`
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	// Title is the item's own words (a story's text); empty when it has none.
+	Title    string    `json:"title"`
 	PostedAt time.Time `json:"posted_at"`
 	ThumbURL *string   `json:"thumb_url"`
 	Step     int       `json:"step"`
