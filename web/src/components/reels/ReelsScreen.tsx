@@ -331,7 +331,7 @@ export function ReelsScreen() {
           "flex min-w-0 items-stretch",
           phone
             ? "size-full"
-            : "h-[min(852px,calc(100dvh-48px))] max-w-full gap-5",
+            : "h-[min(1000px,calc(100dvh-48px))] max-w-full gap-5",
         )}
       >
         {stage}

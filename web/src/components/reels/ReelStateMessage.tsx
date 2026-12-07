@@ -40,10 +40,13 @@ export function ReelsLoading() {
   );
 }
 
+// Empty and error sit on the player's middle on every width: below the
+// 76 px header, with the same room kept at the foot (more on a phone, where
+// the floating tab bar covers the player's bottom).
 export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
   const following = tab === "following";
   return (
-    <div className="absolute inset-x-0 top-[76px] flex flex-col items-center gap-3 px-8 text-center text-on-media">
+    <div className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-[76px] text-center text-on-media max-md:pb-[100px]">
       <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-text">
         <Play size={26} />
       </span>
@@ -69,7 +72,7 @@ export function ReelsError({ onRetry }: { onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="absolute inset-x-0 top-[76px] flex flex-col items-center gap-3 px-8 text-center text-on-media"
+      className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-[76px] text-center text-on-media max-md:pb-[100px]"
     >
       <span className="grid size-16 place-items-center rounded-pill bg-raised text-error">
         <CircleAlert size={26} />
