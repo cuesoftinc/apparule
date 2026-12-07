@@ -160,7 +160,7 @@ func TestCapabilitiesRouteIsPublic(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":false,"realtime":false}`
+	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":false,"realtime":false,"buy_promotion":false}`
 	if got := strings.TrimSpace(rec.Body.String()); got != want {
 		t.Fatalf("body = %s", got)
 	}

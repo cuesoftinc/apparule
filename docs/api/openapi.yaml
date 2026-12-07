@@ -147,8 +147,10 @@ paths:
   /api/v1/capabilities:
     get:
       tags: [system]
-      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime), so a client hides an entry point that would answer capability_unavailable
+      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime, buying promotion), so a client hides an entry point that would answer capability_unavailable
       security: []
+      parameters:
+        - { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build of the app; buy_promotion is then true only when PROMOTION_PURCHASE_STORES lists that store. It never turns another part on or off. The response varies on it (Vary: X-Apparule-Store)" }
       responses:
         "200":
           description: "Booleans only, no settings, derived from the deployment's configuration at start and never from a client; cacheable for a minute (Cache-Control public, max-age=60). A part that is off answers 503 capability_unavailable with details.capability naming it."
@@ -156,7 +158,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [uploads_images, uploads_video, reels, live, ads_media, realtime]
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion]
                 properties:
                   uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
                   uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
@@ -164,6 +166,7 @@ paths:
                   live: { type: boolean, description: "Going live: a live channel provider answers" }
                   ads_media: { type: boolean, description: "Ad creatives: api/moderation checks them" }
                   realtime: { type: boolean, description: "Sockets: api/realtime is configured; apps poll without it" }
+                  buy_promotion: { type: boolean, description: "Buying a boost or campaign (new campaign, pay, add budget): ads_media, and for a store build its store listed in PROMOTION_PURCHASE_STORES; false hides every buy entry point while existing campaigns and receipts stay readable" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]

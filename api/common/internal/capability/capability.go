@@ -1,7 +1,8 @@
 // Package capability says which optional parts of the platform this
 // deployment runs, derived once from configuration and never from a client
 // claim. A part that is not deployed answers with the typed error from
-// service.CapabilityUnavailable instead of hanging or failing with a 500.
+// service.CapabilityUnavailable instead of hanging or failing with a 500. The
+// one client input is StoreHeader, and it can only turn buying promotion off.
 package capability
 
 import "strings"
@@ -16,7 +17,12 @@ const (
 	Live          Name = "live"
 	AdsMedia      Name = "ads_media"
 	Realtime      Name = "realtime"
+	BuyPromotion  Name = "buy_promotion"
 )
+
+// StoreHeader names the app store a native build was published through
+// (app_store or play); a browser sends none.
+const StoreHeader = "X-Apparule-Store"
 
 // Report is GET /api/v1/capabilities: booleans only, no settings.
 type Report struct {
@@ -26,11 +32,12 @@ type Report struct {
 	Live          bool `json:"live"`
 	AdsMedia      bool `json:"ads_media"`
 	Realtime      bool `json:"realtime"`
+	BuyPromotion  bool `json:"buy_promotion"`
 }
 
 // All is every capability on: tests, fakes and a stack that runs everything.
 func All() Report {
-	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true}
+	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, BuyPromotion: true}
 }
 
 // Has reports whether n is on.
@@ -48,6 +55,8 @@ func (r Report) Has(n Name) bool {
 		return r.AdsMedia
 	case Realtime:
 		return r.Realtime
+	case BuyPromotion:
+		return r.BuyPromotion
 	}
 	return false
 }
@@ -67,6 +76,8 @@ func (n Name) Message() string {
 		return "Ad creatives aren't available on this site yet"
 	case Realtime:
 		return "Live updates aren't available on this site yet"
+	case BuyPromotion:
+		return "Buying promotion isn't available here"
 	}
 	return "This isn't available on this site yet"
 }
@@ -102,7 +113,27 @@ func From(s Settings) Report {
 		Live:          Switched(s.LiveProvider),
 		AdsMedia:      images,
 		Realtime:      strings.TrimSpace(s.RealtimeURL) != "",
+		// A boost is an ad, so it is bought only where ads are checked.
+		BuyPromotion: images,
 	}
+}
+
+// ForStore is r as a build published through store sees it: an app store
+// requires its own billing for a digital feature bought in an app, so buying
+// promotion stays on there only when sellIn lists that store
+// (PROMOTION_PURCHASE_STORES). An empty store is a browser and changes nothing.
+func (r Report) ForStore(store string, sellIn []string) Report {
+	store = strings.ToLower(strings.TrimSpace(store))
+	if store == "" {
+		return r
+	}
+	for _, s := range sellIn {
+		if strings.ToLower(strings.TrimSpace(s)) == store {
+			return r
+		}
+	}
+	r.BuyPromotion = false
+	return r
 }
 
 // Switched reads an adapter setting: empty, none, off and false mean off.
