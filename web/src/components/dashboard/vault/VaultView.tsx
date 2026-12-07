@@ -258,7 +258,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
 
   if (vault.error || (complete.length === 0 && !pending)) {
     return (
-      <AppPage className="px-4 pb-32">
+      <AppPage className="px-4">
         {header}
         <PageState>
           {vault.error ? (
