@@ -16,6 +16,7 @@ import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart'
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
+import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
@@ -558,6 +559,29 @@ class AppearanceRoute extends GoRouteData with $AppearanceRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SettingsEntry(page: SettingsPage.appearance);
+}
+
+/// B7 sub-screen — Parent Approval: a 13 to 17 account's approval, once a
+/// parent or guardian approved it (a held account gets [ParentHoldRoute]).
+@TypedGoRoute<ParentApprovalRoute>(path: '/settings/parent-approval')
+class ParentApprovalRoute extends GoRouteData with $ParentApprovalRoute {
+  const ParentApprovalRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SettingsEntry(page: SettingsPage.parentApproval);
+}
+
+/// The only screen of a held account (13 to 17, no parent's approval yet):
+/// Parent Approval on its own, with Help, Log Out and Delete Account. The
+/// router sends a held account here from every other route.
+@TypedGoRoute<ParentHoldRoute>(path: '/parent-approval')
+class ParentHoldRoute extends GoRouteData with $ParentHoldRoute {
+  const ParentHoldRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ParentConsentScreen(held: true);
 }
 
 /// B7 sub-screen — help and support: the guide and the legal pages.

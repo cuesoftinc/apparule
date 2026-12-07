@@ -1,6 +1,6 @@
 /// Where a 13 to 17 account's parent or guardian approval stands (`GET
-/// /api/v1/me` → `parent_consent`). Until it is approved the account can look
-/// around but cannot post, message, be measured or order.
+/// /api/v1/me` → `parent_consent`). Until it is approved the account is held:
+/// the app shows only its Parent Approval screen.
 enum ParentConsentState {
   pending,
   approved,
@@ -23,6 +23,7 @@ class ParentConsentStatus {
     this.sentAt,
     this.expiresAt,
     this.expired = false,
+    this.declinedBy,
   });
 
   /// Null for a body that does not carry a known state.
@@ -36,6 +37,7 @@ class ParentConsentStatus {
       sentAt: DateTime.tryParse(json['sent_at'] as String? ?? ''),
       expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? ''),
       expired: json['expired'] == true,
+      declinedBy: json['declined_by'] as String?,
     );
   }
 
@@ -47,6 +49,11 @@ class ParentConsentStatus {
   /// The newest link ran out before anyone answered it.
   final bool expired;
 
-  /// Whether the account still waits for a parent or guardian.
+  /// The address of the parent or guardian who declined; once set, a new
+  /// link goes only to them.
+  final String? declinedBy;
+
+  /// Whether the account still waits for a parent or guardian: held, it
+  /// sees only the Parent Approval screen.
   bool get waiting => state != ParentConsentState.approved;
 }

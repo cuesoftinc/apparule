@@ -157,7 +157,7 @@
   "@ageContinue": {
     "description": "Age step button before a band is chosen and for 18 or older (Figma draws only the teen label)."
   },
-  "ageParentEmailOwn": "Use your parent or guardian's email, not your own.",
+  "ageParentEmailOwn": "Use your parent or guardian’s email, not your own.",
   "@ageParentEmailOwn": {
     "description": "The API refused the parent address because it is the account's own."
   },
@@ -169,8 +169,8 @@
   "parentConsentApproved": "Approved",
   "parentConsentDeclined": "Declined",
   "parentConsentExpired": "Link Expired",
-  "parentConsentBannerWaiting": "Your parent or guardian has not approved your account yet. Until they do, you can look around but cannot post, message, measure or order.",
-  "parentConsentBannerDeclined": "Your parent or guardian declined your account. You can still look around, or ask them again.",
+  "parentConsentBannerWaiting": "Your parent or guardian has not approved your account yet. You can use Apparule once they do.",
+  "parentConsentBannerDeclined": "Your parent or guardian declined your account. You can ask them again.",
   "parentConsentBannerExpired": "The link we emailed your parent or guardian expired. Send them a new one.",
   "parentConsentBannerNotSent": "We have not emailed your parent or guardian yet. Send them a link to approve your account.",
   "parentConsentBannerApproved": "Your parent or guardian approved your account.",
@@ -206,10 +206,14 @@
     }
   },
   "parentConsentTooSoon": "Wait a few minutes before sending another link.",
-  "parentConsentHeld": "Your parent or guardian needs to approve your account first.",
-  "parentConsentHeldAction": "Settings",
-  "@parentConsentHeldAction": {
-    "description": "Toast action after a refused post, message, measurement or order: opens Settings, where Parent Approval is."
+  "parentConsentDailyLimit": "Too many links sent today. Try again tomorrow.",
+  "parentConsentDeclinedOnly": "Only the parent or guardian who declined can be asked again. To ask someone else, contact support.",
+  "@parentConsentDeclinedOnly": {
+    "description": "Parent Approval after a parent declined: the address is locked to that parent."
+  },
+  "parentConsentContactSupport": "Contact Support",
+  "@parentConsentContactSupport": {
+    "description": "Held Parent Approval screen: opens the support site."
   },
   "firstActionTitle": "Welcome, {name} 👋",
   "@firstActionTitle": {

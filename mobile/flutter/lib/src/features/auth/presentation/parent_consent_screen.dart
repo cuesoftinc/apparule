@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -13,9 +16,17 @@ import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/auth/domain/parent_consent.dart';
+import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
+import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// Where a held account asks for help: the support site, as on the web.
+const String parentConsentSupportUrl = 'https://clients.cuesoft.io';
 
 /// The Settings value of a 13 to 17 account's parent approval.
 String parentConsentLabel(BuildContext context, ParentConsentStatus status) {
@@ -28,18 +39,28 @@ String parentConsentLabel(BuildContext context, ParentConsentStatus status) {
   };
 }
 
-/// Settings · Parent Approval: where a 13 to 17 account's approval stands
-/// (waiting, declined, link expired or approved), where the link went, and a
-/// new link to the same or another parent or guardian until one approves.
+/// Parent Approval: where a 13 to 17 account's approval stands (waiting,
+/// declined, link expired or approved), where the link went, and a new link
+/// until a parent or guardian approves. Once a parent declined, a new link
+/// goes only to that parent.
+///
+/// [held] is the only screen of an account no parent has approved yet (the
+/// router keeps it here): no way back into the app, and Help, Log Out and
+/// Delete Account below. Otherwise it is the Settings page, in the detail
+/// pane on an expanded window. It reads the approval again on pull, and when
+/// the app comes back to the front.
 class ParentConsentScreen extends ConsumerStatefulWidget {
-  const ParentConsentScreen({super.key});
+  const ParentConsentScreen({this.held = false, super.key});
+
+  final bool held;
 
   @override
   ConsumerState<ParentConsentScreen> createState() =>
       _ParentConsentScreenState();
 }
 
-class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen> {
+class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
+    with WidgetsBindingObserver {
   static final RegExp _emailShape = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
   final TextEditingController _email = TextEditingController();
@@ -48,14 +69,59 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(parentConsentStatusProvider);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _email.dispose();
     super.dispose();
   }
 
+  Future<void> _refresh() async {
+    ref.invalidate(parentConsentStatusProvider);
+    await ref.read(parentConsentStatusProvider.future).catchError((_) => null);
+  }
+
+  Future<void> _delete() async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
+    );
+    if (confirmed ?? false) {
+      showAppToastOn(
+        messenger,
+        l10n.accountDataDeletionRequested,
+        kind: ToastKind.success,
+      );
+    }
+  }
+
+  void _back() {
+    if (PaneBack.close(context)) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      const SettingsRoute().go(context);
+    }
+  }
+
   Future<void> _send() async {
     final l10n = context.l10n;
-    final address = _email.text.trim();
+    final address =
+        (ref.read(parentConsentStatusProvider).value?.declinedBy ?? _email.text)
+            .trim();
     if (address.length > 254 || !_emailShape.hasMatch(address)) {
       setState(() => _error = l10n.signInErrorEmailFormat);
       return;
@@ -78,6 +144,11 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen> {
       setState(
         () => _error = switch (apiErrorCode(error)) {
           'parent_email_own' => l10n.ageParentEmailOwn,
+          'parent_consent_declined' => l10n.parentConsentDeclinedOnly,
+          _
+              when error is RateLimitedError &&
+                  error.reason == 'parent_consent_daily_limit' =>
+            l10n.parentConsentDailyLimit,
           _ when isRateLimited(error) => l10n.parentConsentTooSoon,
           _ => l10n.signInErrorGeneric,
         },
@@ -92,9 +163,10 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen> {
     final l10n = context.l10n;
     final status = ref.watch(parentConsentStatusProvider);
     final value = status.value;
-    if (!_seeded && value?.parentEmail != null) {
+    final seed = value?.declinedBy ?? value?.parentEmail;
+    if (!_seeded && seed != null) {
       _seeded = true;
-      _email.text = value!.parentEmail!;
+      _email.text = seed;
     }
     final canSend = value != null && value.waiting;
 
@@ -102,14 +174,21 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen> {
       surface: true,
       heading: l10n.parentConsentRow,
       backLabel: l10n.settingsBack,
-      onBack: () => Navigator.of(context).pop(),
+      onBack: widget.held ? null : _back,
       body: switch (status) {
-        AsyncData(value: final status?) => _ParentConsentBody(
-          status: status,
-          email: _email,
-          error: _error,
-          onChanged: () => setState(() => _error = null),
-          onSubmit: _sending ? null : _send,
+        AsyncData(value: final status?) => RefreshIndicator(
+          onRefresh: _refresh,
+          child: _ParentConsentBody(
+            status: status,
+            email: _email,
+            error: _error,
+            held: widget.held,
+            onChanged: () => setState(() => _error = null),
+            onSubmit: _sending ? null : _send,
+            onDelete: _delete,
+            onSignOut: () =>
+                ref.read(settingsViewModelProvider.notifier).signOut(),
+          ),
         ),
         AsyncData() => Center(
           child: StateMessage(
@@ -152,15 +231,21 @@ class _ParentConsentBody extends StatelessWidget {
     required this.status,
     required this.email,
     required this.error,
+    required this.held,
     required this.onChanged,
     required this.onSubmit,
+    required this.onDelete,
+    required this.onSignOut,
   });
 
   final ParentConsentStatus status;
   final TextEditingController email;
   final String? error;
+  final bool held;
   final VoidCallback onChanged;
   final VoidCallback? onSubmit;
+  final VoidCallback onDelete;
+  final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +277,12 @@ class _ParentConsentBody extends StatelessWidget {
     final sentAt = status.sentAt;
     final expiresAt = status.expiresAt;
 
+    final declinedBy = status.declinedBy;
+    Future<bool> open(String url) =>
+        launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: appScrollPadding(context, EdgeInsets.zero),
       children: <Widget>[
         Padding(
@@ -225,14 +315,50 @@ class _ParentConsentBody extends StatelessWidget {
               label: l10n.ageParentEmailLabel,
               controller: email,
               hintText: l10n.ageParentEmailHint,
-              helperText: l10n.parentConsentResendHelper,
+              helperText: declinedBy != null
+                  ? l10n.parentConsentDeclinedOnly
+                  : l10n.parentConsentResendHelper,
               errorText: error,
+              readOnly: declinedBy != null,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.send,
               autofillHints: const <String>[AutofillHints.email],
               onChanged: (_) => onChanged(),
               onSubmitted: (_) => onSubmit?.call(),
             ),
+          ),
+        ],
+        if (held) ...<Widget>[
+          AppSectionHead(l10n.settingsHelpRow),
+          AppFlatRow(
+            icon: AppIcons.help,
+            title: l10n.parentConsentContactSupport,
+            onPressed: () => open(parentConsentSupportUrl),
+          ),
+          AppFlatRow(
+            icon: AppIcons.link,
+            title: l10n.helpTermsRow,
+            onPressed: () => open('https://terms.cuesoft.io'),
+          ),
+          AppFlatRow(
+            icon: AppIcons.lock,
+            title: l10n.helpPrivacyRow,
+            onPressed: () => open('https://privacy.cuesoft.io'),
+          ),
+          AppSectionHead(l10n.settingsAccountSection),
+          AppFlatRow(
+            icon: AppIcons.arrowBack,
+            title: l10n.accountDataLogOut,
+            chevron: false,
+            onPressed: onSignOut,
+          ),
+          AppFlatRow(
+            icon: AppIcons.block,
+            title: l10n.accountDataDelete,
+            detail: l10n.accountDataDeleteMeta,
+            destructive: true,
+            plainIcon: true,
+            onPressed: onDelete,
           ),
         ],
       ],

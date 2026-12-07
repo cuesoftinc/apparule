@@ -82,6 +82,30 @@ void main() {
     },
   );
 
+  test('the parent approval notices keep their rows', () async {
+    final server = RecordingDio(
+      (options, body) => jsonReply(200, <String, Object?>{
+        'items': <Object?>[
+          _note('p1', 'parent_consent_approved'),
+          _note('p2', 'parent_consent_declined'),
+          _note('p3', 'parent_consent_expired'),
+        ],
+        'next_cursor': null,
+      }),
+    );
+    final list = await NotificationRepositoryApi(
+      dio: server.dio,
+    ).notifications();
+
+    expect(list.map((note) => note.kind), <NotificationKind>[
+      NotificationKind.parentConsentApproved,
+      NotificationKind.parentConsentDeclined,
+      NotificationKind.parentConsentExpired,
+    ]);
+    expect(list.every((note) => note.kind.isParentConsentKind), isTrue);
+    expect(list.every((note) => note.actorUsername == 'Apparule'), isTrue);
+  });
+
   test('a cleared row stays hidden for the session', () async {
     final repository = NotificationRepositoryApi(dio: rig().dio);
 

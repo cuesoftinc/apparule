@@ -7,6 +7,7 @@ import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
+import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -137,7 +138,9 @@ void main() {
     await tester.tap(find.text('Send Consent Request'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(FirstActionScreen), findsOneWidget);
+    // Held until a parent approves: the Parent Approval screen, not the app.
+    expect(find.byType(ParentConsentScreen), findsOneWidget);
+    expect(find.byType(FirstActionScreen), findsNothing);
     expect(_repositoryOf(tester).parentRequests, <String>[
       'parent@example.com',
     ]);
@@ -180,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text("Use your parent or guardian's email, not your own."),
+      find.text('Use your parent or guardian’s email, not your own.'),
       findsOneWidget,
     );
     expect(

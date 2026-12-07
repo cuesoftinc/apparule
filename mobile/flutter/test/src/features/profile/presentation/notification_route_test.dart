@@ -76,6 +76,13 @@ void main() {
           route as AdsCampaignRoute;
           expect(route.id, 'post-ytc-ankara-bomber');
         },
+      // A parent's answer, or an expired link, opens Parent Approval.
+      for (final kind in <NotificationKind>[
+        NotificationKind.parentConsentApproved,
+        NotificationKind.parentConsentDeclined,
+        NotificationKind.parentConsentExpired,
+      ])
+        kind: (route) => expect(route, isA<ParentApprovalRoute>()),
     };
 
     expect(

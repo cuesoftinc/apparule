@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/domain/parent_consent.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,9 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
   /// When set, the next 13 to 17 answer or new link throws it, as the engine
   /// refuses one (tests).
   Error? refuseWith;
+
+  /// Who declined, as the engine keeps it: a new link goes only there.
+  String? _declinedBy;
 
   ParentConsentStatus? _status;
 
@@ -44,6 +48,14 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
   Future<ParentConsentStatus?> sendParentConsent(String parentEmail) async {
     if (_status?.state == ParentConsentState.approved) return _status;
     _refuse();
+    final declinedBy = _declinedBy;
+    if (declinedBy != null && declinedBy != parentEmail.trim().toLowerCase()) {
+      throw ApiFailure(
+        'Only the parent who declined can be asked again',
+        status: 409,
+        code: 'parent_consent_declined',
+      );
+    }
     _record(parentEmail);
     return _status;
   }
@@ -52,12 +64,14 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
   void approve({bool declined = false}) {
     final current = _status;
     if (current == null) return;
+    if (declined) _declinedBy = current.parentEmail;
     _status = ParentConsentStatus(
       state: declined
           ? ParentConsentState.declined
           : ParentConsentState.approved,
       parentEmail: current.parentEmail,
       sentAt: current.sentAt,
+      declinedBy: _declinedBy,
     );
   }
 
@@ -76,6 +90,7 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
       parentEmail: parentEmail,
       sentAt: now,
       expiresAt: now.add(const Duration(days: 7)),
+      declinedBy: _declinedBy,
     );
   }
 

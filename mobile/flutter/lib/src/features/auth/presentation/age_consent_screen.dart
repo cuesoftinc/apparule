@@ -19,9 +19,8 @@ import 'package:material_ui/material_ui.dart';
 /// Dark): the last step of a first sign-in. 18 or older agrees to the terms
 /// alone; 13 to 17 needs a parent or guardian's address and the tick that
 /// they were asked (the 6 Nov ruling). The engine emails that address a link
-/// to approve the account; until a parent approves, the account can look
-/// around but cannot post, message, be measured or order (Settings · Parent
-/// Approval shows where it stands).
+/// to approve the account; until a parent approves, the account is held on
+/// its Parent Approval screen.
 class AgeConsentScreen extends ConsumerStatefulWidget {
   const AgeConsentScreen({this.platform, super.key});
 

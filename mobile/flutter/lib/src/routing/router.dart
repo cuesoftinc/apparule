@@ -2,6 +2,7 @@ import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/first_action_flag.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -23,6 +24,9 @@ part 'router.g.dart';
 /// `refreshListenable` is bound to the session provider, so sign-in and
 /// sign-out re-evaluate the redirect without manual navigation.
 ///
+/// A held account (13 to 17, no parent's approval yet) is kept on its Parent
+/// Approval screen from every route, and leaves it once a parent approves.
+///
 /// A signed-out launch that has not yet left the first-run onboarding
 /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
 /// and the redirect then lands on `/signin`. A signed-in user is never
@@ -40,6 +44,12 @@ GoRouter router(Ref ref) {
     // sign-in lands — the redirect itself must not await.
     ..listen(firstActionFlagProvider, (previous, next) {})
     ..listen(ageGateProvider, (previous, next) {})
+    // The hold follows the account's approval as it is read again.
+    ..listen(parentConsentStatusProvider, (previous, next) {
+      if (previous?.value?.waiting != next.value?.waiting) {
+        sessionRefresh.value++;
+      }
+    })
     // The onboarding flag is resolved by the boot gate; flipping it (Skip,
     // Get Started) re-evaluates the redirect.
     ..listen(onboardingSeenProvider, (previous, next) {
@@ -56,6 +66,7 @@ GoRouter router(Ref ref) {
   final homeLocation = const HomeRoute().location;
   final firstActionLocation = const FirstActionRoute().location;
   final onboardingLocation = const OnboardingRoute().location;
+  final holdLocation = const ParentHoldRoute().location;
   return GoRouter(
     routes: $appRoutes,
     observers: <NavigatorObserver>[
@@ -83,6 +94,12 @@ GoRouter router(Ref ref) {
         }
         return signingIn ? null : signInLocation;
       }
+      final held =
+          ref.read(parentConsentStatusProvider).value?.waiting ?? false;
+      if (held) {
+        return state.matchedLocation == holdLocation ? null : holdLocation;
+      }
+      if (state.matchedLocation == holdLocation) return homeLocation;
       if (signingIn) {
         // First sign-in hands off to the C1b interstitial (pages.md
         // C1b); an unresolved flag reads as seen — never strand a

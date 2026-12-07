@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
@@ -33,12 +34,14 @@ Future<Set<String>> viewerFollowingSet(Ref ref) async {
 @riverpod
 class NotificationsViewModel extends _$NotificationsViewModel {
   @override
-  Future<List<AppNotification>> build() {
+  Future<List<AppNotification>> build() async {
     final repository = ref.watch(notificationRepositoryProvider);
     if (repository is NotificationVisits) {
       (repository as NotificationVisits).beginVisit();
     }
-    return repository.notifications();
+    final notifications = await repository.notifications();
+    ref.read(parentConsentNoticesProvider.notifier).seen(notifications);
+    return notifications;
   }
 
   Future<void> markAllRead() async {

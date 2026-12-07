@@ -103,7 +103,6 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
         builder: (context, child) => ParentConsentListener(
-          router: router,
           child: AdaptiveHost(router: router, child: child),
         ),
       );
