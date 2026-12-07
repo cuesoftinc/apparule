@@ -40,7 +40,7 @@ class FitEstimate(Estimate):
 class AnnyFitEstimator:
     """The Estimator interface (supports, estimate, confidence, height_suspect) over one learned fit of the capture."""
 
-    def __init__(self, front: View, side: View, height_cm: float, sex: str, fit: AnnyFit, cal: Calibration, qc: QCThresholds, mesh: bool = True):
+    def __init__(self, front: View, side: View, height_cm: float, sex: str, fit: AnnyFit, cal: Calibration, qc: QCThresholds, mesh: bool = True, weight_kg: float | None = None):
         self.front, self.side, self.qc = front, side, qc
         obs = None
         if mesh:
@@ -48,7 +48,7 @@ class AnnyFitEstimator:
 
             dilate = fit.refine_config.mask_dilate
             obs = {"front": from_detection(front.detection, dilate), "side": from_detection(side.detection, dilate)}
-        self.result: CaptureFit = fit.fit(raw_features(front.detection, side.detection), height_cm, sex, obs)
+        self.result: CaptureFit = fit.fit(raw_features(front.detection, side.detection), height_cm, sex, obs, weight_kg)
         self._legacy = Estimator(front, side, height_cm, cal, qc)  # only for the height check, which is the production one
 
     def supports(self, name: str) -> bool:
@@ -88,7 +88,10 @@ class AnnyFitPipeline(CapturePipeline):
             # QC found a person but the silhouette is empty: something the landmarks fit and no body, so there is nothing to measure
             self.last_refusal = NO_SILHOUETTE
             raise Refusal(NOT_MEASURABLE, "both", f"{METHOD} refused the capture: {NO_SILHOUETTE}")
-        estimator = AnnyFitEstimator(views["front"], views["side"], float(msg["height_cm"]), sex_of(msg), self._fit, self._cal, self._qc, self._mesh)
+        weight = msg.get("weight_kg")  # optional: the weight the person typed
+        estimator = AnnyFitEstimator(
+            views["front"], views["side"], float(msg["height_cm"]), sex_of(msg), self._fit, self._cal, self._qc, self._mesh, None if weight is None else float(weight)
+        )
         self.last_fit = result = estimator.result
         self.last_refusal = result.refused
         if result.refused:
