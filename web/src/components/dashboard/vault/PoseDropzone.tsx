@@ -37,8 +37,7 @@ export interface PoseDropzoneProps {
   onRemove: () => void;
 }
 
-const CIRCLE =
-  "grid size-12 place-items-center rounded-pill bg-accent-start/14 text-accent-start";
+const CIRCLE = "grid size-12 place-items-center rounded-pill";
 
 export function PoseDropzone({
   pose,
@@ -122,7 +121,9 @@ export function PoseDropzone({
       <span
         className={clsx(
           CIRCLE,
-          failed && "bg-error/10 text-error",
+          failed
+            ? "bg-error/10 text-error"
+            : "bg-accent-start/14 text-accent-start",
           "mb-1 size-11",
         )}
         aria-hidden

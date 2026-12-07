@@ -10,7 +10,7 @@ import {
   type PointerEvent,
 } from "react";
 import { PlayMark } from "./landing-glyphs";
-import { FOCUS, MOTION, TYPE } from "./landing-type";
+import { FOCUS, MOTION, ty } from "./landing-type";
 import { Pill } from "./parts";
 
 /** The clip's length in seconds, shown until the file reports its own. */
@@ -279,7 +279,7 @@ export function RunwayVideo({
         aria-label="Runway Walk controls"
         className={clsx(
           "absolute bottom-[11px] left-[11px] flex items-center gap-2 rounded-full bg-ln-ground py-1.5 pr-2.5 pl-1.5",
-          TYPE.label,
+          ty("label"),
         )}
       >
         <button

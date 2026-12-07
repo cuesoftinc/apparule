@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
-import { FOCUS, MOTION, TYPE } from "./landing-type";
+import { FOCUS, MOTION, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
@@ -26,7 +26,9 @@ export function LandingFooter() {
             >
               <BrandWordmark className="block h-7 w-auto" />
             </a>
-            <p className={clsx(TYPE.body, "max-w-[320px]")}>{FOOTER.tagline}</p>
+            <p className={clsx(ty("body"), "max-w-[320px]")}>
+              {FOOTER.tagline}
+            </p>
           </Reveal>
           <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
             {columns.map((column) => (
@@ -36,7 +38,7 @@ export function LandingFooter() {
                 aria-label={column.heading}
                 className="flex flex-col gap-1"
               >
-                <p className={clsx(TYPE.label, "py-1 pl-2")}>
+                <p className={clsx(ty("label"), "py-1 pl-2")}>
                   {column.heading}
                 </p>
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -45,7 +47,7 @@ export function LandingFooter() {
                       <a
                         href={link.href}
                         className={clsx(
-                          TYPE.body,
+                          ty("body"),
                           "block rounded-lg px-2 py-[11.5px]",
                           MOTION,
                           FOCUS,
@@ -65,7 +67,7 @@ export function LandingFooter() {
         <Reveal
           from="fade"
           className={clsx(
-            TYPE.caption,
+            ty("caption"),
             "flex flex-col justify-between gap-2 min-[744px]:flex-row",
           )}
         >

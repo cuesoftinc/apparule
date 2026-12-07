@@ -2,7 +2,7 @@ import { LandingImage } from "./LandingImage";
 import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
-import { TYPE } from "./landing-type";
+import { ty } from "./landing-type";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
@@ -33,7 +33,7 @@ export function Hero() {
     <Section id="top" tone="ground" labelledBy="hero-heading">
       <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[520px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6">
-          <Reveal as="p" on="load" index={0} className={TYPE.eyebrow}>
+          <Reveal as="p" on="load" index={0} className={ty("eyebrow")}>
             {HERO.eyebrow}
           </Reveal>
           <Reveal
@@ -43,11 +43,11 @@ export function Hero() {
             index={1}
             words
             id="hero-heading"
-            className={TYPE.hero}
+            className={ty("hero")}
           >
             {HERO.headline}
           </Reveal>
-          <Reveal as="p" on="load" index={3} className={TYPE.lead}>
+          <Reveal as="p" on="load" index={3} className={ty("lead")}>
             {HERO.lead}
           </Reveal>
           <Reveal on="load" index={4}>
