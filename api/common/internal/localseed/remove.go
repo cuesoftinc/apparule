@@ -27,8 +27,8 @@ type RemoveOptions struct {
 }
 
 // Remove deletes exactly the accounts marked seed_set (and, for the seed's own
-// domain, only those) and the store review account, with their content, orders, events, fashion weeks and
-// media. It is idempotent: a second run finds nothing. It refuses, deleting
+// domain, only those) and the store review account, with their content,
+// orders, events, fashion weeks and media. It is idempotent: a second run finds nothing. It refuses, deleting
 // nothing, when a real account has an order, a conversation or a comment that
 // involves the seed, because those cannot go without taking real data with them.
 func Remove(ctx context.Context, db *repository.DB, store storage.Store, o RemoveOptions) (*Removed, error) {
