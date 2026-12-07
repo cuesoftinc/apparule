@@ -103,6 +103,8 @@ export interface Projection {
   zones: { id: ZoneId; x: number; y: number }[];
   /** Width of an illustration on screen, px. */
   icon: number;
+  /** The ground opened for a card in the bands, on screen, px. */
+  open: { left: number; right: number; top: number; bottom: number } | null;
 }
 
 export interface MapScene {
@@ -943,7 +945,23 @@ export function createMapScene(
     });
     const a = at(-ICON / 2, 0, 0);
     const b = at(ICON / 2, 0, 0);
-    return { nodes, groups, zones, icon: Math.abs(px(b) - px(a)) };
+    const area = layout?.open?.area;
+    let open: Projection["open"] = null;
+    if (area) {
+      const corners = [
+        at(area.minX, 0, area.minZ),
+        at(area.maxX, 0, area.minZ),
+        at(area.minX, 0, area.maxZ),
+        at(area.maxX, 0, area.maxZ),
+      ];
+      open = {
+        left: Math.min(...corners.map(px)),
+        right: Math.max(...corners.map(px)),
+        top: Math.min(...corners.map(py)),
+        bottom: Math.max(...corners.map(py)),
+      };
+    }
+    return { nodes, groups, zones, icon: Math.abs(px(b) - px(a)), open };
   }
 
   return {

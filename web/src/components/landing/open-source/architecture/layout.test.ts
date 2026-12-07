@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  CARD_RESERVE,
+  CARD_INSET,
   FLOW,
   ICON,
+  PLATE_CLEAR,
   TILE,
+  ZONE_CLEAR,
   cardHeight,
   captionRect,
-  cardSpot,
   elevation,
   flowPhase,
   iconTextureSize,
   layoutFor,
   layoutNodes,
   nodeBox,
+  openDepth,
   orbit,
   routeLinks,
   screenLength,
@@ -220,6 +222,72 @@ describe.each(LAYOUTS)("layout: %s", (_name, options) => {
             ).toBe(false);
     });
 
+    it("never runs beside a zone's outline or a plate's edge, where the two would read as one line", () => {
+      const k = Math.sin(elevation(layout.kind));
+      const edges = [
+        ...layout.zones.map((r) => ({ id: r.id, r, clear: ZONE_CLEAR })),
+        ...layout.plates
+          .filter((p) => p.drawn)
+          .map((r) => ({ id: r.id, r, clear: PLATE_CLEAR })),
+      ];
+      let checked = 0;
+      for (const { link, points } of routes)
+        for (let i = 1; i < points.length; i++) {
+          const [a, b] = [points[i - 1], points[i]];
+          checked++;
+          for (const { id, r, clear } of edges) {
+            if (Math.abs(a[0] - b[0]) < 1e-9) {
+              if (Math.abs(a[1] - b[1]) <= 0.3) continue;
+              for (const x of [r.minX, r.maxX])
+                expect(
+                  Math.abs(a[0] - x) < clear - 1e-6 &&
+                    Math.max(a[1], b[1]) > r.minZ &&
+                    Math.min(a[1], b[1]) < r.maxZ,
+                  `${link.id} runs beside the ${id} edge`,
+                ).toBe(false);
+            } else {
+              if (Math.abs(a[0] - b[0]) <= 0.3) continue;
+              for (const z of [r.minZ, r.maxZ])
+                expect(
+                  Math.abs(a[1] - z) < clear / k - 1e-6 &&
+                    Math.max(a[0], b[0]) > r.minX &&
+                    Math.min(a[0], b[0]) < r.maxX,
+                  `${link.id} runs beside the ${id} edge`,
+                ).toBe(false);
+            }
+          }
+        }
+      expect(checked).toBeGreaterThan(LINKS.length);
+    });
+
+    it("points every arrowhead at a tile's side or top, never up into its name from below", () => {
+      for (const { link, fromSide, toSide } of routes) {
+        expect(toSide, `${link.id} into ${link.to}`).not.toBe("front");
+        if (link.both)
+          expect(fromSide, `${link.id} back into ${link.from}`).not.toBe(
+            "front",
+          );
+      }
+    });
+
+    it("runs a bundle (one kind, one shared end) out of one port, as one trunk", () => {
+      const bundles = new Map<string, typeof routes>();
+      for (const r of routes)
+        if (r.bundle)
+          bundles.set(r.bundle, [...(bundles.get(r.bundle) ?? []), r]);
+      expect(bundles.size).toBeGreaterThan(0);
+      for (const [key, members] of bundles) {
+        expect(members.length, key).toBeGreaterThan(1);
+        const end = key.endsWith(":from") ? 0 : -1;
+        const ports = new Set(
+          members.map((m) =>
+            (end === 0 ? m.points[0] : m.points.at(-1)!).join(),
+          ),
+        );
+        expect(ports.size, key).toBe(1);
+      }
+    });
+
     it("leaves a tile's own path and never doubles back over itself", () => {
       for (const { link, points } of routes)
         expect(screenLength(points, layout.kind), link.id).toBeGreaterThan(0.4);
@@ -261,42 +329,58 @@ describe("layout order", () => {
   });
 });
 
-describe("the card", () => {
-  const frame = { w: 360, h: 1400 };
-  const card = { w: 232, h: 110 };
+describe("the card in the bands", () => {
+  for (const columns of [4, 2])
+    it(`opens ground under the tile's row (${columns} a row): it covers no tile, name or caption, and arrows go round it`, () => {
+      const closed = layoutNodes({ kind: "bands", columns });
+      const depth = 4.5;
+      for (const node of NODES) {
+        const layout = layoutNodes({
+          kind: "bands",
+          columns,
+          open: { id: node.id, depth },
+        });
+        const area = layout.open!.area;
+        expect(layout.open!.id).toBe(node.id);
+        expect(area.maxZ - area.minZ).toBeCloseTo(depth, 9);
+        // It starts under the tile's name.
+        expect(area.minZ).toBeCloseTo(
+          nodeBox(layout, layout.nodes[node.id]).maxZ,
+          9,
+        );
+        for (const other of NODES)
+          expect(
+            overlaps(area, nodeBox(layout, layout.nodes[other.id])),
+            `${node.id}: over ${other.id}`,
+          ).toBe(false);
+        for (const zone of layout.zones)
+          expect(overlaps(area, zoneLabelRect(zone)), zone.id).toBe(false);
+        for (const plate of layout.plates.filter((p) => p.drawn))
+          expect(overlaps(area, captionRect(plate)), plate.id).toBe(false);
+        // Inside its own band.
+        const plate = layout.plates.find((p) => p.id === node.group)!;
+        expect(within(area, plate)).toBe(true);
+        // The map grows by the ground opened.
+        expect(
+          layout.bounds.maxZ -
+            layout.bounds.minZ -
+            (closed.bounds.maxZ - closed.bounds.minZ),
+        ).toBeCloseTo(depth, 6);
+        for (const { link, points } of routeLinks(layout))
+          for (let i = 1; i < points.length; i++)
+            expect(
+              crosses(points[i - 1], points[i], area),
+              `${node.id} open: ${link.id} under the card`,
+            ).toBe(false);
+      }
+    });
 
-  it("opens below the tile's name in the bands, so it never covers the row above", () => {
-    for (const anchor of [
-      { x: 90, top: 300, bottom: 420 },
-      { x: 270, top: 40, bottom: 160 },
-      { x: 180, top: 1200, bottom: 1290 - 20 },
-    ]) {
-      const spot = cardSpot(anchor, card, frame, "bands");
-      expect(spot.top).toBeGreaterThanOrEqual(anchor.bottom);
-      expect(spot.left).toBeGreaterThanOrEqual(8);
-      expect(spot.left + card.w).toBeLessThanOrEqual(frame.w - 8);
-    }
-    // The room kept under the bands holds a card opened from the last row.
-    expect(CARD_RESERVE).toBeGreaterThanOrEqual(card.h + 6);
-  });
-
-  it("opens above the illustration on the wide map when there is room, otherwise below the name", () => {
-    expect(
-      cardSpot(
-        { x: 600, top: 300, bottom: 420 },
-        card,
-        { w: 1200, h: 700 },
-        "wide",
-      ).top,
-    ).toBe(300 - card.h - 10);
-    expect(
-      cardSpot(
-        { x: 600, top: 60, bottom: 180 },
-        card,
-        { w: 1200, h: 700 },
-        "wide",
-      ).top,
-    ).toBe(186);
+  it("is as deep as the card it holds, with room round it", () => {
+    const icon = 60;
+    const k = Math.sin(elevation("bands"));
+    const depth = openDepth(120, icon, "bands");
+    expect(depth * (icon / ICON) * k).toBeCloseTo(120 + CARD_INSET * 2, 6);
+    expect(openDepth(200, icon, "bands")).toBeGreaterThan(depth);
   });
 });
 

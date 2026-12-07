@@ -33,15 +33,20 @@ const ROW_GAP = 0.7;
 /** Bands only: rows and tiles sit far enough apart for an arrow lane between them. */
 const BAND_ROW_GAP = 1.25;
 const COL_GAP = 3.0;
+/** Wide only: extra room between zones, so an arrow can run down between two boundaries without touching either. */
+const WIDE_ZONE_GAP = 1.1;
+const WIDE_FRONT_PAD = 1.35;
 const BAND_COL_GAP = 1.7;
 const PLATE_PAD = 0.5;
 /** Strip along the back of a plate inside the Cloud that carries its group name. */
 export const PLATE_LABEL = 1.0;
+/** Bands only: a lane under a group's caption, so arrows coming down into the band's first row pass under the name. */
+const BAND_LANE = 0.9;
 const ZONE_PAD = 0.55;
 /** Strip along the back of a zone that carries its name. */
 export const ZONE_LABEL = 0.95;
 /** Bands only: the lane between the plates and the Cloud boundary that long links run down. */
-const GUTTER = 1.1;
+const GUTTER = 1.5;
 const PLATE_GAP = 1.3;
 const ZONE_GAP = 1.9;
 
@@ -58,6 +63,8 @@ export interface LayoutOptions {
   kind: LayoutKind;
   /** Tiles per row inside a band (bands only). */
   columns?: number;
+  /** Bands only: ground opened under one tile's row, this deep, for its card, so the card covers nothing. */
+  open?: { id: string; depth: number };
 }
 
 export interface Rect {
@@ -92,6 +99,8 @@ export interface Layout {
   plates: Plate[];
   zones: Zone[];
   bounds: Rect;
+  /** The ground opened for a card (bands): under the tile's name, across its band. */
+  open?: { id: string; area: Rect };
 }
 
 const captioned = (group: GroupId) =>
@@ -134,9 +143,10 @@ export function layoutNodes(options: LayoutOptions): Layout {
     const pitch = TILE.w + COL_GAP;
     for (const node of NODES) {
       const column = GROUPS.find((g) => g.id === node.group)!.column;
+      const zone = ZONES.findIndex((z) => z.groups.includes(node.group));
       nodes[node.id] = {
         id: node.id,
-        x: column * pitch,
+        x: column * pitch + zone * WIDE_ZONE_GAP,
         z: node.row * rowPitch,
       };
     }
@@ -148,12 +158,15 @@ export function layoutNodes(options: LayoutOptions): Layout {
       if (previous !== null)
         cursor += previous === zone.id ? PLATE_GAP : ZONE_GAP + ZONE_LABEL;
       else cursor += ZONE_LABEL;
-      if (captioned(group.id)) cursor += PLATE_LABEL;
+      if (captioned(group.id)) cursor += PLATE_LABEL + BAND_LANE;
       cursor += PLATE_PAD;
       const members = NODES.filter((n) => n.group === group.id).sort(
         (a, b) => bandOrder(a, columns) - bandOrder(b, columns),
       );
       const rows = Math.ceil(members.length / columns);
+      const openIndex = members.findIndex((n) => n.id === options.open?.id);
+      const openRow = openIndex < 0 ? -1 : Math.floor(openIndex / columns);
+      const opened = openRow < 0 ? 0 : options.open!.depth;
       members.forEach((node, index) => {
         const row = Math.floor(index / columns);
         const inRow = Math.min(columns, members.length - row * columns);
@@ -161,19 +174,34 @@ export function layoutNodes(options: LayoutOptions): Layout {
         nodes[node.id] = {
           id: node.id,
           x: (col - (inRow - 1) / 2) * (TILE.w + BAND_COL_GAP),
-          z: cursor + tileD / 2 + row * rowPitch,
+          z:
+            cursor +
+            tileD / 2 +
+            row * rowPitch +
+            (openRow >= 0 && row > openRow ? opened : 0),
         };
       });
-      cursor += rows * rowPitch - rowGap + PLATE_PAD;
+      cursor += rows * rowPitch - rowGap + PLATE_PAD + opened;
       previous = zone.id;
     }
   }
 
   const base = { tileD };
+  const openNode =
+    kind === "bands" && options.open && nodes[options.open.id]
+      ? NODES.find((n) => n.id === options.open!.id)!
+      : null;
+  const openTop = openNode ? nodeBox(base, nodes[openNode.id]).maxZ : 0;
   let plates: Plate[] = GROUPS.map((g) => {
     const boxes = NODES.filter((n) => n.group === g.id).map((n) =>
       nodeBox(base, nodes[n.id]),
     );
+    if (openNode?.group === g.id)
+      boxes.push({
+        ...boxes[0],
+        minZ: openTop,
+        maxZ: openTop + options.open!.depth,
+      });
     const drawn = captioned(g.id);
     return {
       id: g.id,
@@ -181,7 +209,8 @@ export function layoutNodes(options: LayoutOptions): Layout {
       ...grow(
         union(boxes),
         PLATE_PAD,
-        PLATE_PAD + (drawn ? PLATE_LABEL : 0),
+        PLATE_PAD +
+          (drawn ? PLATE_LABEL + (kind === "bands" ? BAND_LANE : 0) : 0),
         PLATE_PAD,
       ),
     };
@@ -201,10 +230,12 @@ export function layoutNodes(options: LayoutOptions): Layout {
   let zones: Zone[] = ZONES.map((z) => {
     const members = plates.filter((p) => z.groups.includes(p.id));
     const side = kind === "bands" ? GUTTER : ZONE_PAD;
+    // The wide map keeps a lane along the bottom of the Cloud, clear of both edges, for arrows that go round a group.
+    const front = kind === "wide" ? WIDE_FRONT_PAD : ZONE_PAD;
     return {
       id: z.id,
       dashed: z.dashed,
-      ...grow(union(members), side, ZONE_PAD + ZONE_LABEL, ZONE_PAD),
+      ...grow(union(members), side, ZONE_PAD + ZONE_LABEL, front),
     };
   });
   const all = union(zones);
@@ -227,6 +258,7 @@ export function layoutNodes(options: LayoutOptions): Layout {
   const shifted: Record<string, Placed> = {};
   for (const [id, p] of Object.entries(nodes))
     shifted[id] = { id, x: p.x - cx, z: p.z - cz };
+  const plateOf = (id: GroupId) => plates.find((p) => p.id === id)!;
   return {
     kind,
     tileD,
@@ -234,6 +266,17 @@ export function layoutNodes(options: LayoutOptions): Layout {
     plates: plates.map(shiftRect),
     zones: zones.map(shiftRect),
     bounds: shiftRect(bounds),
+    open: openNode
+      ? {
+          id: openNode.id,
+          area: shiftRect({
+            minX: plateOf(openNode.group).minX,
+            maxX: plateOf(openNode.group).maxX,
+            minZ: openTop,
+            maxZ: openTop + options.open!.depth,
+          }),
+        }
+      : undefined,
   };
 }
 
@@ -257,10 +300,21 @@ export interface Route {
   points: Point[];
   fromSide: Side;
   toSide: Side;
+  /** Links that share an end and run as one trunk from it carry the same bundle. */
+  bundle?: string;
 }
 
 const GRID = 0.25;
 const WALL_PAD = 0.3;
+/** Bands: arrows keep a little further off tiles, where lanes are short. */
+const BAND_WALL_PAD = 0.45;
+/** How close (world units across the screen) an arrow may run beside a zone's outline and a plate's edge. */
+export const ZONE_CLEAR = 0.4;
+export const PLATE_CLEAR = 0.25;
+/** How far arrows keep from a zone name or a group caption. */
+export const LABEL_CLEAR = 0.4;
+/** A step along a lane its own bundle already takes costs this share of a free one. */
+const TRUNK = 0.6;
 const PORT_OUT = 0.5;
 const SLOT = 0.5;
 const EDGE_GAP = 0.05;
@@ -360,20 +414,63 @@ export function captionRect(plate: Plate): Rect {
   };
 }
 
-function walls(layout: Layout, link: ArchLink): Rect[] {
+function walls(layout: Layout, link: ArchLink, card: boolean): Rect[] {
   const ends = new Set([link.from, link.to]);
   const groups = new Set(
     NODES.filter((n) => ends.has(n.id)).map((n) => n.group),
   );
+  const pad = layout.kind === "wide" ? WALL_PAD : BAND_WALL_PAD;
   const out: Rect[] = [];
   for (const node of NODES)
-    out.push(grow(nodeBox(layout, layout.nodes[node.id]), WALL_PAD, WALL_PAD));
+    out.push(grow(nodeBox(layout, layout.nodes[node.id]), pad, pad));
   for (const plate of layout.plates) {
     if (!groups.has(plate.id)) out.push(grow(plate, 0.1, 0.1));
-    if (plate.drawn) out.push(captionRect(plate));
+    if (plate.drawn)
+      out.push(grow(captionRect(plate), LABEL_CLEAR, LABEL_CLEAR));
   }
-  for (const zone of layout.zones) out.push(zoneLabelRect(zone));
+  for (const zone of layout.zones)
+    out.push(grow(zoneLabelRect(zone), LABEL_CLEAR, LABEL_CLEAR * 1.5));
+  // The card opened in the bands lies on this ground: arrows go round it.
+  if (card && layout.open) out.push(layout.open.area);
   return out;
+}
+
+/**
+ * Cells an arrow may cross but never run along: close to a zone's outline or a plate's edge, a line beside the
+ * boundary merges with it. `alongX` forbids moves along x (beside an edge that runs along x), `alongZ` moves along z.
+ */
+function boundaryMasks(
+  layout: Layout,
+  grid: Grid,
+  toPoint: (c: [number, number]) => Point,
+): { alongX: Uint8Array; alongZ: Uint8Array } {
+  const k = Math.sin(elevation(layout.kind));
+  const alongX = new Uint8Array(grid.nx * grid.nz);
+  const alongZ = new Uint8Array(grid.nx * grid.nz);
+  const edges: { r: Rect; clear: number }[] = [
+    ...layout.zones.map((r) => ({ r, clear: ZONE_CLEAR })),
+    ...layout.plates
+      .filter((p) => p.drawn)
+      .map((r) => ({ r, clear: PLATE_CLEAR })),
+  ];
+  for (let j = 0; j < grid.nz; j++)
+    for (let i = 0; i < grid.nx; i++) {
+      const [x, z] = toPoint([i, j]);
+      for (const { r, clear } of edges) {
+        const cz = clear / k;
+        const nearV =
+          (Math.abs(x - r.minX) < clear || Math.abs(x - r.maxX) < clear) &&
+          z > r.minZ - cz &&
+          z < r.maxZ + cz;
+        const nearH =
+          (Math.abs(z - r.minZ) < cz || Math.abs(z - r.maxZ) < cz) &&
+          x > r.minX - clear &&
+          x < r.maxX + clear;
+        if (nearV) alongZ[j * grid.nx + i] = 1;
+        if (nearH) alongX[j * grid.nx + i] = 1;
+      }
+    }
+  return { alongX, alongZ };
 }
 
 interface Search {
@@ -387,15 +484,25 @@ interface Search {
   }[];
 }
 
+interface Costs {
+  blocked: Uint8Array;
+  alongX: Uint8Array | null;
+  alongZ: Uint8Array | null;
+  /** Lanes taken by other arrows, per cell and axis. */
+  usage: Uint16Array;
+  /** Lanes taken by arrows of this one's bundle: shared freely, and a little cheaper, so a bundle runs as one trunk. */
+  own: Uint16Array | null;
+  zCost: number;
+}
+
 /** A* over grid cells and headings; returns the cells walked and the sides used. */
 function search(
   grid: Grid,
-  blocked: Uint8Array,
-  usage: Uint16Array,
-  zCost: number,
+  costs: Costs,
   spec: Search,
 ): { cells: [number, number][]; from: Side; to: Side } | null {
   const { nx, nz } = grid;
+  const { blocked, usage, own, zCost, alongX, alongZ } = costs;
   const states = nx * nz * 4;
   const g = new Float64Array(states).fill(Infinity);
   const prev = new Int32Array(states).fill(-1);
@@ -407,7 +514,9 @@ function search(
     Math.min(
       ...spec.goals.map(
         (t) =>
-          (Math.abs(t.cell[0] - i) + Math.abs(t.cell[1] - j) * zCost) * GRID,
+          (Math.abs(t.cell[0] - i) + Math.abs(t.cell[1] - j) * zCost) *
+          GRID *
+          TRUNK,
       ),
     );
   // A binary heap of [f, state].
@@ -490,12 +599,16 @@ function search(
       const ncell = nj * nx + ni;
       if (blocked[ncell]) continue;
       const axis = d < 2 ? 0 : 1;
-      const along = usage[ncell * 2 + axis];
-      const across = usage[ncell * 2 + (1 - axis)];
+      const along = axis === 0 ? alongX : alongZ;
+      if (along && (along[cell] || along[ncell])) continue;
+      const mine = own ? own[ncell * 2 + axis] : 0;
+      const minecross = own ? own[ncell * 2 + (1 - axis)] : 0;
+      const others = usage[ncell * 2 + axis] - mine;
+      const across = usage[ncell * 2 + (1 - axis)] - minecross;
       const step =
-        GRID * (axis === 0 ? 1 : zCost) +
+        GRID * (axis === 0 ? 1 : zCost) * (mine > 0 ? TRUNK : 1) +
         (d !== dir ? TURN : 0) +
-        along * OVERLAP +
+        others * OVERLAP +
         across * CROSS;
       const next = ncell * 4 + d;
       const cost = g[state] + step;
@@ -534,8 +647,14 @@ function corners(points: Point[]): Point[] {
   return out;
 }
 
+/** The sides an end may use: an arrowhead never points up into a tile's name from below it. */
+function sidesFor(link: ArchLink, end: "from" | "to"): readonly Side[] {
+  const headed = end === "to" || link.both === true;
+  return headed ? SIDES.filter((s) => s !== "front") : SIDES;
+}
+
 export function routeLinks(layout: Layout): Route[] {
-  const margin = 1;
+  const margin = 0;
   const grid: Grid = {
     x0: Math.floor((layout.bounds.minX - margin) / GRID) * GRID,
     z0: Math.floor((layout.bounds.minZ - margin) / GRID) * GRID,
@@ -553,8 +672,8 @@ export function routeLinks(layout: Layout): Route[] {
     grid.z0 + c[1] * GRID,
   ];
   const zCost = Math.sin(elevation(layout.kind));
-  const blockedFor = (link: ArchLink) => {
-    const rects = walls(layout, link);
+  const blockedFor = (link: ArchLink, card: boolean) => {
+    const rects = walls(layout, link, card);
     const blocked = new Uint8Array(grid.nx * grid.nz);
     for (let j = 0; j < grid.nz; j++)
       for (let i = 0; i < grid.nx; i++) {
@@ -564,10 +683,12 @@ export function routeLinks(layout: Layout): Route[] {
     return blocked;
   };
   const blockedCache = new Map<string, Uint8Array>();
-  const blockedOf = (link: ArchLink) => {
-    if (!blockedCache.has(link.id)) blockedCache.set(link.id, blockedFor(link));
-    return blockedCache.get(link.id)!;
+  const blockedOf = (link: ArchLink, card = true) => {
+    const key = `${link.id}:${card}`;
+    if (!blockedCache.has(key)) blockedCache.set(key, blockedFor(link, card));
+    return blockedCache.get(key)!;
   };
+  const masks = boundaryMasks(layout, grid, toPoint);
 
   // First pass: which side each end uses, with free mid-side ports and a nudge toward the sides facing each other.
   const empty = new Uint16Array(grid.nx * grid.nz * 2);
@@ -597,47 +718,117 @@ export function routeLinks(layout: Layout): Route[] {
           : "z";
     return (toward > 0.5 ? 0 : 4) + (across === flow ? 0 : 4);
   };
+  // Routing gives way in this order when a strict rule leaves no path: first the card's ground, then the boundaries.
+  const tries = [
+    { card: true, edges: true },
+    { card: true, edges: false },
+    { card: false, edges: false },
+  ];
   const sides = new Map<string, { from: Side; to: Side }>();
   for (const link of LINKS) {
-    const spec: Search = { starts: [], goals: [] };
-    for (const side of SIDES) {
-      const { port } = portOf(layout, link.from, side, 0);
-      spec.starts.push({
-        cell: toCell(port),
-        dir: OUTWARD[side],
-        cost: facing(link.from, link.to, side),
-        side,
-      });
-      const end = portOf(layout, link.to, side, 0).port;
-      for (const dir of arrivals(side))
-        spec.goals.push({
-          cell: toCell(end),
-          dir,
+    const spec = (): Search => {
+      const out: Search = { starts: [], goals: [] };
+      for (const side of sidesFor(link, "from")) {
+        const { port } = portOf(layout, link.from, side, 0);
+        out.starts.push({
+          cell: toCell(port),
+          dir: OUTWARD[side],
+          cost: facing(link.from, link.to, side),
           side,
-          cost: facing(link.to, link.from, side),
         });
+      }
+      for (const side of sidesFor(link, "to")) {
+        const end = portOf(layout, link.to, side, 0).port;
+        for (const dir of arrivals(side))
+          out.goals.push({
+            cell: toCell(end),
+            dir,
+            side,
+            cost: facing(link.to, link.from, side),
+          });
+      }
+      return out;
+    };
+    let found = null;
+    for (const t of tries) {
+      found = search(
+        grid,
+        {
+          blocked: blockedOf(link, t.card),
+          alongX: t.edges ? masks.alongX : null,
+          alongZ: t.edges ? masks.alongZ : null,
+          usage: empty,
+          own: null,
+          zCost,
+        },
+        spec(),
+      );
+      if (found) break;
     }
-    const found = search(grid, blockedOf(link), empty, zCost, spec);
     if (!found) throw new Error(`No route for ${link.id}`);
     sides.set(link.id, { from: found.from, to: found.to });
   }
 
-  // Ports along a shared side are spread in the order of the far ends, so the arrows fan out without crossing.
+  // Bundles: links of one kind that share an end and the side they use there leave (or arrive) through one port and
+  // run as one trunk until they part, the way a bus is drawn; the larger of a link's two possible bundles wins.
+  const endKey = (link: ArchLink, end: "from" | "to") => {
+    const s = sides.get(link.id)!;
+    return `${end === "from" ? link.from : link.to}:${s[end]}:${link.kind}:${end}`;
+  };
+  const members = new Map<string, string[]>();
+  for (const link of LINKS)
+    for (const end of ["from", "to"] as const) {
+      const key = endKey(link, end);
+      members.set(key, [...(members.get(key) ?? []), link.id]);
+    }
+  const bundleOf = new Map<string, { key: string; end: "from" | "to" }>();
+  for (const link of LINKS) {
+    const best = (["from", "to"] as const)
+      .map((end) => ({ end, key: endKey(link, end) }))
+      .filter(({ key }) => members.get(key)!.length > 1)
+      .sort(
+        (a, b) => members.get(b.key)!.length - members.get(a.key)!.length,
+      )[0];
+    if (best) bundleOf.set(link.id, best);
+  }
+  // A bundle needs two members that chose it.
+  const chosen = new Map<string, number>();
+  for (const b of bundleOf.values())
+    chosen.set(b.key, (chosen.get(b.key) ?? 0) + 1);
+  for (const [id, b] of bundleOf)
+    if (chosen.get(b.key)! < 2) bundleOf.delete(id);
+
+  // Ports along a shared side are spread in the order of the far ends, so the arrows fan out without crossing; a
+  // bundle takes one port.
   const offsets = new Map<string, number>();
-  const bySide = new Map<string, { key: string; along: number }[]>();
+  const bySide = new Map<string, { keys: string[]; along: number }[]>();
   for (const link of LINKS) {
     const s = sides.get(link.id)!;
-    for (const [end, other, side] of [
-      [link.from, link.to, s.from],
-      [link.to, link.from, s.to],
+    for (const [end, other, side, which] of [
+      [link.from, link.to, s.from, "from"],
+      [link.to, link.from, s.to, "to"],
     ] as const) {
       const o = layout.nodes[other];
       const along = side === "left" || side === "right" ? o.z : o.x;
       const k = `${end}:${side}`;
-      bySide.set(k, [
-        ...(bySide.get(k) ?? []),
-        { key: `${link.id}:${end === link.from ? "from" : "to"}`, along },
-      ]);
+      const list = bySide.get(k) ?? [];
+      const bundle = bundleOf.get(link.id);
+      const key = `${link.id}:${which}`;
+      const shared =
+        bundle?.end === which
+          ? list.find((item) => item.keys[0].startsWith(`@${bundle.key}`))
+          : undefined;
+      if (shared) {
+        shared.keys.push(key);
+        shared.along =
+          (shared.along * (shared.keys.length - 2) + along) /
+          (shared.keys.length - 1);
+      } else
+        list.push({
+          keys: bundle?.end === which ? [`@${bundle.key}`, key] : [key],
+          along,
+        });
+      bySide.set(k, list);
     }
   }
   for (const [k, list] of bySide) {
@@ -648,27 +839,28 @@ export function routeLinks(layout: Layout): Route[] {
       SLOT * 2,
       list.length > 1 ? (reach * 2) / (list.length - 1) : 0,
     );
-    list.forEach((item, index) =>
-      offsets.set(
-        item.key,
-        (index - (list.length - 1) / 2) * Math.max(SLOT, step),
-      ),
-    );
+    list.forEach((item, index) => {
+      const offset = (index - (list.length - 1) / 2) * Math.max(SLOT, step);
+      for (const key of item.keys) offsets.set(key, offset);
+    });
   }
 
-  // Second pass: the real routes, shortest first, each avoiding the lanes the earlier ones took.
+  // Second pass: the real routes, shortest first, each avoiding the lanes the earlier ones took (its own bundle's lanes
+  // excepted).
   const usage = new Uint16Array(grid.nx * grid.nz * 2);
-  const order = [...LINKS].sort((a, b) => {
-    const span = (l: ArchLink) =>
-      Math.abs(layout.nodes[l.from].x - layout.nodes[l.to].x) +
-      Math.abs(layout.nodes[l.from].z - layout.nodes[l.to].z);
-    return span(a) - span(b);
-  });
+  const bundleUsage = new Map<string, Uint16Array>();
+  const span = (l: ArchLink) =>
+    Math.abs(layout.nodes[l.from].x - layout.nodes[l.to].x) +
+    Math.abs(layout.nodes[l.from].z - layout.nodes[l.to].z);
+  const order = [...LINKS].sort((a, b) => span(a) - span(b));
   const routes = new Map<string, Route>();
   for (const link of order) {
     const s = sides.get(link.id)!;
-    const blocked = blockedOf(link);
-    const attempt = (spread: boolean) => {
+    const bundle = bundleOf.get(link.id)?.key;
+    if (bundle && !bundleUsage.has(bundle))
+      bundleUsage.set(bundle, new Uint16Array(grid.nx * grid.nz * 2));
+    const own = bundle ? bundleUsage.get(bundle)! : null;
+    const attempt = (spread: boolean, t: (typeof tries)[number]) => {
       const a = portOf(
         layout,
         link.from,
@@ -681,20 +873,41 @@ export function routeLinks(layout: Layout): Route[] {
         s.to,
         spread ? (offsets.get(`${link.id}:to`) ?? 0) : 0,
       );
-      const found = search(grid, blocked, usage, zCost, {
-        starts: [
-          { cell: toCell(a.port), dir: OUTWARD[s.from], cost: 0, side: s.from },
-        ],
-        goals: arrivals(s.to).map((dir) => ({
-          cell: toCell(b.port),
-          dir,
-          side: s.to,
-        })),
-      });
+      const found = search(
+        grid,
+        {
+          blocked: blockedOf(link, t.card),
+          alongX: t.edges ? masks.alongX : null,
+          alongZ: t.edges ? masks.alongZ : null,
+          usage,
+          own,
+          zCost,
+        },
+        {
+          starts: [
+            {
+              cell: toCell(a.port),
+              dir: OUTWARD[s.from],
+              cost: 0,
+              side: s.from,
+            },
+          ],
+          goals: arrivals(s.to).map((dir) => ({
+            cell: toCell(b.port),
+            dir,
+            side: s.to,
+          })),
+        },
+      );
       return found ? { a, b, found } : null;
     };
-    // A spread port that lands in a wall falls back to the middle of its side.
-    const done = attempt(true) ?? attempt(false);
+    // A spread port that lands in a wall falls back to the middle of its side; a strict rule that leaves no path
+    // gives way.
+    let done = null;
+    for (const t of tries) {
+      done = attempt(true, t) ?? attempt(false, t);
+      if (done) break;
+    }
     if (!done) throw new Error(`No route for ${link.id}`);
     const { a, b, found } = done;
     for (let k = 1; k < found.cells.length; k++) {
@@ -704,13 +917,16 @@ export function routeLinks(layout: Layout): Route[] {
       for (const [i, j] of [
         [i0, j0],
         [i1, j1],
-      ])
+      ]) {
         usage[(j * grid.nx + i) * 2 + axis] += 1;
+        if (own) own[(j * grid.nx + i) * 2 + axis] += 1;
+      }
     }
     routes.set(link.id, {
       link,
       fromSide: s.from,
       toSide: s.to,
+      bundle,
       points: corners([a.edge, ...found.cells.map(toPoint), b.edge]),
     });
   }
@@ -771,9 +987,6 @@ export function orbit(
   return { azimuth: (p - 0.5) * sweep, lift: (0.5 - p) * 0.04 };
 }
 
-/** Room under the bands for the card of a tile in the last row, which opens below its name. */
-export const CARD_RESERVE = 132;
-
 /** Height in px that frames the whole layout, through the whole orbit, in a card this wide. */
 export function cardHeight(widthPx: number, layout: Layout): number {
   const { minX, maxX, minZ, maxZ } = layout.bounds;
@@ -789,33 +1002,20 @@ export function cardHeight(widthPx: number, layout: Layout): number {
   );
 }
 
-export interface CardAnchor {
-  /** Centre of the tile, px. */
-  x: number;
-  /** Top of the tile's illustration, px. */
-  top: number;
-  /** Bottom of the tile's name, px. */
-  bottom: number;
-}
+/** Space the card keeps from the edges of the ground opened for it, px. */
+export const CARD_INSET = 6;
 
 /**
- * Where the card of a tile opens. In the bands it always opens below the tile's name, so it never covers the row above;
- * on the wide map it opens above the illustration when there is room, otherwise below the name.
+ * Depth (world units) to open under a tile's row in the bands for a card this tall (px), given how wide an
+ * illustration shows on screen (px): the card then sits on open ground and covers no tile, name or caption.
  */
-export function cardSpot(
-  anchor: CardAnchor,
-  card: { w: number; h: number },
-  frame: { w: number; h: number },
+export function openDepth(
+  cardPx: number,
+  iconPx: number,
   kind: LayoutKind,
-): { left: number; top: number } {
-  const left = Math.min(
-    Math.max(8, anchor.x - card.w / 2),
-    Math.max(8, frame.w - card.w - 8),
-  );
-  const below = anchor.bottom + 6;
-  if (kind === "bands") return { left, top: below };
-  const above = anchor.top - card.h - 10;
-  return { left, top: above >= 8 ? above : below };
+): number {
+  const perUnit = (iconPx / ICON) * Math.sin(elevation(kind));
+  return (cardPx + CARD_INSET * 2) / Math.max(1e-6, perUnit);
 }
 
 /** Pixel size to draw an illustration's texture at, so it is never magnified on screen (crisp at every width). */
