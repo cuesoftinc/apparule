@@ -5,8 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The signed-in person's 3D body (the Your Body screen and the Try On fit
-/// read). The model comes from the vault's newest scan; no body or try-on
-/// route exists on the API, so the render views are the seeded set.
+/// read). The measurements come from the vault's newest scan; the API stores
+/// no rendered views or model yet, so a served body draws none.
 abstract class BodyRepository {
   /// The body built from the newest saved scan, or null before the first.
   Future<BodyProfile?> currentBody();
@@ -20,8 +20,12 @@ typedef BodySource = ({
 });
 
 /// The newest scan that carries a height and every measure the body shows;
-/// a manual session has no photos, so it never builds a body.
-BodyProfile? bodyFromSessions(Iterable<BodySource> newestFirst) {
+/// a manual session has no photos, so it never builds a body. [renders] are
+/// the views it is drawn with.
+BodyProfile? bodyFromSessions(
+  Iterable<BodySource> newestFirst, {
+  BodyRenders renders = BodyRenders.none,
+}) {
   for (final source in newestFirst) {
     final height = source.heightCm;
     if (source.method == 'manual' || height == null) continue;
@@ -48,13 +52,22 @@ BodyProfile? bodyFromSessions(Iterable<BodySource> newestFirst) {
       hipCm: hip,
       shoulderCm: shoulder,
       trouserLengthCm: trouser,
+      renders: renders,
     );
   }
   return null;
 }
 
+/// The dev bundle's stand-in views, drawn over the sample vault (C35).
+const BodyRenders kSampleBodyRenders = BodyRenders(
+  front: '/demo/body-render-front.jpg',
+  side: '/demo/body-render-side.jpg',
+  back: '/demo/body-render-back.jpg',
+);
+
 /// Reads the vault through [MeasurementRepository], the same source the
-/// vault screen uses: the body follows the vault wherever it is served from.
+/// vault screen uses, on the dev set (no `API_URL`): the sample vault drawn
+/// with the dev bundle's stand-in views.
 class BodyRepositoryVault implements BodyRepository {
   const BodyRepositoryVault(this._measurements);
 
@@ -74,6 +87,7 @@ class BodyRepositoryVault implements BodyRepository {
           },
         ),
       ),
+      renders: kSampleBodyRenders,
     );
   }
 }
@@ -126,6 +140,7 @@ class BodyRepositoryFake implements BodyRepository {
     shoulderCm: 38.1,
     trouserLengthCm: 101.6,
     accuracyCm: 1.52,
+    renders: kSampleBodyRenders,
   );
 
   final BodyProfile? body;

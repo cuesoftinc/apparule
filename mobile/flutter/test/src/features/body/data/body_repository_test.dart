@@ -128,6 +128,24 @@ void main() {
     });
   });
 
+  test('a body built from sessions draws no views unless given some', () {
+    final body = bodyFromSessions(<BodySource>[
+      (method: 'mediapipe_2d_v2', heightCm: 172.7, measurementsCm: _women),
+    ]);
+    expect(body?.renders.front, isNull);
+    expect(
+      const BodyProfile(
+        heightCm: 1,
+        torsoCm: 1,
+        waistCm: 1,
+        hipCm: 1,
+        shoulderCm: 1,
+        trouserLengthCm: 1,
+      ).renders.front,
+      isNull,
+    );
+  });
+
   group('BodyRepositoryVault', () {
     test('reads the newest scan through the measurement repository', () async {
       final repo = BodyRepositoryVault(
@@ -180,6 +198,11 @@ void main() {
       expect(adapter.last?.path, '/api/v1/me/sessions');
       expect(body?.heightCm, 172.7);
       expect(body?.waistCm, 73.7);
+      // The API stores no rendered views: no dev bundle stand-ins either.
+      expect(body?.renders.front, isNull);
+      expect(body?.renders.side, isNull);
+      expect(body?.renders.back, isNull);
+      expect(body?.modelUrl, isNull);
     });
 
     test('an empty vault is a null body', () async {
