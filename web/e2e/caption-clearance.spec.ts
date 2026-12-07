@@ -50,6 +50,8 @@ test.describe("caption clearance", () => {
     }) => {
       const order = slideshowEvents(todayIso());
       const { context, page } = await open(browser, baseURL, view, "light");
+      // WebKit on Linux presents no frame of a video that is outside the viewport, so the clip is brought into view first
+      await scrollToStep(page, 0);
       await waitForWalker(page);
       let cases = 0;
       let worst = Infinity;

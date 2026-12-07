@@ -253,6 +253,31 @@ function hasFigure(ctx: Ctx, width: number, height: number): boolean {
   }
 }
 
+/** The clip's backdrop is transparent: all four corners of the drawn frame have no alpha. A frame decoded without its alpha plane (an engine that plays the HEVC clip but drops its alpha) is opaque there and would lay a solid slab over the runway. */
+export function clipHasAlpha(ctx: Ctx, width: number, height: number): boolean {
+  const patch = 8;
+  try {
+    for (const [x, y] of [
+      [0, 0],
+      [width - patch, 0],
+      [0, height - patch],
+      [width - patch, height - patch],
+    ]) {
+      const sample = ctx.getImageData(
+        Math.max(0, x),
+        Math.max(0, y),
+        patch,
+        patch,
+      ).data;
+      for (let i = 3; i < sample.length; i += 4)
+        if (sample[i] > 8) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface PaintResult {
   /** The canvas shows the figure and can replace the video. */
   drawn: boolean;

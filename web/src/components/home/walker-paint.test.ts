@@ -8,6 +8,7 @@ import { WALKER_FEET, WALKER_SOLES, WALKER_SOLE_Y } from "@/data/walker-feet";
 import {
   GRAIN_GAIN,
   GRAIN_TILE,
+  clipHasAlpha,
   REFLECTION_MAX,
   WALKER_H,
   WALKER_W,
@@ -299,6 +300,53 @@ describe("grainTileData", () => {
     expect(Math.sqrt(sumSquares / count)).toBeGreaterThan(0.95);
     expect(Math.sqrt(sumSquares / count)).toBeLessThan(1.02);
     expect(max).toBeLessThanOrEqual(255);
+  });
+});
+
+describe("clipHasAlpha", () => {
+  const corners = (alphaAt: (x: number, y: number) => number) =>
+    ({
+      getImageData: vi.fn((x: number, y: number) => ({
+        data: new Uint8ClampedArray([9, 9, 9, alphaAt(x, y)]),
+      })),
+    }) as unknown as CanvasRenderingContext2D;
+
+  it("reads all four corners and passes a frame whose backdrop is transparent", () => {
+    const ctx = corners(() => 0);
+    expect(clipHasAlpha(ctx, 200, 300)).toBe(true);
+    const reads = (ctx.getImageData as ReturnType<typeof vi.fn>).mock.calls;
+    expect(reads.map((call) => [call[0], call[1]])).toEqual([
+      [0, 0],
+      [192, 0],
+      [0, 292],
+      [192, 292],
+    ]);
+  });
+
+  it("fails a frame that is opaque in any corner", () => {
+    expect(
+      clipHasAlpha(
+        corners(() => 255),
+        200,
+        300,
+      ),
+    ).toBe(false);
+    expect(
+      clipHasAlpha(
+        corners((x, y) => (x > 0 && y > 0 ? 255 : 0)),
+        200,
+        300,
+      ),
+    ).toBe(false);
+  });
+
+  it("fails where the pixels cannot be read", () => {
+    const ctx = {
+      getImageData: vi.fn(() => {
+        throw new Error("tainted");
+      }),
+    } as unknown as CanvasRenderingContext2D;
+    expect(clipHasAlpha(ctx, 200, 300)).toBe(false);
   });
 });
 

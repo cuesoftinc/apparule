@@ -7,7 +7,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import {
@@ -200,7 +200,8 @@ function layout({
   };
 }
 
-function fakeContext(figure: boolean) {
+// `corners` is the alpha of the clip's corners: 0 for a clip decoded with alpha, 255 for one decoded without.
+function fakeContext(figure: boolean, corners = 0) {
   const ctx = {
     canvas: {},
     globalAlpha: 1,
@@ -210,8 +211,11 @@ function fakeContext(figure: boolean) {
     drawImage: vi.fn(),
     fillRect: vi.fn(),
     createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-    getImageData: vi.fn(() => ({
-      data: new Uint8ClampedArray(figure ? [9, 9, 9, 255] : [0, 0, 0, 0]),
+    // the figure probe reads 16 px squares, the corner probe 8 px squares
+    getImageData: vi.fn((_x: number, _y: number, w: number) => ({
+      data: new Uint8ClampedArray(
+        w === 8 ? [9, 9, 9, corners] : figure ? [9, 9, 9, 255] : [0, 0, 0, 0],
+      ),
     })),
   };
   ctx.canvas = ctx;
@@ -419,7 +423,9 @@ describe("FashionCalendar pinned slideshow", () => {
       expect(video.getAttribute("aria-hidden")).toBe("true");
       expect(video.className).toContain("pointer-events-none");
       expect(video.className).toContain("no-native-controls");
-      expect(video.className.split(" ")).toContain("invisible");
+      expect(video.className.split(" ")).toContain("opacity-0");
+      expect(video.className.split(" ")).not.toContain("invisible");
+      expect(video.className.split(" ")).not.toContain("hidden");
     }
     expect(server.querySelector("video")!.hasAttribute("muted")).toBe(true);
     expect(container.querySelector("video")!.muted).toBe(true);
@@ -933,7 +939,111 @@ describe("FashionCalendar pinned slideshow", () => {
     expect(Number(reflection.style.opacity)).toBe(0);
   });
 
-  it("keeps her poster frame and the hidden video when the canvas draw leaves no figure", () => {
+  it("drops the HEVC clip for the WebM when its frame decodes without alpha, and shows the canvas only for a frame with alpha", () => {
+    let corners = 255;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      (() => fakeContext(true, corners)) as never,
+    );
+    const rig = layout();
+    const { container } = render(<FashionCalendar today={TODAY} />);
+    const video = container.querySelector("video")!;
+    let current = "http://localhost/landing/fashion-weeks/walker.mov";
+    Object.defineProperty(video, "currentSrc", {
+      configurable: true,
+      get: () => current,
+    });
+    Object.defineProperty(video, "readyState", { value: 4 });
+    const canvas = screen.getByTestId("fashion-walker-canvas");
+    expect(video.querySelectorAll("source")).toHaveLength(2);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+    rig.scrollTo(2);
+    expect(canvas.style.opacity).toBe("");
+    expect(poster().style.opacity).toBe("");
+    expect(
+      [...video.querySelectorAll("source")].map((s) => s.getAttribute("src")),
+    ).toEqual(["/landing/fashion-weeks/walker.webm"]);
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+    // the WebM arrives with its alpha plane
+    current = "http://localhost/landing/fashion-weeks/walker.webm";
+    corners = 0;
+    rig.scrollTo(3);
+    expect(canvas.style.opacity).toBe("1");
+    expect(poster().style.opacity).toBe("0");
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the HEVC clip when its frame carries alpha", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      (() => fakeContext(true, 0)) as never,
+    );
+    const rig = layout();
+    const { container } = render(<FashionCalendar today={TODAY} />);
+    const video = container.querySelector("video")!;
+    Object.defineProperty(video, "currentSrc", {
+      value: "http://localhost/landing/fashion-weeks/walker.mov",
+    });
+    Object.defineProperty(video, "readyState", { value: 4 });
+    rig.scrollTo(2);
+    expect(screen.getByTestId("fashion-walker-canvas").style.opacity).toBe("1");
+    expect(video.querySelectorAll("source")).toHaveLength(2);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps trying on its own until a frame draws her, with no scroll and no event", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      (() => fakeContext(true)) as never,
+    );
+    layout();
+    const { container } = render(<FashionCalendar today={TODAY} />);
+    const video = container.querySelector("video")!;
+    let ready = 0;
+    Object.defineProperty(video, "readyState", { get: () => ready });
+    const canvas = screen.getByTestId("fashion-walker-canvas");
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 350));
+    });
+    expect(canvas.style.opacity).toBe("");
+    ready = 4;
+    await waitFor(() => expect(canvas.style.opacity).toBe("1"));
+    expect(poster().style.opacity).toBe("0");
+  });
+
+  it("repaints on each frame the browser presents, where it reports them, until a frame draws her", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      (() => fakeContext(true)) as never,
+    );
+    const callbacks: (() => void)[] = [];
+    Object.defineProperty(
+      HTMLVideoElement.prototype,
+      "requestVideoFrameCallback",
+      {
+        configurable: true,
+        value: (callback: () => void) => callbacks.push(callback),
+      },
+    );
+    try {
+      layout();
+      const { container } = render(<FashionCalendar today={TODAY} />);
+      const video = container.querySelector("video")!;
+      let ready = 0;
+      Object.defineProperty(video, "readyState", { get: () => ready });
+      const canvas = screen.getByTestId("fashion-walker-canvas");
+      expect(callbacks).toHaveLength(1);
+      act(() => callbacks.splice(0).forEach((callback) => callback()));
+      expect(canvas.style.opacity).toBe("");
+      expect(callbacks).toHaveLength(1);
+      ready = 4;
+      act(() => callbacks.splice(0).forEach((callback) => callback()));
+      expect(canvas.style.opacity).toBe("1");
+      expect(callbacks).toHaveLength(0);
+    } finally {
+      delete (
+        HTMLVideoElement.prototype as { requestVideoFrameCallback?: unknown }
+      ).requestVideoFrameCallback;
+    }
+  });
+
+  it("keeps her poster frame and the transparent video when the canvas draw leaves no figure", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       (() => fakeContext(false)) as never,
     );
@@ -963,7 +1073,7 @@ describe("FashionCalendar pinned slideshow", () => {
     rig.scrollTo(2);
     rig.scrollTo(3);
     expect(video.style.visibility).toBe("");
-    expect(video.className.split(" ")).toContain("invisible");
+    expect(video.className.split(" ")).toContain("opacity-0");
     expect(poster().style.opacity).toBe("");
     expect(screen.getByTestId("fashion-walker-canvas").style.opacity).toBe("");
   });
