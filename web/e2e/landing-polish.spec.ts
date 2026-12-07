@@ -151,7 +151,7 @@ function measure({ maxLine, tol }: { maxLine: number; tol: number }) {
       );
   }
 
-  // 6. the trust card hugs its checks: nothing empty below the last one
+  // 6. the trust card hugs its checks: nothing empty below the last one, no row stretched past its content
   const rows = [...landing.querySelectorAll<HTMLElement>("[data-checks] > li")];
   if (rows.length !== 3) out.push(`${rows.length} trust checks read`);
   else {
@@ -164,6 +164,23 @@ function measure({ maxLine, tol }: { maxLine: number; tol: number }) {
       out.push(
         `trust checks leave ${(card.bottom - pad - last.bottom).toFixed(0)}px empty below them`,
       );
+    // and no row is taller than its own content: the card's height is its checks, never spread rows
+    for (const row of rows) {
+      const rs = getComputedStyle(row);
+      const content = Math.max(
+        ...[...row.children].map((c) => c.getBoundingClientRect().height),
+      );
+      const spare =
+        row.getBoundingClientRect().height -
+        content -
+        parseFloat(rs.paddingTop) -
+        parseFloat(rs.paddingBottom) -
+        parseFloat(rs.borderTopWidth);
+      if (spare > tol)
+        out.push(
+          `trust check "${(row.textContent ?? "").slice(0, 20)}" holds ${spare.toFixed(0)}px of empty space`,
+        );
+    }
   }
 
   // 7. a section lead runs no wider than the master's Section Header (900 px)
@@ -211,11 +228,20 @@ function measure({ maxLine, tol }: { maxLine: number; tol: number }) {
     }
     if (lines.size < 2) continue;
     readParas += 1;
+    // the room is the parent's content width less the paragraph's own padding, up to the master's widest lead (900 px)
     const cs = getComputedStyle(p);
-    const room =
-      p.getBoundingClientRect().width -
-      parseFloat(cs.paddingLeft) -
-      parseFloat(cs.paddingRight);
+    const parent = p.parentElement!;
+    const ps = getComputedStyle(parent);
+    const room = Math.min(
+      900,
+      parent.getBoundingClientRect().width -
+        parseFloat(ps.paddingLeft) -
+        parseFloat(ps.paddingRight) -
+        parseFloat(ps.borderLeftWidth) -
+        parseFloat(ps.borderRightWidth) -
+        parseFloat(cs.paddingLeft) -
+        parseFloat(cs.paddingRight),
+    );
     const widest = Math.max(
       ...[...lines.values()].map((l) => l.right - l.left),
     );
