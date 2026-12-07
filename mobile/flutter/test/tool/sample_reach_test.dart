@@ -184,7 +184,8 @@ void main() {
     );
     write(
       'core/utils/rates.dart',
-      "const r = [(currency: 'GBP', perUnit: 1650), (currency: 'EUR', perUnit: 1400)];\n",
+      "const r = [(currency: 'GBP', perUnit: 1650), "
+          "(currency: 'EUR', perUnit: 1400)];\n",
     );
     write(
       'core/utils/bands.dart',
@@ -214,7 +215,7 @@ void main() {
         "import 'package:apparule/src/core/sample/sample_media.dart';\n"
         "const a = '/social/avatars/a.jpg';\n"
         "final c = x ?? 'NGN';\n"
-        "final f = CameraServiceFake();\n",
+        'final f = CameraServiceFake();\n',
       );
     }
     expect(scan(), isEmpty);

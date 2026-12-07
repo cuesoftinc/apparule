@@ -13,8 +13,8 @@ final RegExp _sampleFactory = RegExp(r'\b([A-Z]\w*)\.(sample\w*)\(');
 final RegExp _fakeBuilt = RegExp(r'\b([A-Z]\w*Fake)(?:\.\w+)?\(');
 final RegExp _fakeClass = RegExp(r'\bclass\s+([A-Z]\w*Fake)\b');
 final RegExp _providerName = RegExp(r'\b(\w+Provider)\s*=');
-final RegExp _seedPath = RegExp(r"'(/(?:demo|social)/[^']*)'");
-final RegExp _devBundle = RegExp(r"'(assets/seed/dev[^']*)'");
+final RegExp _seedPath = RegExp("'(/(?:demo|social)/[^']*)'");
+final RegExp _devBundle = RegExp("'(assets/seed/dev[^']*)'");
 final RegExp _rateRow = RegExp(
   r"(?:currency:\s*'[A-Z]{3}',\s*\w+:\s*\d|'[A-Z]{3}'\s*:\s*\d)",
 );
