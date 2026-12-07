@@ -440,7 +440,7 @@ test.describe("Landing — cards match the in-app redesigns", () => {
       "#marketplace article[aria-label^='Sample post']",
     );
     const sizes = await post
-      .locator("div[aria-hidden='true'] > span")
+      .locator("div[aria-hidden='true'] > span:not(:empty)")
       .evaluateAll((els) =>
         els.map((el) => {
           const box = el.getBoundingClientRect();

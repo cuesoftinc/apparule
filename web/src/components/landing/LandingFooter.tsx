@@ -26,11 +26,11 @@ export function LandingFooter() {
             >
               <BrandWordmark className="block h-7 w-auto" />
             </a>
-            <p className={clsx(ty("body"), "max-w-[320px]")}>
+            <p className={clsx(ty("body"), "lg:max-w-[320px]")}>
               {FOOTER.tagline}
             </p>
           </Reveal>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-6 max-lg:-ml-2 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
             {columns.map((column) => (
               <Reveal
                 as="nav"

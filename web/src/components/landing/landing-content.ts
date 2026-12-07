@@ -183,7 +183,7 @@ export const SPONSORED: Record<string, LookContent> = {
     city: "Ibadan",
     price: "₦98,000",
     picture: "sponsored-iro-buba",
-    position: "50% 12%",
+    position: "50% 0%",
     alt: "A woman in a printed wax-cloth blouse and long skirt",
   },
 };

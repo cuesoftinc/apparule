@@ -11,7 +11,7 @@ export const TYPE = {
   hero: "font-ln-display font-bold text-[36px] leading-[42px] min-[744px]:text-[52px] min-[744px]:leading-[58px] xl:text-[64px] xl:leading-[68px] text-pretty",
   section:
     "font-ln-display font-bold text-[26px] leading-8 min-[744px]:text-[34px] min-[744px]:leading-10 lg:text-[40px] lg:leading-[46px] text-balance",
-  lead: "font-ln-body font-normal text-[14px] leading-[21px] min-[744px]:text-base min-[744px]:leading-6 lg:text-[18px] lg:leading-7 text-balance",
+  lead: "font-ln-body font-normal text-[14px] leading-[21px] min-[744px]:text-base min-[744px]:leading-6 lg:text-[18px] lg:leading-7 text-pretty",
   heading:
     "font-ln-display font-medium text-[18px] leading-[22px] text-balance",
   body: "font-ln-body font-normal text-[14px] leading-[21px] text-pretty",

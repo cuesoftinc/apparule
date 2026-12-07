@@ -13,21 +13,22 @@ import {
   SectionHeader,
 } from "./parts";
 
-const LOOK_SIZES = "(min-width: 1024px) 224px, (min-width: 744px) 184px, 172px";
+const LOOK_SIZES = "(min-width: 1024px) 320px, (min-width: 744px) 200px, 172px";
 
-// Marketplace: the feed leads. One grid of three tracks (post, two look
-// columns); the post spans both rows and the four cards fill two equal rows.
-// The header sits beside the grid from 1280 px; narrower, above it, so the
-// look cards keep their width.
+// Marketplace: the feed leads. One grid of three tracks in the master's
+// proportion (post 365, two look columns of 224); the post spans both rows and
+// the four cards fill two equal rows. The header (315 wide, as the master)
+// sits beside the grid from 1280 px; narrower, above it, so the look cards
+// keep their width and the grid scales up to fill the row.
 export function Marketplace() {
   const copy = SECTION_COPY.marketplace;
   return (
     <Section id="marketplace" tone="surface" labelledBy="marketplace-heading">
-      <div className="grid gap-8 min-[744px]:gap-10 xl:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="grid gap-8 min-[744px]:gap-10 xl:grid-cols-[315px_minmax(0,1fr)]">
         <SectionHeader {...copy} titleId="marketplace-heading" />
         <div
           data-grid="market"
-          className="grid grid-cols-2 gap-4 min-[744px]:auto-rows-fr min-[744px]:grid-cols-[280px_1fr_1fr]"
+          className="grid grid-cols-2 gap-4 min-[744px]:auto-rows-fr min-[744px]:grid-cols-[280px_1fr_1fr] lg:grid-cols-[minmax(0,365fr)_minmax(0,224fr)_minmax(0,224fr)]"
         >
           <Reveal
             tilt
@@ -37,7 +38,7 @@ export function Marketplace() {
           >
             <FeedPost
               post={MARKET_POST}
-              sizes="(min-width: 744px) 280px, 361px"
+              sizes="(min-width: 1024px) 530px, (min-width: 744px) 280px, 361px"
               span
             />
           </Reveal>

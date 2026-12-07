@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { LandingImage } from "./LandingImage";
 import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
@@ -9,9 +8,9 @@ import { Reveal } from "./motion/Reveal";
 import {
   DesignerCard,
   FeedPost,
-  LEAD_MEASURE,
   LandingButton,
   Section,
+  keepLastWords,
 } from "./parts";
 
 // Runway Tile: the walk picture with a real Runway Walk clip over it and its
@@ -54,13 +53,8 @@ export function Hero() {
           >
             {HERO.headline}
           </Reveal>
-          <Reveal
-            as="p"
-            on="load"
-            index={3}
-            className={clsx(ty("lead"), LEAD_MEASURE)}
-          >
-            {HERO.lead}
+          <Reveal as="p" on="load" index={3} className={ty("lead")}>
+            {keepLastWords(HERO.lead)}
           </Reveal>
           <Reveal on="load" index={4}>
             <StoreBadges />

@@ -131,8 +131,17 @@ export function LandingButton({
   );
 }
 
-/** The lead under a section title never runs past about 70 characters a line. */
-export const LEAD_MEASURE = "max-w-[31em]";
+/** The lead under a section title runs as wide as the master's Section Header (900 px). */
+const LEAD_MEASURE = "max-w-[900px]";
+
+/** A card's line stops at the master's longest drawn line (about 106 characters), so a full-width card on a tablet never runs longer. */
+const BODY_MEASURE = "max-w-[46em]";
+
+/** Joins the last two words, so a lead or card line never ends on one word alone. */
+export function keepLastWords(text: string): string {
+  const at = text.lastIndexOf(" ");
+  return at > 0 ? `${text.slice(0, at)}\u00a0${text.slice(at + 1)}` : text;
+}
 
 export function SectionHeader({
   eyebrow,
@@ -162,7 +171,9 @@ export function SectionHeader({
         <SplitWords text={title} />
       </Heading>
       {subtitle ? (
-        <p className={clsx(ty("lead"), LEAD_MEASURE)}>{subtitle}</p>
+        <p className={clsx(ty("lead"), LEAD_MEASURE)}>
+          {keepLastWords(subtitle)}
+        </p>
       ) : null}
     </Reveal>
   );
@@ -310,7 +321,7 @@ const CARD_BODY = "flex min-h-[118px] flex-col items-start gap-1 p-3";
 /** The last row of a card body (the Fits You badge, the Follow pill): on the bottom edge, so it lines up across cards. */
 const CARD_ACTION = "mt-auto flex items-center";
 
-/** The photo of a look or designer card: at least `minHeight`, and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
+/** The photo of a look or designer card: at least `minHeight` (or the `--card-photo` its grid sets, so a wide card keeps the master's proportion and never crops a face), and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
 function CardPhoto({
   minHeight,
   children,
@@ -319,7 +330,11 @@ function CardPhoto({
   children: ReactNode;
 }) {
   return (
-    <div data-photo="" className="relative w-full flex-1" style={{ minHeight }}>
+    <div
+      data-photo=""
+      className="relative w-full flex-1"
+      style={{ minHeight: `max(${minHeight}px, var(--card-photo, 0px))` }}
+    >
       {children}
     </div>
   );
@@ -448,7 +463,9 @@ export function FeatureCard({
         <p className={clsx(ty("eyebrow"), "w-full")}>{eyebrow}</p>
       ) : null}
       <h3 className={clsx(ty("heading"), "w-full")}>{title}</h3>
-      <p className={clsx(ty("body"), LEAD_MEASURE, "w-full")}>{body}</p>
+      <p className={clsx(ty("body"), BODY_MEASURE, "w-full")}>
+        {keepLastWords(body)}
+      </p>
       {children}
     </article>
   );

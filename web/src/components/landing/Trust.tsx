@@ -9,7 +9,8 @@ import { Section, SectionHeader } from "./parts";
 
 // Trust: copy, two app screens (the vault and the age check) and the three
 // checks on a three-track row (400, 342, the rest); stacked on phones and
-// tablets.
+// tablets. The checks card hugs its three rows, as the master draws it: top
+// of the row from 1280, centred beside the phones on tablets.
 export function Trust() {
   return (
     <Section id="trust" tone="ground" labelledBy="trust-heading">
@@ -46,13 +47,13 @@ export function Trust() {
           stagger
           tilt
           radius={20}
-          className="m-0 flex list-none flex-col gap-2 rounded-[20px] border border-ln-line bg-ln-raised p-4"
+          className="m-0 flex list-none flex-col gap-2 self-center rounded-[20px] border border-ln-line bg-ln-raised p-4 xl:self-start"
         >
           {TRUST_CHECKS.map((check, index) => (
             <li
               key={check.title}
               className={clsx(
-                "flex flex-1 items-center gap-3 py-3",
+                "flex items-center gap-3 py-3",
                 index > 0 && "border-t border-ln-line",
               )}
             >
