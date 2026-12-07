@@ -26,7 +26,7 @@ SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile caption-boxes og og-check web-glyph walker-clip ankara-print \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release caption-boxes og og-check web-glyph walker-clip ankara-print \
         test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
@@ -170,6 +170,33 @@ ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scen
 
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
+
+# Store releases of the prod flavor (docs/mobile-release.md); every credential comes from the environment.
+MOBILE_STORE = cd mobile/flutter && FLUTTER=$(FLUTTER) DART=$(DART)
+FLUTTER ?= flutter
+DART    ?= dart
+
+mobile-store-env: ## Write mobile/flutter/env/prod.json for a store build (API_URL from STORE_API_URL, default the staging API)
+	$(MOBILE_STORE) tool/store/write_prod_env.sh
+
+mobile-store-preflight: ## Refuse a store build whose env carries dev switches or whose code shows sample data on prod paths (exit 3)
+	$(MOBILE_STORE) tool/store/preflight.sh
+
+mobile-ios-archive: ## Signed prod iOS archive under team NRV8VYHXC8 (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 or ASC_KEY_PATH)
+	$(MOBILE_STORE) tool/store/ios_release.sh archive
+
+mobile-ios-upload: ## Upload the prod iOS archive to App Store Connect for TestFlight (same App Store Connect key)
+	$(MOBILE_STORE) tool/store/ios_release.sh upload
+
+mobile-android-bundle: ## Prod Android app bundle signed with the upload key (APPARULE_ANDROID_KEYSTORE_PATH or _BASE64, _PASSWORD, APPARULE_ANDROID_KEY_ALIAS, APPARULE_ANDROID_KEY_PASSWORD)
+	$(MOBILE_STORE) tool/store/android_release.sh bundle
+
+mobile-android-upload: ## Release the prod bundle to Google Play (TRACK=internal, RELEASE_STATUS=draft; ACCESS_TOKEN or PLAY_SERVICE_ACCOUNT and GCLOUD_ACCOUNT)
+	$(MOBILE_STORE) tool/store/android_release.sh upload
+
+mobile-ios-release: mobile-ios-archive mobile-ios-upload ## Archive and upload the prod iOS app in one go
+
+mobile-android-release: mobile-android-bundle mobile-android-upload ## Build and release the prod Android bundle in one go
 
 verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-media verify-web ## Run every service's tests and checks
 
