@@ -64,6 +64,20 @@ jobs:
       - name: Check deploy statements
         run: make check-dd-version
 
+  credential-scripts:
+    name: scripts · no secret in a command's arguments
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check scripts pass no secret as an argument
+        run: make check-secret-args
+
+      - name: Run the credential scripts against stub curl, gcloud and psql
+        run: make test-credential-scripts
+
   common:
     name: api/common · vet + test + build
     runs-on: ubuntu-latest
