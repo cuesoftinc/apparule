@@ -15,6 +15,7 @@ import { useCallback, useRef, useState } from "react";
 import type { MeasurementSession } from "@/models";
 import { ApiError } from "@/lib/api";
 import { vaultRepo } from "@/models/repositories/vault-repo";
+import { isSafetyCheckUnavailable } from "@/models/repositories/upload";
 import { isQcCode } from "@/components/dashboard/vault/qc-rows";
 import { uuid } from "@/lib/uuid";
 
@@ -44,6 +45,30 @@ export interface QcFailure {
   poses: CapturePose[];
 }
 
+/**
+ * Why photos were not measured, when no quality check names it: each has its
+ * own state that says what happened and what to do (flows/upload-gate.md).
+ */
+export type CaptureProblem =
+  /** Several refusals paused this account's uploads; the message says until when. */
+  | { kind: "paused"; message: string }
+  /** The safety check did not answer, even after waiting for it to start. */
+  | { kind: "safety_unavailable" }
+  /** This deployment takes no photos (503 capability_unavailable). */
+  | { kind: "uploads_off" }
+  /** The network or the pipeline was away. */
+  | { kind: "network" };
+
+export function captureProblem(error: unknown): CaptureProblem {
+  if (error instanceof ApiError) {
+    if (error.code === "uploads_paused")
+      return { kind: "paused", message: error.message };
+    if (error.code === "capability_unavailable") return { kind: "uploads_off" };
+    if (isSafetyCheckUnavailable(error)) return { kind: "safety_unavailable" };
+  }
+  return { kind: "network" };
+}
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -53,7 +78,8 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
   const [pending, setPending] = useState<MeasurementSession | null>(null);
   const [qcFailure, setQcFailure] = useState<QcFailure | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [uploadFailed, setUploadFailed] = useState(false);
+  const [problem, setProblem] = useState<CaptureProblem | null>(null);
+  const [safetyStarting, setSafetyStarting] = useState(false);
   const keyRef = useRef<string>("");
 
   const upload = useCallback(
@@ -66,7 +92,8 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
       // both images ride one request with one key).
       keyRef.current = uuid();
       setQcFailure(null);
-      setUploadFailed(false);
+      setProblem(null);
+      setSafetyStarting(false);
       setPhase("processing");
       setPreviewUrl(URL.createObjectURL(imageFront));
       const [outcome] = await Promise.allSettled([
@@ -75,21 +102,23 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
           imageSide,
           heightCm,
           keyRef.current,
+          () => setSafetyStarting(true),
         ),
         delay(PROCESSING_MS),
       ]);
       // Both settle together; the delay only paces the constellation.
       await delay(0);
+      setSafetyStarting(false);
       if (outcome.status === "fulfilled") {
         setPending(outcome.value);
         setPhase("results");
         return "results";
       }
       const e = outcome.reason;
-      // Anything but a quality-check refusal is a failed upload: the photos
-      // were never read, so the person tries again with the same files.
+      // Anything but a quality-check refusal: the photos were never read, and
+      // the state says why and what the person can do.
       if (!(e instanceof ApiError) || !isQcCode(e.code)) {
-        setUploadFailed(true);
+        setProblem(captureProblem(e));
         setPhase("idle");
         setPreviewUrl(null);
         return "error";
@@ -131,7 +160,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
     const stale = pending;
     setPending(null);
     setQcFailure(null);
-    setUploadFailed(false);
+    setProblem(null);
     setPhase("idle");
     setPreviewUrl(null);
     if (stale) {
@@ -144,7 +173,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
   /** The person closed the flow: the failure and its rows go away. */
   const dismiss = useCallback(() => {
     setQcFailure(null);
-    setUploadFailed(false);
+    setProblem(null);
     setPhase("idle");
     setPreviewUrl(null);
   }, []);
@@ -164,7 +193,8 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
     phase,
     pending,
     qcFailure,
-    uploadFailed,
+    problem,
+    safetyStarting,
     previewUrl,
     upload,
     save,

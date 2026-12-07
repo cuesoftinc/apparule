@@ -21,8 +21,22 @@ const QC_TITLE: Record<QcFailCode, string> = {
   arms_position: "Arms are hiding your waist line",
   too_far: "Too far from the camera",
   not_measurable: "We couldn't read your body",
-  refused_unsafe: "This photo can't be used",
+  refused_unsafe: "It didn't pass the safety check",
 };
+
+/**
+ * Codes the upload gateway answers before the quality check runs: nothing was
+ * checked for quality, so no row passes, and the gateway's own sentence is the
+ * detail (flows/upload-gate.md: shown as given).
+ */
+const GATEWAY_CODES = new Set<QcFailCode>([
+  "undecodable_image",
+  "refused_unsafe",
+]);
+
+export function isGatewayCode(code: string): boolean {
+  return isQcCode(code) && GATEWAY_CODES.has(code);
+}
 
 /** Codes whose guidance already says what to retake, so no suffix is added. */
 const COMPLETE_GUIDANCE = new Set<QcFailCode>([
@@ -52,12 +66,14 @@ export function qcRows(failure: {
   code: string;
   pose: CapturePose;
   poses: CapturePose[];
+  guidance?: string;
 }): QcRow[] {
   if (!isQcCode(failure.code)) return [];
   const code = failure.code;
   const both = failure.poses.length > 1;
+  const gateway = GATEWAY_CODES.has(code);
   const rows: QcRow[] = [];
-  if (!both && failure.pose === "side") {
+  if (!both && !gateway && failure.pose === "side") {
     rows.push({
       key: "front-pass",
       status: "pass",
@@ -70,9 +86,12 @@ export function qcRows(failure: {
     key: `${failure.pose}-fail`,
     status: "fail",
     title: QC_TITLE[code],
-    detail: COMPLETE_GUIDANCE.has(code)
-      ? qcGuidance(code, failure.pose)
-      : `${qcGuidance(code, failure.pose)}, then upload ${retake} again.`,
+    detail:
+      gateway && failure.guidance
+        ? failure.guidance
+        : COMPLETE_GUIDANCE.has(code)
+          ? qcGuidance(code, failure.pose)
+          : `${qcGuidance(code, failure.pose)}, then upload ${retake} again.`,
     trailing: both ? "Both photos" : POSE_TRAILING[failure.pose],
   });
   return rows;

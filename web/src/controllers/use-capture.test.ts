@@ -67,6 +67,7 @@ describe("useCapture", () => {
         side,
         168,
         expect.any(String),
+        expect.any(Function),
       );
     } finally {
       vi.useRealTimers();
@@ -200,14 +201,51 @@ describe("useCapture", () => {
         }),
       );
       expect(await run()).toBe("qc");
-      expect(result.current.uploadFailed).toBe(false);
+      expect(result.current.problem).toBeNull();
 
       createCaptureSession.mockRejectedValueOnce(
         new ApiError("pipeline_busy", "Measuring took too long", 503),
       );
       expect(await run()).toBe("error");
-      expect(result.current.uploadFailed).toBe(true);
+      expect(result.current.problem).toEqual({ kind: "network" });
       expect(result.current.qcFailure).toBeNull();
+
+      // Each answer a capture can get before QC has its own state.
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError(
+          "uploads_paused",
+          "Several of your uploads were turned away, so uploads are paused for now. Try again in 42 minutes.",
+          429,
+        ),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({
+        kind: "paused",
+        message:
+          "Several of your uploads were turned away, so uploads are paused for now. Try again in 42 minutes.",
+      });
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError(
+          "service_unavailable",
+          "Uploads are temporarily unavailable",
+          503,
+          {
+            reason: "moderation_unavailable",
+            retry_after: 30,
+          },
+        ),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "safety_unavailable" });
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("capability_unavailable", "This isn't available", 503, {
+          capability: "uploads_images",
+        }),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "uploads_off" });
 
       createCaptureSession.mockRejectedValueOnce(new TypeError("offline"));
       expect(await run()).toBe("error");

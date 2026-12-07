@@ -1,9 +1,13 @@
 "use client";
 
 // Progress and failure cards of Figma file A, Web pages 07: "Checking Your
-// Photos" while the pipeline reads them, and the upload error with Try Again.
-import { CircleAlert } from "lucide-react";
+// Photos" while the pipeline reads them (and while the safety check starts),
+// and the card for photos that were never read, one per reason.
+import { CircleAlert, ImageOff, CirclePause, ShieldAlert } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { CaptureProblem } from "@/controllers/use-capture";
+import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { DialogAction } from "./DialogAction";
 import { VaultDialog } from "./VaultDialog";
 
@@ -11,10 +15,13 @@ export function CheckingDialog({
   open,
   onOpenChange,
   previewUrl,
+  safetyStarting = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   previewUrl: string | null;
+  /** The safety check is starting after a quiet spell; the photos are sent again. */
+  safetyStarting?: boolean;
 }) {
   // The bar eases toward 90 percent while the photos are read.
   const [grown, setGrown] = useState(false);
@@ -49,10 +56,17 @@ export function CheckingDialog({
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-body font-semibold text-text">
-            Checking your photos
+            {safetyStarting
+              ? "Starting the safety check"
+              : "Checking your photos"}
           </span>
-          <span className="text-caption text-text-2">
-            Checking it follows our rules
+          <span
+            className="text-caption text-text-2"
+            data-testid="capture-processing-detail"
+          >
+            {safetyStarting
+              ? "It starts up after a quiet spell, which can take up to a minute. We send your photos again as soon as it answers."
+              : "Checking it follows our rules"}
           </span>
           <div
             aria-hidden
@@ -69,15 +83,53 @@ export function CheckingDialog({
   );
 }
 
+const PROBLEM_COPY: Record<
+  CaptureProblem["kind"],
+  { icon: LucideIcon; title: string; body: string; retry: boolean }
+> = {
+  network: {
+    icon: CircleAlert,
+    title: "Couldn’t upload your photos",
+    body: "Check your connection and try again. Your photos stay on this device until they upload.",
+    retry: true,
+  },
+  safety_unavailable: {
+    icon: ShieldAlert,
+    title: "The safety check isn’t answering",
+    body: "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+    retry: true,
+  },
+  paused: {
+    icon: CirclePause,
+    title: "Photo uploads are paused",
+    body: "",
+    retry: false,
+  },
+  uploads_off: {
+    icon: ImageOff,
+    title: CAPABILITY_COPY.uploads_images.title,
+    body: CAPABILITY_COPY.uploads_images.body,
+    retry: false,
+  },
+};
+
 export function UploadErrorDialog({
   open,
   onOpenChange,
+  problem,
   onRetry,
+  onEnterManually,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  problem: CaptureProblem;
   onRetry: () => void;
+  onEnterManually: () => void;
 }) {
+  const copy = PROBLEM_COPY[problem.kind];
+  const Icon = copy.icon;
+  // The pause names its own end: its sentence is shown as the API gives it.
+  const body = problem.kind === "paused" ? problem.message : copy.body;
   return (
     <VaultDialog
       open={open}
@@ -88,24 +140,30 @@ export function UploadErrorDialog({
     >
       <div
         role="alert"
+        data-problem={problem.kind}
         className="flex flex-col items-center gap-2 px-10 py-10 text-center"
       >
         <span
           aria-hidden
           className="mb-2 grid size-[60px] place-items-center rounded-pill bg-border/30 text-error"
         >
-          <CircleAlert size={28} />
+          <Icon size={28} />
         </span>
-        <h3 className="text-body-lg font-semibold text-text">
-          Couldn’t upload your photos
-        </h3>
-        <p className="max-w-[260px] text-body text-text-2">
-          Check your connection and try again. Your photos stay on this device
-          until they upload.
-        </p>
-        <DialogAction kind="primary" onClick={onRetry} className="mt-3">
-          Try Again
-        </DialogAction>
+        <h3 className="text-body-lg font-semibold text-text">{copy.title}</h3>
+        <p className="max-w-[320px] text-body text-text-2">{body}</p>
+        <div className="mt-3 flex flex-wrap justify-center gap-3">
+          {copy.retry ? (
+            <DialogAction kind="primary" onClick={onRetry}>
+              Try Again
+            </DialogAction>
+          ) : null}
+          <DialogAction
+            kind={copy.retry ? "secondary" : "primary"}
+            onClick={onEnterManually}
+          >
+            Enter Manually
+          </DialogAction>
+        </div>
       </div>
     </VaultDialog>
   );

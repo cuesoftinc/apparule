@@ -15,6 +15,40 @@ import {
 } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
 
+/**
+ * Designated fixture names for what the gateway and api/common answer before
+ * QC: an upload pause (429), a safety check that is starting (503 on the
+ * first send of a key, then measured) and one that stays down (503).
+ */
+const startedOnce = new Set<string>();
+const SAFETY_DOWN = {
+  reason: "moderation_unavailable",
+  retry_after: 30,
+};
+
+function gatewayFixture(names: string, key: string | null) {
+  if (names.includes("uploads_paused")) {
+    throw new MockApiError(
+      "uploads_paused",
+      "Several of your uploads were turned away, so uploads are paused for now. Try again in 42 minutes.",
+      429,
+    );
+  }
+  const starting = names.includes("safety_starting");
+  if (
+    names.includes("safety_down") ||
+    (starting && !startedOnce.has(key ?? names))
+  ) {
+    if (starting) startedOnce.add(key ?? names);
+    throw new MockApiError(
+      "service_unavailable",
+      "Uploads are temporarily unavailable; try again shortly",
+      503,
+      SAFETY_DOWN,
+    );
+  }
+}
+
 export async function GET(request: Request) {
   return handle(() => {
     const sessions = getStore().sessionsFor(actorUsername(request));
@@ -52,6 +86,7 @@ export async function POST(request: Request) {
           422,
         );
       }
+      gatewayFixture(`${imageFront.name} ${imageSide.name}`.toLowerCase(), key);
       const height = Number(form.get("input_height_cm"));
       const session = store.idempotent(
         key ? `${actor}:POST/me/sessions:${key}` : null,

@@ -2,7 +2,7 @@
 // api/common answers with an upload ticket; the files go to api/uploads
 // (POST /api/v1/uploads, through the web's /api proxy) with the ticket as
 // their only credential, and the client polls common for the result.
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 
 /** The ticket api/common returns with a session or a media batch. */
 export interface UploadTicket {
@@ -12,6 +12,15 @@ export interface UploadTicket {
   max_files: number;
   max_bytes: number;
   expires_at: string;
+}
+
+/** The gateway's 503 when the safety check did not answer (it fails closed). */
+export function isSafetyCheckUnavailable(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 503 &&
+    error.details?.reason === "moderation_unavailable"
+  );
 }
 
 /** POST the files to the gateway: `field -> file` (one or more per field). */

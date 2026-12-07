@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isQcCode, qcRows } from "./qc-rows";
+import { isGatewayCode, isQcCode, qcRows } from "./qc-rows";
 
 describe("qcRows", () => {
   it("passes the front photo and asks for the side photo again", () => {
@@ -45,20 +45,33 @@ describe("qcRows", () => {
     expect(rows[0]!.detail).toMatch(/^We couldn't read your measurements/);
   });
 
-  it("a photo the safety check refused keeps the gateway's sentence and asks for that photo only", () => {
+  it("a photo the safety check refused shows the gateway's sentence and claims no check passed", () => {
+    const sentence =
+      "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.";
     const rows = qcRows({
       code: "refused_unsafe",
       pose: "side",
       poses: ["side"],
+      guidance: sentence,
     });
-    expect(rows).toHaveLength(2);
-    expect(rows[1]).toMatchObject({
+    // The gateway refused before the quality check: nothing passed it.
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
       status: "fail",
-      title: "This photo can't be used",
-      detail:
-        "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+      title: "It didn't pass the safety check",
+      detail: sentence,
       trailing: "Side photo",
     });
+    expect(sentence.startsWith(rows[0]!.title)).toBe(false);
+  });
+
+  it("every code the gateway answers before QC passes no row", () => {
+    for (const code of ["refused_unsafe", "undecodable_image"]) {
+      expect(isGatewayCode(code)).toBe(true);
+      const rows = qcRows({ code, pose: "side", poses: ["side"] });
+      expect(rows.filter((row) => row.status === "pass")).toEqual([]);
+    }
+    expect(isGatewayCode("blurry")).toBe(false);
   });
 
   it("an unknown code gives no rows and is not a QC code", () => {

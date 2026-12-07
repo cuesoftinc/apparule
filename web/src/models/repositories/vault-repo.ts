@@ -3,11 +3,51 @@
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
 import type { Measurement, MeasurementSession } from "../entities/measurement";
-import { pollUntil, uploadWithTicket, type UploadTicket } from "./upload";
+import {
+  isSafetyCheckUnavailable,
+  pollUntil,
+  uploadWithTicket,
+  type UploadTicket,
+} from "./upload";
 
-/** api/common's answer to a capture create or a retake ticket (§6.1). */
+/**
+ * api/common's answer to a capture create or a retake ticket (§6.1). A retried
+ * create of a session past awaiting_upload carries no ticket.
+ */
 interface CaptureStarted extends MeasurementSession {
-  upload: UploadTicket;
+  upload?: UploadTicket;
+}
+
+/**
+ * The safety check scales to zero (ruling C50): the first photos after a
+ * quiet spell wait for it to start, measured at 52 to 62 s on staging. The
+ * gateway answers 503 moderation_unavailable at once and the instance keeps
+ * starting, so the same photos are sent again with the same ticket, every
+ * SAFETY_RETRY_MS, until SAFETY_WAIT_MS has passed since the first refusal.
+ */
+export const SAFETY_WAIT_MS = 120_000;
+export const SAFETY_RETRY_MS = 15_000;
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Sends again while the safety check starts, up to SAFETY_WAIT_MS; then the 503 stands. */
+async function throughColdStart<T>(
+  send: () => Promise<T>,
+  onSafetyCheckStarting?: () => void,
+): Promise<T> {
+  let deadline: number | null = null;
+  for (;;) {
+    try {
+      return await send();
+    } catch (error) {
+      if (!isSafetyCheckUnavailable(error)) throw error;
+      deadline ??= Date.now() + SAFETY_WAIT_MS;
+      if (Date.now() + SAFETY_RETRY_MS > deadline) throw error;
+      onSafetyCheckStarting?.();
+      await wait(SAFETY_RETRY_MS);
+    }
+  }
 }
 
 /** A capture still being measured, as GET /sessions/{id} reports it. */
@@ -41,6 +81,7 @@ async function captureOnBackend(
   imageSide: File,
   inputHeightCm: number,
   idempotencyKey: string,
+  onSafetyCheckStarting?: () => void,
 ): Promise<MeasurementSession> {
   let started: CaptureStarted | null = null;
   let files: [string, File][] = [
@@ -65,7 +106,15 @@ async function captureOnBackend(
       headers: { "Idempotency-Key": idempotencyKey },
     });
   }
-  await uploadWithTicket(started.upload, files);
+  // A retried create of a session already past its upload has no ticket:
+  // its photos are in, so only the result is read.
+  if (started.upload) {
+    const upload = started.upload;
+    await throughColdStart(
+      () => uploadWithTicket(upload, files),
+      onSafetyCheckStarting,
+    );
+  }
   const id = started.id;
   const result = await pollUntil(
     () => apiFetch<CaptureStatus>(`/v1/sessions/${id}`),
@@ -154,6 +203,7 @@ export const vaultRepo = {
     imageSide: File,
     inputHeightCm: number,
     idempotencyKey: string,
+    onSafetyCheckStarting?: () => void,
   ) => {
     if (!env.testMode) {
       return captureOnBackend(
@@ -161,17 +211,22 @@ export const vaultRepo = {
         imageSide,
         inputHeightCm,
         idempotencyKey,
+        onSafetyCheckStarting,
       );
     }
     const form = new FormData();
     form.set("image_front", imageFront);
     form.set("image_side", imageSide);
     form.set("input_height_cm", String(inputHeightCm));
-    return apiFetch<MeasurementSession>("/v1/me/sessions", {
-      method: "POST",
-      body: form,
-      headers: { "Idempotency-Key": idempotencyKey },
-    });
+    return throughColdStart(
+      () =>
+        apiFetch<MeasurementSession>("/v1/me/sessions", {
+          method: "POST",
+          body: form,
+          headers: { "Idempotency-Key": idempotencyKey },
+        }),
+      onSafetyCheckStarting,
+    );
   },
 
   /** POST /api/v1/sessions/{id}/save — pending_save → complete. */
