@@ -47,8 +47,9 @@ class PersonRow extends StatelessWidget {
       semanticLabel: meta == null ? name : '$name, $meta',
       excludeSemantics: false,
       dim: false,
+      // 64 tall, growing with the text size so large text fits the row.
       builder: (context, state) => SizedBox(
-        height: 64,
+        height: MediaQuery.textScalerOf(context).scale(64),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
           child: Row(
