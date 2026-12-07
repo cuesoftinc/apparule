@@ -66,7 +66,7 @@ export function GridTile({
       aria-label={alt || undefined}
       data-carousel={carousel || undefined}
       className={clsx(
-        "group relative w-full cursor-pointer overflow-hidden bg-border/30",
+        "group relative block w-full cursor-pointer overflow-hidden bg-border/30",
         !fill && (portrait ? "aspect-[129.667/172]" : "aspect-square"),
         className,
       )}
