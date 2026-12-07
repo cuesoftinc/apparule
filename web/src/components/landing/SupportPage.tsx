@@ -13,6 +13,7 @@ export function SupportPage() {
       <Section tone="ground" labelledBy="support-heading">
         <div className="flex flex-col gap-10">
           <SectionHeader
+            prose
             {...page.header}
             titleId="support-heading"
             headingLevel="h1"
@@ -21,7 +22,7 @@ export function SupportPage() {
             data-grid="support-contact"
             className="grid grid-cols-1 gap-3 min-[744px]:grid-cols-2 min-[744px]:gap-4"
           >
-            <InfoCard icon="send" {...page.email}>
+            <InfoCard icon="mail" {...page.email}>
               <TextLink href={`mailto:${SUPPORT_EMAIL}`}>
                 {SUPPORT_EMAIL}
               </TextLink>
@@ -41,6 +42,7 @@ export function SupportPage() {
       <Section tone="surface" labelledBy="more-heading">
         <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
           <SectionHeader
+            prose
             eyebrow={page.more.eyebrow}
             title={page.more.title}
             titleId="more-heading"

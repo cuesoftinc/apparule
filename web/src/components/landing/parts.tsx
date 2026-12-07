@@ -28,6 +28,10 @@ const ICONS = {
   bookmark: "hanger",
   camera: "camera",
   card: "credit-card",
+  mail: "mail",
+  flag: "flag",
+  block: "block",
+  alert: "alert",
 } as const satisfies Record<string, GlyphName>;
 export type IconName = keyof typeof ICONS;
 
@@ -137,6 +141,7 @@ export function SectionHeader({
   center = false,
   titleId,
   headingLevel: Heading = "h2",
+  prose = false,
 }: {
   eyebrow: string;
   title: string;
@@ -144,6 +149,8 @@ export function SectionHeader({
   center?: boolean;
   titleId?: string;
   headingLevel?: "h1" | "h2";
+  /** The public pages' wrap: the subtitle never ends on a lone word. */
+  prose?: boolean;
 }) {
   return (
     <Reveal
@@ -158,7 +165,11 @@ export function SectionHeader({
         <SplitWords text={title} />
       </Heading>
       {subtitle ? (
-        <p className={clsx(ty("lead"), "max-w-[900px]")}>{subtitle}</p>
+        <p
+          className={clsx(ty("lead"), "max-w-[900px]", prose && "text-pretty")}
+        >
+          {subtitle}
+        </p>
       ) : null}
     </Reveal>
   );
