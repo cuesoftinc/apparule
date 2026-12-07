@@ -67,7 +67,7 @@
   short-lived ES256 JWT signed with the Apple key), and verifies the identity
   token: signature against Apple's published keys (RS256 only; cached by
   `Cache-Control`, refetched on an unknown key id at most every 10 seconds),
-  issuer, audience (`APPLE_CLIENT_ID` or one of `APPLE_BUNDLE_IDS`), expiry and
+  issuer, audience (`APPLE_CLIENT_ID`, the Services ID), expiry and
   the nonce. The account is found by `apple_sub`; failing that, by the verified
   email (never a private-relay address) and linked; otherwise created. Only a
   verified, non-relay Apple email is stored; otherwise the email stays empty
@@ -86,6 +86,25 @@
   the final deletion sweep.
   Then the same handoff and redirect as Google. Failures redirect to
   `/signin?error=<code>`.
+- **Native on iPhone and iPad.** The store app signs in through the system
+  sheet (AuthenticationServices, Face ID or Touch ID), not a web page:
+  `POST /api/v1/auth/sso/apple/native/start` reserves a start against the same
+  per-source and overall limits as the web start and keeps a single-use state
+  with a nonce (10 minute TTL); the app sets that nonce on the sheet request.
+  `POST /api/v1/auth/sso/apple/native {state, identity_token,
+authorization_code, given_name, family_name}` takes the state (a second use
+  is `401 expired_state`), verifies the identity token as above with one of
+  `APPLE_BUNDLE_IDS` as the audience (never the Services ID; the web callback
+  accepts only the Services ID) and the state's nonce, redeems the code as that
+  bundle id (the client secret's subject; no redirect URI) and checks the
+  returned token names the same subject. The account is found, linked or
+  created exactly as above, and the refresh token is kept tagged with its
+  bundle id so the deletion sweep revokes it as that client. It answers
+  `{access_token, expires_in}` and the session cookie, as the emailed code's
+  verify does. Neither Apple flow carries the emailed code's device proof:
+  Apple's own sign-in is the person check. Without `APPLE_BUNDLE_IDS` both
+  answer `503 apple_native_unavailable` and the app falls back to the web
+  flow; the dev build and Android always use the web flow.
 - Local proof without Apple keys: `make apple-issuer` runs a test-only Apple
   (not part of the production image); it prints the `APPLE_*` settings.
 - `GET /api/v1/auth/providers` (public, no session, cacheable for a minute)

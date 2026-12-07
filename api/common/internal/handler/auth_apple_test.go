@@ -50,6 +50,20 @@ func (f *fakeApple) VerifyIDToken(_ context.Context, _, nonce string) (*auth.App
 	return &id, nil
 }
 
+func (f *fakeApple) NativeEnabled() bool { return false }
+
+func (f *fakeApple) VerifyNativeIDToken(context.Context, string, string) (*auth.AppleIdentity, string, error) {
+	return nil, "", auth.ErrAppleToken
+}
+
+func (f *fakeApple) ExchangeNativeCode(context.Context, string, string) (*auth.AppleTokens, error) {
+	return nil, auth.ErrAppleExchange
+}
+
+func (f *fakeApple) VerifyExchangedIDToken(context.Context, string, string) (*auth.AppleIdentity, error) {
+	return nil, auth.ErrAppleToken
+}
+
 func appleHandler(svc *fakeAuthService, apple *fakeApple) *AuthHandler {
 	return testAuthHandler(svc).WithApple(apple)
 }

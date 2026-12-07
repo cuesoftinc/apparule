@@ -51,6 +51,11 @@ type Code struct {
 	RS384 bool
 	// OmitRefresh answers the exchange without a refresh token.
 	OmitRefresh bool
+	// ClientID is who Apple issued the code to: the Services ID when empty, a
+	// bundle id for a code the app got from the system sheet.
+	ClientID string
+	// ExchangedSub, when set, is the subject of the token the exchange returns.
+	ExchangedSub string
 }
 
 // Issuer is one running fake Apple.
@@ -63,6 +68,9 @@ type Issuer struct {
 	KeyID    string
 	// ClientKey is the EC key whose private half the server is configured with.
 	ClientKey *ecdsa.PrivateKey
+	// NativeClientIDs are the bundle ids that may redeem and revoke as
+	// themselves, as App IDs grouped with the Services ID can.
+	NativeClientIDs []string
 
 	rsaKey   *rsa.PrivateKey
 	rsaKID   string
@@ -70,7 +78,7 @@ type Issuer struct {
 
 	mu          sync.Mutex
 	codes       map[string]Code
-	refresh     map[string]string // refresh token -> sub
+	refresh     map[string]string // refresh token -> the client it was issued to
 	revoked     []string
 	keysFetched int
 	// FailRevoke answers the revoke endpoint with a 500.
@@ -170,7 +178,7 @@ func (i *Issuer) signLocked(c Code) (string, error) {
 	now := i.Now()
 	aud, iss, ttl := c.Audience, c.Issuer, c.ExpiresIn
 	if aud == "" {
-		aud = i.ClientID
+		aud = i.clientOf(c)
 	}
 	if iss == "" {
 		iss = i.BaseURL
@@ -268,14 +276,35 @@ func (i *Issuer) serveAuthorize(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// checkClientSecret verifies the ES256 client secret the way Apple does.
+func (i *Issuer) clientOf(c Code) string {
+	if c.ClientID != "" {
+		return c.ClientID
+	}
+	return i.ClientID
+}
+
+func (i *Issuer) knownClient(id string) bool {
+	if id == i.ClientID {
+		return true
+	}
+	for _, n := range i.NativeClientIDs {
+		if id == n {
+			return true
+		}
+	}
+	return false
+}
+
+// checkClientSecret verifies the ES256 client secret the way Apple does: the
+// secret's subject is the client_id it is sent with.
 func (i *Issuer) checkClientSecret(r *http.Request) bool {
-	if r.PostFormValue("client_id") != i.ClientID {
+	client := r.PostFormValue("client_id")
+	if !i.knownClient(client) {
 		return false
 	}
 	var rc jwt.RegisteredClaims
 	tok, err := jwt.NewParser(jwt.WithValidMethods([]string{"ES256"}), jwt.WithIssuer(i.TeamID),
-		jwt.WithSubject(i.ClientID), jwt.WithAudience(i.BaseURL), jwt.WithExpirationRequired()).
+		jwt.WithSubject(client), jwt.WithAudience(i.BaseURL), jwt.WithExpirationRequired()).
 		ParseWithClaims(r.PostFormValue("client_secret"), &rc, func(*jwt.Token) (any, error) { return &i.ClientKey.PublicKey, nil })
 	return err == nil && tok.Header["kid"] == i.KeyID
 }
@@ -293,11 +322,14 @@ func (i *Issuer) serveToken(w http.ResponseWriter, r *http.Request) {
 	defer i.mu.Unlock()
 	code := r.PostFormValue("code")
 	c, ok := i.codes[code]
-	if !ok {
+	if !ok || i.clientOf(c) != r.PostFormValue("client_id") {
 		jsonError(w, http.StatusBadRequest, "invalid_grant")
 		return
 	}
 	delete(i.codes, code) // single use
+	if c.ExchangedSub != "" {
+		c.User.Sub = c.ExchangedSub
+	}
 	idToken, err := i.signLocked(c)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "server_error")
@@ -306,7 +338,7 @@ func (i *Issuer) serveToken(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"access_token": randomString(16), "token_type": "Bearer", "expires_in": 3600, "id_token": idToken}
 	if !c.OmitRefresh {
 		rt := "r." + randomString(24)
-		i.refresh[rt] = c.User.Sub
+		i.refresh[rt] = i.clientOf(c)
 		out["refresh_token"] = rt
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -325,7 +357,7 @@ func (i *Issuer) serveRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := r.PostFormValue("token")
-	if _, ok := i.refresh[token]; !ok {
+	if client, ok := i.refresh[token]; !ok || client != r.PostFormValue("client_id") {
 		jsonError(w, http.StatusBadRequest, "invalid_grant")
 		return
 	}

@@ -63,6 +63,10 @@ func (f *fakeAuthService) DropAppleToken(_ context.Context, token string) {
 	f.dropped = append(f.dropped, token)
 }
 
+func (f *fakeAuthService) IssueSession(context.Context, string) (string, error) {
+	return "session-token", nil
+}
+
 func (f *fakeAuthService) SignInGoogle(context.Context, *auth.Identity) (string, error) {
 	return uuid.NewString(), nil
 }

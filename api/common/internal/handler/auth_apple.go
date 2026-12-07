@@ -31,6 +31,12 @@ type AppleClient interface {
 	AuthorizeURL(state, nonce string) string
 	ExchangeCode(ctx context.Context, code string) (*auth.AppleTokens, error)
 	VerifyIDToken(ctx context.Context, raw, nonce string) (*auth.AppleIdentity, error)
+	// The native flow: the system sheet's identity token and code, issued to
+	// one of the app bundle ids.
+	NativeEnabled() bool
+	VerifyNativeIDToken(ctx context.Context, raw, nonce string) (*auth.AppleIdentity, string, error)
+	ExchangeNativeCode(ctx context.Context, bundleID, code string) (*auth.AppleTokens, error)
+	VerifyExchangedIDToken(ctx context.Context, raw, bundleID string) (*auth.AppleIdentity, error)
 }
 
 // AppleLogin starts Sign in with Apple: GET /api/v1/auth/sso/apple?cv=<challenge>.
@@ -181,7 +187,13 @@ func appleUserName(raw string) string {
 	if json.Unmarshal([]byte(raw), &u) != nil {
 		return ""
 	}
-	name := strings.Join(strings.Fields(u.Name.First+" "+u.Name.Last), " ")
+	return appleDisplayName(u.Name.First, u.Name.Last)
+}
+
+// appleDisplayName joins the given and family name Apple sends once, unsigned,
+// into a trimmed, capped display name.
+func appleDisplayName(first, last string) string {
+	name := strings.Join(strings.Fields(first+" "+last), " ")
 	name = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return -1
