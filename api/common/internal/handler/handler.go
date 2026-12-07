@@ -23,7 +23,7 @@ func principal(r *http.Request) *service.Principal { return middleware.Principal
 
 func (h *Handlers) Me(w http.ResponseWriter, r *http.Request) {
 	a, err := h.S.Me(r.Context(), principal(r))
-	respond(w, r, http.StatusOK, a, err)
+	h.respond(w, r, http.StatusOK, a, err)
 }
 
 func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
@@ -59,12 +59,12 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a, err := h.S.UpdateMe(r.Context(), principal(r), in)
-	respond(w, r, http.StatusOK, a, err)
+	h.respond(w, r, http.StatusOK, a, err)
 }
 
 func (h *Handlers) Consent(w http.ResponseWriter, r *http.Request) {
 	c, err := h.S.Consent(r.Context(), principal(r))
-	respond(w, r, http.StatusOK, c, err)
+	h.respond(w, r, http.StatusOK, c, err)
 }
 
 func (h *Handlers) RecordConsent(w http.ResponseWriter, r *http.Request) {
@@ -73,17 +73,17 @@ func (h *Handlers) RecordConsent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, err := h.S.RecordConsent(r.Context(), principal(r), in.Document, in.Version)
-	respond(w, r, http.StatusCreated, c, err)
+	h.respond(w, r, http.StatusCreated, c, err)
 }
 
 func (h *Handlers) ExportData(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.ExportData(r.Context(), principal(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) RequestDeletion(w http.ResponseWriter, r *http.Request) {
 	a, err := h.S.DeleteAccount(r.Context(), principal(r))
-	respond(w, r, http.StatusOK, a, err)
+	h.respond(w, r, http.StatusOK, a, err)
 }
 
 func (h *Handlers) SetDevice(w http.ResponseWriter, r *http.Request) {
@@ -107,7 +107,7 @@ func (h *Handlers) EnableDesigner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d, err := h.S.EnableDesigner(r.Context(), principal(r), in.DisplayName, in.Bio)
-	respond(w, r, http.StatusCreated, d, err)
+	h.respond(w, r, http.StatusCreated, d, err)
 }
 
 func (h *Handlers) RequestInstance(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +116,7 @@ func (h *Handlers) RequestInstance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.RequestInstance(r.Context(), principal(r), in.Notes)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) InstanceRequests(w http.ResponseWriter, r *http.Request) {
@@ -124,14 +124,14 @@ func (h *Handlers) InstanceRequests(w http.ResponseWriter, r *http.Request) {
 	if out == nil {
 		out = []model.InstanceRequest{}
 	}
-	respond(w, r, http.StatusOK, map[string]any{"items": out, "next_cursor": nil}, err)
+	h.respond(w, r, http.StatusOK, map[string]any{"items": out, "next_cursor": nil}, err)
 }
 
 // ── The vault ───────────────────────────────────────────────────────────
 
 func (h *Handlers) Sessions(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Sessions(r.Context(), principal(r), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 // CreateSession is POST /me/sessions: tape values (method manual) are
@@ -154,7 +154,7 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get("Idempotency-Key")
 	if in.Method == "manual" || (in.InputHeightCM == nil && len(in.Measurements) > 0) {
 		s, err := h.S.CreateManualSession(r.Context(), principal(r), in.Measurements, key)
-		respond(w, r, http.StatusCreated, s, err)
+		h.respond(w, r, http.StatusCreated, s, err)
 		return
 	}
 	if in.InputHeightCM == nil {
@@ -162,12 +162,12 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, err := h.S.CreateCapture(r.Context(), principal(r), *in.InputHeightCM, key)
-	respond(w, r, http.StatusCreated, s, err)
+	h.respond(w, r, http.StatusCreated, s, err)
 }
 
 func (h *Handlers) Session(w http.ResponseWriter, r *http.Request) {
 	s, err := h.S.Session(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, s, err)
+	h.respond(w, r, http.StatusOK, s, err)
 }
 
 func (h *Handlers) DeleteSession(w http.ResponseWriter, r *http.Request) {
@@ -176,12 +176,12 @@ func (h *Handlers) DeleteSession(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) SaveSession(w http.ResponseWriter, r *http.Request) {
 	s, err := h.S.SaveSession(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, s, err)
+	h.respond(w, r, http.StatusOK, s, err)
 }
 
 func (h *Handlers) RetakeTicket(w http.ResponseWriter, r *http.Request) {
 	s, err := h.S.RetakeTicket(r.Context(), principal(r), r.PathValue("id"), r.PathValue("pose"))
-	respond(w, r, http.StatusCreated, s, err)
+	h.respond(w, r, http.StatusCreated, s, err)
 }
 
 func (h *Handlers) Corrections(w http.ResponseWriter, r *http.Request) {
@@ -192,7 +192,7 @@ func (h *Handlers) Corrections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, err := h.S.AppendCorrections(r.Context(), principal(r), r.PathValue("id"), in.Measurements)
-	respond(w, r, http.StatusOK, s, err)
+	h.respond(w, r, http.StatusOK, s, err)
 }
 
 func (h *Handlers) ExportSession(w http.ResponseWriter, r *http.Request) {
@@ -204,7 +204,7 @@ func (h *Handlers) ExportSession(w http.ResponseWriter, r *http.Request) {
 		in.Format = "csv"
 	}
 	out, err := h.S.ExportSession(r.Context(), principal(r), r.PathValue("id"), in.Format)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 // ── Social ──────────────────────────────────────────────────────────────
@@ -213,19 +213,19 @@ func (h *Handlers) Feed(w http.ResponseWriter, r *http.Request) {
 	pg := paging(r)
 	q := r.URL.Query()
 	out, err := h.S.Feed(r.Context(), principal(r), q.Get("tab"), q.Get("cursor"), pg.Limit)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) Explore(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := service.ExploreFilter(q.Get("q"), q.Get("tags"), q.Get("price_band"), q.Get("max_turnaround_days"), q.Get("near_me"))
 	out, err := h.S.Explore(r.Context(), principal(r), f, q.Get("cursor"), paging(r).Limit)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) Post(w http.ResponseWriter, r *http.Request) {
 	p, err := h.S.PostOrReel(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, p, err)
+	h.respond(w, r, http.StatusOK, p, err)
 }
 
 func (h *Handlers) CreatePost(w http.ResponseWriter, r *http.Request) {
@@ -235,7 +235,7 @@ func (h *Handlers) CreatePost(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Kind == "reel" {
 		reel, err := h.S.CreateReel(r.Context(), principal(r), in)
-		respond(w, r, http.StatusAccepted, reel, err)
+		h.respond(w, r, http.StatusAccepted, reel, err)
 		return
 	}
 	if in.Kind != "" && in.Kind != "image" {
@@ -243,7 +243,7 @@ func (h *Handlers) CreatePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, err := h.S.CreatePost(r.Context(), principal(r), in)
-	respond(w, r, http.StatusCreated, p, err)
+	h.respond(w, r, http.StatusCreated, p, err)
 }
 
 func (h *Handlers) DeletePost(w http.ResponseWriter, r *http.Request) {
@@ -264,7 +264,7 @@ func (h *Handlers) Save(on bool) http.HandlerFunc {
 
 func (h *Handlers) Comments(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Comments(r.Context(), principal(r), r.PathValue("id"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AddComment(w http.ResponseWriter, r *http.Request) {
@@ -276,19 +276,19 @@ func (h *Handlers) AddComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, err := h.S.AddComment(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ParentID)
-	respond(w, r, http.StatusCreated, c, err)
+	h.respond(w, r, http.StatusCreated, c, err)
 }
 
 func (h *Handlers) CommentLike(on bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, err := h.S.SetCommentLike(r.Context(), principal(r), r.PathValue("id"), on)
-		respond(w, r, http.StatusOK, c, err)
+		h.respond(w, r, http.StatusOK, c, err)
 	}
 }
 
 func (h *Handlers) Share(w http.ResponseWriter, r *http.Request) {
 	n, err := h.S.AddShare(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, map[string]int{"share_count": n}, err)
+	h.respond(w, r, http.StatusOK, map[string]int{"share_count": n}, err)
 }
 
 func (h *Handlers) Follow(on bool) http.HandlerFunc {
@@ -305,37 +305,37 @@ func (h *Handlers) Block(on bool) http.HandlerFunc {
 
 func (h *Handlers) Profile(w http.ResponseWriter, r *http.Request) {
 	p, err := h.S.Profile(r.Context(), principal(r), r.PathValue("username"))
-	respond(w, r, http.StatusOK, p, err)
+	h.respond(w, r, http.StatusOK, p, err)
 }
 
 func (h *Handlers) ProfilePosts(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.ProfilePosts(r.Context(), principal(r), r.PathValue("username"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) Followers(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Followers(r.Context(), principal(r), r.PathValue("username"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) Following(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Following(r.Context(), principal(r), r.PathValue("username"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) Saved(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.SavedPosts(r.Context(), principal(r), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) SuggestedDesigners(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.SuggestedDesigners(r.Context(), principal(r), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) SearchDesigners(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.SearchDesigners(r.Context(), principal(r), r.URL.Query().Get("q"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 // ── Media (create-then-upload) ──────────────────────────────────────────
@@ -349,12 +349,12 @@ func (h *Handlers) StartPostMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.StartMedia(r.Context(), principal(r), in.Kind, in.Count)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) MediaBatch(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.MediaBatch(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AskForReview(w http.ResponseWriter, r *http.Request) {
@@ -365,12 +365,12 @@ func (h *Handlers) AskForReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.AskForReview(r.Context(), principal(r), in.AppealToken)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) StartAttachment(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.StartAttachment(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 // ── Orders ──────────────────────────────────────────────────────────────
@@ -381,12 +381,12 @@ func (h *Handlers) Orders(w http.ResponseWriter, r *http.Request) {
 		role = "designer"
 	}
 	out, err := h.S.Orders(r.Context(), principal(r), role, paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) Order(w http.ResponseWriter, r *http.Request) {
 	o, err := h.S.Order(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) CreateRequest(w http.ResponseWriter, r *http.Request) {
@@ -397,12 +397,12 @@ func (h *Handlers) CreateRequest(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
 	o, err := service.Idempotent(r.Context(), h.S, p, "POST /posts/"+r.PathValue("id")+"/requests", r.Header.Get("Idempotency-Key"), in,
 		func() (*model.Order, error) { return h.S.CreateRequest(r.Context(), p, r.PathValue("id"), in) })
-	respond(w, r, http.StatusCreated, o, err)
+	h.respond(w, r, http.StatusCreated, o, err)
 }
 
 func (h *Handlers) Cancel(w http.ResponseWriter, r *http.Request) {
 	o, err := h.S.Cancel(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) Quote(w http.ResponseWriter, r *http.Request) {
@@ -418,7 +418,7 @@ func (h *Handlers) Quote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o, err := h.S.Quote(r.Context(), principal(r), r.PathValue("id"), in.QuoteCents, in.DueAt)
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) Decline(w http.ResponseWriter, r *http.Request) {
@@ -427,7 +427,7 @@ func (h *Handlers) Decline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o, err := h.S.Decline(r.Context(), principal(r), r.PathValue("id"), in.Reason)
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) SetStatus(w http.ResponseWriter, r *http.Request) {
@@ -439,14 +439,14 @@ func (h *Handlers) SetStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o, err := h.S.SetStatus(r.Context(), principal(r), r.PathValue("id"), in.Status, in.Tracking)
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) Pay(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
 	o, err := service.Idempotent(r.Context(), h.S, p, "POST /requests/"+r.PathValue("id")+"/pay", r.Header.Get("Idempotency-Key"), struct{}{},
 		func() (*model.Order, error) { return h.S.Pay(r.Context(), p, r.PathValue("id")) })
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) VerifyPayment(w http.ResponseWriter, r *http.Request) {
@@ -457,12 +457,12 @@ func (h *Handlers) VerifyPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, err := h.S.VerifyPayment(r.Context(), principal(r), r.PathValue("id"), in.Reference)
-	respond(w, r, http.StatusOK, map[string]string{"status": status}, err)
+	h.respond(w, r, http.StatusOK, map[string]string{"status": status}, err)
 }
 
 func (h *Handlers) ConfirmDelivery(w http.ResponseWriter, r *http.Request) {
 	o, err := h.S.ConfirmDelivery(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) Dispute(w http.ResponseWriter, r *http.Request) {
@@ -474,7 +474,7 @@ func (h *Handlers) Dispute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o, err := h.S.Dispute(r.Context(), principal(r), r.PathValue("id"), in.Reason, in.Detail)
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
@@ -483,12 +483,12 @@ func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o, err := h.S.ResolveDispute(r.Context(), principal(r), r.PathValue("id"), in.Outcome)
-	respond(w, r, http.StatusOK, o, err)
+	h.respond(w, r, http.StatusOK, o, err)
 }
 
 func (h *Handlers) Messages(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Messages(r.Context(), principal(r), r.PathValue("id"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AddMessage(w http.ResponseWriter, r *http.Request) {
@@ -500,19 +500,19 @@ func (h *Handlers) AddMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m, err := h.S.AddMessage(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ImageURL)
-	respond(w, r, http.StatusCreated, m, err)
+	h.respond(w, r, http.StatusCreated, m, err)
 }
 
 // ── Designer money ──────────────────────────────────────────────────────
 
 func (h *Handlers) Earnings(w http.ResponseWriter, r *http.Request) {
 	e, err := h.S.Earnings(r.Context(), principal(r))
-	respond(w, r, http.StatusOK, e, err)
+	h.respond(w, r, http.StatusOK, e, err)
 }
 
 func (h *Handlers) PayoutAccount(w http.ResponseWriter, r *http.Request) {
 	a, err := h.S.PayoutAccount(r.Context(), principal(r))
-	respond(w, r, http.StatusOK, a, err)
+	h.respond(w, r, http.StatusOK, a, err)
 }
 
 // SubmitPayoutAccount backs both B8 calls (resolve, attach): verification is
@@ -531,14 +531,14 @@ func (h *Handlers) SubmitPayoutAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, err := h.S.SubmitPayoutAccount(r.Context(), principal(r), in.BankCode, in.AccountNumber)
-	respond(w, r, http.StatusAccepted, a, err)
+	h.respond(w, r, http.StatusAccepted, a, err)
 }
 
 // ── Notifications ───────────────────────────────────────────────────────
 
 func (h *Handlers) Notifications(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.Notifications(r.Context(), principal(r), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) MarkRead(w http.ResponseWriter, r *http.Request) {
@@ -565,12 +565,12 @@ func (h *Handlers) FileReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.FileReport(r.Context(), principal(r), in.SubjectKind, in.SubjectID, in.Reason, in.Detail)
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) ModerationQueue(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.ModerationQueueOf(r.Context(), principal(r), r.URL.Query().Get("subject_kind"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) ActOnReport(w http.ResponseWriter, r *http.Request) {
@@ -582,7 +582,7 @@ func (h *Handlers) ActOnReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.ActOnReportDays(r.Context(), principal(r), r.PathValue("id"), in.Action, in.Days)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 // ── Paystack webhooks (S-12) ────────────────────────────────────────────

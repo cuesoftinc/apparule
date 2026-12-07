@@ -11,7 +11,7 @@ import (
 
 func (h *Handlers) AdRateCard(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.RateCard(r.Context(), principal(r), r.URL.Query().Get("currency"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AdEstimate(w http.ResponseWriter, r *http.Request) {
@@ -20,7 +20,7 @@ func (h *Handlers) AdEstimate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.EstimateAd(r.Context(), principal(r), in)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AdAudienceSize(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +31,7 @@ func (h *Handlers) AdAudienceSize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.AdAudienceSizeOf(r.Context(), principal(r), in.Audience)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) CreateAdCampaign(w http.ResponseWriter, r *http.Request) {
@@ -40,17 +40,17 @@ func (h *Handlers) CreateAdCampaign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.CreateAdCampaign(r.Context(), principal(r), in, r.Header.Get("Idempotency-Key"))
-	respond(w, r, http.StatusCreated, out, err)
+	h.respond(w, r, http.StatusCreated, out, err)
 }
 
 func (h *Handlers) AdCampaigns(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.AdCampaigns(r.Context(), principal(r), r.URL.Query().Get("status"), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.AdCampaign(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) PatchAdCampaign(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +59,7 @@ func (h *Handlers) PatchAdCampaign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.PatchAdCampaign(r.Context(), principal(r), r.PathValue("id"), in)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) DeleteAdCampaign(w http.ResponseWriter, r *http.Request) {
@@ -68,12 +68,12 @@ func (h *Handlers) DeleteAdCampaign(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) SubmitAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.SubmitAdCampaign(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) PayAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.PayAdCampaign(r.Context(), principal(r), r.PathValue("id"), r.Header.Get("Idempotency-Key"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) VerifyAdPayment(w http.ResponseWriter, r *http.Request) {
@@ -84,48 +84,48 @@ func (h *Handlers) VerifyAdPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, err := h.S.VerifyAdPayment(r.Context(), principal(r), r.PathValue("id"), in.Reference)
-	respond(w, r, http.StatusOK, map[string]string{"status": status}, err)
+	h.respond(w, r, http.StatusOK, map[string]string{"status": status}, err)
 }
 
 func (h *Handlers) PauseAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.PauseAdCampaign(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AppealAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.AppealAdCampaign(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) ResumeAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.ResumeAdCampaign(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) EndAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.EndAdCampaign(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) CancelAdCampaign(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.CancelAdCampaign(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AdCampaignReport(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	out, err := h.S.AdCampaignReport(r.Context(), principal(r), r.PathValue("id"), q.Get("from"), q.Get("to"), q.Get("breakdown"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AdReceipts(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.AdReceipts(r.Context(), principal(r), paging(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AdReceipt(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.AdReceipt(r.Context(), principal(r), r.PathValue("id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 // AdEvents always answers 204: a forged, repeated or expired serve id counts nothing and is no error (D80).
@@ -152,7 +152,7 @@ func (h *Handlers) HideAd(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) WhyAd(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.WhyAd(r.Context(), principal(r), r.PathValue("serve_id"))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) DecideAd(w http.ResponseWriter, r *http.Request) {
@@ -164,12 +164,12 @@ func (h *Handlers) DecideAd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.DecideAd(r.Context(), principal(r), r.PathValue("creative_id"), in.Outcome, in.Reason)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) AdPreferences(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.AdPreferences(r.Context(), principal(r))
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) SetAdPreferences(w http.ResponseWriter, r *http.Request) {
@@ -181,5 +181,5 @@ func (h *Handlers) SetAdPreferences(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.SetAdPreferences(r.Context(), principal(r), in.UseFollows, in.UseLocation)
-	respond(w, r, http.StatusOK, out, err)
+	h.respond(w, r, http.StatusOK, out, err)
 }

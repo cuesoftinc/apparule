@@ -480,8 +480,7 @@ bucket `sandbox-e306a.firebasestorage.app`, prefix `apparule/stg`, and no variab
 What the sandbox seed does not do: it never follows, orders or notifies for a real account; it writes no ad charge or ledger
 line, no live stream and no Reel (those wait for the media and live services, step 2); and its accounts have no sign-in link and
 an address on the reserved `.test` domain, so nobody can sign in as one, and no email, push or payment is ever sent for one
-(the mail senders drop reserved addresses and the orders sweep skips orders of marked accounts). Avatars are Firebase
-download URLs: until the bucket serves `apparule/stg/media/seed/avatars` without signing they stay unset (initials) and the run says so.
+(the mail senders drop reserved addresses and the orders sweep skips orders of marked accounts). An avatar is the object key `apparule/stg/media/seed/avatars/<username>.jpg`, signed by the API on read like every other picture, so the bucket stays private; a rerun fills the avatars of accounts an earlier run left bare.
 
 ## 10. Day-2
 
