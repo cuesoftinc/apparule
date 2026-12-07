@@ -30,7 +30,7 @@ import {
   SectionHead,
   TileGrid,
 } from "./live-parts";
-import { SPLIT_LIST } from "./live-page";
+import { PaneTitleRow, SPLIT_LIST } from "./live-page";
 
 const HOME = "/dashboard/fashion-weeks";
 
@@ -99,17 +99,11 @@ function ListSkeleton() {
 }
 
 function PaneHeader({ title }: { title: string }) {
-  const router = useRouter();
-  // The week's own route under 880: the page's title row (the phone header
-  // under 744); beside the list from 880 the list's title stands for it.
   return (
-    <div className="-mx-4 md:mx-0 md:mb-6 min-[880px]:hidden">
-      <PageHeader
+    <div className="-mx-4 md:mx-0">
+      <PaneTitleRow
         title={title}
-        back={{
-          label: "Back to fashion weeks",
-          onBack: () => router.push(HOME),
-        }}
+        back={{ label: "Back to fashion weeks", href: HOME }}
       />
     </div>
   );

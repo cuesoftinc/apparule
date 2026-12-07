@@ -4,6 +4,7 @@
 // desktop scaffold (components/dashboard/page-scaffold.tsx), which they use
 // unchanged: a page that is only a state (a live that has not started, has
 // ended or failed), the title row's action on every width, and the list column of a split page.
+import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import {
@@ -64,5 +65,35 @@ export function StatePage({
         <PageState>{children}</PageState>
       </div>
     </AppPage>
+  );
+}
+
+/**
+ * A pane's own title row on its route under 880 (the week, the event): the
+ * phone's centred header under 744, the page's left-aligned title with the
+ * arrow back from 744; an h2, as the page header keeps the one h1.
+ */
+export function PaneTitleRow({
+  title,
+  back,
+}: {
+  title: string;
+  back: { label: string; href: string };
+}) {
+  const router = useRouter();
+  return (
+    <header className="relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5 md:mb-6 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:p-0 min-[880px]:hidden">
+      <button
+        type="button"
+        aria-label={back.label}
+        onClick={() => router.push(back.href)}
+        className="absolute left-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-2"
+      >
+        <ChevronLeft size={24} aria-hidden />
+      </button>
+      <h2 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg">
+        {title}
+      </h2>
+    </header>
   );
 }
