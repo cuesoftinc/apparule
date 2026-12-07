@@ -1,15 +1,13 @@
 "use client";
 
 // The open pane of the Orders frame (Figma Web 06): header with a back arrow
-// and the title, the scrolling content, and the action buttons pinned to the
-// foot of the pane from 880 px (inline under the content on a phone).
+// and the title (left-aligned from 744, the arrow gone from 880 where the
+// list sits beside it), the scrolling content, and the action buttons pinned
+// to the foot of the pane from 880 px (inline under the content on a phone).
 import type { ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { ChevronLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import {
-  PaneError,
-  PaneHeader,
-} from "@/components/dashboard/settings/PaneParts";
+import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderDetailSkeleton } from "./OrdersSkeletons";
 
 export function OrderPane({
@@ -31,14 +29,24 @@ export function OrderPane({
     <section
       aria-label={title}
       data-testid={testId}
-      className="flex min-w-0 flex-1 flex-col pb-28 min-[880px]:sticky min-[880px]:top-0 min-[880px]:h-screen min-[880px]:pb-6"
+      className="flex min-w-0 flex-1 flex-col pb-28 md:pb-6 min-[880px]:h-full min-[880px]:min-h-0 min-[880px]:pb-0"
     >
-      <PaneHeader
-        title={title}
-        headingLevel={2}
-        onBack={onBack}
-        backLabel={backLabel}
-      />
+      {/* The phone's centred title under 744; from 744 the title sits left
+          like the page's, the arrow back to the list only while the list
+          is not beside it (under 880). */}
+      <header className="relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={backLabel}
+          className="absolute left-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-2 min-[880px]:hidden"
+        >
+          <ChevronLeft size={24} aria-hidden />
+        </button>
+        <h2 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title">
+          {title}
+        </h2>
+      </header>
       <div className="flex min-h-0 flex-col pt-2 min-[880px]:flex-1 min-[880px]:overflow-y-auto">
         {children}
       </div>

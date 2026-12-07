@@ -127,7 +127,7 @@ export function EstimateCard({
                 onClick={onRetry}
                 className="cursor-pointer font-semibold underline"
               >
-                Try again
+                Try Again
               </button>
             </>
           ) : null}

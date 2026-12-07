@@ -291,7 +291,7 @@ describe("ReelCommentsPanel", () => {
     setup();
     await screen.findByText("body c1");
     await userEvent.click(
-      screen.getByRole("button", { name: "Show more comments" }),
+      screen.getByRole("button", { name: "Show More Comments" }),
     );
     expect(await screen.findByText("body c2")).toBeInTheDocument();
     expect(comments).toHaveBeenLastCalledWith(fixtureReel.id, "n");

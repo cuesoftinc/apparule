@@ -76,7 +76,7 @@ describe("EstimateCard", () => {
         onRetry={retry}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(retry).toHaveBeenCalledOnce();
   });
 });

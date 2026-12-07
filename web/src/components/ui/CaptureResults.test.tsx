@@ -66,10 +66,10 @@ describe("CaptureResults (§8.2b)", () => {
     expect(wrappers[0].className).toContain("motion-reduce:animate-none");
   });
 
-  it("Save to vault (gradient) and Retake (quiet) fire", async () => {
+  it("Save to Vault (gradient) and Retake (quiet) fire", async () => {
     const { onSave, onRetake } = renderResults();
     await userEvent.click(
-      screen.getByRole("button", { name: "Save to vault" }),
+      screen.getByRole("button", { name: "Save to Vault" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Retake" }));
     expect(onSave).toHaveBeenCalledOnce();

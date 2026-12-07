@@ -127,7 +127,7 @@ export function ComposerView() {
         {kycPending ? (
           <Banner
             tone="warn"
-            actionLabel="Finish verification"
+            actionLabel="Finish Verification"
             onAction={() => router.push("/dashboard/designer/onboarding")}
           >
             You can publish now, but posts won&apos;t accept requests until your
@@ -309,7 +309,7 @@ export function ComposerView() {
           title={`Uploading ${count} ${count === 1 ? "photo" : "photos"}`}
           phase="uploading"
           fraction={composer.fraction}
-          cancelLabel="Cancel upload"
+          cancelLabel="Cancel Upload"
           onCancel={composer.cancelPublish}
           onTryAgain={() => void composer.publish()}
         />

@@ -136,7 +136,7 @@ describe("RequestStepperSheet", () => {
 
   it("step 1 empty leads to the vault", async () => {
     show(stepper({ sessions: [], selectedSession: null, canContinue: false }));
-    await userEvent.click(screen.getByRole("button", { name: "Go to vault" }));
+    await userEvent.click(screen.getByRole("button", { name: "Go to Vault" }));
     expect(push).toHaveBeenCalledWith("/dashboard/vault");
   });
 

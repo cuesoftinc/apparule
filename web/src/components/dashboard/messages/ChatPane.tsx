@@ -223,7 +223,7 @@ export function ChatPane({ id }: { id: string }) {
                   onClick={() => void chat.loadEarlier()}
                   className="rounded-pill bg-raised px-3 py-1 text-micro font-semibold text-text-2 hover:bg-hover active:bg-pressed"
                 >
-                  Show earlier messages
+                  Show Earlier Messages
                 </button>
               </div>
             ) : null}

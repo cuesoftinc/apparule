@@ -72,7 +72,7 @@ export function ScalarApiReferenceLazy() {
   return (
     <div className={RESERVED_BOX}>
       <Button kind="quiet" size="sm" onClick={() => setWanted(true)}>
-        Load the interactive API reference
+        Load the Interactive API Reference
       </Button>
     </div>
   );

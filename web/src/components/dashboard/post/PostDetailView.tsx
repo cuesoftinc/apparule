@@ -505,7 +505,7 @@ export function PostDetailView({
               onClick={() => onRequest(post)}
               className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
-              Request this outfit
+              Request This Outfit
             </button>
           ) : null}
         </div>

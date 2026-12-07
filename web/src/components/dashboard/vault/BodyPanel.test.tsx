@@ -26,7 +26,6 @@ function setup(over: Partial<BodyPanelProps> = {}) {
     measuredLabel: "Measured 12 days ago",
     built,
     system: "imperial",
-    onBack: vi.fn(),
     onRetake: vi.fn(),
     onEditHeight: vi.fn(),
     ...over,
@@ -60,14 +59,21 @@ describe("BodyPanel", () => {
     expect(screen.getByText("173 cm")).toBeInTheDocument();
   });
 
-  it("Retake, Back and the height figure call back", () => {
+  it("Retake and the height figure call back", () => {
     const props = setup();
     fireEvent.click(screen.getByTestId("vault-retake"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
     fireEvent.click(screen.getByTestId("height-stat"));
     expect(props.onRetake).toHaveBeenCalled();
-    expect(props.onBack).toHaveBeenCalled();
     expect(props.onEditHeight).toHaveBeenCalled();
+  });
+
+  it("titles the column with no back arrow (the rail opens the vault)", () => {
+    setup();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Your 3D Body" }),
+    ).toBeInTheDocument();
+    // "Back" is only the view switch; no arrow is labelled Back
+    expect(document.querySelector('[aria-label="Back"]')).toBeNull();
   });
 
   it("switching the view swaps the render and the thumbnails", () => {

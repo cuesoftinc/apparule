@@ -292,7 +292,7 @@ export function ReelCommentsPanel({
         {comments.hasMore ? (
           <div className="flex justify-center py-3">
             <Button kind="quiet" size="sm" onClick={comments.loadMore}>
-              Show more comments
+              Show More Comments
             </Button>
           </div>
         ) : null}

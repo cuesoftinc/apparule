@@ -1,8 +1,9 @@
 "use client";
 
 // NotificationRow — design.md §8.2b: kind like / follow / comment / quote /
-// status-change / payout · state unread / read · trailing: post thumb /
-// Follow button / none.
+// status-change / payout · state unread / read / selected (the post open in
+// the pane beside the list) · trailing: post thumb / Follow button / none.
+// The whole row hovers and presses; the opener button carries the focus ring.
 import clsx from "clsx";
 import Image from "next/image";
 import type { Notification } from "@/models";
@@ -15,6 +16,8 @@ export interface NotificationRowProps {
   onOpen?: () => void;
   /** follow-kind rows render the Follow trailing action (MI-7). */
   onFollowBack?: () => void;
+  /** The row whose post is open beside the list. */
+  selected?: boolean;
   className?: string;
 }
 
@@ -22,6 +25,7 @@ export function NotificationRow({
   notification,
   onOpen,
   onFollowBack,
+  selected = false,
   className,
 }: NotificationRowProps) {
   const unread = notification.read_at === null;
@@ -29,16 +33,19 @@ export function NotificationRow({
     <div
       data-kind={notification.kind}
       data-unread={unread || undefined}
+      data-selected={selected || undefined}
       className={clsx(
-        "flex w-full items-center gap-3 px-4 py-3",
-        unread && "bg-accent-start/5",
+        "flex w-full items-center gap-3 rounded-card px-4 py-3",
+        "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+        selected ? "bg-accent-tint" : unread && "bg-accent-start/5",
         className,
       )}
     >
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        aria-current={selected ? "true" : undefined}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-card text-left"
       >
         {unread ? (
           <span
@@ -79,7 +86,7 @@ export function NotificationRow({
       </button>
       {notification.kind === "follow" && onFollowBack ? (
         <Button kind="gradient-primary" size="sm" onClick={onFollowBack}>
-          Follow
+          Follow Back
         </Button>
       ) : notification.thumb_url ? (
         <span className="relative size-11 shrink-0 overflow-hidden rounded-card bg-border/40">
