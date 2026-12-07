@@ -273,3 +273,32 @@ func TestTheApprovalTokenNeverReachesTheRequestLog(t *testing.T) {
 		t.Fatalf("read %d request lines, want 4: %s", n, logged)
 	}
 }
+
+// A link stops deciding once the account is no longer 13 to 17 (support
+// changed the band), and an adult answer closes every open link.
+func TestALinkDecidesNothingOnceTheBandChanged(t *testing.T) {
+	g := glueSetup(t)
+	a := g.teen(t, "remi", "remi-mum@example.com")
+	tokA := g.consentLink(t, "remi-mum@example.com")
+	g.exec(t, `UPDATE account SET age_band = '18_plus', parent_consent_state = NULL WHERE id = $1`, a.AccountID)
+	if st, body := g.call(t, nil, "POST", "/parent-consent/"+tokA, map[string]any{"decision": "approve"}); st != 410 || glueErrCode(body) != "consent_link_replaced" {
+		t.Fatalf("a link after the band changed: %d %v", st, body)
+	}
+	if n := g.count(t, `SELECT count(*) FROM account WHERE id = $1 AND parent_consent_state IS NOT NULL`, a.AccountID); n != 0 {
+		t.Fatal("a stale link set a parent consent state")
+	}
+
+	b := g.teen(t, "kola", "kola-mum@example.com")
+	tokB := g.consentLink(t, "kola-mum@example.com")
+	// Support reset the band, and the account answers 18 or older.
+	g.exec(t, `UPDATE account SET age_band = NULL WHERE id = $1`, b.AccountID)
+	if st, body := g.call(t, b, "PUT", "/me/age-band", map[string]any{"band": "18_plus"}); st != 200 {
+		t.Fatalf("adult answer: %d %v", st, body)
+	}
+	if n := g.count(t, `SELECT count(*) FROM parent_consent_request WHERE account_id = $1 AND decided_at IS NULL`, b.AccountID); n != 0 {
+		t.Fatalf("an adult answer left %d open links", n)
+	}
+	if st, body := g.call(t, nil, "POST", "/parent-consent/"+tokB, map[string]any{"decision": "approve"}); st != 410 {
+		t.Fatalf("a closed link after the adult answer: %d %v", st, body)
+	}
+}
