@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,5 +121,45 @@ Future<void> expectWholeScreen(WidgetTester tester, {String? reason}) async {
     reason:
         '${where}a ${bands.right} px blank band at the right, more than the '
         '$allowed px margin',
+  );
+}
+
+/// Fails unless a Loading, Empty or Error state uses the whole region (C84):
+/// the page's header reaches both edges of the region beside the rail, and
+/// the [state] stands centred on the region, never in a phone-width column
+/// with blank bands either side.
+void expectRegionState(
+  WidgetTester tester, {
+  required Finder state,
+  String? reason,
+}) {
+  final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final margin = AdaptiveMetrics.pageMargin(window.width) + _edgeSlack;
+  var start = 0.0;
+  final rails = find.byType(AppSideRail);
+  if (rails.evaluate().isNotEmpty) {
+    final box = tester.renderObject<RenderBox>(rails.first);
+    start = box.localToGlobal(Offset.zero).dx + box.size.width;
+  }
+  final where = reason == null ? '' : '$reason: ';
+  final headers = find.byType(AppHeader).hitTestable();
+  expect(headers, findsWidgets, reason: '${where}a header');
+  final header = tester.getRect(headers.first);
+  expect(
+    header.left,
+    lessThanOrEqualTo(start + margin),
+    reason: '${where}the header starts at the region, not in a column',
+  );
+  expect(
+    header.right,
+    greaterThanOrEqualTo(window.width - margin),
+    reason: '${where}the header reaches the right edge',
+  );
+  expect(state, findsWidgets, reason: '${where}the state');
+  final centre = tester.getCenter(state.last).dx;
+  expect(
+    centre,
+    closeTo((start + window.width) / 2, 2),
+    reason: '${where}the state is centred on the region',
   );
 }

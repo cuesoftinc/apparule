@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -36,35 +37,39 @@ void main() {
         });
       }
 
-      testWidgets('the list keeps the Figma column or panes', (tester) async {
+      testWidgets('the list sits beside an order, or in columns across', (
+        tester,
+      ) async {
         await bootOrders(tester, size, '/orders');
         final first = tester.getRect(find.byType(PadOrderCard).first);
         if (_expanded(size)) {
+          final list = listPaneWidth(
+            panesWidth(size.width),
+            share: kOrdersListShare,
+            max: kOrdersListPane,
+          );
           expect(first.left, AdaptiveMetrics.splitStart + kPadInset);
-          expect(first.width, kOrdersListPane - 2 * kPadInset);
+          expect(first.width, list - 2 * kPadInset);
           expect(find.byType(OrderDetailPad), findsOneWidget);
           final detail = tester.getRect(find.byType(PadOrderSummary));
-          expect(
-            detail.left,
-            AdaptiveMetrics.splitStart + kOrdersListPane + kPadInset,
-          );
+          expect(detail.left, AdaptiveMetrics.splitStart + list + kPadInset);
         } else {
+          // Too narrow for the list beside an order: two columns of cards
+          // across the region right of the docked rail (C84).
           expect(find.byType(OrderDetailPad), findsNothing);
-          expect(first.center.dx, closeTo(size.width / 2, 0.5));
-          expect(
-            first.width,
-            AdaptiveMetrics.columnWidth(
-                  size.width,
-                  AdaptiveMetrics.railClearIos,
-                ) -
-                2 * kPadInset,
-          );
+          const left = AdaptiveMetrics.railClearAndroid;
+          final region = size.width - left;
+          expect(first.left, left + kPadInset);
+          expect(first.width, (region - 2 * kPadInset - 16) / 2);
+          final second = tester.getRect(find.byType(PadOrderCard).at(1));
+          expect(second.top, first.top);
+          expect(second.right, size.width - kPadInset);
         }
       });
 
       testWidgets('dragging, flinging and scrolling the list to the end and '
           'back', (tester) async {
-        await bootOrders(tester, size, '/orders');
+        await bootOrders(tester, size, '/orders', orders: ManyOrders());
         final position = tester
             .state<ScrollableState>(
               find
@@ -79,11 +84,19 @@ void main() {
         await tester.dragFrom(area.center, const Offset(0, -240));
         await tester.pump();
         expect(position.pixels, greaterThan(0));
-        await tester.flingFrom(area.center, const Offset(0, -1200), 2400);
-        await settle(tester);
+        for (
+          var i = 0;
+          i < 8 && position.pixels < position.maxScrollExtent;
+          i++
+        ) {
+          await tester.flingFrom(area.center, const Offset(0, -1200), 2400);
+          await settle(tester);
+        }
         expect(position.pixels, position.maxScrollExtent);
-        await tester.flingFrom(area.center, const Offset(0, 1600), 3000);
-        await settle(tester);
+        for (var i = 0; i < 8 && position.pixels > 0; i++) {
+          await tester.flingFrom(area.center, const Offset(0, 1600), 3000);
+          await settle(tester);
+        }
         expect(position.pixels, 0);
         await tester.scrollUntilVisible(
           find.text('Pay ₦40,000').evaluate().isEmpty

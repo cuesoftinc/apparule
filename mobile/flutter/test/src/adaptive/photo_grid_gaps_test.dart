@@ -226,6 +226,8 @@ const Map<String, String> _unequalWraps = <String, String>{
       'fabric and colour swatch rows under a label',
   'lib/src/features/live_events/presentation/go_live_summary_screen.dart':
       'stat blocks: a number over a caption',
+  'lib/src/features/orders/presentation/pad/orders_pad.dart':
+      'price line: the price beside its status badge',
 };
 
 void main() {

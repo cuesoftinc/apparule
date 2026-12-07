@@ -35,6 +35,16 @@ class FailingOrders extends OrderRepositoryFake {
   Future<Order> order(String id) => Future<Order>.error(StateError('no'));
 }
 
+/// Four copies of every order, so the list scrolls in its columns too.
+class ManyOrders extends OrderRepositoryFake {
+  @override
+  Future<List<Order>> orders() async => <Order>[
+    for (var copy = 0; copy < 4; copy++)
+      for (final order in await super.orders())
+        copy == 0 ? order : order.copyWith(id: '${order.id}-$copy'),
+  ];
+}
+
 /// No orders at all (the empty frame).
 class EmptyOrders extends OrderRepositoryFake {
   @override

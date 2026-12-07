@@ -149,14 +149,30 @@ void main() {
         adaptiveSpecFor('/discover', WindowClass.expanded).kind,
         AdaptiveFrameKind.column,
       );
-      expect(
-        adaptiveSpecFor('/messages', WindowClass.medium).kind,
-        AdaptiveFrameKind.column,
-      );
-      expect(
-        adaptiveSpecFor('/messages', WindowClass.expanded).kind,
-        AdaptiveFrameKind.region,
-      );
+      // Messages, notifications, orders and Request an Outfit lay
+      // themselves out across the region at every iPad width (C84).
+      for (final path in <String>[
+        '/messages',
+        '/messages/new',
+        '/messages/conv-obi',
+        '/messages/order/o1',
+        '/notifications',
+        '/orders',
+        '/orders/o1',
+        '/request/p1',
+      ]) {
+        for (final windowClass in <WindowClass>[
+          WindowClass.medium,
+          WindowClass.expanded,
+        ]) {
+          expect(
+            adaptiveSpecFor(path, windowClass).kind,
+            AdaptiveFrameKind.region,
+            reason: '$path $windowClass',
+          );
+        }
+      }
+      expect(adaptiveSpecFor('/request/p1', WindowClass.medium).rail, isFalse);
       expect(
         adaptiveSpecFor('/stories/a', WindowClass.medium).immersive,
         isTrue,
@@ -166,8 +182,8 @@ void main() {
       expect(adaptiveSpecFor('/reels', WindowClass.medium).immersive, isTrue);
     });
 
-    test('notifications, profile and settings split only when expanded', () {
-      for (final path in <String>['/notifications', '/profile']) {
+    test('profile and settings split only when expanded', () {
+      for (final path in <String>['/profile']) {
         expect(
           adaptiveSpecFor(path, WindowClass.medium).kind,
           AdaptiveFrameKind.column,
