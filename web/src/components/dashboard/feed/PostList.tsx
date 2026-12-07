@@ -12,6 +12,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useFeed } from "@/controllers/use-feed";
 import { Button } from "@/components/ui/Button";
 import { PostCard } from "@/components/ui/PostCard";
+import { PageState } from "../page-scaffold";
 import { ErrorState } from "@/components/ui/ErrorState";
 
 export type FeedController = ReturnType<typeof useFeed>;
@@ -123,13 +124,12 @@ export function PostList({
       </div>
     );
   }
+  // A failed or empty feed centres its state in the room left in the column.
   if (feed.error) {
     return (
-      <ErrorState
-        title={errorTitle}
-        onRetry={() => void feed.reload()}
-        className="pt-32"
-      />
+      <PageState className="md:mt-0">
+        <ErrorState title={errorTitle} onRetry={() => void feed.reload()} />
+      </PageState>
     );
   }
   if (feed.posts.length === 0) return <>{empty}</>;

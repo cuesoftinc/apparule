@@ -24,6 +24,7 @@ import {
   type UnfollowTarget,
 } from "../UnfollowConfirmSheet";
 import { PostDialog } from "../post/PostDialog";
+import { AppPage, PageState } from "../page-scaffold";
 import { PhoneHomeHeader } from "../PhoneChrome";
 import { useShellChrome } from "../shell-chrome";
 import { FeedSidebar } from "./FeedSidebar";
@@ -166,77 +167,86 @@ export function FeedView() {
 
   return (
     // Figma body: 630px feed column + 64px gap + 320px side column, centred
-    // in the main area (1196 = 91 + 1014 + 91 at 1440).
-    <div className="mx-auto flex w-full justify-center gap-16 pb-6 md:pt-6">
-      <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-3">
-        <h1 className="sr-only">Home feed</h1>
-        <PhoneHomeHeader onCreate={chrome.openCreate} unread={chrome.unread} />
-        <FeedTabs
-          tabs={TABS}
-          value={tab}
-          onChange={setTab}
-          label="Feed tabs"
-          className="md:-mb-1"
-        />
-        <StoryTray
-          viewer={{
-            display_name: account?.display_name ?? "You",
-            avatar_url: account?.avatar_url ?? null,
-          }}
-          items={tray.items}
-          loading={tray.loading}
-          error={tray.error || feed.error !== null}
-          onOpen={openStory}
-          onOpenOwn={(hasStory) => {
-            if (hasStory && account) setStoryUser(account.username);
-            else creators.openStory();
-          }}
-        />
+    // in the scaffold's content column. The side column shows from 1024
+    // (lg), where the feed narrows to 520 beside it with a 32 px gap; under
+    // 1024 the feed column stands alone, as on Instagram.
+    <AppPage>
+      <div className="flex w-full flex-1 justify-center gap-16 pb-6 md:pb-0 lg:gap-8 xl:gap-16">
+        <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-3">
+          <h1 className="sr-only">Home feed</h1>
+          <PhoneHomeHeader
+            onCreate={chrome.openCreate}
+            unread={chrome.unread}
+          />
+          <FeedTabs
+            tabs={TABS}
+            value={tab}
+            onChange={setTab}
+            label="Feed tabs"
+            className="md:-mb-1"
+          />
+          <StoryTray
+            viewer={{
+              display_name: account?.display_name ?? "You",
+              avatar_url: account?.avatar_url ?? null,
+            }}
+            items={tray.items}
+            loading={tray.loading}
+            error={tray.error || feed.error !== null}
+            onOpen={openStory}
+            onOpenOwn={(hasStory) => {
+              if (hasStory && account) setStoryUser(account.username);
+              else creators.openStory();
+            }}
+          />
 
-        <PostList
-          feed={feed}
-          handlers={handlers}
-          flashPostId={flashPostId}
-          hasStoryRing={hasStoryRing}
-          errorTitle="Couldn't load your feed"
-          empty={
-            tab === "for_you" ? (
-              <EmptyState
-                context="feed"
-                title="Nothing to show yet"
-                icon={Sparkles}
-                line="Looks from designers across Apparule show up here."
-                ctaLabel="Discover"
-                tonal
-                onCta={() => router.push("/dashboard/explore")}
-                className="pt-24"
-              />
-            ) : followsSomeone ? (
-              caughtUp
-            ) : (
-              <EmptyState
-                context="feed"
-                title="Follow designers to fill your feed"
-                line="Posts, Reels and looks from designers you follow show up here."
-                ctaLabel="Find Designers"
-                icon={Users}
-                tonal
-                onCta={() => router.push("/dashboard/explore")}
-                className="pt-24"
-              />
-            )
-          }
-          endSlot={tab === "following" ? caughtUp : <CaughtUpDivider />}
-        />
-      </div>
+          <PostList
+            feed={feed}
+            handlers={handlers}
+            flashPostId={flashPostId}
+            hasStoryRing={hasStoryRing}
+            errorTitle="Couldn't load your feed"
+            empty={
+              tab === "for_you" ? (
+                <PageState className="md:mt-0">
+                  <EmptyState
+                    context="feed"
+                    title="Nothing to show yet"
+                    icon={Sparkles}
+                    line="Looks from designers across Apparule show up here."
+                    ctaLabel="Discover"
+                    tonal
+                    onCta={() => router.push("/dashboard/explore")}
+                  />
+                </PageState>
+              ) : followsSomeone ? (
+                caughtUp
+              ) : (
+                <PageState className="md:mt-0">
+                  <EmptyState
+                    context="feed"
+                    title="Follow designers to fill your feed"
+                    line="Posts, Reels and looks from designers you follow show up here."
+                    ctaLabel="Find Designers"
+                    icon={Users}
+                    tonal
+                    onCta={() => router.push("/dashboard/explore")}
+                  />
+                </PageState>
+              )
+            }
+            endSlot={tab === "following" ? caughtUp : <CaughtUpDivider />}
+          />
+        </div>
 
-      <div className="hidden min-[1264px]:block">
-        <FeedSidebar
-          hideFreshness={feed.error !== null}
-          onUnfollow={(username, unfollow) =>
-            setUnfollowTarget({ username, unfollow })
-          }
-        />
+        <div data-testid="feed-sidebar" className="hidden shrink-0 lg:block">
+          <FeedSidebar
+            hideFreshness={feed.error !== null}
+            onUnfollow={(username, unfollow) =>
+              setUnfollowTarget({ username, unfollow })
+            }
+          />
+        </div>
       </div>
 
       <StoryViewerDialog
@@ -292,7 +302,7 @@ export function FeedView() {
         onOpenChange={(open) => {
           if (!open) setSharePost(null);
         }}
-        title="Share this outfit"
+        title="Share This Outfit"
       >
         {sharePost ? (
           <div className="flex flex-col gap-3">
@@ -317,6 +327,6 @@ export function FeedView() {
           </div>
         ) : null}
       </Sheet>
-    </div>
+    </AppPage>
   );
 }
