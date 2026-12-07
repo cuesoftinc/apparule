@@ -1,52 +1,92 @@
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The rounded card a camera lives in on a medium or expanded window (the
-/// iPad Story and Reel Capture frames): the Camera Chrome at its native 852
-/// high, [portraitWidth] wide in portrait; in landscape the 393 by 852
-/// chrome rescaled to the window's height less 24 either side. [builder]
-/// draws the viewfinder and chrome over the [Size] it is given.
-class CameraCard extends StatelessWidget {
-  const CameraCard({
-    required this.portraitWidth,
-    required this.builder,
-    super.key,
+/// Where the camera sits in the window on a medium or expanded window
+/// (C84): the 9:16 viewfinder card (the story's and the Reel's own shape)
+/// as tall as the window allows, and the controls laid out around it for
+/// the width, never a phone screen with blank bands either side.
+///
+/// Portrait: the close and the tools stand in a column at the left margin,
+/// the gallery, the modes over the shutter and the flip in a row under the
+/// card from margin to margin. Landscape: the close and the tools at the
+/// left margin, the modes, gallery, shutter and flip in a column at the
+/// right margin, as the iPad camera does.
+@immutable
+class CameraWindowLayout {
+  const CameraWindowLayout._({
+    required this.window,
+    required this.card,
+    required this.margin,
+    required this.landscape,
+    required this.top,
+    required this.bottom,
   });
 
-  static const double radius = 20;
-  static const double _native = 852;
-
-  final double portraitWidth;
-  final Widget Function(BuildContext context, Size size, double topInset)
-  builder;
-
-  @override
-  Widget build(BuildContext context) {
-    final window = context.windowSize;
-    final portrait = window.height > window.width;
-    final height = math.min(_native, window.height - 48);
-    final width = portrait ? portraitWidth : height * 9 / 19.5;
-    final body = portrait
-        ? builder(context, Size(width, height), 54)
-        : FittedBox(
-            child: SizedBox(
-              width: 393,
-              height: _native,
-              child: builder(context, const Size(393, _native), 54),
-            ),
-          );
-    return Center(
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: ColoredBox(color: context.appColors.overlayScrim, child: body),
-        ),
-      ),
+  factory CameraWindowLayout.of(Size window, EdgeInsets padding) {
+    final margin = AdaptiveMetrics.pageMargin(window.width);
+    final landscape = AdaptiveMetrics.isLandscape(window);
+    final top = padding.top + AppSpaceTokens.s16;
+    final bottom = math.max(padding.bottom, AppSpaceTokens.s24);
+    // The room under the card in portrait: the modes, their gap, the
+    // shutter row and the gap above them.
+    final below = landscape ? 0.0 : modesHeight + 12 + shutterRow + 16;
+    final maxH = window.height - top - bottom - below;
+    final side = landscape ? rightColumn : sideColumn;
+    final maxW = window.width - 2 * (margin + side + AppSpaceTokens.s16);
+    var h = math.max(0, maxH).toDouble();
+    var w = h * 9 / 16;
+    if (w > maxW) {
+      w = math.max(0, maxW).toDouble();
+      h = w * 16 / 9;
+    }
+    final left = (window.width - w) / 2;
+    final cardTop = top + (maxH - h) / 2;
+    return CameraWindowLayout._(
+      window: window,
+      card: Rect.fromLTWH(left, cardTop, w, h),
+      margin: margin,
+      landscape: landscape,
+      top: top,
+      bottom: bottom,
     );
   }
+
+  /// The viewfinder card's corners.
+  static const double radius = 20;
+
+  /// The viewfinder card's box, for layout tests.
+  @visibleForTesting
+  static const Key cardKey = ValueKey<String>('camera-window-card');
+
+  /// How far a control's glyph sits inside its target: the close, the
+  /// tools, the gallery and the flip are placed so the glyph meets the
+  /// margin.
+  static const double glyphInset = 14;
+
+  /// The same at the right edge: the flip's glyph in its 48 target and the
+  /// last mode label inside the mode strip.
+  static const double endInset = 20;
+
+  /// The left column of the close and the tools.
+  static const double sideColumn = 48;
+
+  /// The landscape right column: wide enough for the mode strip.
+  static const double rightColumn = 132;
+  static const double modesHeight = 44;
+  static const double shutterRow = 72;
+
+  final Size window;
+
+  /// The viewfinder card in the window.
+  final Rect card;
+  final double margin;
+  final bool landscape;
+
+  /// The top of the controls (under the status bar) and the room kept above
+  /// the window's bottom edge.
+  final double top;
+  final double bottom;
 }

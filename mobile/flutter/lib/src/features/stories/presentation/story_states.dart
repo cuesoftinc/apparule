@@ -249,15 +249,23 @@ class StoryLoadingView extends StatelessWidget {
 /// The iPad State Card: a 409 wide surface card, every corner 20, 24 around
 /// the message, centred on the whole window over the dark ground.
 class StoryStateCard extends StatelessWidget {
-  const StoryStateCard({required this.child, super.key});
+  const StoryStateCard({
+    required this.child,
+    this.maxWidth = double.infinity,
+    super.key,
+  });
 
   static const double width = 409;
 
   final Widget child;
 
+  /// The widest the card may be: a window's viewfinder card narrower than
+  /// [width] takes the card 16 in from each side.
+  final double maxWidth;
+
   @override
   Widget build(BuildContext context) => Container(
-    width: width,
+    width: maxWidth < width ? maxWidth : width,
     padding: const EdgeInsets.all(24),
     decoration: BoxDecoration(
       color: context.appColors.bgSurface,
