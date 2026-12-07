@@ -178,11 +178,12 @@ def _estimate_task(job: dict) -> dict:
     s = load_subject(Path(job["folder"]))
     meta = json.loads((s.path / "truth.json").read_text(encoding="utf-8"))["meta"]
     height = s.height_cm if job["heights"] == "exact" else float(meta["height_self_cm"])
+    weight = None if not job.get("weight") else float(meta["weight_kg"] if job["heights"] == "exact" else meta["weight_self_kg"])
     pipeline = _W["pipeline"]
     started = time.perf_counter()
-    out = {"id": s.id, "sex": s.sex, "heights": job["heights"], "height_cm": height}
+    out = {"id": s.id, "sex": s.sex, "heights": job["heights"], "height_cm": height, "weight_kg": weight}
     try:
-        result = measure_subject(pipeline, s, height)
+        result = measure_subject(pipeline, s, height, weight)
     except Exception as e:  # recorded, never the end of the run
         return out | {"status": "error", "error": f"{type(e).__name__}: {e}", "seconds": time.perf_counter() - started}
     out |= {"status": result["status"], "seconds": time.perf_counter() - started}
@@ -196,13 +197,14 @@ def _estimate_task(job: dict) -> dict:
     return out
 
 
-def estimate(set_dir: Path, method: str, heights: tuple[str, ...], out: Path, workers: int) -> int:
-    """Every subject at every height, appended to `out` as it lands; subjects already in `out` are kept (a run resumes)."""
+def estimate(set_dir: Path, method: str, heights: tuple[str, ...], out: Path, workers: int, weight: bool = False) -> int:
+    """Every subject at every height, appended to `out` as it lands; subjects already in `out` are kept (a run resumes). With `weight` the
+    capture carries the weight that goes with the height (measured with the stature, reported with the reported height)."""
     done = set()
     if out.exists():
         done = {(r["id"], r["heights"]) for r in map(json.loads, out.read_text(encoding="utf-8").splitlines())}
     folders = sorted(p for p in set_dir.iterdir() if (p / "truth.json").exists())
-    jobs = [{"folder": str(p), "heights": h} for h in heights for p in folders if (p.name, h) not in done]
+    jobs = [{"folder": str(p), "heights": h, "weight": weight} for h in heights for p in folders if (p.name, h) not in done]
     print(f"{method}: {len(jobs)} captures to read ({len(done)} kept)", flush=True)
     started = time.time()
     with mp.get_context("spawn").Pool(workers, _init_estimate, (method,)) as pool:
@@ -458,6 +460,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--heights", nargs="+", choices=HEIGHTS, default=list(HEIGHTS))
     e.add_argument("--out", type=Path, required=True)
     e.add_argument("--workers", type=int, default=2)
+    e.add_argument("--weight", action="store_true", help="give the estimator the weight too, as a customer who types it")
     tb = sub.add_parser("table")
     tb.add_argument("results", type=Path, help="the JSON of summarise or synthetic")
     tb.add_argument("--heights", required=True)
@@ -488,7 +491,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"rendered {len(jobs) - failed} of {len(jobs)}", flush=True)
         return 0 if failed < len(jobs) else 1
     if args.stage == "estimate":
-        n = estimate(args.set_dir, args.method, tuple(args.heights), args.out, args.workers)
+        n = estimate(args.set_dir, args.method, tuple(args.heights), args.out, args.workers, args.weight)
         print(f"read {n} captures into {args.out}", flush=True)
         return 0
     if args.stage == "table":

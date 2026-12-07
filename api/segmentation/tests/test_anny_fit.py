@@ -320,6 +320,16 @@ async def test_the_learned_pipeline_measures_the_template_through_the_same_qc(st
     assert pipe.last_fit is not None and pipe.last_fit.sex == "women"
 
 
+async def test_a_typed_weight_on_the_capture_reaches_the_gate_and_a_withheld_measure_is_left_out(store, tmp_path):
+    fit = stub_model(tmp_path, gate=gate_for("hip", release=False))
+    plain = await AnnyFitPipeline(store, FakeAnalyzer(person("front"), person("side")), fit=fit, mesh=False).run(_ready(store))
+    assert "hip" in {m["name"] for m in plain["measurements"]}
+    pipe = AnnyFitPipeline(store, FakeAnalyzer(person("front"), person("side")), fit=fit, mesh=False)
+    weighed = await pipe.run(_ready(store) | {"weight_kg": 64.0})
+    assert weighed["status"] == "measured" and "hip" not in {m["name"] for m in weighed["measurements"]}
+    assert pipe.last_fit.withheld == ["hip"]
+
+
 async def test_the_pipeline_fails_a_refused_capture_closed_with_the_retake_code(store, tmp_path):
     pipe = AnnyFitPipeline(store, FakeAnalyzer(person("front"), person("side")), fit=stub_model(tmp_path, spread=20.0), mesh=False)
     result = await pipe.run(_ready(store))
