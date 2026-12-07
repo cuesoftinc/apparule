@@ -371,6 +371,57 @@ the request goes through and is logged.
 Settings: see `api/common/.env.example`. Release order is in the
 [deploy runbook](../deploy-runbook.md#34-human-proof-for-the-emailed-code).
 
+### Store review sign-in
+
+App Review and Play review must sign in, and a reviewer can use neither their
+own Google or Apple account on our behalf nor an inbox we read. One address may
+therefore sign in on the emailed-code screen with a fixed code.
+
+- `REVIEW_SIGNIN_EMAIL` (one plain address, not on `apparule.test`) and
+  `REVIEW_SIGNIN_CODE` (six digits, not one digit repeated or a run up or down)
+  on common, both or neither: one alone, or a bad value, stops the server from
+  starting; neither leaves the feature off, and the address is then an ordinary
+  one. The code is held only in the secret store (Doppler `apparule`, delivered
+  to the service as an environment value): the database never holds it in any
+  form, and no log line carries it or the address.
+- The code request for that address passes the same proof check (no
+  exemption: review devices run the store builds, which carry App Attest and
+  Play Integrity), the same address lock and limits, and writes the same row,
+  but the code it stores is 32 random bytes nobody holds, nothing is sent, and
+  the answer waits as long as a send takes on that instance (one of its last 32
+  sends, picked at random; 300 to 500 ms before its first). The answer and its
+  timing are those of any address. One difference stays: while Brevo is
+  failing, other addresses answer `503 email_unavailable` and this one `202`.
+- Verify takes the fixed code, compared in constant time, in place of the code
+  that was never sent: it redeems a live request of that binding as an emailed
+  code does, so it needs a request first and takes the 10-minute expiry, the cap
+  of `EMAIL_CODE_MAX_ATTEMPTS` guesses per request, the daily failure limit of
+  the binding and the verify limits of the source; a wrong guess is counted as
+  any other.
+- It opens only the one account marked `account.review_account`, which only the
+  seed writes (`make seed-sandbox` with `REVIEW_SIGNIN_EMAIL` in its
+  environment, [deploy runbook](../deploy-runbook.md#91-seeding-the-sandbox-ruling-c76)).
+  The database keeps at most one such account (`account_one_review`) and never
+  lets it be staff, an inert seed account, or linked to Google or Apple
+  (`account_review_is_plain`); it cannot become a designer (`403 forbidden`,
+  reason `review_account`). The fixed code never creates an account: with no
+  account at the address, or one the seed did not mark, it is a wrong guess.
+- One audit line per use, each with its own `event`: `auth.review_signin.enabled`
+  (at start), `auth.review_signin.requested` (with the source hash),
+  `auth.review_signin.failed` (a wrong code for the address),
+  `auth.review_signin.signed_in` (with the account) and
+  `auth.review_signin.refused` (the right code, but the account at the address
+  is not the review account; `reason` is `no_account`, `not_marked`, `staff`,
+  `linked` or `seeded`).
+- Its strength is the request limits, since the code is six digits and does not
+  change by itself: the address takes at most `EMAIL_CODE_EMAIL_DAILY_LIMIT`
+  requests a day, each tried at most `EMAIL_CODE_MAX_ATTEMPTS` times, so at most
+  150 guesses a day with the defaults, which needs 8 sources (one source gets
+  about 20): about a 1 in 6,700 chance a day of finding the code. Remove both
+  settings when no review is pending, change the code after each review, and
+  read `auth.review_signin.failed` lines that are not the reviewer's as someone
+  guessing.
+
 ### Account deletion
 
 - `POST /api/v1/me/deletion` is the in-app delete, in one transaction: refuse
@@ -498,3 +549,4 @@ Events: `auth_signin_completed`, `auth_signin_failed`, `consent_recorded{documen
 - [ ] An emailed code works once, expires after 10 minutes and is spent after too many wrong tries
 - [ ] Code requests are rate limited per address and per source
 - [ ] Deleting the account revokes Apple first and a deleted account cannot sign in
+- [ ] The fixed review code opens only the marked review account, only after a code request, under the limits of any code

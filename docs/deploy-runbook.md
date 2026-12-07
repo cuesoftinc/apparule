@@ -381,13 +381,13 @@ the money flow has run end to end on the sandbox.
 
 **Website (App Hosting, `web/`):**
 
-| Variable                | Available at | Value                                                             |
-| ----------------------- | ------------ | ----------------------------------------------------------------- |
-| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                      |
-| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com |
+| Variable                | Available at | Value                                                                |
+| ----------------------- | ------------ | -------------------------------------------------------------------- |
+| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                         |
+| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com    |
 | `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own |
-| `API_URL`               | runtime      | the common URL (`https://…run.app`)                               |
-| `UPLOADS_URL`           | runtime      | the uploads URL                                                   |
+| `API_URL`               | runtime      | the common URL (`https://…run.app`)                                  |
+| `UPLOADS_URL`           | runtime      | the uploads URL                                                      |
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
@@ -489,8 +489,17 @@ step 4 has applied every migration and the seed photographs are in `dev/seed/ima
 3. `make seed-sandbox CONFIRM=sandbox` writes, then reads the seeded profile, post, comments and order back through the
    service shapes the apps read and fails if any differ from the spec.
 4. `make seed-sandbox-remove` plans the removal; `CONFIRM=sandbox` deletes exactly the accounts marked `account.seed_set`
-   with their posts, orders, events, fashion weeks and media, and refuses (deleting nothing) when a real account has an order,
-   a conversation, a comment or a report on them. Both are safe to rerun.
+   (and the store review account below) with their posts, orders, events, fashion weeks and media, and refuses (deleting
+   nothing) when a real account has an order, a conversation, a comment or a report on them. Both are safe to rerun.
+
+The store review account ([flows/auth.md](flows/auth.md#store-review-sign-in)): with `REVIEW_SIGNIN_EMAIL` in Doppler
+`apparule/stg`, the same load makes the one account App Review and Play review sign in with, `apparule.review`
+("Apparule Review"), a plain adult shopper marked `account.review_account`. It follows six designers, has liked and
+saved looks, two reposts, a complete manual measurement session, two delivered orders (one with a three-message
+thread) and two chats, and the write reads all of it back through the service shapes. Every order is finished, so the
+reviewer can also delete the account. The plan stops the load when an account the seed did not make already holds the
+address, when the review account has another address, or when another account holds the username. A reviewer who
+deletes the account has 30 days in which signing in again cancels it; after the sweep, rerun the load to make a new one.
 
 The guard refuses anything but `sandbox-e306a`: the Aiven `sandbox-db` host, database `apparule`, role `cuesoft`, TLS,
 bucket `sandbox-e306a.firebasestorage.app`, prefix `apparule/stg`, and no variable that names `apparule-website` or
@@ -514,6 +523,7 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
 | A money outcome needs a human       | `payments.outcome` rows of kind `mismatch`, `charge_rejected`, `payout_failed` or `refund_failed` are logged at error level (`money needs attention`) and kept in `payment_outcome` with `resolved_at` empty; resolve in Paystack, then set `resolved_at`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | First deploy of the outbox lease    | The previous revision's publisher ignores `lease_until`, so while both revisions run it can send a batch the new one is sending: users may see one repeated message, never a lost one. Consumers dedupe by key and the notifier by `notification_id`. Keep `maxScale` 1 and let the old revision drain (traffic moves at once; its instance ends within minutes)                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Resolve a dispute                   | A staff account calls `POST /api/v1/moderation/requests/{id}/resolve` with `delivered` or `refunded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Store review sign-in                | On: set `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE` (six digits) in Doppler `apparule/stg`; the Doppler Sync run of cuesoft-iac rolls them onto `apparule-api-common`, which logs `auth.review_signin.enabled` at start; then run `make seed-sandbox CONFIRM=sandbox` (§9.1). Off: delete both. Change the code after each review round. A wrong code for the address logs `auth.review_signin.failed`; one that is not the reviewer's is someone guessing                                                                                                                                                                                                                                                                                                                         |
 
 ## 11. Not built yet
 
