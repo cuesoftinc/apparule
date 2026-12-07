@@ -89,7 +89,9 @@ not optional). Every service validates the Kafka contract's examples.
   never email**.
 - **Never-log list** (CI grep-gated): measurement values, capture image
   bytes/URLs with tokens, session tokens, handoff codes, payment provider payloads,
-  message bodies.
+  message bodies, and a credential in a path (a parent's approval link, a
+  device's push token, a signed ad serve id): the request line logs the route
+  template and fills in only the other values (`middleware.RouteOf`).
 - Events → the monitoring service per flow specs (counters only). Cloud Run structured
   logging picks up slog JSON natively.
 
