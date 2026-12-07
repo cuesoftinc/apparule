@@ -20,18 +20,19 @@ import (
 // The store review account (flows/auth.md "Store review sign-in"). With
 // REVIEW_SIGNIN_EMAIL set, a load makes the one account a store reviewer signs
 // in with: a plain shopper marked review_account, which only the seed ever
-// marks. It gets a small working world from the cast (followed designers, liked
+// marks. Its name and bio do not say what it is for, so its public profile
+// points nobody at it. It gets a small working world from the cast (followed designers, liked
 // and saved looks, two reposts on its profile, a complete set of measurements,
 // two delivered orders, one with its thread, and two chats), so every screen the
 // review notes name has content. Every order is finished, so nothing stops the
 // reviewer from deleting the account.
 
 // ReviewUsername is the review account's username.
-const ReviewUsername = "apparule.review"
+const ReviewUsername = "apparule.guest"
 
 const (
-	reviewDisplay = "Apparule Review"
-	reviewBio     = "The account app store reviewers sign in with. Its orders and chats are sample content."
+	reviewDisplay = "Apparule Guest"
+	reviewBio     = "Saving looks and ordering made to measure."
 	// reviewHeightCM goes with walkerMeasures, a complete women's template.
 	reviewHeightCM = 168.0
 	// reviewMeasuredAge is how long ago its measurements were taken, in hours.

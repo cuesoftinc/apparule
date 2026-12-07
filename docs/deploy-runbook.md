@@ -493,8 +493,8 @@ step 4 has applied every migration and the seed photographs are in `dev/seed/ima
    nothing) when a real account has an order, a conversation, a comment or a report on them. Both are safe to rerun.
 
 The store review account ([flows/auth.md](flows/auth.md#store-review-sign-in)): with `REVIEW_SIGNIN_EMAIL` in Doppler
-`apparule/stg`, the same load makes the one account App Review and Play review sign in with, `apparule.review`
-("Apparule Review"), a plain adult shopper marked `account.review_account`. It follows six designers, has liked and
+`apparule/stg`, the same load makes the one account App Review and Play review sign in with, `apparule.guest`
+("Apparule Guest", a name and bio that do not say what it is for), a plain adult shopper marked `account.review_account`. It follows six designers, has liked and
 saved looks, two reposts, a complete manual measurement session, two delivered orders (one with a three-message
 thread) and two chats, and the write reads all of it back through the service shapes. Every order is finished, so the
 reviewer can also delete the account. The plan stops the load when an account the seed did not make already holds the

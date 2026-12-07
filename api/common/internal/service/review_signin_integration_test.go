@@ -40,7 +40,7 @@ func (e *signinEnv) seedReviewAccount(t *testing.T) string {
 	t.Helper()
 	var id string
 	e.system(t, func(ctx context.Context, tx pgx.Tx) (err error) {
-		if id, err = repository.CreateAccount(ctx, tx, repository.NewAccount{Email: reviewEmail, Username: "apparule.review", DisplayName: "Apparule Review"}); err != nil {
+		if id, err = repository.CreateAccount(ctx, tx, repository.NewAccount{Email: reviewEmail, Username: "apparule.guest", DisplayName: "Apparule Guest"}); err != nil {
 			return err
 		}
 		return repository.MarkReviewAccount(ctx, tx, id)
@@ -362,7 +362,7 @@ func TestReviewAccountCannotBecomeADesigner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = e.s.EnableDesigner(ctx, p, "Apparule Review", "")
+	_, err = e.s.EnableDesigner(ctx, p, "Apparule Guest", "")
 	var apiErr *service.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != 403 || apiErr.Details["reason"] != "review_account" {
 		t.Fatalf("enable designer = %v", err)
