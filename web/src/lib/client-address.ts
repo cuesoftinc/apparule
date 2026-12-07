@@ -8,10 +8,21 @@
  * write one. Server-side only.
  */
 
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
 export const CLIENT_ADDRESS_HEADER = "x-apparule-client";
+
+/** The secret header Cloudflare's edge rule stamps (cuesoft-iac, originProof); a browser's own copy is never believed. */
+export const ORIGIN_PROOF_HEADER = "x-origin-proof";
+
+/** The visitor's address as Cloudflare resolved it; believed only on a request that proves it came through Cloudflare. */
+export const CLOUDFLARE_VISITOR_HEADER = "cf-connecting-ip";
+
+/** The address Firebase App Hosting puts on every request: the peer its front end saw, set by the platform over any value sent. */
+export const PLATFORM_ADDRESS_HEADER = "x-fah-client-ip";
+
+export type HeaderReader = { get(name: string): string | null };
 
 /** The address TRUSTED_PROXY_HOPS entries from the right of X-Forwarded-For. */
 export const callerAddress = (
@@ -55,15 +66,19 @@ const GOOGLE_FRONT_END_IPV4: ReadonlyArray<readonly [string, number]> = [
 
 /**
  * Why the address read at TRUSTED_PROXY_HOPS cannot be a person, or null when
- * nothing says so: it is an internal or Google front-end address, or it differs
- * from x-fah-client-ip, the address Firebase App Hosting puts on every request
- * (undocumented, so only compared, never used). A hop count that is too low
- * reads the proxy's own address; one that is too high reads a value the caller
- * wrote. Only the first shows here, and only for these addresses.
+ * nothing says so: it is an internal or Google front-end address, or it is
+ * neither x-fah-client-ip, the address Firebase App Hosting puts on every
+ * request (undocumented, so only compared, never used), nor the address that
+ * a proxy appended after it (appendedBy: behind Cloudflare the platform sees
+ * Cloudflare's address, and the visitor is the entry just before it). A hop
+ * count that is too low reads the proxy's own address; one that is too high
+ * reads a value the caller wrote. Only the first shows here, and only for
+ * these addresses.
  */
 export const suspectCallerAddress = (
   ip: string,
   platformAddress: string | null = null,
+  appendedBy: string | null = null,
 ): string | null => {
   const v4 = ip.toLowerCase().replace(/^::ffff:/, "");
   if (isIP(v4) === 4) {
@@ -77,7 +92,12 @@ export const suspectCallerAddress = (
     return `${ip} is an internal address`;
   }
   const platform = platformAddress?.trim().toLowerCase();
-  if (platform && isIP(platform) && platform !== ip.toLowerCase())
+  if (
+    platform &&
+    isIP(platform) &&
+    platform !== ip.toLowerCase() &&
+    platform !== appendedBy?.trim().toLowerCase()
+  )
     return `the platform says the caller is ${platform}, not ${ip}`;
   return null;
 };
@@ -108,23 +128,67 @@ export const signClientAddress = (
   return `${payload};${createHmac("sha256", secret).update(payload).digest("hex")}`;
 };
 
+const sha256 = (value: string): Buffer =>
+  createHash("sha256").update(value).digest();
+
+/** Whether the request carries the edge's secret: false with no secret set, so nothing is proven by default. */
+export const originProven = (
+  headers: HeaderReader,
+  originProofSecret: string,
+): boolean => {
+  const provided = headers.get(ORIGIN_PROOF_HEADER);
+  if (!originProofSecret || !provided) return false;
+  return timingSafeEqual(sha256(provided), sha256(originProofSecret));
+};
+
+const validAddress = (value: string | null | undefined): string | null => {
+  const ip = value?.trim();
+  return ip && isIP(ip) ? ip : null;
+};
+
+/**
+ * The address to count a request against. Forwarded addresses are believed
+ * only on a request that proves it came through Cloudflare (the stamped
+ * ORIGIN_PROOF header): then it is Cloudflare's CF-Connecting-IP, or, without
+ * that header, the entry TRUSTED_PROXY_HOPS from the right of X-Forwarded-For.
+ * Any other request (the backend's hosted.app address, the load balancer, a
+ * deploy before the secret is set) is counted by x-fah-client-ip, the peer the
+ * platform saw, and every X-Forwarded-For entry and CF-Connecting-IP it sent
+ * is ignored, so a caller cannot choose the source it is counted under.
+ */
+export const visitorAddress = (
+  headers: HeaderReader,
+  hops: number,
+  originProofSecret: string,
+): string | null => {
+  const platformAddress = validAddress(headers.get(PLATFORM_ADDRESS_HEADER));
+  if (!originProven(headers, originProofSecret)) return platformAddress;
+  const cloudflare = validAddress(headers.get(CLOUDFLARE_VISITOR_HEADER));
+  if (cloudflare) return cloudflare;
+  const forwardedFor = headers.get("x-forwarded-for");
+  const ip = callerAddress(forwardedFor, hops);
+  if (!ip) return platformAddress;
+  const parts = (forwardedFor ?? "").split(",");
+  const appendedBy = hops > 1 ? parts[parts.length - hops + 1] : null;
+  const suspect = suspectCallerAddress(ip, platformAddress, appendedBy);
+  if (suspect) warnSuspectCallerAddress(suspect, hops);
+  return ip;
+};
+
 /**
  * The header value to send, or null when the address cannot be vouched for. An
  * address that looks like a hop and not a person (see suspectCallerAddress) is
  * logged and still sent: the count is wrong, but refusing the call is worse.
  */
 export const clientAddressHeader = (
-  forwardedFor: string | null,
+  headers: HeaderReader,
   hops: number,
   secret: string,
-  platformAddress: string | null = null,
+  originProofSecret: string,
 ): string | null => {
   if (!secret) return null;
-  const ip = callerAddress(forwardedFor, hops);
-  if (!ip) return null;
-  const suspect = suspectCallerAddress(ip, platformAddress);
-  if (suspect) warnSuspectCallerAddress(suspect, hops);
-  return signClientAddress(secret, ip);
+  const ip = visitorAddress(headers, hops, originProofSecret);
+  return ip ? signClientAddress(secret, ip) : null;
 };
 
 /** An address no person has (RFC 5737 documentation range), signed for the start-up check. */

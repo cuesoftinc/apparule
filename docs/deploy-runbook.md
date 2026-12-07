@@ -287,8 +287,8 @@ environment, `TRUSTED_PROXY_HOPS: "1"` (Cloud Run's front end is the one proxy;
 there is no load balancer, §1) and `CLIENT_ADDRESS_SECRET` (a Secret Manager
 secret of 32 or more random characters, `openssl rand -base64 48`). The same
 secret goes to the web app's App Hosting backend, next to its own
-`TRUSTED_PROXY_HOPS`, whose value is not known yet (see "Reading the web app's
-hop count" below: `1` is not supported by any document). Both land before the
+`TRUSTED_PROXY_HOPS`, `4` on staging behind Cloudflare (see "Reading the web
+app's hop count" below). Both land before the
 releases merge. If a release rolls first, the new revision fails to
 start and the deploy fails (the running revision keeps serving), so the release
 cannot ship email sign-in until the apply lands. The web app asks common at
@@ -323,7 +323,22 @@ wrong") when the address it read is internal, is in Google's 130.211.0.0/22 or
 it after every deploy. It cannot see a hop count that is too high.
 
 Reading the web app's hop count (a release gate for the web app, owner question
-R11). The documents do not give it: App Hosting serves through Google's load
+R11). Staging reading, 7 Dec 2026, from the web app's own "looks wrong" log line
+and the Cloud Run request log: the entries from the right of `X-Forwarded-For`
+are Cloud Run's own peer (a Google address, the request log's `remoteIp`), App
+Hosting's load balancer (a 35.219.200.x address, the same entry on every
+request), the address the load balancer saw (`x-fah-client-ip`), and what that
+peer appended. Behind Cloudflare, which proxies `apparule.cuesoft.io`, the third
+entry is Cloudflare's edge and the visitor is fourth, so the count is `4`; through
+the backend's `hosted.app` address, which skips Cloudflare, the visitor is third.
+The count is read only on a request carrying `X-Origin-Proof` (the edge's stamp,
+`ORIGIN_PROOF_SECRET` on the web app, referenced from `cuesoft-website`'s `stg`
+value by the IaC's shared names), and Cloudflare's `CF-Connecting-IP` is preferred
+there; every other request is counted by `x-fah-client-ip`, so the `hosted.app`
+address cannot be used to pick a source. Rollout order: apply the cloudflare stack
+(stamp), run `make doppler-names-apply CONFIG=apparule/stg` in cuesoft-iac, then
+release the web app; a web app released before the secret exists starts with a
+warning and counts every caller by Cloudflare's edge address. The documents do not give it: App Hosting serves through Google's load
 balancer with Cloud CDN, and the external Application Load Balancer appends the
 client's address and then its own forwarding rule's address, which would make
 the client second from the right (value `2`), but nothing says what App Hosting
