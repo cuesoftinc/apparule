@@ -90,14 +90,21 @@ function targets(done: string[]) {
     document.querySelectorAll<HTMLElement>(selector).forEach((el, i) => {
       const key = `${kind}${i}`;
       if (seen.has(key) || el.getClientRects().length === 0) return;
+      // read at rest: an entrance still running is not a state of the element
+      if (el.closest("[data-reveal]:not([data-state='done'])")) {
+        const root = document.querySelector<HTMLElement>(".landing");
+        if (root?.dataset.motion === "on") return;
+      }
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) return;
       const inNav = el.closest("nav[aria-label='Home']") !== null;
       if ((!inNav && r.top < nav + 2) || r.bottom > window.innerHeight - 2)
         return;
       if (r.left < 0 || r.right > window.innerWidth) return;
-      const x = r.left + r.width / 2;
-      const y = r.top + r.height / 2;
+      // a link that wraps is hit on its first line
+      const first = el.getClientRects()[0];
+      const x = first.left + first.width / 2;
+      const y = first.top + first.height / 2;
       const hit = document.elementFromPoint(x, y);
       if (!hit || !(el === hit || el.contains(hit))) return;
       out.push({ key, x, y });
