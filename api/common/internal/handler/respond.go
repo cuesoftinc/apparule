@@ -67,12 +67,13 @@ func paging(r *http.Request) service.Paging {
 	return service.Paging{Offset: service.DecodeOffset(r.URL.Query().Get("cursor")), Limit: min(limit, 100)}
 }
 
-func respond(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
+// respond writes a service result, signing every avatar key in it first.
+func (h *Handlers) respond(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	writeJSON(w, status, v)
+	writeJSON(w, status, h.S.SignAvatars(r.Context(), v))
 }
 
 func noContent(w http.ResponseWriter, r *http.Request, err error) {
