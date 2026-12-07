@@ -63,6 +63,14 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
     expect(nav.className).toContain("backdrop-blur");
     expect(nav.querySelector(".bg-gradient-to-t")).toBeNull();
   });
+
+  it("is the app's centred 358 px pill, never stretched edge to edge", () => {
+    bar();
+    const nav = screen.getByRole("navigation", { name: "Tabs" });
+    expect(nav.className).toContain("w-[358px]");
+    expect(nav.className).toContain("left-1/2");
+    expect(nav.className).not.toContain("inset-x");
+  });
 });
 
 describe("PhoneHomeHeader (D-0)", () => {

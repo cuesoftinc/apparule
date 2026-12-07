@@ -4,6 +4,7 @@
 // Messages · Discover · You) and the Home header (create plus, wordmark,
 // bell). C61: the bar floats over content that stays visible around it, with
 // no fade, scrim or fill below; the content column carries a bottom inset.
+// The bar is the app's 358 px pill, centred: it never stretches with the window.
 import clsx from "clsx";
 import Link from "next/link";
 import {
@@ -63,7 +64,7 @@ export function PhoneTabBar({
   return (
     <nav
       aria-label="Tabs"
-      className="fixed inset-x-4 bottom-3 z-20 flex h-16 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
+      className="fixed bottom-3 left-1/2 z-20 flex h-16 w-[358px] max-w-[calc(100%-2rem)] -translate-x-1/2 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
     >
       {TABS.filter((tab) => !hiddenKeys.includes(tab.key)).map((tab) => {
         const active = tab.key === activeKey;
@@ -77,7 +78,7 @@ export function PhoneTabBar({
             aria-current={active ? "page" : undefined}
             data-state={active ? "active" : "default"}
             className={clsx(
-              "relative grid h-12 w-[72px] place-items-center rounded-pill text-text",
+              "relative grid h-12 w-[72px] min-w-0 shrink place-items-center rounded-pill text-text",
               "cursor-pointer transition-colors duration-120 ease-standard motion-reduce:transition-none",
               "hover:bg-hover active:bg-pressed",
               active && "bg-accent-tint",
