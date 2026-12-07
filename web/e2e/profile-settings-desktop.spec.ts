@@ -93,6 +93,129 @@ async function splitFaults(
   return out;
 }
 
+/**
+ * A pane's title row from 744 starts at the pane's content edge: the page
+ * column's edge while the pane is alone (under 880), 16 px into the pane
+ * slot beside the list; a back arrow's 40 px target sits 8 px out so its
+ * glyph meets the edge. Under 744 the title is centred (the phone header).
+ */
+async function paneTitleFaults(
+  page: Page,
+  width: number,
+  slot: string,
+): Promise<string[]> {
+  const r = await page.evaluate((sel) => {
+    const slotEl = document.querySelector(sel)!;
+    const header = slotEl.querySelector("[data-pane-header]")!;
+    const visible = (el: Element | null) =>
+      el && el.checkVisibility() ? el.getBoundingClientRect() : null;
+    const column = document
+      .querySelector("[data-page-content]")!
+      .getBoundingClientRect();
+    const s = slotEl.getBoundingClientRect();
+    const t = visible(header.querySelector("h1,h2"))!;
+    const a = visible(header.querySelector("a,button"));
+    return {
+      column: column.left,
+      slot: { left: s.left, width: s.width },
+      title: { left: t.left, centre: t.left + t.width / 2 },
+      arrow: a ? a.left : null,
+    };
+  }, slot);
+  const out: string[] = [];
+  if (width < 744) {
+    const centre = r.slot.left + r.slot.width / 2;
+    if (Math.abs(r.title.centre - centre) > 2)
+      out.push(`phone pane title ${r.title.centre - centre} px off centre`);
+    return out;
+  }
+  const edge = width < 880 ? r.column : r.slot.left + 16;
+  if (width >= 880 && r.arrow !== null)
+    out.push("a back arrow beside the list");
+  if (r.arrow !== null && Math.abs(r.arrow - (edge - 8)) > 1)
+    out.push(`the pane arrow starts ${r.arrow - edge} px off the edge`);
+  if (r.arrow === null && Math.abs(r.title.left - edge) > 1)
+    out.push(`the pane title starts ${r.title.left - edge} px off the edge`);
+  return out;
+}
+
+/** The report pane beside the queue (from 880), or alone under it. */
+async function reportPaneFaults(page: Page, width: number): Promise<string[]> {
+  const r = await page.evaluate(() => {
+    const rect = (el: Element | null) =>
+      el && el.checkVisibility() ? el.getBoundingClientRect() : null;
+    const pane = document.querySelector(
+      '[data-testid="moderation-report-pane"]',
+    )!;
+    const header = rect(pane.querySelector("[data-pane-header]"));
+    const firstSection = rect(
+      pane.querySelector("[data-testid=report-detail] h2"),
+    );
+    const firstRow = rect(document.querySelector('[data-testid="queue-row"]'));
+    const actions = rect(
+      document.querySelector('[data-testid="report-actions"]'),
+    );
+    const section = pane.querySelector("[data-testid=report-detail] h2");
+    const range = document.createRange();
+    range.selectNodeContents(section!);
+    const p = pane.getBoundingClientRect();
+    return {
+      header: header ? { top: header.top, bottom: header.bottom } : null,
+      sectionTop: firstSection ? firstSection.top : null,
+      firstRow: firstRow ? { top: firstRow.top, right: firstRow.right } : null,
+      actions: actions ? { top: actions.top, bottom: actions.bottom } : null,
+      sectionText: range.getBoundingClientRect().left,
+      pane: {
+        left: p.left,
+        top: p.top,
+        bottom: Math.min(p.bottom, innerHeight),
+      },
+      column: document
+        .querySelector("[data-page-content]")!
+        .getBoundingClientRect().left,
+      viewport: innerHeight,
+    };
+  });
+  const out: string[] = [];
+  if (!r.header) out.push("the report pane has no title row");
+  if (!r.actions) out.push("the report actions are not drawn");
+  // the first section title follows the pane title with no extra band
+  if (
+    r.header &&
+    r.sectionTop !== null &&
+    Math.abs(r.sectionTop - r.header.bottom) > 0.5
+  )
+    out.push(
+      `the report starts ${r.sectionTop - r.header.bottom} px under its title row`,
+    );
+  if (width >= 880) {
+    if (!r.firstRow) return [...out, "the queue is not beside the report"];
+    if (r.header && Math.abs(r.header.top - r.firstRow.top) > 1)
+      out.push(
+        `the report pane starts ${r.header.top - r.firstRow.top} px below the list`,
+      );
+    // the same gutter as Settings: 32 px gap, then the pane's 16 px inset
+    if (Math.abs(r.sectionText - (r.pane.left + 16)) > 1)
+      out.push(
+        `the report content starts ${r.sectionText - r.pane.left} px into the pane, not 16`,
+      );
+    if (
+      r.actions &&
+      (r.actions.bottom > r.pane.bottom + 0.5 || r.actions.top < r.pane.top)
+    )
+      out.push(
+        `the report actions sit at ${r.actions.top}-${r.actions.bottom}, outside the pane's view (ends ${r.pane.bottom})`,
+      );
+  } else if (width >= 744) {
+    if (r.firstRow) out.push("the queue shows beside a report under 880");
+    if (Math.abs(r.sectionText - r.column) > 1)
+      out.push(
+        `the report content starts ${r.sectionText - r.column} px off the content edge`,
+      );
+  }
+  return out;
+}
+
 for (const width of WIDTHS) {
   const height = width === 834 ? 1112 : width === 744 ? 1133 : 900;
   const touch = width < 1024;
@@ -115,6 +238,16 @@ for (const width of WIDTHS) {
         }),
       ).toBeVisible();
       expect(await profileFaults(page, width)).toEqual([]);
+      // the initials keep one size in the avatar, also after the page changes
+      const initials = page.locator("[data-wide] .select-none");
+      const size = width >= 744 ? "20px" : "12px";
+      await expect(initials).toHaveCSS("font-size", size);
+      await page.getByRole("tab", { name: "Tagged" }).click();
+      await expect(initials).toHaveCSS("font-size", size);
+      await page.getByTestId("stat-followers").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(initials).toHaveCSS("font-size", size);
+      await page.keyboard.press("Escape");
       await page.goto("/dashboard/ada.eze");
       await expect(
         page.getByRole("button", { name: "Edit Profile" }),
@@ -143,14 +276,13 @@ for (const width of WIDTHS) {
       ).toEqual([]);
       const form = await box(page, '[data-testid="profile-pane"] form');
       if (width >= 744) expect(form.width).toBeLessThanOrEqual(528.5);
-      const title = await box(page, "[data-pane-header] h2");
-      const pane = await box(page, '[data-testid="settings-pane-slot"]');
-      // the pane title sits left from 744, centred on a phone
-      if (width >= 880) expect(title.x - pane.x).toBeLessThan(20);
-      if (width < 744)
-        expect(
-          Math.abs(title.x + title.width / 2 - (pane.x + pane.width / 2)),
-        ).toBeLessThan(2);
+      expect(
+        await paneTitleFaults(
+          page,
+          width,
+          '[data-testid="settings-pane-slot"]',
+        ),
+      ).toEqual([]);
 
       await page.goto("/dashboard/admin/moderation");
       await expect(page.getByTestId("queue-row").first()).toBeVisible();
@@ -162,6 +294,120 @@ for (const width of WIDTHS) {
           '[data-testid="report-detail"]',
         ),
       ).toEqual([]);
+      if (width >= 880) {
+        expect(await reportPaneFaults(page, width)).toEqual([]);
+        expect(
+          await paneTitleFaults(
+            page,
+            width,
+            '[data-testid="moderation-report-pane"]',
+          ),
+        ).toEqual([]);
+      }
+    });
+
+    test("moderation: a report opened on its own address", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/dashboard/admin/moderation?report=rep-1");
+      await expect(page.getByTestId("report-detail")).toBeVisible();
+      expect(await reportPaneFaults(page, width)).toEqual([]);
+      expect(
+        await paneTitleFaults(
+          page,
+          width,
+          '[data-testid="moderation-report-pane"]',
+        ),
+      ).toEqual([]);
+      if (width < 880) {
+        // the arrow goes back to the queue
+        await page.getByRole("link", { name: "Back to reports" }).click();
+        await page.waitForURL("**/dashboard/admin/moderation");
+        await expect(page.getByTestId("queue-row").first()).toBeVisible();
+      }
+    });
+
+    test("settings: the loading rows mirror the loaded rows, the load error is centred", async ({
+      page,
+    }) => {
+      test.skip(width < 744, "phones: phone-parity.spec.ts");
+      await signIn(page);
+      // where the loaded rows sit: the list under 880, Account and Data beside it
+      const where =
+        width >= 880
+          ? '[data-testid="settings-pane-slot"]'
+          : '[data-testid="settings-list-pane"]';
+      const rows = (sel: string) =>
+        page.evaluate((s) => {
+          const root = document.querySelector(s)!;
+          const tops = (q: string) =>
+            [...root.querySelectorAll(q)]
+              .filter((el) => el.checkVisibility())
+              .map((el) => Math.round(el.getBoundingClientRect().top));
+          return {
+            title: tops("[data-pane-header] h2"),
+            heads: tops("h2:not([data-pane-header] h2), [data-skeleton-head]"),
+            rows: tops(
+              'a[class*="min-h-14"], button[class*="min-h-14"], div[class*="min-h-14"]',
+            ),
+          };
+        }, sel);
+      await page.goto("/dashboard/settings");
+      await expect(
+        page.getByRole("navigation", { name: "Settings" }),
+      ).toBeVisible();
+      await expect(page.locator('[aria-busy="true"]:visible')).toHaveCount(0);
+      const loaded = await rows(where);
+      expect(loaded.rows.length, "read no loaded rows").toBeGreaterThan(3);
+
+      // held: the account never answers while the skeleton is read
+      await page.route("**/api/mock/v1/consent", () => undefined);
+      await page.reload();
+      await expect(
+        page.locator('[data-testid="rows-skeleton"]:visible').first(),
+      ).toBeVisible();
+      const loading = await rows(where);
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      expect(loading).toEqual(loaded);
+
+      await page.route("**/api/mock/v1/consent", (route) =>
+        route.fulfill({
+          status: 500,
+          json: { error: { code: "internal", message: "x" } },
+        }),
+      );
+      await page.reload();
+      const alert = page
+        .getByRole("alert")
+        .filter({ hasText: "Couldn't load settings" });
+      await expect(alert).toBeVisible();
+      const c = await alert.evaluate((el) => {
+        const kids = [...el.children].map((k) => k.getBoundingClientRect());
+        const top = Math.min(...kids.map((k) => k.top));
+        const bottom = Math.max(...kids.map((k) => k.bottom));
+        const left = Math.min(...kids.map((k) => k.left));
+        const right = Math.max(...kids.map((k) => k.right));
+        const area = (el.closest("[data-page-state]") ??
+          el.closest(
+            '[data-testid="settings-pane-slot"]',
+          ))!.getBoundingClientRect();
+        const head = el
+          .closest('[data-testid="settings-pane-slot"]')
+          ?.querySelector("[data-pane-header]")
+          ?.getBoundingClientRect();
+        const areaTop = head ? head.bottom : area.top;
+        return {
+          dx: (left + right) / 2 - (area.left + area.right) / 2,
+          dy: (top + bottom) / 2 - (areaTop + area.bottom) / 2,
+          inPane: Boolean(el.closest('[data-testid="settings-pane-slot"]')),
+        };
+      });
+      expect(c.inPane, "the error's place").toBe(width >= 880);
+      expect(Math.abs(c.dx), `${c.dx} px off centre across`).toBeLessThan(2);
+      expect(Math.abs(c.dy), `${c.dy} px off centre down`).toBeLessThan(2);
+      if (width >= 880)
+        await expect(
+          page.getByRole("navigation", { name: "Settings" }),
+        ).toBeVisible();
     });
 
     test("under review: two columns from 1024, one under it", async ({
