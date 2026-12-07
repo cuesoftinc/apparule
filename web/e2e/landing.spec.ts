@@ -50,7 +50,7 @@ test.describe("Landing — structure", () => {
       "The Fashion Social App",
       "Looks from Designers You Follow",
       "From Two Photos to Made to Measure",
-      "Three Scenes That Move as You Scroll",
+      "From Sketch to Runway Walk",
       "Sell Made to Measure without the Back and Forth",
       "Your Body, Your Call",
       "Join Fashion’s Social Runway",
@@ -191,21 +191,24 @@ test.describe("Landing — states", () => {
     expect(parseFloat(ring.width)).toBeGreaterThanOrEqual(2);
   });
 
-  test("Reduce Motion swaps the storyboards for the still frames and the phone fallback", async ({
+  test("Reduce Motion freezes each scene on its final frame instead of pinning it", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page);
     await expect(
-      page.getByRole("heading", { name: "Still Frames Instead of Motion" }),
+      page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "Three Scenes That Move as You Scroll",
-      }),
-    ).toBeHidden();
-    await expect(page.getByText("Still Frame", { exact: true })).toHaveCount(3);
-    await expect(page.getByText("Still frame on phones.")).toHaveCount(3);
+    await expect(page.getByText("Still frame on phones.")).toHaveCount(0);
+    const scenes = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
+        (track) => ({
+          tall: track.offsetHeight > window.innerHeight * 1.5,
+          stage: getComputedStyle(track.firstElementChild!).position,
+        }),
+      ),
+    );
+    expect(scenes).toEqual(Array(3).fill({ tall: false, stage: "static" }));
     const transitions = await page.evaluate(
       () =>
         [
@@ -223,19 +226,31 @@ test.describe("Landing — states", () => {
     expect(transitions, "no transition runs under Reduce Motion").toBe(0);
   });
 
-  test("without Reduce Motion the storyboards show and the still frames do not", async ({
+  test("without Reduce Motion each scene is a tall scroll track with a pinned stage", async ({
     page,
   }) => {
     await open(page);
     await expect(
-      page.getByRole("heading", {
-        name: "Three Scenes That Move as You Scroll",
-      }),
+      page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Still Frames Instead of Motion" }),
-    ).toBeHidden();
-    await expect(page.getByText("Scroll 100%")).toHaveCount(3);
+    const scenes = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
+        (track) => ({
+          id: track.dataset.scene,
+          tall: track.offsetHeight > window.innerHeight * 2,
+          stage: getComputedStyle(track.firstElementChild!).position,
+          canvases: track.querySelectorAll("canvas").length,
+        }),
+      ),
+    );
+    expect(scenes).toEqual(
+      ["garment", "body", "runway"].map((id) => ({
+        id,
+        tall: true,
+        stage: "sticky",
+        canvases: 1,
+      })),
+    );
   });
 
   for (const theme of ["light", "dark"] as const) {
@@ -441,7 +456,7 @@ test.describe("Landing — pictures and performance budget", () => {
     }
   });
 
-  test("the landing runs no script of its own on scroll: no scene player, no long task while scrolling", async ({
+  test("no long task while scrolling the top of the page, and the only canvases are the three scenes", async ({
     page,
   }) => {
     await open(page);
@@ -466,9 +481,14 @@ test.describe("Landing — pictures and performance budget", () => {
         .locator("canvas")
         .evaluateAll(
           (els) =>
-            els.filter((el) => !el.closest("[data-testid^='fashion']")).length,
+            els.filter(
+              (el) =>
+                !el.closest("[data-testid^='fashion']") &&
+                !el.closest("[data-scene]"),
+            ).length,
         ),
     ).toBe(0);
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
   });
 
   test("no console errors on load", async ({ page }) => {
