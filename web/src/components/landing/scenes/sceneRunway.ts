@@ -396,8 +396,12 @@ void main() {`,
       const key = walkerKey(walkerDistance(clamp01(p)), mode);
       grade.gain.value = key.gain;
       grade.keyTop.value = look.keyTop;
-      // the floor always shades her hem a little; steep light from above shades it more
-      grade.keyFall.value = Math.min(look.keyFall, 0.06 + key.fall);
+      // the floor always shades her hem (a third of the most it may fall, more in the dark
+      // venue); steep light from above shades it further
+      grade.keyFall.value = Math.min(
+        look.keyFall,
+        look.keyFall * 0.35 + key.fall,
+      );
       echoUniforms.uStrength.value = look.reflection;
       shadowMat.opacity = look.shadow;
 
