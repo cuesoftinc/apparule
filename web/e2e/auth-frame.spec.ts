@@ -1,6 +1,6 @@
 // The signed-out pages are designed for each width [7 Dec 2026, C84, C87]:
 // "it's like you didn't take time to really design the platform for each
-// screen size". Sign-in, the sign-in callback and the age step share one
+// screen size". Sign-in and the sign-in callback share one
 // frame (components/auth/AuthFrame.tsx): from 1024 the photograph fills the
 // left half edge to edge and the form column is centred on both axes in the
 // right half; from 744 the photograph runs across the top and the column
@@ -53,34 +53,7 @@ const PAGES: FramePage[] = [
         .waitFor();
     },
   },
-  {
-    name: "age step",
-    open: async (page) => {
-      await unansweredAccount(page);
-      await page.goto("/signin");
-      await page.getByRole("button", { name: /continue with google/i }).click();
-      await page.waitForURL("**/signin/age");
-      await page.getByTestId("age-step").waitFor();
-    },
-  },
 ];
-
-/** GET /me answers age_band null until the age step is answered. */
-async function unansweredAccount(page: Page) {
-  let answered = false;
-  await page.route("**/api/mock/v1/me/age-band", async (route) => {
-    answered = true;
-    await route.continue();
-  });
-  await page.route("**/api/mock/v1/me", async (route) => {
-    if (route.request().method() !== "GET" || answered) {
-      return route.continue();
-    }
-    const res = await route.fetch();
-    const json = await res.json();
-    return route.fulfill({ response: res, json: { ...json, age_band: null } });
-  });
-}
 
 const measure = (page: Page) =>
   page.evaluate(() => {
@@ -103,6 +76,7 @@ const measure = (page: Page) =>
     }
     return {
       hero: box("[data-auth-hero]"),
+      photo: box("[data-auth-hero-image]"),
       pane: box("[data-auth-pane]"),
       column: box("[data-auth-column]"),
       block: Number.isFinite(top) ? { top, bottom } : null,
@@ -143,8 +117,12 @@ for (const vp of VIEWPORTS) {
         expect(m.hero).not.toBeNull();
         expect(Math.abs(m.hero!.x)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(m.hero!.w - vp.width)).toBeLessThanOrEqual(1);
+        // as tall as the width allows while the form fits under it
         expect(m.hero!.h).toBeGreaterThanOrEqual(
-          Math.min(vp.height * 0.46, 560) - 1,
+          Math.max(
+            vp.width * 0.52,
+            Math.min(vp.width * 0.79, vp.height - 480),
+          ) - 1,
         );
         expect(Math.abs(column.w - COLUMN)).toBeLessThanOrEqual(0.5);
         expect(
@@ -159,6 +137,46 @@ for (const vp of VIEWPORTS) {
       }
     });
   }
+}
+
+// The photograph's head, bun to chin, in its own pixels (960 x 1446).
+const HEAD = { left: 515, top: 40, right: 830, bottom: 470 };
+const HERO_SHAPES = [
+  ...VIEWPORTS.filter((vp) => vp.width >= 744),
+  { width: 1024, height: 1366 },
+  { width: 1180, height: 820 },
+  { width: 900, height: 700 },
+];
+
+for (const vp of HERO_SHAPES) {
+  test(`the photograph keeps the whole head in frame at ${vp.width} x ${vp.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(vp);
+    await PAGES[0].open(page);
+    const m = await measure(page);
+    const hero = m.hero!;
+    const photo = m.photo!;
+    // the photograph covers the box
+    expect(photo.x).toBeLessThanOrEqual(hero.x + 0.5);
+    expect(photo.y).toBeLessThanOrEqual(hero.y + 0.5);
+    expect(photo.x + photo.w).toBeGreaterThanOrEqual(hero.x + hero.w - 0.5);
+    expect(photo.y + photo.h).toBeGreaterThanOrEqual(hero.y + hero.h - 0.5);
+    // the head sits inside it, clear of every edge
+    const s = photo.w / 960;
+    const head = {
+      left: photo.x + HEAD.left * s - hero.x,
+      top: photo.y + HEAD.top * s - hero.y,
+      right: photo.x + HEAD.right * s - hero.x,
+      bottom: photo.y + HEAD.bottom * s - hero.y,
+    };
+    expect(head.top, "headroom above the bun").toBeGreaterThanOrEqual(12);
+    expect(head.left).toBeGreaterThanOrEqual(12);
+    expect(hero.w - head.right).toBeGreaterThanOrEqual(12);
+    expect(hero.h - head.bottom, "the chin is in frame").toBeGreaterThanOrEqual(
+      12,
+    );
+  });
 }
 
 test("Apple comes before Google, as the Welcome masters order them", async ({

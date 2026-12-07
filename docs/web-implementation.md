@@ -509,15 +509,13 @@ Every dashboard page from 744 (md) up sits on the desktop page scaffold,
 recipe: content column, margins, header, toolbar, body, state area);
 `e2e/desktop-scaffold.spec.ts` lists the pages on it and fails a page that
 is a narrow column between empty bands or a state that is not centred.
-The signed-out pages (`/signin`, `/auth/callback`, `/signin/age`) share
+The signed-out pages (`/signin`, `/auth/callback`) share
 `src/components/auth/AuthFrame.tsx` instead: from 1024 the Welcome Hero
 photograph fills the left half and the 400 px form column is centred in the
 right half; from 744 the photograph runs across the top with the column
-under it; under 744 the phone column with 16 px edges;
-`e2e/auth-frame.spec.ts` locks it. A signed-in account whose `GET /me` has
-`age_band: null` is sent to `/signin/age` (the Age and Parent Consent step,
-`PUT /me/age-band`) by `AgeGate` in the dashboard layout before any page
-paints; `e2e/age-step.spec.ts` covers it.
+under it; under 744 the phone column with 16 px edges; the photograph is
+framed on the model's head at every box shape. `e2e/auth-frame.spec.ts`
+locks it.
 
 ## 5. TEST_MODE contract
 
