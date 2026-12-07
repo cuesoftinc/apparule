@@ -48,7 +48,7 @@ export function PostOptionsSheet({
       <Sheet
         open={post !== null}
         onOpenChange={onOpenChange}
-        title="Post options"
+        title="Post Options"
       >
         {/* role="menu": MenuItem renders role="menuitem", which ARIA
             requires to be owned by a menu container (system QA a11y fix). */}

@@ -292,7 +292,7 @@ export function FeedView() {
         onOpenChange={(open) => {
           if (!open) setSharePost(null);
         }}
-        title="Share this outfit"
+        title="Share This Outfit"
       >
         {sharePost ? (
           <div className="flex flex-col gap-3">
