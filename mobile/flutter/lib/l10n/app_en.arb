@@ -1330,6 +1330,8 @@
   "deleteAccountRetentionNote": "Records of paid orders may be kept where the law requires it.",
   "deleteAccountDelete": "Delete My Account",
   "deleteAccountKeep": "Keep My Account",
+  "deleteAccountLoadFailedTitle": "Couldn’t load your account",
+  "deleteAccountLoadFailedBody": "Check your connection and try again.",
   "deleteConfirmLead": "Are you sure? Type DELETE below to confirm. You will be signed out everywhere.",
   "deleteConfirmLoading": "Deleting your account",
   "deleteConfirmError": "Couldn’t delete your account. Try again.",

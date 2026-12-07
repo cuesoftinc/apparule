@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +14,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/pump_variant.dart';
+
+/// A profile read that never answers (Loading) or fails (Error).
+class _SlowProfiles extends ProfileRepositoryFake {
+  _SlowProfiles({this.fail = false});
+
+  final bool fail;
+  final Completer<Profile?> never = Completer<Profile?>();
+
+  @override
+  Future<Profile?> me() =>
+      fail ? Future<Profile?>.error(Exception('offline')) : never.future;
+}
 
 /// Settings · Delete Account — Figma 68:870 / 70:919 (iOS Light / Dark) and
 /// 69:912 / 70:2626 (Android Light / Dark).
@@ -87,6 +104,51 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Type DELETE below'), findsOneWidget);
+  });
+
+  group('while the account loads (693:24952)', () {
+    for (final variant in kScreenVariants) {
+      testWidgets(variant.name, (tester) async {
+        await tester.pumpVariant(
+          const DeleteAccountScreen(),
+          variant,
+          profileRepository: _SlowProfiles(),
+          reducedMotion: true,
+        );
+        // Four skeleton rows replace the list; Delete is off, Keep stays.
+        expect(find.byType(Skeleton), findsNWidgets(8));
+        expect(find.byType(AppInfoRow), findsNothing);
+        expect(find.text('What Gets Deleted'), findsOneWidget);
+        expect(
+          tester
+              .widget<Button>(find.widgetWithText(Button, 'Delete My Account'))
+              .onPressed,
+          isNull,
+        );
+        expect(find.text('Keep My Account'), findsOneWidget);
+      });
+    }
+  });
+
+  group('when the account cannot load (693:25026)', () {
+    for (final variant in kScreenVariants) {
+      testWidgets(variant.name, (tester) async {
+        await tester.pumpVariant(
+          const DeleteAccountScreen(),
+          variant,
+          profileRepository: _SlowProfiles(fail: true),
+        );
+        expect(find.text('Couldn’t load your account'), findsOneWidget);
+        expect(
+          find.text('Check your connection and try again.'),
+          findsOneWidget,
+        );
+        expect(find.text('Try Again'), findsOneWidget);
+        // Only Keep is left: nothing to delete can be armed.
+        expect(find.text('Delete My Account'), findsNothing);
+        expect(find.text('Keep My Account'), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (
