@@ -16,15 +16,20 @@ import {
   PageHeader,
   PageState,
 } from "@/components/dashboard/page-scaffold";
-import { ListSkeleton, PaneError } from "./PaneParts";
+import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsList } from "./SettingsList";
 import { SettingsProvider, useSettingsData } from "./settings-context";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
 
-function PlaceholderState() {
+/** The Settings list's sections: Account 5 rows, App 3, Designers 4. */
+const LIST_SECTIONS = [5, 3, 4];
+/** Account and Data, the pane the index shows: Your Data 3, Delete 1. */
+const ACCOUNT_SECTIONS = [3, 1];
+
+function PlaceholderState({ sections }: { sections: number[] }) {
   const settings = useSettingsData();
   return settings.loading ? (
-    <ListSkeleton />
+    <RowsSkeleton sections={sections} />
   ) : (
     <PaneError
       title="Couldn't load settings"
@@ -45,7 +50,9 @@ function FrameBody({ children }: { children: ReactNode }) {
     router.push(account ? `/dashboard/${account.username}` : "/dashboard");
 
   return (
-    <AppPage fill>
+    // Under 744 the frame keeps the phone's full-screen height, so a pane's
+    // footer still sits at the foot above the tab bar.
+    <AppPage fill className="max-md:min-h-screen">
       {/* On a pane's own route under 880 the pane is the page. */}
       <div
         className={clsx(
@@ -59,8 +66,9 @@ function FrameBody({ children }: { children: ReactNode }) {
         />
       </div>
       {placeholder && !settings.loading ? (
-        // The error takes the list's place under 880, centred in the space.
-        <PageState className="min-[880px]:hidden">
+        // The error takes the list's place under 880, centred in the space
+        // (on a phone: in the space above the tab bar's clearance, as before).
+        <PageState className="max-md:py-0 max-md:pb-28 min-[880px]:hidden">
           <PaneError
             title="Couldn't load settings"
             onRetry={() => void settings.reload()}
@@ -88,7 +96,7 @@ function FrameBody({ children }: { children: ReactNode }) {
               className="min-[880px]:hidden"
               data-testid="settings-placeholder"
             >
-              <PlaceholderState />
+              <PlaceholderState sections={LIST_SECTIONS} />
             </div>
           ) : null}
           <div className={clsx(placeholder && "max-[879px]:hidden")}>
@@ -103,12 +111,14 @@ function FrameBody({ children }: { children: ReactNode }) {
           )}
         >
           {placeholder ? (
+            // the index's pane, Account and Data, titled while it loads
             <section
-              aria-label="Settings"
+              aria-label="Account and Data"
               data-testid="settings-placeholder-pane"
               className="flex min-w-0 flex-1 flex-col"
             >
-              <PlaceholderState />
+              <PaneHeader title="Account and Data" hideBackOnWide />
+              <PlaceholderState sections={ACCOUNT_SECTIONS} />
             </section>
           ) : (
             children
