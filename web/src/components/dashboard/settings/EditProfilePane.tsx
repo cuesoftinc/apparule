@@ -1,10 +1,12 @@
 "use client";
 
 // Edit Profile (B7, C9): name, username and, for designers, the bio. The
-// username can change once in 30 days; the bio is designer-scoped.
+// username can change once in 30 days; the bio is designer-scoped. The link
+// under the username is the one Share Profile copies.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
+import { siteHost } from "@/lib/site";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
@@ -19,7 +21,6 @@ import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 
 const BIO_MAX = 300;
-const PROFILE_HOST = "apparule.cuesoft.io";
 
 export function EditProfilePane() {
   const { account, loading, error, reload, updateAccount } = useSettingsData();
@@ -120,7 +121,7 @@ export function EditProfilePane() {
           </LineField>
           <LineField
             label="Username"
-            helper={`${PROFILE_HOST}/${shownUsername}`}
+            helper={`${siteHost()}/dashboard/${shownUsername}`}
             error={problem?.includes("username") ? problem : undefined}
           >
             {({ id, describedBy }) => (
