@@ -408,11 +408,12 @@ therefore sign in on the emailed-code screen with a fixed code.
   account at the address, or one the seed did not mark, it is a wrong guess.
 - One audit line per use, each with its own `event`: `auth.review_signin.enabled`
   (at start), `auth.review_signin.requested` (with the source hash),
-  `auth.review_signin.failed` (a wrong code for the address),
-  `auth.review_signin.signed_in` (with the account) and
+  `auth.review_signin.failed` (`reason` `wrong_code`, or `no_live_request`:
+  the right code with no live request of that binding, never asked, expired or
+  spent), `auth.review_signin.signed_in` (with the account) and
   `auth.review_signin.refused` (the right code, but the account at the address
-  is not the review account; `reason` is `no_account`, `not_marked`, `staff`,
-  `linked` or `seeded`).
+  cannot sign in this way; `reason` is `no_account`, `not_marked`, `staff`,
+  `linked`, `seeded` or `suspended`). Suspending the account stops it at once.
 - Its strength is the request limits, since the code is six digits and does not
   change by itself: the address takes at most `EMAIL_CODE_EMAIL_DAILY_LIMIT`
   requests a day, each tried at most `EMAIL_CODE_MAX_ATTEMPTS` times, so at most

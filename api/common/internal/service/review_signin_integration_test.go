@@ -382,30 +382,56 @@ func TestReviewSignInWritesADistinctAuditLineForEveryUse(t *testing.T) {
 	e := reviewSetup(t)
 	log := captureLog(t)
 	account := e.seedReviewAccount(t)
+	if _, err := e.verify(reviewEmail, reviewCode, owner); !errors.Is(err, auth.ErrEmailCodeInvalid) { // no request yet
+		t.Fatal(err)
+	}
 	e.requestCode(t, reviewEmail)
 	e.guess(t, reviewEmail, reviewCode, owner)
 	if _, err := e.verify(reviewEmail, reviewCode, owner); err != nil {
 		t.Fatal(err)
 	}
 	ev := log.events(t)
-	for name, want := range map[string]int{service.EventReviewRequested: 1, service.EventReviewFailed: 1, service.EventReviewSignedIn: 1, service.EventReviewRefused: 0} {
+	for name, want := range map[string]int{service.EventReviewRequested: 1, service.EventReviewFailed: 2, service.EventReviewSignedIn: 1, service.EventReviewRefused: 0} {
 		if len(ev[name]) != want {
 			t.Errorf("%s: %d lines, want %d", name, len(ev[name]), want)
 		}
 	}
+	if f := ev[service.EventReviewFailed]; len(f) == 2 && (f[0]["reason"] != "no_live_request" || f[1]["reason"] != "wrong_code") {
+		t.Errorf("failed lines = %v", f)
+	}
 	if s := ev[service.EventReviewSignedIn]; len(s) == 1 && s[0]["account"] != account {
 		t.Errorf("signed-in line names %v, want %s", s[0]["account"], account)
 	}
+	// A suspended review account is refused, and the refusal is its own line.
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET suspended_at = now() WHERE id = $1`, account)
+		return err
+	})
+	e.clock.advance(time.Minute)
+	if err := e.request(reviewEmail, owner, "src2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.verify(reviewEmail, reviewCode, owner); !errors.Is(err, auth.ErrAccountDisabled) {
+		t.Fatalf("suspended review account = %v", err)
+	}
+	if r := log.events(t)[service.EventReviewRefused]; len(r) != 1 || r[0]["reason"] != "suspended" {
+		t.Fatalf("refused lines = %v", r)
+	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET suspended_at = NULL WHERE id = $1`, account)
+		return err
+	})
 	if text := log.text(); strings.Contains(text, reviewCode) || strings.Contains(strings.ToLower(text), reviewEmail) {
 		t.Fatal("a log line carries the review code or address")
 	}
 	// An ordinary address writes none of them.
 	before := len(log.events(t))
+	e.clock.advance(time.Minute)
 	e.requestCode(t, "ada@example.com")
 	if _, err := e.verify("ada@example.com", e.mail.lastCode(t), owner); err != nil {
 		t.Fatal(err)
 	}
-	if after := log.events(t); len(after) != before || len(after[service.EventReviewSignedIn]) != 1 {
+	if after := log.events(t); len(after) != before || len(after[service.EventReviewSignedIn]) != 1 || len(after[service.EventReviewRefused]) != 1 {
 		t.Fatalf("an ordinary sign-in wrote a review line: %v", after)
 	}
 }

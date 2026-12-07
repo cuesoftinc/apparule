@@ -373,15 +373,22 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 			"reason", refusal, "account", reviewID)
 		return "", auth.ErrEmailCodeInvalid
 	case review && !good:
-		auditReview(ctx, slog.LevelWarn, EventReviewFailed, "review sign-in: wrong code for the review address")
+		why := "wrong_code"
+		if fixed {
+			why = "no_live_request" // the right code, but no request of this binding is live: never asked, expired or spent
+		}
+		auditReview(ctx, slog.LevelWarn, EventReviewFailed, "review sign-in: the code did not sign in", "reason", why)
 		return "", auth.ErrEmailCodeInvalid
 	case !good:
 		return "", auth.ErrEmailCodeInvalid
 	}
 	if viaReview {
 		token, err := s.IssueSession(ctx, reviewID)
-		if err == nil {
+		switch {
+		case err == nil:
 			auditReview(ctx, slog.LevelInfo, EventReviewSignedIn, "review sign-in: signed in with the review code", "account", reviewID)
+		case errors.Is(err, auth.ErrAccountDisabled):
+			auditReview(ctx, slog.LevelError, EventReviewRefused, "review sign-in refused: the review account is suspended", "reason", "suspended", "account", reviewID)
 		}
 		return token, err
 	}
