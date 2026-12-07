@@ -56,6 +56,36 @@ func priceOf(in *PriceInput) (*int64, string, error) {
 	return &amount, code, nil
 }
 
+var errPriceCurrency = newErr(http.StatusUnprocessableEntity, "price_currency_missing",
+	"Give the price its currency, or add your country to your profile")
+
+// legacyPrice is a bare base_price_cents in the designer's own currency (the
+// profile country's); with no country to read it from the price is refused,
+// never assumed to be naira.
+func (s *Services) legacyPrice(ctx context.Context, p *Principal, cents int64) (*int64, string, error) {
+	if cents <= 0 {
+		return nil, "", invalid("base_price_cents must be positive or null")
+	}
+	var code string
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if c, ok := country(facts.Country); ok && currency.Known(c.Currency) {
+			code = c.Currency
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	if code == "" {
+		return nil, "", errPriceCurrency
+	}
+	return &cents, code, nil
+}
+
 // signReels signs the poster and playback URLs a read left as keys.
 func (s *Services) signReels(ctx context.Context, reels []model.Reel) {
 	sign := s.mediaURL(ctx)
@@ -296,10 +326,9 @@ func (s *Services) CreateReel(ctx context.Context, p *Principal, in PostInput) (
 		return nil, err
 	}
 	if in.Price == nil && in.BasePriceCents != nil {
-		if *in.BasePriceCents <= 0 {
-			return nil, invalid("base_price_cents must be positive or null")
+		if price, code, err = s.legacyPrice(ctx, p, *in.BasePriceCents); err != nil {
+			return nil, err
 		}
-		price, code = in.BasePriceCents, "NGN"
 	}
 	tags := cleanTags(in.StyleTags)
 	mediaID := in.Media[0].MediaID
@@ -380,7 +409,7 @@ func (s *Services) CreateReel(ctx context.Context, p *Principal, in PostInput) (
 		}
 		requestID := uuid.NewString()
 		if err := repository.InsertReel(ctx, tx, repository.NewReel{ID: postID, DesignerID: designerID, Caption: in.Caption, StyleTags: tags,
-			BasePriceCents: price, Currency: orNGN(code), TurnaroundDays: turnaround, DurationMS: *m.DurationMS, Width: m.Width, Height: m.Height,
+			BasePriceCents: price, Currency: code, TurnaroundDays: turnaround, DurationMS: *m.DurationMS, Width: m.Width, Height: m.Height,
 			AltText: alt, SourceKey: sourceKey, PosterKey: posterKey, JobRequestID: requestID, JobID: jobID, OwnerID: p.AccountID}); err != nil {
 			return err
 		}
@@ -417,13 +446,6 @@ func (s *Services) CreateReel(ctx context.Context, p *Principal, in PostInput) (
 	reels := []model.Reel{*reel}
 	s.signReels(ctx, reels)
 	return &reels[0], nil
-}
-
-func orNGN(code string) string {
-	if code == "" {
-		return "NGN"
-	}
-	return code
 }
 
 func cleanTags(in []string) []string {

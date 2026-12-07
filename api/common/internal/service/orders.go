@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -670,8 +671,19 @@ func (s *Services) Earnings(ctx context.Context, p *Principal) (*model.Earnings,
 	var out *model.Earnings
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		out, err = repository.Earnings(ctx, tx, designerID)
-		return err
+		if out, err = repository.Earnings(ctx, tx, designerID); err != nil || out.Currency != "" {
+			return err
+		}
+		// No payment yet: the totals read in the designer's own currency,
+		// none when the profile names no country.
+		facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if c, ok := country(facts.Country); ok && currency.Known(c.Currency) {
+			out.Currency = c.Currency
+		}
+		return nil
 	})
 	return out, err
 }

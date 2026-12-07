@@ -621,7 +621,7 @@ func legacy(t *testing.T, db *repository.DB, store *memStore, customer string) (
 		if err != nil {
 			return err
 		}
-		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{ID: post, DesignerID: did, Caption: "Ankara maxi skirt", BasePriceCents: &price, TurnaroundDays: 14},
+		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{ID: post, DesignerID: did, Caption: "Ankara maxi skirt", BasePriceCents: &price, Currency: "NGN", TurnaroundDays: 14},
 			[]repository.NewPostMedia{{Key: key, AltText: "skirt", Width: 10, Height: 10}}); err != nil {
 			return err
 		}
