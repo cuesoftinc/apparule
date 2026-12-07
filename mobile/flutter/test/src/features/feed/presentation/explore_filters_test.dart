@@ -96,6 +96,20 @@ void main() {
     );
   });
 
+  test("the band starts on the viewer's currency, never an assumed one", () {
+    expect(bandCurrencyFor('GBP'), 'GBP');
+    expect(bandCurrencyFor('JPY'), isNull);
+    expect(bandCurrencyFor(null), isNull);
+    expect(const ExploreFilters().currency, isNull);
+    // With no currency named, a band keeps nothing rather than guess one.
+    expect(
+      const ExploreFilters(
+        band: PriceBand.budget,
+      ).apply(posts, searching: false),
+      isEmpty,
+    );
+  });
+
   test('city filters by the designer city', () {
     const f = ExploreFilters(city: 'Lagos');
     expect(_ids(f.apply(posts, searching: false)), <String>['a', 'c']);

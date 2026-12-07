@@ -213,7 +213,9 @@ abstract class Order with _$Order {
     @Default('') String notes,
     int? budgetCents,
     int? quoteCents,
-    @Default('NGN') String currency,
+
+    /// The ISO 4217 code the server names; empty when it names none.
+    @Default('') String currency,
     DateTime? dueAt,
     String? tracking,
     DeclineReason? declineReason,

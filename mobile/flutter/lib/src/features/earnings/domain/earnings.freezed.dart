@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$EarningsEntry {
 
- String get id; EarningsEntryKind get kind; int get amountCents; DateTime get createdAt; String get currency; String? get label; String? get orderNumber; String? get providerRef; bool get held;
+ String get id; EarningsEntryKind get kind; int get amountCents; DateTime get createdAt;/// The ISO 4217 code the server names; empty when it names none.
+ String get currency; String? get label; String? get orderNumber; String? get providerRef; bool get held;
 /// Create a copy of EarningsEntry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -215,13 +216,14 @@ return $default(_that.id,_that.kind,_that.amountCents,_that.createdAt,_that.curr
 
 
 class _EarningsEntry implements EarningsEntry {
-  const _EarningsEntry({required this.id, required this.kind, required this.amountCents, required this.createdAt, this.currency = 'NGN', this.label, this.orderNumber, this.providerRef, this.held = false});
+  const _EarningsEntry({required this.id, required this.kind, required this.amountCents, required this.createdAt, this.currency = '', this.label, this.orderNumber, this.providerRef, this.held = false});
   
 
 @override final  String id;
 @override final  EarningsEntryKind kind;
 @override final  int amountCents;
 @override final  DateTime createdAt;
+/// The ISO 4217 code the server names; empty when it names none.
 @override@JsonKey() final  String currency;
 @override final  String? label;
 @override final  String? orderNumber;
@@ -296,7 +298,9 @@ as bool,
 /// @nodoc
 mixin _$Earnings {
 
- int get availableCents; int get pendingCents; String get currency; List<EarningsEntry> get transactions;
+ int get availableCents; int get pendingCents;/// The ISO 4217 code the server names; empty when it names none (a
+/// designer with no payments yet), and no currency is assumed.
+ String get currency; List<EarningsEntry> get transactions;
 /// Create a copy of Earnings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -491,11 +495,13 @@ return $default(_that.availableCents,_that.pendingCents,_that.currency,_that.tra
 
 
 class _Earnings implements Earnings {
-  const _Earnings({required this.availableCents, required this.pendingCents, this.currency = 'NGN',  List<EarningsEntry> transactions = const <EarningsEntry>[]}): _transactions = transactions;
+  const _Earnings({required this.availableCents, required this.pendingCents, this.currency = '',  List<EarningsEntry> transactions = const <EarningsEntry>[]}): _transactions = transactions;
   
 
 @override final  int availableCents;
 @override final  int pendingCents;
+/// The ISO 4217 code the server names; empty when it names none (a
+/// designer with no payments yet), and no currency is assumed.
 @override@JsonKey() final  String currency;
  final  List<EarningsEntry> _transactions;
 @override@JsonKey() List<EarningsEntry> get transactions {

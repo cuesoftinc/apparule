@@ -21,6 +21,7 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -276,7 +277,8 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
             ),
             MoneyInput(
               controller: _price,
-              currency: look?.currency ?? 'NGN',
+              currency:
+                  look?.currency ?? ref.watch(viewerCurrencyProvider) ?? '',
               label: l10n.reelPriceLabel,
               helperText: l10n.reelPriceHelper,
               readOnly: true,

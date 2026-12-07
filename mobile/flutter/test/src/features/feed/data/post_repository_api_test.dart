@@ -123,7 +123,7 @@ void main() {
     expect(posts.first.currency, 'GBP');
     expect(posts.first.basePriceCents, 4500000);
     expect(posts.last.basePriceCents, isNull);
-    expect(posts.last.currency, isNot('NGN'));
+    expect(posts.last.currency, isEmpty);
   });
 
   test('a paged list follows next_cursor to the last page', () async {

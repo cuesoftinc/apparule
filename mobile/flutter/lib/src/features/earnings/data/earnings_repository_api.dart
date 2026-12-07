@@ -185,7 +185,7 @@ class EarningsRepositoryApi implements EarningsRepository {
     return Earnings(
       availableCents: (json['balance_cents'] as num).toInt(),
       pendingCents: (json['pending_cents'] as num).toInt(),
-      currency: json['currency'] as String? ?? 'NGN',
+      currency: json['currency'] as String? ?? '',
       transactions: <EarningsEntry>[
         for (final entry
             in (json['transactions'] as List<dynamic>? ?? <dynamic>[])
@@ -198,7 +198,7 @@ class EarningsRepositoryApi implements EarningsRepository {
               _ => EarningsEntryKind.feeLine,
             },
             amountCents: (entry['amount_cents'] as num).toInt(),
-            currency: entry['currency'] as String? ?? 'NGN',
+            currency: entry['currency'] as String? ?? '',
             orderNumber: entry['order_number'] as String?,
             providerRef: entry['provider_ref'] as String?,
             createdAt: DateTime.parse(entry['created_at'] as String),

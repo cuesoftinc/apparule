@@ -169,6 +169,12 @@ void main() {
     expect(order.viewerRole, OrderRole.designer);
   });
 
+  test('an order names no currency the server did not name', () async {
+    final order = await build().order('r-1');
+
+    expect(order.currency, isEmpty);
+  });
+
   test('messages mark the viewer own and sort oldest first', () async {
     final messages = await build().messages('r-1');
 

@@ -42,9 +42,12 @@ abstract class Post with _$Post {
     required int commentCount,
     required DateTime createdAt,
 
-    /// Base price in kobo; `null` = "quote on request".
+    /// Base price in minor units of [currency]; `null` = "quote on request".
     int? basePriceCents,
-    @Default('NGN') String currency,
+
+    /// The ISO 4217 code the server names for the price; empty when it
+    /// names none, and no currency is assumed.
+    @Default('') String currency,
     @Default(0) int turnaroundDays,
 
     /// Viewer-scoped engagement (web `viewPost` parity).

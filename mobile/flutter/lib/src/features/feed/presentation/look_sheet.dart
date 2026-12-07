@@ -17,6 +17,7 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/routing/routes.dart';

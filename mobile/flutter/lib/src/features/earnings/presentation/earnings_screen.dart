@@ -293,7 +293,7 @@ class _RequestPayoutConfirm extends ConsumerWidget {
       children: <Widget>[
         Text(
           l10n.earningsRequestPayoutBody(
-            formatMoney(available, currency: earnings?.currency ?? 'NGN'),
+            formatMoney(available, currency: earnings?.currency ?? ''),
           ),
           style: typography.body.copyWith(color: colors.textSecondary),
         ),

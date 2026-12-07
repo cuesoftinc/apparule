@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/utils/money.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const List<({String currency, double nairaPerUnit})> _rates =
     <({String currency, double nairaPerUnit})>[
@@ -22,20 +21,14 @@ final Map<String, double> kNairaPerUnit = <String, double>{
   for (final rate in _rates) rate.currency: rate.nairaPerUnit,
 };
 
-const String _viewerCurrency = 'NGN';
-
-/// The currency the signed-in viewer reads prices in.
-final Provider<String> viewerCurrencyProvider = Provider<String>(
-  (ref) => _viewerCurrency,
-);
-
 /// [minor] of [from] as a compact amount in [to] (`₦1.2m`, `£85`), or null
-/// when both are the same currency or a rate is unknown.
+/// when [to] is unknown, both are the same currency or a rate is unknown.
 String? convertedCompact(
   int minor, {
   required String from,
-  required String to,
+  required String? to,
 }) {
+  if (to == null) return null;
   final source = from.toUpperCase();
   final target = to.toUpperCase();
   if (source == target) return null;

@@ -2129,7 +2129,8 @@ as int,
 mixin _$Order {
 
  String get id; String get orderNumber; OrderPostSummary get post; OrderParty get customer; OrderParty get designer; OrderStatus get status; OrderSnapshot get snapshot; List<OrderEvent> get events; DateTime get createdAt;/// The signed-in viewer's side (drives the C8 role tabs + actions).
- OrderRole get viewerRole; String get notes; int? get budgetCents; int? get quoteCents; String get currency; DateTime? get dueAt; String? get tracking; DeclineReason? get declineReason;/// The optional note the designer attached when declining (D04 —
+ OrderRole get viewerRole; String get notes; int? get budgetCents; int? get quoteCents;/// The ISO 4217 code the server names; empty when it names none.
+ String get currency; DateTime? get dueAt; String? get tracking; DeclineReason? get declineReason;/// The optional note the designer attached when declining (D04 —
 /// pages.md B3 "reason enum + optional note").
  String? get declineNote; OrderDispute? get dispute; DeliveryAddress? get delivery; OrderPayment? get payment;
 /// Create a copy of Order
@@ -2415,7 +2416,7 @@ return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.desig
 
 
 class _Order extends Order {
-  const _Order({required this.id, required this.orderNumber, required this.post, required this.customer, required this.designer, required this.status, required this.snapshot, required  List<OrderEvent> events, required this.createdAt, required this.viewerRole, this.notes = '', this.budgetCents, this.quoteCents, this.currency = 'NGN', this.dueAt, this.tracking, this.declineReason, this.declineNote, this.dispute, this.delivery, this.payment}): _events = events,super._();
+  const _Order({required this.id, required this.orderNumber, required this.post, required this.customer, required this.designer, required this.status, required this.snapshot, required  List<OrderEvent> events, required this.createdAt, required this.viewerRole, this.notes = '', this.budgetCents, this.quoteCents, this.currency = '', this.dueAt, this.tracking, this.declineReason, this.declineNote, this.dispute, this.delivery, this.payment}): _events = events,super._();
   
 
 @override final  String id;
@@ -2438,6 +2439,7 @@ class _Order extends Order {
 @override@JsonKey() final  String notes;
 @override final  int? budgetCents;
 @override final  int? quoteCents;
+/// The ISO 4217 code the server names; empty when it names none.
 @override@JsonKey() final  String currency;
 @override final  DateTime? dueAt;
 @override final  String? tracking;

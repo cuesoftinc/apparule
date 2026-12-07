@@ -15,32 +15,48 @@ Future<ExploreFilters?> showExploreFilterSheet(
   BuildContext context, {
   required ExploreFilters current,
   required List<String> cities,
+  String? bandCurrency,
 }) => Sheet.show<ExploreFilters>(
   context,
   title: context.l10n.discoverFilterTitle,
-  child: _FilterSheet(initial: current, cities: cities),
+  child: _FilterSheet(
+    initial: current,
+    cities: cities,
+    bandCurrency: bandCurrency,
+  ),
 );
 
 class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.initial, required this.cities});
+  const _FilterSheet({
+    required this.initial,
+    required this.cities,
+    this.bandCurrency,
+  });
 
   final ExploreFilters initial;
   final List<String> cities;
+
+  /// The band currency a fresh sheet starts on (the viewer's own when the
+  /// band offers it); null leaves the pick to the viewer.
+  final String? bandCurrency;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
 }
 
 class _FilterSheetState extends State<_FilterSheet> {
-  late ExploreFilters _filters = widget.initial;
+  late ExploreFilters _filters = widget.initial.currency == null
+      ? widget.initial.copyWith(currency: widget.bandCurrency)
+      : widget.initial;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final edges = kBandEdges[_filters.currency]!;
-    String money(int minor) => formatMoney(minor, currency: _filters.currency);
+    final currency = _filters.currency;
+    final edges = currency == null ? null : kBandEdges[currency];
+    String money(int minor) => formatMoney(minor, currency: currency!);
 
     Widget section(String title, Widget body) => Padding(
       padding: const EdgeInsets.only(bottom: AppSpaceTokens.s20),
@@ -78,12 +94,14 @@ class _FilterSheetState extends State<_FilterSheet> {
       ExploreSort.priceHigh: l10n.discoverSortPriceHigh,
     };
     final bandLabels = <PriceBand, String>{
-      PriceBand.budget: l10n.discoverFilterPriceBudget(money(edges.$1)),
-      PriceBand.mid: l10n.discoverFilterPriceMid(
-        money(edges.$1),
-        money(edges.$2),
-      ),
-      PriceBand.premium: l10n.discoverFilterPricePremium(money(edges.$2)),
+      if (edges != null) ...<PriceBand, String>{
+        PriceBand.budget: l10n.discoverFilterPriceBudget(money(edges.$1)),
+        PriceBand.mid: l10n.discoverFilterPriceMid(
+          money(edges.$1),
+          money(edges.$2),
+        ),
+        PriceBand.premium: l10n.discoverFilterPricePremium(money(edges.$2)),
+      },
     };
 
     return Column(
@@ -153,20 +171,22 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ),
                   ),
               ]),
-              const SizedBox(height: AppSpaceTokens.s12),
-              chips(<Widget>[
-                for (final entry in bandLabels.entries)
-                  AppChip(
-                    label: entry.value,
-                    selected: _filters.band == entry.key,
-                    onPressed: () => setState(
-                      () => _filters = _filters.copyWith(
-                        band: () =>
-                            _filters.band == entry.key ? null : entry.key,
+              if (bandLabels.isNotEmpty) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s12),
+                chips(<Widget>[
+                  for (final entry in bandLabels.entries)
+                    AppChip(
+                      label: entry.value,
+                      selected: _filters.band == entry.key,
+                      onPressed: () => setState(
+                        () => _filters = _filters.copyWith(
+                          band: () =>
+                              _filters.band == entry.key ? null : entry.key,
+                        ),
                       ),
                     ),
-                  ),
-              ]),
+                ]),
+              ],
             ],
           ),
         ),
@@ -209,7 +229,9 @@ class _FilterSheetState extends State<_FilterSheet> {
           label: l10n.discoverFilterReset,
           kind: ButtonKind.quiet,
           expand: true,
-          onPressed: () => setState(() => _filters = const ExploreFilters()),
+          onPressed: () => setState(
+            () => _filters = ExploreFilters(currency: widget.bandCurrency),
+          ),
         ),
       ],
     );

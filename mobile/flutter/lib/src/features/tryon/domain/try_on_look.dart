@@ -55,7 +55,7 @@ class TryOnLook {
     required this.sizeNote,
     required this.leadDays,
     required this.priceCents,
-    this.currency = 'NGN',
+    required this.currency,
     this.renderUrl = '/demo/try-on-render.jpg',
   });
 

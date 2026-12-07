@@ -21,6 +21,10 @@ void main() {
       expect(convertedCompact(500, from: 'XXX', to: 'NGN'), isNull);
     });
 
+    test('a viewer with no known currency sees no conversion', () {
+      expect(convertedCompact(72000, from: 'GBP', to: null), isNull);
+    });
+
     test('converts into another viewer currency through naira', () {
       expect(convertedCompact(165000, from: 'NGN', to: 'GBP'), '£1');
       expect(convertedCompact(100000, from: 'GBP', to: 'USD'), r'$1.1k');

@@ -29,6 +29,7 @@ import 'package:apparule/src/features/feed/presentation/explore_view_model.dart'
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -169,6 +170,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       context,
       current: _filters,
       cities: cities,
+      bandCurrency: bandCurrencyFor(ref.read(viewerCurrencyProvider)),
     );
     if (next != null && mounted) setState(() => _filters = next);
   }

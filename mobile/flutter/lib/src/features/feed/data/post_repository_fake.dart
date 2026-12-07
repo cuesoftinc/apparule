@@ -298,7 +298,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       saveCount: (json['like_count'] as num).toInt() ~/ 2,
       shareCount: (json['like_count'] as num).toInt() * 3 ~/ 4,
       basePriceCents: (json['base_price_cents'] as num?)?.toInt(),
-      currency: json['currency'] as String? ?? 'NGN',
+      currency: json['currency'] as String? ?? '',
       turnaroundDays: (json['turnaround_days'] as num?)?.toInt() ?? 0,
       createdAt: seedDaysAgo(now, json['created_days_ago'] as num),
     );

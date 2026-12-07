@@ -33,6 +33,7 @@ import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -141,7 +142,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     kind: AdAudience.interests,
     styleTags: <String>['Ankara'],
   );
-  String _currency = 'NGN';
+
+  /// The campaign's currency: the viewer's own when ads offer it, else the
+  /// one the rate card answers in.
+  String _currency = '';
   final TextEditingController _budget = TextEditingController();
   int? _budgetMinor;
   late DateTime _start = _defaultStart();
@@ -155,6 +159,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   bool _sending = false;
   String? _error;
   RateCard? _card;
+  bool _picked = false;
 
   static DateTime _defaultStart() {
     final tomorrow = DateTime.now().add(const Duration(days: 1));
@@ -166,6 +171,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     super.initState();
     _headline.addListener(() => setState(() {}));
     if (widget.editId == null) {
+      _currency = ref.read(viewerCurrencyProvider) ?? '';
       unawaited(_loadCard(_currency));
       _scheduleAudienceSize();
     } else {
@@ -224,20 +230,32 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
 
   Future<void> _loadCard(String currency) async {
     try {
-      final card = await ref
-          .read(adsRepositoryProvider)
-          .rateCard(currency: currency);
+      final card = await _fetchCard(currency);
       if (!mounted) return;
       setState(() {
         _card = card;
+        if (!_picked && _editing == null) _currency = card.currency;
         if (_budgetMinor == null) {
           _budgetMinor = card.minimumMinor;
-          _budget.text = _fieldAmount(card.minimumMinor, currency);
+          _budget.text = _fieldAmount(card.minimumMinor, _currency);
         }
       });
       _scheduleEstimate();
     } on Object {
       // The Budget step reports a missing rate card.
+    }
+  }
+
+  /// The rate card in [currency]; when that is the viewer's own and ads do
+  /// not offer it (or it is unknown), the card the server answers with.
+  Future<RateCard> _fetchCard(String currency) async {
+    final ads = ref.read(adsRepositoryProvider);
+    if (currency.isEmpty) return ads.rateCard();
+    try {
+      return await ads.rateCard(currency: currency);
+    } on Object {
+      if (_editing != null || _picked) rethrow;
+      return ads.rateCard();
     }
   }
 
@@ -358,9 +376,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       title: 'Currency',
       child: CurrencyPicker(
         selected: _currency,
-        options: options.isEmpty
-            ? const <CurrencyChoice>[
-                CurrencyChoice(currency: 'NGN', name: 'Naira'),
+        options: options.isEmpty && _currency.isNotEmpty
+            ? <CurrencyChoice>[
+                CurrencyChoice(
+                  currency: _currency,
+                  name: _currencyName(_currency),
+                ),
               ]
             : options,
         onChanged: (c) => Navigator.of(context).pop(c),
@@ -368,6 +389,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     );
     if (picked == null || picked == _currency || !mounted) return;
     setState(() {
+      _picked = true;
       _currency = picked;
       _budgetMinor = null;
       _budget.clear();

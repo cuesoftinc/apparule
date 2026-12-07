@@ -553,8 +553,10 @@ as String,
 /// @nodoc
 mixin _$Post {
 
- String get id; PostDesigner get designer; String get caption; List<String> get styleTags; List<PostMedia> get media; int get likeCount; int get commentCount; DateTime get createdAt;/// Base price in kobo; `null` = "quote on request".
- int? get basePriceCents; String get currency; int get turnaroundDays;/// Viewer-scoped engagement (web `viewPost` parity).
+ String get id; PostDesigner get designer; String get caption; List<String> get styleTags; List<PostMedia> get media; int get likeCount; int get commentCount; DateTime get createdAt;/// Base price in minor units of [currency]; `null` = "quote on request".
+ int? get basePriceCents;/// The ISO 4217 code the server names for the price; empty when it
+/// names none, and no currency is assumed.
+ String get currency; int get turnaroundDays;/// Viewer-scoped engagement (web `viewPost` parity).
  bool get liked; bool get saved; int get repostCount; int get saveCount; int get shareCount; bool get reposted;/// The measurement-snapshot ref a C15 composer post carries when the
 /// attach toggle is ON (M-11: posts carry the fit data this look was
 /// tailored for) — the vault session's id at publish time. Seed
@@ -777,7 +779,7 @@ return $default(_that.id,_that.designer,_that.caption,_that.styleTags,_that.medi
 
 
 class _Post implements Post {
-  const _Post({required this.id, required this.designer, required this.caption, required  List<String> styleTags, required  List<PostMedia> media, required this.likeCount, required this.commentCount, required this.createdAt, this.basePriceCents, this.currency = 'NGN', this.turnaroundDays = 0, this.liked = false, this.saved = false, this.repostCount = 0, this.saveCount = 0, this.shareCount = 0, this.reposted = false, this.snapshotSessionId}): _styleTags = styleTags,_media = media;
+  const _Post({required this.id, required this.designer, required this.caption, required  List<String> styleTags, required  List<PostMedia> media, required this.likeCount, required this.commentCount, required this.createdAt, this.basePriceCents, this.currency = '', this.turnaroundDays = 0, this.liked = false, this.saved = false, this.repostCount = 0, this.saveCount = 0, this.shareCount = 0, this.reposted = false, this.snapshotSessionId}): _styleTags = styleTags,_media = media;
   
 
 @override final  String id;
@@ -800,8 +802,10 @@ class _Post implements Post {
 @override final  int likeCount;
 @override final  int commentCount;
 @override final  DateTime createdAt;
-/// Base price in kobo; `null` = "quote on request".
+/// Base price in minor units of [currency]; `null` = "quote on request".
 @override final  int? basePriceCents;
+/// The ISO 4217 code the server names for the price; empty when it
+/// names none, and no currency is assumed.
 @override@JsonKey() final  String currency;
 @override@JsonKey() final  int turnaroundDays;
 /// Viewer-scoped engagement (web `viewPost` parity).

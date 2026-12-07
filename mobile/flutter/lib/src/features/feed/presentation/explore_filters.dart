@@ -62,6 +62,11 @@ final Map<String, (int, int)> kBandEdges = <String, (int, int)>{
   for (final band in _priceBands) band.currency: (band.mid, band.premium),
 };
 
+/// The band currency the sheet starts on: the viewer's own when the band
+/// offers it, else none, and the viewer picks one.
+String? bandCurrencyFor(String? viewerCurrency) =>
+    kPriceCurrencies.contains(viewerCurrency) ? viewerCurrency : null;
+
 /// How the results are ordered.
 enum ExploreSort { bestMatch, newest, mostLiked, priceLow, priceHigh }
 
@@ -72,7 +77,7 @@ class ExploreFilters {
     this.fitsYou = true,
     this.category,
     this.band,
-    this.currency = 'NGN',
+    this.currency,
     this.city,
     this.sort = ExploreSort.bestMatch,
   });
@@ -83,7 +88,8 @@ class ExploreFilters {
   final PriceBand? band;
 
   /// The currency the [band] is read in; only posts priced in it match.
-  final String currency;
+  /// Null until the viewer's currency or a pick names one.
+  final String? currency;
   final String? city;
   final ExploreSort sort;
 

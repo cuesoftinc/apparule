@@ -155,6 +155,16 @@ void main() {
     expect(reel.lookPostId, 'r3');
   });
 
+  test('a price with no currency shows none, the look stays', () async {
+    final json = _reel('r4')
+      ..remove('price')
+      ..['base_price_cents'] = 8500;
+    final rig = RecordingDio((o, _) => jsonReply(200, json));
+    final reel = await ReelRepositoryApi(dio: rig.dio).reel('r4');
+    expect(reel.lookLabel, isNull);
+    expect(reel.lookPostId, 'r4');
+  });
+
   test('like turns on with a POST and reads the new count', () async {
     var liked = false;
     final rig = RecordingDio((o, _) {

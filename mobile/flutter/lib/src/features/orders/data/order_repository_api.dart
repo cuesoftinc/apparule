@@ -406,7 +406,7 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
     notes: json['notes'] as String? ?? '',
     budgetCents: (json['budget_cents'] as num?)?.toInt(),
     quoteCents: (json['quote_cents'] as num?)?.toInt(),
-    currency: json['currency'] as String? ?? 'NGN',
+    currency: json['currency'] as String? ?? '',
     dueAt: dueAt == null ? null : DateTime.parse(dueAt),
     tracking: json['tracking'] as String?,
     declineReason: declineReason == null

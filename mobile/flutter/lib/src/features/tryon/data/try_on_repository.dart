@@ -52,6 +52,7 @@ class TryOnRepositoryFake implements TryOnRepository {
     sizeNote: 'Made to measure adds 1.0 in at the hips.',
     leadDays: 14,
     priceCents: 14800000,
+    currency: 'NGN',
   );
 
   @override
