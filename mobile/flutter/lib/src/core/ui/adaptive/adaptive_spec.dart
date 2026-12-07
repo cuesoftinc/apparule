@@ -83,6 +83,13 @@ bool _isAdsForm(String path) =>
 bool _under(String path, String prefix) =>
     path == prefix || path.startsWith('$prefix/');
 
+/// Sign-in and the first-run pages lay themselves out across the whole
+/// window (C84): full-bleed media beside or above the copy and the form.
+bool _isWholeWindow(String path) =>
+    _under(path, '/signin') ||
+    _under(path, '/welcome') ||
+    _under(path, '/onboarding');
+
 AdaptiveDestination? _destinationOf(
   String path, {
   bool captureResults = false,
@@ -147,6 +154,8 @@ AdaptiveSpec adaptiveSpecFor(
       path == '/create/reel') {
     kind = AdaptiveFrameKind.region;
     immersive = true;
+  } else if (_isWholeWindow(path)) {
+    kind = AdaptiveFrameKind.region;
   } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
     kind = AdaptiveFrameKind.region;
   } else if (expanded && _under(path, '/settings')) {
