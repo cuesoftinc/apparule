@@ -1,12 +1,15 @@
-// G2, calm motion in the browser (spec C85 §1.9): the landing is walked in
-// half-viewport steps at 1440 (mouse), 834 (touch, iPad) and 393 (touch,
+// G2, calm motion in the browser (spec C85 §1.9, §1.6): the landing is walked
+// in half-viewport steps at 1440 (mouse), 834 (touch, iPad) and 393 (touch,
 // iPhone), in Light and Dark, in the edition the server was built for; 800 ms
 // after each stop nothing may loop forever, nothing in the page may be
-// rotated, skewed, scaled or blurred, no display-only element or device may
-// move, shadow or filter when hovered or tapped, and every link and button
-// must show the pointer, change colour on hover (mouse) and on press, and
-// draw a visible outline after a real Tab press. It prints how much it read
-// and fails if it read nothing.
+// rotated, skewed, scaled or blurred, nothing may still be moving 400 ms
+// later, and no control, display part, device or finished entrance may rest
+// off its place (a translate); no display-only element or device may move,
+// shadow or filter when hovered or tapped; and every link and button must
+// show the pointer, change colour on hover (mouse) and on press and never
+// move, shadow or filter on hover, press or focus, and draw a visible
+// outline after a real Tab press. It prints how much it read and fails if
+// it read nothing.
 import { expect, test, type Page } from "@playwright/test";
 import {
   EDITION,
@@ -22,6 +25,8 @@ import {
 import { noWebGL } from "./slideshow-helpers";
 
 const SETTLE_MS = 800;
+/** Read again this much later: anything that changed is still moving at rest. */
+const DRIFT_MS = 400;
 const HOVER_MS = 220;
 const PRESS_MS = 120;
 
@@ -59,6 +64,19 @@ function scanStop(exempt: string[]) {
     if (cs.scale !== "none" && cs.scale !== "1")
       out.push(`${label} scale ${cs.scale}`);
     if (/blur\(/.test(cs.filter)) out.push(`${label} filter ${cs.filter}`);
+    // controls, display parts, devices and finished entrances rest in place
+    // (an entrance still waiting or running is on its way there)
+    if (
+      el.matches("a, button, [data-display], [data-device], [data-reveal]") &&
+      !el.closest("[data-reveal]:not([data-state='done'])")
+    ) {
+      if (cs.translate !== "none" && !/^0px( 0px)?( 0px)?$/.test(cs.translate))
+        out.push(`${label} rests off its place: translate ${cs.translate}`);
+      const m = cs.transform.match(/^matrix\(([^)]*)\)$/);
+      const n = m ? m[1].split(",").map(Number) : [];
+      if (n.length === 6 && (Math.abs(n[4]) > 0.01 || Math.abs(n[5]) > 0.01))
+        out.push(`${label} rests off its place: transform ${cs.transform}`);
+    }
     const t = cs.transform;
     if (t && t !== "none") {
       const n = (t.match(/-?[\d.e]+/g) ?? []).map(Number);
@@ -78,6 +96,48 @@ function scanStop(exempt: string[]) {
   }
   if (backdrops > 1) out.push(`${backdrops} elements carry a backdrop filter`);
   return { out, elements };
+}
+
+/** In the page: each element's transform, translate, scale, rotate and filter, outside entrances still running. */
+function pose(exempt: string[]): string[] {
+  const root = document.querySelector(".landing");
+  if (!root) return [];
+  return [...root.querySelectorAll<Element>("*")].map((el) => {
+    if (exempt.some((sel) => el.closest(sel))) return "";
+    if (el.closest("[data-reveal]:not([data-state='done'])")) return "";
+    const cs = getComputedStyle(el);
+    return [cs.transform, cs.translate, cs.scale, cs.rotate, cs.filter].join(
+      "|",
+    );
+  });
+}
+
+/** In the page: the elements whose pose changed since `before`, at rest. */
+function drift(args: { before: string[]; exempt: string[] }): string[] {
+  const root = document.querySelector(".landing");
+  if (!root) return [];
+  const els = [...root.querySelectorAll<Element>("*")];
+  const out: string[] = [];
+  // the markup changed in between (a still became a recording): nothing to pair
+  if (els.length !== args.before.length) return out;
+  els.forEach((el, i) => {
+    if (!args.before[i]) return;
+    if (args.exempt.some((sel) => el.closest(sel))) return;
+    if (el.closest("[data-reveal]:not([data-state='done'])")) return;
+    const cs = getComputedStyle(el);
+    const now = [
+      cs.transform,
+      cs.translate,
+      cs.scale,
+      cs.rotate,
+      cs.filter,
+    ].join("|");
+    if (now !== args.before[i])
+      out.push(
+        `${el.tagName.toLowerCase()}.${String(el.getAttribute("class") ?? "").slice(0, 50)} still moves at rest (${args.before[i]} to ${now})`,
+      );
+  });
+  return out;
 }
 
 /** In the page: the controls and display-only parts fully on screen and hittable, not yet checked. */
@@ -191,8 +251,11 @@ for (const width of CONFIGS)
       const findings: string[] = [];
       const checked: string[] = [];
       let elements = 0;
+      let posed = 0;
       let controls = 0;
       let displays = 0;
+      /** Each control's transform, shadow and filter at rest, by key. */
+      const resting = new Map<string, string>();
 
       for (const y of await stops(page)) {
         await page.evaluate((to) => window.scrollTo(0, to), y);
@@ -200,11 +263,17 @@ for (const width of CONFIGS)
         const scan = await page.evaluate(scanStop, EXEMPT);
         elements += scan.elements;
         findings.push(...scan.out.map((f) => `y ${y}: ${f}`));
+        const before = await page.evaluate(pose, EXEMPT);
+        await page.waitForTimeout(DRIFT_MS);
+        const moving = await page.evaluate(drift, { before, exempt: EXEMPT });
+        posed += before.filter(Boolean).length;
+        findings.push(...moving.map((f) => `y ${y}: ${f}`));
         const found = await page.evaluate(targets, checked);
         for (const box of found.controls) {
           checked.push(box.key);
           controls += 1;
           const rest = await page.evaluate(style, box.key);
+          resting.set(box.key, rest.still);
           if (rest.cursor !== "pointer")
             findings.push(`${rest.name}: cursor ${rest.cursor}, not pointer`);
           let before = rest.colours;
@@ -214,6 +283,10 @@ for (const width of CONFIGS)
             const hover = await page.evaluate(style, box.key);
             if (hover.colours === rest.colours)
               findings.push(`${rest.name}: no colour change on hover`);
+            if (hover.still !== rest.still)
+              findings.push(
+                `${rest.name}: moves, shadows or filters on hover (${rest.still} to ${hover.still})`,
+              );
             before = hover.colours;
           }
           await pressAt(page, box.x, box.y);
@@ -221,6 +294,10 @@ for (const width of CONFIGS)
           const pressed = await page.evaluate(style, box.key);
           if (pressed.colours === before)
             findings.push(`${rest.name}: no colour change on press`);
+          if (pressed.still !== rest.still)
+            findings.push(
+              `${rest.name}: moves, shadows or filters on press (${rest.still} to ${pressed.still})`,
+            );
           await release(page);
           await page.waitForTimeout(200);
         }
@@ -269,6 +346,7 @@ for (const width of CONFIGS)
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.mouse.click(1, 1);
       let tabbed = 0;
+      let focusCompared = 0;
       const rings = new Set<string>();
       for (let i = 0; i < 260; i += 1) {
         await page.keyboard.press("Tab");
@@ -277,11 +355,23 @@ for (const width of CONFIGS)
           if (!el || !el.closest(".landing") || el === document.body)
             return null;
           const cs = getComputedStyle(el);
+          const index = [
+            ...document.querySelectorAll(".landing a, .landing button"),
+          ].indexOf(el);
           return {
             name: `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}"`,
             ring:
               cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2,
             id: [...document.querySelectorAll("*")].indexOf(el),
+            key: index >= 0 ? `c${index}` : null,
+            still: [
+              cs.transform,
+              cs.boxShadow,
+              cs.filter,
+              cs.translate,
+              cs.scale,
+              cs.rotate,
+            ].join("|"),
           };
         });
         if (!focus) {
@@ -293,14 +383,24 @@ for (const width of CONFIGS)
         tabbed += 1;
         if (!focus.ring)
           findings.push(`${focus.name}: no visible outline after Tab`);
+        const atRest = focus.key ? resting.get(focus.key) : undefined;
+        if (atRest !== undefined) {
+          focusCompared += 1;
+          if (atRest !== focus.still)
+            findings.push(
+              `${focus.name}: moves, shadows or filters on focus (${atRest} to ${focus.still})`,
+            );
+        }
       }
 
       console.info(
-        `G2 ${EDITION} ${view.name} ${theme}: read ${elements} elements, ${controls} controls, ${displays} display parts, ${tabbed} tab stops; ${findings.length} findings; pending ${Object.keys(PENDING).filter((k) => k.startsWith("g2")).length}`,
+        `G2 ${EDITION} ${view.name} ${theme}: read ${elements} elements, ${posed} poses twice, ${controls} controls at rest, hover and press, ${displays} display parts, ${tabbed} tab stops (${focusCompared} compared with rest); ${findings.length} findings; pending ${Object.keys(PENDING).filter((k) => k.startsWith("g2")).length}`,
       );
       expect(elements, "elements read").toBeGreaterThan(0);
+      expect(posed, "poses read").toBeGreaterThan(0);
       expect(controls, "controls read").toBeGreaterThan(5);
       expect(tabbed, "tab stops read").toBeGreaterThan(5);
+      expect(focusCompared, "focused controls compared").toBeGreaterThan(5);
       expect(findings).toEqual([]);
       await context.close();
     });

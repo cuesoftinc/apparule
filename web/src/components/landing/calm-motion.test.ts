@@ -2,12 +2,15 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// G1, calm motion (spec C85 §1.9): over every .css, .ts and .tsx of the
+// G1, calm motion (spec C85 §1.9, §1.6): over every .css, .ts and .tsx of the
 // landing, its tokens and the Fashion Weeks section, nothing loops,
 // overshoots, tilts, scales, skews, blurs or springs; no transition outlasts
-// 700 ms, no hover, press or focus outlasts 200 ms; no press scales; and no
-// removed motion module (§1.5) is imported or left on disk. Exits with the
-// list of findings; prints how many files it read.
+// 700 ms, no hover, press or focus outlasts 200 ms; no hover, press or focus
+// moves, shadows or filters anything (a Tailwind state variant on a
+// translate, scale, rotate, skew, transform, shadow, ring or filter utility,
+// or a CSS :hover, :active or :focus rule setting one); and no removed
+// motion module (§1.5) is imported or left on disk. Exits with the list of
+// findings; prints how many files it read.
 
 const WEB = join(__dirname, "../../..");
 const LANDING = join(WEB, "src/components/landing");
@@ -33,6 +36,15 @@ const TAILWIND_TRANSITIONS: Record<string, string[] | null> = {
   "transition-transform": null,
   "transition-shadow": null,
 };
+/** Tailwind variants of a hover, press or focus state (on the element, its group or its peer). */
+const STATE_VARIANT =
+  /^(?:group-|peer-)?(?:hover|active|focus|focus-visible|focus-within)(?:\/[\w-]+)?$/;
+/** Tailwind utilities that move, shadow or filter: never in a hover, press or focus state (§1.6). */
+const MOVING_UTILITY =
+  /^-?(?:translate|scale|rotate|skew|transform|shadow|inset-shadow|drop-shadow|ring|inset-ring|blur|brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia|backdrop|filter|perspective)(?:-|$)|^\[(?:transform|translate|scale|rotate|box-shadow|filter|backdrop-filter):/;
+/** CSS properties a hover, press or focus rule may never set. */
+const MOVING_PROPERTY =
+  /(?:^|[\s;{])(transform|translate|scale|rotate|box-shadow|filter|backdrop-filter|-webkit-backdrop-filter)\s*:/g;
 const MAX_MS = 700;
 const MAX_STATE_MS = 200;
 const MAX_RISE_PX = 24;
@@ -94,6 +106,29 @@ function stripComments(text: string): string {
     .replace(/(^|[^:"'`\\])\/\/[^\n]*/g, (m, lead: string) =>
       lead.padEnd(m.length, " "),
     );
+}
+
+/** A class token split at the colons outside brackets: its variants, then its utility. */
+function splitVariants(token: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let part = "";
+  for (const ch of token) {
+    if (ch === "[") depth += 1;
+    if (ch === "]") depth -= 1;
+    if (ch === ":" && depth === 0) {
+      parts.push(part);
+      part = "";
+    } else part += ch;
+  }
+  parts.push(part);
+  return parts;
+}
+
+function isStateVariant(variant: string): boolean {
+  return (
+    STATE_VARIANT.test(variant) || /^\[.*:(?:hover|active|focus)/.test(variant)
+  );
 }
 
 function toMs(value: string, unit: string): number {
@@ -214,6 +249,28 @@ export function findings(name: string, raw: string): string[] {
   for (const m of text.matchAll(/active:scale-/g))
     at(m.index, "a press scales");
 
+  // no hover, press or focus moves, shadows or filters (§1.6)
+  for (const m of copy ? [] : text.matchAll(/[^\s"'`{}]*:[^\s"'`{}]+/g)) {
+    const parts = splitVariants(m[0]);
+    const utility = parts.pop()!.replace(/^!/, "");
+    if (parts.some(isStateVariant) && MOVING_UTILITY.test(utility))
+      at(
+        m.index,
+        `a hover, press or focus moves, shadows or filters (${m[0]})`,
+      );
+  }
+  for (const m of text.matchAll(
+    /([^{}]*:(?:hover|active|focus|focus-visible|focus-within)\b[^{}]*)\{([^}]*)\}/g,
+  ))
+    // a CSS selector, never script that happens to hold ":hover" before a brace
+    for (const d of /^[^"'`=;]*$/.test(m[1])
+      ? m[2].matchAll(MOVING_PROPERTY)
+      : [])
+      at(
+        m.index,
+        `a hover, press or focus rule sets ${d[1]} (${m[1].trim().slice(0, 50)})`,
+      );
+
   // the reveal's rise is at most 24 px
   for (const m of text.matchAll(/--ln-rise:\s*(\d+(?:\.\d+)?)px/g))
     if (Number(m[1]) > MAX_RISE_PX) at(m.index, `the rise is ${m[1]} px`);
@@ -282,6 +339,19 @@ describe("G1 calm motion, static", () => {
       'const c = "hover:bg-x duration-300";',
       ".a:hover { transition: color 300ms; }",
       'const c = "active:scale-[0.98]";',
+      'const c = "hover:-translate-y-0.5";',
+      'const c = "active:translate-y-px";',
+      'const c = "hover:shadow-lg";',
+      'const c = "md:hover:scale-105";',
+      'const c = "group-hover:rotate-1";',
+      'const c = "focus-visible:ring-2";',
+      'const c = "hover:brightness-110";',
+      'const c = "hover:[transform:translateY(-2px)]";',
+      'const c = "[&:hover]:scale-105";',
+      'const c = "motion-safe:hover:-translate-y-1";',
+      ".a:hover { transform: translateY(-2px); }",
+      ".a:active { box-shadow: 0 0 0 2px red; }",
+      ".a:focus-visible { filter: brightness(1.1); }",
       "--ln-rise: 32px;",
       '<video src="x" loop muted />',
       'import { Counter } from "./motion/Counter";',
@@ -295,6 +365,10 @@ describe("G1 calm motion, static", () => {
       "--ln-rise: 24px;",
       "// a transition that scales, in prose only",
       "mesh.scale.setScalar(1.2);",
+      'const c = "hover:bg-ln-hover active:bg-ln-pressed hover:text-ln-accent-pressed";',
+      'const c = "group-hover:opacity-100 focus-visible:outline-2 -translate-x-1/2";',
+      ".a:hover { background-image: linear-gradient(red, red); }",
+      'const url = "https://example.com/a:hover";',
     ];
     for (const sample of good)
       expect(findings("sample", sample), sample).toEqual([]);
