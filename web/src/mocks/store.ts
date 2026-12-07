@@ -248,6 +248,9 @@ const BANK_NAMES: Record<string, string> = {
   "033": "UBA",
 };
 
+const isAgeBand = (band: string): band is "13_17" | "18_plus" =>
+  band === "13_17" || band === "18_plus";
+
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
   designers: DesignerProfile[] = deepClone(seedDesigners);
@@ -472,6 +475,30 @@ export class MockStore {
         .map((k) => k.split(":")[1]),
       exported_at: new Date().toISOString(),
     });
+  }
+
+  /** PUT /me/age-band: 13_17 needs the parent consent and never rises to 18_plus. */
+  setAgeBand(username: string, band: string, parentConsent: boolean): Account {
+    if (!isAgeBand(band)) {
+      throw new MockApiError("invalid", "band must be 13_17 or 18_plus", 400);
+    }
+    if (band === "13_17" && !parentConsent) {
+      throw new MockApiError(
+        "parent_consent_required",
+        "An account of 13 to 17 needs a parent's consent",
+        422,
+      );
+    }
+    const account = this.accountByUsername(username);
+    if (account.age_band === "13_17" && band === "18_plus") {
+      throw new MockApiError(
+        "age_band_locked",
+        "This band can't be raised from the account; contact support",
+        409,
+      );
+    }
+    account.age_band = band;
+    return deepClone(account);
   }
 
   /** Delete-all request — flags the account; purge is a backend job later. */

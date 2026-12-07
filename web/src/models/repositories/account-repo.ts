@@ -42,6 +42,16 @@ export const accountRepo = {
   /** GET /api/v1/me/export — "Download my data" (data-model §4 rights). */
   exportData: () => apiFetch<Record<string, unknown>>("/v1/me/export"),
 
+  /**
+   * PUT /api/v1/me/age-band — the age step's answer (D72: the date of birth
+   * is never sent). 13_17 carries the parent consent the person ticked.
+   */
+  setAgeBand: (band: "18_plus" | "13_17") =>
+    apiFetch<Account>("/v1/me/age-band", {
+      method: "PUT",
+      json: band === "13_17" ? { band, parent_consent: true } : { band },
+    }),
+
   /** POST /api/v1/me/deletion — delete-all request (confirm-gated in UI). */
   requestDeletion: () =>
     apiFetch<Account>("/v1/me/deletion", { method: "POST" }),

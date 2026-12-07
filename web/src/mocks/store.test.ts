@@ -1103,3 +1103,23 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     );
   });
 });
+
+describe("age band (PUT /me/age-band)", () => {
+  it("records 18_plus, needs consent for 13_17 and never raises 13_17", () => {
+    expect(store.setAgeBand("kiki.adeyemi", "18_plus", false).age_band).toBe(
+      "18_plus",
+    );
+    expect(() => store.setAgeBand("kiki.adeyemi", "13_17", false)).toThrow(
+      /parent's consent/,
+    );
+    expect(store.setAgeBand("kiki.adeyemi", "13_17", true).age_band).toBe(
+      "13_17",
+    );
+    expect(() => store.setAgeBand("kiki.adeyemi", "18_plus", false)).toThrow(
+      /can't be raised/,
+    );
+    expect(() => store.setAgeBand("kiki.adeyemi", "adult", false)).toThrow(
+      /band must be/,
+    );
+  });
+});
