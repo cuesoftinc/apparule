@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
@@ -253,7 +254,16 @@ void main() {
         tester,
       ) async {
         final orders = OrderRepositoryFake();
-        await bootOrders(tester, size, '/request/$requestPost', orders: orders);
+        // The sample sessions are dated from now: pin it so the labels hold.
+        await bootOrders(
+          tester,
+          size,
+          '/request/$requestPost',
+          orders: orders,
+          measurements: MeasurementRepositoryFake(
+            now: () => DateTime(2026, 12, 6, 12),
+          ),
+        );
         expect(find.byType(PadSnapshotStep), findsOneWidget);
         await tester.tap(find.text('Oct 9, 2026'));
         await settle(tester);
