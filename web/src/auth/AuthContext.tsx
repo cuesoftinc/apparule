@@ -14,6 +14,7 @@ import {
 } from "react";
 import { env } from "@/config/env";
 import type { Account } from "@/models";
+import { moveComposerDraft } from "@/lib/composer-draft";
 import type {
   AuthProviderAdapter,
   EmailCodeRequestResult,
@@ -150,9 +151,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [provider]);
 
   const replaceAccount = useCallback((next: Account) => {
-    setAccount((current) =>
-      current !== null && current.id === next.id ? next : current,
-    );
+    setAccount((current) => {
+      if (current === null || current.id !== next.id) return current;
+      // Idempotent, so StrictMode's second run of this updater is harmless.
+      if (current.username !== next.username) {
+        moveComposerDraft(current.username, next.username);
+      }
+      return next;
+    });
   }, []);
 
   const value = useMemo(

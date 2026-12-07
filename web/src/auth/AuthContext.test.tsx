@@ -84,8 +84,19 @@ describe("AuthContext session restore (flows/auth.md §2)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("name")).toHaveTextContent("kiki.adeyemi"),
     );
+    window.localStorage.setItem(
+      "apparule.composer.draft.kiki.adeyemi",
+      '{"caption":"Unsent look"}',
+    );
     fireEvent.click(screen.getByRole("button", { name: "Mine" }));
     expect(screen.getByTestId("name")).toHaveTextContent("kiki.studio");
+    // The unsent composer draft follows the rename.
+    expect(
+      window.localStorage.getItem("apparule.composer.draft.kiki.studio"),
+    ).toBe('{"caption":"Unsent look"}');
+    expect(
+      window.localStorage.getItem("apparule.composer.draft.kiki.adeyemi"),
+    ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Theirs" }));
     expect(screen.getByTestId("name")).toHaveTextContent("kiki.studio");
   });
