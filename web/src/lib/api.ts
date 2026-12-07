@@ -163,9 +163,11 @@ export async function apiFetch<T>(
   if (!res.ok) {
     const envelope = parsed as ErrorEnvelope | undefined;
     if (envelope && typeof envelope === "object" && envelope.error?.code) {
+      // A failure always carries a message: an empty one reads as no error
+      // to every `error ? … : …` view and drew the empty state on a 500.
       throw new ApiError(
         envelope.error.code,
-        envelope.error.message,
+        envelope.error.message || `API ${path} failed`,
         res.status,
         envelope.error.details,
       );
