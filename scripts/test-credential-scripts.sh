@@ -42,7 +42,7 @@ case "$url" in
   *) want=$PLAY_TOKEN ;;
 esac
 code=200
-grep -qxF "header = \"Authorization: Bearer $want\"" "$STATE/curl.$n.stdin" || code=401
+grep -qxF -f <(printf 'header = "Authorization: Bearer %s"\n' "$want") "$STATE/curl.$n.stdin" || code=401
 case "$code:$method:$url" in
   401:*) body='{"error":{"status":"UNAUTHENTICATED","message":"no bearer token"}}' ;;
   *:generateAccessToken) body="{\"accessToken\":\"$MINTED\"}" ;;
@@ -87,24 +87,43 @@ cp "$store"/*.sh "$app/tool/store/" || exit 1
 printf 'name: apparule\nversion: 1.2.3+4\n' >"$app/pubspec.yaml"
 printf 'bundle' >"$app/build/app/outputs/bundle/prodRelease/app-prod-release.aab"
 
-# upload <state dir> <play token the stub accepts> [env...]: runs android_release.sh upload, prints its output.
+# upload <state dir> <play token the stub accepts> [NAME=value...]: runs android_release.sh upload, prints its output.
+# The tokens reach the stubs through the environment, never through a command's arguments.
 upload() {
   local state=$1 token=$2
   shift 2
   mkdir -p "$state"
-  (cd "$app" && env -u ACCESS_TOKEN PATH="$work/bin:$PATH" STATE="$state" GCLOUD_TOKEN="$GCLOUD_TOKEN" MINTED="$MINTED_TOKEN" \
-    PLAY_TOKEN="$token" FAKE_VERSION_CODE=9 BUILD_NUMBER=9 "$@" bash tool/store/android_release.sh upload) >"$state/out" 2>&1
+  (
+    cd "$app" || exit 1
+    unset ACCESS_TOKEN
+    export PATH="$work/bin:$PATH" STATE="$state" GCLOUD_TOKEN MINTED="$MINTED_TOKEN" PLAY_TOKEN="$token" FAKE_VERSION_CODE=9 BUILD_NUMBER=9
+    # shellcheck disable=SC2163
+    [ "$#" -eq 0 ] || export "$@"
+    exec bash tool/store/android_release.sh upload
+  ) >"$state/out" 2>&1
 }
 
-# no_secret <state dir> <label> <secret>...: no recorded argument and no line of output holds any of the secrets.
-no_secret() {
-  local state=$1 label=$2 secret leaked=""
-  shift 2
+# no_secret <state dir> <label> <secret>...: no recorded argument and no line of output holds any of the secrets; grep reads
+# each secret as a pattern file, so none reaches its arguments.
+# leaks <state dir> <secret>...: sets leaked to the numbers of the secrets found, never the secrets.
+leaks() {
+  local state=$1 secret n=0
+  shift
+  leaked=""
   for secret in "$@"; do
-    if grep -rqF -- "$secret" "$state"/*.args "$state/out" 2>/dev/null; then leaked="$leaked ${secret:0:12}..."; fi
+    n=$((n + 1))
+    if grep -rqF -f <(printf '%s\n' "$secret") "$state"/*.args "$state/out" 2>/dev/null; then leaked="$leaked #$n"; fi
   done
-  if [ -z "$leaked" ]; then pass "$label: no token in any argument or output"; else fail "$label: token in arguments or output:$leaked"; fi
 }
+no_secret() {
+  local state=$1 label=$2
+  shift 2
+  leaks "$state" "$@"
+  if [ -z "$leaked" ]; then pass "$label: no token in any argument or output"; else fail "$label: secret$leaked of $# in arguments or output"; fi
+}
+mkdir -p "$work/leak" && printf -- '--header\nAuthorization: Bearer %s\n' "$PRESET_TOKEN" >"$work/leak/curl.1.args" && : >"$work/leak/out"
+leaks "$work/leak" "$GCLOUD_TOKEN" "$PRESET_TOKEN"
+if [ "$leaked" = " #2" ]; then pass "leak finder: sees a planted token"; else fail "leak finder: missed a planted token"; fi
 
 s="$work/mint"
 if upload "$s" "$MINTED_TOKEN" PLAY_SERVICE_ACCOUNT=play@apparule.iam.gserviceaccount.com GCLOUD_ACCOUNT=me@example.com; then
@@ -117,7 +136,7 @@ if [ "$calls" -ge 7 ]; then pass "minted token: $calls curl calls recorded"; els
 no_secret "$s" "minted token" "$GCLOUD_TOKEN" "$MINTED_TOKEN"
 authed=$(grep -lF "Authorization: Bearer" "$s"/curl.*.stdin 2>/dev/null | wc -l | tr -d ' ')
 if [ "$authed" = "$calls" ]; then pass "minted token: every call read its bearer header from stdin ($authed)"; else fail "minted token: $authed of $calls calls read a bearer header from stdin"; fi
-if grep -qxF "header = \"Authorization: Bearer $GCLOUD_TOKEN\"" "$s/curl.1.stdin" 2>/dev/null; then pass "minted token: the IAM call carried the gcloud token on stdin"; else fail "minted token: the IAM call lacked the gcloud token"; fi
+if grep -qxF -f <(printf 'header = "Authorization: Bearer %s"\n' "$GCLOUD_TOKEN") "$s/curl.1.stdin" 2>/dev/null; then pass "minted token: the IAM call carried the gcloud token on stdin"; else fail "minted token: the IAM call lacked the gcloud token"; fi
 
 s="$work/preset"
 if upload "$s" "$PRESET_TOKEN" ACCESS_TOKEN="$PRESET_TOKEN"; then
@@ -140,8 +159,11 @@ mkdir -p "$work/migrations"
 echo 'select 1;' >"$work/migrations/20260101000000_init.sql"
 preflight() {
   mkdir -p "$1"
-  env -u PGPASSWORD PATH="$work/bin:$PATH" STATE="$1" DATABASE_URL="$2" MIGRATIONS_DIR="$work/migrations" REF_DIR="$work/migrations" \
-    bash "$preflight" >"$1/out" 2>&1
+  (
+    unset PGPASSWORD
+    export PATH="$work/bin:$PATH" STATE="$1" DATABASE_URL="$2" MIGRATIONS_DIR="$work/migrations" REF_DIR="$work/migrations"
+    exec bash "$preflight"
+  ) >"$1/out" 2>&1
 }
 for form in userinfo query; do
   s="$work/pg-$form"
@@ -225,6 +247,149 @@ jobs:
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
         run: printf 'header = "DD-API-KEY: %s"\n' "$DD_API_KEY" | curl --config - https://example.invalid
 EOF
+# plant_mk <name>: a Makefile from stdin, each line starting "> " becomes a recipe line.
+plant_mk() { awk '{ if (sub(/^> /, "")) printf "\t%s\n", $0; else print }' >"$work/plant/$1"; }
+plant_mk bad-make-printf.mk <<'EOF'
+x:
+> printf 'header = "Authorization: Bearer %s"\n' "$(PLAY_TOKEN)" | curl --silent --config - https://example.invalid
+EOF
+plant_mk bad-make-database-url.mk <<'EOF'
+x:
+> cd api && DATABASE_URL='$(SEED_DATABASE_URL)' go run .
+EOF
+plant_mk bad-make-tainted.mk <<'EOF'
+HDR = Authorization: Bearer $(shell gcloud auth print-access-token)
+x:
+> curl --silent -H '$(HDR)' https://example.invalid
+EOF
+plant_mk bad-make-shell.mk <<'EOF'
+REPLY := $(shell curl --silent -H "Authorization: Bearer $(PLAY_TOKEN)" https://example.invalid)
+EOF
+plant_mk good-make.mk <<'EOF'
+export PLAY_TOKEN
+export SEED_DATABASE_URL ?= postgres://app@localhost/app
+x: ## pass $(PLAY_TOKEN) in a comment only
+> printf 'header = "Authorization: Bearer %s"\n' "$$PLAY_TOKEN" | curl --silent --config - https://example.invalid
+> cd api && DATABASE_URL="$$SEED_DATABASE_URL" go run .
+EOF
+plant bad-env-wrapper.sh <<'EOF'
+env PGPASSWORD="$DB_PASSWORD" psql -h db.example app
+EOF
+plant bad-env-unset.sh <<'EOF'
+env -u HOME ACCESS_TOKEN="$ACCESS_TOKEN" ./upload.sh
+EOF
+plant bad-sudo.sh <<'EOF'
+sudo ACCESS_TOKEN="$ACCESS_TOKEN" ./upload.sh
+EOF
+plant bad-doppler-token.sh <<'EOF'
+doppler run --token "$DOPPLER_TOKEN" -- ./deploy.sh
+EOF
+plant bad-xargs.sh <<'EOF'
+printf '%s\n' "$TOKEN" | xargs curl --silent --oauth2-bearer
+EOF
+plant good-wrappers.sh <<'EOF'
+PGPASSWORD="$DB_PASSWORD" env PGOPTIONS='-c statement_timeout=5s' psql -h db.example app
+env -u ACCESS_TOKEN ./upload.sh
+doppler run -p apparule -c stg -- ./deploy.sh
+timeout 30 curl --silent https://example.invalid
+EOF
+plant bad-header-variable.sh <<'EOF'
+read -r tok <creds
+hdr="Authorization: Bearer $tok"
+curl --silent -H "$hdr" https://example.invalid
+EOF
+plant bad-jq-token.sh <<'EOF'
+tok=$(jq -r .access_token creds.json)
+curl --silent -d "grant=$tok" https://example.invalid
+EOF
+plant bad-positional.sh <<'EOF'
+q() { psql "$1" -c 'select 1'; }
+q "$DATABASE_URL"
+EOF
+plant bad-positional-shift.sh <<'EOF'
+run() {
+  local label=$1
+  shift
+  curl --silent --data-urlencode "pw=$1" "https://example.invalid/$label"
+}
+run upload "$ADMIN_PASSWORD"
+EOF
+plant bad-positional-print.sh <<'EOF'
+say() { echo "$1"; }
+say "$TOKEN"
+EOF
+plant good-positional.sh <<'EOF'
+log() { printf '%s\n' "$1" >&2; }
+log starting
+cfg() { printf 'header = "Authorization: Bearer %s"\n' "$1"; }
+wrap() { cfg "$1"; }
+wrap "$TOKEN" | curl --silent --config - https://example.invalid
+EOF
+plant bad-process-substitution.sh <<'EOF'
+diff <(curl --silent -H "Authorization: Bearer $TOKEN" https://example.invalid) old.json
+EOF
+plant good-process-substitution.sh <<'EOF'
+grep -qxF -f <(printf '%s\n' "$TOKEN") recorded.args
+curl --silent -H @<(printf 'Authorization: Bearer %s\n' "$TOKEN") https://example.invalid
+EOF
+plant bad-spawn.mjs <<'EOF'
+import { execFileSync } from "node:child_process";
+const token = process.env.PLAY_TOKEN;
+execFileSync("curl", ["--silent", "-H", `Authorization: Bearer ${token}`, "https://example.invalid"]);
+EOF
+plant bad-spawn-env.mjs <<'EOF'
+import { spawnSync } from "node:child_process";
+spawnSync("psql", [process.env.DATABASE_URL, "-c", "select 1"]);
+EOF
+plant good-spawn.mjs <<'EOF'
+import { execFileSync, spawnSync } from "node:child_process";
+const token = process.env.PLAY_TOKEN;
+execFileSync("curl", ["--silent", "--config", "-", "https://example.invalid"], { input: `header = "Authorization: Bearer ${token}"\n` });
+spawnSync("psql", ["-h", "db.example", "app"], { env: { ...process.env, PGPASSWORD: process.env.DB_PASSWORD } });
+EOF
+plant bad-subprocess.py <<'EOF'
+import os
+import subprocess
+
+token = os.environ["PLAY_TOKEN"]
+cmd = [
+    "curl",
+    "-H",
+    f"Authorization: Bearer {token}",
+    "https://example.invalid",
+]
+subprocess.run(cmd, check=True)
+EOF
+plant bad-subprocess-env.py <<'EOF'
+import os
+import subprocess
+
+subprocess.run(["psql", os.environ["DATABASE_URL"], "-c", "select 1"], check=True)
+EOF
+plant good-subprocess.py <<'EOF'
+import os
+import subprocess
+
+token = os.environ["PLAY_TOKEN"]
+subprocess.run(["curl", "--config", "-", "https://example.invalid"], input=f'header = "Authorization: Bearer {token}"\n', text=True, check=True)
+subprocess.run(["psql", "-h", "db.example", "app"], env={**os.environ, "PGPASSWORD": os.environ["DB_PASSWORD"]}, check=True)
+EOF
+plant bad-process.dart <<'EOF'
+import 'dart:io';
+
+Future<void> main() async {
+  final token = Platform.environment['PLAY_TOKEN'];
+  await Process.run('curl', ['--silent', '-H', 'Authorization: Bearer $token', 'https://example.invalid']);
+}
+EOF
+plant good-process.dart <<'EOF'
+import 'dart:io';
+
+Future<void> main() async {
+  final password = Platform.environment['DB_PASSWORD'] ?? '';
+  await Process.run('psql', ['-h', 'db.example', 'app'], environment: {'PGPASSWORD': password});
+}
+EOF
 for f in "$work/plant"/*; do
   name=$(basename "$f")
   (cd "$work/plant" && python3 "$checker" "$name") >"$work/check.out" 2>&1
@@ -232,6 +397,9 @@ for f in "$work/plant"/*; do
   case "$name" in bad*) want=3 ;; *) want=0 ;; esac
   if [ "$rc" = "$want" ]; then pass "check-secret-args $name exits $rc"; else fail "check-secret-args $name exits $rc, want $want: $(head -n 2 "$work/check.out")"; fi
 done
+
+# The repository's own scripts, this one included, pass no secret as an argument.
+if python3 "$checker" >"$work/check.out" 2>&1; then pass "check-secret-args on the repository exits 0"; else fail "check-secret-args on the repository: $(tail -n 3 "$work/check.out")"; fi
 
 echo "credential script cases: $((cases - failed)) passed, $failed failed"
 [ "$cases" -gt 0 ] || exit 1

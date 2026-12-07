@@ -14,7 +14,7 @@ export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo lo
 SEED_HOST         ?= $(shell ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
 # Stripe's hosted Checkout and Paystack's payout calls emulated: every order and ad currency pays on a phone and payouts release.
 STRIPE_EMULATED = PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_BASE=http://stripe-emulator:8091 COMMERCE_PAYSTACK_SECRET_KEY=sk_test_local PAYSTACK_BASE_URL=http://paystack-emulator:8092 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091
-SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
+export SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
 SEED_DETECT       ?= 1
 # The seed photographs are about 66 MB, so they stay out of git: seed-images copies them from SEED_IMAGES_SRC.
 SEED_IMAGES_DIR   ?= $(CURDIR)/dev/seed/images
@@ -76,7 +76,7 @@ seed-reels: ## Build the seed Reels' HLS ladders into dev/seed/reels (SEED_REELS
 seed-local: ## Fill the running local stack with the international synthetic seed: designers, shoppers, posts, orders (local only; safe to rerun)
 	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-local: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }
 	@test -n "$(SEED_HOST)" || { echo "seed-local: set SEED_HOST to this machine's LAN address" >&2; exit 2; }
-	cd api/common && SEED_TARGET=local DATABASE_URL='$(SEED_DATABASE_URL)' STORAGE_DRIVER=s3 \
+	cd api/common && SEED_TARGET=local DATABASE_URL="$$SEED_DATABASE_URL" STORAGE_DRIVER=s3 \
 		STORAGE_BUCKET=apparule-local STORAGE_PREFIX=apparule/local STORAGE_ENDPOINT=localhost:8333 \
 		STORAGE_ACCESS_KEY=minioadmin STORAGE_SECRET_KEY=minioadmin SEED_MEDIA_BASE_URL=http://$(SEED_HOST):8333 \
 		SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_REELS_DIR='$(SEED_REELS_DIR)' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
@@ -203,7 +203,7 @@ verify: verify-common verify-uploads verify-moderation verify-segmentation verif
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
 
-check-secret-args: ## Fail (exit 3) when a script, Makefile or workflow passes a token, password or key as a command argument
+check-secret-args: ## Fail (exit 3) when a script, Makefile, workflow or process call in JS, TS, Python or Dart passes a token, password or key as a command argument
 	@python3 scripts/check-secret-args.py
 
 test-credential-scripts: ## Run the Play upload and migration preflight against stub curl, gcloud and psql; no secret reaches an argument
