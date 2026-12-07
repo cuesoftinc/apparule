@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -91,7 +92,9 @@ class _SettingsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final designer = ref.watch(designerStatusProvider).value;
+    final designer =
+        ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
+    final payout = ref.watch(designerStatusProvider).value?.payoutAccount;
     final themeMode = ref.watch(themeModeControllerProvider);
     final shown = inPanes
         ? ref.watch(selectedSettingsPageProvider) ?? SettingsPage.accountData
@@ -179,7 +182,7 @@ class _SettingsBody extends ConsumerWidget {
           onPressed: () => open(SettingsPage.help, const HelpSupportRoute()),
         ),
         AppSectionHead(l10n.settingsCreatorSection),
-        if (designer == null || !designer.enabled)
+        if (!designer)
           AppFlatRow(
             icon: AppIcons.sparkles,
             title: l10n.settingsBecomeDesigner,
@@ -191,7 +194,7 @@ class _SettingsBody extends ConsumerWidget {
           AppFlatRow(
             icon: AppIcons.sparkles,
             title: l10n.settingsDesignerActive,
-            detail: switch (designer.payoutAccount?.kycState) {
+            detail: switch (payout?.kycState) {
               KycState.verified => l10n.settingsPayoutVerifiedMeta,
               KycState.lapsed => l10n.settingsPayoutLapsedMeta,
               _ => l10n.settingsPayoutPendingMeta,
@@ -205,7 +208,7 @@ class _SettingsBody extends ConsumerWidget {
             onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
-        if (ref.watch(adsViewerProvider).value?.isDesigner ?? false)
+        if (ref.watch(adsViewerProvider).value?.canAdvertise ?? false)
           AppFlatRow(
             icon: AppIcons.megaphone,
             title: 'Ads',
