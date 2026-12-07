@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { LandingImage } from "./LandingImage";
 import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
@@ -5,7 +6,13 @@ import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
 import { ty } from "./landing-type";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
-import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
+import {
+  DesignerCard,
+  FeedPost,
+  LEAD_MEASURE,
+  LandingButton,
+  Section,
+} from "./parts";
 
 // Runway Tile: the walk picture with a real Runway Walk clip over it and its
 // Motion Cue (RunwayVideo).
@@ -31,7 +38,7 @@ function RunwayTile() {
 export function Hero() {
   return (
     <Section id="top" tone="ground" labelledBy="hero-heading">
-      <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[520px_minmax(0,1fr)]">
+      <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[520px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6">
           <Reveal as="p" on="load" index={0} className={ty("eyebrow")}>
             {HERO.eyebrow}
@@ -47,7 +54,12 @@ export function Hero() {
           >
             {HERO.headline}
           </Reveal>
-          <Reveal as="p" on="load" index={3} className={ty("lead")}>
+          <Reveal
+            as="p"
+            on="load"
+            index={3}
+            className={clsx(ty("lead"), LEAD_MEASURE)}
+          >
             {HERO.lead}
           </Reveal>
           <Reveal on="load" index={4}>
@@ -72,7 +84,7 @@ export function Hero() {
           origin="top"
           data-testid="hero-art"
           data-grid="hero"
-          className="grid grid-cols-1 gap-4 min-[744px]:grid-cols-2"
+          className="grid grid-cols-1 gap-4 min-[744px]:grid-cols-2 lg:grid-cols-[4fr_5fr] xl:grid-cols-2"
         >
           <Reveal
             on="load"

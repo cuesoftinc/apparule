@@ -110,6 +110,7 @@ export function LandingButton({
   return (
     <a
       href={href}
+      data-variant={variant}
       className={clsx(
         "inline-flex h-[52px] min-w-11 items-center justify-center gap-2 rounded-xl px-5",
         ty("button"),
@@ -129,6 +130,9 @@ export function LandingButton({
     </a>
   );
 }
+
+/** The lead under a section title never runs past about 70 characters a line. */
+export const LEAD_MEASURE = "max-w-[31em]";
 
 export function SectionHeader({
   eyebrow,
@@ -158,7 +162,7 @@ export function SectionHeader({
         <SplitWords text={title} />
       </Heading>
       {subtitle ? (
-        <p className={clsx(ty("lead"), "max-w-[900px]")}>{subtitle}</p>
+        <p className={clsx(ty("lead"), LEAD_MEASURE)}>{subtitle}</p>
       ) : null}
     </Reveal>
   );
@@ -301,7 +305,10 @@ function PostFooter({ post }: { post: FeedPostContent }) {
 }
 
 /** The text block under a card photo: one height on every card type, so photos side by side are equally tall. */
-const CARD_BODY = "flex min-h-[8.5rem] flex-col items-start gap-1 p-3";
+const CARD_BODY = "flex min-h-[118px] flex-col items-start gap-1 p-3";
+
+/** The last row of a card body (the Fits You badge, the Follow pill): on the bottom edge, so it lines up across cards. */
+const CARD_ACTION = "mt-auto flex items-center";
 
 /** The photo of a look or designer card: at least `minHeight`, and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
 function CardPhoto({
@@ -354,7 +361,9 @@ export function LookCard({
           {look.designer} &middot; {look.city}
         </p>
         <Counter as="p" text={look.price} className={ty("money")} />
-        <FitsYou />
+        <span className={CARD_ACTION}>
+          <FitsYou />
+        </span>
       </div>
     </article>
   );
@@ -395,7 +404,7 @@ export function DesignerCard({
           text={designer.followers}
           className={clsx(ty("captionPrimary"), "w-full truncate")}
         />
-        <span className="flex h-11 items-center">
+        <span className={CARD_ACTION}>
           <span
             data-control=""
             className={clsx(
@@ -439,7 +448,7 @@ export function FeatureCard({
         <p className={clsx(ty("eyebrow"), "w-full")}>{eyebrow}</p>
       ) : null}
       <h3 className={clsx(ty("heading"), "w-full")}>{title}</h3>
-      <p className={clsx(ty("body"), "w-full")}>{body}</p>
+      <p className={clsx(ty("body"), LEAD_MEASURE, "w-full")}>{body}</p>
       {children}
     </article>
   );

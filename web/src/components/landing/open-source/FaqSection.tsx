@@ -53,7 +53,10 @@ function FaqRow({
         />
       </button>
       {open ? (
-        <p id={`${id}-panel`} className={clsx(ty("body"), "px-5 pb-4")}>
+        <p
+          id={`${id}-panel`}
+          className={clsx(ty("body"), "max-w-[31em] px-5 pb-4")}
+        >
           {answer}
         </p>
       ) : null}

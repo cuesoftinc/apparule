@@ -48,6 +48,7 @@ export function DevelopersSection() {
         <Reveal className="flex flex-col items-start gap-2 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:items-center min-[744px]:gap-4">
           <LandingButton
             variant="ghost"
+            className="-ml-5"
             href={`${GITHUB_REPO_URL}/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`}
             {...EXTERNAL}
             onClick={() => {
@@ -60,6 +61,7 @@ export function DevelopersSection() {
           </LandingButton>
           <LandingButton
             variant="ghost"
+            className="-ml-5"
             href={`${GITHUB_REPO_URL}/blob/main/CONTRIBUTING.md`}
             {...EXTERNAL}
             onClick={() => {
@@ -71,6 +73,7 @@ export function DevelopersSection() {
           </LandingButton>
           <LandingButton
             variant="ghost"
+            className="-ml-5"
             href={DISCORD_URL}
             {...EXTERNAL}
             onClick={() => track("contribute_click", { link: "discord" })}

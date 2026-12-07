@@ -22,11 +22,11 @@ export function CommunitySection() {
           titleId="community-heading"
         />
         <div className="flex flex-col items-start gap-4 lg:flex-row lg:items-center lg:gap-10">
-          <Reveal className="flex w-full items-center gap-4 rounded-[20px] border border-ln-line bg-ln-surface px-6 py-5 lg:max-w-[480px]">
+          <Reveal className="flex w-full flex-wrap items-center gap-4 rounded-[20px] border border-ln-line bg-ln-surface px-6 py-5 lg:max-w-[480px]">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ln-accent-tint text-ln-text">
               <DiscordMark size={22} />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[12rem] flex-1">
               <p className={ty("heading")}>{card.title}</p>
               <p data-testid="member-badge" className={ty("body")}>
                 {card.line}
@@ -37,7 +37,7 @@ export function CommunitySection() {
               target="_blank"
               rel="noreferrer"
               aria-label="Join Discord"
-              className="shrink-0"
+              className="max-[743px]:w-full min-[744px]:shrink-0"
             >
               {card.join}
             </LandingButton>
@@ -45,6 +45,7 @@ export function CommunitySection() {
           <div className="flex flex-col items-start gap-1">
             <LandingButton
               variant="ghost"
+              className="-ml-5"
               href={GITBOOK_ROADMAP_URL}
               target="_blank"
               rel="noreferrer"

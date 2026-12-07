@@ -26,18 +26,21 @@ export function ForDesigners() {
   const { cta, ...copy } = SECTION_COPY.designers;
   return (
     <Section id="designers" tone="ground" labelledBy="designers-heading">
-      <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
-        <div className="flex flex-col items-start gap-6 lg:self-start">
+      <div className="grid gap-8 min-[744px]:gap-10 xl:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="flex flex-col items-start gap-6 xl:self-start">
           <SectionHeader {...copy} titleId="designers-heading" />
-          <Reveal className="max-lg:w-full min-[744px]:max-lg:w-auto">
+          <Reveal className="max-xl:w-full min-[744px]:max-xl:w-auto">
             <LandingButton
               href="/signin"
-              className="max-lg:w-full min-[744px]:max-lg:w-auto"
+              className="max-xl:w-full min-[744px]:max-xl:w-auto"
             >
               {cta}
             </LandingButton>
           </Reveal>
-          <ul className="m-0 flex w-full list-none gap-4 p-0">
+          <ul
+            data-strip="designers"
+            className="m-0 flex w-full list-none justify-center gap-4 p-0 xl:justify-start"
+          >
             {DESIGNER_PHONES.map((phone, index) => (
               <Reveal
                 as="li"

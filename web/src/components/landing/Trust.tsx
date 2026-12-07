@@ -41,6 +41,7 @@ export function Trust() {
         </ul>
         <Reveal
           as="ul"
+          data-checks=""
           from="left"
           stagger
           tilt
@@ -51,7 +52,7 @@ export function Trust() {
             <li
               key={check.title}
               className={clsx(
-                "flex items-start gap-3 py-3",
+                "flex flex-1 items-center gap-3 py-3",
                 index > 0 && "border-t border-ln-line",
               )}
             >

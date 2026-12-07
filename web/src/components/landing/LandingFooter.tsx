@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
-import { FOCUS, MOTION, ty } from "./landing-type";
+import { FOCUS, LOGO_LINK, MOTION, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
@@ -22,7 +22,7 @@ export function LandingFooter() {
             <a
               href="#top"
               aria-label="Apparule, back to the top"
-              className={clsx("rounded-lg", FOCUS)}
+              className={clsx("rounded-lg", LOGO_LINK, FOCUS)}
             >
               <BrandWordmark className="block h-7 w-auto" />
             </a>
@@ -30,7 +30,7 @@ export function LandingFooter() {
               {FOOTER.tagline}
             </p>
           </Reveal>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-6 max-lg:-ml-2 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
             {columns.map((column) => (
               <Reveal
                 as="nav"

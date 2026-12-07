@@ -17,11 +17,13 @@ const LOOK_SIZES = "(min-width: 1024px) 224px, (min-width: 744px) 184px, 172px";
 
 // Marketplace: the feed leads. One grid of three tracks (post, two look
 // columns); the post spans both rows and the four cards fill two equal rows.
+// The header sits beside the grid from 1280 px; narrower, above it, so the
+// look cards keep their width.
 export function Marketplace() {
   const copy = SECTION_COPY.marketplace;
   return (
     <Section id="marketplace" tone="surface" labelledBy="marketplace-heading">
-      <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="grid gap-8 min-[744px]:gap-10 xl:grid-cols-[400px_minmax(0,1fr)]">
         <SectionHeader {...copy} titleId="marketplace-heading" />
         <div
           data-grid="market"

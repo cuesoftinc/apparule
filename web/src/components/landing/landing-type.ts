@@ -8,13 +8,15 @@ import clsx from "clsx";
 // holds two text-colour utilities.
 export const TYPE = {
   eyebrow: "font-ln-body text-[12px] leading-4 font-semibold",
-  hero: "font-ln-display font-bold text-[36px] leading-[42px] min-[744px]:text-[52px] min-[744px]:leading-[58px] lg:text-[64px] lg:leading-[68px]",
+  hero: "font-ln-display font-bold text-[36px] leading-[42px] min-[744px]:text-[52px] min-[744px]:leading-[58px] xl:text-[64px] xl:leading-[68px] text-pretty",
   section:
-    "font-ln-display font-bold text-[26px] leading-8 min-[744px]:text-[34px] min-[744px]:leading-10 lg:text-[40px] lg:leading-[46px]",
-  lead: "font-ln-body font-normal text-[14px] leading-[21px] min-[744px]:text-base min-[744px]:leading-6 lg:text-[18px] lg:leading-7",
-  heading: "font-ln-display font-medium text-[18px] leading-[22px]",
-  body: "font-ln-body font-normal text-[14px] leading-[21px]",
-  bodyPrimary: "font-ln-body font-normal text-[14px] leading-[21px]",
+    "font-ln-display font-bold text-[26px] leading-8 min-[744px]:text-[34px] min-[744px]:leading-10 lg:text-[40px] lg:leading-[46px] text-balance",
+  lead: "font-ln-body font-normal text-[14px] leading-[21px] min-[744px]:text-base min-[744px]:leading-6 lg:text-[18px] lg:leading-7 text-balance",
+  heading:
+    "font-ln-display font-medium text-[18px] leading-[22px] text-balance",
+  body: "font-ln-body font-normal text-[14px] leading-[21px] text-pretty",
+  bodyPrimary:
+    "font-ln-body font-normal text-[14px] leading-[21px] text-pretty",
   bodyStrong: "font-ln-body font-semibold text-[14px] leading-5",
   caption: "font-ln-body font-normal text-[12px] leading-4",
   captionPrimary: "font-ln-body font-normal text-[12px] leading-4",
@@ -71,6 +73,10 @@ export function ty(role: TypeRole, ink?: Ink): string {
 // Keyboard focus ring, in the landing's accent.
 export const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ln-accent";
+
+// The wordmark link: dims on hover and press, one easing, none for Reduce Motion.
+export const LOGO_LINK =
+  "cursor-pointer transition-opacity duration-200 ease-standard motion-reduce:transition-none hover:opacity-70 active:opacity-60";
 
 // Shared transition on every hover, press and focus change (one easing);
 // switched off for Reduce Motion.

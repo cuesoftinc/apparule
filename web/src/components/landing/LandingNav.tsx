@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { NAV_LINKS } from "./landing-content";
-import { FOCUS, MOTION, ty } from "./landing-type";
+import { FOCUS, LOGO_LINK, MOTION, ty } from "./landing-type";
 import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";
 import { LandingButton } from "./parts";
 
@@ -52,7 +52,7 @@ export function LandingNav({
         <a
           href={`${homeHref}#top`}
           aria-label="Apparule, back to the top"
-          className={clsx("rounded-lg", FOCUS)}
+          className={clsx("rounded-lg", LOGO_LINK, FOCUS)}
         >
           <BrandWordmark className="block h-7 w-auto" />
         </a>
