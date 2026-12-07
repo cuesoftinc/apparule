@@ -20,6 +20,10 @@ BUDGET_SECONDS = 150.0
 # next waits PROBE_BACKOFF_SECONDS[n-1] (the last value from then on).
 PROBE_TIMEOUT_SECONDS = 1.0
 PROBE_BACKOFF_SECONDS = (0.5, 1.0, 2.0, 4.0)
+# A probe that answered does not carry the next connect: its SYN can still be lost, and aiokafka would wait out the
+# retransmits until request_timeout_ms. A real connect is abandoned after CONNECT_TIMEOUT_SECONDS[n] (n = connects
+# lost so far in this call, the last value from then on) and dialled again on a fresh socket until then.
+CONNECT_TIMEOUT_SECONDS = (2.0, 4.0, 8.0)
 
 
 async def _dial(host: str, port: int) -> None:
@@ -54,10 +58,12 @@ class BrokerGate:
         dial: Callable[[str, int], Awaitable[None]] = _dial,
         timeout: float = PROBE_TIMEOUT_SECONDS,
         backoff: Sequence[float] = PROBE_BACKOFF_SECONDS,
+        connect_timeout: Sequence[float] = CONNECT_TIMEOUT_SECONDS,
     ) -> None:
         self._dial = dial
         self._timeout = timeout
         self._backoff = tuple(backoff)
+        self._connect_timeout = tuple(connect_timeout)
         self._hosts: dict[tuple[str, int], _Host] = {}
         self.attempts = 0
 
@@ -114,28 +120,35 @@ class BrokerGate:
         return reached
 
     def create_conn(self, real: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
-        """`real` behind the gate; aiokafka connects through create_conn to the bootstrap hosts and every advertised broker."""
+        """`real` behind the gate; aiokafka connects through create_conn to the bootstrap hosts and every advertised broker.
+        A connect that times out is probed and dialled again until request_timeout_ms has passed."""
 
         async def gated(host, port, **kwargs):
             h = self._host(host, port)
             async with h.lock:
                 until = time.monotonic() + kwargs.get("request_timeout_ms", 40000) / 1000
-                if not await self._reach(h, host, port, until):
-                    raise KafkaConnectionError(f"{host}:{port} did not answer")
-                self.attempts += 1
-                connected = False
-                try:
-                    conn = await real(host, port, **kwargs)
-                    connected = True
-                    return conn
-                except TimeoutError:
-                    h.reached = False  # a lost SYN: the network is not ready, probe again
-                    raise
-                finally:
-                    if connected:
-                        h.failures, h.next_at = 0, 0.0
-                    else:
-                        self._fail(h)
+                lost = 0
+                while True:
+                    if not await self._reach(h, host, port, until):
+                        raise KafkaConnectionError(f"{host}:{port} did not answer")
+                    self.attempts += 1
+                    limit = self._connect_timeout[min(lost, len(self._connect_timeout) - 1)]
+                    connected = False
+                    try:
+                        async with asyncio.timeout(min(limit, until - time.monotonic())):
+                            conn = await real(host, port, **kwargs)
+                        connected = True
+                        return conn
+                    except TimeoutError:
+                        h.reached = False  # a lost SYN: the network is not ready, probe again
+                        lost += 1
+                        if time.monotonic() >= until:
+                            raise
+                    finally:
+                        if connected:
+                            h.failures, h.next_at = 0, 0.0
+                        else:
+                            self._fail(h)
 
         return gated
 
