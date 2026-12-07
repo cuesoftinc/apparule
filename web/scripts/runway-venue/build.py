@@ -1,39 +1,47 @@
 """Renders the Runway Walk venue plates in Blender (Cycles) and writes them as WebP.
 
-usage: build.py <light|dark> <out.png> [--preview]
+usage: build.py <light|dark> <out.png> [--preview] [--no-audience] [--allow-missing]
 
 The camera stands on the runway centre line at the head of the runway, 1.15 m above
-the lacquer, looking down it. Its vertical field of view (30 degrees) and its lens
-shift must match RUNWAY_CAMERA in scenes/venue.ts: the walker billboard in the
-three.js scene is placed with the same numbers, so her feet follow the runway's
-own perspective.
+the lacquer, looking down it. The camera, the plate size and the lights the walker is graded
+to are read from scenes/venue-rig.json, which the three.js scene reads too: the walker
+billboard is placed with the same camera, so her feet follow the runway's own perspective,
+and her key follows the same spots.
 """
 
+import json
 import math
 import os
 import random
 import sys
+import time
 
+import bmesh
 import bpy
+from mathutils import Euler, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import audience  # noqa: E402
-from mathutils import Euler, Vector
 
 MODE = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else sys.argv[1]
 ARGS = sys.argv[sys.argv.index("--") + 2 :] if "--" in sys.argv else sys.argv[2:]
 OUT = ARGS[0]
 PREVIEW = "--preview" in ARGS
 NO_AUDIENCE = "--no-audience" in ARGS
-ROCKETBOX = os.environ.get("ROCKETBOX_DIR", os.path.expanduser("~/work/runway-venue/rb/repo/Assets/Avatars/Adults"))
+ALLOW_MISSING = PREVIEW or "--allow-missing" in ARGS
+ROCKETBOX = os.environ.get("ROCKETBOX_DIR", os.path.expanduser("~/work/runway-venue/rocketbox"))
 DARK = MODE == "dark"
 
-# Shared with scenes/venue.ts.
-CAM_HEIGHT = 1.15
-CAM_FOV = 30.0
-CAM_SHIFT_Y = -0.127
-PLATE_W, PLATE_H = (768, 384) if PREVIEW else (3072, 1536)
-SAMPLES = 24 if PREVIEW else 160
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, "..", "..", "src", "components", "landing", "scenes", "venue-rig.json")) as f:
+    RIG = json.load(f)
+CAM_HEIGHT = RIG["camera"]["eye"]
+CAM_FOV = RIG["camera"]["fov"]
+CAM_SHIFT_Y = RIG["camera"]["shiftY"]
+PLATE_W, PLATE_H = RIG["plate"]["width"], RIG["plate"]["height"]
+if PREVIEW:
+    PLATE_W, PLATE_H = PLATE_W // 2, PLATE_H // 2
+SAMPLES = 24 if PREVIEW else int(os.environ.get("VENUE_SAMPLES", "192"))
 
 RUNWAY_HALF = 1.2
 RUNWAY_END = 19.0
@@ -48,7 +56,7 @@ scene = bpy.context.scene
 def principled(name, base, rough, **inputs):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    nodes, links = m.node_tree.nodes, m.node_tree.links
+    nodes = m.node_tree.nodes
     bsdf = nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (*base, 1)
     bsdf.inputs["Roughness"].default_value = rough
@@ -67,33 +75,6 @@ def emission(name, color, strength):
     e.inputs["Strength"].default_value = strength
     out = nodes.new("ShaderNodeOutputMaterial")
     m.node_tree.links.new(e.outputs[0], out.inputs[0])
-    return m
-
-
-def radial_emission(name, inner, outer, strength):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    n, l = m.node_tree.nodes, m.node_tree.links
-    n.clear()
-    coord = n.new("ShaderNodeTexCoord")
-    grad = n.new("ShaderNodeTexGradient")
-    grad.gradient_type = "SPHERICAL"
-    mapping = n.new("ShaderNodeMapping")
-    mapping.inputs["Location"].default_value = (-0.5, -0.5, 0)
-    mapping.inputs["Scale"].default_value = (1.0, 1.0, 1.0)
-    l.new(coord.outputs["UV"], mapping.inputs["Vector"])
-    l.new(mapping.outputs[0], grad.inputs["Vector"])
-    ramp = n.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (*inner, 1)
-    ramp.color_ramp.elements[1].position = 0.55
-    ramp.color_ramp.elements[1].color = (*outer, 1)
-    l.new(grad.outputs["Fac"], ramp.inputs["Fac"])
-    e = n.new("ShaderNodeEmission")
-    e.inputs["Strength"].default_value = strength
-    l.new(ramp.outputs["Color"], e.inputs["Color"])
-    out = n.new("ShaderNodeOutputMaterial")
-    l.new(e.outputs[0], out.inputs[0])
     return m
 
 
@@ -133,8 +114,6 @@ def link_obj(obj, collection=None):
 
 def box(name, size, loc, mat, bevel=0.0):
     mesh = bpy.data.meshes.new(name)
-    import bmesh
-
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0, calc_uvs=True)
     for v in bm.verts:
@@ -175,29 +154,31 @@ black_mat, _ = principled("black", (0.012, 0.012, 0.012), 0.5, Metallic=0.6)
 ceil_mat, _ = principled("ceil", CEIL, 0.9)
 chair_mat, _ = principled("chair", (0.04, 0.04, 0.045), 0.35, Metallic=0.2)
 riser_mat, _ = principled("riser", FLOOR, 0.7)
-glow_mat = radial_emission("glow", (1.0, 0.82, 0.6), (0.7, 0.25, 0.08), 0.06 if DARK else 1.7)
+panel_mat, pbsdf = principled("panel", (0.035, 0.03, 0.028) if DARK else (0.62, 0.55, 0.47), 0.6)
+noise_chain(panel_mat, pbsdf, 2.0, 0.5, 0.8, 0.02)
 lamp_mat = emission("lamp", (1.0, 0.88, 0.72), 60)
 led_mat = emission("led", (1.0, 0.9, 0.78), 5)
 
 # ---- runway ----------------------------------------------------------------
+# it runs from behind the camera into the doorway; the seating stops at RUNWAY_END
 runway = box(
     "runway",
-    (RUNWAY_HALF * 2, RUNWAY_END + 2.0, RISE),
-    (0, (RUNWAY_END - 2.0) / 2, -RISE / 2),
+    (RUNWAY_HALF * 2, WALL_Y + 2.0, RISE),
+    (0, (WALL_Y - 2.0) / 2, -RISE / 2),
     lacquer,
     bevel=0.01,
 )
 for sign in (-1, 1):
     box(
         "edge",
-        (0.025, RUNWAY_END + 1.0, 0.012),
-        (sign * (RUNWAY_HALF - 0.05), (RUNWAY_END - 1.0) / 2, 0.002),
+        (0.025, WALL_Y + 1.0, 0.012),
+        (sign * (RUNWAY_HALF - 0.05), (WALL_Y - 1.0) / 2, 0.002),
         edge_mat,
     )
     box(
         "apron",
-        (0.05, RUNWAY_END + 2.0, RISE + 0.01),
-        (sign * (RUNWAY_HALF + 0.025), (RUNWAY_END - 2.0) / 2, -RISE / 2),
+        (0.05, WALL_Y + 2.0, RISE + 0.01),
+        (sign * (RUNWAY_HALF + 0.025), (WALL_Y - 2.0) / 2, -RISE / 2),
         black_mat,
     )
 
@@ -218,8 +199,6 @@ for sign in (-1, 1):
         )
 
 # ---- audience --------------------------------------------------------------
-import bmesh
-
 
 def audience_mesh(name):
     """One seat with a seated person: a chair, a torso and a head, three material slots."""
@@ -253,7 +232,7 @@ seat_mesh.materials.append(chair_mat)
 
 SEAT_PITCH = 0.56
 POSE_NAMES = list(audience.POSES)
-baked = [] if NO_AUDIENCE else audience.bake(ROCKETBOX, None, POSE_NAMES, 3, rng)
+baked = [] if NO_AUDIENCE else audience.bake(ROCKETBOX, POSE_NAMES, 3, rng, strict=not ALLOW_MISSING)
 for sign in (-1, 1):
     for k in range(ROWS):
         x = sign * (FIRST_X + ROW_PITCH * k - 0.1)
@@ -267,7 +246,8 @@ for sign in (-1, 1):
             obj.rotation_euler = (0, 0, yaw)
             link_obj(obj)
             if baked and rng.random() > 0.12:
-                audience.place(baked, pos, yaw, rng, scene.collection)
+                # people turn to watch her coming down the runway, towards the camera's end
+                audience.place(baked, pos, yaw, rng, scene.collection, towards=audience.LOOKS[0 if sign > 0 else 1])
             y += SEAT_PITCH * rng.uniform(0.98, 1.12)
 
 # ---- back wall -------------------------------------------------------------
@@ -283,13 +263,18 @@ while slat_x < 13.0:
     if abs(slat_x) > DOOR_W / 2 + 0.1:
         box("slat", (0.16, 0.34, WALL_H + RISE), (slat_x, WALL_Y + 0.15, (WALL_H - RISE) / 2), slat_mat, bevel=0.01)
     slat_x += 0.38
-# header over the door, door frame, and the glowing corridor behind it
+# header over the door and the door frame
 box("header", (DOOR_W + 1.0, 0.5, WALL_H - DOOR_H), (0, WALL_Y + 0.1, DOOR_H + (WALL_H - DOOR_H) / 2), wall_mat)
 for sign in (-1, 1):
     box("jamb", (0.16, 0.6, DOOR_H), (sign * (DOOR_W / 2 + 0.08), WALL_Y + 0.15, DOOR_H / 2), black_mat)
-corridor = box("corridor", (DOOR_W + 0.2, 0.05, DOOR_H + 0.3), (0, WALL_Y + 2.4, DOOR_H / 2), glow_mat)
+# backstage through the door: a short passage with its own floor, walls, ceiling and a lit
+# back panel, so the doorway reads as an opening with depth, not a flat bright card
+PASSAGE = 3.9
+box("passage_floor", (DOOR_W + 0.4, PASSAGE + 0.6, 0.1), (0, WALL_Y + PASSAGE / 2 + 0.2, -0.05), lacquer)
+box("passage_ceil", (DOOR_W + 0.4, PASSAGE + 0.6, 0.1), (0, WALL_Y + PASSAGE / 2 + 0.2, DOOR_H + 0.05), ceil_mat)
 for sign in (-1, 1):
-    box("corridor_wall", (0.1, 2.5, DOOR_H), (sign * (DOOR_W / 2 - 0.05), WALL_Y + 1.2, DOOR_H / 2), wall_mat)
+    box("passage_wall", (0.1, PASSAGE + 0.4, DOOR_H), (sign * (DOOR_W / 2 + 0.05), WALL_Y + PASSAGE / 2 + 0.3, DOOR_H / 2), panel_mat)
+box("passage_back", (DOOR_W + 0.4, 0.1, DOOR_H + 0.2), (0, WALL_Y + PASSAGE + 0.15, DOOR_H / 2), panel_mat)
 box("led_head", (DOOR_W + 6, 0.05, 0.06), (0, WALL_Y - 0.05, DOOR_H + 0.7), led_mat)
 # side walls and ceiling
 for sign in (-1, 1):
@@ -297,8 +282,9 @@ for sign in (-1, 1):
 box("ceil", (40, 60, 0.3), (0, 8, WALL_H + 0.15), ceil_mat)
 
 # ---- truss and lights ------------------------------------------------------
-TRUSS_Z = 5.2
-TRUSS_X = 2.3
+SPOTS = RIG["spots"]
+TRUSS_Z = SPOTS["z"] + 0.3
+TRUSS_X = SPOTS["x"]
 for sign in (-1, 1):
     for dx in (-0.15, 0.15):
         for dz in (-0.15, 0.15):
@@ -307,16 +293,15 @@ for sign in (-1, 1):
     while y < RUNWAY_END + 2.0:
         box("rung", (0.3, 0.025, 0.025), (sign * TRUSS_X, y, TRUSS_Z + 0.15), black_mat)
         y += 0.55
-LIGHT_YS = [3.4 + 2.9 * i for i in range(6)]
-SPOT_W = 11000 if DARK else 5200
 for sign in (-1, 1):
-    for i, y in enumerate(LIGHT_YS):
-        loc = Vector((sign * TRUSS_X, y, TRUSS_Z - 0.3))
-        target = Vector((-sign * 0.2 + (0.35 if i % 2 else -0.35), y + 1.3, 0))
+    for i, y in enumerate(SPOTS["ys"]):
+        loc = Vector((sign * SPOTS["x"], y, SPOTS["z"]))
+        spread = SPOTS["spread"] if i % 2 else -SPOTS["spread"]
+        target = Vector((-sign * SPOTS["inset"] + spread, y + SPOTS["reach"], 0))
         data = bpy.data.lights.new("spot", "SPOT")
-        data.energy = SPOT_W
-        data.spot_size = math.radians(22)
-        data.spot_blend = 0.4
+        data.energy = SPOTS["watts"][MODE]
+        data.spot_size = math.radians(SPOTS["angle"])
+        data.spot_blend = SPOTS["blend"]
         data.shadow_soft_size = 0.12
         data.color = (1.0, 0.89, 0.76)
         obj = link_obj(bpy.data.objects.new("spot", data))
@@ -347,13 +332,17 @@ def area(name, loc, size, energy, color, rot=(0, 0, 0)):
     return obj
 
 
-area("runway_wash", (0, 8, WALL_H - 0.5), (3.0, 20), 8 if DARK else 500, (1.0, 0.92, 0.82))
+if not DARK:
+    area("runway_wash", (0, 8, WALL_H - 0.5), (3.0, 20), 500, (1.0, 0.92, 0.82))
 for sign in (-1, 1):
-    area("crowd_wash", (sign * 7, 9, WALL_H - 0.5), (4, 20), 6 if DARK else 40, (0.82, 0.86, 1.0))
-area("door_wash", (0, WALL_Y - 3, 5.0), (8, 2), 40 if DARK else 700, (1.0, 0.85, 0.7), rot=(math.radians(-70), 0, 0))
-corridor_light = area(
-    "corridor_light", (0, WALL_Y + 2.2, 2.6), (3.2, 4.4), 120 if DARK else 4000, (1.0, 0.84, 0.66), rot=(math.radians(90), 0, 0)
-)
+    area("crowd_wash", (sign * 7, 9, WALL_H - 0.5), (4, 20), 5 if DARK else 40, (0.82, 0.86, 1.0))
+area("door_wash", (0, WALL_Y - 3, 5.0), (8, 2), 12 if DARK else 500, (1.0, 0.85, 0.7), rot=(math.radians(-70), 0, 0))
+# the passage light hangs near its back, so the back panel and floor fall off towards the door
+area("passage_light", (0, WALL_Y + PASSAGE - 0.6, DOOR_H - 0.05), (DOOR_W - 0.4, 1.4), 30 if DARK else 1000, (1.0, 0.84, 0.66))
+# the front light wall behind the camera, at the runway's end, that keys a model walking out
+FRONT = RIG["front"]
+front = area("front", (0, FRONT["y"], FRONT["z"]), FRONT["size"], FRONT["watts"][MODE], (1.0, 0.93, 0.85))
+front.rotation_euler = (Vector(FRONT["aim"]) - front.location).to_track_quat("-Z", "Y").to_euler()
 
 # ---- world: faint ambient, and haze ----------------------------------------
 world = bpy.data.worlds.new("world")
@@ -364,7 +353,7 @@ bg = wn["Background"]
 bg.inputs["Color"].default_value = (0.5, 0.52, 0.6, 1) if DARK else (0.9, 0.85, 0.8, 1)
 bg.inputs["Strength"].default_value = 0.0004 if DARK else 0.015
 haze = wn.new("ShaderNodeVolumeScatter")
-haze.inputs["Density"].default_value = 0.0022 if DARK else 0.0014
+haze.inputs["Density"].default_value = 0.0018 if DARK else 0.0014
 haze.inputs["Anisotropy"].default_value = 0.45
 haze.inputs["Color"].default_value = (1, 0.96, 0.92, 1)
 wl.new(haze.outputs["Volume"], wn["World Output"].inputs["Volume"])
@@ -377,8 +366,10 @@ cam_data.shift_y = CAM_SHIFT_Y
 cam_data.clip_start = 0.1
 cam_data.clip_end = 200
 cam_data.dof.use_dof = True
+# focused mid-walk: the floor under her feet stays crisp from 8 m to 3.7 m, the front rows the
+# frame shows (from 9 m) stay sharp, the far rows go soft
 cam_data.dof.focus_distance = 6.0
-cam_data.dof.aperture_fstop = 2.2
+cam_data.dof.aperture_fstop = 2.4
 cam = link_obj(bpy.data.objects.new("cam", cam_data))
 cam.location = (0, 0, CAM_HEIGHT)
 cam.rotation_euler = (math.radians(90), 0, 0)
@@ -405,20 +396,31 @@ c.volume_step_rate = 2.0
 c.volume_max_steps = 128
 c.sample_clamp_indirect = 8.0
 prefs = bpy.context.preferences.addons["cycles"].preferences
-prefs.compute_device_type = "METAL"
-prefs.get_devices()
-for d in prefs.devices:
-    d.use = d.type == "METAL"
-c.device = "GPU"
+GPU_KIND = None
+for kind in ("OPTIX", "CUDA", "METAL"):
+    try:
+        prefs.compute_device_type = kind
+    except TypeError:
+        continue
+    prefs.get_devices()
+    if any(d.type == kind for d in prefs.devices):
+        GPU_KIND = kind
+        for d in prefs.devices:
+            d.use = d.type == kind
+        break
+print("cycles device", GPU_KIND or "CPU")
+c.device = "GPU" if GPU_KIND else "CPU"
 c.use_auto_tile = True
 c.tile_size = 256
 scene.view_settings.view_transform = "AgX"
-scene.view_settings.exposure = -0.3 if DARK else 0.1
+scene.view_settings.exposure = -0.5 if DARK else 0.1
 # A shared GPU can cancel a long command buffer: small tiles, and a second try on the CPU.
-for device in ("GPU", "GPU", "CPU"):
+for device in ("GPU", "GPU", "CPU") if GPU_KIND else ("CPU",):
     c.device = device
     try:
+        started = time.time()
         bpy.ops.render.render(write_still=True)
+        print(f"render seconds {time.time() - started:.1f} on {device}")
         break
     except RuntimeError as error:
         print("render failed on", device, str(error)[:80])

@@ -162,17 +162,20 @@ WALKER_SRC  ?= $(CURDIR)/web/public/landing/runway/runway-720p.mp4
 WALKER_WORK ?= $(HOME)/work/walker-clip
 WALKER_PY   ?= python
 
-walker-clip: ## Cut the runway model out of the clip (WALKER_SRC, WALKER_WORK, WALKER_PY with torch and cv2): matte, VP9 and HEVC alpha, walkerTrack.ts
+walker-clip: ## Cut the runway model out of the clip (WALKER_SRC, WALKER_WORK, WALKER_PY with torch and cv2): matte, hem rebuild, VP9 and HEVC alpha, walkerTrack.ts, hem check
 	web/scripts/walker-clip/build.sh $(WALKER_SRC) $(CURDIR)/web $(WALKER_WORK) $(WALKER_PY)
 
-VENUE_BPY ?= $(HOME)/work/venvs/apparule-bpy/bin/python
-VENUE_WORK ?= $(HOME)/work/runway-venue
+VENUE_BLENDER ?= blender
+VENUE_PY      ?= python3
+VENUE_WORK    ?= $(HOME)/work/runway-venue
+ROCKETBOX_DIR ?= $(VENUE_WORK)/rocketbox
 
-runway-venue: ## Render the Runway Walk venue plates in Blender Cycles (VENUE_BPY with bpy, numpy, Pillow; cwebp on PATH): light and dark WebP
+runway-venue: ## Render the Runway Walk venue plates in Blender Cycles on a CUDA, OptiX or Metal GPU (VENUE_BLENDER; VENUE_PY with numpy and Pillow; gh, ffmpeg, cwebp): fetches the Rocketbox audience, light and dark WebP
+	web/scripts/runway-venue/fetch_audience.sh $(ROCKETBOX_DIR)
 	mkdir -p $(VENUE_WORK)
 	for mode in light dark; do \
-	  $(VENUE_BPY) web/scripts/runway-venue/build.py $$mode $(VENUE_WORK)/$$mode.png && \
-	  $(VENUE_BPY) web/scripts/runway-venue/post.py $$mode $(VENUE_WORK)/$$mode.png web/public/landing/runway/venue-$$mode.webp; \
+	  ROCKETBOX_DIR=$(ROCKETBOX_DIR) $(VENUE_BLENDER) -b --factory-startup --python web/scripts/runway-venue/build.py -- $$mode $(VENUE_WORK)/$$mode.png && \
+	  $(VENUE_PY) web/scripts/runway-venue/post.py $$mode $(VENUE_WORK)/$$mode.png web/public/landing/runway/venue-$$mode.webp || exit 1; \
 	done
 
 ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scene dress (WALKER_PY with numpy and cv2)

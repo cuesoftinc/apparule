@@ -4,6 +4,7 @@ banding in the lacquer) and a black level above 5 so no pixel is pure black, the
 usage: post.py <light|dark> <in.png> <out.webp>
 """
 
+import os
 import subprocess
 import sys
 
@@ -43,7 +44,5 @@ out = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
 tmp = dst + ".png"
 out.save(tmp)
 subprocess.run(["cwebp", "-quiet", "-q", "86", "-m", "6", "-sharp_yuv", tmp, "-o", dst], check=True)
-import os
-
 os.remove(tmp)
 print("wrote", dst, os.path.getsize(dst))
