@@ -18,6 +18,7 @@ import 'package:apparule/src/features/earnings/presentation/earnings_view_model.
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,7 +32,7 @@ import 'package:material_ui/material_ui.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({this.inPanes = false, super.key});
 
-  /// The list pane of an iPad window: a row selects the page beside it
+  /// The list pane of an expanded window: a row selects the page beside it
   /// instead of pushing it.
   final bool inPanes;
 
@@ -39,11 +40,14 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
-    if (!inPanes && !context.windowClass.isCompact) {
+    final failed = state.hasError && !state.hasValue;
+    final wide = !inPanes && !context.windowClass.isCompact;
+    // A failed load is one state across the region, not an error per pane.
+    if (wide && !failed && context.windowClass.isExpanded) {
       return const SettingsSplit();
     }
 
-    return AppHeaderPage(
+    final page = AppHeaderPage(
       surface: true,
       heading: l10n.settingsTitle,
       backLabel: l10n.settingsBack,
@@ -79,6 +83,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
       },
     );
+    return wide ? YouInset(child: page) : page;
   }
 }
 

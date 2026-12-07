@@ -70,6 +70,7 @@ class CampaignRow extends StatelessWidget {
               const SizedBox(width: AppSpaceTokens.s12),
               Expanded(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[

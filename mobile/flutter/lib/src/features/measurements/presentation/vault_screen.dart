@@ -62,9 +62,10 @@ class VaultScreen extends ConsumerWidget {
         },
       ),
     );
-    // An iPad window draws the 3D body beside the measurements, in portrait
-    // as in landscape (C84): a standing body fits the tall pane.
+    // An expanded window draws the 3D body beside the measurements; a
+    // medium one (portrait) fills the region with the list alone (C84).
     if (context.windowClass.isCompact) return scaffold;
+    if (!context.windowClass.isExpanded) return YouInset(child: scaffold);
     // An empty or failed vault has no body to draw: one state across the
     // region, its bar the full width (C84), not two half states.
     final alone = switch (state) {
@@ -74,18 +75,13 @@ class VaultScreen extends ConsumerWidget {
     };
     if (alone) return YouInset(child: scaffold);
     return SplitPanes(
-      primaryWidth: vaultBodyWidth,
+      primaryWidth: (width) => 429,
       divider: false,
       primary: YourBodyScreen(onBack: () => _goBack(context)),
       secondary: scaffold,
     );
   }
 }
-
-/// The 3D body pane's width in panes [width] wide: 429 from 700 up, else
-/// 45% (at least 280).
-double vaultBodyWidth(double width) =>
-    width >= 700 ? 429 : (width * 0.45).clamp(280.0, 429.0).roundToDouble();
 
 /// Back, or the Profile tab when the vault was deep-linked with an empty
 /// stack (pages.md C7).

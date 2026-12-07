@@ -164,8 +164,8 @@ class _FollowList extends ConsumerWidget {
     final overlay = ref.watch(followGraphControllerProvider);
     // On an iPad the rows run in as many columns as the width holds.
     return YouColumnList(
-      minColumn: 280,
-      gap: 0,
+      minColumn: 300,
+      gap: AppSpaceTokens.s16,
       padding: appScrollPadding(
         context,
         const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
