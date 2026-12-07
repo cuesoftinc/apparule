@@ -32,6 +32,7 @@ import { canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { currencyExponent } from "@/lib/format";
 import { MockApiError } from "./http";
+import { clearRenames, recordRename } from "./renames";
 import { seedChat, type ChatState } from "./messages-store";
 import {
   seedStories,
@@ -59,6 +60,7 @@ import {
 import { uuid } from "@/lib/uuid";
 
 const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
+const RENAME_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * QC failure taxonomy (capture-qc.md §1–2) with the canonical retake copy
@@ -264,6 +266,8 @@ export class MockStore {
   saves = new Set<string>(seedSaves.map(([acc, post]) => `${acc}:${post}`));
   /** `${followerAccountId}:${designerUsername}` */
   follows = new Set<string>(seedFollows.map(([a, d]) => `${a}:${d}`));
+  /** When each account last changed its username (once in 30 days). */
+  usernameChangedAt = new Map<string, number>();
   blocks = new Set<string>();
   /** Stories (D67): rows, per-viewer seen keys `${accountId}:${storyId}`, views. */
   stories: StoryRow[] = seedStories();
@@ -366,10 +370,15 @@ export class MockStore {
 
   // -- auth & profile -------------------------------------------------------
 
+  /** A designer's name and bio are the designer profile's, as the API reads them. */
   me(username: string): Account {
     const account = this.accountByUsername(username);
     const designer = this.designerByUsername(username);
-    return deepClone({ ...account, bio: account.bio ?? designer?.bio });
+    return deepClone({
+      ...account,
+      display_name: designer?.display_name ?? account.display_name,
+      bio: designer ? (designer.bio ?? account.bio) : account.bio,
+    });
   }
 
   updateMe(
@@ -398,6 +407,14 @@ export class MockStore {
           422,
         );
       }
+      const changed = this.usernameChangedAt.get(account.id);
+      if (changed !== undefined && Date.now() - changed < RENAME_EVERY_MS) {
+        throw new MockApiError(
+          "rename_too_soon",
+          "You can change your username once every 30 days",
+          409,
+        );
+      }
       if (
         this.accounts.some(
           (a) => a.username.toLowerCase() === patch.username!.toLowerCase(),
@@ -405,21 +422,40 @@ export class MockStore {
       ) {
         throw new MockApiError("name_taken", "That username is taken", 409);
       }
-      account.username = patch.username;
+      this.rename(account.username, patch.username);
+      this.usernameChangedAt.set(account.id, Date.now());
     }
-    if (patch.display_name !== undefined)
-      account.display_name = patch.display_name;
-    if (patch.bio !== undefined) {
-      if (patch.bio.length > 300) {
+    const designer = this.designerByUsername(account.username);
+    // The API trims and counts characters, not UTF-16 units.
+    if (patch.display_name !== undefined) {
+      const name = patch.display_name.trim();
+      if (name === "" || [...name].length > 60) {
         throw new MockApiError(
           "validation_failed",
-          "Bio is at most 300 characters",
+          "display_name must be 1-60 characters",
           422,
         );
       }
-      account.bio = patch.bio;
-      const designer = this.designerByUsername(account.username);
-      if (designer) designer.bio = patch.bio;
+      account.display_name = name;
+      if (designer) {
+        designer.display_name = name;
+        for (const post of this.posts) {
+          if (post.designer.id === designer.id)
+            post.designer.display_name = name;
+        }
+      }
+    }
+    if (patch.bio !== undefined) {
+      const bio = patch.bio.trim();
+      if ([...bio].length > 300) {
+        throw new MockApiError(
+          "validation_failed",
+          "bio is at most 300 characters",
+          422,
+        );
+      }
+      account.bio = bio;
+      if (designer) designer.bio = bio;
     }
     if (patch.profile_location !== undefined) {
       account.profile_location = patch.profile_location;
@@ -457,6 +493,28 @@ export class MockStore {
       account.measurement_template = patch.measurement_template;
     }
     return deepClone(account);
+  }
+
+  /**
+   * The API joins every row to the account by id, so a rename moves the
+   * designer profile, the posts and the follows with it, and the old name
+   * finds nothing; the caller's session keeps working (mocks/renames.ts).
+   */
+  private rename(from: string, to: string) {
+    const account = this.accountByUsername(from);
+    const designer = this.designerByUsername(from);
+    account.username = to;
+    if (designer) designer.username = to;
+    for (const post of this.posts) {
+      if (post.designer.username === from) post.designer.username = to;
+    }
+    const suffix = `:${from}`;
+    this.follows = new Set(
+      [...this.follows].map((k) =>
+        k.endsWith(suffix) ? `${k.slice(0, -suffix.length)}:${to}` : k,
+      ),
+    );
+    recordRename(from, to);
   }
 
   /** GDPR-parity data export (pages.md B7 Account & data; data-model §4). */
@@ -2158,6 +2216,7 @@ export function getStore(): MockStore {
 /** Test hook: reset to the seeded state. */
 export function resetStore(): MockStore {
   const g = globalThis as GlobalWithStore;
+  clearRenames();
   g[globalKey] = new MockStore();
   return g[globalKey];
 }

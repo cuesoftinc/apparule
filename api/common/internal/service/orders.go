@@ -90,7 +90,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 	if d == nil || d.RecipientName == "" || d.Phone == "" || d.Line1 == "" || d.City == "" || d.State == "" || d.Country == "" {
 		return nil, invalid("Delivery address is incomplete")
 	}
-	if len(in.Notes) > 1000 {
+	if len([]rune(in.Notes)) > 1000 {
 		return nil, invalid("Notes are at most 1000 characters")
 	}
 	if in.TargetDate != nil {

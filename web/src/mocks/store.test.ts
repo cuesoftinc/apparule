@@ -1,11 +1,16 @@
 // Mock store — seed narrative integrity + lifecycle/engagement semantics.
 import { beforeEach, describe, expect, it } from "vitest";
 import { MANUAL_TEMPLATES } from "@/models/entities/measurement";
-import { MockApiError } from "./http";
+import { actorUsername, MockApiError } from "./http";
 import { resetStore } from "./store";
 import type { MockStore } from "./store";
 
 let store: MockStore;
+
+const actorRequest = (username: string) =>
+  new Request("http://mock/api/mock/v1/me", {
+    headers: { "x-mock-actor": username },
+  });
 
 beforeEach(() => {
   store = resetStore();
@@ -403,6 +408,60 @@ describe("idempotency (api.md §4)", () => {
 });
 
 describe("profile", () => {
+  it("a designer's edit reaches their profile and posts, as the API saves it", () => {
+    expect(store.me("amara.designs").display_name).toBe("Amara Designs");
+    const name = "Àmàrà Ọláyínká Adébáyọ̀ Atelier, Ìbàdàn Studio";
+    const saved = store.updateMe("amara.designs", {
+      display_name: `  ${name} `,
+      bio: " Bridal and aṣọ-òkè. ",
+    });
+    expect(saved.display_name).toBe(name);
+    expect(store.me("amara.designs").bio).toBe("Bridal and aṣọ-òkè.");
+    const profile = store.profileFor("amara.designs", "kiki.adeyemi");
+    expect(profile.designer?.display_name).toBe(name);
+    expect(profile.designer?.bio).toBe("Bridal and aṣọ-òkè.");
+    const posts = store.postsBy("amara.designs", "kiki.adeyemi");
+    expect(posts.length).toBeGreaterThan(0);
+    expect(posts.every((p) => p.designer.display_name === name)).toBe(true);
+  });
+
+  it("checks a name the way the API does: trimmed, 1 to 60 characters", () => {
+    expect(() =>
+      store.updateMe("kiki.adeyemi", { display_name: "  " }),
+    ).toThrow(
+      expect.objectContaining({ code: "validation_failed", status: 422 }),
+    );
+    expect(() =>
+      store.updateMe("kiki.adeyemi", { display_name: "é".repeat(61) }),
+    ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    expect(
+      store.updateMe("kiki.adeyemi", { display_name: "ọ̀".repeat(30) })
+        .display_name,
+    ).toBe("ọ̀".repeat(30));
+  });
+
+  it("a rename keeps the caller signed in and moves their profile, posts and followers", () => {
+    store.updateMe("amara.designs", { username: "amara.studio" });
+    expect(actorUsername(actorRequest("amara.designs"))).toBe("amara.studio");
+    expect(
+      store.me(actorUsername(actorRequest("amara.designs"))).username,
+    ).toBe("amara.studio");
+    const profile = store.profileFor("amara.studio", "kiki.adeyemi");
+    expect(profile.kind).toBe("designer");
+    expect(profile.viewer_follows).toBe(true);
+    expect(
+      store.postsBy("amara.studio", "kiki.adeyemi").length,
+    ).toBeGreaterThan(0);
+    expect(() => store.profileFor("amara.designs", "kiki.adeyemi")).toThrow(
+      expect.objectContaining({ code: "not_found", status: 404 }),
+    );
+    expect(() =>
+      store.updateMe("amara.studio", { username: "amara.again" }),
+    ).toThrow(
+      expect.objectContaining({ code: "rename_too_soon", status: 409 }),
+    );
+  });
+
   it("rejects taken usernames with name_taken", () => {
     expect(() =>
       store.updateMe("kiki.adeyemi", { username: "maisonbisi" }),
