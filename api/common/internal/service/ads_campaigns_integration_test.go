@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
 func TestAdsRateCardIsTheSeedPerCurrencyAndDerivesTheRest(t *testing.T) {
@@ -249,5 +251,18 @@ func TestAdsCreationHonoursIdempotencyAndListsInPages(t *testing.T) {
 	a.must(t, a.call(t, d, "DELETE", "/ads/campaigns/"+id, nil), 204)
 	if r := a.call(t, d, "GET", "/ads/campaigns/"+id, nil); r.Status != 404 {
 		t.Fatalf("deleted draft: %d", r.Status)
+	}
+}
+
+func TestAdsRateCardDefaultsToTheAdvertisersOwnCurrency(t *testing.T) {
+	a := adsSetup(t)
+	uk, ghana, nowhere, swiss := a.designer(t), a.designer(t), a.designer(t), a.designer(t)
+	a.sql(t, `UPDATE account SET profile_location = '{"city":"Leeds","state":"","country":"GB"}' WHERE id = $1`, uk.AccountID)
+	a.sql(t, `UPDATE account SET profile_location = '{"city":"Accra","state":"","country":"Ghana"}' WHERE id = $1`, ghana.AccountID)
+	a.sql(t, `UPDATE account SET profile_location = '{"city":"Zurich","state":"","country":"CH"}' WHERE id = $1`, swiss.AccountID)
+	for who, want := range map[*service.Principal]string{uk: "GBP", ghana: "GHS", nowhere: "NGN", swiss: "NGN"} {
+		if r := a.must(t, a.call(t, who, "GET", "/ads/rate-card", nil), 200); r.Body["currency"] != want {
+			t.Fatalf("default currency %v, want %s: %s", r.Body["currency"], want, r.Raw)
+		}
 	}
 }

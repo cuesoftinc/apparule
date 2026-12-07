@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -140,11 +141,19 @@ func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*mod
 		return nil, err
 	}
 	cur = strings.ToUpper(strings.TrimSpace(cur))
-	if cur == "" {
-		cur = "NGN"
-	}
-	out := &model.AdRateCard{Currency: cur}
+	out := &model.AdRateCard{}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		codes, err := repository.AdRateCurrencies(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if cur == "" {
+			cur, err = advertiserCurrency(ctx, tx, p, codes)
+			if err != nil {
+				return err
+			}
+		}
+		out.Currency = cur
 		rates, err := adRates(ctx, tx, cur)
 		if err != nil {
 			return err
@@ -153,10 +162,6 @@ func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*mod
 			out.Placements = append(out.Placements, model.AdRatePlacement{Placement: pl, CPMMinor: rates[pl], MinBudgetMinor: adMinBudget(rates, []string{pl})})
 		}
 		out.MinBudgetMinor = adMinBudget(rates, []string{ads.PlacementFeed, ads.PlacementStory})
-		codes, err := repository.AdRateCurrencies(ctx, tx)
-		if err != nil {
-			return err
-		}
 		for _, c := range codes {
 			if !currency.Known(c) {
 				continue
@@ -167,6 +172,19 @@ func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*mod
 		return nil
 	})
 	return out, err
+}
+
+// advertiserCurrency is the currency of the advertiser's profile country
+// when ads are priced in it, else the rate card's base.
+func advertiserCurrency(ctx context.Context, tx pgx.Tx, p *Principal, codes []string) (string, error) {
+	facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+	if err != nil {
+		return "", err
+	}
+	if c, ok := country(facts.Country); ok && c.Currency != "" && currency.Known(c.Currency) && slices.Contains(codes, c.Currency) {
+		return c.Currency, nil
+	}
+	return FxBase, nil
 }
 
 // ── Validation ──────────────────────────────────────────────────────────

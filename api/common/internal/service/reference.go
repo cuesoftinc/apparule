@@ -28,6 +28,7 @@ var (
 	countriesOnce sync.Once
 	countryList   []model.Country
 	countryByCode map[string]model.Country
+	countryByName map[string]model.Country
 )
 
 // Countries lists every ISO 3166 country CLDR knows, by name, with the
@@ -35,7 +36,7 @@ var (
 func Countries() []model.Country {
 	countriesOnce.Do(func() {
 		names := display.English.Regions()
-		countryByCode = map[string]model.Country{}
+		countryByCode, countryByName = map[string]model.Country{}, map[string]model.Country{}
 		for a := 'A'; a <= 'Z'; a++ {
 			for b := 'A'; b <= 'Z'; b++ {
 				code := string([]rune{a, b})
@@ -51,7 +52,7 @@ func Countries() []model.Country {
 				if unit, ok := currency.FromRegion(r); ok {
 					c.Currency = unit.String()
 				}
-				countryByCode[code] = c
+				countryByCode[code], countryByName[strings.ToLower(name)] = c, c
 				countryList = append(countryList, c)
 			}
 		}
@@ -60,10 +61,15 @@ func Countries() []model.Country {
 	return countryList
 }
 
-// country reports the country with ISO code code.
+// country reports the country with ISO code code, or with that English
+// name (a profile location may carry either).
 func country(code string) (model.Country, bool) {
 	Countries()
-	c, ok := countryByCode[strings.ToUpper(strings.TrimSpace(code))]
+	code = strings.TrimSpace(code)
+	if c, ok := countryByCode[strings.ToUpper(code)]; ok {
+		return c, true
+	}
+	c, ok := countryByName[strings.ToLower(code)]
 	return c, ok
 }
 
