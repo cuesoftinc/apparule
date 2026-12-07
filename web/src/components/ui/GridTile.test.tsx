@@ -26,15 +26,17 @@ describe("GridTile (§8.2b)", () => {
     expect(screen.queryByTestId("carousel-badge")).not.toBeInTheDocument();
   });
 
-  it("skeleton state renders the media placeholder", () => {
+  it("skeleton state renders the tile placeholder in the tile's shape", () => {
     const { container } = render(<GridTile skeleton />);
-    expect(container.querySelector('[data-kind="media"]')).not.toBeNull();
+    const skeleton = container.querySelector('[data-kind="tile"]');
+    expect(skeleton).not.toBeNull();
+    expect(skeleton!.className).toContain("aspect-[129.667/172]");
   });
 });
 
 describe("GridTile profile tile (Figma Reel Grid Tile)", () => {
-  it("the portrait tile uses the 129.67 x 172 ratio", () => {
-    render(<GridTile src="/demo/outfit-w19.jpg" alt="Look" portrait />);
+  it("every tile uses the one 129.67 x 172 ratio", () => {
+    render(<GridTile src="/demo/outfit-w19.jpg" alt="Look" />);
     expect(screen.getByRole("button", { name: "Look" }).className).toContain(
       "aspect-[129.667/172]",
     );
@@ -57,10 +59,5 @@ describe("GridTile profile tile (Figma Reel Grid Tile)", () => {
     );
     expect(screen.getByTestId("repost-badge")).toBeInTheDocument();
     expect(screen.getByTestId("carousel-badge")).toBeInTheDocument();
-  });
-
-  it("the portrait skeleton is the tile kind", () => {
-    const { container } = render(<GridTile skeleton portrait />);
-    expect(container.querySelector('[data-kind="tile"]')).not.toBeNull();
   });
 });
