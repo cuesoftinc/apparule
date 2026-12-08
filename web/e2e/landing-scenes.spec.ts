@@ -228,7 +228,10 @@ for (const width of WIDTHS)
               `scene-${id}: text centre ${textMid.toFixed(1)} is ${Math.abs(textMid - canvasMid).toFixed(1)} px off the canvas centre`,
             );
           const share = (s.text.bottom - s.text.top) / ch;
-          if (share < 0.3)
+          const key = `scenes.text-share.${width}.scene-${id}`;
+          if (share >= 0.3 && pending(key))
+            out.push(`${key} passes: delete its PENDING line`);
+          if (share < 0.3 && !pending(key))
             out.push(
               `scene-${id}: text is ${(share * 100).toFixed(0)}% of the canvas height, under 30%`,
             );

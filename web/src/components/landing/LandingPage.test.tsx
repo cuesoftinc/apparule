@@ -245,7 +245,7 @@ describe("LandingPage", () => {
       );
     });
     expect(SCENE_TRACK_CLASS).toBe(
-      "relative h-[120svh] min-[744px]:h-[130svh] motion-reduce:h-auto",
+      "relative motion-safe:h-[120svh] motion-safe:min-[744px]:h-[130svh]",
     );
     expect(SCENE_STAGE_CLASS).toBe(
       "sticky top-(--landing-nav-h) h-[calc(100svh-var(--landing-nav-h))] motion-reduce:static",

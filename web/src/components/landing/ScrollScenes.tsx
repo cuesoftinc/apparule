@@ -25,9 +25,9 @@ import type { SceneId } from "./scenes/scene-math";
 // a slow connection or no first frame 2.5 s after the stage is reached leave
 // the finished poster, with no canvas and no text.
 
-/** The track: 120svh under 744, 130svh from 744; Reduce Motion collapses it to the stage. */
+/** The track: 120svh under 744, 130svh from 744; under Reduce Motion it is the stage's own height. */
 export const SCENE_TRACK_CLASS =
-  "relative h-[120svh] min-[744px]:h-[130svh] motion-reduce:h-auto";
+  "relative motion-safe:h-[120svh] motion-safe:min-[744px]:h-[130svh]";
 /** The stage: sticky under the nav, one screen minus the nav tall; static under Reduce Motion. */
 export const SCENE_STAGE_CLASS =
   "sticky top-(--landing-nav-h) h-[calc(100svh-var(--landing-nav-h))] motion-reduce:static";
