@@ -1030,10 +1030,12 @@ class _SuccessView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (context.windowClass.hasRail) {
       return RequestSentPad(
+        title: context.l10n.profileRequestOutfit,
         designer: designerUsername,
         lookUrl: order.post.thumbUrl,
         onViewOrder: () =>
             OrderDetailRoute(id: order.id).pushReplacement(context),
+        onBackToFeed: () => const HomeRoute().go(context),
       );
     }
     final l10n = context.l10n;

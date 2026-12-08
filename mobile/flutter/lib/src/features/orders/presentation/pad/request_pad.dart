@@ -30,6 +30,23 @@ const EdgeInsets _stepPadding = EdgeInsets.fromLTRB(
   AppSpaceTokens.s32,
 );
 
+/// A step's call to action at its designed size: the full width of a
+/// phone-wide step, never wider than [kPadButtonMax] in a wider pane.
+class PadCta extends StatelessWidget {
+  const PadCta({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: kPadButtonMax),
+      child: child,
+    ),
+  );
+}
+
 /// The step indicator over a step's body, as the iPad request frames draw it.
 class PadStepFrame extends StatelessWidget {
   const PadStepFrame({
@@ -180,7 +197,7 @@ class PadSnapshotStep extends StatelessWidget {
             ),
           ),
         const SizedBox(height: AppSpaceTokens.s24),
-        ?cta,
+        if (cta != null) PadCta(child: cta!),
       ],
     );
   }
@@ -298,7 +315,7 @@ class PadDetailsStep extends StatelessWidget {
           maxLines: 3,
         ),
         const SizedBox(height: AppSpaceTokens.s16),
-        ?cta,
+        if (cta != null) PadCta(child: cta!),
       ],
     );
   }
@@ -506,7 +523,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
               : formatMoney(budgetMinor, currency: post.currency),
         ),
         const SizedBox(height: AppSpaceTokens.s24),
-        ?widget.cta,
+        if (widget.cta != null) PadCta(child: widget.cta!),
       ],
     );
   }
@@ -552,7 +569,7 @@ class PadSnapshotLoading extends StatelessWidget {
             ),
           ),
         const SizedBox(height: AppSpaceTokens.s24),
-        cta,
+        PadCta(child: cta),
       ],
     );
   }

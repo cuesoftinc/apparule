@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
@@ -8,21 +7,21 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Request an Outfit on an iPad (C84): the requested look fills one side of
-/// the window and the steps stand beside it, never the phone steps in a
-/// column.
+/// the window from edge to edge and the step stands in the pane beside it,
+/// in both orientations, never the phone steps in a column. The picture
+/// always shows the look from top to bottom (head to hem); only its sides
+/// crop.
 ///
-/// Landscape: the look's picture fills the left of the window from edge to
-/// edge; the header and the step ([body], which scrolls itself) stand in the
-/// pane beside it ([AdaptiveMetrics.sidePaneWidth]).
+/// Landscape: the pane is [AdaptiveMetrics.sidePaneWidth]. Portrait: the
+/// pane is [portraitPaneWidth], so the picture keeps the larger part of a
+/// tall window and the step a phone's width or more.
 ///
-/// Portrait: the header across the top, the picture as a band across the
-/// full width ([portraitMediaShare] of the height; it folds away while the
-/// keyboard is up), then the step at a readable width.
-///
-/// Until the look loads ([image] null) its box shimmers.
+/// The header and the step ([body], which scrolls itself) stand in the
+/// pane. Until the look loads ([image] null) its box shimmers.
 class RequestPadLayout extends StatelessWidget {
   const RequestPadLayout({
     required this.title,
@@ -37,8 +36,15 @@ class RequestPadLayout extends StatelessWidget {
   final ImageProvider<Object>? image;
   final VoidCallback? onBack;
 
-  /// The share of the window height the picture takes in portrait.
-  static const double portraitMediaShare = 0.34;
+  /// The step pane beside the picture in a portrait window: half the
+  /// width, 400 to 480.
+  static double portraitPaneWidth(double windowWidth) =>
+      (windowWidth * 0.5).clamp(400.0, 480.0).roundToDouble();
+
+  /// The step pane's width in a window of [window] size.
+  static double paneWidth(Size window) => AdaptiveMetrics.isLandscape(window)
+      ? AdaptiveMetrics.sidePaneWidth(window.width)
+      : portraitPaneWidth(window.width);
 
   /// The step's box, for layout tests.
   @visibleForTesting
@@ -60,34 +66,22 @@ class RequestPadLayout extends StatelessWidget {
         // The look's box shimmers until the look loads.
         child: picture == null
             ? const AppBone(height: double.infinity)
-            : Image(
-                image: picture,
-                fit: BoxFit.cover,
-                alignment: const Alignment(0, -0.4),
-                semanticLabel: title,
-              ),
+            : Image(image: picture, fit: BoxFit.cover, semanticLabel: title),
       ),
     );
   }
-
-  Widget _header(BuildContext context) => AppHeader(
-    title: title,
-    onBack: onBack,
-    backLabel: onBack == null ? null : context.l10n.screenBackLabel,
-  );
 
   @override
   Widget build(BuildContext context) {
     final window = MediaQuery.sizeOf(context);
     final margin = AdaptiveMetrics.pageMargin(window.width);
-    final Widget page;
-    if (AdaptiveMetrics.isLandscape(window)) {
-      final pane = AdaptiveMetrics.sidePaneWidth(window.width);
-      page = Row(
+    return Scaffold(
+      backgroundColor: context.appColors.bgGround,
+      body: Row(
         children: <Widget>[
           Expanded(child: _media(context)),
           SizedBox(
-            width: pane,
+            width: paneWidth(window),
             child: SafeArea(
               left: false,
               bottom: false,
@@ -96,7 +90,13 @@ class RequestPadLayout extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    _header(context),
+                    AppHeader(
+                      title: title,
+                      onBack: onBack,
+                      backLabel: onBack == null
+                          ? null
+                          : context.l10n.screenBackLabel,
+                    ),
                     Expanded(
                       child: KeyedSubtree(key: stepKey, child: body),
                     ),
@@ -106,108 +106,104 @@ class RequestPadLayout extends StatelessWidget {
             ),
           ),
         ],
-      );
-    } else {
-      final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-      final motion = context.appMotion;
-      page = SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: margin - partInset),
-              child: _header(context),
-            ),
-            AnimatedContainer(
-              duration: context.reduceMotion ? Duration.zero : motion.base,
-              curve: motion.standardEasing,
-              height: keyboard
-                  ? 0
-                  : (window.height * portraitMediaShare).roundToDouble(),
-              child: _media(context),
-            ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AdaptiveMetrics.readableWidth + 2 * partInset,
-                  ),
-                  child: KeyedSubtree(key: stepKey, child: body),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return Scaffold(backgroundColor: context.appColors.bgGround, body: page);
+      ),
+    );
   }
 }
 
 /// The confirmation after a request is sent, on an iPad: the requested
-/// look across the picture side of the window, with the check, what happens
-/// next and View Order beside or under it (C84).
+/// look across the picture side of the window as on the steps, and beside
+/// it the check, what happens next, View Order and Back to Feed (C84).
 class RequestSentPad extends StatelessWidget {
   const RequestSentPad({
+    required this.title,
     required this.designer,
     required this.lookUrl,
     required this.onViewOrder,
+    required this.onBackToFeed,
     super.key,
   });
 
+  final String title;
   final String designer;
   final String lookUrl;
   final VoidCallback onViewOrder;
+  final VoidCallback onBackToFeed;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    return AdaptiveMediaPage(
-      ground: colors.bgGround,
-      portraitMediaShare: 0.5,
-      mediaBuilder: (context, _) => Image(
-        image: seedMediaImage(lookUrl),
-        fit: BoxFit.cover,
-        alignment: const Alignment(0, -0.4),
-      ),
-      copyBuilder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.accentTint,
-              shape: BoxShape.circle,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpaceTokens.s12),
-              child: Icon(
-                AppIcons.check,
-                size: 24,
-                color: colors.accentDefault,
+    return RequestPadLayout(
+      title: title,
+      image: seedMediaImage(lookUrl),
+      body: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: RequestPadLayout.partInset,
+            vertical: AppSpaceTokens.s32,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.accentTint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpaceTokens.s12),
+                    child: Icon(
+                      AppIcons.check,
+                      size: 24,
+                      color: colors.accentDefault,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(height: AppSpaceTokens.s16),
+              Text(
+                l10n.padRequestSentTitle,
+                style: type.title.copyWith(color: colors.textPrimary),
+              ),
+              const SizedBox(height: AppSpaceTokens.s8),
+              Text(
+                l10n.padRequestSentBody(designer),
+                style: type.body.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: AppSpaceTokens.s32),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kPadButtonMax),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppSpaceTokens.s12,
+                    children: <Widget>[
+                      Button(
+                        label: l10n.requestViewOrder,
+                        expand: true,
+                        onPressed: onViewOrder,
+                      ),
+                      Button(
+                        label: l10n.requestBackToFeed,
+                        kind: ButtonKind.secondary,
+                        expand: true,
+                        onPressed: onBackToFeed,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpaceTokens.s16),
-          Text(
-            l10n.padRequestSentTitle,
-            style: type.title.copyWith(color: colors.textPrimary),
-          ),
-          const SizedBox(height: AppSpaceTokens.s8),
-          Text(
-            l10n.padRequestSentBody(designer),
-            style: type.body.copyWith(color: colors.textSecondary),
-          ),
-        ],
-      ),
-      actions: Button(
-        label: l10n.requestViewOrder,
-        expand: true,
-        onPressed: onViewOrder,
+        ),
       ),
     );
   }
