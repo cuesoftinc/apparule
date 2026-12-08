@@ -280,7 +280,7 @@ test.describe("Landing — states", () => {
     { name: "iPad portrait", width: 744, height: 1133 },
     { name: "phone", width: 390, height: 844 },
   ]) {
-    test(`${view.name}: the first scene starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
+    test(`${view.name}: the first canvas starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
       page,
     }) => {
       await open(page, view.width, view.height);
@@ -289,10 +289,16 @@ test.describe("Landing — states", () => {
         const sub = document
           .getElementById("scenes-heading")!
           .nextElementSibling!.getBoundingClientRect();
-        const track = document
-          .querySelector("[data-scene]")!
+        const first = document.querySelector("[data-scene]")!;
+        const track = first.getBoundingClientRect();
+        const stage = first
+          .querySelector("[data-stage]")!
           .getBoundingClientRect();
-        return track.top - sub.bottom;
+        const box = first
+          .querySelector("[data-scene-canvas]")!
+          .getBoundingClientRect();
+        // the canvas where it starts: its place in the stage, from the track's top
+        return track.top + (box.top - stage.top) - sub.bottom;
       });
       // the header-to-content gap of the band: 64 from 1180, 48 from 744, 40 below
       const want = view.width >= 1180 ? 64 : view.width >= 744 ? 48 : 40;
