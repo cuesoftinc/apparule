@@ -14,10 +14,10 @@ import { LandingButton, Section, SectionHeader } from "../parts";
 // Community (spec C85 P11d), header pattern A: one card across the content
 // (cols 1 to 12) in the card frame, the Discord mark in its 40 circle, the
 // title and the line, then Join and Roadmap side by side on the right (the
-// Roadmap text on the card's right edge); 16
-// below it the CueLABS note, centred. Under 744 the card stacks and both
-// actions run across its width, the Roadmap text on the card's edge. The
-// member line stays neutral until a real count exists.
+// Roadmap text on the card's right edge); 16 below it the CueLABS note,
+// centred. Under 744 the card stacks and both actions are one width across
+// the card, their labels centred, as the Final call's are. The member line
+// stays neutral until a real count exists.
 export function CommunitySection() {
   const { card } = COMMUNITY;
   return (
@@ -59,10 +59,7 @@ export function CommunitySection() {
             href={GITBOOK_ROADMAP_URL}
             target="_blank"
             rel="noreferrer"
-            className={clsx(
-              "shrink-0 min-[744px]:-me-5",
-              "max-[743px]:-ms-4 max-[743px]:w-[calc(100%+16px)] max-[743px]:justify-start",
-            )}
+            className="shrink-0 min-[744px]:-me-5"
           >
             {COMMUNITY.roadmap}
           </LandingButton>
