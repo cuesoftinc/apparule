@@ -462,20 +462,26 @@ test("834: sibling money pages share their content edge and title line", async (
   expect([...titles], JSON.stringify(seen)).toHaveLength(1);
 });
 
-test("1440: a wide order card keeps the status beside its price", async ({
-  page,
-}) => {
-  await size(page, 1440);
-  await signIn(page);
-  await page.goto(ORDER);
-  const card = "[data-testid=order-detail] a[aria-label^=Order]";
-  const price = await box(page, `${card} .tnum`);
-  const chip = await box(page, `${card} [data-status]`);
-  expect(chip.x - right(price)).toBeLessThanOrEqual(24);
-  expect(
-    Math.abs(right(chip) - right(await box(page, card)) + 16),
-  ).toBeLessThanOrEqual(1);
-});
+for (const [width, route, card] of [
+  [1440, ORDER, "[data-testid=order-detail] a[aria-label^=Order]"],
+  [1024, ORDER, "[data-testid=order-detail] a[aria-label^=Order]"],
+  [834, "/dashboard/orders", "[data-testid=orders-list] a"],
+  [744, "/dashboard/orders", "[data-testid=orders-list] a"],
+] as const) {
+  test(`${width}: a wide order card keeps the status beside its price`, async ({
+    page,
+  }) => {
+    await size(page, width);
+    await signIn(page);
+    await page.goto(route);
+    const price = await box(page, `${card} .tnum`);
+    const chip = await box(page, `${card} [data-status]`);
+    expect(chip.x - right(price)).toBeLessThanOrEqual(24);
+    expect(
+      Math.abs(right(chip) - right(await box(page, card)) + 16),
+    ).toBeLessThanOrEqual(1);
+  });
+}
 
 test.describe("money panes in Settings", () => {
   // A suite that ran first may have made the buyer a designer.

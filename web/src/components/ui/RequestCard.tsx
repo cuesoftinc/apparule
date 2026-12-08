@@ -2,7 +2,7 @@
 
 // RequestCard — Figma Order Card: 64 px outfit thumb, title, "Designer ·
 // name" (or "Customer ·" for the designer), price and the status badge. The
-// whole card opens the order. A card 512 px or wider (a tablet list, a wide
+// whole card opens the order. A card whose content is 448 px or wider (a tablet list, a wide
 // pane) lays its text out as one row, the price and the badge together at
 // the right, so the badge never stands apart from the order it belongs to.
 // `selected` marks the order open in the pane beside the list (from 880).
@@ -60,8 +60,8 @@ export function RequestCard({
           className="object-cover"
         />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 self-stretch @lg:flex-row @lg:items-center @lg:gap-6">
-        <span className="flex min-w-0 flex-col gap-0.5 @lg:flex-1">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 self-stretch @md:flex-row @md:items-center @md:gap-6">
+        <span className="flex min-w-0 flex-col gap-0.5 @md:flex-1">
           <span className="truncate text-body font-semibold text-text">
             {order.post.caption}
           </span>
@@ -69,7 +69,7 @@ export function RequestCard({
             {role === "customer" ? "Designer" : "Customer"} · {counterparty}
           </span>
         </span>
-        <span className="flex items-center justify-between gap-2 @lg:shrink-0 @lg:justify-end @lg:gap-4">
+        <span className="flex items-center justify-between gap-2 @md:shrink-0 @md:justify-end @md:gap-4">
           {price !== null ? (
             <span className="tnum font-display text-body-lg font-bold text-text">
               {price}
