@@ -34,11 +34,11 @@ describe("Apparule Support", () => {
   it("links the deletion page", () => {
     render(<SupportPage />);
     expect(
-      screen.getByRole("link", { name: /Delete your account/ }),
+      screen.getByRole("link", { name: /Delete Your Account/ }),
     ).toHaveAttribute("href", DELETE_ACCOUNT_PATH);
   });
 
-  it("draws the phone on Call Us and the send mark on Email Us", () => {
+  it("draws the phone on Call Us and the mail mark on Email Us", () => {
     render(<SupportPage />);
     const glyph = (title: string) =>
       screen
@@ -47,6 +47,6 @@ describe("Apparule Support", () => {
         ?.querySelector("[data-glyph]")
         ?.getAttribute("data-glyph");
     expect(glyph(SUPPORT_PAGE.phone.title)).toBe("phone");
-    expect(glyph(SUPPORT_PAGE.email.title)).toBe("send");
+    expect(glyph(SUPPORT_PAGE.email.title)).toBe("mail");
   });
 });
