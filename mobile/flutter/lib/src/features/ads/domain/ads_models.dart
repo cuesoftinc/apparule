@@ -64,12 +64,15 @@ class AudienceDraft {
   const AudienceDraft({
     this.kind = AdAudience.everyone,
     this.styleTags = const <String>[],
-    this.country = 'NG',
+    this.country,
   });
 
   final AdAudience kind;
   final List<String> styleTags;
-  final String country;
+
+  /// The one country the campaign reaches, or null for everywhere: none is
+  /// assumed until the advertiser (or their account) names one.
+  final String? country;
 
   AudienceDraft copyWith({
     AdAudience? kind,
@@ -95,7 +98,7 @@ class AudienceDraft {
     'kind': kind.name,
     if (kind == AdAudience.interests) 'style_tags': styleTags,
     'regions': <Map<String, String>>[
-      <String, String>{'country': country},
+      if (country case final country?) <String, String>{'country': country},
     ],
   };
 }

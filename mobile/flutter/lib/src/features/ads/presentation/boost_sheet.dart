@@ -187,7 +187,10 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
             AdDraft(
               name: _name(post),
               placements: const <AdPlacement>[AdPlacement.feed],
-              audience: const AudienceDraft(),
+              // The account's own country, or everywhere when it has none.
+              audience: AudienceDraft(
+                country: ref.read(accountCountryProvider),
+              ),
               currency: card.currency,
               budgetMinor: budget.round(),
               startsAt: start,

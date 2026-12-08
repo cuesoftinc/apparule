@@ -80,6 +80,9 @@ const List<(String, String)> _countries = <(String, String)>[
   ('US', 'United States'),
 ];
 
+/// What an audience with no country reaches.
+const String _everywhere = 'Everywhere';
+
 const List<(String, String)> _ctas = <(String, String)>[
   ('view_look', 'Shop the Look'),
   ('request_look', 'Request This Look'),
@@ -146,6 +149,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   RateCard? _card;
   bool _cardFailed = false;
   bool _picked = false;
+  bool _countryPicked = false;
 
   static DateTime _defaultStart() {
     final tomorrow = DateTime.now().add(const Duration(days: 1));
@@ -157,6 +161,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     super.initState();
     _headline.addListener(() => setState(() {}));
     if (widget.editId == null) {
+      // The account's own country once it is known, until one is picked.
+      _audience = _audienceIn(ref.read(accountCountryProvider));
+      ref.listenManual<String?>(accountCountryProvider, (_, country) {
+        if (_countryPicked || _audience.country == _pickable(country)) return;
+        setState(() => _audience = _audienceIn(country));
+        _scheduleAudienceSize();
+      });
       _currency = ref.read(viewerCurrencyProvider) ?? '';
       unawaited(_loadCard(_currency));
       _scheduleAudienceSize();
@@ -246,6 +257,25 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       if (_editing != null || _picked) rethrow;
       return ads.rateCard();
     }
+  }
+
+  /// The audience as drafted, reaching [country] when the picker offers it.
+  AudienceDraft _audienceIn(String? country) => AudienceDraft(
+    kind: _audience.kind,
+    styleTags: _audience.styleTags,
+    country: _pickable(country),
+  );
+
+  /// [country] when the Location picker offers it, else null (everywhere).
+  static String? _pickable(String? country) =>
+      _countries.any((c) => c.$1 == country) ? country : null;
+
+  /// The Location picker's name for the audience's country; null for none.
+  String? get _countryName {
+    for (final (code, name) in _countries) {
+      if (code == _audience.country) return name;
+    }
+    return null;
   }
 
   String get _stepTitle => _stepLabels.split('|')[_step];
@@ -499,7 +529,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       ),
     );
     if (picked != null && mounted) {
-      setState(() => _audience = _audience.copyWith(country: picked));
+      setState(() {
+        _countryPicked = true;
+        _audience = _audience.copyWith(country: picked);
+      });
       _scheduleAudienceSize();
     }
   }
@@ -823,12 +856,6 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   List<Widget> _audienceStep(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    final country = _countries
-        .firstWhere(
-          (c) => c.$1 == _audience.country,
-          orElse: () => _countries.first,
-        )
-        .$2;
     return <Widget>[
       _title(
         context,
@@ -883,7 +910,8 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           Expanded(
             child: UnderlineSelect(
               label: 'Location',
-              value: country,
+              value: _countryName,
+              hintText: _everywhere,
               onPressed: _pickCountry,
             ),
           ),
@@ -1068,12 +1096,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final tags = _audience.kind == AdAudience.interests
         ? _audience.styleTags.join(', ')
         : '';
-    final countryName = _countries
-        .firstWhere(
-          (c) => c.$1 == _audience.country,
-          orElse: () => _countries.first,
-        )
-        .$2;
+    final countryName = _countryName ?? _everywhere;
     final audience =
         '${switch (_audience.kind) {
           AdAudience.everyone => 'Everyone',
