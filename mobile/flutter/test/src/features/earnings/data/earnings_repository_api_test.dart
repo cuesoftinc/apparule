@@ -16,6 +16,7 @@ void main() {
   late Dio dio;
   late Map<String, Object?> me;
   late List<Map<String, Object?>> payoutReads;
+  late Map<String, Object?> banks;
 
   EarningsRepositoryApi build() => EarningsRepositoryApi(
     dio: dio,
@@ -33,12 +34,21 @@ void main() {
     payoutReads = [
       {
         'kyc_state': 'verified',
+        'bank_code': '058',
         'bank_name': 'GTBank',
         'account_last4': '1234',
         'account_name': 'IYABO OJO',
         'provider_ref': 'RCP_1',
       },
     ];
+    banks = {
+      'country': 'NG',
+      'available': true,
+      'items': [
+        {'code': '058', 'name': 'Guaranty Trust Bank', 'country': 'NG'},
+        {'code': '057', 'name': 'Zenith Bank', 'country': 'NG'},
+      ],
+    };
     dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'));
     adapter = StubAdapter((options, body) {
       switch (options.path) {
@@ -54,6 +64,8 @@ void main() {
           return stubJson(202, {});
         case '/api/v1/designer-profile':
           return stubJson(201, {});
+        case '/api/v1/designer/banks':
+          return stubJson(200, banks);
         case '/api/v1/designer/earnings':
           return stubJson(200, {
             'balance_cents': 1200000,
@@ -64,6 +76,7 @@ void main() {
                 'id': 't-1',
                 'kind': 'payout',
                 'amount_cents': 900000,
+                'currency': 'NGN',
                 'created_at': '2026-12-01T10:00:00Z',
                 'order_number': 'APR-1',
                 'provider_ref': 'TRF_1',
@@ -72,12 +85,14 @@ void main() {
                 'id': 't-2',
                 'kind': 'escrow_held',
                 'amount_cents': 300000,
+                'currency': 'NGN',
                 'created_at': '2026-12-02T10:00:00Z',
               },
               {
                 'id': 't-3',
                 'kind': 'fee_line',
                 'amount_cents': -30000,
+                'currency': 'NGN',
                 'created_at': '2026-12-02T10:00:00Z',
               },
             ],
@@ -186,10 +201,34 @@ void main() {
     expect(adapter.requests, isEmpty);
   });
 
-  test('banks are the five the API accepts', () async {
-    final banks = await build().banks();
+  test("banks are the provider's for the profile's own country, never the "
+      "phone's", () async {
+    final served = await build().banks();
 
-    expect(banks.map((b) => b.code), ['058', '044', '057', '011', '033']);
+    expect(served.country, 'NG');
+    expect(served.available, isTrue);
+    expect(served.banks.map((b) => b.code), ['058', '057']);
+    expect(served.banks.first.name, 'Guaranty Trust Bank');
+    final read = adapter.requests.singleWhere(
+      (r) => r.options.path == '/api/v1/designer/banks',
+    );
+    // The app names no country: the server reads the account's own.
+    expect(read.options.queryParameters, isEmpty);
+  });
+
+  test('a country payouts do not reach yet reads unavailable', () async {
+    banks = {'country': 'gh', 'available': false, 'items': <Object>[]};
+    final served = await build().banks();
+    expect(served.country, 'GH');
+    expect(served.available, isFalse);
+    expect(served.banks, isEmpty);
+  });
+
+  test('a profile with no country reads none', () async {
+    banks = {'country': '', 'available': false, 'items': <Object>[]};
+    final served = await build().banks();
+    expect(served.country, isNull);
+    expect(served.available, isFalse);
   });
 
   group('resolveBank', () {
@@ -321,6 +360,7 @@ void main() {
       'account_number': '0123456789',
     });
     expect(status.payoutAccount?.bankName, 'GTBank');
+    expect(status.payoutAccount?.bankCode, '058');
   });
 
   test('earnings maps balances and entry kinds', () async {

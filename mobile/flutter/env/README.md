@@ -24,3 +24,7 @@ Keys the prod flavor file carries:
 
 The prod entrypoint (`lib/main.dart`) runs the real API auth repository, so a
 prod build made without `API_URL` cannot sign anyone in.
+
+A store build's `env/prod.json` comes from `make mobile-store-env` and holds
+exactly these two keys; `make mobile-store-preflight` refuses any other
+(docs/mobile-release.md).

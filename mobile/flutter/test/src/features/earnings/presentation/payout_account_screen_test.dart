@@ -12,9 +12,102 @@ import '../../../../helpers/button_state.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
 
+/// Where the profile's country leaves payouts: [answer] is served, or a
+/// throw once when [fails].
+class _Where extends EarningsRepositoryFake {
+  _Where(this.answer, {this.fails = 0})
+    : super(viewer: 'maisonadaora', resolveDelay: Duration.zero);
+
+  final PayoutBanks answer;
+  int fails;
+  int reads = 0;
+
+  @override
+  Future<PayoutBanks> banks() async {
+    reads++;
+    if (fails > 0) {
+      fails--;
+      throw StateError('offline');
+    }
+    return answer;
+  }
+}
+
 /// Payout account: the bank select is a designed sheet (never a native
 /// select) and the Paystack resolution states read in the Figma surfaces.
 void main() {
+  Future<void> pumpWith(WidgetTester tester, _Where earnings) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const PayoutAccountScreen(),
+      earningsRepository: earnings,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  void expectNoForm() {
+    expect(find.byType(AppSelectField), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Save Payout Account'), findsNothing);
+  }
+
+  testWidgets('a profile with no country asks for it instead of offering a '
+      'bank list', (tester) async {
+    await pumpWith(
+      tester,
+      _Where(
+        const PayoutBanks(
+          country: null,
+          available: false,
+          banks: <BankOption>[],
+        ),
+      ),
+    );
+    expectNoForm();
+    expect(find.text('Add your country to set up payouts'), findsOneWidget);
+    expect(find.text('Edit Profile'), findsOneWidget);
+  });
+
+  testWidgets('a country payouts do not reach yet says so, with no bank '
+      'list that could never be submitted', (tester) async {
+    await pumpWith(
+      tester,
+      _Where(
+        const PayoutBanks(
+          country: 'GH',
+          available: false,
+          banks: <BankOption>[],
+        ),
+      ),
+    );
+    expectNoForm();
+    expect(find.text('Payouts aren’t available in Ghana yet'), findsOneWidget);
+  });
+
+  testWidgets('a list that failed to load offers Try Again, which reads it '
+      'again', (tester) async {
+    final earnings = _Where(
+      const PayoutBanks(
+        country: 'NG',
+        available: true,
+        banks: EarningsRepositoryFake.bankOptions,
+      ),
+      fails: 1,
+    );
+    await pumpWith(tester, earnings);
+    expectNoForm();
+    expect(find.text('Your banks couldn’t be loaded'), findsOneWidget);
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+    expect(earnings.reads, 2);
+    expect(find.byType(AppSelectField), findsOneWidget);
+    await tester.tap(find.byType(AppSelectField));
+    await tester.pumpAndSettle();
+    expect(find.text('GTBank'), findsOneWidget);
+  });
+
   Future<void> pump(WidgetTester tester, {ScreenVariant? variant}) async {
     tester.view.physicalSize = const Size(390, 1800);
     tester.view.devicePixelRatio = 1.0;

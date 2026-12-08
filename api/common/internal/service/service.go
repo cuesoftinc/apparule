@@ -98,6 +98,8 @@ type Services struct {
 	// pace is how long sign-in emails take to send, which a review code
 	// request waits out (review_signin.go).
 	pace sendPace
+	// banks keeps the provider's payout bank lists for a few hours.
+	banks bankCache
 }
 
 // mediaTTL is how long a signed image URL stays valid.

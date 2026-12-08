@@ -83,7 +83,29 @@ void main() {
         'reels': 'no',
         'live': null,
       });
-      expect(capabilities, Capabilities.all);
+      expect(
+        capabilities,
+        const Capabilities(tryOnRender: false, bodyViews: false),
+      );
+    });
+
+    test('the renders are on only where the server says true', () {
+      // A server that predates them serves no render: a missing key is off.
+      final none = Capabilities.fromJson(const <String, dynamic>{});
+      expect(none.has(Capability.tryOnRender), isFalse);
+      expect(none.has(Capability.bodyViews), isFalse);
+      final served = Capabilities.fromJson(const <String, dynamic>{
+        'try_on_render': true,
+        'body_views': true,
+      });
+      expect(served.has(Capability.tryOnRender), isTrue);
+      expect(served.has(Capability.bodyViews), isTrue);
+      final off = Capabilities.fromJson(const <String, dynamic>{
+        'try_on_render': 'yes',
+        'body_views': false,
+      });
+      expect(off.tryOnRender, isFalse);
+      expect(off.bodyViews, isFalse);
     });
 
     test('the wire names are the report keys', () {
@@ -96,6 +118,8 @@ void main() {
           'live',
           'ads_media',
           'realtime',
+          'try_on_render',
+          'body_views',
         ],
       );
     });

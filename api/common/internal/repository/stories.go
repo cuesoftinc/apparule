@@ -73,7 +73,7 @@ func storyLook(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*model.
 	var price *int64
 	var currency string
 	var ref model.AccountRef
-	err := tx.QueryRow(ctx, `SELECT p.id, p.caption, p.base_price_cents, p.currency, `+accountRefCols+`
+	err := tx.QueryRow(ctx, `SELECT p.id, p.caption, p.base_price_cents, coalesce(p.currency, ''), `+accountRefCols+`
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
 		WHERE p.id = $2 AND p.hidden_at IS NULL AND p.playback_state = 'ready'`+notBlocked, viewerID, postID).
 		Scan(&l.PostID, &l.Caption, &price, &currency, &ref.ID, &ref.Username, &ref.DisplayName, &ref.AvatarURL, &ref.IsDesigner, &ref.Verified)

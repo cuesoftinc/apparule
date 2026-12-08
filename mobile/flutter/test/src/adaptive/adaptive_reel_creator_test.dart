@@ -10,6 +10,9 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/trim_bar.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
+import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
@@ -77,6 +80,28 @@ class _OneAtATime extends CameraServiceFake {
   }
 }
 
+/// An account whose `GET /me` read fails once, then answers.
+class _StatusFailsOnce extends EarningsRepositoryFake {
+  _StatusFailsOnce() : super(viewer: 'maisonadaora');
+
+  var _failed = false;
+
+  @override
+  Future<DesignerStatus> status() async {
+    if (!_failed) {
+      _failed = true;
+      throw StateError('offline');
+    }
+    return super.status();
+  }
+}
+
+/// A recording on the camera's poster still: what Details and Posting open
+/// on after the record screen.
+const ReelDraft _recorded = ReelDraft(
+  poster: 'assets/seed/dev/social/looks/ifeoma-studio-day.jpg',
+);
+
 Future<void> _open(
   WidgetTester tester,
   Size size,
@@ -84,6 +109,8 @@ Future<void> _open(
   bool designer = true,
   String post = '',
   CameraService? camera,
+  ReelDraft? draft,
+  EarningsRepository? earnings,
   List<Override> overrides = const <Override>[],
 }) async {
   useWindow(tester, size);
@@ -101,10 +128,18 @@ Future<void> _open(
       postStates: post,
     ),
     cameraService: camera,
+    earningsRepository: earnings,
     viewerPersona: designer ? ViewerPersona.designer : ViewerPersona.shopper,
     overrides: overrides,
     preferences: <String, Object>{'capture_guide_seen': true},
   );
+  _container(tester).read(reelDraftProvider.notifier).draft =
+      draft ??
+      switch (path) {
+        '/create/reel/details' => _recorded,
+        '/create/reel/posting' => _recorded.copyWith(caption: 'Studio day'),
+        _ => const ReelDraft(),
+      };
   routerOf(tester).go(path);
   await _settle(tester);
 }
@@ -191,6 +226,8 @@ void main() {
     expect(find.text('Post Reel'), findsOneWidget);
     final post = tester.getRect(find.text('Post Reel'));
     expect(post.bottom, greaterThan(phone.height - 120));
+    await tester.enterText(find.byType(EditableText).first, 'Studio day');
+    await tester.pump();
     await tester.tap(find.text('Post Reel'));
     await _settle(tester);
     expect(find.text('Posting'), findsOneWidget);
@@ -235,6 +272,116 @@ void main() {
     await _open(tester, const Size(393, 852), '/create/reel', designer: false);
     expect(find.byType(CameraChrome), findsNothing);
     expect(find.text('Become a Designer'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a designer account opens the camera, not the sample persona', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const Size(393, 852),
+      '/create/reel',
+      designer: false,
+      earnings: EarningsRepositoryFake(viewer: 'maisonadaora'),
+    );
+    expect(find.text('Reels are for designers'), findsNothing);
+    expect(find.byType(CameraChrome), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a shopper account is designers-only on every Reel screen', (
+    tester,
+  ) async {
+    for (final path in <String>['/create/reel', '/create/reel/details']) {
+      await _open(
+        tester,
+        const Size(393, 852),
+        path,
+        earnings: EarningsRepositoryFake(),
+      );
+      expect(find.text('Reels are for designers'), findsOneWidget);
+      expect(find.byType(CameraChrome), findsNothing);
+      expect(find.byType(TrimBar), findsNothing);
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a failed account read is an error with Try Again', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const Size(393, 852),
+      '/create/reel',
+      earnings: _StatusFailsOnce(),
+    );
+    expect(find.text('Couldn’t load your account'), findsOneWidget);
+    expect(find.byType(CameraChrome), findsNothing);
+    await tester.tap(find.text('Try Again'));
+    await _settle(tester);
+    expect(find.text('Couldn’t load your account'), findsNothing);
+    expect(find.byType(CameraChrome), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets("the looks offered are the signed-in designer's own", (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const Size(393, 852),
+      '/create/reel/details',
+      designer: false,
+      earnings: EarningsRepositoryFake(viewer: 'maisonadaora'),
+    );
+    await tester.tap(find.bySemanticsLabel('Tagged Look, Choose a look'));
+    await _settle(tester);
+    expect(find.byType(MenuItem), findsWidgets);
+    await tester.tap(find.byType(MenuItem).first);
+    await _settle(tester);
+    final look = _container(tester).read(reelDraftProvider).look;
+    expect(look?.designer.username, 'maisonadaora');
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('Details and Posting without a recording go back to record', (
+    tester,
+  ) async {
+    for (final path in <String>[
+      '/create/reel/details',
+      '/create/reel/posting',
+    ]) {
+      await _open(
+        tester,
+        const Size(393, 852),
+        path,
+        draft: const ReelDraft(),
+      );
+      expect(find.byType(CameraChrome), findsOneWidget, reason: path);
+      expect(find.byType(TrimBar), findsNothing, reason: path);
+      expect(find.text('Posting'), findsNothing, reason: path);
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('Post Reel waits for a caption', (tester) async {
+    await _open(tester, const Size(393, 852), '/create/reel/details');
+    await tester.tap(find.text('Post Reel'));
+    await _settle(tester);
+    expect(find.text('Posting'), findsNothing);
+    await tester.enterText(find.byType(EditableText).first, '   ');
+    await tester.pump();
+    await tester.tap(find.text('Post Reel'));
+    await _settle(tester);
+    expect(find.text('Posting'), findsNothing);
+    await tester.enterText(find.byType(EditableText).first, 'Studio day');
+    await tester.pump();
+    await tester.tap(find.text('Post Reel'));
+    await _settle(tester);
+    expect(find.text('Posting'), findsOneWidget);
+    await _settle(tester);
+    await _settle(tester);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -476,7 +623,12 @@ void main() {
       });
 
       _ipadTest('Post Reel opens Posting', (tester) async {
-        await _open(tester, window, '/create/reel/details');
+        await _open(
+          tester,
+          window,
+          '/create/reel/details',
+          draft: _recorded.copyWith(caption: 'Studio day'),
+        );
         await tester.tap(find.text('Post Reel'));
         await _settle(tester);
         expect(find.text('Posting'), findsOneWidget);
@@ -500,7 +652,12 @@ void main() {
       });
 
       _ipadTest('Error shows the failed check and Try Again', (tester) async {
-        await _open(tester, window, '/create/reel/details');
+        await _open(
+          tester,
+          window,
+          '/create/reel/details',
+          draft: _recorded.copyWith(caption: 'Studio day'),
+        );
         _container(tester).read(reelDraftProvider.notifier).draft = _container(
           tester,
         ).read(reelDraftProvider).copyWith(checkFailed: true);

@@ -3,7 +3,9 @@
 // Payout Account (B8, C13): bank Select and account number with the Paystack
 // resolution states (resolving, resolved name, mismatch, failed after 3
 // tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
-import { useState } from "react";
+// The banks are the API's for the profile's own country: with no country the
+// pane asks for one, and where payouts do not reach yet it says so.
+import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check } from "lucide-react";
@@ -16,16 +18,56 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
-import { Bone, LineField, lineInputClass, PaneHeader } from "./PaneParts";
+import type { PayoutBanks } from "@/models";
+import { designerRepo } from "@/models/repositories/designer-repo";
+import {
+  Bone,
+  FormSkeleton,
+  LineField,
+  lineInputClass,
+  PaneError,
+  PaneHeader,
+} from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 
-export const BANKS = [
-  { value: "058", label: "Guaranty Trust Bank" },
-  { value: "044", label: "Access Bank" },
-  { value: "057", label: "Zenith Bank" },
-  { value: "011", label: "First Bank" },
-  { value: "033", label: "United Bank for Africa" },
-];
+type BanksState =
+  | { phase: "loading" }
+  | { phase: "failed" }
+  | { phase: "ready"; banks: PayoutBanks };
+
+/** The country's English name, from the browser's own region names. */
+function countryName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+function Unavailable({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body: string;
+  action?: { label: string; onClick: () => void };
+}) {
+  return (
+    <div
+      data-testid="payout-unavailable"
+      className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center"
+    >
+      <p className="text-body-lg font-semibold text-text">{title}</p>
+      <p className="text-body text-text-2">{body}</p>
+      {action ? (
+        <Button kind="gradient-primary" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
 
 function ResolvingSkeleton() {
   return (
@@ -58,7 +100,8 @@ export function PayoutAccountPane() {
   const router = useRouter();
   const { showToast } = useToasts();
   const payout = usePayoutAccount();
-  const [bankCode, setBankCode] = useState<string>(BANKS[0].value);
+  const [where, setWhere] = useState<BanksState>({ phase: "loading" });
+  const [picked, setPicked] = useState<string | null>(null);
   const [accountNumber, setAccountNumber] = useState("");
   const digits = accountNumber.replace(/\D/g, "").slice(0, 10);
   const ready = digits.length === 10;
@@ -68,6 +111,26 @@ export function PayoutAccountPane() {
     resolution.phase === "resolving" || payout.attaching || unavailable;
   const designer = account?.designer.enabled ?? false;
   const neverPaid = !payoutsAvailable(account);
+  const banks =
+    where.phase === "ready" && where.banks.available ? where.banks.items : [];
+  const options = banks.map((b) => ({ value: b.code, label: b.name }));
+  const bankCode = picked ?? options[0]?.value ?? "";
+
+  const fetchBanks = useCallback(
+    () =>
+      designerRepo.banks().then(
+        (banks) => setWhere({ phase: "ready", banks }),
+        () => setWhere({ phase: "failed" }),
+      ),
+    [],
+  );
+  useEffect(() => {
+    if (designer && !neverPaid) void fetchBanks();
+  }, [designer, neverPaid, fetchBanks]);
+  const retryBanks = () => {
+    setWhere({ phase: "loading" });
+    void fetchBanks();
+  };
 
   const edit = (next: () => void) => {
     if (resolution.phase !== "idle") payout.reset();
@@ -128,6 +191,24 @@ export function PayoutAccountPane() {
           />
           Payout details can&apos;t be added to this account.
         </div>
+      ) : where.phase === "loading" ? (
+        <FormSkeleton fields={2} />
+      ) : where.phase === "failed" ? (
+        <PaneError title="Your banks couldn’t be loaded" onRetry={retryBanks} />
+      ) : !where.banks.available && !where.banks.country ? (
+        <Unavailable
+          title="Add your country to set up payouts"
+          body="Payouts go to a bank in the country on your profile."
+          action={{
+            label: "Edit Location",
+            onClick: () => router.push("/dashboard/settings/location"),
+          }}
+        />
+      ) : !where.banks.available ? (
+        <Unavailable
+          title={`Payouts aren’t available in ${countryName(where.banks.country)} yet`}
+          body="Your looks and requests work as usual."
+        />
       ) : (
         <form
           className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
@@ -144,18 +225,19 @@ export function PayoutAccountPane() {
           ) : (
             <>
               <p className="text-body-lg text-text-2">
-                Payouts go to a Nigerian bank account in your verified name. We
-                check it with Paystack.
+                {where.banks.country === "NG"
+                  ? "Payouts go to a Nigerian bank account in your verified name. We check it with Paystack."
+                  : "Payouts go to a bank account in your verified name. We check it with Paystack."}
               </p>
               <LineField label="Bank">
                 {() => (
                   <Select
                     variant="line"
                     aria-label="Bank"
-                    options={BANKS}
+                    options={options}
                     value={bankCode}
                     disabled={busy}
-                    onValueChange={(v) => edit(() => setBankCode(v))}
+                    onValueChange={(v) => edit(() => setPicked(v))}
                   />
                 )}
               </LineField>

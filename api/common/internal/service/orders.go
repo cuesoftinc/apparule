@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -90,7 +91,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 	if d == nil || d.RecipientName == "" || d.Phone == "" || d.Line1 == "" || d.City == "" || d.State == "" || d.Country == "" {
 		return nil, invalid("Delivery address is incomplete")
 	}
-	if len(in.Notes) > 1000 {
+	if len([]rune(in.Notes)) > 1000 {
 		return nil, invalid("Notes are at most 1000 characters")
 	}
 	if in.TargetDate != nil {
@@ -130,6 +131,10 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if open >= s.Config.Limits.OpenRequests || today >= s.Config.Limits.RequestsPerDay {
 			return rateLimited(time.Hour, "You have too many open requests")
 		}
+		cur, err := s.orderCurrency(ctx, tx, postID)
+		if err != nil {
+			return err
+		}
 		// Frozen copy: later vault changes never mutate an order (§5).
 		values := model.SnapshotValues{Method: session.Method, MeasuredAt: session.CreatedAt, Measurements: latestValues(session.Measurements)}
 		thumb := ""
@@ -139,7 +144,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		id, err := repository.InsertOrder(ctx, tx, repository.NewOrder{
 			PostID: postID, PostCaption: author.Caption, PostThumbKey: thumb, CustomerAccountID: p.AccountID,
 			DesignerID: designer.ID, DesignerAccountID: designer.AccountID, Notes: in.Notes, BudgetCents: in.BudgetCents,
-			TargetDate: in.TargetDate, Delivery: *d, Snapshot: values,
+			TargetDate: in.TargetDate, Delivery: *d, Snapshot: values, Currency: cur,
 		})
 		if err != nil {
 			return err
@@ -156,7 +161,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		title, _, _ := strings.Cut(author.Caption, " — ")
-		if err := notify(ctx, tx, note{To: designer.AccountID, Kind: "status_change", PayloadRef: id, RefKind: "request",
+		if err := notify(ctx, tx, note{To: designer.AccountID, Kind: "status_change", PayloadRef: id, RefKind: "request", NewRequest: true,
 			Text: fmt.Sprintf("%s requested %s (#%s)", p.Username, title, o.OrderNumber), Actor: s.actor(ctx, tx, p), ThumbKey: optional(thumb)}); err != nil {
 			return err
 		}
@@ -167,6 +172,27 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		return nil, err
 	}
 	return s.orderOut(ctx, row), nil
+}
+
+// errOrderCurrency refuses a request when neither the post nor its designer
+// names the currency the quote would be in.
+var errOrderCurrency = conflict("post_unavailable", "This designer can't take requests until they add their country")
+
+// orderCurrency is the currency a request on postID is quoted and paid in:
+// the post's own, else that of its designer's profile country, never an
+// assumed one.
+func (s *Services) orderCurrency(ctx context.Context, tx pgx.Tx, postID string) (string, error) {
+	own, place, err := repository.PostPricing(ctx, tx, postID)
+	if err != nil {
+		return "", err
+	}
+	if currency.Known(own) {
+		return own, nil
+	}
+	if c, ok := country(place); ok && currency.Known(c.Currency) {
+		return c.Currency, nil
+	}
+	return "", errOrderCurrency
 }
 
 // latestValues collapses corrections onto their measure: the snapshot
@@ -670,19 +696,28 @@ func (s *Services) Earnings(ctx context.Context, p *Principal) (*model.Earnings,
 	var out *model.Earnings
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		out, err = repository.Earnings(ctx, tx, designerID)
-		return err
+		if out, err = repository.Earnings(ctx, tx, designerID); err != nil || out.Currency != "" {
+			return err
+		}
+		// No payment yet: the totals read in the designer's own currency,
+		// none when the profile names no country.
+		facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if c, ok := country(facts.Country); ok && currency.Known(c.Currency) {
+			out.Currency = c.Currency
+		}
+		return nil
 	})
 	return out, err
 }
 
-// banks is the seeded NG list (pages.md B8); the display name is what
-// payout surfaces show, never the CBN code.
-var banks = map[string]string{"058": "GTBank", "044": "Access Bank", "057": "Zenith Bank", "011": "First Bank", "033": "UBA"}
-
 // SubmitPayoutAccount starts verifying a bank account: commerce resolves
 // the name with Paystack and creates the transfer recipient, and the
-// profile reads pending until its outcome arrives (pages.md B8 states).
+// profile reads pending until its outcome arrives (pages.md B8 states). The
+// bank is one the provider lists for the designer's own country (GET
+// /designer/banks); the stored name is the provider's, never the code.
 func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCode, accountNumber string) (*model.PayoutAccount, error) {
 	designerID, err := requireDesigner(p, "Enable a designer profile first")
 	if err != nil {
@@ -691,10 +726,11 @@ func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCo
 	if p.ReviewAccount { // the store review account is never paid (flows/auth.md "Store review sign-in")
 		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
 	}
-	bank, ok := banks[bankCode]
-	if !ok {
-		return nil, invalid("Pick your bank")
+	listed, err := s.payoutBank(ctx, p, bankCode)
+	if err != nil {
+		return nil, err
 	}
+	bank := listed.Name
 	if len(accountNumber) != 10 || strings.Trim(accountNumber, "0123456789") != "" {
 		return nil, &Error{Status: http.StatusUnprocessableEntity, Code: "bank_resolution_failed", Message: "Could not resolve that account number"}
 	}

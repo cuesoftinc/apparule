@@ -525,7 +525,7 @@ func (r *run) post(tx pgx.Tx, st *postState, likers []string) error {
 		ph := r.photos[st.file]
 		media := []repository.NewPostMedia{{Key: st.keys[0], AltText: p.AltText(), Width: ph.width, Height: ph.height}}
 		if _, err := repository.InsertPost(r.ctx, tx, repository.NewPost{ID: st.id, DesignerID: r.design[*p.Designer], Caption: p.Caption,
-			StyleTags: p.Hashtags, BasePriceCents: p.PriceMinor, TurnaroundDays: *p.TurnaroundDays}, media); err != nil {
+			StyleTags: p.Hashtags, BasePriceCents: p.PriceMinor, Currency: *p.Currency, TurnaroundDays: *p.TurnaroundDays}, media); err != nil {
 			return err
 		}
 		r.res.Created.Posts++
@@ -963,12 +963,12 @@ func (r *run) createOrder(tx pgx.Tx, customer string, plan orderPlan, st *postSt
 	target := r.now.AddDate(0, 0, 30).Format("2006-01-02")
 	id, err := repository.InsertOrder(r.ctx, tx, repository.NewOrder{PostID: st.id, PostCaption: p.Caption, PostThumbKey: st.thumb,
 		CustomerAccountID: customer, DesignerID: r.design[*p.Designer], DesignerAccountID: designerAccount, Notes: plan.Notes,
-		BudgetCents: p.PriceMinor, TargetDate: &target, Delivery: plan.Delivery, Snapshot: values})
+		BudgetCents: p.PriceMinor, TargetDate: &target, Delivery: plan.Delivery, Snapshot: values, Currency: *p.Currency})
 	if err != nil {
 		return "", err
 	}
-	// The marker makes the order findable on the next run; currency follows the post (C37).
-	if _, err := tx.Exec(r.ctx, `UPDATE request SET snapshot_id = $2, currency = $3 WHERE id = $1`, id, marker, *p.Currency); err != nil {
+	// The marker makes the order findable on the next run.
+	if _, err := tx.Exec(r.ctx, `UPDATE request SET snapshot_id = $2 WHERE id = $1`, id, marker); err != nil {
 		return "", err
 	}
 	status := ""

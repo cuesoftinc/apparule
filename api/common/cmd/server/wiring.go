@@ -101,6 +101,7 @@ func assembleSettle(in settleParts) *settleWiring {
 			}
 		}),
 		Verifier: in.verifier, Audience: cfg.SchedulerAudience, Invoker: cfg.SchedulerInvokerEmail,
+		Deadline: jobDeadline,
 	}
 	w.settles = &handler.Settle{
 		Run: w.settle.run, Verifier: in.verifier, Audience: cfg.SchedulerAudience,

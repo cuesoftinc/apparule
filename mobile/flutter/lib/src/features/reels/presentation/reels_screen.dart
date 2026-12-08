@@ -149,6 +149,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   Reel _of(Reel base) => _changed[base.id] ?? base;
 
+  /// Reads the Reel back after a comment, so the rail shows its new count;
+  /// a failed read keeps the count it had.
+  Future<void> _recount(String id) async {
+    try {
+      await _apply((r) => r.reel(id));
+    } on Object {
+      return;
+    }
+  }
+
   Future<Reel> _apply(Future<Reel> Function(ReelRepository r) call) async {
     final updated = await call(ref.read(reelRepositoryProvider));
     if (mounted) setState(() => _changed[updated.id] = updated);
@@ -405,6 +415,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                     reelId: current.id,
                     now: ref.read(clockProvider)(),
                     panel: true,
+                    onCommented: () => unawaited(_recount(current.id)),
                   ),
                 ),
               ),
@@ -590,7 +601,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 return;
               }
               unawaited(
-                showReelCommentsSheet(context, reelId: reel.id, now: now),
+                showReelCommentsSheet(
+                  context,
+                  reelId: reel.id,
+                  now: now,
+                  onCommented: () => unawaited(_recount(reel.id)),
+                ),
               );
             },
             onRepost: () => unawaited(_repost(reel)),

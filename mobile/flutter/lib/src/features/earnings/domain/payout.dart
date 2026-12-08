@@ -51,9 +51,26 @@ abstract class BankResolution with _$BankResolution {
   }) = _BankResolution;
 }
 
-/// One NG bank the C13 Select offers (web store `BANK_NAMES` parity).
+/// One bank the C13 Select offers: the payment provider's code and name.
 @freezed
 abstract class BankOption with _$BankOption {
   const factory BankOption({required String code, required String name}) =
       _BankOption;
+}
+
+/// Where the designer can be paid out (`GET /designer/banks`): their own
+/// profile country, whether a payout account can be added there today, and
+/// the provider's banks when it can.
+@immutable
+class PayoutBanks {
+  const PayoutBanks({
+    required this.country,
+    required this.available,
+    required this.banks,
+  });
+
+  /// The profile's country (ISO 3166); null when the profile names none.
+  final String? country;
+  final bool available;
+  final List<BankOption> banks;
 }

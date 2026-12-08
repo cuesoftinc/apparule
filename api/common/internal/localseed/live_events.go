@@ -435,7 +435,7 @@ func (r *run) replay(tx pgx.Tx, streamID, key, host, title, reel string, ended *
 		jobID := seedID("replay-job", key)
 		if err := repository.InsertReel(r.ctx, tx, repository.NewReel{ID: id, DesignerID: r.design[host], Caption: title, StyleTags: []string{"runway"},
 			TurnaroundDays: 14, DurationMS: cl.durationMS, Width: cl.width, Height: cl.hgt, AltText: "Replay of " + title,
-			SourceKey: prefix + "source.mp4", PosterKey: &poster, JobID: jobID, JobRequestID: jobID, OwnerID: r.account[host], Currency: "NGN"}); err != nil {
+			SourceKey: prefix + "source.mp4", PosterKey: &poster, JobID: jobID, JobRequestID: jobID, OwnerID: r.account[host]}); err != nil {
 			return err
 		}
 		job, err := repository.LockTranscodeJob(r.ctx, tx, jobID)

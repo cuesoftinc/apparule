@@ -216,9 +216,10 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var designerID *string
 	var kyc *string
 	var hasApple, review bool
-	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
+	// A designer's name and bio are the designer profile's: the ones their profile, posts and search show.
+	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
-			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, a.bio, a.privacy_prefs,
+			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
 			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
@@ -282,13 +283,20 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 			return translate(err)
 		}
 	}
+	// A designer's profile carries the name and bio everyone else reads, so both rows change together.
 	if p.DisplayName != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET display_name = $2 WHERE id = $1`, accountID, *p.DisplayName); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE designer_profile SET display_name = $2 WHERE account_id = $1`, accountID, *p.DisplayName); err != nil {
 			return err
 		}
 	}
 	if p.Bio != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET bio = $2 WHERE id = $1`, accountID, *p.Bio); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE designer_profile SET bio = $2 WHERE account_id = $1`, accountID, *p.Bio); err != nil {
 			return err
 		}
 	}

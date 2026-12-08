@@ -52,6 +52,8 @@ class RateCard {
     required this.storyCpmMinor,
   });
 
+  /// Empty when the advertiser has no currency ads are priced in: the card
+  /// then carries no prices, only [currencies] to choose from.
   final String currency;
   final List<AdCurrency> currencies;
   final int minimumMinor;
@@ -64,12 +66,14 @@ class AudienceDraft {
   const AudienceDraft({
     this.kind = AdAudience.everyone,
     this.styleTags = const <String>[],
-    this.country = 'NG',
+    this.country,
   });
 
   final AdAudience kind;
   final List<String> styleTags;
-  final String country;
+
+  /// The one country (ISO 3166) the ad is shown in; null shows it everywhere.
+  final String? country;
 
   AudienceDraft copyWith({
     AdAudience? kind,
@@ -95,7 +99,7 @@ class AudienceDraft {
     'kind': kind.name,
     if (kind == AdAudience.interests) 'style_tags': styleTags,
     'regions': <Map<String, String>>[
-      <String, String>{'country': country},
+      if (country case final code?) <String, String>{'country': code},
     ],
   };
 }

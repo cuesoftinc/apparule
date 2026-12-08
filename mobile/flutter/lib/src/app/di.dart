@@ -1,6 +1,9 @@
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
+import 'package:apparule/src/core/data/reference_repository_api.dart';
+import 'package:apparule/src/core/data/reference_repository_fake.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
@@ -60,6 +63,9 @@ import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository_api.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -139,8 +145,8 @@ Dio _socialDio(Ref ref) {
 /// designer-money repositories.
 ///
 /// [apiSocial] swaps the social fakes (stories, Reels, the feed, messages,
-/// live, events and safety) for the API repositories; ads stay on the fake
-/// until the API's campaign flow can carry the app's creative step.
+/// live, events, safety, ads and Try On) for the API repositories; with
+/// [apiAuth] the countries and exchange rates come from the API too.
 ///
 /// [apiMeasurements] swaps the measurement fake for [MeasurementRepositoryApi]:
 /// the vault, the capture upload and its processing, saves and exports.
@@ -197,6 +203,8 @@ List<Override> fakeRepositoryOverrides({
   EventRepository? eventRepository,
   AdsRepository? adsRepository,
   SafetyRepository? safetyRepository,
+  TryOnRepository? tryOnRepository,
+  ReferenceRepository? referenceRepository,
   ViewerPersona? viewerPersona,
 }) => <Override>[
   persistenceServiceProvider.overrideWith(
@@ -293,7 +301,11 @@ List<Override> fakeRepositoryOverrides({
         earningsRepository ??
         (apiEarnings
             ? EarningsRepositoryApi(dio: ref.watch(apiClientProvider))
-            : EarningsRepositoryFake()),
+            // The designer state follows the TEST_MODE persona, so
+            // `SAMPLE_VIEWER=designer` opens the designer-only screens.
+            : EarningsRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              )),
   ),
   // The social set (D84: specified, not built on the API yet): TEST_MODE
   // fakes over the shared sample world, each behind its repository
@@ -393,6 +405,20 @@ List<Override> fakeRepositoryOverrides({
         (apiSocial
             ? SafetyRepositoryApi(dio: _socialDio(ref))
             : SafetyRepositoryFake()),
+  ),
+  tryOnRepositoryProvider.overrideWith(
+    (ref) =>
+        tryOnRepository ??
+        (apiSocial
+            ? TryOnRepositoryApi(_socialDio(ref))
+            : TryOnRepositoryFake()),
+  ),
+  referenceRepositoryProvider.overrideWith(
+    (ref) =>
+        referenceRepository ??
+        (apiAuth
+            ? ReferenceRepositoryApi(_socialDio(ref))
+            : const ReferenceRepositoryFake()),
   ),
 ];
 
