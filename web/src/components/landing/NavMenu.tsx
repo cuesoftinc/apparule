@@ -5,12 +5,11 @@ import {
   useEffectEvent,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
 } from "react";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
-import { CONTROL, EDGE, STATE, ty } from "./landing-type";
+import { CONTROL, STATE, ty } from "./landing-type";
 import { Container, LandingButton } from "./parts";
 
 export interface NavMenuLink {
@@ -24,12 +23,34 @@ const OUT_MS = 150;
 /** The bar's Get the App: under 360 the bar has no room for it beside Menu, and it stays in the sheet. */
 export const BAR_CTA = "max-[359px]:hidden";
 
-/** Menu and Close (§1.6): a 44 px circle on the raised fill, hover and pressed overlays, the pointer and the ring. */
+/**
+ * Menu and Close (§1.6): drawn 40 tall with the button's 12 px corners, so
+ * they share their top and bottom edges and their shape with the 40 tall Get
+ * the App beside them; a 2 px band around the fill keeps the hit target 44 by
+ * 44. The raised fill, the hover and pressed overlays, the pointer and the
+ * ring.
+ */
 export const MENU_CONTROL = clsx(
-  "grid size-11 shrink-0 place-items-center rounded-full",
+  "relative grid size-10 shrink-0 place-items-center rounded-(--ln-radius-button)",
+  "before:absolute before:-inset-0.5 before:content-['']",
   CONTROL,
   STATE.control,
 );
+
+/**
+ * Where the bar shows the rest of its links and the sheet ends (C84, C87):
+ * from 834 in the commercial edition; the open-source edition's four extra
+ * links show only from 1280, so up to 1279 its Menu stays and the sheet holds
+ * all eight.
+ */
+export function wideFrom(openSource: boolean) {
+  return openSource ? 1280 : 834;
+}
+
+/** Hidden from the width where the bar shows every link. */
+export function hiddenWhenWide(openSource: boolean) {
+  return openSource ? "min-[1280px]:hidden" : "min-[834px]:hidden";
+}
 
 /** The Close glyph: file A's Icon master Name=x (238:706), a 12 px cross at 6, 6 in its 24 px box. */
 function CloseGlyph() {
@@ -57,15 +78,42 @@ function lockScroll(on: boolean) {
 }
 
 /**
- * The nav's Menu sheet under 834 (spec C85 P1, C84, C87): a modal dialog
- * named "Menu" over the whole viewport on the solid ground. Its top row is
- * the bar with Close where Menu was; then the nav links as 56 px rows in the
- * item role, text on the page margin, a hairline between rows; then Get the
- * App across the full width. Focus goes to the first link and stays in the
- * sheet; Escape, Close or a link closes it and returns focus to Menu; a link
- * closes the sheet, then the page jumps at once. The page does not scroll
- * while it is open. It fades in over 200 ms and out over 150 ms, opacity
- * only, at once under Reduce Motion.
+ * Makes everything outside the sheet inert (each sibling of the sheet and of
+ * each of its ancestors up to the body), so no click, Tab or reader lands on
+ * the page behind it. Returns the release, which touches only what it set.
+ */
+function inertOutside(sheet: HTMLElement): () => void {
+  const set: Element[] = [];
+  for (
+    let node: HTMLElement | null = sheet;
+    node && node !== document.body;
+    node = node.parentElement
+  ) {
+    for (const other of node.parentElement?.children ?? []) {
+      if (other === node || other.hasAttribute("inert")) continue;
+      other.setAttribute("inert", "");
+      set.push(other);
+    }
+  }
+  return () => {
+    for (const el of set) el.removeAttribute("inert");
+    set.length = 0;
+  };
+}
+
+/**
+ * The nav's Menu sheet (spec C85 P1, C84, C87), under 834, and in the
+ * open-source edition up to 1279: a modal dialog named "Menu" over the whole
+ * viewport on the solid ground. Its top row is the wordmark and Close, where
+ * Menu was; then the nav links as 56 px rows in the item role, text on the
+ * page margin, a hairline between rows; rows and hairlines run the sheet's
+ * full width, so the hover and focus fill end where the hairlines do; then
+ * Get the App across the content width, 48 tall. Focus goes to the first
+ * link and stays in the sheet, and the page behind is inert;
+ * Escape (wherever focus is), Close or a link closes it and returns focus to
+ * Menu; a link closes the sheet, then the page jumps at once. The page does
+ * not scroll while it is open. It fades in over 200 ms and out over 150 ms,
+ * opacity only, at once under Reduce Motion.
  */
 export function NavMenu({
   open,
@@ -73,6 +121,7 @@ export function NavMenu({
   homeHref,
   onClose,
   menuButton,
+  openSource = false,
 }: {
   open: boolean;
   links: readonly NavMenuLink[];
@@ -81,10 +130,13 @@ export function NavMenu({
   onClose: () => void;
   /** The Menu button: focus returns to it on close. */
   menuButton: RefObject<HTMLButtonElement | null>;
+  /** The open-source edition: the sheet stays up to 1279. */
+  openSource?: boolean;
 }) {
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
+  const release = useRef<() => void>(() => {});
 
   // open: mount at once; close: fade out, then unmount
   if (open && !mounted) setMounted(true);
@@ -108,18 +160,23 @@ export function NavMenu({
     return () => window.clearTimeout(timer);
   }, [closing]);
 
-  // while open: the page holds still and focus starts on the first link
+  // while open: the page holds still and is inert, and focus starts on the first link
   useEffect(() => {
-    if (!open) return;
+    if (!open || !sheet.current) return;
     lockScroll(true);
+    release.current = inertOutside(sheet.current);
     sheet.current
-      ?.querySelector<HTMLElement>("[data-menu-link]")
+      .querySelector<HTMLElement>("[data-menu-link]")
       ?.focus({ preventScroll: true });
-    return () => lockScroll(false);
+    return () => {
+      release.current();
+      lockScroll(false);
+    };
   }, [open]);
 
   const close = () => {
-    // the page scrolls again before a link's jump runs
+    // the page scrolls again and Menu can take focus before a link's jump runs
+    release.current();
     lockScroll(false);
     onClose();
     const back = () => menuButton.current?.focus({ preventScroll: true });
@@ -131,17 +188,19 @@ export function NavMenu({
     if (wide) close();
   });
 
-  // the sheet exists only under 834: a wider window closes it
+  // the sheet exists only under the width where the bar shows every link: a wider window closes it
   useEffect(() => {
     if (!open) return;
-    const wide = window.matchMedia("(min-width: 834px)");
+    const wide = window.matchMedia(`(min-width: ${wideFrom(openSource)}px)`);
     const onChange = () => closeWhenWide(wide.matches);
     onChange();
     wide.addEventListener("change", onChange);
     return () => wide.removeEventListener("change", onChange);
-  }, [open]);
+  }, [open, openSource]);
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  // keys are heard on the document, so Escape and Tab work wherever focus is,
+  // also after a click on an empty part of the sheet drops it to the body
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
       close();
@@ -168,7 +227,13 @@ export function NavMenu({
       event.preventDefault();
       first.focus();
     }
-  };
+  });
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => onKeyDown(event);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   if (!mounted) return null;
 
@@ -181,15 +246,16 @@ export function NavMenu({
       aria-label="Menu"
       data-menu=""
       data-state={closing ? "closing" : "open"}
-      onKeyDown={onKeyDown}
       className={clsx(
-        "fixed inset-0 z-50 flex flex-col overscroll-contain bg-ln-ground min-[834px]:hidden",
+        "fixed inset-0 z-50 flex flex-col overscroll-contain bg-ln-ground",
+        hiddenWhenWide(openSource),
         "opacity-100 transition-opacity duration-200 ease-standard starting:opacity-0",
         "data-[state=closing]:pointer-events-none data-[state=closing]:opacity-0 data-[state=closing]:duration-150",
         "motion-reduce:transition-none",
       )}
     >
-      <div className="flex h-(--landing-nav-h) shrink-0 items-center">
+      {/* the bar's own transparent hairline, so Close sits exactly where Menu was */}
+      <div className="flex h-(--landing-nav-h) shrink-0 items-center border-b border-transparent">
         <Container className="flex items-center justify-between gap-2">
           <a
             href={`${homeHref}#top`}
@@ -199,56 +265,48 @@ export function NavMenu({
           >
             <BrandWordmark className="block h-7 w-auto" />
           </a>
-          <div className="flex items-center gap-2">
-            <LandingButton
-              href={`${homeHref}#get-the-app`}
-              size="nav"
-              onClick={close}
-              className={BAR_CTA}
-            >
-              Get the App
-            </LandingButton>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={close}
-              className={MENU_CONTROL}
-            >
-              <CloseGlyph />
-            </button>
-          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={close}
+            className={MENU_CONTROL}
+          >
+            <CloseGlyph />
+          </button>
         </Container>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <Container className="pb-[max(24px,env(safe-area-inset-bottom))]">
-          <ul className="m-0 list-none p-0">
-            {links.map((link) => (
-              <li
-                key={link.label}
-                className="border-t border-ln-line first:border-t-0"
+        {/* rows and hairlines run the sheet's full width; the text sits on the page margin */}
+        <ul className="m-0 list-none p-0">
+          {links.map((link) => (
+            <li
+              key={link.label}
+              className="border-t border-ln-line first:border-t-0"
+            >
+              <a
+                href={`${homeHref}${link.href}`}
+                data-menu-link=""
+                data-text-edge=""
+                onClick={close}
+                className={clsx(
+                  ty("item"),
+                  "flex h-14 items-center px-(--ln-margin)",
+                  CONTROL,
+                  // the ring inside the row, between its hairlines
+                  "focus-visible:-outline-offset-2!",
+                  STATE.link,
+                )}
               >
-                <a
-                  href={`${homeHref}${link.href}`}
-                  data-menu-link=""
-                  data-text-edge=""
-                  onClick={close}
-                  className={clsx(
-                    ty("item"),
-                    "flex h-14 items-center rounded-lg px-2",
-                    EDGE.link,
-                    CONTROL,
-                    STATE.link,
-                  )}
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <Container className="pb-[max(24px,env(safe-area-inset-bottom))]">
           <LandingButton
             href={`${homeHref}#get-the-app`}
             onClick={close}
-            className="mt-6 w-full"
+            className="mt-6 h-12! w-full"
           >
             Get the App
           </LandingButton>

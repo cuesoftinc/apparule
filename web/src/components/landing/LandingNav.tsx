@@ -7,14 +7,16 @@ import { isOpenSourceEdition } from "@/lib/edition";
 import { NAV_LINKS } from "./landing-content";
 import { Glyph } from "./landing-glyphs";
 import { CONTROL, STATE, ty } from "./landing-type";
-import { BAR_CTA, MENU_CONTROL, NavMenu } from "./NavMenu";
+import { BAR_CTA, MENU_CONTROL, NavMenu, hiddenWhenWide } from "./NavMenu";
 import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";
 import { Container, LandingButton } from "./parts";
 
 // Landing Nav Bar (spec C85 P1): 64 tall from 744, 56 under, on the
 // container. The wordmark on the left; from 834 the four text links (the
 // open-source edition adds four more from 1280) and Get the App on the right;
-// under 834 Get the App, then Menu, which opens the Menu sheet (NavMenu). At
+// under 834 Get the App, then Menu, which opens the Menu sheet (NavMenu). The
+// open-source edition keeps Menu up to 1279, so its four extra sections are
+// reachable from the nav at every width (C84, C87). At
 // the top it sits on the ground with no border; after 8 px of scroll (and
 // always with `solid`) it takes the ground at 85% under a 20 px backdrop blur
 // and a hairline (§1.5), the page's one backdrop filter.
@@ -103,7 +105,7 @@ export function LandingNav({
               aria-expanded={menuOpen}
               aria-controls={menuOpen ? "landing-menu" : undefined}
               onClick={() => setMenuOpen(true)}
-              className={clsx(MENU_CONTROL, "min-[834px]:hidden")}
+              className={clsx(MENU_CONTROL, hiddenWhenWide(openSource))}
             >
               <Glyph name="menu" />
             </button>
@@ -116,6 +118,7 @@ export function LandingNav({
         homeHref={homeHref}
         onClose={closeMenu}
         menuButton={menuButton}
+        openSource={openSource}
       />
     </>
   );
