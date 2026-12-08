@@ -1,27 +1,32 @@
 "use client";
 
 // Profile Location (B7, X-10 tier 1): optional city, state and country used
-// to recommend nearby designers; never shown on the profile.
+// to recommend nearby designers; never shown on the profile. No country is
+// assumed (C72): the select stays empty until the person picks one.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProfileLocation } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
+import { COUNTRIES } from "@/lib/countries";
 import { useToasts } from "../toast-context";
 import { LineField, lineInputClass, PaneError, PaneHeader } from "./PaneParts";
 import { FormSkeleton } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 
-export const COUNTRIES = [
-  { value: "NG", label: "Nigeria" },
-  { value: "GH", label: "Ghana" },
-  { value: "KE", label: "Kenya" },
-  { value: "ZA", label: "South Africa" },
-  { value: "GB", label: "United Kingdom" },
-  { value: "US", label: "United States" },
-  { value: "CA", label: "Canada" },
-];
+/** The countries offered, with a saved one the list does not carry kept under its own name. */
+function countryChoices(current?: string | null) {
+  const code = current?.trim().toUpperCase();
+  if (!code || COUNTRIES.some((c) => c.value === code)) return COUNTRIES;
+  let label = code;
+  try {
+    label = new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    // The code stands for itself.
+  }
+  return [{ value: code, label }, ...COUNTRIES];
+}
 
 export function LocationPane() {
   const { account, loading, error, reload, updateAccount } = useSettingsData();
@@ -31,13 +36,15 @@ export function LocationPane() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
-  const value: Partial<ProfileLocation> = draft ??
-    account?.profile_location ?? { country: "NG" };
+  const value: Partial<ProfileLocation> =
+    draft ?? account?.profile_location ?? {};
   const edit = (patch: Partial<ProfileLocation>) => {
     setSaveError(false);
     setDraft({ ...value, ...patch });
   };
-  const complete = Boolean(value.city?.trim() && value.state?.trim());
+  const complete = Boolean(
+    value.city?.trim() && value.state?.trim() && value.country,
+  );
 
   const save = async () => {
     setSaving(true);
@@ -46,12 +53,8 @@ export function LocationPane() {
       const { city, state, country } = value;
       await updateAccount({
         profile_location:
-          city?.trim() && state?.trim()
-            ? {
-                city: city.trim(),
-                state: state.trim(),
-                country: country ?? "NG",
-              }
+          city?.trim() && state?.trim() && country
+            ? { city: city.trim(), state: state.trim(), country }
             : null,
       });
       setDraft(null);
@@ -120,8 +123,9 @@ export function LocationPane() {
               <Select
                 variant="line"
                 aria-label="Country"
-                options={COUNTRIES}
-                value={value.country ?? "NG"}
+                options={countryChoices(value.country)}
+                value={value.country || undefined}
+                placeholder="Select your country"
                 onValueChange={(country) => edit({ country })}
               />
             )}

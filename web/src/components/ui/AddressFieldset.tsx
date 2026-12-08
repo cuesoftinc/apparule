@@ -9,6 +9,7 @@ import type { DeliveryAddress } from "@/models";
 import { FormRow } from "./FormRow";
 import { Input } from "./Input";
 import { Select } from "./Select";
+import { COUNTRIES } from "@/lib/countries";
 
 export const NG_STATES = [
   "Abia",
@@ -144,15 +145,25 @@ export function AddressFieldset({
         required={context === "delivery"}
         error={errors.state}
       >
-        <Select
-          aria-label="State"
-          options={STATE_OPTIONS}
-          value={value.state || undefined}
-          onValueChange={(state) => set({ state })}
-          placeholder="Lagos"
-          error={errors.state}
-          disabled={disabled}
-        />
+        {/* The state list is Nigeria's; anywhere else the state is typed. */}
+        {value.country === "NG" ? (
+          <Select
+            aria-label="State"
+            options={STATE_OPTIONS}
+            value={value.state || undefined}
+            onValueChange={(state) => set({ state })}
+            placeholder="Lagos"
+            error={errors.state}
+            disabled={disabled}
+          />
+        ) : (
+          <Input
+            aria-label="State"
+            value={value.state ?? ""}
+            onChange={(e) => set({ state: e.target.value })}
+            error={errors.state}
+          />
+        )}
       </FormRow>
       <FormRow
         label="Country"
@@ -161,9 +172,10 @@ export function AddressFieldset({
       >
         <Select
           aria-label="Country"
-          options={[{ value: "NG", label: "Nigeria" }]}
-          value={value.country ?? "NG"}
+          options={COUNTRIES}
+          value={value.country || undefined}
           onValueChange={(country) => set({ country })}
+          placeholder="Select your country"
           error={errors.country}
           disabled={disabled}
         />

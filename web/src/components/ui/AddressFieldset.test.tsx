@@ -38,6 +38,22 @@ describe("AddressFieldset (§8.2)", () => {
     expect(screen.queryByText("Recipient name")).not.toBeInTheDocument();
   });
 
+  it("assumes no country: the select starts unpicked and offers more than one", async () => {
+    const onChange = vi.fn();
+    render(
+      <AddressFieldset context="delivery" value={{}} onChange={onChange} />,
+    );
+    const country = screen.getByRole("combobox", { name: "Country" });
+    expect(country).toHaveTextContent("Select your country");
+    // Outside Nigeria the state is typed, not picked from Nigeria's list.
+    expect(screen.getByRole("textbox", { name: "State" })).toBeInTheDocument();
+    await userEvent.click(country);
+    await userEvent.click(screen.getByRole("option", { name: "Kenya" }));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ country: "KE" }),
+    );
+  });
+
   it("carries all 37 NG states in the select", () => {
     expect(NG_STATES).toHaveLength(37);
     expect(NG_STATES).toContain("Lagos");

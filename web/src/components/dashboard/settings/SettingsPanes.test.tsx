@@ -287,6 +287,28 @@ describe("LocationPane", () => {
     );
   });
 
+  it("assumes no country: an account without one picks it before Save", async () => {
+    data = settingsData({ account: baseAccount({ profile_location: null }) });
+    render(<LocationPane />);
+    const country = screen.getByRole("combobox", { name: "Country" });
+    expect(country).toHaveTextContent("Select your country");
+    expect(country).not.toHaveTextContent("Nigeria");
+    await userEvent.type(screen.getByLabelText("City"), "Accra");
+    await userEvent.type(screen.getByLabelText("State"), "Greater Accra");
+    const save = screen.getByRole("button", { name: "Save Location" });
+    expect(save).toBeDisabled();
+    await userEvent.click(country);
+    await userEvent.click(screen.getByRole("option", { name: "Ghana" }));
+    await userEvent.click(save);
+    expect(data.updateAccount).toHaveBeenCalledWith({
+      profile_location: {
+        city: "Accra",
+        state: "Greater Accra",
+        country: "GH",
+      },
+    });
+  });
+
   it("shows a save failure in the pane", async () => {
     data = settingsData({
       updateAccount: vi.fn().mockRejectedValue(new Error()),
