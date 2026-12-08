@@ -8,6 +8,7 @@ import { NAV_LINKS } from "./landing-content";
 import { FOCUS, MOTION, ty } from "./landing-type";
 import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";
 import { LandingButton } from "./parts";
+import { useHeroFit } from "./useHeroFit";
 
 // Landing Nav Bar (Figma): the wordmark, four text links from 834 px wide,
 // and Get the App (the open-source edition adds four links from 1280 px).
@@ -28,6 +29,7 @@ export function LandingNav({
   const [heroUnder, setHeroUnder] = useState(!solid);
   const scrolled = solid || scrolledBy;
   const overHero = !solid && heroUnder;
+  useHeroFit(!solid);
   const links = [
     ...NAV_LINKS.map((link) => ({ ...link, extra: false })),
     ...(isOpenSourceEdition()
@@ -70,15 +72,15 @@ export function LandingNav({
               ],
       )}
     >
-      <div className="mx-auto flex w-full max-w-[1264px] items-center justify-between gap-4 px-4 min-[744px]:px-8">
+      <div className="mx-auto flex w-full max-w-[1264px] items-center justify-between gap-[16px] px-[16px] min-[744px]:px-[32px]">
         <a
           href={`${homeHref}#top`}
           aria-label="Apparule, back to the top"
           className={clsx("rounded-lg", FOCUS)}
         >
-          <BrandWordmark className="block h-7 w-auto" />
+          <BrandWordmark className="block h-[28px] w-auto" />
         </a>
-        <ul className="m-0 hidden list-none items-center gap-2 p-0 min-[834px]:flex">
+        <ul className="m-0 hidden list-none items-center gap-[8px] p-0 min-[834px]:flex">
           {links.map((link) => (
             <li
               key={link.label}
@@ -88,7 +90,7 @@ export function LandingNav({
                 href={`${homeHref}${link.href}`}
                 className={clsx(
                   ty("bodyStrong"),
-                  "block rounded-lg px-3 py-3",
+                  "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
                   MOTION,
                   FOCUS,
                   "hover:bg-ln-accent-tint hover:text-ln-accent-pressed active:bg-ln-line",
@@ -99,7 +101,10 @@ export function LandingNav({
             </li>
           ))}
         </ul>
-        <LandingButton href={`${homeHref}#get-the-app`}>
+        <LandingButton
+          href={`${homeHref}#get-the-app`}
+          className="shrink-0 px-[20px]! whitespace-nowrap"
+        >
           Get the App
         </LandingButton>
       </div>

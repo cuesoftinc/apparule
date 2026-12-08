@@ -29,14 +29,16 @@ function RunwayTile() {
 }
 
 // The whole first screen: from y=0 under the floating nav, one screen tall,
-// content centred in the room under the nav; taller content grows it.
+// content centred in the room under the nav (from 744 px no gap floor, so
+// content that fits never makes it taller); taller content grows it and then
+// takes the section's bottom padding (useHeroFit, run by the nav).
 export function Hero() {
   return (
     <Section
       id="top"
       tone="ground"
       labelledBy="hero-heading"
-      className="flex min-h-screen flex-col justify-center pt-[calc(var(--landing-nav-h)+2.5rem)] supports-[height:100svh]:min-h-svh min-[744px]:pt-[calc(var(--landing-nav-h)+5rem)]"
+      className="flex min-h-screen flex-col justify-center pt-[calc(var(--landing-nav-h)+2.5rem)] supports-[height:100svh]:min-h-svh min-[744px]:pt-(--landing-nav-h) min-[744px]:pb-0 min-[744px]:data-[fit=grow]:pb-20"
     >
       <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[520px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6">
