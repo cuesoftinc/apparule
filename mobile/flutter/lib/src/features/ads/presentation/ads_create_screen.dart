@@ -35,12 +35,15 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -359,13 +362,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         _uploadProgress = null;
         _safetyStarting = false;
       });
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _mediaPath = null;
         _uploadProgress = null;
         _safetyStarting = false;
-        _error = 'That photo could not be used. Pick another.';
+        _error = creativeUploadError(error);
       });
     }
   }
@@ -1154,4 +1157,32 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
     ];
   }
+}
+
+/// What the creative slot says when its photo did not go up. Only a photo the
+/// gate judged is called unusable, in the gate's own sentence; a pause or a
+/// limit gives the API's sentence, which names when to try again; a safety
+/// check that did not answer, a lost connection or any other failure says
+/// what happened.
+String creativeUploadError(Object error) {
+  if (error is RateLimitedError) return error.message;
+  final code = apiErrorCode(error);
+  if (error is ApiFailure) {
+    if (code != null && code.startsWith('refused')) {
+      return code != 'refused' && error.message.isNotEmpty
+          ? error.message
+          : 'That photo could not be used. Pick another.';
+    }
+    if (code == 'capability_unavailable') {
+      return '${Capability.uploadsImages.unavailableTitle}.';
+    }
+    if (error.status == 503) {
+      return 'The safety check isn’t answering, so nothing was stored. '
+          'Try again in a few minutes.';
+    }
+  }
+  if (error is DioException && error.response == null) {
+    return 'The photo didn’t upload. Check your connection and try again.';
+  }
+  return 'The photo didn’t upload. Try again.';
 }
