@@ -59,8 +59,6 @@ export const PENDING: Record<string, string> = {
   "g4.stage.fashion-weeks": "P7",
   "g4.fashion-weeks.still": "P7",
   "g4.fashion-weeks.gallery-without-motion": "P7",
-  // G5: the locked length (P10 measures it).
-  "g5.length.locked": "P10",
   // See It First: the runway scene draws its own venue until candidate B's
   // walk replaces it on the page ground.
   "scenes.clear.runway": "P5b",
@@ -124,14 +122,15 @@ export function deviceMin(
 }
 
 /**
- * The length budget (§1.11), px of the commercial edition. These are the
- * spec's design estimates; P10 replaces them with the measured heights and
- * sets `locked`, from when G5 fails on more than 5% over. The open-source
- * edition's lock adds the chapter's height measured when P11 lands.
+ * The length budget (§1.11), px of the commercial edition: the heights
+ * measured on the assembled page (8 Dec 2026, Fashion Weeks at 30svh per
+ * event, decision 2), against the spec's estimates of 22,050, 24,480 and
+ * 23,840. G5 fails on more than 5% over. The open-source edition's lock adds
+ * the chapter's measured height (Developers to the end of the Final call).
  */
 export const LENGTH_BUDGET = {
-  locked: false,
-  commercial: { 1440: 22050, 834: 24480, 393: 23840 } as Record<number, number>,
+  locked: true,
+  commercial: { 1440: 22489, 834: 23492, 393: 23670 } as Record<number, number>,
   // measured when P11 landed: Developers to the end of the Final call
   openSourceChapter: { 1440: 3935, 834: 4000, 393: 4309 } as Record<
     number,
