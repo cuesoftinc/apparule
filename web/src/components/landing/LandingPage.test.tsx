@@ -138,9 +138,10 @@ describe("LandingPage", () => {
   it("makes no sample control tappable: Follow, like and save are plain markup", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     // The Runway Walk clip's play button is the one real control until a
-    // device carries a recording, whose control is the device's own.
+    // device carries a recording, whose control is the device's own; the
+    // nav's Menu is the nav's own.
     const buttons = [...container.querySelectorAll("button")].filter(
-      (b) => !b.hasAttribute("data-device-control"),
+      (b) => !b.hasAttribute("data-device-control") && !b.closest("nav"),
     );
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });

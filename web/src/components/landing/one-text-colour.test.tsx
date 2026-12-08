@@ -11,6 +11,7 @@ import { HowItWorks } from "./HowItWorks";
 import { LandingFooter } from "./LandingFooter";
 import { LandingImage } from "./LandingImage";
 import { LandingNav } from "./LandingNav";
+import { NavMenu } from "./NavMenu";
 import { LandingPage } from "./LandingPage";
 import { Marketplace } from "./Marketplace";
 import { SnapRow } from "./SnapRow";
@@ -26,6 +27,7 @@ import {
   LOOKS,
   MARKET_DESIGNER,
   MARKET_POST,
+  NAV_LINKS,
   SPONSORED,
 } from "./landing-content";
 import {
@@ -300,6 +302,15 @@ const PARTS: Record<string, ReactElement> = {
       <LandingNav />
       <LandingNav solid homeHref="/" />
     </>
+  ),
+  NavMenu: (
+    <NavMenu
+      open
+      links={NAV_LINKS}
+      homeHref=""
+      onClose={() => {}}
+      menuButton={{ current: null }}
+    />
   ),
   LandingFooter: <LandingFooter />,
   Hero: <Hero />,
