@@ -2,7 +2,10 @@ import 'dart:async' show Completer, unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/campaign_row.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
@@ -10,6 +13,7 @@ import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
@@ -152,8 +156,29 @@ Future<Campaign> _draft(AdsRepositoryFake ads) async {
   return draft;
 }
 
-/// Nothing on screen promises the ad will run.
+/// No amount is on screen: the sample campaigns are in naira, so a budget,
+/// spend or price would carry ₦.
+void _namesNoAmount() {
+  expect(find.textContaining('₦'), findsNothing);
+}
+
+/// The campaign row on top is information only: no chevron, nothing to tap.
+void _rowIsInert() {
+  final row = find.byType(CampaignRow);
+  expect(row, findsOneWidget);
+  expect(
+    find.descendant(of: row, matching: find.byIcon(AppIcons.chevronRight)),
+    findsNothing,
+  );
+  expect(
+    find.descendant(of: row, matching: find.byType(AppTapArea)),
+    findsNothing,
+  );
+}
+
+/// Nothing on screen promises the ad will run, or names what it costs.
 void _promisesNoRun() {
+  _namesNoAmount();
   expect(find.text('Campaign Detail'), findsNothing);
   expect(find.textContaining('spent'), findsNothing);
   expect(find.text('Data appears once the ad runs'), findsNothing);
@@ -180,8 +205,20 @@ void main() {
         expect(find.text('Adire shirt'), findsOneWidget);
         expect(find.text('New Campaign'), findsNothing);
         expect(find.text('Receipts'), findsNothing);
-        // Nothing here can make an unpaid ad start.
+        // Nothing here can make an unpaid ad start, and no row names an
+        // amount.
         expect(find.textContaining('Starts'), findsNothing);
+        _namesNoAmount();
+        // Scheduled lists only paid ads that will run: none here.
+        await tester.tap(find.text('Scheduled'));
+        await tester.pumpAndSettle();
+        expect(find.text('Adire shirt'), findsNothing);
+        expect(find.text('Satin Slip Launch'), findsNothing);
+        expect(find.text('No campaigns here.'), findsOneWidget);
+        await tester.tap(find.text('All'));
+        await tester.pumpAndSettle();
+        expect(find.text('Adire shirt'), findsOneWidget);
+        expect(find.text('Satin Slip Launch'), findsOneWidget);
       });
 
       testWidgets('an empty Ads Manager offers no boost', (tester) async {
@@ -210,6 +247,10 @@ void main() {
         expect(find.text('Campaign Detail'), findsOneWidget);
         expect(find.text('Reached'), findsOneWidget);
         expect(find.text('Reach per Day'), findsOneWidget);
+        expect(find.text('Budget spent'), findsOneWidget);
+        _namesNoAmount();
+        // The campaign has no post, so its row leads nowhere.
+        _rowIsInert();
         expect(find.text('Pause Campaign'), findsNothing);
         expect(find.text('End'), findsNothing);
         expect(find.text('Add Budget'), findsNothing);
@@ -252,6 +293,24 @@ void main() {
         expect(find.textContaining('Pay'), findsNothing);
         expect(find.textContaining('Starts'), findsNothing);
         expect(find.text('What Happens Next'), findsNothing);
+        _namesNoAmount();
+        // Its post opens from the row.
+        final row = find.byType(CampaignRow);
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.byIcon(AppIcons.chevronRight),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is PostDetailScreen && w.postId == 'post-1',
+          ),
+          findsOneWidget,
+        );
       });
 
       testWidgets('a rejected ad shows its reason and Ask for Another Look', (
@@ -263,7 +322,7 @@ void main() {
           report: _storeBuild,
           size: size,
         );
-        expect(find.text('Not approved'), findsOneWidget);
+        expect(find.text('Not Approved'), findsOneWidget);
         expect(
           find.text(
             'Something in this ad breaks our rules. If you think we got it '
@@ -273,7 +332,7 @@ void main() {
         );
         expect(find.text('Ask for Another Look'), findsOneWidget);
         // Nothing asks for a fix this build cannot make.
-        expect(find.text('Needs changes'), findsNothing);
+        expect(find.text('Needs Changes'), findsNothing);
         expect(find.text('How to Fix It'), findsNothing);
         expect(find.text('Send the ad again for review'), findsNothing);
         expect(find.textContaining('send it again'), findsNothing);
@@ -312,10 +371,12 @@ void main() {
           size: size,
         );
         expect(find.text('Campaign Review'), findsOneWidget);
-        expect(find.text('Not approved'), findsOneWidget);
+        expect(find.text('Not Approved'), findsOneWidget);
         expect(find.text('Ask for Another Look'), findsOneWidget);
         expect(find.textContaining('send it again'), findsNothing);
         _promisesNoRun();
+        // The ad has no post, so its row leads nowhere.
+        _rowIsInert();
       });
 
       testWidgets('an approved ad opened as its notification does promises '
@@ -396,6 +457,7 @@ void main() {
         );
         expect(find.text('Campaign Detail'), findsOneWidget);
         expect(find.text('No reach in the last seven days'), findsOneWidget);
+        _namesNoAmount();
         expect(find.text('Data appears once the ad runs'), findsNothing);
         expect(find.textContaining('starts running'), findsNothing);
       });
@@ -483,7 +545,7 @@ void main() {
     final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
     final made = await _approvedUnpaid(ads);
     for (final (notice, shown) in <(String, String)>[
-      ("Corset Campaign wasn't approved", 'Not approved'),
+      ("Corset Campaign wasn't approved", 'Not Approved'),
       ('Adire shirt was approved', 'Your ad passed our check.'),
     ]) {
       await _open(
@@ -499,6 +561,21 @@ void main() {
       expect(find.text(shown), findsOneWidget, reason: notice);
       _promisesNoRun();
     }
+  });
+
+  testWidgets('where promotion is sold, rows name amounts and Scheduled '
+      'lists ads that are not paid yet', (tester) async {
+    final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
+    await _approvedUnpaid(ads);
+    await _open(tester, '/ads', report: Capabilities.all, ads: ads);
+    expect(find.textContaining('₦'), findsWidgets);
+    await tester.tap(find.text('Scheduled'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adire shirt'), findsOneWidget);
+    expect(find.text('Satin Slip Launch'), findsOneWidget);
+    routerOf(tester).go('/ads/cmp-adaora-mermaid');
+    await tester.pumpAndSettle();
+    expect(find.text('₦8,400 of ₦12,500 spent'), findsOneWidget);
   });
 
   testWidgets('where promotion is sold, an unpaid ad opened as its '

@@ -192,13 +192,13 @@ class _Body extends StatelessWidget {
       ),
       CampaignStatus.rejected when !buy => (
         ReviewResult.rejected,
-        'Not approved',
+        'Not Approved',
         'Something in this ad breaks our rules. If you think we got it wrong, '
             'ask for another look.',
       ),
       CampaignStatus.rejected => (
         ReviewResult.rejected,
-        'Needs changes',
+        'Needs Changes',
         'Something in this ad breaks our rules. Fix it and send it again.',
       ),
       CampaignStatus.approved when !c.paid => (

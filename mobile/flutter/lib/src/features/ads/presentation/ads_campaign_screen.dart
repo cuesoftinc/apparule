@@ -217,9 +217,12 @@ class _Body extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: SpendBar(
-            spentLabel:
-                '${formatMoney(c.spentMinor, currency: c.currency)} of '
-                '${formatMoney(c.budgetMinor, currency: c.currency)} spent',
+            // A store build names no amount, only how much has run.
+            spentLabel: buy
+                ? '${formatMoney(c.spentMinor, currency: c.currency)} of '
+                      '${formatMoney(c.budgetMinor, currency: c.currency)} '
+                      'spent'
+                : 'Budget spent',
             percentLabel: percent,
             fraction: fraction,
             state: switch (c.status) {

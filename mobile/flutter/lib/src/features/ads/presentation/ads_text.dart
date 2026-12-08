@@ -74,10 +74,11 @@ bool campaignAtReview(Campaign c) => switch (c.status) {
 };
 
 /// "₦8,400 of ₦12,500", or "Starts 10 Dec" before it runs. Where [buy] is
-/// off (a store build) an approved ad waiting for payment has no line: nothing
-/// in the app can make it start.
+/// off (a store build) the line names no amount: an ad not paid for has none
+/// (nothing in the app can pay for or start it), a paid one waiting to run
+/// says when it starts, and one that runs or ran shows its dates.
 String? campaignSpendLine(Campaign c, {bool buy = true}) {
-  if (c.status == CampaignStatus.approved && !c.paid && !buy) return null;
+  if (!buy) return _storeLine(c);
   if (c.status == CampaignStatus.scheduled ||
       c.status == CampaignStatus.approved) {
     final start = c.startsAt;
@@ -90,6 +91,17 @@ String? campaignSpendLine(Campaign c, {bool buy = true}) {
   }
   return '${formatMoney(c.spentMinor, currency: c.currency)} of '
       '${formatMoney(c.budgetMinor, currency: c.currency)}';
+}
+
+String? _storeLine(Campaign c) {
+  if (!c.paid) return null;
+  if (c.status == CampaignStatus.scheduled ||
+      c.status == CampaignStatus.approved) {
+    final start = c.startsAt;
+    return start == null ? null : 'Starts ${formatDayMonth(start.toLocal())}';
+  }
+  final dates = campaignDates(c);
+  return dates.isEmpty ? null : dates;
 }
 
 /// "10 to 17 Dec 2026, 09:00" for a campaign's dates.

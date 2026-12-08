@@ -75,10 +75,15 @@ class AdsManagerScreen extends ConsumerStatefulWidget {
 class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
   _Filter _filter = _Filter.all;
 
-  bool _matches(Campaign c) => switch (_filter) {
+  /// Where [buy] is off (a store build) Scheduled lists only paid ads that
+  /// will run: nothing in that build can pay for one in review or approved.
+  bool _matches(Campaign c, {required bool buy}) => switch (_filter) {
     _Filter.all => true,
     _Filter.active =>
       c.status == CampaignStatus.active || c.status == CampaignStatus.paused,
+    _Filter.scheduled when !buy =>
+      c.status == CampaignStatus.scheduled ||
+          (c.status == CampaignStatus.approved && c.paid),
     _Filter.scheduled =>
       c.status == CampaignStatus.scheduled ||
           c.status == CampaignStatus.approved ||
@@ -139,7 +144,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
               : null,
         ),
         AsyncData(:final value) => _Body(
-          campaigns: value.where(_matches).toList(),
+          campaigns: value.where((c) => _matches(c, buy: buy)).toList(),
           filter: _filter,
           onFilter: (f) => setState(() => _filter = f),
         ),
