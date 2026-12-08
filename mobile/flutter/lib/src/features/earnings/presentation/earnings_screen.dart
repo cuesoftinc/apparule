@@ -93,7 +93,7 @@ class EarningsScreen extends ConsumerWidget {
             kind: EmptyStateKind.earningsDesigner,
             onCta: () => const DesignerOnboardingRoute().push<void>(context),
           ),
-          AsyncError() => AppLoadFailed(
+          AsyncError() => YouLoadFailed(
             message: l10n.screenLoadFailed,
             retryLabel: l10n.screenRetry,
             onRetry: () => ref.invalidate(earningsViewModelProvider),

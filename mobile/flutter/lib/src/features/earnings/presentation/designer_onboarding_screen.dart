@@ -99,9 +99,7 @@ class _DesignerOnboardingScreenState
         AppTextField(
           label: l10n.designerOnboardingUsername,
           controller: _username,
-          helperText: l10n.designerOnboardingUsernameHelper(
-            _username.text,
-          ),
+          helperText: l10n.designerOnboardingUsernameHelper(_username.text),
           autofillHints: const <String>[AutofillHints.username],
           onChanged: (_) => setState(() {}),
         ),
@@ -113,9 +111,7 @@ class _DesignerOnboardingScreenState
         ),
         Text(
           l10n.designerOnboardingFooter,
-          style: typography.caption.copyWith(
-            color: colors.textSecondary,
-          ),
+          style: typography.caption.copyWith(color: colors.textSecondary),
         ),
       ],
     );

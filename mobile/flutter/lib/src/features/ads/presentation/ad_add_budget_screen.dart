@@ -149,7 +149,7 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
         backLabel: AdsText.back,
         body: c == null
             ? (ref.watch(adsCampaignProvider(widget.id)).hasError
-                  ? AppLoadFailed(
+                  ? YouLoadFailed(
                       message: 'Could not load this campaign',
                       retryLabel: AdsText.retry,
                       onRetry: () =>
@@ -205,17 +205,21 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                   const SizedBox(height: AppSpaceTokens.s20),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: CheckoutPaymentBox(
-                      state: _pay,
-                      amount: amountText,
-                      title: 'Pay for Ad',
-                      actionLabel: _pay == CheckoutState.error
-                          ? 'Try Again'
-                          : 'Pay $amountText',
-                      message: _message,
-                      onAction: minor == null || below || _estimating
-                          ? null
-                          : () => _payNow(c),
+                    // An iPad window: the box at its designed width.
+                    child: youDesignedWidth(
+                      context,
+                      CheckoutPaymentBox(
+                        state: _pay,
+                        amount: amountText,
+                        title: 'Pay for Ad',
+                        actionLabel: _pay == CheckoutState.error
+                            ? 'Try Again'
+                            : 'Pay $amountText',
+                        message: _message,
+                        onAction: minor == null || below || _estimating
+                            ? null
+                            : () => _payNow(c),
+                      ),
                     ),
                   ),
                 ],

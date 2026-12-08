@@ -44,8 +44,9 @@ void main() {
     MeasurementRepositoryFake? measurementRepository,
     Map<String, Object> preferences = const <String, Object>{},
   }) async {
-    // Tall surface: the ListView virtualizes below the default 600px.
-    tester.view.physicalSize = const Size(800, 1700);
+    // A tall phone: the ListView virtualizes below the default 600px, and
+    // a window 600 or wider is an iPad, which draws the 3D body band too.
+    tester.view.physicalSize = const Size(400, 1700);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await pumpBootedApp(

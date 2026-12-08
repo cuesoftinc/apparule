@@ -5,7 +5,6 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -112,7 +111,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                     kind: EmptyStateKind.profileUnavailable,
                     onBack: () => leaveScreen(context),
                   ),
-                AsyncError() => AppLoadFailed(
+                AsyncError() => YouLoadFailed(
                   message: l10n.screenLoadFailed,
                   retryLabel: l10n.screenRetry,
                   onRetry: () => ref.invalidate(

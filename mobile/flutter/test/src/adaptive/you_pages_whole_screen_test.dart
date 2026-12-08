@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
@@ -24,7 +25,8 @@ import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show ListView, TextField;
+import 'package:material_ui/material_ui.dart'
+    show EditableText, ListView, SizedBox;
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
@@ -50,7 +52,17 @@ class YouPage {
     this.ads,
     this.vault,
     this.overrides = const <Override>[],
+    this.sharedSheet = false,
+    this.onPhone = true,
   });
+
+  /// The page shows the app's shared picker sheet, whose card and Done the
+  /// sheet's own lock owns: its buttons are not this page's.
+  final bool sharedSheet;
+
+  /// Checked on the phone too; the campaign steps reach their controls by
+  /// the iPad page's taps, and the phone steps keep their own tests.
+  final bool onPhone;
 
   final List<Override> overrides;
 
@@ -101,7 +113,7 @@ Future<void> Function(WidgetTester) _campaignStep(int step) => (tester) async {
     final money = find.byType(MoneyInput);
     if (money.evaluate().isNotEmpty) {
       await tester.enterText(
-        find.descendant(of: money, matching: find.byType(TextField)).first,
+        find.descendant(of: money, matching: find.byType(EditableText)).first,
         '12000',
       );
       await tester.pumpAndSettle(const Duration(milliseconds: 400));
@@ -114,6 +126,16 @@ Future<void> Function(WidgetTester) _campaignStep(int step) => (tester) async {
     findsOneWidget,
     reason: 'New Campaign did not reach step $step',
   );
+};
+
+/// The Budget and Dates step with [label]'s picker open.
+Future<void> Function(WidgetTester) _picker(String label) => (tester) async {
+  await _campaignStep(3)(tester);
+  final select = find.widgetWithText(UnderlineSelect, label);
+  await tester.ensureVisible(select.first);
+  await tester.pumpAndSettle();
+  await tester.tap(select.first);
+  await tester.pumpAndSettle();
 };
 
 Future<void> _boost(WidgetTester tester) async {
@@ -162,6 +184,15 @@ class _EmptyVault extends MeasurementRepositoryFake {
 
 final List<YouPage> youPages = <YouPage>[
   const YouPage('own profile', '/profile', filled: false),
+  YouPage(
+    'ads new start date picker',
+    '/ads/new',
+    designer: true,
+    filled: false,
+    sharedSheet: true,
+    onPhone: false,
+    before: _picker('Start Date'),
+  ),
   for (final mode in <String>['loading', 'empty', 'error'])
     YouPage(
       'own profile $mode',
@@ -227,6 +258,7 @@ final List<YouPage> youPages = <YouPage>[
       'new campaign $name',
       '/ads/new',
       designer: true,
+      onPhone: false,
       before: _campaignStep(step),
     ),
   const YouPage('ad receipts', '/ads/receipts', designer: true),
@@ -385,7 +417,7 @@ void main() {
           if (page.filled) {
             await expectWholeScreen(tester, reason: page.name);
           }
-          _expectDesignedButtons(tester, page.name);
+          if (!page.sharedSheet) _expectDesignedButtons(tester, page.name);
         });
 
         testWidgets('${page.name} lays out at 2x text', (tester) async {
@@ -401,13 +433,20 @@ void main() {
       await _open(tester, const YouPage('vault', '/vault'), size.size);
       expect(find.byType(YourBodyStage), findsOneWidget);
       expect(find.text('No 3D body yet'), findsNothing);
-      expect(find.text('Bust'), findsOneWidget);
-      expect(find.text('Waist'), findsOneWidget);
+      final stage = find.byType(YourBodyStage);
+      for (final label in <String>['Bust', 'Waist']) {
+        expect(
+          find.descendant(of: stage, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
     });
   }
 
   testWidgets('a phone keeps the phone layout', (tester) async {
-    for (final page in youPages) {
+    for (final page in youPages.where((page) => page.onPhone)) {
+      // A fresh scope for each page: the state pages carry overrides.
+      await tester.pumpWidget(const SizedBox.shrink());
       await _open(tester, page, const Size(375, 812));
       expect(tester.takeException(), isNull, reason: page.name);
       expect(find.byType(AppSideRail), findsNothing, reason: page.name);

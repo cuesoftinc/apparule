@@ -52,7 +52,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
             kind: EmptyStateKind.adReceipts,
           ),
           AsyncData(:final value) => _list(context, value),
-          AsyncError() => AppLoadFailed(
+          AsyncError() => YouLoadFailed(
             message: 'Could not load your receipts',
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsReceiptsProvider),

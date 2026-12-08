@@ -99,7 +99,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
         ),
         body: c == null
             ? (state.hasError
-                  ? AppLoadFailed(
+                  ? YouLoadFailed(
                       message: 'Could not load this campaign',
                       retryLabel: AdsText.retry,
                       onRetry: () =>
@@ -181,18 +181,6 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     ];
   }
 
-  /// The payment box on a phone, or at its designed width from the start
-  /// on an iPad window (C84).
-  Widget _boxWidth(BuildContext context, Widget box) => isYouWide(context)
-      ? Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 375),
-            child: box,
-          ),
-        )
-      : box;
-
   List<Widget> _payment(BuildContext context, Campaign c, String amount) {
     final colors = context.appColors;
     final type = context.appType;
@@ -201,7 +189,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         // An iPad window: the box at its designed width, from the start.
-        child: _boxWidth(
+        child: youDesignedWidth(
           context,
           CheckoutPaymentBox(
             state: _state,

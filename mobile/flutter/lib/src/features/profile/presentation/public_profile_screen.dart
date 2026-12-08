@@ -9,7 +9,6 @@ import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
@@ -75,9 +74,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 ProfileMenuEntry(
                   AppIcons.share,
                   'Share Profile',
-                  () => unawaited(
-                    shareProfile(context, profile.username),
-                  ),
+                  () => unawaited(shareProfile(context, profile.username)),
                 ),
                 if (profile.isDesigner &&
                     (state.value?.posts.isNotEmpty ?? false))
@@ -145,7 +142,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                       kind: EmptyStateKind.profileUnavailable,
                       onBack: () => leaveScreen(context),
                     ),
-                  AsyncError() => AppLoadFailed(
+                  AsyncError() => YouLoadFailed(
                     message: l10n.screenLoadFailed,
                     retryLabel: l10n.screenRetry,
                     onRetry: () => ref.invalidate(
@@ -239,30 +236,22 @@ class _PublicBody extends ConsumerWidget {
           tab != ProfileTab.looks &&
           ref
               .watch(
-                profileTilesProvider((
-                  username: profile.username,
-                  tab: tab,
-                )),
+                profileTilesProvider((username: profile.username, tab: tab)),
               )
               .isLoading,
       stats: <ProfileStat>[
-        ProfileStat(
-          figure: formatCount(profile.postsCount),
-          label: 'Looks',
-        ),
+        ProfileStat(figure: formatCount(profile.postsCount), label: 'Looks'),
         ProfileStat(
           figure: formatCount(profile.followersCount),
           label: 'Followers',
-          onPressed: () => FollowersRoute(
-            username: profile.username,
-          ).push<void>(context),
+          onPressed: () =>
+              FollowersRoute(username: profile.username).push<void>(context),
         ),
         ProfileStat(
           figure: formatCount(profile.followingCount),
           label: 'Following',
-          onPressed: () => FollowingRoute(
-            username: profile.username,
-          ).push<void>(context),
+          onPressed: () =>
+              FollowingRoute(username: profile.username).push<void>(context),
         ),
       ],
       primaryLabel: profile.isDesigner && !profile.viewerIsSelf

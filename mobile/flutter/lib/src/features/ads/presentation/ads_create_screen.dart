@@ -613,7 +613,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                           const DesignerOnboardingRoute().push<void>(context),
                     ))
             : _editFailed
-            ? AppLoadFailed(
+            ? YouLoadFailed(
                 message: 'Could not load this campaign',
                 retryLabel: AdsText.retry,
                 onRetry: () => context.pop(),
@@ -733,7 +733,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       else
         switch (posts) {
           AsyncData(:final value) => _postGrid(context, value),
-          AsyncError() => AppLoadFailed(
+          AsyncError() => YouLoadFailed(
             message: 'Could not load your posts',
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsOwnPostsProvider),

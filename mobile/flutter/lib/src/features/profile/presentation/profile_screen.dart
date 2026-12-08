@@ -5,7 +5,6 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -133,7 +132,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       kind: EmptyStateKind.profileUnavailable,
                       onBack: () => leaveScreen(context),
                     ),
-                  AsyncError() => AppLoadFailed(
+                  AsyncError() => YouLoadFailed(
                     message: l10n.screenLoadFailed,
                     retryLabel: l10n.screenRetry,
                     onRetry: () => ref.invalidate(profileViewModelProvider),

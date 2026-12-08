@@ -170,7 +170,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           kind: EmptyStateKind.adsDesignerOnly,
           onCta: () => const DesignerOnboardingRoute().push<void>(context),
         ),
-        AsyncError() => AppLoadFailed(
+        AsyncError() => YouLoadFailed(
           message: AdsText.loadFailed,
           retryLabel: AdsText.retry,
           onRetry: () => ref.invalidate(adsCampaignsProvider),
@@ -374,9 +374,7 @@ class _Body extends ConsumerWidget {
             minColumn: 320,
             maxColumns: onOpen == null ? 2 : 1,
             gap: AppSpaceTokens.s8,
-            children: <Widget>[
-              for (final c in campaigns) row(c),
-            ],
+            children: <Widget>[for (final c in campaigns) row(c)],
           ),
         ],
       ),

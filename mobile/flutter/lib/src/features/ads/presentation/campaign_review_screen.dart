@@ -50,7 +50,7 @@ class CampaignReviewScreen extends ConsumerWidget {
         ),
         body: switch (state) {
           AsyncData(:final value) => _Body(campaign: value),
-          AsyncError() => AppLoadFailed(
+          AsyncError() => YouLoadFailed(
             message: 'Could not load this campaign',
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsCampaignProvider(id)),

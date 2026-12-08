@@ -197,6 +197,17 @@ class _VaultSkeleton extends StatelessWidget {
           onBack: () => _goBack(context),
           backLabel: l10n.captureBack,
         ),
+        // A medium iPad window: the 3D body band's own loading drawing.
+        if (!context.windowClass.isCompact && !context.windowClass.isExpanded)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+            ),
+            child: YourBodyBand(),
+          ),
         const Padding(
           padding: EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s20,
@@ -217,7 +228,9 @@ class _VaultSkeleton extends StatelessWidget {
           ),
         ),
         const Expanded(
-          child: Padding(
+          // The rows run on under the buttons when the band takes the room.
+          child: SingleChildScrollView(
+            physics: NeverScrollableScrollPhysics(),
             padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             child: Column(
               children: <Widget>[

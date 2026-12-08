@@ -204,8 +204,11 @@ class _Body extends ConsumerWidget {
         hasData: hasData,
         selected: selected,
         day: day,
+        // The page above the chart is about 380 tall at 1x text; the chart
+        // takes the rest, and the page scrolls at large text.
         chartHeight: portraitPage
-            ? (box.maxHeight * 0.42).clamp(160.0, 560.0)
+            ? (box.maxHeight - MediaQuery.textScalerOf(context).scale(380))
+                  .clamp(160.0, 720.0)
             : null,
       ),
     );

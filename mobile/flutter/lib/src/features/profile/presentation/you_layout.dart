@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -336,3 +337,51 @@ class YouMediaScaffold extends StatelessWidget {
     );
   }
 }
+
+/// [AppLoadFailed] on a You page: on an iPad window the message and its
+/// Retry keep their designed width in the middle of the page (C84) instead
+/// of a Retry stretched across the region.
+class YouLoadFailed extends StatelessWidget {
+  const YouLoadFailed({
+    required this.message,
+    required this.retryLabel,
+    required this.onRetry,
+    super.key,
+  });
+
+  final String message;
+  final String retryLabel;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = AppLoadFailed(
+      message: message,
+      retryLabel: retryLabel,
+      onRetry: onRetry,
+    );
+    if (!isYouWide(context)) return failed;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: failed,
+      ),
+    );
+  }
+}
+
+/// [child] (a payment box or a card with its own button) as on a phone, or
+/// at its designed width from the page's start on an iPad window (C84).
+Widget youDesignedWidth(
+  BuildContext context,
+  Widget child, {
+  double maxWidth = 375,
+}) => isYouWide(context)
+    ? Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: child,
+        ),
+      )
+    : child;
