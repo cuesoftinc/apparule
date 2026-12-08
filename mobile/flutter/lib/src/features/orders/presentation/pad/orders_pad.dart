@@ -158,12 +158,10 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
         builder: (context, box) {
           // Across the region (no list beside an order) the cards stand in
           // as many columns as fit, so the list uses the width (C84).
-          final columns = widget.inPanes
-              ? 1
-              : ((box.maxWidth - 2 * kPadInset + AppSpaceTokens.s16) /
-                        (kOrdersCardMin + AppSpaceTokens.s16))
-                    .floor()
-                    .clamp(1, 4);
+          final columns = ordersColumns(
+            box.maxWidth,
+            inPanes: widget.inPanes,
+          );
           final rows = (visible.length / columns).ceil();
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(
@@ -207,7 +205,7 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
           ),
         ),
       ),
-      _ => const _OrdersSkeleton(),
+      _ => _OrdersSkeleton(inPanes: widget.inPanes),
     };
 
     return PadPage(
@@ -281,46 +279,68 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
 
 /// The loading state in the loaded layout: three card blocks.
 class _OrdersSkeleton extends StatelessWidget {
-  const _OrdersSkeleton();
+  const _OrdersSkeleton({required this.inPanes});
 
+  final bool inPanes;
+
+  static const Widget _card = PadCard(
+    child: Row(
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        AppBone(height: 64, width: 64),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              AppBone(height: 10, width: 180),
+              AppBone(height: 10, width: 120),
+              AppBone(height: 10, width: 80),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// The loading list in the loaded list's columns, its rows down the
+  /// whole pane or region (C84).
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        kPadInset,
-        AppSpaceTokens.s8,
-        kPadInset,
-        0,
-      ),
-      children: <Widget>[
-        for (var i = 0; i < 3; i++)
-          const Padding(
-            padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
-            child: PadCard(
-              child: Row(
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  AppBone(height: 64, width: 64),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpaceTokens.s8,
-                      children: <Widget>[
-                        AppBone(height: 10, width: 180),
-                        AppBone(height: 10, width: 120),
-                        AppBone(height: 10, width: 80),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = ordersColumns(box.maxWidth, inPanes: inPanes);
+        return ListView.separated(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(
+            kPadInset,
+            AppSpaceTokens.s8,
+            kPadInset,
+            0,
           ),
-      ],
+          itemCount: 12,
+          separatorBuilder: (context, index) =>
+              const SizedBox(height: AppSpaceTokens.s16),
+          itemBuilder: (context, row) => Row(
+            spacing: AppSpaceTokens.s16,
+            children: <Widget>[
+              for (var i = 0; i < columns; i++) const Expanded(child: _card),
+            ],
+          ),
+        );
+      },
     );
   }
 }
+
+/// The columns of order cards in a list [width] wide: one beside an open
+/// order, else as many [kOrdersCardMin] cards as fit across, up to four.
+int ordersColumns(double width, {required bool inPanes}) => inPanes
+    ? 1
+    : ((width - 2 * kPadInset + AppSpaceTokens.s16) /
+              (kOrdersCardMin + AppSpaceTokens.s16))
+          .floor()
+          .clamp(1, 4);
 
 /// One order on the iPad Orders list: the look, the title, who it is with,
 /// the price and the state badge.
@@ -490,7 +510,11 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
           widget.secondary ??
           (open == null
               ? const PadPage(title: '', body: PadOrderDetailSkeleton())
-              : OrderDetailPad(key: ValueKey<String>(open), orderId: open)),
+              : OrderDetailPad(
+                  key: ValueKey<String>(open),
+                  orderId: open,
+                  inPane: true,
+                )),
     );
   }
 }

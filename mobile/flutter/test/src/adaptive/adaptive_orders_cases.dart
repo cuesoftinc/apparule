@@ -360,7 +360,7 @@ final List<OrdersCase> ordersCases = <OrdersCase>[
   }),
   OrdersCase('7u', 'Order Detail Details', (t, s, {dark = false}) async {
     await _detail(t, s, 'in_progress', dark: dark);
-    await _tap(t, find.byType(PadOrderSummary));
+    await _tap(t, find.byType(PadOrderLook));
   }),
   OrdersCase(
     '7v',

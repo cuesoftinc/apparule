@@ -5,7 +5,6 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
@@ -40,9 +39,17 @@ enum _Page { order, details, dispute }
 /// The measurement, delivery and notes page and the dispute form open in
 /// place of it, and Back returns.
 class OrderDetailPad extends ConsumerStatefulWidget {
-  const OrderDetailPad({required this.orderId, super.key});
+  const OrderDetailPad({
+    required this.orderId,
+    this.inPane = false,
+    super.key,
+  });
 
   final String orderId;
+
+  /// Beside the Orders list: the list's Back is the way out, so the order
+  /// draws none of its own (its details and dispute pages keep theirs).
+  final bool inPane;
 
   @override
   ConsumerState<OrderDetailPad> createState() => _OrderDetailPadState();
@@ -84,34 +91,19 @@ class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
       return PadPage(
         title: title,
         onBack: () => setState(() => _page = _Page.order),
-        body: PadScroll(
-          top: AppSpaceTokens.s16,
-          children: <Widget>[_Details(order: state.value!.order)],
+        body: _OrderColumns(
+          look: PadOrderLook(order: state.value!.order),
+          story: _Details(order: state.value!.order),
         ),
       );
     }
 
-    final pinned = context.windowClass.isExpanded;
-    final loaded = state.value;
     return PadPage(
       title: title,
-      onBack: _leave,
-      footer: pinned && loaded != null
-          ? PadFooter(
-              child: _Actions(
-                order: loaded.order,
-                paying: loaded.paying,
-                onDispute: () => setState(() => _page = _Page.dispute),
-                viewModel: ref.read(
-                  orderDetailViewModelProvider(widget.orderId).notifier,
-                ),
-              ),
-            )
-          : null,
+      onBack: widget.inPane ? null : _leave,
       body: switch (state) {
         AsyncData(:final value) => _OrderPage(
           state: value,
-          pinned: pinned,
           onDetails: () => setState(() => _page = _Page.details),
           onDispute: () => setState(() => _page = _Page.dispute),
         ),
@@ -140,46 +132,116 @@ class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
   }
 }
 
-/// The loading state in the loaded layout: three card blocks (also the
+/// The narrowest an order page sets its look beside its progress; a
+/// narrower page stacks them.
+const double kOrderColumnsMin = 480;
+
+/// An order page's two columns in a page [width] wide: the look (40%, 200
+/// to 400) and, after the gap, the state, progress and actions.
+({double look, double gap}) orderColumns(double width) {
+  final inner = width - 2 * kPadInset;
+  return (
+    look: (inner * 0.4).clamp(200.0, 400.0).roundToDouble(),
+    gap: inner >= 640 ? AppSpaceTokens.s40 : AppSpaceTokens.s24,
+  );
+}
+
+/// An order page's body: the look and, beside it from [kOrderColumnsMin]
+/// (under it when narrower), the [story], then [below] across the page; it
+/// scrolls as one.
+class _OrderColumns extends StatelessWidget {
+  const _OrderColumns({
+    required this.look,
+    required this.story,
+    this.below,
+    this.physics,
+  });
+
+  final Widget look;
+  final Widget story;
+
+  /// Under both columns, across the page.
+  final Widget? below;
+  final ScrollPhysics? physics;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = orderColumns(box.maxWidth);
+        final side = box.maxWidth - 2 * kPadInset >= kOrderColumnsMin;
+        return SingleChildScrollView(
+          physics: physics,
+          padding: const EdgeInsets.fromLTRB(
+            kPadInset,
+            AppSpaceTokens.s16,
+            kPadInset,
+            AppSpaceTokens.s32,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpaceTokens.s24,
+            children: <Widget>[
+              if (side)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(width: columns.look, child: look),
+                    SizedBox(width: columns.gap),
+                    Expanded(child: story),
+                  ],
+                )
+              else ...<Widget>[look, story],
+              ?below,
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The loading state in the loaded layout: the look's picture and lines
+/// beside the notice, the progress steps and a button, as bones (also the
 /// order pane beside a loading Orders list).
 class PadOrderDetailSkeleton extends StatelessWidget {
   const PadOrderDetailSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        kPadInset,
-        AppSpaceTokens.s8,
-        kPadInset,
-        0,
-      ),
-      children: <Widget>[
-        for (var i = 0; i < 3; i++)
-          const Padding(
-            padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
-            child: PadCard(
-              child: Row(
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  AppBone(height: 64, width: 64),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpaceTokens.s8,
-                      children: <Widget>[
-                        AppBone(height: 10, width: 180),
-                        AppBone(height: 10, width: 120),
-                        AppBone(height: 10, width: 80),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return const _OrderColumns(
+      physics: NeverScrollableScrollPhysics(),
+      look: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          AspectRatio(
+            aspectRatio: 4 / 5,
+            child: AppBone(height: double.infinity),
           ),
-      ],
+          SizedBox(height: AppSpaceTokens.s4),
+          AppBone(height: 12, width: 180),
+          AppBone(height: 10, width: 120),
+          AppBone(height: 12, width: 80),
+        ],
+      ),
+      story: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s16,
+        children: <Widget>[
+          AppBone(height: 10, width: 200),
+          AppBone(height: 10, width: 260),
+          SizedBox(height: AppSpaceTokens.s8),
+          AppBone(height: 10, width: 120),
+          AppBone(height: 10, width: 120),
+          AppBone(height: 10, width: 120),
+          AppBone(height: 10, width: 120),
+          AppBone(height: 10, width: 120),
+          AppBone(height: 10, width: 120),
+          SizedBox(height: AppSpaceTokens.s8),
+          AppBone(height: 52, width: 240),
+        ],
+      ),
     );
   }
 }
@@ -187,15 +249,11 @@ class PadOrderDetailSkeleton extends StatelessWidget {
 class _OrderPage extends ConsumerWidget {
   const _OrderPage({
     required this.state,
-    required this.pinned,
     required this.onDetails,
     required this.onDispute,
   });
 
   final OrderDetailState state;
-
-  /// The actions sit pinned under the page (beside the list), not in it.
-  final bool pinned;
   final VoidCallback onDetails;
   final VoidCallback onDispute;
 
@@ -203,33 +261,140 @@ class _OrderPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final order = state.order;
     final l10n = context.l10n;
-    return PadScroll(
-      top: pinned ? AppSpaceTokens.s16 : AppSpaceTokens.s40,
-      children: <Widget>[
-        PadOrderSummary(order: order, onPressed: onDetails),
-        const SizedBox(height: AppSpaceTokens.s16),
-        _Notice(order: order),
-        const SizedBox(height: AppSpaceTokens.s24),
-        Text(
-          l10n.padProgress,
-          style: context.appType.bodyStrong.copyWith(
-            color: context.appColors.textPrimary,
+    return _OrderColumns(
+      // The measurements, delivery and notes follow across the page, so a
+      // tall window shows the whole order (C84); the look still opens them
+      // as their own page.
+      below: _Details(order: order),
+      look: PadOrderLook(order: order, onPressed: onDetails),
+      story: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _Notice(order: order),
+          const SizedBox(height: AppSpaceTokens.s24),
+          Text(
+            l10n.padProgress,
+            style: context.appType.bodyStrong.copyWith(
+              color: context.appColors.textPrimary,
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s16),
-        _Timeline(order: order),
-        if (!pinned) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s16),
-          _Actions(
-            order: order,
-            paying: state.paying,
-            onDispute: onDispute,
-            viewModel: ref.read(
-              orderDetailViewModelProvider(order.id).notifier,
+          _Timeline(order: order),
+          const SizedBox(height: AppSpaceTokens.s24),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kPadButtonMax),
+              child: _Actions(
+                order: order,
+                paying: state.paying,
+                onDispute: onDispute,
+                viewModel: ref.read(
+                  orderDetailViewModelProvider(order.id).notifier,
+                ),
+              ),
             ),
           ),
         ],
-      ],
+      ),
+    );
+  }
+}
+
+/// The order's look as the page's picture: the photo whole at 4:5, then
+/// its title, who it is with, the price and the state badge. Tapping it
+/// opens the measurements, delivery and notes.
+class PadOrderLook extends StatelessWidget {
+  const PadOrderLook({required this.order, this.onPressed, super.key});
+
+  final Order order;
+  final VoidCallback? onPressed;
+
+  /// The picture's box, for layout tests.
+  @visibleForTesting
+  static const Key mediaKey = ValueKey<String>('order-look-media');
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final counterparty = order.viewerRole == OrderRole.customer
+        ? l10n.ordersDesignerLine(order.designer.username)
+        : l10n.ordersCustomerLine(order.customer.username);
+    final amount = order.displayAmountCents;
+    return PadCard(
+      padding: EdgeInsets.zero,
+      onPressed: onPressed,
+      semanticLabel: '${order.orderNumber} ${order.post.caption}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(context.appRadii.lg),
+            ),
+            child: AspectRatio(
+              key: mediaKey,
+              aspectRatio: 4 / 5,
+              child: ColoredBox(
+                color: colors.bgRaised,
+                child: Image(
+                  image: seedMediaImage(order.post.thumbUrl),
+                  fit: BoxFit.cover,
+                  semanticLabel: order.post.caption,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  order.post.caption,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpaceTokens.s4),
+                Text(
+                  counterparty,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+                const SizedBox(height: AppSpaceTokens.s8),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        amount == null
+                            ? ''
+                            : formatMoney(amount, currency: order.currency),
+                        maxLines: 1,
+                        style: type.price.copyWith(
+                          color: colors.textPrimary,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ),
+                    AppTrailingCap(
+                      child: AppBadge(
+                        label: statusPillOf(order.status).label,
+                        kind: _badgeOf(order.status),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -996,76 +1161,86 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final pinned = context.windowClass.isExpanded;
-    final submit = Button(
-      label: l10n.padDisputeSubmit,
-      expand: true,
-      loading: _sending,
-      onPressed: _reason == null ? null : () => unawaited(_submit()),
+    final order = ref
+        .watch(orderDetailViewModelProvider(widget.orderId))
+        .value
+        ?.order;
+    final submit = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kPadButtonMax),
+        child: Button(
+          label: l10n.padDisputeSubmit,
+          expand: true,
+          loading: _sending,
+          onPressed: _reason == null ? null : () => unawaited(_submit()),
+        ),
+      ),
+    );
+    final form = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (_failed)
+          PadNotice(
+            icon: AppIcons.alertCircle,
+            tone: colors.stateDanger,
+            title: l10n.padDisputeFailedTitle,
+            body: l10n.padDisputeFailedBody,
+          ),
+        PadSelectField(
+          label: l10n.padDisputeReason,
+          value: _reason == null ? null : disputeReasonLabel(context, _reason!),
+          hintText: l10n.disputeReasonPlaceholder,
+          onPressed: () async {
+            final picked = await showAppSelectSheet<DisputeReason>(
+              context,
+              title: l10n.padDisputeReason,
+              selected: _reason,
+              options: <AppSelectOption<DisputeReason>>[
+                for (final reason in DisputeReason.values)
+                  AppSelectOption<DisputeReason>(
+                    value: reason,
+                    label: disputeReasonLabel(context, reason),
+                  ),
+              ],
+            );
+            if (picked != null) setState(() => _reason = picked);
+          },
+        ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        AppTextField(
+          label: l10n.padDisputeDetails,
+          controller: _detail,
+          minLines: 1,
+          maxLines: 4,
+          maxLength: 500,
+          hintText: l10n.disputeDetailHint,
+          helperText: l10n.padDisputeHint,
+        ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Icon(AppIcons.camera, size: 24, color: colors.textSecondary),
+            Text(
+              l10n.padDisputeAddPhotos,
+              style: type.body.copyWith(color: colors.textPrimary),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpaceTokens.s24),
+        submit,
+      ],
     );
     return PadPage(
       title: l10n.padDisputeTitle,
       onBack: widget.onBack,
-      footer: pinned ? PadFooter(child: submit) : null,
-      body: PadScroll(
-        top: AppSpaceTokens.s16,
-        children: <Widget>[
-          if (_failed)
-            PadNotice(
-              icon: AppIcons.alertCircle,
-              tone: colors.stateDanger,
-              title: l10n.padDisputeFailedTitle,
-              body: l10n.padDisputeFailedBody,
+      body: order == null
+          ? PadScroll(top: AppSpaceTokens.s16, children: <Widget>[form])
+          : _OrderColumns(
+              look: PadOrderLook(order: order),
+              story: form,
             ),
-          PadSelectField(
-            label: l10n.padDisputeReason,
-            value: _reason == null
-                ? null
-                : disputeReasonLabel(context, _reason!),
-            hintText: l10n.disputeReasonPlaceholder,
-            onPressed: () async {
-              final picked = await showAppSelectSheet<DisputeReason>(
-                context,
-                title: l10n.padDisputeReason,
-                selected: _reason,
-                options: <AppSelectOption<DisputeReason>>[
-                  for (final reason in DisputeReason.values)
-                    AppSelectOption<DisputeReason>(
-                      value: reason,
-                      label: disputeReasonLabel(context, reason),
-                    ),
-                ],
-              );
-              if (picked != null) setState(() => _reason = picked);
-            },
-          ),
-          const SizedBox(height: AppSpaceTokens.s16),
-          AppTextField(
-            label: l10n.padDisputeDetails,
-            controller: _detail,
-            minLines: 1,
-            maxLines: 4,
-            maxLength: 500,
-            hintText: l10n.disputeDetailHint,
-            helperText: l10n.padDisputeHint,
-          ),
-          const SizedBox(height: AppSpaceTokens.s16),
-          Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              Icon(AppIcons.camera, size: 24, color: colors.textSecondary),
-              Text(
-                l10n.padDisputeAddPhotos,
-                style: type.body.copyWith(color: colors.textPrimary),
-              ),
-            ],
-          ),
-          if (!pinned) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s24),
-            submit,
-          ],
-        ],
-      ),
     );
   }
 }

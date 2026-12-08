@@ -51,7 +51,7 @@ void main() {
           expect(first.left, AdaptiveMetrics.splitStart + kPadInset);
           expect(first.width, list - 2 * kPadInset);
           expect(find.byType(OrderDetailPad), findsOneWidget);
-          final detail = tester.getRect(find.byType(PadOrderSummary));
+          final detail = tester.getRect(find.byType(PadOrderLook));
           expect(detail.left, AdaptiveMetrics.splitStart + list + kPadInset);
         } else {
           // Too narrow for the list beside an order: two columns of cards
@@ -170,7 +170,7 @@ void main() {
           '/orders/${orderIds['in_progress']}',
           orders: orders,
         );
-        await tester.tap(find.byType(PadOrderSummary));
+        await tester.tap(find.byType(PadOrderLook));
         await settle(tester);
         expect(find.text('Measurements'), findsOneWidget);
         await tester.drag(_detailsScroller(), const Offset(0, -200));
