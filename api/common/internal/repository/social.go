@@ -61,7 +61,7 @@ func DesignerByID(ctx context.Context, tx pgx.Tx, id string) (*DesignerRow, erro
 
 func DesignerByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL`, username))
+		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
 }
 
 // EnableDesigner creates the profile if missing and returns its id.
@@ -106,7 +106,7 @@ const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id J
 
 // notBlocked hides posts by designers the viewer blocked or who blocked the
 // viewer (data-model.md §6.2), and posts by suspended accounts.
-const notBlocked = ` AND a.suspended_at IS NULL AND NOT EXISTS (SELECT 1 FROM block b
+const notBlocked = ` AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM block b
 	WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))`
 
 func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]model.Post, error) {
@@ -360,7 +360,7 @@ type PostAuthor struct {
 // postReadable is the one rule for reading a post, its comments or reporting
 // them: not hidden, ready to play, and its author's account not suspended. p is
 // the post and a the account of its designer.
-const postReadable = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL`
+const postReadable = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`
 
 func GetPostAuthor(ctx context.Context, tx pgx.Tx, postID string) (*PostAuthor, error) {
 	var p PostAuthor
@@ -432,8 +432,8 @@ const commentFrom = `comment c JOIN account a ON a.id = c.author_id
 // account's comment: not hidden by moderation, its author active and not
 // blocked either way, and the same for the top-level comment a reply sits
 // under. $1 is the viewer; c is the comment, a its author, t and ta the thread top.
-const commentVisible = `NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)
-	AND (t.id IS NULL OR (NOT t.hidden_by_moderation AND ta.suspended_at IS NULL AND NOT app_blocked($1, ta.id)))`
+const commentVisible = `NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
+	AND (t.id IS NULL OR (NOT t.hidden_by_moderation AND ta.suspended_at IS NULL AND ta.parent_held IS NOT TRUE AND NOT app_blocked($1, ta.id)))`
 
 func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offset, limit int) ([]model.Comment, error) {
 	rows, err := tx.Query(ctx, `SELECT `+commentCols+`
@@ -575,7 +575,7 @@ func scanSummaries(rows pgx.Rows) ([]model.UserSummary, error) {
 func FollowersOf(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM follow fo JOIN account a ON a.id = fo.follower_id
 		LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE fo.designer_id = $2 AND a.suspended_at IS NULL ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
+		WHERE fo.designer_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -585,7 +585,7 @@ func FollowersOf(ctx context.Context, tx pgx.Tx, viewerID, designerID string, of
 func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM follow fo JOIN designer_profile d ON d.id = fo.designer_id
 		JOIN account a ON a.id = d.account_id
-		WHERE fo.follower_id = $2 AND a.suspended_at IS NULL ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, accountID, offset, limit)
+		WHERE fo.follower_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, accountID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -595,7 +595,7 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 // SuggestedDesigners are designers the viewer doesn't follow yet.
 func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.age_band = '18_plus'
+		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY (SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)
@@ -607,7 +607,7 @@ func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset,
 
 func SearchDesigners(ctx context.Context, tx pgx.Tx, viewerID, q string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.suspended_at IS NULL AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
+		WHERE a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY a.username OFFSET $3 LIMIT $4`, viewerID, "%"+escapeLike(strings.ToLower(q))+"%", offset, limit)
 	if err != nil {
@@ -621,7 +621,7 @@ func PublicAccount(ctx context.Context, tx pgx.Tx, username string) (id string, 
 	var location []byte
 	err = tx.QueryRow(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, a.bio, a.profile_location,
 			(SELECT count(*) FROM follow f WHERE f.follower_id = a.id)
-		FROM account a WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL`, username).
+		FROM account a WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username).
 		Scan(&id, &acc.Username, &acc.DisplayName, &acc.AvatarURL, &acc.Bio, &location, &acc.FollowingCount)
 	if len(location) > 0 {
 		acc.Location = &model.Location{}

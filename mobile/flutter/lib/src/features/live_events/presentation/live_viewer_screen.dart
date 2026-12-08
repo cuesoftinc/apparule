@@ -332,9 +332,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                     Button(
                       label: l10n.liveViewerBack,
                       expand: true,
-                      onPressed: () => unawaited(
-                        const RunwaysRoute().push<void>(context),
-                      ),
+                      onPressed: () =>
+                          unawaited(const RunwaysRoute().push<void>(context)),
                     )
                   else ...<Widget>[
                     if (stream?.lookPostId case final look?)
@@ -428,10 +427,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ),
         const SizedBox(width: AppSpaceTokens.s8),
         if (_ended)
-          LiveBadge(
-            kind: LiveBadgeKind.replay,
-            label: l10n.liveViewerReplay,
-          )
+          LiveBadge(kind: LiveBadgeKind.replay, label: l10n.liveViewerReplay)
         else
           const LiveBadge(),
         const SizedBox(width: AppSpaceTokens.s8),

@@ -161,9 +161,7 @@ class AdSummaryRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: (emphasis ? type.label : type.body).copyWith(
                 color: colors.textPrimary,
-                fontFeatures: const <FontFeature>[
-                  FontFeature.tabularFigures(),
-                ],
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ),

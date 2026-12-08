@@ -96,8 +96,11 @@ func (r *run) socialGlue(tx pgx.Tx) error {
 
 // glueAgeBands sets the band of every seeded account.
 func (r *run) glueAgeBands(tx pgx.Tx) error {
-	tag, err := tx.Exec(r.ctx, `UPDATE account SET age_band = CASE WHEN username = ANY($2) THEN '13_17' ELSE '18_plus' END, age_checked_at = $3
-		WHERE email LIKE '%@'||$1 AND age_band IS DISTINCT FROM CASE WHEN username = ANY($2) THEN '13_17' ELSE '18_plus' END`,
+	// A seeded minor's parent has approved it, so it shows the minors rules and not the wait for approval.
+	tag, err := tx.Exec(r.ctx, `UPDATE account SET age_band = CASE WHEN username = ANY($2) THEN '13_17' ELSE '18_plus' END, age_checked_at = $3,
+			parent_consent_state = CASE WHEN username = ANY($2) THEN 'approved' END
+		WHERE email LIKE '%@'||$1 AND (age_band IS DISTINCT FROM CASE WHEN username = ANY($2) THEN '13_17' ELSE '18_plus' END
+			OR parent_consent_state IS DISTINCT FROM CASE WHEN username = ANY($2) THEN 'approved' END)`,
 		EmailDomain, glueMinors, r.now)
 	if err != nil {
 		return err

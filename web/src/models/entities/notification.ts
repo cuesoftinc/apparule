@@ -2,7 +2,23 @@
 // derives from read_at IS NULL) + NotificationRow kinds (design.md §8.2b).
 
 export type NotificationKind =
-  "like" | "follow" | "comment" | "quote" | "status_change" | "payout";
+  | "like"
+  | "follow"
+  | "comment"
+  | "quote"
+  | "status_change"
+  | "payout"
+  // A parent or guardian approved or declined the account, or the link expired.
+  | "parent_consent_approved"
+  | "parent_consent_declined"
+  | "parent_consent_expired";
+
+/** The parent approval notices: they open Parent Approval and read the account again. */
+export const PARENT_CONSENT_NOTICES: readonly NotificationKind[] = [
+  "parent_consent_approved",
+  "parent_consent_declined",
+  "parent_consent_expired",
+];
 
 export interface Notification {
   id: string;

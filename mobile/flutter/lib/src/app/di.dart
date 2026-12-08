@@ -169,6 +169,7 @@ Dio _socialDio(Ref ref) {
 /// role (the feed/orders wave's seams).
 List<Override> fakeRepositoryOverrides({
   AuthRepository? authRepository,
+  AgeConsentRepository? ageConsentRepository,
   bool apiAuth = false,
   bool apiPosts = false,
   bool apiOrders = false,
@@ -227,9 +228,11 @@ List<Override> fakeRepositoryOverrides({
       ),
     ),
   ageConsentRepositoryProvider.overrideWith(
-    (ref) => apiAuth
-        ? AgeConsentRepositoryApi(dio: ref.watch(apiClientProvider))
-        : AgeConsentRepositoryFake(),
+    (ref) =>
+        ageConsentRepository ??
+        (apiAuth
+            ? AgeConsentRepositoryApi(dio: ref.watch(apiClientProvider))
+            : AgeConsentRepositoryFake()),
   ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),

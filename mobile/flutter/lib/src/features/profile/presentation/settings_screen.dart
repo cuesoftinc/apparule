@@ -12,6 +12,8 @@ import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
+import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -27,7 +29,9 @@ import 'package:material_ui/material_ui.dart';
 /// Account, App and Designers section heads. Edit Profile, Account and Data,
 /// Notifications, Appearance (theme, language and measurement set), Help and
 /// Support, Become a Designer (or the designer and payout status rows) and
-/// Log Out. The Settings frames sit on the Surface fill with the tab bar.
+/// Log Out. A 13 to 17 account also has Parent Approval (a held one never
+/// reaches Settings: the router keeps it on its Parent Approval screen). The
+/// Settings frames sit on the Surface fill with the tab bar.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({this.inPanes = false, super.key});
 
@@ -95,6 +99,7 @@ class _SettingsBody extends ConsumerWidget {
         ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
     final status = ref.watch(designerStatusProvider).value;
     final themeMode = ref.watch(themeModeControllerProvider);
+    final parent = ref.watch(parentConsentStatusProvider).value;
     final shown = inPanes
         ? ref.watch(selectedSettingsPageProvider) ?? SettingsPage.accountData
         : null;
@@ -124,6 +129,15 @@ class _SettingsBody extends ConsumerWidget {
             ),
           ),
         AppSectionHead(l10n.settingsAccountSection),
+        if (parent != null)
+          AppFlatRow(
+            icon: AppIcons.shieldCheck,
+            title: l10n.parentConsentRow,
+            value: parentConsentLabel(context, parent),
+            open: shown == SettingsPage.parentApproval,
+            onPressed: () =>
+                open(SettingsPage.parentApproval, const ParentApprovalRoute()),
+          ),
         AppFlatRow(
           icon: AppIcons.user,
           title: l10n.settingsEditProfileRow,

@@ -379,11 +379,7 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
         Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            Avatar(
-              name: widget.name,
-              image: widget.image,
-              hairline: true,
-            ),
+            Avatar(name: widget.name, image: widget.image, hairline: true),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

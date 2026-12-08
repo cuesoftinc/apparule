@@ -32,4 +32,8 @@ GoRouteData notificationRoute(AppNotification notification) =>
       NotificationKind.adReview ||
       NotificationKind.adBudgetUsed ||
       NotificationKind.adEnded => AdsCampaignRoute(id: notification.payloadRef),
+      // The parent's answer, or an expired link, opens Parent Approval.
+      NotificationKind.parentConsentApproved ||
+      NotificationKind.parentConsentDeclined ||
+      NotificationKind.parentConsentExpired => const ParentApprovalRoute(),
     };

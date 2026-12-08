@@ -107,10 +107,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _controller,
                 itemCount: _pages.length,
                 onPageChanged: (value) => setState(() => _index = value),
-                itemBuilder: (context, index) => _PageBody(
-                  page: _pages[index],
-                  active: index == _index,
-                ),
+                itemBuilder: (context, index) =>
+                    _PageBody(page: _pages[index], active: index == _index),
               ),
             ),
             Padding(

@@ -181,10 +181,7 @@ class _Body extends ConsumerWidget {
     return ListView(
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
-        CampaignHeaderRow(
-          campaign: c,
-          onPressed: campaignRowTap(context, c),
-        ),
+        CampaignHeaderRow(campaign: c, onPressed: campaignRowTap(context, c)),
         if (c.status == CampaignStatus.paused)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

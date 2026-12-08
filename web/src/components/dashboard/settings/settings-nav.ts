@@ -18,6 +18,7 @@ import { SUPPORT_PATH } from "@/lib/support";
 export type SettingsPane =
   | "profile"
   | "account"
+  | "parent"
   | "notifications"
   | "privacy"
   | "location"
@@ -39,6 +40,7 @@ export interface SettingsNavSection {
   items: SettingsNavItem[];
 }
 
+export const PARENT_APPROVAL_HREF = "/dashboard/settings/parent-approval";
 export const SETTINGS_HOME = "/dashboard/settings";
 export const SUPPORT_HREF = SUPPORT_PATH;
 
@@ -125,6 +127,7 @@ export function paneForPath(pathname: string): SettingsPane {
   if (pathname.startsWith("/dashboard/earnings")) return "earnings";
   if (pathname.startsWith("/dashboard/designer/onboarding")) return "payout";
   const rest = pathname.replace(/^\/dashboard\/settings\/?/, "").split("/")[0];
+  if (rest === "parent-approval") return "parent";
   const known: SettingsPane[] = [
     "profile",
     "account",

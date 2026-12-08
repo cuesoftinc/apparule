@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/app/adaptive_host.dart';
 import 'package:apparule/src/app/boot_screen.dart';
+import 'package:apparule/src/app/parent_consent_listener.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -9,6 +10,7 @@ import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/routing/router.dart';
@@ -28,7 +30,10 @@ import 'package:material_ui/material_ui.dart';
 /// restore errors to null; the error state here is a second net). The
 /// persisted first-run onboarding flag (C36) is read behind the same gate,
 /// so the first Flutter frame stays the splash until the router knows
-/// whether to open onboarding, sign-in or home.
+/// whether to open onboarding, sign-in or home. A signed-in cold start also
+/// waits behind it for the account's parent approval, unless this device
+/// last read that account as needing none: the router then knows whether to
+/// hold it on Parent Approval, and a held account never sees the app first.
 ///
 /// Splash hand-over (Figma Splash · Motion 450:1887): the splash holds for the
 /// whole 720 ms animation even when the restore is faster, then the router
@@ -54,6 +59,7 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
       .disableAnimations;
   Timer? _hold;
   bool _splashSettled = false;
+  bool _routerShown = false;
 
   @override
   void initState() {
@@ -81,7 +87,19 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
     final session = ref.watch(authSessionProvider);
     final onboardingSeen = ref.watch(onboardingSeenProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
-    final restoring = session.isLoading || onboardingSeen.isLoading;
+    final uid = session.value?.uid;
+    // The first read of the approval: settled once it has a value or an
+    // error (offline: the router then holds any account not cleared here).
+    var approvalUnread = false;
+    if (!_routerShown && uid != null) {
+      final approval = ref.watch(parentConsentStatusProvider);
+      final cleared = ref.watch(parentClearedAccountProvider);
+      approvalUnread =
+          !(approval.hasValue || approval.hasError) &&
+          (cleared.isLoading || cleared.value != uid);
+    }
+    final restoring =
+        session.isLoading || onboardingSeen.isLoading || approvalUnread;
     final Widget app;
     if (restoring || !_splashSettled) {
       app = MaterialApp(
@@ -95,6 +113,7 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         home: BootScreen(restoring: restoring),
       );
     } else {
+      _routerShown = true;
       final router = ref.watch(routerProvider);
       app = MaterialApp.router(
         key: _routerKey,
@@ -105,7 +124,9 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
-        builder: (context, child) => AdaptiveHost(router: router, child: child),
+        builder: (context, child) => ParentConsentListener(
+          child: AdaptiveHost(router: router, child: child),
+        ),
       );
     }
     return OrientationPolicyHost(
