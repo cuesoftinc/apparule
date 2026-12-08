@@ -429,3 +429,342 @@ test(`G3 ${EDITION}: nothing overflows sideways from 320 to 1920`, async ({
   expect(out).toEqual([]);
   await context.close();
 });
+
+// P10, the footer (spec C85 P10), Light and Dark: the brand block and every
+// link column start and end where the spec places them for the band and
+// edition (from 744 to 833, one row across the content: three equal thirds,
+// or in open source four columns that each hold their longest link); link
+// rows are 44 tall, their text (and each heading's) on the column edge, the
+// hover fill 8 px past both column edges; every link and heading is one line,
+// the two Cuesoft Inc. links of the legal line included; the type roles
+// (label headings, 14/20 links, body tagline at most 320 wide, caption legal
+// line); the rhythm (64 on top, 48 below, 32 from the brand to stacked
+// columns, 40 to the hairline, 24 to the legal line); the legal line is
+// ruling C39 word for word; and nothing in the footer animates, moves or
+// transitions anything but colour.
+const C39 =
+  "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.";
+
+type FooterLayout =
+  | { kind: "lines"; brand: number[]; columns: number[][]; stacked: boolean }
+  | { kind: "even" | "fit"; brand: number[]; count: number; stacked: true };
+
+/** Where the spec places each footer block, per band and edition. */
+function footerLayout(width: number): FooterLayout {
+  const os = EDITION === "open-source";
+  if (width >= 1180)
+    return {
+      kind: "lines",
+      brand: [1, 4],
+      columns: (os ? [5, 7, 9, 11] : [7, 9, 11]).map((s) => [s, 2]),
+      stacked: false,
+    };
+  if (width >= 834)
+    return {
+      kind: "lines",
+      brand: [1, 8],
+      columns: (os ? [1, 3, 5, 7] : [1, 3, 5]).map((s) => [s, 2]),
+      stacked: true,
+    };
+  // a two-column span (151 at 744) is narrower than the longest link
+  if (width >= 744)
+    return {
+      kind: os ? "fit" : "even",
+      brand: [1, 8],
+      count: os ? 4 : 3,
+      stacked: true,
+    };
+  return {
+    kind: "lines",
+    brand: [1, 4],
+    columns: (os ? [1, 3, 1, 3] : [1, 3, 1]).map((s) => [s, 2]),
+    stacked: true,
+  };
+}
+
+/** The type roles of §1.3 the footer uses, [size, line height, weight], per band. */
+function footerType(width: number) {
+  const phone = width < 744;
+  return {
+    heading: [12, 16, 600], // label
+    link: [14, 20, 400], // footer link
+    tagline: phone ? [16, 24, 400] : [17, 26, 400], // body
+    legal: phone ? [13, 18, 400] : [14, 20, 400], // caption
+  };
+}
+
+function measureFooter(args: {
+  cols: number;
+  gutter: number;
+  layout: FooterLayout;
+  type: ReturnType<typeof footerType>;
+  c39: string;
+}) {
+  const out: string[] = [];
+  const counts = {
+    blocks: 0,
+    links: 0,
+    headings: 0,
+    fills: 0,
+    lines: 0,
+    type: 0,
+    elements: 0,
+    legal: 0,
+  };
+  const footer = document.querySelector<HTMLElement>(".landing footer");
+  const grid = footer?.querySelector<HTMLElement>(
+    '.ln-grid[data-grid="footer"]',
+  );
+  if (!footer || !grid)
+    return { counts, out: ["no footer on the landing grid"], height: 0 };
+  const g = grid.getBoundingClientRect();
+  const col = (g.width - (args.cols - 1) * args.gutter) / args.cols;
+  const x = (n: number) => g.left + (n - 1) * (col + args.gutter);
+  const span = (el: Element, what: string, [start, n]: number[]) => {
+    counts.blocks += 1;
+    const b = el.getBoundingClientRect();
+    const right = x(start + n - 1) + col;
+    if (Math.abs(b.left - x(start)) > 1 || Math.abs(b.right - right) > 1)
+      out.push(
+        `${what} runs ${b.left.toFixed(1)} to ${b.right.toFixed(1)}, not cols ${start} to ${start + n - 1} (${x(start).toFixed(1)} to ${right.toFixed(1)})`,
+      );
+    return b;
+  };
+  const textBox = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range;
+  };
+  // the lines a piece of text takes: its line boxes, by their top
+  const lineCount = (el: Element) =>
+    new Set(
+      [...textBox(el).getClientRects()]
+        .filter((r) => r.width > 0)
+        .map((r) => Math.round(r.top)),
+    ).size;
+  const oneLine = (el: Element, what: string) => {
+    counts.lines += 1;
+    const n = lineCount(el);
+    if (n !== 1) out.push(`${what} takes ${n} lines, not 1`);
+  };
+  const role = (el: Element, what: string, [size, lh, weight]: number[]) => {
+    counts.type += 1;
+    const cs = getComputedStyle(el);
+    if (
+      parseFloat(cs.fontSize) !== size ||
+      parseFloat(cs.lineHeight) !== lh ||
+      Number(cs.fontWeight) !== weight ||
+      !/jakarta/i.test(cs.fontFamily)
+    )
+      out.push(
+        `${what} is ${cs.fontSize}/${cs.lineHeight} ${cs.fontWeight} ${cs.fontFamily.split(",")[0]}, not Plus Jakarta Sans ${size}/${lh} ${weight}`,
+      );
+  };
+
+  // the blocks where the spec places them
+  const brand = grid.querySelector("[data-footer-brand]");
+  const columns = [...footer.querySelectorAll("[data-footer-column]")];
+  const want =
+    args.layout.kind === "lines"
+      ? args.layout.columns.length
+      : args.layout.count;
+  if (!brand) out.push("no brand block");
+  if (columns.length !== want)
+    out.push(`${columns.length} link columns, not ${want}`);
+  const b = brand ? span(brand, "brand block", args.layout.brand) : null;
+  const boxes = columns.map((c) => c.getBoundingClientRect());
+  if (args.layout.kind === "lines") {
+    const spans = args.layout.columns;
+    columns.forEach((c, i) =>
+      span(
+        c,
+        `column ${c.getAttribute("data-footer-column")}`,
+        spans[i] ?? [0, 0],
+      ),
+    );
+  } else if (boxes.length) {
+    // one row across the content, the gutter between the columns
+    counts.blocks += boxes.length;
+    const tops = boxes.map((r) => r.top);
+    if (Math.max(...tops) - Math.min(...tops) > 0.5)
+      out.push(
+        `columns are not on one row (tops ${tops.map((t) => t.toFixed(1)).join(", ")})`,
+      );
+    if (Math.abs(boxes[0].left - g.left) > 1)
+      out.push(
+        `first column starts at ${boxes[0].left.toFixed(1)}, not on the content edge ${g.left.toFixed(1)}`,
+      );
+    const last = boxes[boxes.length - 1];
+    if (Math.abs(last.right - g.right) > 1)
+      out.push(
+        `last column ends at ${last.right.toFixed(1)}, not on the content edge ${g.right.toFixed(1)}`,
+      );
+    boxes.slice(1).forEach((r, i) => {
+      const gap = r.left - boxes[i].right;
+      if (Math.abs(gap - args.gutter) > 1)
+        out.push(
+          `gap before column ${i + 2} is ${gap.toFixed(1)}, not the ${args.gutter} gutter`,
+        );
+    });
+    if (args.layout.kind === "even") {
+      const ws = boxes.map((r) => r.width);
+      if (Math.max(...ws) - Math.min(...ws) > 0.5)
+        out.push(
+          `the three columns are not equal thirds (${ws.map((w) => w.toFixed(1)).join(", ")})`,
+        );
+    }
+  }
+  // the brand beside the columns at desktop, 32 above them where they stack
+  if (b && boxes.length) {
+    const first = Math.min(...boxes.map((r) => r.top));
+    if (!args.layout.stacked && Math.abs(first - b.top) > 1)
+      out.push(
+        `columns start at ${first.toFixed(1)}, not on the brand's top ${b.top.toFixed(1)}`,
+      );
+    if (args.layout.stacked && Math.abs(first - b.bottom - 32) > 1)
+      out.push(
+        `columns start ${(first - b.bottom).toFixed(1)} below the brand, not 32`,
+      );
+  }
+
+  // the tagline: body, at most 320 wide
+  const tagline = brand?.querySelector("p");
+  if (!tagline) out.push("no tagline");
+  else {
+    role(tagline, "tagline", args.type.tagline);
+    const w = tagline.getBoundingClientRect().width;
+    if (getComputedStyle(tagline).maxWidth !== "320px" || w > 320.5)
+      out.push(
+        `tagline is ${w.toFixed(1)} wide with max ${getComputedStyle(tagline).maxWidth}, not at most 320`,
+      );
+  }
+
+  // link rows 44 tall on one line; text on the column edge; fill 8 px past both edges
+  for (const c of columns) {
+    const box = c.getBoundingClientRect();
+    const heading = c.firstElementChild;
+    if (heading) {
+      counts.headings += 1;
+      role(heading, `heading "${heading.textContent}"`, args.type.heading);
+      oneLine(heading, `heading "${heading.textContent}"`);
+      const left = textBox(heading).getBoundingClientRect().left;
+      if (Math.abs(left - box.left) > 1)
+        out.push(
+          `heading "${heading.textContent}" starts at ${left.toFixed(1)}, not ${box.left.toFixed(1)}`,
+        );
+    }
+    for (const a of c.querySelectorAll("a")) {
+      counts.links += 1;
+      const what = `"${a.textContent}"`;
+      const r = a.getBoundingClientRect();
+      const text = textBox(a).getBoundingClientRect();
+      role(a, what, args.type.link);
+      oneLine(a, what);
+      if (Math.abs(r.height - 44) > 0.5)
+        out.push(`${what} row is ${r.height.toFixed(1)} tall, not 44`);
+      if (Math.abs(text.left - box.left) > 1)
+        out.push(
+          `${what} text starts at ${text.left.toFixed(1)}, not ${box.left.toFixed(1)}`,
+        );
+      counts.fills += 1;
+      if (Math.abs(box.left - r.left - 8) > 1)
+        out.push(
+          `${what} fill starts ${(box.left - r.left).toFixed(1)} before the column edge, not 8`,
+        );
+      if (Math.abs(r.right - box.right - 8) > 1)
+        out.push(
+          `${what} fill ends ${(r.right - box.right).toFixed(1)} past the column edge, not 8`,
+        );
+    }
+  }
+
+  // the rhythm
+  const fs = getComputedStyle(footer);
+  if (parseFloat(fs.paddingTop) !== 64 || parseFloat(fs.paddingBottom) !== 48)
+    out.push(
+      `footer padding is ${fs.paddingTop} / ${fs.paddingBottom}, not 64px / 48px`,
+    );
+  const hr = footer.querySelector("hr");
+  const legal = footer.querySelector<HTMLElement>("[data-footer-legal]");
+  if (!hr || !legal) out.push("no hairline or legal line");
+  else {
+    const h = hr.getBoundingClientRect();
+    const l = legal.getBoundingClientRect();
+    if (Math.abs(h.top - g.bottom - 40) > 1)
+      out.push(
+        `hairline is ${(h.top - g.bottom).toFixed(1)} below the columns, not 40`,
+      );
+    if (Math.abs(l.top - h.bottom - 24) > 1)
+      out.push(
+        `legal line is ${(l.top - h.bottom).toFixed(1)} below the hairline, not 24`,
+      );
+    // C39, word for word, in the caption role, with both Cuesoft Inc. links
+    // to cuesoft.io, each on one line
+    counts.legal += 1;
+    role(legal, "legal line", args.type.legal);
+    const text = (legal.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (text !== args.c39) out.push(`legal line reads "${text}"`);
+    const links = [...legal.querySelectorAll("a")].filter(
+      (a) =>
+        a.textContent === "Cuesoft Inc." &&
+        a.getAttribute("href") === "https://cuesoft.io",
+    );
+    if (links.length !== 2)
+      out.push(`legal line has ${links.length} Cuesoft Inc. links, not 2`);
+    links.forEach((a, i) => {
+      oneLine(a, `Cuesoft Inc. link ${i + 1}`);
+      if (a.getClientRects().length !== 1)
+        out.push(
+          `Cuesoft Inc. link ${i + 1} draws in ${a.getClientRects().length} pieces`,
+        );
+    });
+  }
+
+  // nothing moves: no animation, no transform, colour-only transitions
+  const colour = new Set(["color", "background-color", "border-color"]);
+  for (const el of [footer, ...footer.querySelectorAll("*")]) {
+    counts.elements += 1;
+    const cs = getComputedStyle(el);
+    const label = `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 24)}"`;
+    if (el.getAnimations().length) out.push(`${label} animates`);
+    if (cs.transform !== "none")
+      out.push(`${label} has transform ${cs.transform}`);
+    if (cs.opacity !== "1") out.push(`${label} has opacity ${cs.opacity}`);
+    const props = cs.transitionProperty.split(",").map((p) => p.trim());
+    const durations = cs.transitionDuration
+      .split(",")
+      .map((d) => parseFloat(d));
+    props.forEach((p, i) => {
+      const d = durations[i % durations.length] ?? 0;
+      if (d > 0 && !colour.has(p)) out.push(`${label} transitions ${p}`);
+    });
+  }
+  return { counts, out, height: footer.getBoundingClientRect().height };
+}
+
+for (const width of [834, 744, 1440, 1180, 393] as const)
+  for (const theme of THEMES)
+    test(`P10 ${EDITION} ${VIEWS[width].name} ${theme}: the footer on its columns, rows, lines, type and rhythm, the C39 line, colour-only`, async ({
+      browser,
+    }) => {
+      const view = VIEWS[width];
+      const { context, page } = await newView(browser, view, theme);
+      await noWebGL(page);
+      await openLanding(page);
+      await page.locator("footer").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(800);
+      const result = await page.evaluate(measureFooter, {
+        ...band(width),
+        layout: footerLayout(width),
+        type: footerType(width),
+        c39: C39,
+      });
+      console.info(
+        `P10 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; footer ${result.height.toFixed(0)} tall; ${result.out.length} findings`,
+      );
+      const empty = Object.entries(result.counts)
+        .filter(([, n]) => n === 0)
+        .map(([rule]) => `footer.${rule} read 0 items`);
+      expect([...empty, ...result.out]).toEqual([]);
+      await context.close();
+    });
