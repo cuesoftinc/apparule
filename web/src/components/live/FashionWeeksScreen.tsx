@@ -26,27 +26,42 @@ import {
 
 const HOME = "/dashboard/fashion-weeks";
 
-type WeekFilter = "all" | "upcoming" | "Nigeria" | "Ghana";
+/** All, Upcoming, or one country of the listed weeks. */
+type WeekFilter = "all" | "upcoming" | { country: string };
 
-const FILTERS: { key: WeekFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "upcoming", label: "Upcoming" },
-  { key: "Nigeria", label: "Nigeria" },
-  { key: "Ghana", label: "Ghana" },
-];
+const sameFilter = (a: WeekFilter, b: WeekFilter): boolean =>
+  typeof a === "string" || typeof b === "string"
+    ? a === b
+    : a.country === b.country;
+
+/** All and Upcoming, then one chip per country the weeks are in, by name. */
+function filtersOf(
+  weeks: readonly FashionWeek[] | null,
+): { key: WeekFilter; label: string }[] {
+  const countries = [
+    ...new Set((weeks ?? []).map((w) => w.country).filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b));
+  return [
+    { key: "all", label: "All" },
+    { key: "upcoming", label: "Upcoming" },
+    ...countries.map((country) => ({ key: { country }, label: country })),
+  ];
+}
 
 function matches(week: FashionWeek, filter: WeekFilter): boolean {
   if (filter === "all") return true;
   if (filter === "upcoming")
     return week.ends_on >= new Date().toISOString().slice(0, 10);
-  return week.country === filter;
+  return week.country === filter.country;
 }
 
 function Chips({
+  weeks,
   filter,
   onChange,
   disabled,
 }: {
+  weeks: readonly FashionWeek[] | null;
   filter: WeekFilter;
   onChange: (next: WeekFilter) => void;
   disabled?: boolean;
@@ -57,14 +72,14 @@ function Chips({
       aria-label="Filter fashion weeks"
       className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]"
     >
-      {FILTERS.map((f) => (
+      {filtersOf(weeks).map((f) => (
         <ChoiceChip
-          key={f.key}
+          key={typeof f.key === "string" ? f.key : `country:${f.key.country}`}
           label={f.label}
           aria-disabled={disabled || undefined}
           tabIndex={disabled ? -1 : undefined}
           className={disabled ? "pointer-events-none" : undefined}
-          selected={filter === f.key}
+          selected={sameFilter(filter, f.key)}
           onClick={() => onChange(f.key)}
         />
       ))}
@@ -295,7 +310,12 @@ export function FashionWeeksScreen({
         />
         {list.state.status === "loading" ? (
           <>
-            <Chips filter="all" onChange={() => undefined} disabled />
+            <Chips
+              weeks={null}
+              filter="all"
+              onChange={() => undefined}
+              disabled
+            />
             <ListSkeleton />
           </>
         ) : null}
@@ -332,7 +352,7 @@ export function FashionWeeksScreen({
           backHref="/dashboard/live"
           backLabel="Back to runways"
         />
-        <Chips filter={filter} onChange={setFilter} />
+        <Chips weeks={weeks} filter={filter} onChange={setFilter} />
         {list.state.status === "loading" ? <ListSkeleton /> : null}
         {list.state.status === "error" ? (
           <AdsStateMessage

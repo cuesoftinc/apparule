@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -96,21 +98,42 @@ func (s *Services) FileReport(ctx context.Context, p *Principal, kind, subjectID
 		copiesHeld = false
 		var err error
 		out, err = repository.InsertReportAt(ctx, tx, repository.NewReport{ID: reportID, ReporterID: p.AccountID, Kind: kind,
-			SubjectID: target.SubjectID, Reason: reason, Detail: detail, Preview: target.Preview, DueAt: repository.DueAt(reason, s.Now())})
+			SubjectID: target.SubjectID, Reason: reason, Detail: detail, Preview: target.Preview, DueAt: repository.DueAt(reason, s.Now()),
+			SubjectAccountID: target.OwnerID})
 		if err != nil {
 			return err
 		}
-		if len(copies) > 0 || len(target.Messages) > 0 {
+		// The insert holds the owner's account row, so a purge either waits for
+		// this report or has already erased the subject: read the subject again,
+		// so a report can't bring back what a deletion erased while it was filed.
+		fresh, err := repository.ResolveReportTarget(ctx, tx, p.AccountID, kind, target.SubjectID)
+		if err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(fresh.Preview, target.Preview) {
+			if err := repository.SetReportPreview(ctx, tx, reportID, fresh.Preview); err != nil {
+				return err
+			}
+			if out, err = repository.GetReport(ctx, tx, reportID); err != nil {
+				return err
+			}
+		}
+		// Copies of media the subject no longer has are not held.
+		keep := copies
+		if !slices.Equal(fresh.MediaKeys, target.MediaKeys) {
+			keep = nil
+		}
+		if len(keep) > 0 || len(fresh.Messages) > 0 {
 			held, err := repository.HasEvidence(ctx, tx, kind, target.SubjectID)
 			if err != nil {
 				return err
 			}
 			if !held {
 				if err := repository.InsertEvidence(ctx, tx, repository.NewEvidence{ReportID: reportID, Kind: kind, SubjectID: target.SubjectID,
-					Keys: copies, Messages: target.Messages, Until: s.Now().Add(repository.EvidenceHoldDays * 24 * time.Hour)}); err != nil {
+					Keys: keep, Messages: fresh.Messages, Until: s.Now().Add(repository.EvidenceHoldDays * 24 * time.Hour)}); err != nil {
 					return err
 				}
-				copiesHeld = true
+				copiesHeld = len(keep) > 0
 			}
 		}
 		n, err := repository.DistinctReporters(ctx, tx, kind, target.SubjectID)
@@ -282,6 +305,10 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 			if dropped, err = repository.DeleteEvidence(ctx, tx, r.SubjectKind, r.SubjectID); err != nil {
 				return err
 			}
+		}
+		// A closed report about an erased account keeps its preview only while evidence is held, and never past 30 days.
+		if _, err := repository.ScrubErasedReports(ctx, tx); err != nil {
+			return err
 		}
 		out, err = repository.GetReport(ctx, tx, id)
 		return err

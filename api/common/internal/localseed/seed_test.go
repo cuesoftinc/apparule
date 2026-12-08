@@ -621,13 +621,13 @@ func legacy(t *testing.T, db *repository.DB, store *memStore, customer string) (
 		if err != nil {
 			return err
 		}
-		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{ID: post, DesignerID: did, Caption: "Ankara maxi skirt", BasePriceCents: &price, TurnaroundDays: 14},
+		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{ID: post, DesignerID: did, Caption: "Ankara maxi skirt", BasePriceCents: &price, Currency: "NGN", TurnaroundDays: 14},
 			[]repository.NewPostMedia{{Key: key, AltText: "skirt", Width: 10, Height: 10}}); err != nil {
 			return err
 		}
 		request, err = repository.InsertOrder(ctx, tx, repository.NewOrder{PostID: post, PostCaption: "Ankara maxi skirt", PostThumbKey: key, CustomerAccountID: customer,
 			DesignerID: did, DesignerAccountID: designerAccount, Notes: "old", BudgetCents: &price,
-			Delivery: model.Delivery{RecipientName: "Old", Phone: "1", Line1: "1", City: "Lagos", State: "Lagos", Country: "NG"}, Snapshot: model.SnapshotValues{Method: "manual"}})
+			Delivery: model.Delivery{RecipientName: "Old", Phone: "1", Line1: "1", City: "Lagos", State: "Lagos", Country: "NG"}, Snapshot: model.SnapshotValues{Method: "manual"}, Currency: "NGN"})
 		if err != nil {
 			return err
 		}

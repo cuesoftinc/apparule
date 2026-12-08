@@ -21,7 +21,9 @@ import {
   Repeat2,
 } from "lucide-react";
 import type { Post } from "@/models";
-import { approxNaira, formatAgoPhrase, formatMoney } from "@/lib/format";
+import { useFxRates } from "@/controllers/use-fx-rates";
+import { useViewerCurrency } from "@/controllers/use-viewer-currency";
+import { approxIn, formatAgoPhrase, formatMoney } from "@/lib/format";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { ActionRow } from "./ActionRow";
 import { Avatar } from "./Avatar";
@@ -75,6 +77,8 @@ export function PostCard({
   const [bigHeart, setBigHeart] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
   const lastTap = useRef(0);
+  const viewerCurrency = useViewerCurrency();
+  const rates = useFxRates();
 
   if (skeleton || !post) {
     return <Skeleton kind="card" className={className} />;
@@ -91,7 +95,7 @@ export function PostCard({
     .join(" · ");
   const approx =
     post.base_price_cents !== null
-      ? approxNaira(post.base_price_cents, post.currency)
+      ? approxIn(post.base_price_cents, post.currency, viewerCurrency, rates)
       : null;
 
   // MI-1 double-tap to like (double-click on desktop): heart burst + fill.

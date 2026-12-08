@@ -90,9 +90,10 @@ String? _lookLabel(Map<String, dynamic> look) {
   final caption = (look['caption'] as String? ?? '').trim();
   final price = mapOf(look['price']);
   final amount = (price['amount_minor'] as num?)?.toInt();
-  final money = amount == null
+  final currency = price['currency'] as String?;
+  final money = amount == null || currency == null
       ? null
-      : formatMoney(amount, currency: price['currency'] as String? ?? 'NGN');
+      : formatMoney(amount, currency: currency);
   final parts = <String>[if (caption.isNotEmpty) caption, ?money];
   return parts.isEmpty ? null : parts.join(' · ');
 }

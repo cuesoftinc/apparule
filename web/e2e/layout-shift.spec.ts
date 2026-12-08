@@ -10,7 +10,7 @@ const VIEWS = WIDTHS.filter((view) => view.width !== 1024 || view.touch);
 const HIDE_BADGE = "nextjs-portal{display:none !important}";
 
 // Top and height of every block of the page's main column and of the blocks inside each.
-const SNAPSHOT = `() => [...document.querySelectorAll('main > *, main > * > *')].map((el) => { const r = el.getBoundingClientRect(); return [el.tagName + '#' + (el.id || '') + '.' + String(el.className).slice(0, 28), Math.round(r.top + scrollY), Math.round(r.height)]; })`;
+const SNAPSHOT = `() => [...document.querySelectorAll('main > *, main > * > *')].map((el) => { const r = el.getBoundingClientRect(); return [el.tagName + '#' + (el.id || '') + '.' + String(el.className).slice(0, 28), r.top + scrollY, r.height]; })`;
 
 for (const view of VIEWS) {
   test.describe(view.name, () => {
@@ -50,10 +50,12 @@ for (const view of VIEWS) {
 
       expect(hydrated.length, "blocks read").toBeGreaterThan(12);
       expect(hydrated.length).toBe(server.length);
+      // half a pixel: a sub-pixel difference (WebKit lays out in 1/64 px) is not a shift, and rounding each side would flag it only when it straddles .5
       const moved = server.flatMap(([name, top, height], index) =>
-        top !== hydrated[index][1] || height !== hydrated[index][2]
+        Math.abs(top - hydrated[index][1]) > 0.5 ||
+        Math.abs(height - hydrated[index][2]) > 0.5
           ? [
-              `${name} ${top}/${height} -> ${hydrated[index][1]}/${hydrated[index][2]}`,
+              `${name} ${top.toFixed(2)}/${height.toFixed(2)} -> ${hydrated[index][1].toFixed(2)}/${hydrated[index][2].toFixed(2)}`,
             ]
           : [],
       );

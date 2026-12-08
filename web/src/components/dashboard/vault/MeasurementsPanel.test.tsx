@@ -161,5 +161,9 @@ describe("MeasurementsPanel", () => {
       "href",
       "/dashboard/settings/account",
     );
+    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
+      "href",
+      "/support",
+    );
   });
 });

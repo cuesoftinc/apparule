@@ -8,10 +8,12 @@
 // keeps the form. Non-designers see the Become a Designer upsell. Render-only
 // over useComposer.
 import clsx from "clsx";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { CircleAlert, User } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
+import { payoutsAvailable } from "@/models";
 import { AppBar } from "@/components/ui/AppBar";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -29,11 +31,12 @@ import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
   CAPTION_MAX,
   FABRIC_MAX,
-  POST_CURRENCY,
   STYLE_TAGS,
   useComposer,
 } from "@/controllers/use-composer";
+import { useCountries } from "@/controllers/use-countries";
 import { currencySymbol } from "@/lib/format";
+import { currencyOfCountry } from "@/models/entities/reference";
 import { useToasts } from "../toast-context";
 
 function PageHeader() {
@@ -66,14 +69,24 @@ export function ComposerView() {
   const { account, status } = useAuth();
   const router = useRouter();
   const { showToast } = useToasts();
+  const countries = useCountries();
+  const ownCountry = account?.profile_location?.country;
+  // A look is priced in its designer's own currency, never an assumed one.
+  const currency = currencyOfCountry(countries, ownCountry);
   const composer = useComposer({
     username: account?.username ?? "",
     designerName: account?.display_name ?? "designer",
+    currency,
     onPublished: () =>
       showToast({ kind: "success", message: "Outfit published" }),
   });
   const { details, update } = composer;
   const media = useRef<ComposerMediaHandle>(null);
+  const paid = payoutsAvailable(account);
+  // A look on an account never paid takes no requests, so none is quoted.
+  useEffect(() => {
+    if (!paid && details.quote) update({ quote: false });
+  }, [paid, details.quote, update]);
 
   if (status === "loading" || !account) {
     return (
@@ -112,7 +125,7 @@ export function ComposerView() {
     );
   }
 
-  const kycPending = !account.designer.kyc_complete;
+  const kycPending = !account.designer.kyc_complete && paid;
   const first = composer.photos[0];
   const uploading = composer.phase === "uploading";
   const refused = composer.refused;
@@ -132,6 +145,11 @@ export function ComposerView() {
           >
             You can publish now, but posts won&apos;t accept requests until your
             payout account is verified.
+          </Banner>
+        ) : !paid ? (
+          <Banner tone="info">
+            Payouts aren&apos;t available on this account, so its looks
+            don&apos;t take requests.
           </Banner>
         ) : null}
 
@@ -212,32 +230,54 @@ export function ComposerView() {
 
             <LineInput
               label="Base Price"
-              prefix={currencySymbol(POST_CURRENCY)}
+              prefix={currency ? currencySymbol(currency) : undefined}
               inputMode="decimal"
               placeholder="0"
-              value={details.quote ? "" : details.price}
-              disabled={details.quote}
+              value={details.quote || !currency ? "" : details.price}
+              disabled={details.quote || !currency}
               onChange={(event) => update({ price: event.target.value })}
-              helper="Customers see this as the starting price."
+              helper={
+                currency || (ownCountry && countries === null) ? (
+                  paid ? (
+                    "Customers see this as the starting price."
+                  ) : (
+                    "Customers see this price on the look."
+                  )
+                ) : (
+                  <span data-testid="price-needs-country">
+                    Add your country in{" "}
+                    <Link
+                      href="/dashboard/settings/location"
+                      className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"
+                    >
+                      Profile Location
+                    </Link>{" "}
+                    to price a look in your own currency.
+                    {paid ? " Until then, each request is quoted." : null}
+                  </span>
+                )
+              }
             />
 
-            <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">
-              <User size={24} className="shrink-0 text-text" aria-hidden />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span id="quote-title" className="text-body text-text">
-                  Quote on Request
-                </span>
-                <span className="text-micro text-text-2">
-                  Hide the price and quote each request
-                </span>
+            {paid ? (
+              <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">
+                <User size={24} className="shrink-0 text-text" aria-hidden />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span id="quote-title" className="text-body text-text">
+                    Quote on Request
+                  </span>
+                  <span className="text-micro text-text-2">
+                    Hide the price and quote each request
+                  </span>
+                </div>
+                <Switch
+                  aria-label="Quote on Request"
+                  checked={details.quote}
+                  onCheckedChange={(quote) => update({ quote })}
+                  className="cursor-pointer"
+                />
               </div>
-              <Switch
-                aria-label="Quote on Request"
-                checked={details.quote}
-                onCheckedChange={(quote) => update({ quote })}
-                className="cursor-pointer"
-              />
-            </div>
+            ) : null}
 
             <LineInput
               label="Turnaround"

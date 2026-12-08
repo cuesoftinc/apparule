@@ -54,9 +54,8 @@ export function AddBudgetScreen({ id }: { id: string }) {
     rate?.placements.find((p) => p.placement === "feed")?.min_budget_minor ??
     rate?.min_budget_minor ??
     0;
-  const fallbackText = minMinor
-    ? formatAmountPlain(minMinor, currency || "NGN")
-    : "";
+  const fallbackText =
+    minMinor && currency ? formatAmountPlain(minMinor, currency) : "";
   const value = text ?? fallbackText;
   const extra = currency ? inputToMinor(value, currency) : null;
   const tooLow = extra !== null && minMinor > 0 && extra < minMinor;

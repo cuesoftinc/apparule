@@ -14,7 +14,11 @@ import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useExplore } from "@/controllers/use-explore";
 import { useLiveBoard } from "@/controllers/use-live-board";
+import { useFxRates } from "@/controllers/use-fx-rates";
+import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import {
+  bandCurrencyFor,
+  priceCurrencies,
   chipLabel,
   chipSelection,
   CHIP_ORDER,
@@ -26,7 +30,7 @@ import { formatEventStart } from "@/lib/format";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { GridTile } from "@/components/ui/GridTile";
+import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 import { LiveTile } from "@/components/ui/LiveTile";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
@@ -43,9 +47,7 @@ import { DiscoverSearch } from "./DiscoverSearch";
 
 /** Side padding of every section: 16 on a phone, 40 on a tablet, 16 inside the 1080 column. */
 const PAD = "px-4 md:max-[1439px]:px-10";
-const GRID =
-  "grid grid-cols-3 gap-px md:grid-cols-4 md:gap-1 md:max-[1439px]:px-10 min-[1440px]:px-4";
-const TILE = "h-[168px] md:aspect-square md:h-auto";
+const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4 md:max-[1439px]:px-10 min-[1440px]:px-4`;
 const DESIGNERS_SHOWN = 3;
 
 function SectionHead({
@@ -91,7 +93,10 @@ export function ExploreView() {
   );
   const sentinel = useRef<HTMLDivElement>(null);
 
-  const viewerCity = account?.profile_location?.city ?? "Lagos";
+  const viewerCity = account?.profile_location?.city || null;
+  const viewerCurrency = useViewerCurrency();
+  const rates = useFxRates();
+  const bandCurrency = bandCurrencyFor(viewerCurrency, rates);
   const lit = chipSelection(explore.filters);
   const searching = explore.submitted !== null;
   const { loadMore, caughtUp, loading, loadingMore } = explore;
@@ -126,7 +131,9 @@ export function ExploreView() {
   const looksTitle = searching
     ? "Looks"
     : explore.filters.nearMe
-      ? `Looks Near You · ${viewerCity}`
+      ? viewerCity
+        ? `Looks Near You · ${viewerCity}`
+        : "Looks Near You"
       : "Looks for You";
 
   const designers = allDesigners
@@ -138,8 +145,6 @@ export function ExploreView() {
       {explore.posts.map((post) => (
         <li key={post.id}>
           <GridTile
-            fill
-            className={TILE}
             src={post.media[0]?.url ?? ""}
             alt={
               post.media[0]?.alt_text ?? `Look by ${post.designer.display_name}`
@@ -327,12 +332,7 @@ export function ExploreView() {
           {loading ? (
             <div aria-busy="true" className={GRID} data-testid="looks-loading">
               {[0, 1, 2, 3].map((i) => (
-                <GridTile
-                  key={i}
-                  skeleton
-                  fill
-                  className="h-[168px] md:h-[248px]"
-                />
+                <GridTile key={i} skeleton />
               ))}
             </div>
           ) : explore.posts.length === 0 ? (
@@ -354,9 +354,9 @@ export function ExploreView() {
               {grid}
               <div ref={sentinel} aria-hidden className="h-px" />
               {explore.loadingMore ? (
-                <div aria-busy="true" className={`${GRID} pt-1`}>
+                <div aria-busy="true" className={`${GRID} pt-0.5`}>
                   {[0, 1, 2, 3].map((i) => (
-                    <GridTile key={i} skeleton fill className={TILE} />
+                    <GridTile key={i} skeleton />
                   ))}
                 </div>
               ) : null}
@@ -371,6 +371,9 @@ export function ExploreView() {
         filters={explore.filters}
         cities={cities}
         viewerCity={viewerCity}
+        bandCurrency={bandCurrency}
+        currencies={priceCurrencies(rates, viewerCurrency)}
+        rates={rates}
         onApply={explore.setFilters}
       />
 

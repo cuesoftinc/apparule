@@ -15,18 +15,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
-/// Discover on the iPad frames: tile sizes from Figma, the error state with
+/// Discover on the iPad frames: the column and tile widths from Figma, the
+/// tile height from the picture grid standard, the error state with
 /// the search field alone, and every tap, scroll, drag, fling and swipe.
 class _FailingPosts implements PostRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('offline');
 }
 
-const List<({Size window, double column, double tileW, double tileH})> _frames =
-    <({Size window, double column, double tileW, double tileH})>[
-      (window: Size(744, 1133), column: 468, tileW: 154.667, tileH: 168),
-      (window: Size(834, 1194), column: 528, tileW: 174.667, tileH: 183),
-      (window: Size(1133, 744), column: 909, tileW: 225.75, tileH: 263),
+const List<({Size window, double column, double tileW})> _frames =
+    <({Size window, double column, double tileW})>[
+      (window: Size(744, 1133), column: 468, tileW: 154.667),
+      (window: Size(834, 1194), column: 528, tileW: 174.667),
+      (window: Size(1133, 744), column: 909, tileW: 225.75),
     ];
 
 Future<void> _open(
@@ -65,7 +66,7 @@ void main() {
         );
         final tile = tester.getRect(find.byType(ReelGridTile).first);
         expect(tile.width, closeTo(frame.tileW, 0.5));
-        expect(tile.height, closeTo(frame.tileH, 0.5));
+        expect(tile.height, closeTo(frame.tileW / photoGridTileAspect, 0.5));
         final photo = tester.getSize(
           find
               .descendant(
@@ -75,7 +76,7 @@ void main() {
               .first,
         );
         expect(photo.width, closeTo(frame.tileW, 0.5));
-        expect(photo.height, closeTo(frame.tileH, 0.5));
+        expect(photo.height, closeTo(frame.tileW / photoGridTileAspect, 0.5));
         expect(tester.takeException(), isNull);
       });
 

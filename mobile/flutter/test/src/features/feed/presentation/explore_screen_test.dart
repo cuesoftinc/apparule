@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
@@ -39,7 +40,10 @@ class _WaitAfterFailPosts extends PostRepositoryFake {
 /// C3 over the seeded fake: browse grid, sectioned search results with
 /// the MI-7 follow morph, per-section empties. 390px canvas width.
 void main() {
-  Future<void> bootToExplore(WidgetTester tester) async {
+  Future<void> bootToExplore(
+    WidgetTester tester, {
+    String region = 'NG',
+  }) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -49,6 +53,7 @@ void main() {
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
+      overrides: [deviceRegionProvider.overrideWithValue(region)],
     );
     routerOf(tester).go(const ExploreRoute().location);
     await tester.pumpAndSettle();
@@ -104,6 +109,21 @@ void main() {
 
     expect(find.text('Filters'), findsNothing);
     expect(tiles.evaluate().length, lessThan(all));
+  });
+
+  testWidgets("the price row starts on the viewer's own currency, with "
+      "bands at the API's rates", (tester) async {
+    await bootToExplore(tester, region: 'GB');
+    await tester.tap(find.bySemanticsLabel('Filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Under ₦25,000'), findsNothing);
+    expect(find.text('Under £15'), findsOneWidget);
+    final pound = tester.widget<AppChip>(find.widgetWithText(AppChip, '£'));
+    expect(pound.selected, isTrue);
+
+    await tester.tap(find.widgetWithText(AppChip, '₦'));
+    await tester.pumpAndSettle();
+    expect(find.text('Under ₦25,000'), findsOneWidget);
   });
 
   testWidgets('Try Again shows Loading, not the old error, while the read '

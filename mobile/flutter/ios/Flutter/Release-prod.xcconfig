@@ -1,2 +1,5 @@
 #include "Release.xcconfig"
 #include "prod.xcconfig"
+
+// The store build drops the local-network keys only the dev flavor's LAN API needs (strip_dev_plist_keys.sh).
+APPARULE_STRIP_DEV_PLIST_KEYS = YES

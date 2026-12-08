@@ -49,6 +49,7 @@ class ProfileHeader extends StatelessWidget {
     this.following = false,
     this.loading = false,
     this.onAvatar,
+    this.addStory = true,
     this.platform,
     super.key,
   });
@@ -74,6 +75,10 @@ class ProfileHeader extends StatelessWidget {
   final String secondaryLabel;
   final VoidCallback? onSecondary;
   final VoidCallback? onAvatar;
+
+  /// Own profile: the avatar carries the add-story plus; false where no
+  /// story can be made (the deployment takes no photos).
+  final bool addStory;
   final AppPlatform? platform;
 
   @override
@@ -98,7 +103,9 @@ class ProfileHeader extends StatelessWidget {
                 image: image,
                 kind: designer
                     ? (hasStory ? StoryRingKind.unseen : StoryRingKind.seen)
-                    : StoryRingKind.ownAdd,
+                    : addStory
+                    ? StoryRingKind.ownAdd
+                    : StoryRingKind.seen,
                 onPressed: onAvatar,
               ),
               const SizedBox(width: AppSpaceTokens.s20),

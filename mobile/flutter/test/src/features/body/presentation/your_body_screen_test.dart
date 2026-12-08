@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';

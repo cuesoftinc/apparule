@@ -1,46 +1,35 @@
+import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-const List<({String currency, double nairaPerUnit})> _rates =
-    <({String currency, double nairaPerUnit})>[
-      (currency: 'NGN', nairaPerUnit: 1),
-      (currency: 'USD', nairaPerUnit: 1500),
-      (currency: 'GBP', nairaPerUnit: 1650),
-      (currency: 'EUR', nairaPerUnit: 1400),
-      (currency: 'GHS', nairaPerUnit: 140),
-      (currency: 'KES', nairaPerUnit: 12),
-      (currency: 'ZAR', nairaPerUnit: 87),
-      (currency: 'XOF', nairaPerUnit: 2.66),
-      (currency: 'AED', nairaPerUnit: 422),
-      (currency: 'KRW', nairaPerUnit: 1.12),
-      (currency: 'JPY', nairaPerUnit: 10.3),
-    ];
+/// The currency the viewer reads prices in: the one the phone's region uses
+/// (`GET /countries`), or null until it is known, which shows each price in
+/// its own currency only.
+final Provider<String?> viewerCurrencyProvider = Provider<String?>((ref) {
+  final country = countryByCode(
+    ref.watch(countriesProvider).value,
+    ref.watch(deviceRegionProvider),
+  );
+  final currency = country?.currency ?? '';
+  return currency.isEmpty ? null : currency;
+});
 
-/// Naira per whole unit: indicative rates until the daily exchange rate
-/// lands (C37), the same table the ads rate card is derived from.
-final Map<String, double> kNairaPerUnit = <String, double>{
-  for (final rate in _rates) rate.currency: rate.nairaPerUnit,
-};
-
-const String _viewerCurrency = 'NGN';
-
-/// The currency the signed-in viewer reads prices in.
-final Provider<String> viewerCurrencyProvider = Provider<String>(
-  (ref) => _viewerCurrency,
-);
-
-/// [minor] of [from] as a compact amount in [to] (`₦1.2m`, `£85`), or null
-/// when both are the same currency or a rate is unknown.
+/// [minor] of [from] as a compact amount in [to] (`₦1.2m`, `£85`) at
+/// [rates], or null when both are the same currency, [to] or [rates] is not
+/// known yet, or a rate is missing.
 String? convertedCompact(
   int minor, {
   required String from,
-  required String to,
+  required String? to,
+  required FxTable? rates,
 }) {
+  if (to == null || rates == null) return null;
   final source = from.toUpperCase();
   final target = to.toUpperCase();
   if (source == target) return null;
-  final fromRate = kNairaPerUnit[source];
-  final toRate = kNairaPerUnit[target];
+  final fromRate = rates.perUnit[source];
+  final toRate = rates.perUnit[target];
   if (fromRate == null || toRate == null) return null;
   final major = minor / _pow10(currencyExponent(source));
   return _compact(major * fromRate / toRate, target);

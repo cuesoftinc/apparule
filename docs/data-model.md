@@ -194,6 +194,7 @@ erDiagram
         string caption
         json style_tags
         int base_price_cents "nullable = quote on request"
+        string currency "ISO 4217, the designer's own; null with no price, never assumed"
         int turnaround_days
         datetime created_at }
     REQUEST { uuid id PK
@@ -272,7 +273,10 @@ order-essential messages only. Blocks are silent (no notification).
 `REQUEST.delivery` embeds `{recipient_name, phone, line1, line2?, city,
 state, country}` frozen at submit (like the snapshot — later address-book
 edits never mutate an order). Classification: **sensitive PII** — same
-handling row as customer identity (§4); never in logs or events.
+handling row as customer identity (§4); never in logs or events. When the
+customer's account is deleted and the order is kept as a transaction record,
+everything but `country` is cleared, with the snapshot's measurements
+(flows/auth.md, Account deletion).
 
 v1 posture **[Proposed]**: **no stored address book** — the request stepper
 pre-fills from the account's most recent `REQUEST.delivery` (first order:
@@ -485,6 +489,10 @@ subject_kind, subject_id, object_key (copied media), messages (the reported
 message and the 20 around it, as JSON), held_until (30 days), created_at}`;
 the hold is the only place staff read message text, and it is deleted at
 `held_until` or when the report is dismissed, whichever is first.
+`REPORT.subject_erased` (migration 0076) marks a report whose subject an
+account deletion erased: its preview stays for at most 30 days from the
+report, while it is open or a hold is live on its subject, then is blanked
+(flows/auth.md §4).
 
 ### 7.9 Reposts (C43)
 

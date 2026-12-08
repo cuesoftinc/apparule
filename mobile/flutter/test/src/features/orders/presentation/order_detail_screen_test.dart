@@ -18,6 +18,18 @@ import '../../../../helpers/button_state.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/reduced_motion.dart';
 
+/// The seeded orders with every measurement copy erased, as the API serves
+/// a kept order of a deleted customer.
+class _ErasedSnapshotOrders extends OrderRepositoryFake {
+  @override
+  Future<Order> order(String id) async =>
+      (await super.order(
+        id,
+      )).copyWith(
+        snapshot: const OrderSnapshot(method: '', measurements: []),
+      );
+}
+
 /// C8 detail over the seeded fake: MI-14 TimelineConnector timeline,
 /// frozen snapshot, MI-15 payment box (paying state, just-paid escrow
 /// explainer), danger-ladder actions (armed sheets born DISARMED —
@@ -82,6 +94,26 @@ void main() {
 
       // MI-17 thread narrates the order.
       expect(find.textContaining('Fabric cut today'), findsOneWidget);
+    });
+
+    testWidgets('an erased measurement copy shows the empty snapshot', (
+      tester,
+    ) async {
+      await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: _ErasedSnapshotOrders(),
+      );
+
+      expect(find.text('Measurement Snapshot'), findsOneWidget);
+      expect(find.text('No measurements'), findsOneWidget);
+      expect(
+        find.text('This order’s measurement snapshot was deleted.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Frozen'), findsNothing);
+      expect(find.text('16.7 in'), findsNothing);
+      expect(find.textContaining('0001'), findsNothing);
     });
 
     testWidgets('the counterparty line opens their C9 profile', (tester) async {

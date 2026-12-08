@@ -1,7 +1,7 @@
-// "The grids should be perfect grids", in the app: every tile grid has one
-// gap between columns and rows, equal tiles, and square tiles on Discover from
-// 744 (md). The painted tile is measured, not its list item, so space under a tile
-// counts as gap.
+// "The grids should be perfect grids", and one standard everywhere: every
+// picture grid in the app has the one 2 px gap between columns and rows and
+// the one tile shape (129.667 wide to 172 tall), at every width. The painted
+// tile is measured, not its list item, so space under a tile counts as gap.
 import { expect, test, type Page } from "@playwright/test";
 import { holdMockStore } from "./store-lock";
 
@@ -11,6 +11,8 @@ test.describe.configure({ mode: "serial" });
 const WIDTHS = [1440, 1280, 1024, 834, 744, 393] as const;
 const THEMES = ["light", "dark"] as const;
 const TOL = 0.75;
+const GAP = 2;
+const RATIO = 129.667 / 172;
 
 interface Tile {
   left: number;
@@ -55,13 +57,15 @@ async function measure(page: Page, testId: string): Promise<Measured> {
   });
 }
 
-function findings(name: string, grid: Measured, square: boolean): string[] {
+function findings(name: string, grid: Measured): string[] {
   const out: string[] = [];
   const { tiles, gap } = grid;
   if (tiles.length < 2)
     return [`${name}: only ${tiles.length} tiles to measure`];
-  if (grid.rowGap !== gap)
-    out.push(`${name}: column gap ${gap} and row gap ${grid.rowGap} differ`);
+  if (grid.rowGap !== GAP || gap !== GAP)
+    out.push(
+      `${name}: gaps are ${gap} (columns) and ${grid.rowGap} (rows), not ${GAP}`,
+    );
   for (const t of tiles) {
     if (
       Math.abs(t.width - tiles[0].width) > TOL ||
@@ -70,9 +74,9 @@ function findings(name: string, grid: Measured, square: boolean): string[] {
       out.push(
         `${name}: tiles are ${tiles[0].width.toFixed(1)}x${tiles[0].height.toFixed(1)} and ${t.width.toFixed(1)}x${t.height.toFixed(1)}`,
       );
-    if (square && Math.abs(t.width - t.height) > TOL)
+    if (Math.abs(t.width / RATIO - t.height) > TOL)
       out.push(
-        `${name}: a tile is ${t.width.toFixed(1)}x${t.height.toFixed(1)}, not square`,
+        `${name}: a tile is ${t.width.toFixed(1)}x${t.height.toFixed(1)}, not the 129.667:172 tile`,
       );
   }
   const rows: Tile[][] = [];
@@ -108,8 +112,8 @@ for (const theme of THEMES) {
       await page.goto("/dashboard/profile");
       const profile = await measure(page, "profile-grid");
       expect([
-        ...findings("looks-grid", looks, width >= 744),
-        ...findings("profile-grid", profile, false),
+        ...findings("looks-grid", looks),
+        ...findings("profile-grid", profile),
       ]).toEqual([]);
     });
   }

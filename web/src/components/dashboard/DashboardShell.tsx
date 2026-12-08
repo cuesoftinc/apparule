@@ -22,6 +22,7 @@ import {
   CapabilitiesProvider,
   useCapability,
 } from "@/controllers/use-capabilities";
+import { FxRatesProvider } from "@/controllers/use-fx-rates";
 
 /** The pressed control: an element, or the click event a plain onClick passes. */
 function anchorOf(pressed: unknown): HTMLElement | null {
@@ -83,11 +84,13 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
 export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <CapabilitiesProvider>
-      <ToastProvider>
-        <CreatorsProvider>
-          <ShellFrame>{children}</ShellFrame>
-        </CreatorsProvider>
-      </ToastProvider>
+      <FxRatesProvider>
+        <ToastProvider>
+          <CreatorsProvider>
+            <ShellFrame>{children}</ShellFrame>
+          </CreatorsProvider>
+        </ToastProvider>
+      </FxRatesProvider>
     </CapabilitiesProvider>
   );
 }

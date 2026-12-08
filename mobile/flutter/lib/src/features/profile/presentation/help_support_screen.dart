@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -9,9 +10,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// B7 sub-screen — Help and Support: the measurement guide and the two
-/// canonical legal pages as flat rows. The Figma Settings frame draws the
-/// row and no page, so it takes the Settings row style.
+/// B7 sub-screen — Help and Support: the measurement guide, the support
+/// page and the two canonical legal pages as flat rows. The Figma Settings
+/// frame draws the row and no page, so it takes the Settings row style.
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
 
@@ -44,16 +45,23 @@ class HelpSupportScreen extends StatelessWidget {
             detail: l10n.helpGuideRowMeta,
             onPressed: () => const CaptureGuideRoute().push<void>(context),
           ),
+          AppSectionHead(l10n.helpSupportSection),
+          AppFlatRow(
+            icon: AppIcons.mail,
+            title: l10n.helpContactRow,
+            detail: l10n.helpContactRowMeta,
+            onPressed: () => open(kSupportUrl),
+          ),
           AppSectionHead(l10n.helpLegalSection),
           AppFlatRow(
             icon: AppIcons.link,
             title: l10n.helpTermsRow,
-            onPressed: () => open('https://terms.cuesoft.io'),
+            onPressed: () => open(kTermsUrl),
           ),
           AppFlatRow(
             icon: AppIcons.lock,
             title: l10n.helpPrivacyRow,
-            onPressed: () => open('https://privacy.cuesoft.io'),
+            onPressed: () => open(kPrivacyUrl),
           ),
         ],
       ),
