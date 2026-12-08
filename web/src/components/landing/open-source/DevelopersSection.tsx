@@ -10,6 +10,7 @@ import { DEVELOPERS, DISCORD_URL } from "../open-source-content";
 import { MEASURE, ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { IconWrap, LandingButton, Section, SectionHeader } from "../parts";
+import { keepDash } from "./dash";
 
 const EXTERNAL = { target: "_blank", rel: "noreferrer" } as const;
 
@@ -26,9 +27,20 @@ const TOPIC_SPAN = [
   "min-[1180px]:col-[9/13]",
 ];
 
+// The link row (P11a): one line from 1180, where every visible gap is the
+// same 56 (the ghost padding is invisible, so the star button's fill takes
+// that padding as its own start margin); two rows of two on the column lines
+// 1 and 5 on tablets, each ghost's text on its line and the star button's
+// fill on col 5; stacked on phones with the text on the margin.
+const LINKS = clsx(
+  "mt-16 flex flex-col items-start gap-4",
+  "min-[744px]:grid min-[744px]:grid-cols-2 min-[744px]:gap-x-5 min-[744px]:justify-items-start",
+  "min-[1180px]:flex min-[1180px]:flex-row min-[1180px]:flex-wrap min-[1180px]:items-center min-[1180px]:gap-x-4",
+);
+
 // For Developers (P11a): the centred header, three topic columns, then the
-// contribute links (ghost, the first one's text on the column edge) and the
-// GitHub star button, on one line from 1180 and stacked below it.
+// contribute links (ghost, text on the column edge where one starts a line
+// or a column) and the GitHub star button.
 export function DevelopersSection() {
   const stars = useGithubStars();
   const copy = DEVELOPERS;
@@ -36,8 +48,8 @@ export function DevelopersSection() {
     <Section id="developers" labelledBy="developers-heading">
       <SectionHeader
         eyebrow={copy.eyebrow}
-        title={copy.title}
-        subtitle={copy.subtitle}
+        title={keepDash(copy.title)}
+        subtitle={keepDash(copy.subtitle)}
         pattern="centred"
         titleId="developers-heading"
       />
@@ -66,16 +78,13 @@ export function DevelopersSection() {
             >
               <h3 className={ty("item")}>{topic.title}</h3>
               <p className={clsx(ty("body"), MEASURE.body, "mt-2")}>
-                {topic.body}
+                {keepDash(topic.body)}
               </p>
             </div>
           </Reveal>
         ))}
       </ul>
-      <Reveal
-        data-testid="dev-links"
-        className="mt-16 flex flex-col items-start gap-4 min-[1180px]:flex-row min-[1180px]:flex-wrap min-[1180px]:items-center"
-      >
+      <Reveal data-testid="dev-links" className={LINKS}>
         <LandingButton
           variant="ghost"
           edge
@@ -116,17 +125,20 @@ export function DevelopersSection() {
           href={GITHUB_REPO_URL}
           {...EXTERNAL}
           data-testid="dev-star-badge"
+          className="min-[1180px]:ms-5"
           onClick={() => track("github_click", { section: "developers" })}
         >
           <GitHubMark size={20} />
           Star on GitHub
-          {/* The count's room is held from the first paint, so the row wraps the same before and after it arrives. */}
-          <span
-            data-testid="dev-star-count"
-            className="min-w-[6ch] text-ln-text-2 [font-variant-numeric:tabular-nums]"
-          >
-            {stars !== null ? stars.toLocaleString() : null}
-          </span>
+          {/* No count, no slot: the button ends its row or cell, so the count arriving moves nothing. */}
+          {stars !== null ? (
+            <span
+              data-testid="dev-star-count"
+              className="text-ln-text-2 [font-variant-numeric:tabular-nums]"
+            >
+              {stars.toLocaleString()}
+            </span>
+          ) : null}
         </LandingButton>
       </Reveal>
     </Section>
