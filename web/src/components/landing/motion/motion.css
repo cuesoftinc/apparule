@@ -328,9 +328,8 @@
     transition: opacity 1200ms var(--ln-ease);
   }
 
-  /* nav: gains blur and a shadow once the page scrolls past the hero */
-  .landing[data-motion="on"]
-    nav[data-state="scrolled"]:not([data-over="hero"]) {
+  /* nav: gains blur and a shadow once the page scrolls */
+  .landing[data-motion="on"] nav[data-state="scrolled"] {
     background-color: color-mix(in srgb, var(--ln-surface) 78%, transparent);
   }
   .landing[data-motion="on"] nav[data-state]::before,
@@ -351,10 +350,8 @@
     box-shadow: 0 14px 28px -20px
       color-mix(in srgb, var(--ln-scrim) 55%, transparent);
   }
-  .landing[data-motion="on"]
-    nav[data-state="scrolled"]:not([data-over="hero"])::before,
-  .landing[data-motion="on"]
-    nav[data-state="scrolled"]:not([data-over="hero"])::after {
+  .landing[data-motion="on"] nav[data-state="scrolled"]::before,
+  .landing[data-motion="on"] nav[data-state="scrolled"]::after {
     opacity: 1;
   }
 
