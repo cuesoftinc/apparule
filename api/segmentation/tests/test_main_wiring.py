@@ -88,6 +88,10 @@ async def test_every_result_sent_settles_common_after_it_is_sent(monkeypatch):
             super().__init__()
             handlers["ready"], handlers["failure"] = on["apparule.capture.ready"], args[-1]
 
+        async def drain(self, budget):
+            order.append(("drained at start", budget))
+            return True
+
     class Waker:
         def __init__(self, base, on_cloud_run):
             assert (base, on_cloud_run) == ("https://common.example", True)
@@ -113,4 +117,10 @@ async def test_every_result_sent_settles_common_after_it_is_sent(monkeypatch):
     async with main.lifespan(main.app):
         await handlers["ready"](msg, "s1:1")
         await handlers["failure"]("apparule.capture.ready", msg, "s1:1")
-    assert order == [("send", "measured"), ("settle", "apparule.capture.measured"), ("send", "failed"), ("settle", "apparule.capture.measured")]
+    assert order == [
+        ("drained at start", main.START_DRAIN_SECONDS),
+        ("send", "measured"),
+        ("settle", "apparule.capture.measured"),
+        ("send", "failed"),
+        ("settle", "apparule.capture.measured"),
+    ]
