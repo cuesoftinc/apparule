@@ -175,6 +175,25 @@ describe("SelfHostSection", () => {
     expect(screen.getByTestId("architecture-diagram")).toBeInTheDocument();
   });
 
+  it("holds the note, the ships chips and the guide link inside the code card, beside the map", () => {
+    render(<SelfHostSection />);
+    const card = screen.getByTestId("selfhost-snippet");
+    expect(within(card).getByText(SELF_HOST.note)).toBeInTheDocument();
+    for (const name of SELF_HOST.ships)
+      expect(
+        within(card).getByText(name).closest("[data-display]"),
+      ).not.toBeNull();
+    expect(
+      within(card).getByRole("link", { name: /read the self-host guide/i }),
+    ).toBeInTheDocument();
+    const grid = card.closest("[data-grid]")!;
+    expect(grid).toHaveClass("ln-grid");
+    expect(card.className).toMatch(/min-\[1180px\]:col-\[1\/8\]/);
+    expect(screen.getByTestId("selfhost-map").className).toMatch(
+      /min-\[1180px\]:col-\[8\/13\]/,
+    );
+  });
+
   it("fires self_host_click on the guide handoff", () => {
     render(<SelfHostSection />);
     const link = screen.getByRole("link", {
@@ -202,6 +221,20 @@ describe("CodeSnippet", () => {
     ).toBeInTheDocument();
     await userEvent.keyboard("{Home}");
     expect(compose).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("never wraps a command: each line keeps its spaces and the block scrolls sideways", () => {
+    const { container } = render(<CodeSnippet tabs={SELF_HOST.tabs} />);
+    const lines = container.querySelectorAll("[data-code-line]");
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      expect(line).toHaveClass("whitespace-pre");
+      expect(line.className).not.toMatch(/pre-wrap|overflow-wrap|break-/);
+    }
+    const region = screen.getByRole("region", {
+      name: "Docker Compose commands",
+    });
+    expect(region).toHaveClass("overflow-x-auto");
   });
 
   it("copies the active tab's block without the prompts, then says Copied and resets", async () => {
