@@ -229,12 +229,7 @@ test("Reduce Motion: the card grids are perfect grids too", async ({
     const names = grids.map((g) => g.name);
     // the scenes freeze on their final frame: no still-frame grids replace them
     expect(names).toEqual(
-      expect.arrayContaining([
-        "hero",
-        "market",
-        "features",
-        "sponsored",
-      ]),
+      expect.arrayContaining(["hero", "market", "features", "sponsored"]),
     );
     expect(names).not.toContain("stills");
     expect(names).not.toContain("phone-stills");

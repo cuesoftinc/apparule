@@ -19,9 +19,7 @@ describe("How It Works", () => {
       "try-on",
       "request",
     ]);
-    expect(HOW_PHONES).toEqual(
-      STEP_CLIPS.filter((c) => c.stage !== "pending"),
-    );
+    expect(HOW_PHONES).toEqual(STEP_CLIPS.filter((c) => c.stage !== "pending"));
   });
 
   it("a step shows its own screen, or the one before while its clip is pending", () => {
@@ -30,8 +28,7 @@ describe("How It Works", () => {
       read += 1;
       const shown = HOW_PHONES[screenOf(step)];
       if (clip.stage !== "pending") expect(shown).toBe(clip);
-      else
-        expect(STEP_CLIPS.indexOf(shown)).toBeLessThan(step);
+      else expect(STEP_CLIPS.indexOf(shown)).toBeLessThan(step);
     });
     expect(read).toBe(5);
   });
@@ -47,9 +44,9 @@ describe("How It Works", () => {
       HOW_PHONES.length,
     );
     expect(sticky[0].querySelectorAll("[data-layer='shown']")).toHaveLength(1);
-    expect(how.querySelectorAll("[data-step-device] [data-device]")).toHaveLength(
-      HOW_PHONES.length,
-    );
+    expect(
+      how.querySelectorAll("[data-step-device] [data-device]"),
+    ).toHaveLength(HOW_PHONES.length);
     expect(how.querySelectorAll("[data-device]")).toHaveLength(
       HOW_PHONES.length + 1,
     );
