@@ -299,19 +299,16 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	return errors.Join(purgeErr, storeErr)
 }
 
-// dueDeletion matches accounts whose deletion is due: flagged longer ago
-// than the grace and with no order or payout in flight.
-var dueDeletion = `a.deletion_state = 'deletion_pending'
+// settledDeletion matches accounts whose deletion is due: flagged longer ago
+// than the grace and with no order or payout in flight. A report about the
+// account never holds it back (purgeAccount).
+var settledDeletion = `a.deletion_state = 'deletion_pending'
 	AND a.deletion_requested_at <= now() - make_interval(secs => ` + fmt.Sprint(int64(service.DeletionGrace/time.Second)) + `)
 	AND NOT EXISTS (SELECT 1 FROM request r
 		WHERE (r.customer_account_id = a.id OR r.designer_account_id = a.id)
 			AND r.status NOT IN ('delivered', 'refunded', 'declined', 'cancelled'))
 	AND NOT EXISTS (SELECT 1 FROM payout p JOIN designer_profile d ON d.id = p.designer_id
 		WHERE d.account_id = a.id AND p.state = 'pending')`
-
-// settledDeletion is a due deletion with no report about the account open and
-// no evidence held: an account under review waits (underReview).
-var settledDeletion = dueDeletion + ` AND NOT ` + underReview
 
 // revokeAppleBeforePurge ends the Apple authorization of every account due for
 // purge that signed in with Apple, one at a time and outside the purge

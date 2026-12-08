@@ -488,6 +488,9 @@ subject_kind, subject_id, object_key (copied media), messages (the reported
 message and the 20 around it, as JSON), held_until (30 days), created_at}`;
 the hold is the only place staff read message text, and it is deleted at
 `held_until` or when the report is dismissed, whichever is first.
+`REPORT.subject_erased` (migration 0070) marks a report whose subject an
+account deletion erased: its preview stays while it is open or a hold is
+live on its subject, then is blanked (flows/auth.md §4).
 
 ### 7.9 Reposts (C43)
 

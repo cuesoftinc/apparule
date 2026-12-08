@@ -66,7 +66,7 @@ void main() {
           'What Is Kept',
           // The shared kept note: one line keeps it greppable.
           // ignore: lines_longer_than_80_chars
-          'Orders, payments, payouts and sponsored post charges stay as records for as long as the law requires, without your address or measurements. On those records your account is an anonymous Deleted user. An order’s messages stay until 30 days after it closes. Reports others made about you stay as safety records without your name, and their evidence copies are deleted within 30 days. Server logs last up to 30 days, and deleted files stay in a recovery copy for up to 7 more days.',
+          'Orders, payments, payouts and sponsored post charges stay as records for as long as the law requires, without your address or measurements. On those records your account is an anonymous Deleted user. An order’s messages stay until 30 days after it closes. Reports others made about you stay as safety records, without your name once their review ends, and their evidence copies are deleted within 30 days. Server logs last up to 30 days, and deleted files stay in a recovery copy for up to 7 more days.',
           'Read the Account Deletion Page',
           'Delete My Account',
           'Keep My Account',

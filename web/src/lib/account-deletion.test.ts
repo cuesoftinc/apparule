@@ -69,7 +69,7 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
     [DELETION_TESTS, /func TestDeletingADesignerRemovesTheEventsTheyHost/],
     [
       PURGE,
-      /\{"events", `DELETE FROM event x WHERE \(x\.created_by = \$1::uuid OR x\.host_id = \$2::uuid\) AND NOT ` \+ heldSubject\("event"\)/,
+      /\{"events", `DELETE FROM event x WHERE x\.created_by = \$1::uuid OR x\.host_id = \$2::uuid`/,
     ],
   ],
   messages: [
@@ -137,16 +137,23 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
     ],
   ],
   reports: [
+    // A report never holds the purge back: it is marked, and keeps its preview while under review.
     [
       PURGE,
-      /UPDATE report r SET subject_preview = '\{"text": ""\}' WHERE \(r\.subject_account_id = \$1::uuid/,
+      /\{"reports", `UPDATE report r SET subject_erased = true FROM account a WHERE a\.id = \$1::uuid AND ` \+ aboutAccount/,
     ],
-    // A report under review, or evidence held, makes the purge wait.
     [
-      "api/common/internal/sweep/sweep.go",
-      /var settledDeletion = dueDeletion \+ ` AND NOT ` \+ underReview/,
+      "api/common/internal/repository/report_subjects.go",
+      /UPDATE report r SET subject_preview = '\{"text": ""\}'\s+WHERE r\.subject_erased AND r\.subject_preview <> '\{"text": ""\}'::jsonb AND r\.status <> 'open'/,
     ],
-    [DELETION_TESTS, /func TestAReportedAccountsDeletionWaitsForTheReview/],
+    [
+      "api/common/internal/sweep/social_retention.go",
+      /repository\.ScrubErasedReports\(ctx, tx\)/,
+    ],
+    [
+      DELETION_TESTS,
+      /func TestAReportedAccountIsPurgedOnTimeAndItsReportsKeepWhatTheyNeed/,
+    ],
     [
       "api/common/internal/repository/report_subjects.go",
       /const EvidenceHoldDays = 30/,
@@ -193,6 +200,7 @@ const WORDS: Record<string, string[]> = {
   ],
   threads: ["deleted 30 days after it closes"],
   reports: [
+    "Until its review ends, a report keeps what it names",
     "without your name or what you posted",
     "deleted within 30 days of the report",
   ],
@@ -209,7 +217,8 @@ const SHORT_WORDS: Record<string, string[]> = {
   anonymous: ["anonymous Deleted user"],
   threads: ["stay until 30 days after it closes"],
   reports: [
-    "stay as safety records without your name",
+    "stay as safety records",
+    "without your name once their review ends",
     "evidence copies are deleted within 30 days",
   ],
   copies: ["up to 30 days", "up to 7 more days"],

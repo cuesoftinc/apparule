@@ -145,9 +145,14 @@ describe("Delete Your Apparule Account", () => {
       /status NOT IN \('delivered', 'refunded', 'declined', 'cancelled'\)\)\s+OR EXISTS \(SELECT 1 FROM payout p[^`]*p\.state = 'pending'/,
     ],
     [
-      "While a report about your account or what you posted is under review, or a report’s evidence is still held, the deletion waits",
-      "api/common/internal/sweep/sweep.go",
-      /var settledDeletion = dueDeletion \+ ` AND NOT ` \+ underReview/,
+      "A report about your account or what you posted doesn’t delay the deletion.",
+      "api/common/internal/service/account_deletion_integration_test.go",
+      /func TestAReportedAccountIsPurgedOnTimeAndItsReportsKeepWhatTheyNeed/,
+    ],
+    [
+      "the copies it holds as evidence are deleted within 30 days of the report",
+      "api/common/internal/repository/report_subjects.go",
+      /const EvidenceHoldDays = 30/,
     ],
     [
       "we also end Apparule’s access to your Apple ID",

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
@@ -50,26 +51,13 @@ const hasKeptRecords = `(EXISTS (SELECT 1 FROM request r WHERE r.customer_accoun
 // aboutAccount is true for a report (alias r) someone else made about the
 // account (alias a): its subject is the account or belongs to it, or is an
 // event it made or its designer profile hosts; a report from before 0069 that
-// no subject ties to an account matches on the username.
+// no subject ties to an account matches on the username. The purge marks each
+// one subject_erased and never waits for it.
 const aboutAccount = `r.reporter_id IS DISTINCT FROM a.id AND (r.subject_account_id = a.id
 	OR (r.subject_kind = 'account' AND r.subject_id = a.id::text)
 	OR (r.subject_kind = 'event' AND r.subject_id IN (SELECT e.id::text FROM event e LEFT JOIN designer_profile d ON d.id = e.host_id
 		WHERE e.created_by = a.id OR d.account_id = a.id))
 	OR (r.subject_account_id IS NULL AND lower(r.subject_preview->>'author_username') = lower(a.username)))`
-
-// underReview is true for an account (alias a) that a report about is still
-// open, or whose report's evidence is still held: its purge waits until staff
-// close the report and the hold ends, so a deletion erases no evidence.
-const underReview = `(EXISTS (SELECT 1 FROM report r WHERE r.status = 'open' AND ` + aboutAccount + `)
-	OR EXISTS (SELECT 1 FROM report r JOIN evidence_hold h ON h.report_id = r.id WHERE h.held_until > now() AND ` + aboutAccount + `))`
-
-// heldSubject is true for a row of the kind given (alias x) that an open
-// report names or an evidence hold keeps: a purge step leaves it out, so a
-// report filed while the purge runs keeps its subject.
-func heldSubject(kind string) string {
-	return `(EXISTS (SELECT 1 FROM report r WHERE r.subject_kind = '` + kind + `' AND r.subject_id = x.id::text AND r.status = 'open')
-	OR EXISTS (SELECT 1 FROM evidence_hold h WHERE h.subject_kind = '` + kind + `' AND h.subject_id = x.id::text AND h.held_until > now()))`
-}
 
 // soleWorkspaces are the workspaces whose only member is the account ($1).
 const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm.account_id = $1
@@ -220,18 +208,14 @@ func setList(columns map[string]string) string {
 func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64) ([]string, error) {
 	settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
 	var due []string
-	var waiting int64
 	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
-		if due, err = idList(ctx, tx, `SELECT a.id::text FROM account a WHERE `+settled+` ORDER BY a.id`); err != nil {
-			return err
-		}
-		return tx.QueryRow(ctx, `SELECT count(*) FROM account a WHERE `+dueDeletion+` AND `+underReview).Scan(&waiting)
+		due, err = idList(ctx, tx, `SELECT a.id::text FROM account a WHERE `+settled+` ORDER BY a.id`)
+		return err
 	}); err != nil {
 		return nil, err
 	}
 	counts["accounts_deleted"], counts["accounts_anonymized"], counts["accounts_failed"] = 0, 0, 0
-	counts["accounts_under_review"] = waiting
 	var keys []string
 	var failed []error
 	for _, id := range due {
@@ -267,20 +251,22 @@ func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64)
 }
 
 // purgeAccount deletes one account that is due, or anonymises it when an
-// order or a paid campaign names it (flows/auth.md §4). Both ways its vault,
-// posts, stories, uploads, social activity, hosted events and personal
-// workspace go with their files, and the text of the messages it sent is
-// erased. The previews of closed reports about it that hold no evidence are
-// blanked; an event an open report names or a hold keeps stays. Notifications
-// naming it as their actor go by their foreign key. An account under review
-// is not due (settledDeletion), so it waits. It returns the files to delete once the transaction commits,
-// the Reel folders to empty, and the outcome: "deleted", "anonymized", or ""
-// when the account is no longer due.
+// order, a paid campaign or a staff action on a report names it (flows/auth.md
+// §4). Both ways its vault, posts, stories, uploads, social activity, hosted
+// events and personal workspace go with their files, and the text of the
+// messages it sent is erased. A report about it never holds it back: the
+// report keeps its preview, and its subject's evidence hold keeps its copies,
+// until the report is closed and the hold ends (ScrubErasedReports, the
+// evidence expiry). A hold made for a report the account filed passes to
+// another report on the same subject, or goes with its copies when there is
+// none. Notifications naming it as their actor go by their foreign key. It
+// returns the files to delete once the transaction commits, the Reel folders
+// to empty, and the outcome: "deleted", "anonymized", or "" when the account
+// is no longer due.
 func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled string) (keys, ladders []string, outcome string, err error) {
-	var username string
 	var designerID *string
-	err = tx.QueryRow(ctx, `SELECT a.username, (SELECT d.id::text FROM designer_profile d WHERE d.account_id = a.id)
-		FROM account a WHERE a.id = $1::uuid AND `+settled+` FOR UPDATE OF a`, id).Scan(&username, &designerID)
+	err = tx.QueryRow(ctx, `SELECT (SELECT d.id::text FROM designer_profile d WHERE d.account_id = a.id)
+		FROM account a WHERE a.id = $1::uuid AND `+settled+` FOR UPDATE OF a`, id).Scan(&designerID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, "", nil // signed in again, or money moved, since the list was read
 	}
@@ -312,19 +298,33 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 	}{
 		{"messages", `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 			WHERE sender_id = $1::uuid AND deleted_at IS NULL`, []any{id}},
-		{"events", `DELETE FROM event x WHERE (x.created_by = $1::uuid OR x.host_id = $2::uuid) AND NOT ` + heldSubject("event"), []any{id, designerID}},
-		// Closed reports others made stay as safety records, without the account's name or words;
-		// a report from before 0069 that no subject ties to an account matches on the username.
-		{"reports", `UPDATE report r SET subject_preview = '{"text": ""}' WHERE (r.subject_account_id = $1::uuid
-			OR (r.subject_kind = 'account' AND r.subject_id = $1::text)
-			OR (r.subject_account_id IS NULL AND lower(r.subject_preview->>'author_username') = lower($2)))
-			AND r.status <> 'open' AND NOT EXISTS (SELECT 1 FROM evidence_hold h WHERE h.report_id = r.id AND h.held_until > now())`, []any{id, username}},
+		// Reports others made about it are marked before what they name goes; ScrubErasedReports
+		// blanks each once it is closed and no evidence is held on its subject.
+		{"reports", `UPDATE report r SET subject_erased = true FROM account a WHERE a.id = $1::uuid AND ` + aboutAccount, []any{id}},
+		// A hold made for a report the account filed is the evidence of any other report on the subject.
+		{"evidence", `UPDATE evidence_hold h SET report_id = (SELECT o.id FROM report o
+				WHERE o.subject_kind = h.subject_kind AND o.subject_id = h.subject_id AND o.reporter_id IS DISTINCT FROM $1::uuid
+				ORDER BY o.created_at, o.id LIMIT 1)
+			WHERE h.report_id IN (SELECT r.id FROM report r WHERE r.reporter_id = $1::uuid)
+				AND EXISTS (SELECT 1 FROM report o WHERE o.subject_kind = h.subject_kind AND o.subject_id = h.subject_id
+					AND o.reporter_id IS DISTINCT FROM $1::uuid)`, []any{id}},
+		{"events", `DELETE FROM event x WHERE x.created_by = $1::uuid OR x.host_id = $2::uuid`, []any{id, designerID}},
 		{"workspaces", `DELETE FROM workspace WHERE id IN (` + soleWorkspaces + `)`, []any{id}},
 	}
 	for _, step := range steps {
 		if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
 			return nil, nil, "", fmt.Errorf("%s: %w", step.name, err)
 		}
+	}
+	// The holds left on reports the account filed go with those reports, and their copies with them.
+	held, err := idList(ctx, tx, `WITH gone AS (DELETE FROM evidence_hold h USING report r WHERE r.id = h.report_id AND r.reporter_id = $1::uuid
+		RETURNING h.object_keys) SELECT k FROM gone, unnest(gone.object_keys) k`, id)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("evidence of its reports: %w", err)
+	}
+	keys = append(keys, held...)
+	if _, err := repository.ScrubErasedReports(ctx, tx); err != nil {
+		return nil, nil, "", fmt.Errorf("report previews: %w", err)
 	}
 	var kept bool
 	if err := tx.QueryRow(ctx, `SELECT `+hasKeptRecords+` FROM account a WHERE a.id = $1::uuid`, id).Scan(&kept); err != nil {

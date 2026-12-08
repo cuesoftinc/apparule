@@ -101,6 +101,13 @@ func InsertReportAt(ctx context.Context, tx pgx.Tx, n NewReport) (*model.Report,
 	return scanReport(tx.QueryRow(ctx, `SELECT `+reportCols+reportFrom+` WHERE r.id = $1`, id))
 }
 
+// SetReportPreview replaces a report's preview.
+func SetReportPreview(ctx context.Context, tx pgx.Tx, id string, p model.ReportPreview) error {
+	_, err := tx.Exec(ctx, `UPDATE report SET subject_preview = $2 WHERE id = $1`, id,
+		mustJSON(storedPreview{Text: p.Text, ThumbKey: p.ThumbKey, AuthorUsername: p.AuthorUsername}))
+	return err
+}
+
 // OpenReportBy is the reporter's own open report on a subject, if any: a second
 // report from the same account adds nothing (D81 counts distinct reporters).
 func OpenReportBy(ctx context.Context, tx pgx.Tx, reporterID, kind, subjectID string) (*model.Report, error) {

@@ -36,7 +36,7 @@ Reasons: `spam`, `inappropriate`, `counterfeit`, `harassment`, `other` (existing
 
 Stories expire in a day and messages can be deleted, so a report copies what it needs before anything goes: `EVIDENCE_HOLD` (data-model.md §7.8)
 holds the reported item's media (a copy under `evidence/`) and, for a message or conversation, the reported message and the 20 around it. It is the **only** place staff read message text;
-there is no staff browse of conversations. It is deleted after 30 days or when the report is dismissed, whichever is first. A reported live stream's recording is kept the same way
+there is no staff browse of conversations. It is deleted after 30 days or when the report is dismissed, whichever is first; the deletion of the account it is about never removes it, and the deletion of the reporter's account passes it to another report on the same subject, or removes it when there is none (flows/auth.md §4). A reported live stream's recording is kept the same way
 (§5); it is otherwise deleted.
 
 ## 3. Blocking and minors
