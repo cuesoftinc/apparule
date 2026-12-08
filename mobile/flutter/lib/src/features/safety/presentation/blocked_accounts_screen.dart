@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -36,6 +37,7 @@ class BlockedAccountsScreen extends ConsumerWidget {
       heading: l10n.blockedAccountsTitle,
       backLabel: l10n.settingsBack,
       onBack: () {
+        if (PaneBack.close(context)) return;
         if (context.canPop()) {
           context.pop();
         } else {

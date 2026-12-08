@@ -345,6 +345,12 @@ void main() {
           signedInUsernameProvider.overrideWith((ref) async => 'ada.real'),
         ],
       );
+      // The own line carries no long press at all: no control that does
+      // nothing.
+      final line = tester.widget<GestureDetector>(
+        find.byKey(const ValueKey<String>('c2')),
+      );
+      expect(line.onLongPress, isNull);
       await tester.longPress(find.text('My own line'));
       await tester.pumpAndSettle();
       expect(find.text('Report Comment'), findsNothing);
