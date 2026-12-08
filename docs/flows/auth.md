@@ -386,8 +386,10 @@ left in the source's current hour (1 to 3600). The challenge call can answer
 `429` or `503` in any mode other than `off`, since it spends the same hourly
 count. The check runs before the address is looked at or an email is sent, so a
 refused request costs the address nothing. The code request body may be up to
-32 KiB so that a 16 KiB Play token fits; every other auth body keeps its small
-cap.
+32 KiB so that a 16 KiB Play token fits, and the App Attest registration up to
+32 KiB (an attestation is about 8 KB as base64). The native Apple finish may be
+up to 16 KiB, Apple's callback form up to 64 KiB, and the code verify and the
+handoff exchange up to 4 KiB; a larger body is refused.
 
 Without Redis the counters live in the process, capped at 10,000 entries.
 When the table is full of live entries a new caller is let through uncounted
