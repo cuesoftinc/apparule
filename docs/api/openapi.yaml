@@ -1018,9 +1018,10 @@ paths:
       tags: ["ads"]
       summary: "Placements, price per 1,000, the minimum budget, supported currencies and the provider each routes to"
       x-domain: "ads"
-      parameters: [{"name": "currency", "in": "query", "schema": {"type": "string", "pattern": "^[A-Z]{3}$"}}]
+      parameters: [{"name": "currency", "in": "query", "schema": {"type": "string", "pattern": "^[A-Z]{3}$"}}, {"name": "region", "in": "query", "description": "The caller's own region (ISO 3166), read when neither currency nor the profile country names one", "schema": {"type": "string", "pattern": "^[A-Za-z]{2}$"}}]
       responses:
         "200": {"description": "Rate card", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdRateCard"}}}}
+        "422": {"description": "currency_unsupported | currency_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/ads/estimate:
     post:
       tags: ["ads"]

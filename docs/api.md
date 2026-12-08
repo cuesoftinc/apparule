@@ -94,7 +94,7 @@ The upload gate (ruling C25, [flows/upload-gate.md](flows/upload-gate.md)) sits 
 
 | Method & path | Purpose |
 | --- | --- |
-| `POST /posts/{id}/requests` | commission with `{session_id, notes, budget_cents, target_date, delivery}`; the snapshot freezes server-side; `409 post_unavailable` before the designer's KYC, `409 duplicate_request`, `429` past 10 open; `Idempotency-Key` honored |
+| `POST /posts/{id}/requests` | commission with `{session_id, notes, budget_cents, target_date, delivery}`; the snapshot freezes server-side; `409 post_unavailable` before the designer's KYC or when neither the post nor its designer's profile country names a currency (the request is quoted in the post's currency, else the designer's own), `409 duplicate_request`, `429` past 10 open; `Idempotency-Key` honored |
 | `GET /requests?role=customer\|designer` · `GET /requests/{id}` | party only |
 | `POST /requests/{id}/quote` · `/decline` · `/status` | designer: quote (requote while quoted), decline with a reason, `in_progress` \| `shipped` |
 | `POST /requests/{id}/cancel` · `/confirm-delivery` · `/dispute` | customer: withdraw or reject the quote, confirm (releases the payout), dispute (either party) |
@@ -247,7 +247,7 @@ Flow, states and rules: [flows/ads.md](flows/ads.md). Advertisers are designer p
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /ads/rate-card?currency=` | placements, price per 1,000, the minimum budget, supported currencies and the provider each routes to; with no `currency`, the currency of the advertiser's profile country when ads are priced in it, else the card's base (NGN) |
+| `GET /ads/rate-card?currency=&region=` | placements, price per 1,000, the minimum budget, supported currencies and the provider each routes to; with no `currency`, the currency of the advertiser's profile country when ads are priced in it, else that of `region` (the caller's own region, ISO 3166), else `422 currency_required`: no currency is assumed |
 | `POST /ads/estimate` | `{placements, audience, budget_minor, currency, starts_at, ends_at}` → `{impressions {low, high}, reach {low, high}, cpm_minor, vat, total_minor}`; a reach under 1,000 answers `{under: 1000}` |
 | `POST /ads/audience-size` | `{audience}` → `{about}` (rounded to 100) or `{under: 1000}` for an audience under 1,000 people (D78); 60 a minute with the estimates |
 | `POST /ads/campaigns` | create a draft: `{name, creative {kind: promoted_post, post_id} \| {kind: story_ad, media_id, headline, cta}, placements, audience, currency, budget_minor, daily_cap_minor?, frequency_cap_per_day?, starts_at, ends_at}`; `Idempotency-Key`; `422 budget_too_low`, `currency_unsupported`, `audience_invalid` |
