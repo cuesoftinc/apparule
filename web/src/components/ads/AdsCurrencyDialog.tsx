@@ -50,6 +50,7 @@ export function AdsCurrencyDialog({
           <Search size={18} className="shrink-0 text-text-2" aria-hidden />
           <input
             type="text"
+            role="searchbox"
             aria-label="Search currencies"
             placeholder="Search"
             value={query}

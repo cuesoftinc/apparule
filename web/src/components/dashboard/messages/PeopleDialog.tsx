@@ -349,6 +349,7 @@ export function PeopleDialog({
                 />
                 <input
                   type="text"
+                  role="searchbox"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={

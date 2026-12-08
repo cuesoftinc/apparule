@@ -171,6 +171,7 @@ export function InboxPane({
               <Search size={20} aria-hidden className="shrink-0 text-text-2" />
               <input
                 type="text"
+                role="searchbox"
                 value={query}
                 onChange={(e) => onQuery(e.target.value)}
                 placeholder={unreadOnly ? "Search unread messages" : "Search"}
