@@ -303,13 +303,3 @@ class AdControls {
   final bool useFollows;
   final bool useLocation;
 }
-
-/// Who is signed in as far as ads care: the username (to tell their own
-/// posts) and whether they may advertise (a designer profile).
-@immutable
-class AdViewer {
-  const AdViewer({required this.username, required this.isDesigner});
-
-  final String username;
-  final bool isDesigner;
-}

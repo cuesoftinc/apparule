@@ -167,24 +167,32 @@ test.describe("desktop 1440", () => {
     await expect(page.getByTestId("looks-grid")).toBeVisible();
   });
 
-  test("Filters card: draft, Show Results, dot on the control, Reset", async ({
-    page,
-  }) => {
-    await openDiscover(page);
-    await page.getByRole("button", { name: "Filters" }).click();
-    const card = page.getByRole("dialog", { name: "Filters" });
-    await expect(card.getByRole("switch", { name: "Fits You" })).toBeChecked();
-    await expect(
-      card.getByRole("button", { name: "₦25,000 to ₦100,000" }),
-    ).toBeVisible();
-    await card.getByRole("button", { name: "Most Liked" }).click();
-    await card.getByRole("button", { name: "Show Results" }).click();
-    await expect(card).toBeHidden();
-    await expect(page.getByTestId("filters-dot")).toBeVisible();
-    await page.getByRole("button", { name: "Filters" }).click();
-    await page.getByRole("button", { name: "Reset" }).click();
-    await page.getByRole("button", { name: "Show Results" }).click();
-    await expect(page.getByTestId("filters-dot")).toHaveCount(0);
+  // Price bands show in the viewer's own currency, read from the browser's
+  // region: this viewer's is the naira the API's bands are set in.
+  test.describe("a viewer whose region prices in naira", () => {
+    test.use({ locale: "en-NG" });
+
+    test("Filters card: draft, Show Results, dot on the control, Reset", async ({
+      page,
+    }) => {
+      await openDiscover(page);
+      await page.getByRole("button", { name: "Filters" }).click();
+      const card = page.getByRole("dialog", { name: "Filters" });
+      await expect(
+        card.getByRole("switch", { name: "Fits You" }),
+      ).toBeChecked();
+      await expect(
+        card.getByRole("button", { name: "₦25,000 to ₦100,000" }),
+      ).toBeVisible();
+      await card.getByRole("button", { name: "Most Liked" }).click();
+      await card.getByRole("button", { name: "Show Results" }).click();
+      await expect(card).toBeHidden();
+      await expect(page.getByTestId("filters-dot")).toBeVisible();
+      await page.getByRole("button", { name: "Filters" }).click();
+      await page.getByRole("button", { name: "Reset" }).click();
+      await page.getByRole("button", { name: "Show Results" }).click();
+      await expect(page.getByTestId("filters-dot")).toHaveCount(0);
+    });
   });
 
   test("a post opens in the dialog: counts, thread, like, comment, Escape", async ({

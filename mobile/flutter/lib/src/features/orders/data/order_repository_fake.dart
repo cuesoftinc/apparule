@@ -112,7 +112,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       notes: json['notes'] as String? ?? '',
       budgetCents: (json['budget_cents'] as num?)?.toInt(),
       quoteCents: (json['quote_cents'] as num?)?.toInt(),
-      currency: json['currency'] as String? ?? 'NGN',
+      currency: json['currency'] as String? ?? '',
       dueAt: dueInDays == null ? null : seedDaysAgo(now, -dueInDays),
       tracking: json['tracking'] as String?,
       declineReason: switch (json['decline_reason'] as String?) {

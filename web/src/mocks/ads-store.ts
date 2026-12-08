@@ -18,6 +18,8 @@ import type {
 } from "@/models/entities/ads";
 import type { Page } from "@/lib/api";
 import { adVat } from "@/lib/ads-vat";
+import { currencyOfCountry } from "@/models/entities/reference";
+import { MOCK_COUNTRIES } from "./countries";
 import { MockApiError } from "./http";
 import { getStore } from "./store";
 
@@ -321,17 +323,50 @@ export class AdsStore {
 
   // -- rate card and estimate ----------------------------------------------
 
-  rateCard(username: string, currency = "NGN"): AdRateCard {
-    this.advertiser(username);
-    const code = RATES[currency] ? currency : "NGN";
+  /**
+   * Like the API: the card in the currency asked for, `422
+   * currency_unsupported` for one ads are not sold in. With no currency, the
+   * card is in the profile country's currency, else that of [region], when
+   * ads are priced in it; otherwise it names none and lists the currencies to
+   * pick (none assumed).
+   */
+  rateCard(
+    username: string,
+    currency?: string,
+    region?: string | null,
+  ): AdRateCard {
+    const account = this.advertiser(username);
+    const supported_currencies = Object.entries(RATES).map(([c, v]) => ({
+      currency: c,
+      provider: v.provider,
+      available: v.available,
+    }));
+    const code =
+      (currency ?? "").trim().toUpperCase() ||
+      ([account.profile_location?.country, region]
+        .map((place) => currencyOfCountry(MOCK_COUNTRIES, place))
+        .find((c): c is string => c !== null && c in RATES) ??
+        "");
+    if (!code) {
+      return {
+        currency: "",
+        supported_currencies,
+        placements: [],
+        min_budget_minor: 0,
+      };
+    }
     const r = RATES[code];
+    if (!r) {
+      throw new MockApiError(
+        "currency_unsupported",
+        "That currency isn't available for ads",
+        422,
+        { field: "currency" },
+      );
+    }
     return {
       currency: code,
-      supported_currencies: Object.entries(RATES).map(([c, v]) => ({
-        currency: c,
-        provider: v.provider,
-        available: v.available,
-      })),
+      supported_currencies,
       placements: [
         { placement: "feed", cpm_minor: r.feed, min_budget_minor: r.minFeed },
         {

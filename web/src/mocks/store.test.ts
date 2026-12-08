@@ -1222,3 +1222,55 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     );
   });
 });
+
+describe("post price currency (C37, C72)", () => {
+  const look = {
+    caption: "Priced look",
+    style_tags: ["test"],
+    turnaround_days: 7,
+    media: [{ url: "/demo/outfit-w00.jpg", alt_text: "Look" }],
+  };
+
+  it("keeps the currency the composer sends", () => {
+    const post = store.createPost("amara.designs", {
+      ...look,
+      base_price_cents: 8_500,
+      currency: "gbp",
+    });
+    expect(post.currency).toBe("GBP");
+    expect(post.base_price_cents).toBe(8_500);
+  });
+
+  it("refuses a price in no known currency, assuming none", () => {
+    for (const currency of ["", "XXX"]) {
+      expect(() =>
+        store.createPost("amara.designs", {
+          ...look,
+          base_price_cents: 8_500,
+          currency,
+        }),
+      ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    }
+  });
+
+  it("a bare price is in the profile country's currency, refused without one", () => {
+    const post = store.createPost("amara.designs", {
+      ...look,
+      base_price_cents: 8_500,
+    });
+    expect(post.currency).toBe("NGN");
+    store.accountByUsername("amara.designs").profile_location = null;
+    expect(() =>
+      store.createPost("amara.designs", { ...look, base_price_cents: 8_500 }),
+    ).toThrow(expect.objectContaining({ code: "price_currency_missing" }));
+  });
+
+  it("a post with no price carries no currency", () => {
+    const post = store.createPost("amara.designs", {
+      ...look,
+      base_price_cents: null,
+      currency: "NGN",
+    });
+    expect(post.currency).toBe("");
+  });
+});

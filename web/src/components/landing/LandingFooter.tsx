@@ -31,7 +31,7 @@ export function LandingFooter({
             >
               <BrandWordmark className="block h-7 w-auto" />
             </a>
-            <p className={clsx(ty("body"), "max-w-[320px]")}>
+            <p className={clsx(ty("body"), "max-w-[320px] text-pretty")}>
               {FOOTER.tagline}
             </p>
           </Reveal>
@@ -57,7 +57,7 @@ export function LandingFooter({
                         }
                         className={clsx(
                           ty("body"),
-                          "block rounded-lg px-2 py-[11.5px]",
+                          "block rounded-lg px-2 py-[11.5px] text-balance",
                           MOTION,
                           FOCUS,
                           "hover:bg-ln-accent-tint hover:text-ln-accent-pressed",
@@ -80,13 +80,16 @@ export function LandingFooter({
             "flex flex-col justify-between gap-2 min-[744px]:flex-row",
           )}
         >
-          <p className="m-0">
+          <p className="m-0 text-pretty">
             {legal.before}
             <a
               href={legal.href}
               target="_blank"
               rel="noreferrer"
-              className={clsx("rounded-sm hover:text-ln-text", FOCUS)}
+              className={clsx(
+                "rounded-sm whitespace-nowrap hover:text-ln-text",
+                FOCUS,
+              )}
             >
               {legal.company}
             </a>
@@ -95,7 +98,10 @@ export function LandingFooter({
               href={legal.href}
               target="_blank"
               rel="noreferrer"
-              className={clsx("rounded-sm hover:text-ln-text", FOCUS)}
+              className={clsx(
+                "rounded-sm whitespace-nowrap hover:text-ln-text",
+                FOCUS,
+              )}
             >
               {legal.company}
             </a>

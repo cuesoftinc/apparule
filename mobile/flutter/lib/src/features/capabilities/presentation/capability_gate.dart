@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/widgets.dart';
@@ -47,6 +53,35 @@ extension CapabilityCopy on Capability {
     Capability.bodyViews => 'Your measurements work as usual.',
   };
 }
+
+/// The phone tab bar's tabs: Reels only where the deployment runs Reels.
+final Provider<List<AppTab>> shellTabsProvider = Provider<List<AppTab>>((ref) {
+  final reels = ref.watch(capabilityShownProvider(Capability.reels));
+  return <AppTab>[
+    for (final tab in AppTab.values)
+      if (tab != AppTab.reels || reels) tab,
+  ];
+});
+
+/// The iPad side rail's items: Reels only where the deployment runs Reels.
+final Provider<List<AdaptiveDestination>> railDestinationsProvider =
+    Provider<List<AdaptiveDestination>>((ref) {
+      final reels = ref.watch(capabilityShownProvider(Capability.reels));
+      return <AdaptiveDestination>[
+        for (final item in AdaptiveDestination.values)
+          if (item != AdaptiveDestination.reels || reels) item,
+      ];
+    });
+
+/// A profile's tabs: Reels only where the deployment runs Reels.
+final Provider<List<ProfileTab>> profileTabsProvider =
+    Provider<List<ProfileTab>>((ref) {
+      final reels = ref.watch(capabilityShownProvider(Capability.reels));
+      return <ProfileTab>[
+        for (final tab in ProfileTab.values)
+          if (tab != ProfileTab.reels || reels) tab,
+      ];
+    });
 
 /// Where a gate draws its quiet state.
 enum CapabilitySurface {
@@ -106,24 +141,77 @@ class CapabilityUnavailable extends StatelessWidget {
   }
 }
 
-/// Draws [child] where the deployment runs [capability] (or where that is not
-/// known yet), and the quiet state where it does not. [child] is not built
-/// while the part is off, so a screen behind the gate loads nothing.
+/// Draws [child] where the deployment runs [capability], and the quiet state
+/// where it does not. [child] is not built while the part is off, so a screen
+/// behind the gate loads nothing. A gate that reads what exists fails open
+/// (see [CapabilityReport.shows]); a [create] gate, in front of a screen that
+/// makes something new, fails closed and draws the bare ground until the
+/// server's first answer of the session lands.
 class CapabilityGate extends ConsumerWidget {
   const CapabilityGate({
     required this.capability,
     required this.child,
     this.surface = CapabilitySurface.screen,
+    this.create = false,
     super.key,
   });
 
   final Capability capability;
   final Widget child;
   final CapabilitySurface surface;
+  final bool create;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.capabilityOn(capability)) return child;
+    final report = ref.watch(capabilitiesProvider);
+    if (create ? report.allows(capability) : report.shows(capability)) {
+      return child;
+    }
+    if (create && (report.known?.has(capability) ?? true)) {
+      // Not answered this session: the bare ground while the first read
+      // runs, then a way to try again if it failed.
+      if (!report.settled) {
+        return ColoredBox(color: context.appColors.bgSurface);
+      }
+      return _Unreachable(surface: surface);
+    }
     return CapabilityUnavailable(capability: capability, surface: surface);
+  }
+}
+
+/// A create screen opened before the server could say whether its part is
+/// on: one Try Again that reads the report once more.
+class _Unreachable extends ConsumerWidget {
+  const _Unreachable({required this.surface});
+
+  final CapabilitySurface surface;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final body = Center(
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: StateMessage(
+            kind: StateMessageKind.error,
+            icon: AppIcons.alertCircle,
+            title: 'Couldn’t reach Apparule',
+            body: 'Check your connection and try again.',
+            actionLabel: 'Try Again',
+            onAction: () =>
+                unawaited(ref.read(capabilitiesProvider.notifier).refresh()),
+          ),
+        ),
+      ),
+    );
+    if (surface == CapabilitySurface.sheet) return body;
+    return AppScreen(
+      onBack: surface == CapabilitySurface.screen
+          ? () =>
+                context.canPop() ? context.pop() : const HomeRoute().go(context)
+          : null,
+      backLabel: surface == CapabilitySurface.screen ? 'Back' : null,
+      body: body,
+    );
   }
 }
