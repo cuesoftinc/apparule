@@ -272,7 +272,13 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     return CaptureUnavailableException(code ?? error.type.name);
   }
 
-  Future<MeasurementSession> _awaitResult(String id) async {
+  /// Polls the session until its result lands. A first wait reports
+  /// `pipeline_busy` at once; a resumed one ([resumed]) keeps polling it,
+  /// since common still stores a result that lands after it.
+  Future<MeasurementSession> _awaitResult(
+    String id, {
+    bool resumed = false,
+  }) async {
     final deadline = DateTime.now().add(processingTimeout);
     var failures = 0;
     while (DateTime.now().isBefore(deadline)) {
@@ -305,7 +311,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
           );
         case 'failed' when json['error_code'] == 'pipeline_busy':
           // Late, not failed: common still stores a result that lands now.
-          throw CaptureUnavailableException('pipeline_busy', id);
+          if (!resumed) throw CaptureUnavailableException('pipeline_busy', id);
         case 'failed':
           unawaited(_discardQuietly(id));
           throw CaptureUnavailableException(json['error_code'] as String?);
@@ -329,11 +335,12 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       }
       throw CaptureUnavailableException(error.type.name, sessionId);
     }
-    if (json['status'] == 'failed') {
+    final errorCode = json['error_code'] as String?;
+    if (json['status'] == 'failed' && errorCode != 'pipeline_busy') {
       unawaited(_discardQuietly(sessionId));
-      throw CaptureUnavailableException(json['error_code'] as String?);
+      throw CaptureUnavailableException(errorCode);
     }
-    return _awaitResult(sessionId);
+    return _awaitResult(sessionId, resumed: true);
   }
 
   Future<void> _discardQuietly(String id) async {

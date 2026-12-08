@@ -42,9 +42,10 @@ abstract class MeasurementRepository {
 
   /// Waits again on the session a submit stopped waiting for (its
   /// [CaptureUnavailableException.sessionId]) and resolves to its result the
-  /// way [submitCapture] does. A session that failed or is gone is discarded
-  /// and throws [CaptureUnavailableException] without a session, so the
-  /// capture sends the photos again.
+  /// way [submitCapture] does. A `pipeline_busy` session is late, not
+  /// failed: it is kept and waited on again. A session that failed otherwise
+  /// or is gone is discarded and throws [CaptureUnavailableException]
+  /// without a session, so the capture sends the photos again.
   Future<MeasurementSession> resumeCapture(String sessionId);
 
   /// "Save to vault": flips a pending session `complete` so C7 lists it.

@@ -341,6 +341,58 @@ void main() {
     );
   });
 
+  test('resume after pipeline_busy keeps the session and reads the result '
+      'that lands late; nothing is sent again', () async {
+    sessionReads = [_session(status: 'failed', errorCode: 'pipeline_busy')];
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureUnavailableException>()
+            .having((e) => e.reason, 'reason', 'pipeline_busy')
+            .having((e) => e.sessionId, 'sessionId', 's-1'),
+      ),
+    );
+    final uploadsBefore = uploadAdapter.requests.length;
+
+    sessionReads = [
+      _session(status: 'failed', errorCode: 'pipeline_busy'),
+      _session(status: 'failed', errorCode: 'pipeline_busy'),
+      _session(status: 'failed', errorCode: 'pipeline_busy'),
+      _session(),
+    ];
+    final session = await build().resumeCapture('s-1');
+
+    expect(session.status, SessionStatus.pendingSave);
+    expect(session.measurements.single.valueCm, 90.6);
+    expect(await deleted(), isFalse);
+    expect(created, 1);
+    expect(uploadAdapter.requests, hasLength(uploadsBefore));
+  });
+
+  test('resume of a session still pipeline_busy when the wait runs out keeps '
+      'it for the next Continue', () async {
+    sessionReads = [_session(status: 'failed', errorCode: 'pipeline_busy')];
+    final repository = MeasurementRepositoryApi(
+      dio: dio,
+      uploadDio: uploads,
+      pollInterval: Duration.zero,
+      processingTimeout: Duration.zero,
+    );
+
+    await expectLater(
+      repository.resumeCapture('s-1'),
+      throwsA(
+        isA<CaptureUnavailableException>().having(
+          (e) => e.sessionId,
+          'sessionId',
+          's-1',
+        ),
+      ),
+    );
+    expect(await deleted(), isFalse);
+    expect(created, 0);
+  });
+
   test('the vault lists complete sessions with corrections applied', () async {
     api = StubAdapter((options, body) {
       return stubJson(200, {
