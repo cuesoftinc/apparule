@@ -97,7 +97,7 @@ class AdsCampaignScreen extends ConsumerWidget {
           message: AdsText.loadFailed,
           onRetry: () => ref.invalidate(adsCampaignProvider(id)),
         ),
-        _ => const _Skeleton(),
+        _ => const CampaignDetailSkeleton(),
       },
     );
     return inPane ? screen : YouInset(child: screen);
@@ -156,8 +156,10 @@ class AdsCampaignScreen extends ConsumerWidget {
   }
 }
 
-class _Skeleton extends StatelessWidget {
-  const _Skeleton();
+/// Campaign Detail's loading drawing, also the detail pane's while Ads
+/// Manager loads beside it on an iPad window.
+class CampaignDetailSkeleton extends StatelessWidget {
+  const CampaignDetailSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => ListView(
