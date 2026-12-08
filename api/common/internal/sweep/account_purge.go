@@ -256,8 +256,9 @@ func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64)
 // events and personal workspace go with their files, and the text of the
 // messages it sent is erased. A report about it never holds it back: the
 // report keeps its preview, and its subject's evidence hold keeps its copies,
-// until the report is closed and the hold ends (ScrubErasedReports, the
-// evidence expiry). A hold made for a report the account filed passes to
+// for at most 30 days from the report, and the preview goes sooner once the
+// report is closed and no hold is left (ScrubErasedReports, the evidence
+// expiry). A hold made for a report the account filed passes to
 // another report on the same subject, or goes with its copies when there is
 // none. Notifications naming it as their actor go by their foreign key. It
 // returns the files to delete once the transaction commits, the Reel folders
@@ -299,7 +300,7 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 		{"messages", `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 			WHERE sender_id = $1::uuid AND deleted_at IS NULL`, []any{id}},
 		// Reports others made about it are marked before what they name goes; ScrubErasedReports
-		// blanks each once it is closed and no evidence is held on its subject.
+		// blanks each 30 days after the report, or once it is closed and no evidence is held.
 		{"reports", `UPDATE report r SET subject_erased = true FROM account a WHERE a.id = $1::uuid AND ` + aboutAccount, []any{id}},
 		// A hold made for a report the account filed is the evidence of any other report on the subject.
 		{"evidence", `UPDATE evidence_hold h SET report_id = (SELECT o.id FROM report o

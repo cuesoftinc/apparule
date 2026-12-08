@@ -449,6 +449,115 @@ func TestAReportedAccountIsPurgedOnTimeAndItsReportsKeepWhatTheyNeed(t *testing.
 	}
 }
 
+// An open report about a purged account keeps its preview for its review
+// for 30 days from the report, then is blanked though it is still open.
+func TestAnOpenReportAboutAPurgedAccountIsBlankedAt30Days(t *testing.T) {
+	a := adsSetup(t)
+	ctx := context.Background()
+	d := a.designer(t)
+	stranger := a.viewer(t)
+	report, err := a.s.FileReport(ctx, stranger, "account", d.AccountID, "harassment", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview := a.text(t, `SELECT subject_preview::text FROM report WHERE id = $1`, report.ID)
+	if preview == `{"text": ""}` {
+		t.Fatal("the report was filed with an empty preview")
+	}
+	a.deleteAndAge(t, d)
+	if err := a.sweeper().Retention(ctx); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM account WHERE id = $1`, d.AccountID); n != 0 {
+		t.Fatal("the reported account was not purged")
+	}
+	state := `SELECT status || ' ' || subject_preview::text FROM report WHERE id = $1`
+	for _, age := range []string{"0 days", "30 days - 1 hour"} {
+		a.execAll(t, []any{`UPDATE report SET created_at = now() - $2::interval WHERE id = $1`, report.ID, age})
+		if err := a.sweeper().SocialRetention(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := a.text(t, state, report.ID); got != "open "+preview {
+			t.Fatalf("%s after the report: %s, want it open with its preview", age, got)
+		}
+	}
+	a.execAll(t, []any{`UPDATE report SET created_at = now() - interval '30 days 1 minute' WHERE id = $1`, report.ID})
+	if err := a.sweeper().SocialRetention(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.text(t, state, report.ID); got != `open {"text": ""}` {
+		t.Fatalf("30 days after the report: %s, want it open and blanked", got)
+	}
+}
+
+// A closed report about a purged account keeps its preview only while
+// evidence is held on its subject, and never past 30 days from the report:
+// an older report closed with a newer one loses it while the newer report's
+// hold still lasts, and the newer report loses it when that hold ends.
+func TestAClosedReportAboutAPurgedAccountKeepsItsPreviewOnlyWhileHeldWithin30Days(t *testing.T) {
+	a := adsSetup(t)
+	ctx := context.Background()
+	d := a.designer(t)
+	friend, stranger, staff := a.viewer(t), a.viewer(t), a.staffOf(t)
+	username := a.text(t, `SELECT username FROM account WHERE id = $1`, d.AccountID)
+	post, _ := a.postWithImage(t, d, "Ada's gown")
+	older, err := a.s.FileReport(ctx, friend, "post", post, "counterfeit", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The older report was filed 31 days ago and its hold has ended.
+	a.execAll(t,
+		[]any{`UPDATE report SET created_at = now() - interval '31 days', due_at = now() - interval '30 days' WHERE id = $1`, older.ID},
+		[]any{`UPDATE evidence_hold SET held_until = now() - interval '1 day' WHERE report_id = $1`, older.ID})
+	if err := a.sweeper().SocialRetention(ctx); err != nil {
+		t.Fatal(err)
+	}
+	newer, err := a.s.FileReport(ctx, stranger, "post", post, "counterfeit", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM evidence_hold WHERE report_id = $1 AND held_until > now()`, newer.ID); n != 1 || a.objectsUnder("/evidence/") != 1 {
+		t.Fatal("the newer report did not hold the post's image")
+	}
+	if _, err := a.s.ActOnReport(ctx, staff, older.ID, "hide_post"); err != nil {
+		t.Fatal(err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM report WHERE id = ANY($1) AND status = 'actioned'`, []string{older.ID, newer.ID}); n != 2 {
+		t.Fatalf("%d of 2 reports closed by the action", n)
+	}
+	a.deleteAndAge(t, d)
+	if err := a.sweeper().Retention(ctx); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM account WHERE id = $1`, d.AccountID); n != 0 {
+		t.Fatal("the reported account was not purged")
+	}
+	named := `SELECT count(*) FROM report WHERE id = $1 AND subject_preview->>'author_username' = $2`
+	for _, step := range []string{"purge", "daily pass"} {
+		if step == "daily pass" {
+			if err := a.sweeper().SocialRetention(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n := a.one(t, named, older.ID, username); n != 0 {
+			t.Fatalf("after the %s the report from 31 days ago still names the purged account while the newer hold lasts", step)
+		}
+		if n := a.one(t, named, newer.ID, username); n != 1 {
+			t.Fatalf("after the %s the newer report lost its preview while its evidence is held", step)
+		}
+	}
+	a.execAll(t, []any{`UPDATE evidence_hold SET held_until = now() - interval '1 minute' WHERE report_id = $1`, newer.ID})
+	if err := a.sweeper().SocialRetention(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := a.objectsUnder("/evidence/"); n != 0 {
+		t.Fatalf("%d held copies outlived the hold", n)
+	}
+	if got := a.text(t, `SELECT string_agg(subject_preview::text, ',') FROM report WHERE id = ANY($1)`, []string{older.ID, newer.ID}); got != `{"text": ""},{"text": ""}` {
+		t.Fatalf("the closed reports still name the purged account once the hold ended: %s", got)
+	}
+}
+
 func notFound(err error) bool {
 	var apiErr *service.Error
 	return errors.Is(err, repository.ErrNotFound) || errors.As(err, &apiErr) && apiErr.Status == 404

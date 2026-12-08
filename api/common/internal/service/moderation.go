@@ -306,7 +306,7 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 				return err
 			}
 		}
-		// A closed report about an erased account keeps its preview only while evidence is held.
+		// A closed report about an erased account keeps its preview only while evidence is held, and never past 30 days.
 		if _, err := repository.ScrubErasedReports(ctx, tx); err != nil {
 			return err
 		}

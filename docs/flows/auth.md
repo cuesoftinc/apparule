@@ -398,13 +398,16 @@ Settings: see `api/common/.env.example`. Release order is in the
     from before that migration match on the username.
   - Reports someone else made about the account or its content (its posts,
     comments, stories, messages, live streams, campaigns, and the events it
-    made or hosts) stay, marked `subject_erased` (migration 0070). Each keeps
-    its preview while it is open or evidence is held on its subject, and the
-    subject's evidence hold keeps its copies and messages until it expires,
-    though the live row the report names (a post, an event, a stream) goes
-    with the account. The preview is blanked (`ScrubErasedReports`) by the
-    purge for a report already closed with no evidence held, when staff close
-    the report, and by the daily `social_retention` pass once the hold ends.
+    made or hosts) stay, marked `subject_erased` (migration 0070). For its
+    review each keeps its preview (the person's name and words) and its
+    subject's evidence hold keeps its copies and messages for at most 30 days
+    from the report (`EvidenceHoldDays`), open or closed, though the live row
+    the report names (a post, an event, a stream) goes with the account. The
+    preview is blanked (`ScrubErasedReports`) 30 days after the report even
+    while it is still open, and sooner once the report is closed and no
+    evidence is held on its subject: by the purge for a report already closed,
+    when staff close the report, and by the daily `social_retention` pass once
+    the hold ends.
     A report filed while the purge runs reads its subject again after its
     insert holds the account row, so it is refused once the subject is gone
     and can't store what the purge erased; one filed afterwards finds nothing.

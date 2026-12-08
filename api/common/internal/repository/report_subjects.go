@@ -351,16 +351,17 @@ func DeleteEvidence(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]s
 }
 
 // ScrubErasedReports blanks the preview of every report whose subject an
-// account deletion erased (subject_erased) once the report is closed and no
-// evidence is held on its subject: until then the review keeps what it needs
-// (flows/auth.md §4).
+// account deletion erased (subject_erased) once EvidenceHoldDays have passed
+// since the report, open or closed, or sooner once it is closed and no
+// evidence is held on its subject (flows/auth.md §4).
 func ScrubErasedReports(ctx context.Context, tx pgx.Tx) (int64, error) {
 	var n int64
 	err := Bypass(ctx, tx, func() error {
 		tag, err := tx.Exec(ctx, `UPDATE report r SET subject_preview = '{"text": ""}'
-			WHERE r.subject_erased AND r.subject_preview <> '{"text": ""}'::jsonb AND r.status <> 'open'
-				AND NOT EXISTS (SELECT 1 FROM evidence_hold h WHERE h.subject_kind = r.subject_kind AND h.subject_id = r.subject_id
-					AND h.held_until > now())`)
+			WHERE r.subject_erased AND r.subject_preview <> '{"text": ""}'::jsonb
+				AND (r.created_at <= now() - make_interval(days => $1)
+					OR r.status <> 'open' AND NOT EXISTS (SELECT 1 FROM evidence_hold h
+						WHERE h.subject_kind = r.subject_kind AND h.subject_id = r.subject_id AND h.held_until > now()))`, EvidenceHoldDays)
 		n = tag.RowsAffected()
 		return err
 	})
