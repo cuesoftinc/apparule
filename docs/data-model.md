@@ -128,7 +128,7 @@ Modeling notes:
   session, clients never invent a height to satisfy the field (the web
   manual-entry sheet's fabricated 168 default ends here; the
   mobile/canvas position is the model).
-- **`CONSENT_RECORD` is deliberately account-scoped, not workspace-scoped**, the PRD's ToS gate (§7) binds the person accepting.
+- **`CONSENT_RECORD` is deliberately account-scoped, not workspace-scoped**, the PRD's ToS gate (§7) binds the person accepting. The sign-in line is the acceptance (C116): the web writes `tos` and `privacy` at sign-in, the phone at its first capture or manual save, and neither writes one for an account that has not answered the age step or waits for a parent's approval.
 - **`CAPTURE_ASSET.retention_until`** operationalizes the retention disclosure:
   source images are the most sensitive artifact and get the shortest default
   retention (e.g. 30 days **[Proposed]**), while derived measurements persist.

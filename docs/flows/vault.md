@@ -60,7 +60,7 @@ flowchart TD
 | Pipeline slow or down | the session stays `processing`; after 60 s `common` re-sends it once, after 180 s it turns `failed` with `pipeline_busy`, and a result that lands later still turns it `pending_save`. The client waits 200 s; when the wait runs out or the session is `pipeline_busy` it keeps the session, the height step says "Your photos are still being measured. Continue to check again." and Continue reads the same session again. A session `failed` with any other code, or gone, is discarded: the step says "We couldn’t measure your photos. Continue to send them again." and Continue sends both kept photos with a new key |
 | User with no vault opens request flow | redirected here with "You need measurements first" (flows/request.md §2) |
 | Camera permission denied | inline explainer + settings deep-link + "enter manually instead" |
-| Consent not yet recorded | consent sheet interposes before first upload; declining aborts save (capture stays local draft) |
+| Consent not yet recorded | no consent sheet (C116): the sign-in line "By continuing you agree" is consent, and the client records `tos` and `privacy` (version `1`) itself: the web at sign-in, the phone at the first `403 consent_required`; the web also records both and sends once more on a `403 consent_required`; nothing is recorded before the age step or while a 13 to 17 account waits for its parent |
 
 ## 2. Manual entry & corrections
 
