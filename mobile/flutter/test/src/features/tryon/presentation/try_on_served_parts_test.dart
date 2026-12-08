@@ -66,7 +66,10 @@ Future<void> _pump(
       capabilitiesAre(Capabilities(tryOnRender: rendersServed)),
     ],
   );
-  await tester.pumpAndSettle();
+  // A served render shimmers while it loads: pump frames, not settle.
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 void _expectNoStage() {
