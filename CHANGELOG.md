@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- App Store and Google Play icons and the Play feature graphic.
 - Public Child Safety Standards page at `/child-safety`.
 - Posts publish and ask for review through the API in store builds.
 - A post sends its measurement snapshot only where the server accepts one.
