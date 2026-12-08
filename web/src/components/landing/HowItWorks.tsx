@@ -1,53 +1,299 @@
-import clsx from "clsx";
-import { DeviceRow } from "./device/DeviceRow";
-import { Device } from "./device/Recording";
-import { HOW_PHONES } from "./landing-clips";
-import { SECTION_COPY, STEPS } from "./landing-content";
-import { Reveal } from "./motion/Reveal";
-import { FeatureCard, Section, SectionHeader } from "./parts";
+"use client";
 
-// Five equal step cards on one grid: five tracks from lg; on tablets six
-// tracks, three cards then two centred; one column on phones. Under the
-// steps, one row of the app's devices at the row size (capture, measurements,
-// request), a snap row where the three are wider than the content.
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
+import clsx from "clsx";
+import { DEVICE_SIZES, DeviceFrame, FRAME } from "./device/DeviceFrame";
+import {
+  Device,
+  Recording,
+  RecordingControl,
+  useRecording,
+  type Phase,
+  type Player,
+} from "./device/Recording";
+import { CLIPS, type Clip } from "./landing-clips";
+import { SECTION_COPY, STEPS } from "./landing-content";
+import { MEASURE, ty } from "./landing-type";
+import { Reveal } from "./motion/Reveal";
+import { Section, SectionHeader } from "./parts";
+
+// How It Works (spec C85 P4). Header pattern A over the columns: from 744 the
+// five steps stand in a column (cols 1 to 6 at desktop, 1 to 4 on tablets),
+// each block 55svh (50svh on tablets) with its text centred in it, and one
+// sticky iPhone (cols 8 to 11, or 5 to 8) centred in the viewport under the
+// nav shows the active step's recording: the block whose centre is nearest
+// the centre of the viewport below the nav. A step change cross-fades the
+// screen in 300 ms and turns the step's 2 px rule from the hairline to the
+// accent in 200 ms; no step text is ever dimmed. Under 744 the steps stack,
+// each with its own device under its text. A step whose clip A1 has not
+// recorded yet (stage "pending") keeps the screen of the step before it, and
+// has no device of its own under 744.
+
+/** The clip of each step, in step order (§1.7, clips 1 to 5). */
+export const STEP_CLIPS: readonly Clip[] = [
+  CLIPS.capture,
+  CLIPS.measurements,
+  CLIPS.body,
+  CLIPS["try-on"],
+  CLIPS.request,
+];
+
+const shows = (clip: Clip) => clip.stage !== "pending";
+
+/** The screens the sticky device holds: every step clip with something to show. */
+const SCREENS = STEP_CLIPS.filter(shows);
+
+/** The screen a step shows: its own clip, or the nearest earlier step's while its clip is pending. */
+export function screenOf(step: number): number {
+  for (let s = step; s >= 0; s -= 1) {
+    const index = SCREENS.indexOf(STEP_CLIPS[s]);
+    if (index >= 0) return index;
+  }
+  return 0;
+}
+
+/** The height of the sticky device: the frame at the band's single size, plus its 56 px control row. */
+const DEVICE_H = `(var(--ln-device-single) * ${FRAME.height} / ${FRAME.width} + 56px)`;
+
+/** Centred in the viewport under the nav; never above the nav's edge. */
+const STICKY: CSSProperties = {
+  top: `max(var(--landing-nav-h), calc(var(--landing-nav-h) + (100svh - var(--landing-nav-h) - ${DEVICE_H}) / 2))`,
+};
+
+/**
+ * The steps sit inside the device's track by half the device's overhang on a
+ * step block, above the first and below the last, so the device is already
+ * centred when step 1 is and still centred when step 5 is. The block is
+ * `--how-step` tall (55svh, 50svh on tablets; none on phones, where the
+ * device is not sticky and the margin is 0).
+ */
+const STEPS_INSET: CSSProperties = {
+  marginBlock: `max(0px, calc((${DEVICE_H} - var(--how-step)) / 2))`,
+};
+
+/** The active step: the block whose centre is nearest the centre of the viewport below the nav. */
+function useActiveStep(blocks: RefObject<(HTMLElement | null)[]>) {
+  const [active, setActive] = useState(0);
+  useLayoutEffect(() => {
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const els = blocks.current ?? [];
+      const first = els[0];
+      if (!first) return;
+      const nav =
+        parseFloat(
+          getComputedStyle(first).getPropertyValue("--landing-nav-h"),
+        ) || 0;
+      const centre = nav + (window.innerHeight - nav) / 2;
+      let best = 0;
+      let distance = Infinity;
+      els.forEach((el, index) => {
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const d = Math.abs(r.top + r.height / 2 - centre);
+        if (d < distance) {
+          distance = d;
+          best = index;
+        }
+      });
+      setActive(best);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [blocks]);
+  return active;
+}
+
+interface LayerState {
+  phase: Phase;
+  press: () => void;
+}
+
+/** One screen of the sticky device: its recording, shown or faded out, playing only while shown. */
+function Layer({
+  clip,
+  index,
+  shown,
+  report,
+}: {
+  clip: Clip;
+  index: number;
+  shown: boolean;
+  report: (index: number, state: LayerState) => void;
+}) {
+  const player = useRecording(clip, { active: shown });
+  const { phase, press } = player;
+  useEffect(() => {
+    report(index, { phase, press });
+  }, [report, index, phase, press]);
+  return (
+    <div
+      data-layer={shown ? "shown" : "hidden"}
+      data-layer-clip={clip.id ?? undefined}
+      aria-hidden={shown ? undefined : true}
+      className={clsx(
+        "absolute inset-0 transition-opacity duration-300 ease-standard motion-reduce:transition-none",
+        shown ? "opacity-100" : "opacity-0",
+      )}
+    >
+      <Recording player={player} sizes={DEVICE_SIZES.single} />
+    </div>
+  );
+}
+
+/** The sticky iPhone from 744: one frame, the five steps' screens cross-fading in it, one control for the screen shown. */
+function StepDevice({ active }: { active: number }) {
+  const shownIndex = screenOf(active);
+  const shownClip = SCREENS[shownIndex];
+  const [layers, setLayers] = useState<(LayerState | null)[]>(() =>
+    SCREENS.map(() => null),
+  );
+  const report = useCallback((index: number, state: LayerState) => {
+    setLayers((now) => {
+      const prev = now[index];
+      if (prev && prev.phase === state.phase && prev.press === state.press)
+        return now;
+      const next = [...now];
+      next[index] = state;
+      return next;
+    });
+  }, []);
+  const current = layers[shownIndex];
+  const screenRef = useRef<HTMLDivElement | null>(null);
+  const recorded = shownClip.stage === "recording" && shownClip.id !== null;
+  const control: Player | null =
+    recorded && current
+      ? {
+          clip: shownClip,
+          recorded,
+          phase: current.phase,
+          screenRef,
+          press: current.press,
+          shown: true,
+        }
+      : null;
+  return (
+    <DeviceFrame
+      kind="iphone"
+      size="single"
+      control={control ? <RecordingControl player={control} /> : null}
+    >
+      <div
+        data-step-screens=""
+        data-showing={shownClip.id ?? undefined}
+        className="absolute inset-0"
+      >
+        {SCREENS.map((clip, index) => (
+          <Layer
+            key={clip.id ?? clip.alt}
+            clip={clip}
+            index={index}
+            shown={index === shownIndex}
+            report={report}
+          />
+        ))}
+      </div>
+    </DeviceFrame>
+  );
+}
+
 export function HowItWorks() {
   const copy = SECTION_COPY.how;
+  const blocks = useRef<(HTMLElement | null)[]>([]);
+  const active = useActiveStep(blocks);
   return (
     <Section id="how-it-works" labelledBy="how-heading">
-      <div className="flex flex-col gap-10">
-        <SectionHeader {...copy} titleId="how-heading" />
-        <ol
-          data-grid="steps"
-          className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[744px]:grid-cols-6 min-[744px]:gap-4 lg:grid-cols-5"
+      <div className="flex flex-col gap-(--ln-header-gap)">
+        <SectionHeader {...copy} pattern="centred" titleId="how-heading" />
+        <div
+          data-grid="how"
+          className="ln-grid [--how-step:100svh] min-[744px]:[--how-step:50svh] min-[1180px]:[--how-step:55svh]"
         >
-          {STEPS.map((step, index) => (
-            <Reveal
-              as="li"
-              key={step.title}
-              media
-              step={index}
-              className={clsx(
-                "flex min-w-0 flex-col min-[744px]:col-span-2 lg:col-span-1 [&>*]:min-w-0 [&>*]:flex-1",
-                index === 3 && "min-[744px]:col-start-2 lg:col-start-auto",
-              )}
-            >
-              <FeatureCard
-                icon={step.icon}
-                eyebrow={`Step ${index + 1}`}
-                title={step.title}
-                body={step.body}
-                className="w-full"
-              />
+          <ol
+            data-track="how-it-works"
+            data-steps=""
+            style={STEPS_INSET}
+            className="col-span-full flex list-none flex-col gap-16 p-0 min-[744px]:col-[1/5] min-[744px]:gap-0 min-[1180px]:col-[1/7]"
+          >
+            {STEPS.map((step, index) => {
+              const clip = STEP_CLIPS[index];
+              return (
+                <li
+                  key={step.title}
+                  ref={(el) => {
+                    blocks.current[index] = el;
+                  }}
+                  data-step={index + 1}
+                  data-step-clip={clip.id ?? undefined}
+                  data-step-shows={SCREENS[screenOf(index)].id ?? undefined}
+                  data-active={index === active ? "" : undefined}
+                  className="flex flex-col min-[744px]:min-h-(--how-step) min-[744px]:justify-center"
+                >
+                  <Reveal className="relative">
+                    <span
+                      aria-hidden="true"
+                      data-step-marker=""
+                      className={clsx(
+                        "absolute inset-y-0 -left-6 hidden w-0.5 transition-colors duration-200 ease-standard motion-reduce:transition-none min-[744px]:block",
+                        index === active ? "bg-ln-accent" : "bg-ln-line",
+                      )}
+                    />
+                    <p data-text-edge="" className={ty("eyebrow")}>
+                      Step {index + 1}
+                    </p>
+                    <h3 data-text-edge="" className={clsx(ty("step"), "mt-3")}>
+                      {step.title}
+                    </h3>
+                    <p
+                      className={clsx(
+                        ty("lead"),
+                        MEASURE.step,
+                        "mt-3 min-[744px]:mt-4",
+                      )}
+                    >
+                      {step.body}
+                    </p>
+                  </Reveal>
+                  {shows(clip) ? (
+                    <Reveal
+                      media
+                      data-step-device=""
+                      className="mt-6 flex justify-center min-[744px]:hidden"
+                    >
+                      <Device clip={clip} size="single" />
+                    </Reveal>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+          <div
+            data-centred=""
+            className="hidden items-start justify-center min-[744px]:col-[5/9] min-[744px]:flex min-[1180px]:col-[8/12]"
+          >
+            <Reveal media className="sticky" style={STICKY}>
+              <StepDevice active={active} />
             </Reveal>
-          ))}
-        </ol>
-        <DeviceRow labelledBy="how-heading">
-          {HOW_PHONES.map((clip, index) => (
-            <Reveal key={clip.alt} media step={index}>
-              <Device clip={clip} size="pair" />
-            </Reveal>
-          ))}
-        </DeviceRow>
+          </div>
+        </div>
       </div>
     </Section>
   );

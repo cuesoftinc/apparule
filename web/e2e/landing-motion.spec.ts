@@ -1,7 +1,7 @@
 // The landing's motion layer (spec C85 §1.5): nothing is hidden without
 // script, every reveal is a fade and a rise of at most 24 px that runs once
 // and ends at rest, the hero is painted in place, Reduce Motion moves and
-// hides nothing, and the devices show their stills until a recording exists.
+// hides nothing, and every device shows one still or poster.
 import { expect, test, type Page } from "@playwright/test";
 import { noWebGL } from "./slideshow-helpers";
 
@@ -160,7 +160,7 @@ test("Reduce Motion: nothing is hidden, nothing moves", async ({
   await context.close();
 });
 
-test("devices show their still screens, in the page's theme, at rest", async ({
+test("devices show one still or poster, in the page's theme, at rest", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -170,9 +170,17 @@ test("devices show their still screens, in the page's theme, at rest", async ({
   expect(await devices.count()).toBeGreaterThan(6);
   const shown = await devices.evaluateAll((els) =>
     els.map((el) => {
+      // the screen shown: a still, or a recording's poster; a screen faded
+      // out under another (How It Works) is not shown
       const imgs = [
-        ...el.querySelectorAll<HTMLImageElement>("img[data-still]"),
-      ].filter((img) => img.getClientRects().length > 0);
+        ...el.querySelectorAll<HTMLImageElement>(
+          "img[data-still], img[data-poster]",
+        ),
+      ].filter(
+        (img) =>
+          img.getClientRects().length > 0 &&
+          !img.closest('[data-layer="hidden"]'),
+      );
       const cs = getComputedStyle(el);
       return {
         stills: imgs.length,
