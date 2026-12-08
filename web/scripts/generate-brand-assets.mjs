@@ -8,8 +8,9 @@
  *   src/app/favicon.ico              PNG-in-ICO 16/32/48
  *   src/app/apple-icon.png           180×180 apple-touch-icon
  *
- * Apparule draws the Story mark from the committed SVG src/app/icon.svg (the
- * ring-a from 32 px up, the a alone at 24 px and below); its link cards are
+ * Apparule first rewrites the ring and the a of src/app/icon.svg from
+ * public/brand/mark.svg, then draws the Story mark from icon.svg (the ring-a
+ * from 32 px up, the a alone at 24 px and below); its link cards are
  * rendered by the Cuesoft design system (tools/og-card), so it has no `og`
  * entry here. Every other product renders type in Inter. Font resolution: $INTER_WOFF2 (path to
  * any Inter variable woff2 — e.g. the `.p.` latin file under
@@ -20,7 +21,8 @@
  *   node scripts/generate-brand-assets.mjs
  * Each run writes scripts/brand-assets.manifest.json, the input and output
  * hashes; src/app/brand-assets.test.ts fails when a committed asset, the
- * script or the mark no longer matches it.
+ * script or the mark no longer matches it, and when icon.svg does not carry
+ * the ring and the a of public/brand/mark.svg.
  *
  * The engine is shared; the per-product section below is keyed by
  * `package.json` name. Raw hex is intentional here — assets are rendered
@@ -46,6 +48,27 @@ const appDir = path.join(webRoot, "src", "app");
 // filled per the BrandMark construction (fill=currentColor, strokeWidth=0).
 const ZAP_PATH =
   "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z";
+
+/** Writes the ring and the a of public/brand/mark.svg into the full and lone layers of src/app/icon.svg. */
+function writeStoryIcon() {
+  const mark = readFileSync(
+    path.join(webRoot, "public", "brand", "mark.svg"),
+    "utf8",
+  );
+  const ds = [...mark.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]);
+  if (ds.length !== 2) {
+    throw new Error(
+      `public/brand/mark.svg: expected 2 paths (ring, a), found ${ds.length}`,
+    );
+  }
+  const [ring, a] = ds;
+  const file = path.join(appDir, "icon.svg");
+  const layers =
+    /(class="a full"><path d=")[^"]+("\/><path d=")[^"]+("\/><\/g><path class="a lone" d=")[^"]+(")/;
+  const icon = readFileSync(file, "utf8");
+  if (!layers.test(icon)) throw new Error("src/app/icon.svg: layers not found");
+  writeFileSync(file, icon.replace(layers, `$1${ring}$2${a}$3${a}$4`));
+}
 
 /** The Story tile (Apparule): ring-a for [kind] "favicon" | "apple", the a
  * alone for "lone", drawn from the layers of src/app/icon.svg. */
@@ -86,6 +109,7 @@ const PRODUCTS = {
     tile: {
       radiusRatio: 14 / 64,
       svg: storyTile,
+      source: writeStoryIcon,
     },
   },
   expendit: {
@@ -209,6 +233,7 @@ async function main() {
   const product = PRODUCTS[pkg.name];
   if (!product) throw new Error(`No brand config for package "${pkg.name}"`);
 
+  product.tile.source?.();
   const workDir = mkdtempSync(path.join(tmpdir(), "brand-assets-"));
   // A product with no card to draw here (Apparule's are rendered by the design system) and no type in its tile loads no font.
   const fontUrl = product.og ? `file://${await resolveInter(workDir)}` : "";
@@ -228,7 +253,11 @@ async function main() {
   };
 
   // 1) opengraph-image.png — 1200×630 card, for products that draw it here.
-  const written = ["favicon.ico", "apple-icon.png"];
+  const written = [
+    ...(product.tile.source ? ["icon.svg"] : []),
+    "favicon.ico",
+    "apple-icon.png",
+  ];
   if (product.og) {
     const og = await shoot(ogBody(product), {
       x: 0,
@@ -241,7 +270,7 @@ async function main() {
       path.join(appDir, "opengraph-image.alt.txt"),
       `${product.displayName} — ${product.tagline}\n`,
     );
-    written.unshift("opengraph-image.png");
+    written.push("opengraph-image.png");
   }
 
   // 2) favicon.ico — rounded-square tile at 16/32/48 (PNG-in-ICO).
@@ -279,7 +308,7 @@ async function main() {
   }
   const inputs = [
     "scripts/generate-brand-assets.mjs",
-    ...(product.tile.svg ? ["src/app/icon.svg"] : []),
+    ...(product.tile.source ? ["public/brand/mark.svg"] : []),
   ];
   const manifest = {
     inputs: Object.fromEntries(

@@ -1,10 +1,11 @@
 {
   "inputs": {
-    "scripts/generate-brand-assets.mjs": "7a17ae20defa7737e9da2c211d6770b873736ab812483704bccfdaa4826cee5d",
-    "src/app/icon.svg": "506c9d5e3a4fc49c46e24948ca574381ffa98282fd1156f34f6d0cba1870b03b"
+    "scripts/generate-brand-assets.mjs": "3de079bdb59a9d8aab165b36d366879fc3dbace9cf97210ea7536f5b20ca61b9",
+    "public/brand/mark.svg": "d9263febc4fc08d25c919d0869c343063db8d9adf0e885ef420a04cec8f9ec97"
   },
   "outputs": {
     "src/app/apple-icon.png": "4733da0506b6e7c6e809c105726df22577b289fb42e96bbf5317deaeb3da87eb",
-    "src/app/favicon.ico": "4d4cc43b89358d045af10a188325e0c9e581459f8e02278d13b1d13c560e9091"
+    "src/app/favicon.ico": "4d4cc43b89358d045af10a188325e0c9e581459f8e02278d13b1d13c560e9091",
+    "src/app/icon.svg": "506c9d5e3a4fc49c46e24948ca574381ffa98282fd1156f34f6d0cba1870b03b"
   }
 }
