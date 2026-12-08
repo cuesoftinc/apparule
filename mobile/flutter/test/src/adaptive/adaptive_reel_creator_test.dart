@@ -81,17 +81,16 @@ class _OneAtATime extends CameraServiceFake {
 }
 
 /// An account whose `GET /me` read fails once, then answers.
-class _StatusFailsOnce extends EarningsRepositoryFake {
-  _StatusFailsOnce() : super(viewer: 'maisonadaora');
+class _StatusFails extends EarningsRepositoryFake {
+  _StatusFails() : super(viewer: 'maisonadaora');
 
-  var _failed = false;
+  /// Every read fails while this is set: other screens read the status at
+  /// boot too, so "fails once" would be spent before the creator asks.
+  bool failing = true;
 
   @override
   Future<DesignerStatus> status() async {
-    if (!_failed) {
-      _failed = true;
-      throw StateError('offline');
-    }
+    if (failing) throw StateError('offline');
     return super.status();
   }
 }
@@ -310,14 +309,16 @@ void main() {
   testWidgets('a failed account read is an error with Try Again', (
     tester,
   ) async {
+    final earnings = _StatusFails();
     await _open(
       tester,
       const Size(393, 852),
       '/create/reel',
-      earnings: _StatusFailsOnce(),
+      earnings: earnings,
     );
     expect(find.text('Couldn’t load your account'), findsOneWidget);
     expect(find.byType(CameraChrome), findsNothing);
+    earnings.failing = false;
     await tester.tap(find.text('Try Again'));
     await _settle(tester);
     expect(find.text('Couldn’t load your account'), findsNothing);

@@ -21,7 +21,10 @@ final RegExp _rateRow = RegExp(
 final RegExp _localId = RegExp(r"\bid:\s*'([a-z]+)-\$");
 final RegExp _codeDefault = RegExp(
   r'(?:\?\?\s*|@Default\(\s*|(?:[cC]urrency|[cC]ountry|[rR]egion)\s*=\s*|'
-  r"\b(?:country|region):\s*|CurrencyChoice\(\s*currency:\s*)'([A-Z]{2,3})'",
+  r"\b(?:country|region):\s*)'([A-Z]{2,3})'",
+);
+final RegExp _fixedChoice = RegExp(
+  r"CurrencyChoice\(\s*currency:\s*'([A-Z]{3})'",
 );
 final RegExp _countryList = RegExp(r"\(\s*'[A-Z]{2}',\s*'[A-Z][a-z]");
 
@@ -129,6 +132,9 @@ SampleReach scanSampleReach(String root) {
     }
     for (final match in _codeDefault.allMatches(source)) {
       findings.add('$path hard-codes ${match.group(1)} as a default');
+    }
+    for (final match in _fixedChoice.allMatches(source)) {
+      findings.add('$path offers the fixed currency ${match.group(1)}');
     }
     if (_countryList.hasMatch(source)) {
       findings.add('$path hard-codes a country list');

@@ -192,6 +192,7 @@ void main() {
       "const b = {'GBP': 40000, 'EUR': 100000};\n",
     );
     expect(scan(), <String>[
+      at('core/ui/picker.dart', 'offers the fixed currency EUR'),
       at('core/utils/bands.dart', 'hard-codes a per-currency table'),
       at('core/utils/rates.dart', 'hard-codes a per-currency table'),
       at('features/a/domain/a.dart', 'hard-codes NGN as a default'),
