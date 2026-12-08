@@ -137,11 +137,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                       style: type.caption.copyWith(color: colors.textSecondary),
                     ),
                   ),
-                AdSummaryRow(
-                  label: 'Total',
-                  emphasis: true,
-                  value: amount,
-                ),
+                AdSummaryRow(label: 'Total', emphasis: true, value: amount),
                 const SizedBox(height: AppSpaceTokens.s16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),

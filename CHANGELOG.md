@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Teen accounts wait on Parent Approval until a parent approves by email.
+- Parents approve, decline or later withdraw consent from an emailed link.
+- Parent approval answers show in activity and on Parent Approval.
+- App Store and Google Play icons and the Play feature graphic.
 - Public Child Safety Standards page at `/child-safety`.
 - Posts publish and ask for review through the API in store builds.
 - A post sends its measurement snapshot only where the server accepts one.
@@ -204,6 +208,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Store builds offer no boost or ad purchase; the web still sells them.
+- Store builds show existing campaigns and results read only.
+- Store build notifications and pushes name no ad amount or payment prompt.
 - The app reads the signed-in account from the API, never a sample persona.
 - Ads, Boost, Go Live and Everyone stories open only to adult designers.
 - Ads and boosts reach the account’s own country, never an assumed one.
@@ -538,6 +545,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Web Campaign Review result titles use Title Case like the app.
+- Ad refund notices in USD, GBP or EUR now reach push and email.
 - Landing hero fills the first screen with the nav floating over it.
 - Landing nav keeps its links and Get the App on screen at large text.
 - Deleting a designer who bought a boost now finishes.

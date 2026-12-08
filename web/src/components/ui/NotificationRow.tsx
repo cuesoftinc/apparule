@@ -1,21 +1,32 @@
 "use client";
 
 // NotificationRow — design.md §8.2b: kind like / follow / comment / quote /
-// status-change / payout / report decision · state unread / read · trailing:
-// post thumb / Follow button / none. A row opens only when it has somewhere
-// to go.
+// status-change / payout / the parent approval notices / report decision ·
+// state unread / read / selected (the post open in the pane beside the list) ·
+// trailing: post thumb / Follow button / the notice's icon / none.
 import clsx from "clsx";
 import Image from "next/image";
+import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Notification } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 
+/** The trailing icon of a parent approval notice. */
+const NOTICE_ICON: Partial<Record<Notification["kind"], LucideIcon>> = {
+  parent_consent_approved: ShieldCheck,
+  parent_consent_declined: CircleAlert,
+  parent_consent_expired: Clock,
+};
+
 export interface NotificationRowProps {
   notification: Notification;
+  /** Opens the row's subject; without it the row is plain content, no button. */
   onOpen?: () => void;
   /** follow-kind rows render the Follow trailing action (MI-7). */
   onFollowBack?: () => void;
+  /** The row whose post is open beside the list. */
+  selected?: boolean;
   className?: string;
 }
 
@@ -23,16 +34,25 @@ export function NotificationRow({
   notification,
   onOpen,
   onFollowBack,
+  selected = false,
   className,
 }: NotificationRowProps) {
   const unread = notification.read_at === null;
+  const NoticeIcon = NOTICE_ICON[notification.kind];
+  const bodyClass = clsx(
+    "flex min-w-0 flex-1 items-center gap-3 text-left",
+    onOpen && "cursor-pointer",
+  );
   return (
     <div
       data-kind={notification.kind}
       data-unread={unread || undefined}
+      data-selected={selected || undefined}
       className={clsx(
         "flex w-full items-center gap-3 px-4 py-3",
-        unread && "bg-accent-start/5",
+        selected ? "bg-accent-tint" : unread && "bg-accent-start/5",
+        onOpen &&
+          "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
         className,
       )}
     >
@@ -40,13 +60,13 @@ export function NotificationRow({
         <button
           type="button"
           onClick={onOpen}
-          className="-mx-2 -my-1 flex min-w-0 flex-1 items-center gap-3 rounded-card px-2 py-1 text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          aria-current={selected ? "true" : undefined}
+          className={bodyClass}
         >
           <RowBody notification={notification} unread={unread} />
         </button>
       ) : (
-        // A row with nowhere to go (a report decision) is not a control.
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className={bodyClass}>
           <RowBody notification={notification} unread={unread} />
         </div>
       )}
@@ -54,6 +74,14 @@ export function NotificationRow({
         <Button kind="gradient-primary" size="sm" onClick={onFollowBack}>
           Follow
         </Button>
+      ) : NoticeIcon ? (
+        <NoticeIcon
+          size={24}
+          strokeWidth={1.5}
+          aria-hidden
+          data-testid="notice-icon"
+          className="shrink-0 text-text-2"
+        />
       ) : notification.thumb_url ? (
         <span className="relative size-11 shrink-0 overflow-hidden rounded-card bg-border/40">
           <Image
@@ -69,6 +97,7 @@ export function NotificationRow({
   );
 }
 
+/** The dot, the sender and the sentence with its age. */
 function RowBody({
   notification,
   unread,
@@ -76,6 +105,7 @@ function RowBody({
   notification: Notification;
   unread: boolean;
 }) {
+  const NoticeIcon = NOTICE_ICON[notification.kind];
   return (
     <>
       {unread ? (
@@ -92,10 +122,12 @@ function RowBody({
           name={notification.actor.username}
           src={notification.actor.avatar_url}
         />
+      ) : NoticeIcon ? (
+        <Avatar size={44} name="Apparule" src={null} />
       ) : null}
       <span className="min-w-0 flex-1">
         {/* Figma master (92:1208): the actor name is semibold, the action
-            copy stays regular in both read states. */}
+          copy stays regular in both read states. */}
         <span className="block text-body text-text">
           {notification.actor ? (
             <span className="font-semibold">

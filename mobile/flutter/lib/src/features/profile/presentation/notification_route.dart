@@ -28,11 +28,16 @@ GoRouteData notificationRoute(AppNotification notification) =>
       NotificationKind.liveStarted => LiveViewerRoute(
         id: notification.payloadRef,
       ),
-      // Ad kinds open the campaign the payload names.
+      // Ad kinds open the campaign the payload names; Campaign Detail shows
+      // Campaign Review while the campaign is still at review.
       NotificationKind.adReview ||
       NotificationKind.adBudgetUsed ||
       NotificationKind.adEnded => AdsCampaignRoute(id: notification.payloadRef),
       // A report decision opens Help and Support: the rules it was read
       // against and where to follow up.
       NotificationKind.reportUpdate => const HelpSupportRoute(),
+      // The parent's answer, or an expired link, opens Parent Approval.
+      NotificationKind.parentConsentApproved ||
+      NotificationKind.parentConsentDeclined ||
+      NotificationKind.parentConsentExpired => const ParentApprovalRoute(),
     };

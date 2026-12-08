@@ -19,6 +19,11 @@ enum Capability {
   adsMedia('ads_media'),
   realtime('realtime'),
 
+  /// Buying a boost or a campaign. An app store requires its own billing for
+  /// a digital feature bought in an app, so a store build sends its store
+  /// ([storeHeader]) and the server says whether that store may sell it.
+  buyPromotion('buy_promotion'),
+
   /// A look's draped render on Try On.
   tryOnRender('try_on_render'),
 
@@ -28,12 +33,29 @@ enum Capability {
   const Capability(this.wire);
 
   final String wire;
+
+  /// Whether a screen reads this part as off until the server has said yes
+  /// this session, even where it only shows something: a purchase is never
+  /// offered on a cached, missing or unread answer.
+  bool get failsClosed => this == Capability.buyPromotion;
 }
+
+/// The header a store build names its store in on `GET /api/v1/capabilities`.
+const String storeHeader = 'X-Apparule-Store';
+
+/// The store a release build is published through: `app_store` on iPhone and
+/// iPad, `play` on Android, null elsewhere.
+String? storeFor(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.iOS => 'app_store',
+  TargetPlatform.android => 'play',
+  _ => null,
+};
 
 /// Which optional parts the server runs. Of the parts every server had from
 /// the start, only one it says is off (`false`) is off and a missing key
-/// reads as on; the renders ([tryOnRender], [bodyViews]) are on only where
-/// the server says `true`, since a server that predates them serves none.
+/// reads as on; the renders ([tryOnRender], [bodyViews]) and buying
+/// promotion ([buyPromotion]) are on only where the server says `true`, since
+/// a server that predates them serves none.
 @immutable
 class Capabilities {
   const Capabilities({
@@ -43,6 +65,7 @@ class Capabilities {
     this.live = true,
     this.adsMedia = true,
     this.realtime = true,
+    this.buyPromotion = true,
     this.postsSnapshot = false,
     this.tryOnRender = true,
     this.bodyViews = true,
@@ -55,6 +78,7 @@ class Capabilities {
     live: json['live'] != false,
     adsMedia: json['ads_media'] != false,
     realtime: json['realtime'] != false,
+    buyPromotion: json['buy_promotion'] == true,
     postsSnapshot: json['posts_snapshot'] == true,
     tryOnRender: json['try_on_render'] == true,
     bodyViews: json['body_views'] == true,
@@ -75,6 +99,7 @@ class Capabilities {
   final bool live;
   final bool adsMedia;
   final bool realtime;
+  final bool buyPromotion;
   final bool tryOnRender;
   final bool bodyViews;
 
@@ -91,6 +116,7 @@ class Capabilities {
     Capability.live => live,
     Capability.adsMedia => adsMedia,
     Capability.realtime => realtime,
+    Capability.buyPromotion => buyPromotion,
     Capability.tryOnRender => tryOnRender,
     Capability.bodyViews => bodyViews,
   };
@@ -104,6 +130,7 @@ class Capabilities {
       other.live == live &&
       other.adsMedia == adsMedia &&
       other.realtime == realtime &&
+      other.buyPromotion == buyPromotion &&
       other.postsSnapshot == postsSnapshot &&
       other.tryOnRender == tryOnRender &&
       other.bodyViews == bodyViews;
@@ -116,6 +143,7 @@ class Capabilities {
     live,
     adsMedia,
     realtime,
+    buyPromotion,
     postsSnapshot,
     tryOnRender,
     bodyViews,
@@ -155,8 +183,11 @@ class CapabilityReport {
   /// At least one read finished, answered or failed.
   final bool settled;
 
-  /// Whether a screen shows what exists of [capability] (fails open).
-  bool shows(Capability capability) => known?.has(capability) ?? true;
+  /// Whether a screen shows what exists of [capability] (fails open, except
+  /// a part that [Capability.failsClosed], which reads as [allows]).
+  bool shows(Capability capability) => capability.failsClosed
+      ? allows(capability)
+      : known?.has(capability) ?? true;
 
   /// Whether a screen offers to make something new with [capability]
   /// (fails closed).
@@ -283,9 +314,11 @@ class CapabilitiesController extends Notifier<CapabilityReport> {
 }
 
 /// The server's report, with the last answer kept in shared preferences.
+/// A store build names its [store] on every read.
 class ApiCapabilitiesSource implements CapabilitiesSource {
   ApiCapabilitiesSource(
     this._dio, {
+    this.store,
     this.refreshEvery = const Duration(minutes: 5),
   });
 
@@ -293,11 +326,14 @@ class ApiCapabilitiesSource implements CapabilitiesSource {
 
   final Dio _dio;
 
+  /// The app store of a store build (`storeFor`); null everywhere else.
+  final String? store;
+
   @override
   final Duration refreshEvery;
 
   @override
-  Future<Capabilities> fetch() => fetchCapabilities(_dio);
+  Future<Capabilities> fetch() => fetchCapabilities(_dio, store: store);
 
   @override
   Future<Capabilities?> readCached() async {
@@ -316,11 +352,17 @@ class ApiCapabilitiesSource implements CapabilitiesSource {
 }
 
 /// Asks `GET /api/v1/capabilities` (public, booleans only) which parts the
-/// server runs; throws when the report cannot be read, so the caller keeps
-/// what it knew. A part that is off still answers
-/// `503 capability_unavailable`, which [isCapabilityUnavailable] recognises.
-Future<Capabilities> fetchCapabilities(Dio dio) async {
-  final response = await dio.get<Map<String, dynamic>>('/api/v1/capabilities');
+/// server runs, naming [store] when this is a store build; throws when the
+/// report cannot be read, so the caller keeps what it knew. A part that is
+/// off still answers `503 capability_unavailable`, which
+/// [isCapabilityUnavailable] recognises.
+Future<Capabilities> fetchCapabilities(Dio dio, {String? store}) async {
+  final response = await dio.get<Map<String, dynamic>>(
+    '/api/v1/capabilities',
+    options: store == null
+        ? null
+        : Options(headers: <String, String>{storeHeader: store}),
+  );
   final data = response.data;
   if (data == null) {
     throw const FormatException('the capabilities report was empty');

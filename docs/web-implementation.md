@@ -492,9 +492,9 @@ feed at the base itself.
 | B6                                    | `/dashboard/{username}`                                                                                                                 | Profiles (designer / regular; followers/following sheets)                                                                                                                                                                |
 | B7                                    | `/dashboard/settings` + sub-screens `/dashboard/settings/notifications` · `/dashboard/settings/privacy` · `/dashboard/settings/account` | Settings + the three 2026-07-18 sub-screens                                                                                                                                                                              |
 | B7a                                   | `/dashboard/admin/moderation`                                                                                                           | Moderation queue (staff only)                                                                                                                                                                                            |
-| C10                                   | `/dashboard/notifications`                                                                                                              | Notifications: the activity list behind the rail's dot, report decisions included                                                                                                                                        |
 | B8                                    | `/dashboard/designer/onboarding`                                                                                                        | Designer onboarding & KYC                                                                                                                                                                                                |
 | B9                                    | `/dashboard/earnings`                                                                                                                   | Earnings & payouts (designer)                                                                                                                                                                                            |
+| C10 activity                          | `/dashboard/notifications`                                                                                                              | Notifications (New over Earlier; posts open beside the list from 880, orders the order, the parent approval notices Parent Approval, report decisions the support page)                                                  |
 
 `/dashboard/{username}` is a dynamic segment; static siblings (explore,
 orders, …) win route precedence by App Router rules, and those segment
@@ -594,7 +594,8 @@ the designs:
 `ATTRIBUTIONS.md`) alongside pre-generated responsive WebP variants
 (`<base>.w128/.w384/.w640/.w960.webp`, from
 `web/scripts/generate-demo-image-variants.mjs`; rerun it when the pool
-changes). All demo imagery renders through `next/image` with a custom
+changes, and `src/lib/demo-image-variants.test.ts` fails until it is). All
+pool imagery renders through `next/image` with a custom
 loader (`src/lib/demo-image-loader.ts`) that maps srcset widths onto those
 variant buckets — the deploy target (Firebase App Hosting adapter)
 disables Next's runtime optimizer, so `/_next/image` never exists in
@@ -688,10 +689,15 @@ Discoverability layer (per-product values only):
   from 32 px, the a alone at 24 px and below, Dark by
   `prefers-color-scheme`): white Story mark on a Violet tile. The manifest
   `theme_color` is #6D5BE8 and `background_color` #EEF1F6.
-- **Provenance** — the two icon binaries are generated from the committed
-  Story SVG (`src/app/icon.svg`) by `web/scripts/generate-brand-assets.mjs`
-  (config keyed by package name; the sibling products still render Inter via
-  `INTER_WOFF2` or the official distribution, and their cards there).
+- **Provenance** — `web/scripts/generate-brand-assets.mjs` writes the ring
+  and the a of `public/brand/mark.svg` into `src/app/icon.svg`, then draws
+  the two icon binaries from it (config keyed by package name; the sibling
+  products still render Inter via `INTER_WOFF2` or the official distribution,
+  and their cards there); `src/app/brand-assets.test.ts` fails when an icon
+  is not the last run's or a copy of the mark (web and mobile) drifts.
+- **Live phone patches** — `scripts/generate-live-phone-bg.mjs` samples the
+  colour behind each patch of `live-rects.json` from the phone pictures into
+  `live-bg.json`; `live-bg.test.ts` samples again and fails when they differ.
 - **Logo in the UI** — `src/components/ui/BrandWordmark.tsx` draws the
   wordmark and the ring-a mark as inline outlined SVG (paths in
   `brandArt.ts`, checked against `public/brand/` by its test), filled from

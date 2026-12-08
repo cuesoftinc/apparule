@@ -509,7 +509,7 @@ func TestABlockRowNeverStandsForAReport(t *testing.T) {
 
 // TestNoOneFilesABlockedReport: `blocked` is the reason only a block's staff
 // signal carries (flows/trust-safety.md §3). The database accepts it since
-// migration 0078, so the reasons a person may file are the only guard.
+// migration 0079, so the reasons a person may file are the only guard.
 func TestNoOneFilesABlockedReport(t *testing.T) {
 	g := glueSetup(t)
 	ada := g.person(t, "ada")

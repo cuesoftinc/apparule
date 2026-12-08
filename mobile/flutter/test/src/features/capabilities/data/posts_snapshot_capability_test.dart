@@ -84,8 +84,10 @@ void main() {
       final report = Capabilities.fromJson(const <String, dynamic>{
         'posts_snapshot': true,
       });
-      // The renders are on only where the server says so; the rest stay on.
+      // The renders and buying promotion are on only where the server says
+      // so; the rest stay on.
       const renders = <Capability>{
+        Capability.buyPromotion,
         Capability.tryOnRender,
         Capability.bodyViews,
       };

@@ -146,7 +146,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 		"username_changed_at": nil, "display_name": "Deleted user", "avatar_url": nil, "profile_location": nil, "bio": "",
 		"deletion_state": "active", "deletion_requested_at": nil, "is_staff": false, "notification_prefs": def["notification_prefs"],
 		"privacy_prefs": def["privacy_prefs"], "is_private": false, "age_band": nil, "age_checked_at": nil,
-		"messaging_restricted_until": nil, "live_suspended_until": nil, "seed_set": nil, "review_account": false,
+		"messaging_restricted_until": nil, "live_suspended_until": nil, "seed_set": nil, "review_account": false, "parent_consent_state": nil,
 		"session_epoch": float64(5),
 	}
 	wantDesigner := map[string]any{"display_name": "Deleted user", "bio": "", "verified": false, "kyc_state": "none", "kyc_reason": nil,
@@ -158,7 +158,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 		skip     []string
 		keyValue string
 	}{
-		"account":          {`SELECT (to_jsonb(a) - 'id' - 'created_at' - 'suspended_at')::text FROM account a WHERE id = $1 AND suspended_at IS NOT NULL`, wantAccount, sweep.AnonymousAccount, []string{"suspended_at"}, d.AccountID},
+		"account":          {`SELECT (to_jsonb(a) - 'id' - 'created_at' - 'suspended_at' - 'parent_held')::text FROM account a WHERE id = $1 AND suspended_at IS NOT NULL AND parent_held IS FALSE`, wantAccount, sweep.AnonymousAccount, []string{"suspended_at"}, d.AccountID},
 		"designer_profile": {`SELECT (to_jsonb(d) - 'id' - 'account_id' - 'created_at')::text FROM designer_profile d WHERE id = $1`, wantDesigner, sweep.AnonymousDesigner, []string{"created_at"}, *d.DesignerID},
 	} {
 		var got map[string]any
@@ -927,7 +927,8 @@ func TestAReportOnAnEventADesignerHostsDoesNotHoldThemBack(t *testing.T) {
 
 // Every column of account, designer_profile and request (an order the
 // account placed) is either reset when a kept account is anonymised or kept
-// for a stated reason: a new column fails here until the purge decides.
+// for a stated reason: a new column fails here until the purge decides. A
+// generated column (account.parent_held) follows the columns it is made from.
 func TestEveryAccountColumnIsAnonymisedOrKept(t *testing.T) {
 	e := signinSetup(t)
 	for table, lists := range map[string][2]map[string]string{
@@ -937,7 +938,7 @@ func TestEveryAccountColumnIsAnonymisedOrKept(t *testing.T) {
 	} {
 		var columns []string
 		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-			rows, err := tx.Query(ctx, `SELECT column_name::text FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1`, table)
+			rows, err := tx.Query(ctx, `SELECT column_name::text FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND is_generated = 'NEVER'`, table)
 			if err != nil {
 				return err
 			}

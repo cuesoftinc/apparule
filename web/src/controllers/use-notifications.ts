@@ -1,13 +1,20 @@
 "use client";
 
 // Notifications controller — activity list + unread badge (MI-16: badge
-// clears on visit via markAllRead). Every mounted instance (the rail's dot,
-// the Notifications screen) hears a markAllRead, so the dot clears with the
-// visit.
+// clears on visit via markAllRead). Opening the Notifications page marks
+// everything read on the server (markVisited) while that page keeps its own
+// snapshot, so this visit still shows which rows were new, as the mobile app
+// does; every other instance (the rail and bell dots) clears at once.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import type { Notification, NotificationKind } from "@/models";
+import { PARENT_CONSENT_NOTICES } from "@/models/entities/notification";
 import { notificationsRepo } from "@/models/repositories/notifications-repo";
-import { useOnBlockChange } from "./block-events";
+import { postsRepo } from "@/models/repositories/posts-repo";
+import { onBlockChange } from "./block-events";
+
+/** Window event: the Notifications page marked everything read. */
+const READ_EVENT = "apparule:notifications-read";
 
 /** Kinds that light the Orders rail badge (MI-16). */
 export const ORDER_NOTIFICATION_KINDS: readonly NotificationKind[] = [
@@ -16,21 +23,37 @@ export const ORDER_NOTIFICATION_KINDS: readonly NotificationKind[] = [
   "payout",
 ];
 
-const readBus = new EventTarget();
-
-function markLocalRead(list: Notification[], at: string): Notification[] {
-  return list.map((n) => (n.read_at === null ? { ...n, read_at: at } : n));
-}
-
 export function useNotifications() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // The rows unread when this instance first loaded: the screen's New group
-  // for the visit, though the visit marks them read.
-  const [unreadAtLoad, setUnreadAtLoad] = useState<ReadonlySet<string> | null>(
-    null,
-  );
+  const { refreshAccount } = useAuth();
+  const lastNotice = useRef<string | null>(null);
+  const self = useRef({});
+
+  // Another instance marked everything read: clear this one's unread rows.
+  useEffect(() => {
+    const onRead = (event: Event) => {
+      if ((event as CustomEvent).detail === self.current) return;
+      const now = new Date().toISOString();
+      setNotifications((prev) =>
+        prev.map((n) => (n.read_at === null ? { ...n, read_at: now } : n)),
+      );
+    };
+    window.addEventListener(READ_EVENT, onRead);
+    return () => window.removeEventListener(READ_EVENT, onRead);
+  }, []);
+
+  // A new parent approval notice reads the account again, so Settings and
+  // the hold show the answer.
+  useEffect(() => {
+    const newest = notifications
+      .filter((n) => PARENT_CONSENT_NOTICES.includes(n.kind))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    if (!newest || newest.read_at !== null) return;
+    if (lastNotice.current !== newest.id) void refreshAccount();
+    lastNotice.current = newest.id;
+  }, [notifications, refreshAccount]);
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
   // promise callbacks; reload() re-arms loading from event handlers.
@@ -39,13 +62,6 @@ export function useNotifications() {
       notificationsRepo.list().then(
         (page) => {
           setNotifications(page.items);
-          setUnreadAtLoad(
-            (prev) =>
-              prev ??
-              new Set(
-                page.items.filter((n) => n.read_at === null).map((n) => n.id),
-              ),
-          );
           setError(null);
           setLoading(false);
         },
@@ -69,8 +85,26 @@ export function useNotifications() {
     return load();
   }, [load]);
 
-  // The post-block step: the blocked person's activity leaves at once.
-  useOnBlockChange(() => void load());
+  // The post-block step: the blocked person's activity leaves at once, and
+  // the rows still listed keep this visit's read state.
+  useEffect(
+    () =>
+      onBlockChange(() => {
+        notificationsRepo.list().then(
+          (page) =>
+            setNotifications((prev) => {
+              const seen = new Map(prev.map((n) => [n.id, n.read_at]));
+              return page.items.map((n) =>
+                seen.has(n.id) ? { ...n, read_at: seen.get(n.id) ?? null } : n,
+              );
+            }),
+          () => {
+            // keep the list; the next load converges it
+          },
+        );
+      }),
+    [],
+  );
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.read_at === null).length,
@@ -105,20 +139,11 @@ export function useNotifications() {
     }
   }, [notifications]);
 
-  const own = useRef<EventTarget>(new EventTarget());
-  useEffect(() => {
-    const self = own.current;
-    const handler = (event: Event) => {
-      if ((event as CustomEvent<EventTarget>).detail === self) return;
-      setNotifications((prev) => markLocalRead(prev, new Date().toISOString()));
-    };
-    readBus.addEventListener("read-all", handler);
-    return () => readBus.removeEventListener("read-all", handler);
-  }, []);
-
   const markAllRead = useCallback(async () => {
-    setNotifications((prev) => markLocalRead(prev, new Date().toISOString()));
-    readBus.dispatchEvent(new CustomEvent("read-all", { detail: own.current }));
+    const now = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((n) => (n.read_at === null ? { ...n, read_at: now } : n)),
+    );
     try {
       await notificationsRepo.markRead();
     } catch {
@@ -126,9 +151,27 @@ export function useNotifications() {
     }
   }, []);
 
+  /**
+   * The page opened: everything is read on the server and on every other
+   * instance; this instance keeps its snapshot (the new rows stay marked).
+   */
+  const markVisited = useCallback(async () => {
+    try {
+      await notificationsRepo.markRead();
+    } catch {
+      // non-fatal: the dots re-derive on the next load
+    }
+    window.dispatchEvent(new CustomEvent(READ_EVENT, { detail: self.current }));
+  }, []);
+
+  /** A follow row's Follow Back (MI-7). */
+  const followBack = useCallback(
+    (username: string) => postsRepo.follow(username),
+    [],
+  );
+
   return {
     notifications,
-    unreadAtLoad,
     unreadCount,
     ordersBadge,
     loading,
@@ -136,5 +179,7 @@ export function useNotifications() {
     reload,
     markAllRead,
     markOrderKindsRead,
+    markVisited,
+    followBack,
   };
 }

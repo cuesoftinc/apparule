@@ -75,10 +75,15 @@ class AdsManagerScreen extends ConsumerStatefulWidget {
 class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
   _Filter _filter = _Filter.all;
 
-  bool _matches(Campaign c) => switch (_filter) {
+  /// Where [buy] is off (a store build) Scheduled lists only paid ads that
+  /// will run: nothing in that build can pay for one in review or approved.
+  bool _matches(Campaign c, {required bool buy}) => switch (_filter) {
     _Filter.all => true,
     _Filter.active =>
       c.status == CampaignStatus.active || c.status == CampaignStatus.paused,
+    _Filter.scheduled when !buy =>
+      c.status == CampaignStatus.scheduled ||
+          (c.status == CampaignStatus.approved && c.paid),
     _Filter.scheduled =>
       c.status == CampaignStatus.scheduled ||
           c.status == CampaignStatus.approved ||
@@ -92,8 +97,11 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(adsCampaignsProvider);
-    // Without the ad checks no campaign can be submitted: no start button.
-    final adsOn = ref.capabilityAllows(Capability.adsMedia);
+    // Without the ad checks no campaign can be submitted, and a store build
+    // that may not sell promotion starts none: existing campaigns stay
+    // readable with no way to buy.
+    final buy = ref.capabilityAllows(Capability.buyPromotion);
+    final adsOn = ref.capabilityAllows(Capability.adsMedia) && buy;
     final denied = state.hasError && isNoAccess(state.error!);
     final minor =
         denied &&
@@ -105,7 +113,8 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           context.canPop() ? context.pop() : const ProfileRoute().go(context),
       backLabel: AdsText.back,
       headerActionWidth: 96,
-      headerAction: denied
+      // Receipts are what was paid; a store build shows status and results.
+      headerAction: denied || !buy
           ? null
           : AppHeaderAction(
               label: AdsText.receipts,
@@ -124,13 +133,18 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
       body: switch (state) {
         AsyncData(:final value) when value.isEmpty => EmptyStateBody(
           kind: EmptyStateKind.adsNoCampaigns,
-          body: adsOn ? null : 'Boosting posts isn’t available yet.',
+          title: buy ? null : 'No campaigns',
+          body: adsOn
+              ? null
+              : buy
+              ? 'Boosting posts isn’t available yet.'
+              : 'Boosting posts isn’t available.',
           onCta: adsOn
               ? () => const AdsCreateRoute().push<void>(context)
               : null,
         ),
         AsyncData(:final value) => _Body(
-          campaigns: value.where(_matches).toList(),
+          campaigns: value.where((c) => _matches(c, buy: buy)).toList(),
           filter: _filter,
           onFilter: (f) => setState(() => _filter = f),
         ),
@@ -276,22 +290,19 @@ class _Body extends ConsumerWidget {
               name: c.name,
               status: campaignRowStatus(c.status),
               statusLabel: campaignStatusLabel(c),
-              spendLine: campaignSpendLine(c),
+              spendLine: campaignSpendLine(
+                c,
+                buy: ref.capabilityAllows(Capability.buyPromotion),
+              ),
               image: seedMediaImageOrNull(
                 c.mediaUrl ??
                     (c.creative.mediaAsset.isEmpty
                         ? null
                         : c.creative.mediaAsset),
               ),
-              onPressed: () => switch (c.status) {
-                CampaignStatus.draft ||
-                CampaignStatus.inReview ||
-                CampaignStatus.rejected ||
-                CampaignStatus.approved => CampaignReviewRoute(
-                  id: c.id,
-                ).push<void>(context),
-                _ => AdsCampaignRoute(id: c.id).push<void>(context),
-              },
+              onPressed: () => campaignAtReview(c)
+                  ? CampaignReviewRoute(id: c.id).push<void>(context)
+                  : AdsCampaignRoute(id: c.id).push<void>(context),
             ),
         ],
       ),

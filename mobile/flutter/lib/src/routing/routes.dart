@@ -15,6 +15,7 @@ import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart'
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
+import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
@@ -572,6 +573,29 @@ class AppearanceRoute extends GoRouteData with $AppearanceRoute {
       const SettingsEntry(page: SettingsPage.appearance);
 }
 
+/// B7 sub-screen — Parent Approval: a 13 to 17 account's approval, once a
+/// parent or guardian approved it (a held account gets [ParentHoldRoute]).
+@TypedGoRoute<ParentApprovalRoute>(path: '/settings/parent-approval')
+class ParentApprovalRoute extends GoRouteData with $ParentApprovalRoute {
+  const ParentApprovalRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SettingsEntry(page: SettingsPage.parentApproval);
+}
+
+/// The only screen of a held account (13 to 17, no parent's approval yet):
+/// Parent Approval on its own, with Help, Log Out and Delete Account. The
+/// router sends a held account here from every other route.
+@TypedGoRoute<ParentHoldRoute>(path: '/parent-approval')
+class ParentHoldRoute extends GoRouteData with $ParentHoldRoute {
+  const ParentHoldRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ParentConsentScreen(held: true);
+}
+
 /// B7 sub-screen — help and support: the guide and the legal pages.
 @TypedGoRoute<HelpSupportRoute>(path: '/settings/help')
 class HelpSupportRoute extends GoRouteData with $HelpSupportRoute {
@@ -869,7 +893,11 @@ class AdsCreateRoute extends GoRouteData with $AdsCreateRoute {
       const CapabilityGate(
         capability: Capability.adsMedia,
         create: true,
-        child: AdsCreateScreen(),
+        child: CapabilityGate(
+          capability: Capability.buyPromotion,
+          create: true,
+          child: AdsCreateScreen(),
+        ),
       );
 }
 
@@ -877,9 +905,13 @@ class AdsCreateRoute extends GoRouteData with $AdsCreateRoute {
 class AdReceiptsRoute extends GoRouteData with $AdReceiptsRoute {
   const AdReceiptsRoute();
 
+  // A store build shows a campaign's status and results only.
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AdReceiptsScreen();
+      const CapabilityGate(
+        capability: Capability.buyPromotion,
+        child: AdReceiptsScreen(),
+      );
 }
 
 @TypedGoRoute<AdsCampaignRoute>(path: '/ads/:id')
@@ -914,7 +946,11 @@ class AdEditRoute extends GoRouteData with $AdEditRoute {
   Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
     capability: Capability.adsMedia,
     create: true,
-    child: AdsCreateScreen(editId: id),
+    child: CapabilityGate(
+      capability: Capability.buyPromotion,
+      create: true,
+      child: AdsCreateScreen(editId: id),
+    ),
   );
 }
 
@@ -925,8 +961,10 @@ class AdPaymentRoute extends GoRouteData with $AdPaymentRoute {
   final String id;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdPaymentScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdPaymentScreen(id: id),
+  );
 }
 
 @TypedGoRoute<AdEndRoute>(path: '/ads/:id/end')
@@ -935,9 +973,12 @@ class AdEndRoute extends GoRouteData with $AdEndRoute {
 
   final String id;
 
+  // A store build shows a campaign's status and results only.
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdEndScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdEndScreen(id: id),
+  );
 }
 
 @TypedGoRoute<AdAddBudgetRoute>(path: '/ads/:id/add-budget')
@@ -947,6 +988,8 @@ class AdAddBudgetRoute extends GoRouteData with $AdAddBudgetRoute {
   final String id;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdAddBudgetScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdAddBudgetScreen(id: id),
+  );
 }

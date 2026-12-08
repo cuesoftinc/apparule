@@ -178,12 +178,7 @@ Future<void> showAdWhy(
 
 /// The Ad Why screen the phone pushes.
 class AdWhyScreen extends StatelessWidget {
-  const AdWhyScreen({
-    required this.serveId,
-    this.ad,
-    this.onHidden,
-    super.key,
-  });
+  const AdWhyScreen({required this.serveId, this.ad, this.onHidden, super.key});
 
   final String serveId;
   final ServedAd? ad;

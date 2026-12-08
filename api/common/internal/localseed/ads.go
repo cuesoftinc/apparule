@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/ads"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 )
 
@@ -344,7 +345,7 @@ func (r *run) adNotes(tx pgx.Tx, p adPlan, campaign, owner string) error {
 	case p.status == "ended":
 		kind, text = "ad_ended", p.name+" ended. Your unspent budget is refunded within 1 business day"
 	case p.review == "approved" && p.status == "active" && p.kind == "story_ad":
-		kind, text = "ad_review", p.name+" was approved. Pay to start it"
+		kind, text = "ad_review", ads.ApprovedUnpaid(p.name)
 	default:
 		return nil
 	}

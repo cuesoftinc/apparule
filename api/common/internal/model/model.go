@@ -126,8 +126,29 @@ type Account struct {
 	// MessagingRestrictedUntil is null unless staff restricted messaging and the day has not come.
 	MessagingRestrictedUntil *time.Time `json:"messaging_restricted_until"`
 	// AgeBand is null until PUT /me/age-band; null is held to the 13_17 rules (D72).
-	AgeBand   *string   `json:"age_band"`
-	CreatedAt time.Time `json:"created_at"`
+	AgeBand *string `json:"age_band"`
+	// ParentConsent is set only for a 13_17 account: whether a parent or
+	// guardian approved it from the emailed link.
+	ParentConsent *ParentConsent `json:"parent_consent"`
+	CreatedAt     time.Time      `json:"created_at"`
+}
+
+// ParentConsent is a 13 to 17 account's approval (GET /me). State is pending
+// until a parent or guardian opens the emailed link and approves or declines;
+// until it is approved the account is held.
+type ParentConsent struct {
+	State string `json:"state"`
+	// ParentEmail and SentAt are the newest request's; null when none was sent
+	// (ParentEmail also once a replaced or expired address is forgotten).
+	ParentEmail *string    `json:"parent_email"`
+	SentAt      *time.Time `json:"sent_at"`
+	// ExpiresAt is the newest link's expiry; Expired is true once it no longer
+	// works (it ran out, or a newer link that was sent replaced it).
+	ExpiresAt *time.Time `json:"expires_at"`
+	Expired   bool       `json:"expired"`
+	// DeclinedBy is the address of the parent or guardian who declined; once
+	// set, a new link goes only to that address.
+	DeclinedBy *string `json:"declined_by"`
 }
 
 // ── The vault ───────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -258,6 +259,18 @@ class _NotificationRow extends ConsumerWidget {
           username: notification.actorUsername,
         ),
         NotificationKind.liveStarted => const LiveBadge(),
+        NotificationKind.parentConsentApproved => Icon(
+          AppIcons.shieldCheck,
+          color: colors.textSecondary,
+        ),
+        NotificationKind.parentConsentDeclined => Icon(
+          AppIcons.alertCircle,
+          color: colors.textSecondary,
+        ),
+        NotificationKind.parentConsentExpired => Icon(
+          AppIcons.clock,
+          color: colors.textSecondary,
+        ),
         _ => null,
       },
       selected: selected,
