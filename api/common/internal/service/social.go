@@ -92,7 +92,10 @@ func (s *Services) Explore(ctx context.Context, p *Principal, f repository.Explo
 			if err != nil {
 				return nil, err
 			}
-			home = a.ProfileLocation
+			// The phone's "Use My City for Nearby Recommendations" switch.
+			if a.PrivacyPrefs.NearbyRecommendations {
+				home = a.ProfileLocation
+			}
 		}
 		return repository.ExploreIDs(ctx, tx, p.AccountID, f, home, rankDepth)
 	})

@@ -1,6 +1,6 @@
 // Settings panes: states and actions for Account and Data, Notifications,
 // Privacy and Consent, Appearance, Profile Location and Edit Profile.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
@@ -304,6 +304,8 @@ describe("LocationPane", () => {
 });
 
 describe("EditProfilePane", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("hides the bio for a customer", () => {
     render(<EditProfilePane />);
     expect(screen.queryByLabelText("Bio")).not.toBeInTheDocument();
@@ -311,6 +313,7 @@ describe("EditProfilePane", () => {
   });
 
   it("shows the bio and the profile address for a designer", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     data = settingsData({
       account: baseAccount({
         designer: { enabled: true, kyc_complete: true },
@@ -322,6 +325,12 @@ describe("EditProfilePane", () => {
     expect(
       screen.getByText("apparule.cuesoft.io/kiki.adeyemi"),
     ).toBeInTheDocument();
+  });
+
+  it("shows the profile address on this deployment's own host", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
+    render(<EditProfilePane />);
+    expect(screen.getByText("apparule.com/kiki.adeyemi")).toBeInTheDocument();
   });
 
   it("saves only what changed", async () => {
