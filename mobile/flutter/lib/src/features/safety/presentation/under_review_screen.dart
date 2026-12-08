@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/feed/presentation/whole_picture.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -148,9 +149,10 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
     }
     final ready = _page == _Page.ready;
     final image = ready ? seedMediaImageOrNull(_item.imageUrl) : null;
+    // The item is shown whole (its head and hem), never cut to the box.
     final picture = image == null
         ? const SizedBox.expand()
-        : Image(image: image, fit: BoxFit.cover, excludeFromSemantics: true);
+        : WholePicture(image: image);
     final copy = ready
         ? _Ready(item: _item, wide: true)
         : const _Skeletons(wide: true);
@@ -164,95 +166,145 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
     if (AdaptiveMetrics.isLandscape(window)) {
       return AdaptiveMediaPage(
         topRow: header,
+        ground: context.pageGround,
         mediaBuilder: (context, _) => picture,
         copyBuilder: (context, _) => copy,
         actions: actions,
       );
     }
-    // Portrait: the copy runs long, so it reads at full measure under the
-    // picture and the actions stand at the end of the page, as the phone's
-    // do.
+    // Portrait: the header across the top, the picture across the page
+    // under it, then the copy with the actions beside it, both from the top.
     final page = MediaQuery.sizeOf(context);
     final margin = AdaptiveMetrics.pageMargin(window.width);
     final content = page.width - 2 * margin;
+    final actionsWidth = AdaptiveMetrics.actionsColumnWidth(content);
+    // Two columns once the page holds two readable ones; loading keeps one.
+    final split = ready && content >= _splitWidth;
     final bottom = MediaQuery.paddingOf(context).bottom.clamp(
       AdaptiveMediaPage.bottomRoom,
       double.infinity,
     );
     return Scaffold(
       backgroundColor: context.pageGround,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SafeArea(
+            bottom: false,
+            child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: margin - AppSpaceTokens.s16,
               ),
               child: header,
             ),
-            Expanded(
-              child: CustomScrollView(
-                slivers: <Widget>[
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: (page.height * _portraitMediaShare)
-                          .roundToDouble(),
-                      child: ColoredBox(
-                        color: context.appColors.bgRaised,
-                        child: ClipRect(child: picture),
-                      ),
+          ),
+          Expanded(
+            child: CustomScrollView(
+              slivers: <Widget>[
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: (page.height * _portraitMediaShare).roundToDouble(),
+                    child: ColoredBox(
+                      color: context.appColors.bgRaised,
+                      child: picture,
                     ),
                   ),
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      margin - AppSpaceTokens.s16,
-                      AppSpaceTokens.s16,
-                      margin - AppSpaceTokens.s16,
-                      AppSpaceTokens.s24,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Align(
-                        alignment: AlignmentDirectional.topStart,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth:
-                                AdaptiveMetrics.readableWidth +
-                                2 * AppSpaceTokens.s16,
-                          ),
-                          child: copy,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                margin,
-                AppSpaceTokens.s8,
-                margin,
-                bottom,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: SizedBox(
-                  width: AdaptiveMetrics.actionsColumnWidth(content),
-                  child: actions,
                 ),
-              ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    margin - AppSpaceTokens.s16,
+                    AppSpaceTokens.s24,
+                    margin - AppSpaceTokens.s16,
+                    bottom,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: split
+                        // The item's status in one column; what happens next
+                        // and the actions in the other.
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Expanded(
+                                child: _Ready(
+                                  item: _item,
+                                  wide: true,
+                                  part: _ReadyPart.status,
+                                ),
+                              ),
+                              const SizedBox(
+                                width:
+                                    AdaptiveMetrics.columnGap -
+                                    AppSpaceTokens.s16,
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    _Ready(
+                                      item: _item,
+                                      wide: true,
+                                      part: _ReadyPart.next,
+                                    ),
+                                    const SizedBox(height: AppSpaceTokens.s24),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpaceTokens.s16,
+                                      ),
+                                      child: actions,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        // One column at a readable width, the actions under
+                        // it.
+                        : Align(
+                            alignment: AlignmentDirectional.topStart,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth:
+                                    AdaptiveMetrics.readableWidth +
+                                    2 * AppSpaceTokens.s16,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  copy,
+                                  const SizedBox(height: AppSpaceTokens.s24),
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: AppSpaceTokens.s16,
+                                    ),
+                                    child: Align(
+                                      alignment: AlignmentDirectional.topStart,
+                                      child: SizedBox(
+                                        width: actionsWidth,
+                                        child: actions,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  /// The share of a portrait window the picture takes: the copy under it
-  /// runs long.
-  static const double _portraitMediaShare = 0.4;
+  /// The share of a portrait window the picture takes; the copy and the
+  /// actions beside it take the rest.
+  static const double _portraitMediaShare = 0.6;
+
+  /// The content width from which the copy reads in two columns.
+  static const double _splitWidth = 760;
 
   @override
   Widget build(BuildContext context) {
@@ -304,10 +356,19 @@ class _Skeletons extends StatelessWidget {
   );
 }
 
+/// Which of the ready page's copy to draw: all of it, or one of the two
+/// columns of a wide portrait page (the item's status, what happens next).
+enum _ReadyPart { all, status, next }
+
 class _Ready extends ConsumerWidget {
-  const _Ready({required this.item, this.wide = false});
+  const _Ready({
+    required this.item,
+    this.wide = false,
+    this.part = _ReadyPart.all,
+  });
 
   final ReviewItem item;
+  final _ReadyPart part;
 
   /// Beside or under the picture on a medium or expanded window: no
   /// thumbnail.
@@ -352,101 +413,108 @@ class _Ready extends ConsumerWidget {
         ),
       ],
     );
+    final status = part != _ReadyPart.next;
+    final upNext = part != _ReadyPart.status;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppBannerRow(
-          title: item.story
-              ? l10n.safetyReviewBannerStory
-              : l10n.safetyReviewBannerPost,
-          message: l10n.safetyReviewBannerBody,
-          icon: AppIcons.alertCircle,
-          tone: BannerTone.warn,
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s16,
-            0,
+        if (status) ...<Widget>[
+          AppBannerRow(
+            title: item.story
+                ? l10n.safetyReviewBannerStory
+                : l10n.safetyReviewBannerPost,
+            message: l10n.safetyReviewBannerBody,
+            icon: AppIcons.alertCircle,
+            tone: BannerTone.warn,
           ),
-          child: Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              if (!wide)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(context.appRadii.md),
-                  child: SizedBox.square(
-                    dimension: 56,
-                    child: image == null
-                        ? ColoredBox(color: colors.bgRaised)
-                        : Image(
-                            image: image,
-                            fit: BoxFit.cover,
-                            excludeFromSemantics: true,
-                          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              0,
+            ),
+            child: Row(
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                if (!wide)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(context.appRadii.md),
+                    child: SizedBox.square(
+                      dimension: 56,
+                      child: image == null
+                          ? ColoredBox(color: colors.bgRaised)
+                          : Image(
+                              image: image,
+                              fit: BoxFit.cover,
+                              excludeFromSemantics: true,
+                            ),
+                    ),
+                  ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        _when(context, ref),
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      _when(context, ref),
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s16,
+              0,
+            ),
+            child: AppStepIndicator(
+              step: item.step,
+              steps: item.steps,
+              label: l10n.safetyReviewStep(item.step, item.steps),
+            ),
+          ),
+        ],
+        if (upNext)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              status ? AppSpaceTokens.s24 : AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s16,
+              children: <Widget>[
+                Semantics(
+                  header: true,
+                  child: Text(
+                    l10n.safetyReviewNext,
+                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                  ),
                 ),
-              ),
-            ],
+                next(AppIcons.eye, l10n.safetyReviewNextCheck),
+                next(AppIcons.bell, l10n.safetyReviewNextNotify),
+                next(AppIcons.flag, l10n.safetyReviewNextAppeal),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s16,
-            0,
-          ),
-          child: AppStepIndicator(
-            step: item.step,
-            steps: item.steps,
-            label: l10n.safetyReviewStep(item.step, item.steps),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s24,
-            AppSpaceTokens.s16,
-            0,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s16,
-            children: <Widget>[
-              Semantics(
-                header: true,
-                child: Text(
-                  l10n.safetyReviewNext,
-                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                ),
-              ),
-              next(AppIcons.eye, l10n.safetyReviewNextCheck),
-              next(AppIcons.bell, l10n.safetyReviewNextNotify),
-              next(AppIcons.flag, l10n.safetyReviewNextAppeal),
-            ],
-          ),
-        ),
       ],
     );
   }

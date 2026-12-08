@@ -17,13 +17,16 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
+import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
+import 'package:apparule/src/features/feed/presentation/whole_picture.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -250,9 +253,9 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
 
 /// Post Detail on a medium or expanded window (C84), across the page beside
 /// the rail. Landscape: the media at 4:5 down the left, and beside it the
-/// header, the details and the comments with their composer. Portrait: the
-/// header across the top, the media beside the details under it, and the
-/// comments across the page below. With no [post] it is the loading page
+/// header, the details and the comments. Portrait: [_PostPortrait], the
+/// media across the page with the details and the comments under it in one
+/// scroll. With no [post] it is the loading page
 /// (Figma Post Detail and Comments · Loading, 1047:156795): the media block,
 /// the caption lines and loading comment rows in the same places.
 class _PostPanes extends ConsumerWidget {
@@ -264,13 +267,6 @@ class _PostPanes extends ConsumerWidget {
   static const double _mediaShare =
       AdaptiveMetrics.postMedia /
       (AdaptiveMetrics.postMedia + AdaptiveMetrics.postDetails);
-
-  /// The most of the page's height the media takes in portrait, so the
-  /// comments keep room below.
-  static const double _portraitMediaHeight = 0.42;
-
-  /// The narrowest the details beside the media get in portrait.
-  static const double _detailsMin = 300;
 
   void _back(BuildContext context) {
     if (context.canPop()) {
@@ -403,62 +399,181 @@ class _PostPanes extends ConsumerWidget {
       );
     }
 
-    final width = <double>[
-      content * _mediaShare,
-      content - AppSpaceTokens.s24 - _detailsMin,
-      page.height * _portraitMediaHeight / 1.25,
+    return _PostPortrait(
+      post: post,
+      header: header,
+      media: post == null
+          ? const Skeleton.block(
+              width: double.infinity,
+              height: double.infinity,
+              radius: 0,
+            )
+          : WholePicture(
+              image: seedMediaImage(post.media.first.url),
+              aspect: 0.8,
+              child: PostFeedCard(
+                post: post,
+                ring: ring,
+                part: FeedPostPart.media,
+              ),
+            ),
+      details: post == null
+          ? const ExcludeSemantics(child: _DetailsLoading())
+          : PostFeedCard(
+              post: post,
+              ring: ring,
+              part: FeedPostPart.details,
+              onRequest: () => unawaited(
+                RequestRoute(postId: post.id).push<void>(context),
+              ),
+            ),
+      commentsTitle: commentsTitle,
+    );
+  }
+}
+
+/// Post Detail in a portrait iPad window (C84): one page that scrolls under
+/// the header. The post's media spans the page, whole at its 4:5 shape over
+/// a soft fill of itself where the window's height caps it, then the
+/// details and the comments across the page; the composer stays at the
+/// foot.
+class _PostPortrait extends ConsumerStatefulWidget {
+  const _PostPortrait({
+    required this.post,
+    required this.header,
+    required this.media,
+    required this.details,
+    required this.commentsTitle,
+  });
+
+  final Post? post;
+  final Widget header;
+  final Widget media;
+  final Widget details;
+  final Widget commentsTitle;
+
+  /// The most of the window's height the media takes, so the details start
+  /// on the first screen.
+  static const double mediaCap = 0.62;
+
+  @override
+  ConsumerState<_PostPortrait> createState() => _PostPortraitState();
+}
+
+class _PostPortraitState extends ConsumerState<_PostPortrait> {
+  final TextEditingController _composer = TextEditingController();
+
+  @override
+  void dispose() {
+    _composer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(String postId) async {
+    final body = _composer.text.trim();
+    if (body.isEmpty) return;
+    final ok = await runAction(
+      context,
+      () =>
+          ref.read(commentsViewModelProvider(postId).notifier).addComment(body),
+    );
+    if (!ok || !mounted) return;
+    _composer.clear();
+    FocusScope.of(context).unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final post = widget.post;
+    final page = MediaQuery.sizeOf(context);
+    final margin = FeedPageLayout.margin(context);
+    final content = page.width - 2 * margin;
+    final mediaHeight = <double>[
+      content * 1.25,
+      page.height * _PostPortrait.mediaCap,
     ].reduce((a, b) => a < b ? a : b).floorToDouble();
+    final inset = FeedPageLayout.phoneInset(context);
     return Scaffold(
       backgroundColor: colors.bgSurface,
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            SafeArea(bottom: false, child: header),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                margin,
-                AppSpaceTokens.s8,
-                margin,
-                0,
-              ),
-              child: SizedBox(
-                height: width * 1.25,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    media(width),
-                    const SizedBox(width: AppSpaceTokens.s24),
-                    Expanded(child: details),
-                  ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SafeArea(bottom: false, child: widget.header),
+          Expanded(
+            child: CustomScrollView(
+              physics: post == null
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
+              slivers: <Widget>[
+                SliverToBoxAdapter(
+                  child: SizedBox(height: mediaHeight, child: widget.media),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  sliver: SliverToBoxAdapter(child: widget.details),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    margin,
+                    AppSpaceTokens.s8,
+                    margin,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: ColoredBox(
+                      color: colors.lineHairline,
+                      child: const SizedBox(height: 1),
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(child: widget.commentsTitle),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
+                    0,
+                    inset,
+                    AppSpaceTokens.s24,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: post == null
+                        ? const ExcludeSemantics(
+                            child: Column(
+                              children: <Widget>[
+                                SkeletonRow(kind: SkeletonRowKind.notification),
+                                SkeletonRow(kind: SkeletonRowKind.notification),
+                                SkeletonRow(kind: SkeletonRowKind.notification),
+                              ],
+                            ),
+                          )
+                        : CommentsPanel(
+                            postId: post.id,
+                            showComposer: false,
+                            inScroll: true,
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (post != null)
+            ColoredBox(
+              color: colors.bgSurface,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  child: CommentComposer(
+                    controller: _composer,
+                    hint: l10n.postAddComment,
+                    sendLabel: l10n.commentsSendLabel,
+                    onSend: () => unawaited(_send(post.id)),
+                  ),
                 ),
               ),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                margin,
-                AppSpaceTokens.s8,
-                margin,
-                0,
-              ),
-              child: ColoredBox(
-                color: colors.lineHairline,
-                child: const SizedBox(height: 1),
-              ),
-            ),
-            commentsTitle,
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: FeedPageLayout.phoneInset(context),
-                ),
-                child: Column(children: <Widget>[comments]),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

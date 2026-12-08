@@ -1529,6 +1529,10 @@
   },
   "tryOnPreviewTag": "Fit Preview",
   "tryOnFitsYou": "Fits You",
+  "tryOnYourFit": "Your Fit",
+  "@tryOnYourFit": {
+    "description": "Try On on an iPad in landscape: the heading over the fit read-outs listed beside the stage."
+  },
   "tryOnTightAt": "Tight at {region}",
   "@tryOnTightAt": {
     "placeholders": {
@@ -2604,6 +2608,10 @@
   "requestStaleTitle": "This snapshot is over 90 days old",
   "requestStaleBody": "Your fit may have changed. A new scan gives the best result.",
   "padRequestLoadFailedTitle": "Couldn’t load your snapshots",
+  "lookSheetMessageDesigner": "Message Designer",
+  "@lookSheetMessageDesigner": {
+    "description": "Look Sheet link under the two buttons: opens a chat with the look's designer (C80)."
+  },
   "lookSheetRequest": "Request This Look",
   "@lookSheetRequest": {
     "description": "iPad Look Sheet: the request button."
