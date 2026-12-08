@@ -130,6 +130,17 @@ bool _isFeedRegion(String path) =>
     _under(path, '/post') ||
     _under(path, '/under-review');
 
+/// The You pages (profile, follow lists, settings, the vault, earnings,
+/// designer onboarding and ads) lay themselves out across the region beside
+/// the rail at every iPad width (C84), never in the phone column.
+bool _isYouPage(String path) =>
+    _under(path, '/profile') ||
+    _under(path, '/settings') ||
+    _under(path, '/vault') ||
+    _under(path, '/earnings') ||
+    _under(path, '/designer') ||
+    _under(path, '/ads');
+
 AdaptiveDestination? _destinationOf(
   String path, {
   bool captureResults = false,
@@ -153,6 +164,7 @@ AdaptiveDestination? _destinationOf(
       _under(path, '/settings') ||
       _under(path, '/vault') ||
       _under(path, '/earnings') ||
+      _under(path, '/designer') ||
       _under(path, '/ads')) {
     return AdaptiveDestination.you;
   }
@@ -186,7 +198,6 @@ AdaptiveSpec adaptiveSpecFor(
       !(_noRailPrefixes.any((prefix) => _under(path, prefix)) ||
           _isAdsForm(path) ||
           _isEventForm(path));
-  final expanded = windowClass.isExpanded;
   var kind = AdaptiveFrameKind.column;
   var immersive = false;
   if (_under(path, '/reels') ||
@@ -206,11 +217,9 @@ AdaptiveSpec adaptiveSpecFor(
     kind = AdaptiveFrameKind.region;
   } else if (_under(path, '/request')) {
     kind = AdaptiveFrameKind.region;
-  } else if (expanded && _under(path, '/settings')) {
+  } else if (_isYouPage(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (path == '/notifications') {
-    kind = AdaptiveFrameKind.region;
-  } else if (expanded && (path == '/profile' || path == '/vault')) {
     kind = AdaptiveFrameKind.region;
   } else if (_isOrdersPanes(path)) {
     kind = AdaptiveFrameKind.region;

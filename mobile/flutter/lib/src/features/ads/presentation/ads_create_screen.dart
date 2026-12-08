@@ -45,6 +45,7 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -807,7 +808,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       else
         switch (posts) {
           AsyncData(:final value) => _postGrid(context, value),
-          AsyncError() => AppLoadFailed(
+          AsyncError() => YouLoadFailed(
             message: 'Could not load your posts',
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsOwnPostsProvider),

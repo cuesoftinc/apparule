@@ -183,29 +183,6 @@ void main() {
       expect(adaptiveSpecFor('/reels', WindowClass.medium).immersive, isTrue);
     });
 
-    test('profile and settings split only when expanded', () {
-      for (final path in <String>['/profile']) {
-        expect(
-          adaptiveSpecFor(path, WindowClass.medium).kind,
-          AdaptiveFrameKind.column,
-          reason: path,
-        );
-        expect(
-          adaptiveSpecFor(path, WindowClass.expanded).kind,
-          AdaptiveFrameKind.region,
-          reason: path,
-        );
-      }
-      expect(
-        adaptiveSpecFor('/settings/account', WindowClass.medium).kind,
-        AdaptiveFrameKind.column,
-      );
-      expect(
-        adaptiveSpecFor('/settings/account', WindowClass.expanded).kind,
-        AdaptiveFrameKind.region,
-      );
-    });
-
     test('the feed and discovery pages are regions from medium up (C84)', () {
       for (final path in <String>[
         '/',
@@ -230,5 +207,41 @@ void main() {
         );
       }
     });
+
+    test(
+      'the You pages fill the region beside the rail at every iPad width',
+      () {
+        for (final path in <String>[
+          '/profile',
+          '/profile/edit',
+          '/profile/iyabo.asooke',
+          '/profile/iyabo.asooke/followers',
+          '/settings',
+          '/settings/account',
+          '/vault',
+          '/earnings',
+          '/designer/onboarding',
+          '/designer/onboarding/payout',
+          '/ads',
+          '/ads/new',
+          '/ads/receipts',
+          '/ads/cmp-1',
+          '/ads/cmp-1/pay',
+        ]) {
+          for (final windowClass in <WindowClass>[
+            WindowClass.medium,
+            WindowClass.expanded,
+          ]) {
+            final spec = adaptiveSpecFor(path, windowClass);
+            expect(spec.kind, AdaptiveFrameKind.region, reason: path);
+            expect(spec.active, AdaptiveDestination.you, reason: path);
+          }
+          expect(
+            adaptiveSpecFor(path, WindowClass.compact),
+            AdaptiveSpec.phone,
+          );
+        }
+      },
+    );
   });
 }

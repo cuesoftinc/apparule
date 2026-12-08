@@ -5,7 +5,6 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -17,6 +16,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,77 +61,79 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     );
     final active = _kind == FollowListKind.followers ? followers : following;
 
-    return AppHeaderPage(
-      heading: widget.username,
-      backLabel: l10n.settingsBack,
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          const ProfileRoute().go(context);
-        }
-      },
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          AppTabs(
-            first: AppTabItem.text(
-              l10n.followListFollowersTab(
-                formatCount(followers.value?.length ?? 0),
-              ),
-            ),
-            second: AppTabItem.text(
-              l10n.followListFollowingTab(
-                formatCount(following.value?.length ?? 0),
-              ),
-            ),
-            active: _kind == FollowListKind.followers
-                ? AppTabsActive.first
-                : AppTabsActive.second,
-            onSelect: (tab) => setState(
-              () => _kind = tab == AppTabsActive.first
-                  ? FollowListKind.followers
-                  : FollowListKind.following,
-            ),
-          ),
-          Expanded(
-            // Value-preserving switch (CLASS 2): the follow fan-out
-            // re-derives the whole family — the rendered rows must
-            // survive it instead of dropping to the skeleton per tap
-            // (D19).
-            child: switch (active) {
-              AsyncValue(:final value?) => _FollowList(
-                rows: value,
-                kind: _kind,
-              ),
-              AsyncError(:final error)
-                  when isNotFound(error) || isNoAccess(error) =>
-                NotFoundState(
-                  kind: EmptyStateKind.profileUnavailable,
-                  onBack: () => leaveScreen(context),
-                ),
-              AsyncError() => AppLoadFailed(
-                message: l10n.screenLoadFailed,
-                retryLabel: l10n.screenRetry,
-                onRetry: () => ref.invalidate(
-                  followListProvider(username: widget.username, kind: _kind),
+    return YouInset(
+      child: AppHeaderPage(
+        heading: widget.username,
+        backLabel: l10n.settingsBack,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            const ProfileRoute().go(context);
+          }
+        },
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            AppTabs(
+              first: AppTabItem.text(
+                l10n.followListFollowersTab(
+                  formatCount(followers.value?.length ?? 0),
                 ),
               ),
-              _ => ListView(
-                padding: appScrollPadding(
-                  context,
-                  const EdgeInsets.all(AppSpaceTokens.s16),
+              second: AppTabItem.text(
+                l10n.followListFollowingTab(
+                  formatCount(following.value?.length ?? 0),
                 ),
-                children: const <Widget>[
-                  _RowSkeleton(),
-                  _RowSkeleton(),
-                  _RowSkeleton(),
-                  _RowSkeleton(),
-                ],
               ),
-            },
-          ),
-        ],
+              active: _kind == FollowListKind.followers
+                  ? AppTabsActive.first
+                  : AppTabsActive.second,
+              onSelect: (tab) => setState(
+                () => _kind = tab == AppTabsActive.first
+                    ? FollowListKind.followers
+                    : FollowListKind.following,
+              ),
+            ),
+            Expanded(
+              // Value-preserving switch (CLASS 2): the follow fan-out
+              // re-derives the whole family — the rendered rows must
+              // survive it instead of dropping to the skeleton per tap
+              // (D19).
+              child: switch (active) {
+                AsyncValue(:final value?) => _FollowList(
+                  rows: value,
+                  kind: _kind,
+                ),
+                AsyncError(:final error)
+                    when isNotFound(error) || isNoAccess(error) =>
+                  NotFoundState(
+                    kind: EmptyStateKind.profileUnavailable,
+                    onBack: () => leaveScreen(context),
+                  ),
+                AsyncError() => YouLoadFailed(
+                  message: l10n.screenLoadFailed,
+                  retryLabel: l10n.screenRetry,
+                  onRetry: () => ref.invalidate(
+                    followListProvider(username: widget.username, kind: _kind),
+                  ),
+                ),
+                _ => ListView(
+                  padding: appScrollPadding(
+                    context,
+                    const EdgeInsets.all(AppSpaceTokens.s16),
+                  ),
+                  children: const <Widget>[
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                  ],
+                ),
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -159,6 +161,9 @@ class _FollowList extends ConsumerWidget {
     // frame (`overlay[username] ?? serverValue`, D19), the reconciled
     // graph lands behind it.
     final overlay = ref.watch(followGraphControllerProvider);
+    // One list across the page on an iPad too (C84): a person's row keeps
+    // their name, line and Follow together, and a short list never leaves
+    // a column of space beside it.
     return ListView.builder(
       padding: appScrollPadding(
         context,

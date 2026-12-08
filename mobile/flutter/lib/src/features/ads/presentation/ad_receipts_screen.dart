@@ -13,6 +13,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,42 +33,48 @@ class AdReceiptsScreen extends ConsumerStatefulWidget {
 class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
   String? _currency;
 
+  /// The receipt open beside the list on an iPad window (C84); null opens
+  /// the newest shown.
+  Receipt? _open;
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(adsReceiptsProvider);
-    return AppScreen(
-      title: 'Ad Receipts',
-      onBack: () => context.canPop()
-          ? context.pop()
-          : const AdsManagerRoute().go(context),
-      backLabel: AdsText.back,
-      body: switch (state) {
-        AsyncData(:final value) when value.isEmpty => const EmptyStateBody(
-          kind: EmptyStateKind.adReceipts,
-        ),
-        AsyncData(:final value) => _list(context, value),
-        AsyncError() => AppLoadFailed(
-          message: 'Could not load your receipts',
-          retryLabel: AdsText.retry,
-          onRetry: () => ref.invalidate(adsReceiptsProvider),
-        ),
-        _ => ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    return YouInset(
+      child: AppScreen(
+        title: 'Ad Receipts',
+        onBack: () => context.canPop()
+            ? context.pop()
+            : const AdsManagerRoute().go(context),
+        backLabel: AdsText.back,
+        body: switch (state) {
+          AsyncData(:final value) when value.isEmpty => const EmptyStateBody(
+            kind: EmptyStateKind.adReceipts,
           ),
-          children: const <Widget>[
-            AppBone(height: 32, width: 240),
-            SizedBox(height: AppSpaceTokens.s16),
-            AppBone(height: 48),
-            SizedBox(height: AppSpaceTokens.s8),
-            AppBone(height: 48),
-            SizedBox(height: AppSpaceTokens.s8),
-            AppBone(height: 48),
-          ],
-        ),
-      },
+          AsyncData(:final value) => _list(context, value),
+          AsyncError() => YouLoadFailed(
+            message: 'Could not load your receipts',
+            retryLabel: AdsText.retry,
+            onRetry: () => ref.invalidate(adsReceiptsProvider),
+          ),
+          _ => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            ),
+            children: const <Widget>[
+              AppBone(height: 32, width: 240),
+              SizedBox(height: AppSpaceTokens.s16),
+              AppBone(height: 48),
+              SizedBox(height: AppSpaceTokens.s8),
+              AppBone(height: 48),
+              SizedBox(height: AppSpaceTokens.s8),
+              AppBone(height: 48),
+            ],
+          ),
+        },
+      ),
     );
   }
 
@@ -78,7 +85,11 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         if (_currency == null || r.currency == _currency) r,
     ];
     final clash = currenciesClash(currencies);
-    return ListView(
+    final wide = isYouWide(context);
+    final open = shown.contains(_open)
+        ? _open
+        : (shown.isEmpty ? null : shown.first);
+    final list = ListView(
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
         SizedBox(
@@ -105,20 +116,79 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         ),
         const SizedBox(height: AppSpaceTokens.s8),
         for (final r in shown)
-          ReceiptRow(
-            title: r.title,
-            date: _dateLine(r),
-            amount: formatMoney(
-              r.totalMinor,
-              currency: r.currency,
-              disambiguate: clash,
+          _selected(
+            context,
+            selected: wide && r == open,
+            child: ReceiptRow(
+              title: r.title,
+              date: _dateLine(r),
+              amount: formatMoney(
+                r.totalMinor,
+                currency: r.currency,
+                disambiguate: clash,
+              ),
+              onPressed: wide
+                  ? () => setState(() => _open = r)
+                  : () => showAdReceiptSheet(context, r),
             ),
-            onPressed: () => showAdReceiptSheet(context, r),
           ),
       ],
     );
+    if (!wide) return list;
+    // An iPad window (C84): the list beside the open receipt, as Ads
+    // Manager sits beside Campaign Detail; the amounts stay by their names.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final listWidth = (constraints.maxWidth * 0.42).clamp(300.0, 420.0);
+        final colors = context.appColors;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SizedBox(width: listWidth, child: list),
+            ColoredBox(
+              color: colors.lineHairline,
+              child: const SizedBox(width: 1),
+            ),
+            Expanded(
+              child: open == null
+                  ? const SizedBox.shrink()
+                  : SingleChildScrollView(
+                      key: ValueKey<String>(_receiptKey(open)),
+                      padding: appScrollPadding(
+                        context,
+                        const EdgeInsets.fromLTRB(
+                          AppSpaceTokens.s24,
+                          AppSpaceTokens.s8,
+                          AppSpaceTokens.s16,
+                          AppSpaceTokens.s24,
+                        ),
+                      ),
+                      child: _ReceiptBody(receipt: open),
+                    ),
+            ),
+          ],
+        );
+      },
+    );
   }
+
+  /// The open receipt's row on the Raised fill, the list-detail selection.
+  Widget _selected(
+    BuildContext context, {
+    required bool selected,
+    required Widget child,
+  }) => selected
+      ? DecoratedBox(
+          decoration: BoxDecoration(
+            color: context.appColors.bgRaised,
+            borderRadius: BorderRadius.circular(context.appRadii.md),
+          ),
+          child: child,
+        )
+      : child;
 }
+
+String _receiptKey(Receipt r) => r.number ?? '${r.title}-${r.paidAt}';
 
 /// A receipt in a sheet: the budget, the VAT line with its reason (C67), the
 /// total, the receipt number and date, and the PDF when there is one.

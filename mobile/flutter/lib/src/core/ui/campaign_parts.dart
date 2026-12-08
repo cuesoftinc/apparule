@@ -93,11 +93,15 @@ class DailyChart extends StatelessWidget {
     this.kind = DailyChartKind.bars,
     this.emptyLabel = 'No data yet',
     this.onSelect,
+    this.height = 160,
     super.key,
   });
 
   final String title;
   final String caption;
+
+  /// The bars' height; an iPad page gives the chart the room it has.
+  final double height;
 
   /// One value per bar; [labels] has the same length.
   final List<int> values;
@@ -124,7 +128,7 @@ class DailyChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpaceTokens.s12),
         SizedBox(
-          height: 160,
+          height: height,
           child: empty
               ? Center(
                   child: Text(
