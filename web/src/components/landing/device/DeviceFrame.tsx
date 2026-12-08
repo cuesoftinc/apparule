@@ -93,14 +93,17 @@ export function DeviceFrame({
   size,
   children,
   control,
+  holdControl = control != null,
   className,
 }: {
   kind: DeviceKind;
   size: DeviceSize;
   /** The screen: a recording, a still or a picture, filling the screen rectangle. */
   children: ReactNode;
-  /** The control under the device: its 44 px circle, right-aligned, 12 px below; the 56 px row is always held, so a still becoming a recording never shifts the page. */
+  /** The control under the device: its 44 px circle, right-aligned, 12 px below. */
   control?: ReactNode;
+  /** Hold the 56 px control row: a device with a recording holds it (a clip's stage is fixed in the build, so nothing shifts); a still or picture never offers a control and holds no empty row under it. One frame showing several screens holds it for all. */
+  holdControl?: boolean;
   className?: string;
 }) {
   return (
@@ -131,9 +134,14 @@ export function DeviceFrame({
         </div>
         <Bezel kind={kind} />
       </div>
-      <div data-device-controls="" className="flex h-14 items-end justify-end">
-        {control}
-      </div>
+      {holdControl ? (
+        <div
+          data-device-controls=""
+          className="flex h-14 items-end justify-end"
+        >
+          {control}
+        </div>
+      ) : null}
     </div>
   );
 }

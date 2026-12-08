@@ -74,7 +74,13 @@ export function Trust() {
         </div>
         <div
           data-centred=""
-          className="col-span-full flex justify-center min-[744px]:col-[5/9] min-[1180px]:col-[8/12]"
+          className={clsx(
+            "col-span-full flex justify-center min-[744px]:col-[5/9] min-[1180px]:col-[8/12]",
+            // a recording's 56 px control row hangs under the frame; the same
+            // space above it keeps the frame itself centred on the copy
+            TRUST_PHONES.some((clip) => clip.stage === "recording") &&
+              "min-[744px]:pt-14",
+          )}
         >
           {TRUST_PHONES.map((clip) => (
             <Reveal key={clip.alt} media>

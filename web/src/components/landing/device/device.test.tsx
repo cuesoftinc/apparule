@@ -116,17 +116,17 @@ describe("DeviceFrame", () => {
     );
     expect(screenEl).toHaveTextContent("screen");
     expect(device.querySelector("[data-bezel='iphone'] rect")).not.toBeNull();
-    // the control row is reserved, so a still that becomes a recording never shifts the page
-    expect(device.querySelector("[data-device-controls]")).not.toBeNull();
+    // a device with no control holds no empty row under it
+    expect(device.querySelector("[data-device-controls]")).toBeNull();
     // nothing on a device moves, and it is never a control
     expect(device.outerHTML).not.toMatch(
       /rotate|scale|tabindex|cursor-pointer/,
     );
   });
 
-  it("draws the Android frame with a punch-hole camera, at its band size with the control row held", () => {
+  it("draws the Android frame with a punch-hole camera, at its band size with the control row held for its control", () => {
     const { container } = render(
-      <DeviceFrame kind="android" size="pair">
+      <DeviceFrame kind="android" size="pair" control={<button>Play</button>}>
         <span />
       </DeviceFrame>,
     );
@@ -149,7 +149,9 @@ describe("DeviceFrame", () => {
 
 describe("Device before a clip exists", () => {
   it("shows today's picture of the screen, cropped to the screen, in both themes, with no control", () => {
-    const { container } = render(<Device clip={CLIPS.vault} size="single" />);
+    const { container } = render(
+      <Device clip={CLIPS["feed-android"]} size="pair" />,
+    );
     const stills =
       container.querySelectorAll<HTMLImageElement>("img[data-still]");
     expect(stills).toHaveLength(2);
@@ -160,9 +162,9 @@ describe("Device before a clip exists", () => {
     ).toEqual(["light", "dark"]);
     for (const img of stills) {
       expect(img.getAttribute("src")).toMatch(
-        /^\/landing\/phone-account-and-data-(light|dark)\.w822\.webp$/,
+        /^\/landing\/phone-feed-(light|dark)\.w(411|822)\.webp$/,
       );
-      expect(img).toHaveAttribute("alt", CLIPS.vault.alt);
+      expect(img).toHaveAttribute("alt", CLIPS["feed-android"].alt);
       expect(img).toHaveAttribute("loading", "lazy");
       expect(parseFloat(img.style.width)).toBeCloseTo(
         (FRAME.width / SCREEN.width) * 100,
@@ -171,6 +173,8 @@ describe("Device before a clip exists", () => {
     }
     expect(container.querySelector("video")).toBeNull();
     expect(container.querySelector("button")).toBeNull();
+    // a still holds no empty control row under the device
+    expect(container.querySelector("[data-device-controls]")).toBeNull();
   });
 
   it("shows A1's last frame once the clip is a still", () => {

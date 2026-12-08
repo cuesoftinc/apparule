@@ -335,12 +335,16 @@ function measure(args: Args) {
         `the device's centre is at ${(d.left + d.width / 2).toFixed(1)}, not cols ${a} to ${b} (${mid.toFixed(1)})`,
       );
     if (!phone) {
+      // the visible frame, not its control row, sits centred on the copy
       counts.centres += 1;
-      const dc = d.top + d.height / 2;
+      const f = device
+        .querySelector<HTMLElement>("[data-device-frame]")!
+        .getBoundingClientRect();
+      const dc = f.top + f.height / 2;
       const cc = c.top + c.height / 2;
       if (Math.abs(dc - cc) > 8)
         out.push(
-          `the copy's centre is ${Math.abs(dc - cc).toFixed(1)} px from the device's centre`,
+          `the copy's centre is ${Math.abs(dc - cc).toFixed(1)} px from the device frame's centre`,
         );
     } else {
       counts.stack += 1;

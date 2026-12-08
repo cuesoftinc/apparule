@@ -24,15 +24,7 @@ export const LANDING_WIDTHS = [480, 960] as const;
 // Phone screens of Figma file A, each in Light and Dark, laid out in the
 // Phone Mockup's frame box: `phone-<screen>-<theme>.w411.webp` and
 // `.w822.webp`, 411 by 869 at 1x (scripts/generate-landing-images.mjs).
-export const PHONE_SCREENS = [
-  "account-and-data",
-  "feed",
-  "reels",
-  "designer-profile",
-  "orders",
-  "body",
-  "try-on",
-] as const;
+export const PHONE_SCREENS = ["feed", "body", "try-on"] as const;
 export type PhoneScreen = (typeof PHONE_SCREENS)[number];
 export const PHONE_THEMES = ["light", "dark"] as const;
 export const PHONE_WIDTHS = [411, 822] as const;
