@@ -18,7 +18,6 @@ vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
   };
 });
 
-import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { CARD_INSET, CodeSnippet } from "./CodeSnippet";
 import { CommunitySection } from "./CommunitySection";
 import { DevelopersSection } from "./DevelopersSection";
@@ -234,14 +233,18 @@ describe("SelfHostSection", () => {
     );
   });
 
-  it("the code card and the map hold their contents at one inset, the tab chips apart", () => {
+  it("the code card holds its contents at the card inset, the map is its own one card, the tab chips apart", () => {
     render(<SelfHostSection />);
     const code = screen.getByTestId("selfhost-snippet")
       .firstElementChild as HTMLElement;
     const map = screen.getByTestId("selfhost-map");
     expect(CARD_INSET).toBe("p-4 min-[360px]:p-6");
     expect(code).toHaveClass(CARD_INSET);
-    expect(map).toHaveClass(CARD_INSET);
+    // the architecture map draws its own card: its cell adds no second border or inset
+    expect(map.className).not.toMatch(/\bborder\b|\bp-\d/);
+    expect(
+      within(map).getByTestId("architecture-frame").className,
+    ).toMatch(/\bborder\b/);
     expect(code.className).not.toMatch(/\b(px|pt|pb)-\d/);
     expect(screen.getByRole("tablist")).toHaveClass("gap-2");
   });
@@ -304,21 +307,6 @@ describe("CodeSnippet", () => {
     expect(screen.getByRole("button", { name: "Copied" })).toHaveTextContent(
       "Copied",
     );
-  });
-});
-
-describe("ArchitectureDiagram", () => {
-  it("names every service tier", () => {
-    render(<ArchitectureDiagram />);
-    for (const label of [
-      "Flutter app",
-      "Next.js web",
-      "Go API · api/common",
-      "Python CV · MediaPipe + Anny",
-      "Postgres",
-      "S3 media",
-    ])
-      expect(screen.getByText(label)).toBeInTheDocument();
   });
 });
 

@@ -1,21 +1,21 @@
 "use client";
 
-import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { GITBOOK_DEPLOYMENT_URL, SELF_HOST } from "../open-source-content";
 import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Pill, Section, SectionHeader } from "../parts";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
-import { CARD_INSET, CodeSnippet } from "./CodeSnippet";
+import { CodeSnippet } from "./CodeSnippet";
 import { keepDash } from "./dash";
 
 // Self-Host (spec C85 P11b), header pattern B: the copy in cols 1 to 7, 48
-// below it the code card in cols 1 to 7 and the architecture map in cols 8 to
-// 12, stretched to one height; under 1180 the code card across the content,
-// 32, then the map. The code card holds the tabs, the commands, the note, the
-// ships chips and the guide link. Both cards hold their contents 24 in from
-// every edge (CARD_INSET), so like parts match.
+// below it the code card in cols 1 to 7 and the architecture map (C89, the
+// illustrated map, which draws its own card and picks its layout from its
+// width) in cols 8 to 12, stretched to one height; under 1180 the code card
+// across the content, 32, then the map. The code card holds the tabs, the
+// commands, the note, the ships chips and the guide link, 24 in from every
+// edge (CARD_INSET).
 export function SelfHostSection() {
   const copy = SELF_HOST;
   return (
@@ -64,10 +64,7 @@ export function SelfHostSection() {
           media
           step={1}
           data-testid="selfhost-map"
-          className={clsx(
-            "col-span-full flex min-w-0 items-center rounded-[20px] border border-ln-line bg-ln-raised min-[1180px]:col-[8/13]",
-            CARD_INSET,
-          )}
+          className="col-span-full flex min-w-0 min-[1180px]:col-[8/13]"
         >
           <ArchitectureDiagram />
         </Reveal>
