@@ -39,8 +39,8 @@ export interface SettingsNavSection {
   items: SettingsNavItem[];
 }
 
-export const SETTINGS_HOME = "/dashboard/settings";
 export const PARENT_APPROVAL_HREF = "/dashboard/settings/parent-approval";
+export const SETTINGS_HOME = "/dashboard/settings";
 export const SUPPORT_HREF = "https://clients.cuesoft.io";
 
 export const ACCOUNT_SECTION: SettingsNavSection = {

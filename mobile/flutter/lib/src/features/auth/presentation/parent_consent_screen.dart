@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -24,9 +25,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-/// Where a held account asks for help: the support site, as on the web.
-const String parentConsentSupportUrl = 'https://clients.cuesoft.io';
 
 /// The Settings value of a 13 to 17 account's parent approval.
 String parentConsentLabel(BuildContext context, ParentConsentStatus status) {
@@ -333,7 +331,7 @@ class _ParentConsentBody extends StatelessWidget {
           AppFlatRow(
             icon: AppIcons.help,
             title: l10n.parentConsentContactSupport,
-            onPressed: () => open(parentConsentSupportUrl),
+            onPressed: () => open(kSupportUrl),
           ),
           AppFlatRow(
             icon: AppIcons.link,
