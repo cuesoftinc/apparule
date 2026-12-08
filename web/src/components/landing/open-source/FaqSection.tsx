@@ -8,6 +8,10 @@ import { FAQ } from "../open-source-content";
 import { MEASURE, MOTION, STATE, ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { Section, SectionHeader } from "../parts";
+import { keepDash } from "./dash";
+
+// An answer runs at most about 62 characters a line (62ch of this face is 770 px, near 94).
+const ANSWER = MEASURE.step;
 
 function subscribeHash(callback: () => void): () => void {
   window.addEventListener("hashchange", callback);
@@ -46,7 +50,7 @@ function FaqRow({
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ln-accent",
         )}
       >
-        <span className={ty("item")}>{question}</span>
+        <span className={ty("item")}>{keepDash(question)}</span>
         <Glyph
           name={open ? "chevron-up" : "chevron-down"}
           data-testid="faq-chevron"
@@ -63,7 +67,7 @@ function FaqRow({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <p className={clsx(ty("body"), MEASURE.body, "pb-5")}>{answer}</p>
+          <p className={clsx(ty("body"), ANSWER, "pb-5")}>{keepDash(answer)}</p>
         </div>
       </div>
     </div>
