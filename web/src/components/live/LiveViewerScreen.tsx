@@ -130,7 +130,7 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
           </div>
           <RoomBanner>Connecting to the live…</RoomBanner>
           <div
-            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3 md:bottom-[190px]"
+            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3"
             aria-hidden
           >
             <SkeletonBlock onMedia className="h-7 w-[136px] rounded-pill" />
@@ -151,7 +151,7 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <div
-            className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7 md:bottom-[132px]"
+            className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7"
             aria-hidden
           >
             <SkeletonBlock onMedia className="h-10 flex-1 rounded-pill" />
@@ -285,7 +285,7 @@ function LiveRoom({
           <Link
             href={`/p/${look.post_id}`}
             data-testid="live-look"
-            className="absolute bottom-[258px] left-4 z-20 md:bottom-[360px] inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
+            className="absolute bottom-[258px] left-4 z-20 inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
           >
             <Shirt size={16} aria-hidden />
             <span className="truncate">
@@ -300,7 +300,7 @@ function LiveRoom({
         {comments.length === 0 ? (
           <p
             data-testid="live-empty"
-            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media md:bottom-[208px]"
+            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media"
           >
             Be the first to say hi
           </p>
@@ -308,11 +308,11 @@ function LiveRoom({
           <RoomComments
             comments={comments}
             hostUsername={stream.host.username}
-            className="bottom-[96px] md:bottom-[196px]"
+            className="bottom-[96px]"
           />
         )}
         <form
-          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7 md:bottom-[132px]"
+          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
