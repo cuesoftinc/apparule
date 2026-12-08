@@ -279,6 +279,20 @@ void main() {
       expect(find.byType(Skeleton), findsWidgets);
     });
 
+    testWidgets('while Try Again reads it waits again, never a stale retry', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        capabilitiesAre(Capabilities.all, confirmed: false, reading: true),
+        settle: false,
+      );
+      expect(find.text('Story'), findsNothing);
+      expect(find.text('Couldn’t reach Apparule'), findsNothing);
+      expect(find.text('Photo uploads aren’t available yet'), findsNothing);
+      expect(find.byType(Skeleton), findsWidgets);
+    });
+
     for (final (name, known) in <(String, Capabilities?)>[
       ('the answer kept from the last run', Capabilities.all),
       ('nothing kept', null),
