@@ -131,7 +131,10 @@ runs after a response: no background publisher, consumer loop or timer
   drains its consumer group (up to 60 s) before it opens its port, while the
   start still has CPU, so the capture whose settle started it is measured by
   the start itself; its start-up probe waits up to 600 s (`startupSeconds` in
-  the IaC stack).
+  the IaC stack). A drain fetches up to 500 records at a time: other products'
+  records on the shared lanes are skipped and committed together, and each of
+  the service's own is committed as soon as it is handled, so a backlog costs a
+  broker round trip per batch, not per record.
 - `common` keeps in the outbox (`settled_at`) which published rows a settle has
   covered: an answer with `caught_up` after the rows were published covers
   them. Every settle pass ends by settling again the target of any row still
