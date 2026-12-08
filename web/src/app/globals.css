@@ -142,6 +142,18 @@
    @layer rule and have caused production breakage before (W2.1 live-QA,
    CSS-hygiene rule). */
 @layer base {
+  /* Half the nav rail's width where the rail is drawn (744 and up, on the
+     dashboard): dialogs centre in the dimmed room beside the rail with
+     left: calc(50% + var(--rail-half)). Everywhere else it is 0. */
+  :root {
+    --rail-half: 0px;
+  }
+  @media (min-width: 744px) {
+    :root:has([data-testid="nav-rail-slot"]) {
+      --rail-half: 36px;
+    }
+  }
+
   h1,
   h2,
   h3 {
