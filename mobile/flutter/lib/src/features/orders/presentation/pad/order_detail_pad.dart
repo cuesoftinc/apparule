@@ -1029,19 +1029,31 @@ class _Details extends StatelessWidget {
     );
 
     final snapshot = order.snapshot;
+    final measuredOn = <String>[
+      if (snapshot.measuredAt case final at?) formatMonthDayYear(at),
+      if (snapshot.method.isNotEmpty) snapshot.method,
+    ].join(' · ');
     final measurements = <Widget>[
-      row(
-        AppIcons.ruler,
-        l10n.requestSnapshotValues(snapshot.measurements.length),
-        '${formatMonthDayYear(snapshot.measuredAt)} · ${snapshot.method}',
-      ),
-      for (final measurement in snapshot.measurements)
+      if (snapshot.measurements.isEmpty)
         row(
           AppIcons.ruler,
-          humanizeMeasureName(measurement.name),
-          '${formatCm(measurement.valueCm)} · '
-          '${formatCm(measurement.valueCm, MeasureUnit.cm)}',
+          l10n.orderSnapshotEmpty,
+          l10n.orderSnapshotEmptyDetail,
+        )
+      else ...<Widget>[
+        row(
+          AppIcons.ruler,
+          l10n.requestSnapshotValues(snapshot.measurements.length),
+          measuredOn,
         ),
+        for (final measurement in snapshot.measurements)
+          row(
+            AppIcons.ruler,
+            humanizeMeasureName(measurement.name),
+            '${formatCm(measurement.valueCm)} · '
+            '${formatCm(measurement.valueCm, MeasureUnit.cm)}',
+          ),
+      ],
     ];
 
     // Each part is a card across the page, so the details use the pane's

@@ -243,7 +243,7 @@ func (s *Services) approveAd(ctx context.Context, tx pgx.Tx, c *repository.AdCam
 			}
 		}
 		c.Status = "approved"
-		text = fmt.Sprintf("%s was approved. Pay to start it", c.Name)
+		text = ads.ApprovedUnpaid(c.Name)
 	case "paused":
 		c.Status = liveStatus(c, s.Now())
 		c.PausedReason = nil

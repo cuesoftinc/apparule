@@ -279,6 +279,9 @@ export function FeedView() {
           if (!open) setOptionsPost(null);
         }}
         onCopied={flash}
+        // The list reloads through the post-block step; an open post of the
+        // blocked author closes with it.
+        onBlocked={() => setOpenPostId(null)}
       />
       <UnfollowConfirmSheet
         target={unfollowTarget}

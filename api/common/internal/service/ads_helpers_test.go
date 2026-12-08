@@ -87,7 +87,8 @@ func adsSetup(t *testing.T) *adsEnv {
 	return a
 }
 
-// person signs a new account in. band is "18_plus", "13_17" or "" (none).
+// person signs a new account in. band is "18_plus", "13_17" or "" (none); a
+// 13_17 account is one a parent approved, since a held one reaches nothing.
 func (a *adsEnv) person(t *testing.T, band string, designer bool) *service.Principal {
 	t.Helper()
 	a.nextUID++
@@ -101,7 +102,8 @@ func (a *adsEnv) person(t *testing.T, band string, designer bool) *service.Princ
 	}
 	if band != "" {
 		a.system(t, func(ctx context.Context, tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2 WHERE id = $1`, p.AccountID, band)
+			_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2,
+				parent_consent_state = CASE WHEN $2 = '13_17' THEN 'approved' END WHERE id = $1`, p.AccountID, band)
 			return err
 		})
 	}

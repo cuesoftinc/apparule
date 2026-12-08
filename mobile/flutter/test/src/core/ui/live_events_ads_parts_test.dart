@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/audience_selector.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
@@ -11,6 +12,7 @@ import 'package:apparule/src/core/ui/live_tile.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/receipt_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -245,6 +247,38 @@ void main() {
               await tester.tap(find.byType(CampaignRow));
             }
             expect(taps, CampaignRowStatus.values.length);
+          });
+
+          testWidgets('a CampaignRow with nothing to open draws no chevron '
+              'and is no button', (tester) async {
+            for (final (onPressed, chevrons) in <(VoidCallback?, Matcher)>[
+              (() {}, findsOneWidget),
+              (null, findsNothing),
+            ]) {
+              await pump(
+                tester,
+                SizedBox(
+                  width: 393,
+                  child: CampaignRow(
+                    name: 'Ankara Suit Promotion',
+                    status: CampaignRowStatus.rejected,
+                    statusLabel: 'Rejected',
+                    image: null,
+                    onPressed: onPressed,
+                  ),
+                ),
+              );
+              expect(find.byIcon(AppIcons.chevronRight), chevrons);
+              expect(
+                find.byType(AppTapArea),
+                onPressed == null ? findsNothing : findsOneWidget,
+              );
+              expect(tester.getSize(find.byType(CampaignRow)).height, 72);
+              expect(
+                find.bySemanticsLabel('Ankara Suit Promotion, Rejected'),
+                findsOneWidget,
+              );
+            }
           });
 
           testWidgets('SpendBar, DailyChart, EstimateCard, ReviewResultCard', (

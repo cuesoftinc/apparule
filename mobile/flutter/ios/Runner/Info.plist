@@ -24,6 +24,8 @@
 		<string>????</string>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<key>ITSAppUsesNonExemptEncryption</key>
+		<false/>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>NSAppTransportSecurity</key>
@@ -32,13 +34,13 @@
 			<true/>
 		</dict>
 		<key>NSCameraUsageDescription</key>
-		<string>Apparule uses the camera to take one full-body photo, which becomes your measurements. Photos stay private and are kept only for the 30-day retention window; measurements are shared only inside an order you place.</string>
+		<string>Apparule uses the camera to take the full-body photos that become your measurements, and the photos and videos you choose to post. Measurement photos stay private and are deleted after 30 days; measurements are shared only inside an order you place.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>Apparule uses the microphone so viewers hear you when you go live and in the Reels and stories you record. Nothing is recorded unless you post it.</string>
+		<string>Apparule uses the microphone for the sound in the videos you take and share.</string>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Apparule connects to the development server on your local network to load your account and looks.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Apparule opens your photo library so designers can pick outfit photos for a post. Only the photos you select are attached.</string>
+		<string>Apparule opens your photo library so you can pick photos and videos to post. Only the items you select are attached.</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>

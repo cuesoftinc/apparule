@@ -16,11 +16,14 @@ import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +45,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A tab the deployment does not run falls back to Looks.
+    final tab = ref.watch(profileTabsProvider).contains(_tab)
+        ? _tab
+        : ProfileTab.looks;
     final l10n = context.l10n;
     final colors = context.appColors;
     final state = ref.watch(profileViewModelProvider);
@@ -105,7 +112,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         backgroundColor: colors.bgSurface,
         body: _OwnPanes(
           state: own,
-          tab: _tab,
+          tab: tab,
           header: appHeader,
           onTab: (tab) => setState(() => _tab = tab),
         ),
@@ -122,7 +129,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: switch (state) {
                 AsyncData(:final value?) => _OwnBody(
                   state: value,
-                  tab: _tab,
+                  tab: tab,
                   onTab: (tab) => setState(() => _tab = tab),
                 ),
                 AsyncData() => Center(child: Text(l10n.profileSignedOut)),
@@ -177,9 +184,13 @@ class _OwnBody extends ConsumerWidget {
               ),
             ),
           ),
-        SliverToBoxAdapter(child: _ownHeader(context, state)),
+        SliverToBoxAdapter(child: _ownHeader(context, ref, state)),
         SliverToBoxAdapter(
-          child: ProfileTabs(selected: tab, onSelect: onTab),
+          child: ProfileTabs(
+            selected: tab,
+            onSelect: onTab,
+            tabs: ref.watch(profileTabsProvider),
+          ),
         ),
         ProfileTabSliver(
           username: profile.username,
@@ -196,7 +207,7 @@ class _OwnBody extends ConsumerWidget {
 
 /// The own profile on an expanded window: the header and the bio on the left,
 /// the tabs over the looks grid on the right.
-class _OwnPanes extends StatelessWidget {
+class _OwnPanes extends ConsumerWidget {
   const _OwnPanes({
     required this.state,
     required this.tab,
@@ -211,7 +222,7 @@ class _OwnPanes extends StatelessWidget {
   final ValueChanged<ProfileTab> onTab;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final own = state;
     return SplitPanes(
       primaryWidth: (width) => AdaptiveMetrics.profilePane,
@@ -224,7 +235,7 @@ class _OwnPanes extends StatelessWidget {
             Expanded(
               child: own == null
                   ? const ProfileHeaderBlockSkeleton()
-                  : SingleChildScrollView(child: _ownHeader(context, own)),
+                  : SingleChildScrollView(child: _ownHeader(context, ref, own)),
             ),
           ],
         ),
@@ -233,12 +244,16 @@ class _OwnPanes extends StatelessWidget {
         bottom: false,
         child: Column(
           children: <Widget>[
-            ProfileTabs(selected: tab, onSelect: onTab),
+            ProfileTabs(
+              selected: tab,
+              onSelect: onTab,
+              tabs: ref.watch(profileTabsProvider),
+            ),
             Expanded(
               child: CustomScrollView(
                 slivers: <Widget>[
                   if (own == null)
-                    const ProfileTilesSkeleton(pane: true)
+                    const ProfileTilesSkeleton()
                   else
                     ProfileTabSliver(
                       username: own.profile.username,
@@ -246,7 +261,6 @@ class _OwnPanes extends StatelessWidget {
                       looks: own.looks,
                       own: true,
                       shopperLooksAreSaved: !own.designerEnabled,
-                      pane: true,
                     ),
                 ],
               ),
@@ -258,8 +272,12 @@ class _OwnPanes extends StatelessWidget {
   }
 }
 
-Widget _ownHeader(BuildContext context, OwnProfileState state) {
+Widget _ownHeader(BuildContext context, WidgetRef ref, OwnProfileState state) {
   final profile = state.profile;
+  // The avatar's plus agrees with Home's Your Story: only where a story can
+  // be made; otherwise it opens the story that is up, if one is.
+  final addStory = ref.capabilityAllows(Capability.uploadsImages);
+  final storyUp = !addStory && (ref.watch(ownStoryUpProvider).value ?? false);
   return ProfileHeader(
     kind: ProfileHeaderKind.own,
     name: profile.displayName,
@@ -280,7 +298,12 @@ Widget _ownHeader(BuildContext context, OwnProfileState state) {
             FollowingRoute(username: profile.username).push<void>(context),
       ),
     ],
-    onAvatar: () => const StoryCreatorRoute().push<void>(context),
+    addStory: addStory,
+    onAvatar: addStory
+        ? () => const StoryCreatorRoute().push<void>(context)
+        : storyUp
+        ? () => const OwnStoryRoute().push<void>(context)
+        : null,
     primaryLabel: context.l10n.profileEditProfile,
     onPrimary: () => const EditProfileRoute().push<void>(context),
     secondaryLabel: 'Share Profile',

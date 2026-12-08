@@ -25,6 +25,7 @@
 - [Engineering Contracts](engineering.md)
 - [Web Implementation Standard](web-implementation.md)
 - [Mobile Implementation Standard](mobile-implementation.md)
+- [Mobile Store Release](mobile-release.md)
 - [Deployment](deployment.md)
 - [Deploy Runbook](deploy-runbook.md)
 

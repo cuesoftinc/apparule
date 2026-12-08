@@ -181,6 +181,30 @@ class NotificationRepositoryStates
           'Payout released for order #APR-1058 · ₦55,800',
           const Duration(days: 6),
         ),
+        note(
+          's15',
+          NotificationKind.parentConsentApproved,
+          'Apparule',
+          'Your parent or guardian approved your account. '
+              'You can now post, message, measure and order.',
+          const Duration(days: 6, hours: 2),
+        ),
+        note(
+          's16',
+          NotificationKind.parentConsentDeclined,
+          'Apparule',
+          'Your parent or guardian declined your account. '
+              'You can ask them again from Parent Approval.',
+          const Duration(days: 6, hours: 4),
+        ),
+        note(
+          's17',
+          NotificationKind.parentConsentExpired,
+          'Apparule',
+          'The link we emailed your parent or guardian expired. '
+              'Send a new one from Parent Approval.',
+          const Duration(days: 6, hours: 6),
+        ),
       ]);
     }
     return List<AppNotification>.unmodifiable(_sample);

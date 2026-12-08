@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Recipient } from "@/models";
 import { messagesRepo } from "@/models/repositories/messages-repo";
+import { useOnBlockChange } from "./block-events";
 
 export const SEARCH_DEBOUNCE_MS = 250;
 
@@ -17,6 +18,8 @@ interface Result {
 export function useRecipients(query: string, enabled: boolean) {
   const [result, setResult] = useState<Result | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // The post-block step: a blocked person leaves the people list.
+  useOnBlockChange(() => setAttempt((n) => n + 1));
 
   useEffect(() => {
     if (!enabled) return;

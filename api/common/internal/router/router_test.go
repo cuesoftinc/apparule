@@ -160,8 +160,26 @@ func TestCapabilitiesRouteIsPublic(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":false,"realtime":false}`
+	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":false,"realtime":false,"buy_promotion":false,"try_on_render":false,"body_views":false}`
 	if got := strings.TrimSpace(rec.Body.String()); got != want {
 		t.Fatalf("body = %s", got)
+	}
+}
+
+// The store app starts and finishes a native Apple sign-in with no session.
+func TestNativeAppleRoutesArePublic(t *testing.T) {
+	sso := handler.NewAuthHandler(&config.Config{}, nil, nil, nil)
+	h := New(&handler.Handlers{}, sso, func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	}, nil, func(context.Context) error { return nil },
+		&handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}, &handler.Settle{})
+	for _, path := range []string{"/api/v1/auth/sso/apple/native/start", "/api/v1/auth/sso/apple/native"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "apple_native_unavailable") {
+			t.Fatalf("%s: status = %d: %s", path, rec.Code, rec.Body)
+		}
 	}
 }

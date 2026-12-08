@@ -21,6 +21,7 @@ func loadWith(t *testing.T, extra map[string]string) *Config {
 		"TRANSCODER":                "",
 		"LIVE_PROVIDER":             "",
 		"REALTIME_URL":              "",
+		"PROMOTION_PURCHASE_STORES": "",
 	}
 	for k, v := range extra {
 		env[k] = v
@@ -49,8 +50,11 @@ func TestCapabilityReportFollowsTheSwitches(t *testing.T) {
 		"LIVE_PROVIDER":  "mediamtx",
 		"REALTIME_URL":   "wss://realtime.example/v1/socket",
 	}).CapabilityReport()
-	if got != capability.All() {
-		t.Fatalf("report = %+v, want every capability on", got)
+	// No service stores a try-on render or body views yet: no switch turns them on.
+	want := capability.All()
+	want.TryOnRender, want.BodyViews = false, false
+	if got != want {
+		t.Fatalf("report = %+v, want every switched capability on", got)
 	}
 }
 
@@ -62,5 +66,15 @@ func TestVideoUploadsSwitchTurnsOnlyVideoOff(t *testing.T) {
 	}).CapabilityReport()
 	if !got.UploadsImages || !got.AdsMedia || got.UploadsVideo || got.Reels {
 		t.Fatalf("report = %+v, want images and ads on, video and Reels off", got)
+	}
+}
+
+func TestPromotionStoresListTheStoresThatMaySellPromotion(t *testing.T) {
+	if got := loadWith(t, nil).Capabilities.PromotionStores; len(got) != 0 {
+		t.Fatalf("unset = %q, want none", got)
+	}
+	got := loadWith(t, map[string]string{"PROMOTION_PURCHASE_STORES": " app_store, ,play "}).Capabilities.PromotionStores
+	if len(got) != 2 || got[0] != "app_store" || got[1] != "play" {
+		t.Fatalf("stores = %q", got)
 	}
 }

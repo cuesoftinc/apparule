@@ -377,10 +377,12 @@ class ReelsStore {
     tab: "reels" | "following",
     cursor: string | null,
     limit: number,
+    hidden: (designer: string) => boolean = () => false,
   ): { items: Reel[]; next_cursor: string | null } {
     const all = this.order
       .map((id) => this.project(this.get(id)))
       .filter((r) => r.playback.state === "ready")
+      .filter((r) => !hidden(r.designer.username))
       .filter(
         (r) => tab === "reels" || this.designerFollows.get(r.designer.username),
       );

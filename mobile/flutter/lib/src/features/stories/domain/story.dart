@@ -113,6 +113,7 @@ class StoryTrayEntry {
     required this.kind,
     this.liveStreamId,
     this.ad,
+    this.hasStory = false,
   });
 
   /// The key a sponsored group carries in [username]: the viewer's page key
@@ -130,6 +131,9 @@ class StoryTrayEntry {
 
   /// Set on a Live ring: the stream the ring opens.
   final String? liveStreamId;
+
+  /// The viewer's own ring: a story of theirs is up.
+  final bool hasStory;
 }
 
 /// A viewer of an own story.

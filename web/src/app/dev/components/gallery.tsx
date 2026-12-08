@@ -39,7 +39,7 @@ import { EmptyState, type EmptyStateContext } from "@/components/ui/EmptyState";
 import { FAQGroup, FAQItem } from "@/components/ui/FAQItem";
 import { FormRow } from "@/components/ui/FormRow";
 import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
-import { GridTile } from "@/components/ui/GridTile";
+import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 import { MarketingFooter } from "@/components/ui/MarketingFooter";
 import { MarketingNav } from "@/components/ui/MarketingNav";
 import { IconButton } from "@/components/ui/IconButton";
@@ -668,7 +668,7 @@ export function ComponentGallery() {
       </Section>
 
       <Section title="GridTile">
-        <div className="grid max-w-xl grid-cols-3 gap-1">
+        <div className={`${PICTURE_GRID} max-w-xl grid-cols-3`}>
           <GridTile
             src="/demo/outfit-w19.jpg"
             alt="Outfit"

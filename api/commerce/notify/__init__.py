@@ -71,7 +71,8 @@ class Notifier:
             if kind in SILENT:
                 await self._fcm.send(tokens, data=data)
             else:
-                await self._fcm.send(tokens, title=TITLES.get(kind, "Apparule"), body=msg.get("text", ""), data=data)
+                # push_text: the line a store build may show (no ad amount, no prompt to pay).
+                await self._fcm.send(tokens, title=TITLES.get(kind, "Apparule"), body=msg.get("push_text") or msg.get("text", ""), data=data)
         email = msg["recipient"].get("email")
         if self._brevo and email and msg.get("money"):
             await self._brevo.send(email, msg["recipient"].get("display_name", ""), TITLES.get(kind, "Apparule"), msg.get("text", ""))

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
@@ -21,12 +22,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// The Welcome screen (Figma `Welcome`, iOS 68:586 and Android 567:22985,
 /// Light and Dark): the full-width hero photo with its media pill, the mark,
-/// the promise, then Apple, Google and Email and the legal line. Google and
-/// Apple go through the system browser tab; Email pushes the emailed-code
-/// request (X-1: never a password). On a medium or expanded window it fills
-/// the screen (C84, [AdaptiveMediaPage]): the hero across the top with the
-/// promise beside the buttons in portrait, the hero down the left with the
-/// promise and the buttons beside it in landscape.
+/// the promise, then Apple, Google and Email and the legal line. Apple is the
+/// system sheet on iPhone and iPad and a browser tab elsewhere, Google is the
+/// browser tab; Email pushes the emailed-code request (X-1: never a password).
+/// On a medium or expanded window it fills the screen (C84,
+/// [AdaptiveMediaPage]): the hero across the top with the promise beside the
+/// buttons in portrait, the hero down the left with the promise and the
+/// buttons beside it in landscape.
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({this.platform, super.key});
 
@@ -249,8 +251,8 @@ class _LegalLine extends StatefulWidget {
 }
 
 class _LegalLineState extends State<_LegalLine> {
-  static final Uri _termsUri = Uri.parse('https://terms.cuesoft.io');
-  static final Uri _privacyUri = Uri.parse('https://privacy.cuesoft.io');
+  static final Uri _termsUri = Uri.parse(kTermsUrl);
+  static final Uri _privacyUri = Uri.parse(kPrivacyUrl);
 
   late final TapGestureRecognizer _terms = TapGestureRecognizer()
     ..onTap = () => _open(_termsUri);

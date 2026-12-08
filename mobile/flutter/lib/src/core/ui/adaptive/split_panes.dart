@@ -55,7 +55,9 @@ class SplitPanes extends StatelessWidget {
                   width: width,
                   child: MediaQuery(
                     data: inner.copyWith(size: Size(width, inner.size.height)),
-                    child: primary,
+                    // Its own messenger: a toast shows once, not in both
+                    // panes' scaffolds (a messenger draws it in each).
+                    child: ScaffoldMessenger(child: primary),
                   ),
                 ),
                 if (divider)

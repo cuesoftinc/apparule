@@ -1,9 +1,9 @@
 "use client";
 
 // Order details (Figma Web 06 · Order Detail · Details): the measurement
-// snapshot the designer was sent (frozen at the request), the delivery
-// address and the notes; tracking, the decline reason and the dispute show
-// when the order has them.
+// snapshot the designer was sent (frozen at the request), or its empty row
+// once the copy is erased, the delivery address and the notes; tracking, the
+// decline reason and the dispute show when the order has them.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
@@ -56,6 +56,12 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
 
   const { measurements, measured_at, method } = order.snapshot.values;
   const shown = all ? measurements : measurements.slice(0, SHOWN);
+  const measuredOn = [
+    measured_at ? format(new Date(measured_at), "MMM d, yyyy") : "",
+    method ?? "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const address = [order.delivery.line1, order.delivery.city]
     .filter(Boolean)
     .join(", ");
@@ -81,27 +87,38 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
       testId="order-details"
     >
       <SectionHead>Measurements</SectionHead>
-      <SettingsRow
-        icon={Ruler}
-        title={`Snapshot · ${measurements.length} values`}
-        subtitle={`${format(new Date(measured_at), "MMM d, yyyy")} · ${method}`}
-        chevron={measurements.length > SHOWN}
-        onClick={
-          measurements.length > SHOWN ? () => setAll((v) => !v) : undefined
-        }
-        testId="snapshot-row"
-      />
-      <ul data-testid="snapshot-values">
-        {shown.map((m) => (
-          <li key={m.name}>
-            <SettingsRow
-              icon={Ruler}
-              title={humanizeMeasureName(m.name)}
-              subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}`}
-            />
-          </li>
-        ))}
-      </ul>
+      {measurements.length === 0 ? (
+        <SettingsRow
+          icon={Ruler}
+          title="No measurements"
+          subtitle="This order’s measurement snapshot was deleted."
+          testId="snapshot-row"
+        />
+      ) : (
+        <>
+          <SettingsRow
+            icon={Ruler}
+            title={`Snapshot · ${measurements.length} values`}
+            subtitle={measuredOn}
+            chevron={measurements.length > SHOWN}
+            onClick={
+              measurements.length > SHOWN ? () => setAll((v) => !v) : undefined
+            }
+            testId="snapshot-row"
+          />
+          <ul data-testid="snapshot-values">
+            {shown.map((m) => (
+              <li key={m.name}>
+                <SettingsRow
+                  icon={Ruler}
+                  title={humanizeMeasureName(m.name)}
+                  subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}`}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <SectionHead>Delivery</SectionHead>
       <SettingsRow
         icon={MapPin}

@@ -35,6 +35,13 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The 403 reason for a 13 to 17 account whose parent or guardian has not
+ * approved it; every such refusal is also dispatched on `window` under this
+ * name, so the shell can say why wherever the action was tried.
+ */
+export const PARENT_CONSENT_PENDING = "parent_consent_pending";
+
 export function apiBasePath(): string {
   return env.testMode ? "/api/mock" : "/api";
 }
@@ -163,6 +170,13 @@ export async function apiFetch<T>(
   if (!res.ok) {
     const envelope = parsed as ErrorEnvelope | undefined;
     if (envelope && typeof envelope === "object" && envelope.error?.code) {
+      if (
+        res.status === 403 &&
+        envelope.error.details?.reason === PARENT_CONSENT_PENDING &&
+        typeof window !== "undefined"
+      ) {
+        window.dispatchEvent(new Event(PARENT_CONSENT_PENDING));
+      }
       throw new ApiError(
         envelope.error.code,
         envelope.error.message,

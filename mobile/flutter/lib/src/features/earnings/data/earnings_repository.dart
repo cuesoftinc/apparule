@@ -21,8 +21,9 @@ abstract class EarningsRepository {
     String? bio,
   });
 
-  /// The C13 bank Select options (web store `BANK_NAMES` parity).
-  Future<List<BankOption>> banks();
+  /// Where the designer is paid out and the C13 bank Select options: the
+  /// country is the profile's own, never the phone's.
+  Future<PayoutBanks> banks();
 
   /// Paystack account resolution (pages.md B8 scripted states): a
   /// 10-digit number resolves to the holder's registered name; numbers

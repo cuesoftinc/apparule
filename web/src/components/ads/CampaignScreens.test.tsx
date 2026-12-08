@@ -93,7 +93,7 @@ describe("CampaignReviewScreen (AD11)", () => {
   it("In Review says it is being checked and what is checked", async () => {
     campaign.mockResolvedValue(withStatus("in_review"));
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
-    expect(await screen.findByText("Under review")).toBeInTheDocument();
+    expect(await screen.findByText("Under Review")).toBeInTheDocument();
     expect(screen.getByText("The post shows fashion work")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Back to Campaigns" }),
@@ -136,7 +136,7 @@ describe("CampaignReviewScreen (AD11)", () => {
     );
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
     expect(
-      await screen.findByRole("heading", { name: "Needs changes" }),
+      await screen.findByRole("heading", { name: "Needs Changes" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("rejection-reason")).toHaveTextContent(
       "The picture is too blurry or too small.",
@@ -153,7 +153,7 @@ describe("CampaignReviewScreen (AD11)", () => {
       .mockResolvedValueOnce(withStatus("in_review"))
       .mockResolvedValue(withStatus("approved", { paid: false }));
     render(<CampaignReviewScreen id="camp-ankara-suit" />);
-    expect(await screen.findByText("Under review")).toBeInTheDocument();
+    expect(await screen.findByText("Under Review")).toBeInTheDocument();
     await vi.advanceTimersByTimeAsync(2100);
     expect(
       await screen.findByRole("heading", { name: "Approved" }),

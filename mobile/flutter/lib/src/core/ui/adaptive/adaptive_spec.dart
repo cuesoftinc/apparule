@@ -74,6 +74,9 @@ const List<String> _noRailPrefixes = <String>[
   '/welcome',
   '/onboarding',
   '/request',
+  // A held account's only screen: no way into the app, so no rail (the age
+  // step's frame, as on the web).
+  '/parent-approval',
 ];
 
 /// New Campaign and Edit Ad are full-screen forms, as Create is.

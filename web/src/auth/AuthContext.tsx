@@ -14,6 +14,7 @@ import {
 } from "react";
 import { env } from "@/config/env";
 import type { Account } from "@/models";
+import { moveComposerDraft } from "@/lib/composer-draft";
 import type {
   AuthProviderAdapter,
   EmailCodeRequestResult,
@@ -41,6 +42,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   /** Re-resolve /me — e.g. after designer onboarding flips account state. */
   refreshAccount: () => Promise<void>;
+  /** Take a newer copy of the signed-in account, such as a Settings save returns. */
+  replaceAccount: (next: Account) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -147,6 +150,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (session) setAccount(session.account);
   }, [provider]);
 
+  const replaceAccount = useCallback((next: Account) => {
+    setAccount((current) => {
+      if (current === null || current.id !== next.id) return current;
+      // Idempotent, so StrictMode's second run of this updater is harmless.
+      if (current.username !== next.username) {
+        moveComposerDraft(current.username, next.username);
+      }
+      return next;
+    });
+  }, []);
+
   const value = useMemo(
     () => ({
       status,
@@ -159,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeSignIn,
       signOut,
       refreshAccount,
+      replaceAccount,
     }),
     [
       status,
@@ -171,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeSignIn,
       signOut,
       refreshAccount,
+      replaceAccount,
     ],
   );
 

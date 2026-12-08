@@ -2,6 +2,7 @@
 // numerals (design.md §2 Type); pair these with the `tnum` class.
 
 import { CURRENCIES, type CurrencyInfo } from "@/lib/currencies.generated";
+import type { FxTable } from "@/models/entities/fx";
 
 export interface MoneyOptions {
   /** Two currencies sharing a symbol on one screen: US$, CA$, A$ instead of a bare $. */
@@ -88,26 +89,33 @@ export function formatMoney(
   return `${minor < 0 ? MINUS : ""}${symbol}${number}`;
 }
 
-/** Static display rates to naira for the "about ₦1.2m" hint (not a quote). */
-const NAIRA_PER_UNIT: Record<string, number> = {
-  USD: 1500,
-  GBP: 1650,
-  EUR: 1750,
-  CAD: 1100,
-  GHS: 100,
-  KES: 12,
-  ZAR: 85,
-};
-
-/** "about ₦1.2m" for a price in another currency; null for naira or unknown. */
-export function approxNaira(minor: number, currency: string): string | null {
-  const rate = NAIRA_PER_UNIT[currency];
-  if (!rate) return null;
-  const naira = (minor / 10 ** currencyExponent(currency)) * rate;
-  if (naira >= 1_000_000) {
-    return `about ₦${Math.round(naira / 100_000) / 10}m`;
+/**
+ * "about ₦1.2m": a price in another currency, in the viewer's own (C72), at
+ * the API's own rates (GET /fx-rates); null when the viewer's currency or the
+ * rates are unknown, both are the same, or a rate is missing, and then the
+ * price shows in its own currency alone.
+ */
+export function approxIn(
+  minor: number,
+  from: string,
+  to: string | null,
+  rates: FxTable | null,
+): string | null {
+  if (!to || !rates) return null;
+  const source = normalize(from);
+  const target = normalize(to);
+  if (source === target) return null;
+  const fromRate = rates.perUnit[source];
+  const toRate = rates.perUnit[target];
+  if (!fromRate || !toRate) return null;
+  const amount = ((minor / 10 ** currencyExponent(source)) * fromRate) / toRate;
+  let symbol = currencySymbol(target);
+  if (/\p{L}$/u.test(symbol)) symbol += NBSP;
+  if (amount >= 1_000_000) {
+    return `about ${symbol}${Math.round(amount / 100_000) / 10}m`;
   }
-  return `about ₦${Math.round(naira / 1000)}k`;
+  if (amount >= 1000) return `about ${symbol}${Math.round(amount / 1000)}k`;
+  return `about ${symbol}${Math.round(amount)}`;
 }
 
 /** Minor units → the text of an amount field ("45000", "42.5"); "" for null. */

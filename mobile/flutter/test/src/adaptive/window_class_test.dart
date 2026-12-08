@@ -83,15 +83,6 @@ void main() {
       expect(AdaptiveMetrics.postLeft(1600, 999), 300.5);
     });
 
-    test('discover tiles are 168 at 468, 183 at 528, 263 at 911', () {
-      expect(AdaptiveMetrics.discoverTileHeight(468, WindowClass.medium), 168);
-      expect(AdaptiveMetrics.discoverTileHeight(528, WindowClass.medium), 183);
-      expect(
-        AdaptiveMetrics.discoverTileHeight(911, WindowClass.expanded),
-        263,
-      );
-    });
-
     test('discover columns: 3 under 840, 4 from 840', () {
       expect(AdaptiveMetrics.gridColumns(WindowClass.medium), 3);
       expect(AdaptiveMetrics.gridColumns(WindowClass.expanded), 4);

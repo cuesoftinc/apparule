@@ -1,10 +1,12 @@
 "use client";
 
-// GridTile — design.md §8.2b: ratio 1:1 · state default / hover-stats
-// (♥ + 💬 counts overlay, 120ms fade) / skeleton · corner badge: none /
-// carousel. Explore masonry + profile grids. Profile grids use the portrait
-// tile of the Figma Reel Grid Tile (129.67 x 172): a Reel draws its view count
-// in a glass chip at the bottom left, a repost its glyph at the top right.
+// GridTile and PICTURE_GRID: the one picture grid of the product (Figma Reel
+// Grid Tile 129.67 x 172 and the Grid frames' 2 px gap, on every platform).
+// Every grid of pictures uses PICTURE_GRID plus its column count, and every
+// cell is a GridTile, so tile shape and gaps are the same on every screen.
+// State default / hover-stats (likes and comments overlay, 120ms fade) /
+// skeleton; a Reel draws its view count in a glass chip at the bottom left, a
+// repost its glyph at the top right, a carousel its glyph at the top right.
 import clsx from "clsx";
 import Image from "next/image";
 import {
@@ -24,18 +26,20 @@ export interface GridTileProps {
   likeCount?: number;
   commentCount?: number;
   carousel?: boolean;
-  /** The profile grid's 129.67 x 172 portrait tile instead of the square. */
-  portrait?: boolean;
   /** A Reel: the view count chip at the bottom left. */
   views?: number;
   /** Shown on the Reposts tab: the repost glyph at the top right. */
   reposted?: boolean;
   skeleton?: boolean;
-  /** The caller sets the height (Discover's fixed-height tiles); drops the 1:1 box. */
-  fill?: boolean;
   onClick?: () => void;
   className?: string;
 }
+
+/** The one picture grid: 2 px between columns and rows; add the column count. */
+export const PICTURE_GRID = "grid gap-0.5";
+
+/** The one tile shape: 129.667 wide to 172 tall. */
+export const PICTURE_TILE_RATIO = 129.667 / 172;
 
 export function GridTile({
   src,
@@ -43,21 +47,14 @@ export function GridTile({
   likeCount = 0,
   commentCount = 0,
   carousel = false,
-  portrait = false,
   views,
   reposted = false,
   skeleton = false,
-  fill = false,
   onClick,
   className,
 }: GridTileProps) {
   if (skeleton) {
-    return (
-      <Skeleton
-        kind={portrait ? "tile" : "media"}
-        className={clsx(portrait ? "rounded-[4px]" : "rounded-none", className)}
-      />
-    );
+    return <Skeleton kind="tile" className={clsx("rounded-none", className)} />;
   }
   return (
     <button
@@ -66,8 +63,7 @@ export function GridTile({
       aria-label={alt || undefined}
       data-carousel={carousel || undefined}
       className={clsx(
-        "group relative block w-full cursor-pointer overflow-hidden bg-border/30",
-        !fill && (portrait ? "aspect-[129.667/172]" : "aspect-square"),
+        "group relative block aspect-[129.667/172] w-full cursor-pointer overflow-hidden bg-border/30",
         className,
       )}
     >

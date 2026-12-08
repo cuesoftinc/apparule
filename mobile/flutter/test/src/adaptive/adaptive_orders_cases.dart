@@ -26,6 +26,18 @@ class PendingOrders extends OrderRepositoryFake {
   Future<Order> order(String id) => Completer<Order>().future;
 }
 
+/// The seeded orders with every measurement copy erased, as the API serves
+/// a kept order of a deleted customer.
+class ErasedSnapshotOrders extends OrderRepositoryFake {
+  @override
+  Future<Order> order(String id) async =>
+      (await super.order(
+        id,
+      )).copyWith(
+        snapshot: const OrderSnapshot(method: '', measurements: []),
+      );
+}
+
 /// Orders that fail to load (the error frames).
 class FailingOrders extends OrderRepositoryFake {
   @override

@@ -73,7 +73,7 @@ func storyLook(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*model.
 	var price *int64
 	var currency string
 	var ref model.AccountRef
-	err := tx.QueryRow(ctx, `SELECT p.id, p.caption, p.base_price_cents, p.currency, `+accountRefCols+`
+	err := tx.QueryRow(ctx, `SELECT p.id, p.caption, p.base_price_cents, coalesce(p.currency, ''), `+accountRefCols+`
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
 		WHERE p.id = $2 AND p.hidden_at IS NULL AND p.playback_state = 'ready'`+notBlocked, viewerID, postID).
 		Scan(&l.PostID, &l.Caption, &price, &currency, &ref.ID, &ref.Username, &ref.DisplayName, &ref.AvatarURL, &ref.IsDesigner, &ref.Verified)
@@ -105,7 +105,7 @@ func storyAudienceFor(viewer string) string {
 // deleted, not expired, not hidden for review, the author active and not
 // blocked either way, and the story's audience (storyAudience). $1 is the
 // viewer. The author's own reads skip it.
-var storyVisible = `s.deleted_at IS NULL AND s.expires_at > now() AND NOT s.hidden_by_moderation AND a.suspended_at IS NULL
+var storyVisible = `s.deleted_at IS NULL AND s.expires_at > now() AND NOT s.hidden_by_moderation AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE
 	AND NOT app_blocked($1, a.id) AND ` + storyAudience
 
 // StoryAudienceOpen reports that the story's audience includes the viewer,
@@ -162,7 +162,7 @@ type StoryHead struct {
 func GetStoryHead(ctx context.Context, tx pgx.Tx, id string) (*StoryHead, error) {
 	var h StoryHead
 	err := tx.QueryRow(ctx, `SELECT s.id, s.author_id, d.id, s.audience, s.expires_at <= now(), s.deleted_at IS NOT NULL,
-			s.hidden_by_moderation, a.suspended_at IS NOT NULL
+			s.hidden_by_moderation, (a.suspended_at IS NOT NULL OR a.parent_held IS TRUE)
 		FROM story_item s JOIN account a ON a.id = s.author_id LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE s.id::text = $1`, id).Scan(&h.ID, &h.AuthorID, &h.DesignerID, &h.Audience, &h.Expired, &h.Deleted, &h.Hidden, &h.Suspended)
 	return &h, translate(err)
@@ -290,7 +290,7 @@ func StoryViewers(ctx context.Context, tx pgx.Tx, authorID, storyID string, offs
 			EXISTS (SELECT 1 FROM message m WHERE m.kind = 'story_reply' AND m.sender_id = v.viewer_id
 				AND m.shared_ref->>'id' = v.story_id::text AND m.body IS NOT NULL AND m.deleted_at IS NULL)
 		FROM story_view v JOIN account a ON a.id = v.viewer_id LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE v.story_id = $2 AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)
+		WHERE v.story_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
 		ORDER BY v.viewed_at DESC, a.id OFFSET $3 LIMIT $4`, authorID, storyID, offset, limit)
 	if err != nil {
 		return nil, err

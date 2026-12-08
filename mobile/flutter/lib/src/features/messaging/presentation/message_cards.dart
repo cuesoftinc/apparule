@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
@@ -15,14 +14,17 @@ import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart'
     show statusPillOf;
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// A look shared in a chat. The post-block step re-reads it, so a blocked
+/// designer's look turns unavailable at once.
 // The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
-final _postProvider = FutureProvider.autoDispose.family<Post, String>(
+final sharedPostProvider = FutureProvider.autoDispose.family<Post, String>(
   (ref, id) => ref.watch(postRepositoryProvider).post(id),
 );
 
@@ -32,20 +34,24 @@ final _orderProvider = FutureProvider.autoDispose.family<Order, String>(
   (ref, id) => ref.watch(orderRepositoryProvider).order(id),
 );
 
+/// A Story Reply bubble's story: the item id and its author, or a null
+/// author for the signed-in account's own story (a reply it received).
+typedef StoryReplyRef = ({String itemId, String? author});
+
 // The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
-final _storyStillProvider = FutureProvider.autoDispose.family<String?, String>((
-  ref,
-  itemId,
-) async {
-  final group = await ref
-      .watch(storyRepositoryProvider)
-      .group(ref.watch(viewerPersonaProvider).username);
-  for (final item in group.items) {
-    if (item.id == itemId) return item.mediaAsset;
-  }
-  return null;
-});
+final _storyStillProvider = FutureProvider.autoDispose
+    .family<String?, StoryReplyRef>((ref, key) async {
+      final author =
+          key.author ??
+          (await ref.watch(signedInViewerProvider.future)).username;
+      if (author.isEmpty) return null;
+      final group = await ref.watch(storyRepositoryProvider).group(author);
+      for (final item in group.items) {
+        if (item.id == key.itemId) return item.mediaAsset;
+      }
+      return null;
+    });
 
 /// The look a Shared Look bubble points at.
 class SharedLookMessageCard extends ConsumerWidget {
@@ -56,7 +62,7 @@ class SharedLookMessageCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final loaded = ref.watch(_postProvider(postId));
+    final loaded = ref.watch(sharedPostProvider(postId));
     if (loaded.hasError) {
       return _Unavailable(label: l10n.chatLookUnavailable);
     }

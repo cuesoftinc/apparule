@@ -1,0 +1,16 @@
+{
+  "inputs": {
+    "tool/gen_brand_assets.mjs": "9c0371b207fc4f92d68a645821e6327f3f84ddedcac43baf00f7384338d03524",
+    "assets/brand/src/mark.svg": "d9263febc4fc08d25c919d0869c343063db8d9adf0e885ef420a04cec8f9ec97",
+    "assets/brand/src/mark-dark.svg": "9b447a518440e6e1a7436eeb51c2ec67ce4865de91a274e95517c843ac56cf68"
+  },
+  "outputs": {
+    "assets/brand/icon_adaptive_bg.png": "f3f0611fd912d8c61a45e8ed0e6b5af5f03e6a33ce778a36debc59b30f86bad5",
+    "assets/brand/icon_adaptive_fg.png": "fc8ec984d721f96df0ba794d00d4c579f692c0c351f26b8e8eb4d22e6053e9f9",
+    "assets/brand/icon_adaptive_mono.png": "0854176276eab05cf90478234ce06ebd029cfc62e91192405845cc385ccd14a8",
+    "assets/brand/icon_android_legacy.png": "22f49fe11dd997d1ab7e028ac66a3eb92b5d9c37cc711f41f85fb5838fa400ab",
+    "assets/brand/icon_ios.png": "413d436e0dfe17971bd74727f9708bf90a58d4578bf09fad1de6e7b79886d1f2",
+    "assets/brand/icon_ios_dark.png": "3b557fa379630b3ed5cb9b7b47e6b622a737e206ebf236255939d9c1af2eac03",
+    "assets/brand/splash_blank.png": "94d101101c6bf008aab247feb82d9a43305f2d8951bd98ea300523930bdeb549"
+  }
+}

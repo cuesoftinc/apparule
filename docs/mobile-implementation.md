@@ -233,8 +233,22 @@ The router mounts only after the **C0 boot gate** settles the session
 (§9): cold start runs the silent restore behind the branded `BootScreen`
 (C0 — the Story wordmark on the token `bg`, continuing the native splash),
 so a signed-in relaunch never flashes C1 and a signed-out boot lands on C1
-with the answer known. C0 precedes the router — it has no route of its
-own.
+with the answer known. The same gate waits up to 3 seconds for the server's
+capabilities report (`GET /api/v1/capabilities`), so the shell opens on its
+answer; past that it opens on the answer kept on the device from the last
+run. With none kept it waits for the read itself, which counts as failed
+after 8 seconds, and only a failed read shows "Couldn't reach Apparule" with
+Try Again; Try Again shows the waiting splash while it reads once more. A
+screen that makes something new (the Create menu, a create screen, the Ads
+Manager's New Campaign, the Boost Sheet) offers it only once the server has
+said this session that the part is on, says the part is off only once the
+server has said so this session, and otherwise waits (skeleton rows or the
+bare ground) or offers Try Again. A menu row that makes something new
+(Boost Post in a post's ⋯, Boost Reel in a Reel's ⋯) is simply left out
+until the server has said ads are on; a designer's own Reel, whose ⋯ holds
+only Boost Reel, then has no ⋯ at all, and while who is signed in is still
+being read no Reel shows one (it could be the viewer's own). C0 precedes the router — it has no route of
+its own.
 
 Tab shell per pages.md Part C: **Home · Explore · ➕ · Orders · Profile**
 (design.md §3) as built. **Target [Specified 2026-12-04, not built, C43]:**
@@ -251,27 +265,27 @@ the standard cookbook) are on by default — a post permalink
 (`apparule.cuesoft.io/p/{post_id}`, web-implementation.md §4) opens the C4
 post-detail screen in-app when the app is installed.
 
-| Route                                                     | Screen                                                                                                                                                              | pages.md              |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `/signin`                                                 | Single Google-CTA auth screen                                                                                                                                       | C1 (flows/auth.md §5) |
-| `/onboarding/first-action`                                | Post-signup interstitial                                                                                                                                            | C1b                   |
-| `/` (Home tab)                                            | Home feed                                                                                                                                                           | C2                    |
-| `/explore` (Explore tab)                                  | Search + grid                                                                                                                                                       | C3                    |
-| `/post/{id}`                                              | Post detail                                                                                                                                                         | C4                    |
-| `/post/{id}/comments`                                     | Comments sheet (full)                                                                                                                                               | C11                   |
-| `/request/{postId}`                                       | Request stepper                                                                                                                                                     | C5                    |
-| `/capture` (via the ➕ chooser, M-11)                     | Measurement capture                                                                                                                                                 | C6                    |
-| `/vault`                                                  | Measurement vault                                                                                                                                                   | C7                    |
-| `/orders` (Orders tab) · `/orders/{id}`                   | Orders list + detail                                                                                                                                                | C8                    |
-| `/profile` (Profile tab) · `/profile/{username}`          | Own / other profile                                                                                                                                                 | C9                    |
-| `/profile/edit`                                           | Edit profile (display name · bio — designer-scoped, hidden for non-designers (pages.md C9) · X-10 location)                                                         | C9                    |
-| `/notifications`                                          | Notifications sheet                                                                                                                                                 | C10                   |
-| `/profile/{username}/followers` · `/following`            | Followers/following                                                                                                                                                 | C12                   |
-| `/settings` · `/settings/{notifications,privacy,account}` | Settings root + the B7-mobile sub-screens (canvas 207:*) — account & data carries the export-first delete ladder                                                    | pages.md B7           |
-| `/designer/onboarding`                                    | Designer onboarding & KYC                                                                                                                                           | C13                   |
-| `/designer/onboarding/payout`                             | Payout banking form (Paystack states) — a sibling under the prefix, not a child (the capture-guide precedent: re-verification entries must not stack a stale intro) | C13                   |
-| `/earnings`                                               | Earnings & payouts                                                                                                                                                  | C14                   |
-| `/create/post`                                            | Post composer (designer) — media grid over the `MediaPickerService` seam (image_picker live / bundled-sample fake), caption, snapshot-attach toggle                 | C15                   |
+| Route                                                     | Screen                                                                                                                                                                                                             | pages.md              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| `/signin`                                                 | Single Google-CTA auth screen                                                                                                                                                                                      | C1 (flows/auth.md §5) |
+| `/onboarding/first-action`                                | Post-signup interstitial                                                                                                                                                                                           | C1b                   |
+| `/` (Home tab)                                            | Home feed                                                                                                                                                                                                          | C2                    |
+| `/explore` (Explore tab)                                  | Search + grid                                                                                                                                                                                                      | C3                    |
+| `/post/{id}`                                              | Post detail                                                                                                                                                                                                        | C4                    |
+| `/post/{id}/comments`                                     | Comments sheet (full)                                                                                                                                                                                              | C11                   |
+| `/request/{postId}`                                       | Request stepper                                                                                                                                                                                                    | C5                    |
+| `/capture` (via the ➕ chooser, M-11)                     | Measurement capture                                                                                                                                                                                                | C6                    |
+| `/vault`                                                  | Measurement vault                                                                                                                                                                                                  | C7                    |
+| `/orders` (Orders tab) · `/orders/{id}`                   | Orders list + detail                                                                                                                                                                                               | C8                    |
+| `/profile` (Profile tab) · `/profile/{username}`          | Own / other profile                                                                                                                                                                                                | C9                    |
+| `/profile/edit`                                           | Edit profile (display name · bio — designer-scoped, hidden for non-designers (pages.md C9) · X-10 location)                                                                                                        | C9                    |
+| `/notifications`                                          | Notifications sheet                                                                                                                                                                                                | C10                   |
+| `/profile/{username}/followers` · `/following`            | Followers/following                                                                                                                                                                                                | C12                   |
+| `/settings` · `/settings/{notifications,privacy,account}` | Settings root + the B7-mobile sub-screens (canvas 207:*) — account & data carries the export-first delete ladder                                                                                                   | pages.md B7           |
+| `/designer/onboarding`                                    | Designer onboarding & KYC                                                                                                                                                                                          | C13                   |
+| `/designer/onboarding/payout`                             | Payout banking form (Paystack states) — a sibling under the prefix, not a child (the capture-guide precedent: re-verification entries must not stack a stale intro)                                                | C13                   |
+| `/earnings`                                               | Earnings & payouts                                                                                                                                                                                                 | C14                   |
+| `/create/post`                                            | Post composer (designer) — media grid over the `MediaPickerService` seam (image_picker live / bundled-sample fake), caption, snapshot-attach toggle (drawn only when `GET /capabilities` reports `posts_snapshot`) | C15                   |
 
 The ➕ tab is an entry **gesture**, not a shell branch: it opens the
 M-11 chooser sheet over the current tab ("Take measurements" →
@@ -308,20 +322,20 @@ coherent world, not two disconnected demos; the C6 capture seam's
 non-domain seeds and the shared photography pool ship alongside them.
 The `assets/seed/dev/` bundle, in full:
 
-| Seed file                              | Domain                                                                                                                                                                                                                          | Ties to (web parity)                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `assets/seed/dev/me.json`              | Signed-in test user: non-designer, vault populated across all three freshness states, follows several designers; account fields (email · bio · notification/privacy prefs · consent ledger) for C9/B7                           | web §6 "signed-in test user"                |
-| `assets/seed/dev/designers.json`       | Eight designers of the C47 international set (four Nigerian, four in London, Milan, Houston and Accra), each with their own photograph, incl. `aisha.garba.atelier` (Abuja, proximity-ranking exemplar)                                                                                                                                 | web §6 designer cast                        |
-| `assets/seed/dev/accounts.json`        | The community cast (C47 shoppers, each with their photograph, bio and city) + the full follow edge list — C12 lists and every profile count derive from these edges (follower counts mirror the graph)                                                                                   | web §6 `seedFollows` verbatim               |
-| `assets/seed/dev/earnings.json`        | The designer-monetization story: `maisonadaora` carries the ratified C14 canvas ledger (₦82,500 available / ₦45,000 escrow, Paystack refs)                                                                                     | web canvas A6/B9 demo story                 |
-| `assets/seed/dev/posts.json`           | Published posts with the C47 photographs, captions, style tags and each designer's price in their own currency                                                                                                                                | web §6 posts / design.md §8.3 asset pool    |
-| `assets/seed/dev/vault_sessions.json`  | Scan + manual measurement sessions (the source for `me.json`'s vault and for measurement snapshots frozen into orders)                                                                                                          | web §6 vault seed / capture-qc.md           |
-| `assets/seed/dev/orders.json`          | All ten order-lifecycle states, at least one per role view, incl. an escrow-held payment and a dispute-frozen order                                                                                                             | web §6 "all ten states"                     |
-| `assets/seed/dev/notifications.json`   | Every notification kind, part unread                                                                                                                                                                                            | web §6 notifications                        |
-| `assets/seed/dev/capture_samples.json` | The fake camera's QC scenario catalog — one scenario per fail code plus the happy path and a multi-fault exemplar, carrying the simulated pipeline metrics the real threshold evaluation runs against                           | capture-qc.md fail-code table               |
-| `assets/seed/dev/sample_frontal.png`   | The bundled front-pose frame every fake-camera scenario previews/captures                                                                                                                                                       | C6 capture (M-10 front pose)                |
-| `assets/seed/dev/sample_side.png`      | The bundled side-pose frame (right profile)                                                                                                                                                                                     | C6 capture (M-10 side pose)                 |
-| `assets/seed/dev/social/`              | The C47 photographs of the seed people (`avatars/<username>.jpg`) and their looks (`looks/<post key>.jpg`), the same images as the local stack's seed — `/social/…` URLs resolved to bundle assets by `seed_media`; `demo/` keeps the body and try-on fixtures | C47, `make seed-local` |
+| Seed file                              | Domain                                                                                                                                                                                                                                                         | Ties to (web parity)                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `assets/seed/dev/me.json`              | Signed-in test user: non-designer, vault populated across all three freshness states, follows several designers; account fields (email · bio · notification/privacy prefs · consent ledger) for C9/B7                                                          | web §6 "signed-in test user"             |
+| `assets/seed/dev/designers.json`       | Eight designers of the C47 international set (four Nigerian, four in London, Milan, Houston and Accra), each with their own photograph, incl. `aisha.garba.atelier` (Abuja, proximity-ranking exemplar)                                                        | web §6 designer cast                     |
+| `assets/seed/dev/accounts.json`        | The community cast (C47 shoppers, each with their photograph, bio and city) + the full follow edge list — C12 lists and every profile count derive from these edges (follower counts mirror the graph)                                                         | web §6 `seedFollows` verbatim            |
+| `assets/seed/dev/earnings.json`        | The designer-monetization story: `maisonadaora` carries the ratified C14 canvas ledger (₦82,500 available / ₦45,000 escrow, Paystack refs)                                                                                                                     | web canvas A6/B9 demo story              |
+| `assets/seed/dev/posts.json`           | Published posts with the C47 photographs, captions, style tags and each designer's price in their own currency                                                                                                                                                 | web §6 posts / design.md §8.3 asset pool |
+| `assets/seed/dev/vault_sessions.json`  | Scan + manual measurement sessions (the source for `me.json`'s vault and for measurement snapshots frozen into orders)                                                                                                                                         | web §6 vault seed / capture-qc.md        |
+| `assets/seed/dev/orders.json`          | All ten order-lifecycle states, at least one per role view, incl. an escrow-held payment and a dispute-frozen order                                                                                                                                            | web §6 "all ten states"                  |
+| `assets/seed/dev/notifications.json`   | Every notification kind, part unread                                                                                                                                                                                                                           | web §6 notifications                     |
+| `assets/seed/dev/capture_samples.json` | The fake camera's QC scenario catalog — one scenario per fail code plus the happy path and a multi-fault exemplar, carrying the simulated pipeline metrics the real threshold evaluation runs against                                                          | capture-qc.md fail-code table            |
+| `assets/seed/dev/sample_frontal.png`   | The bundled front-pose frame every fake-camera scenario previews/captures                                                                                                                                                                                      | C6 capture (M-10 front pose)             |
+| `assets/seed/dev/sample_side.png`      | The bundled side-pose frame (right profile)                                                                                                                                                                                                                    | C6 capture (M-10 side pose)              |
+| `assets/seed/dev/social/`              | The C47 photographs of the seed people (`avatars/<username>.jpg`) and their looks (`looks/<post key>.jpg`), the same images as the local stack's seed — `/social/…` URLs resolved to bundle assets by `seed_media`; `demo/` keeps the body and try-on fixtures | C47, `make seed-local`                   |
 
 The web seed's moderation queue has no mobile counterpart: filing a
 report (`PostRepository.reportPost`, held in-memory by the fake) is the
@@ -388,7 +402,12 @@ mobile CI lane today):
    cover every `core/ui` module (§7). Every displayed price goes through
    `core/utils/money.dart` `formatMoney` and shows its currency symbol;
    `money_display_guard_test.dart` fails the build on a price written as an
-   ISO code or a letter N (C60).
+   ISO code or a letter N (C60). A price shows only in the currency the
+   server names, and a converted price follows the phone's region
+   (`viewerCurrencyProvider`, read from `GET /countries`) at the rates
+   `GET /fx-rates` serves; none is assumed, and
+   `currency_default_guard_test.dart` fails the build on a hard-coded
+   currency default or fallback (C37, C72).
 5. **E2E smoke** — `patrol` journeys covering the pages.md §8.4-equivalent
    critical paths (sign-in → feed → request → capture → vault), run
    **nightly**, not per-PR (patrol's device-farm cost profile).
@@ -435,7 +454,10 @@ challenge>` in a browser tab (`flutter_web_auth_2`, callback scheme
 - **Boot gate**: cold start runs the silent restore behind the branded
   in-app boot frame (`BootScreen` — Story wordmark on the token `bg`,
   continuing the native splash; a quiet spinner only past ~300ms). The
-  router mounts only once the session value settles, so a signed-in
+  router mounts only once the session value settles and the capabilities
+  report is answered (at most 3 seconds, then the answer kept from the last
+  run; with none kept, until the read answers or fails after 8 seconds,
+  then the Try Again state), so a signed-in
   relaunch never flashes C1 and a signed-out boot lands on C1 with the
   answer known. The dev fake persists its session through the same seam
   (§6), so both flavors exercise this exact flow.

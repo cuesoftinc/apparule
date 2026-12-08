@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -128,6 +129,24 @@ void main() {
     });
   });
 
+  test('a body built from sessions draws no views unless given some', () {
+    final body = bodyFromSessions(<BodySource>[
+      (method: 'mediapipe_2d_v2', heightCm: 172.7, measurementsCm: _women),
+    ]);
+    expect(body?.renders.front, isNull);
+    expect(
+      const BodyProfile(
+        heightCm: 1,
+        torsoCm: 1,
+        waistCm: 1,
+        hipCm: 1,
+        shoulderCm: 1,
+        trouserLengthCm: 1,
+      ).renders.front,
+      isNull,
+    );
+  });
+
   group('BodyRepositoryVault', () {
     test('reads the newest scan through the measurement repository', () async {
       final repo = BodyRepositoryVault(
@@ -180,6 +199,40 @@ void main() {
       expect(adapter.last?.path, '/api/v1/me/sessions');
       expect(body?.heightCm, 172.7);
       expect(body?.waistCm, 73.7);
+      // The API stores no rendered views: no dev bundle stand-ins either.
+      expect(body?.renders.front, isNull);
+      expect(body?.renders.side, isNull);
+      expect(body?.renders.back, isNull);
+      expect(body?.modelUrl, isNull);
+    });
+
+    test("a session's served views draw the body it measures", () async {
+      final adapter = _StubAdapter(
+        page(<Map<String, dynamic>>[
+          // A manual session builds no body, so its views are not used.
+          <String, dynamic>{
+            ...wire('complete', 'manual', 172.7, _women),
+            'views': <String, dynamic>{'front_url': 'https://cdn/x.jpg'},
+          },
+          <String, dynamic>{
+            ...wire('complete', 'mediapipe_2d_v2', 172.7, _women),
+            'views': <String, dynamic>{
+              'front_url': 'https://cdn/front.jpg',
+              'side_url': '',
+              'back_url': 'https://cdn/back.jpg',
+              'model_url': 'https://cdn/body.glb',
+            },
+          },
+        ]),
+      );
+      final body = await BodyRepositoryApi(
+        Dio()..httpClientAdapter = adapter,
+      ).currentBody();
+      expect(body?.renders.front, 'https://cdn/front.jpg');
+      expect(body?.renders.side, isNull);
+      expect(body?.renders.back, 'https://cdn/back.jpg');
+      expect(body?.modelUrl, 'https://cdn/body.glb');
+      expect(body?.hasViews, isTrue);
     });
 
     test('an empty vault is a null body', () async {

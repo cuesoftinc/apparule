@@ -28,8 +28,11 @@ List<RouteBase> get $appRoutes => [
   $publicProfileRoute,
   $notificationSettingsRoute,
   $privacySettingsRoute,
+  $blockedAccountsRoute,
   $accountDataRoute,
   $appearanceRoute,
+  $parentApprovalRoute,
+  $parentHoldRoute,
   $helpSupportRoute,
   $designerOnboardingRoute,
   $payoutAccountRoute,
@@ -934,6 +937,33 @@ mixin $PrivacySettingsRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
+RouteBase get $blockedAccountsRoute => GoRouteData.$route(
+  path: '/settings/privacy/blocked',
+  hasOverriddenOnExit: false,
+  factory: $BlockedAccountsRoute._fromState,
+);
+
+mixin $BlockedAccountsRoute on GoRouteData {
+  static BlockedAccountsRoute _fromState(GoRouterState state) =>
+      const BlockedAccountsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/privacy/blocked');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
 RouteBase get $accountDataRoute => GoRouteData.$route(
   path: '/settings/account',
   hasOverriddenOnExit: false,
@@ -973,6 +1003,60 @@ mixin $AppearanceRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/settings/appearance');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $parentApprovalRoute => GoRouteData.$route(
+  path: '/settings/parent-approval',
+  hasOverriddenOnExit: false,
+  factory: $ParentApprovalRoute._fromState,
+);
+
+mixin $ParentApprovalRoute on GoRouteData {
+  static ParentApprovalRoute _fromState(GoRouterState state) =>
+      const ParentApprovalRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/parent-approval');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $parentHoldRoute => GoRouteData.$route(
+  path: '/parent-approval',
+  hasOverriddenOnExit: false,
+  factory: $ParentHoldRoute._fromState,
+);
+
+mixin $ParentHoldRoute on GoRouteData {
+  static ParentHoldRoute _fromState(GoRouterState state) =>
+      const ParentHoldRoute();
+
+  @override
+  String get location => GoRouteData.$location('/parent-approval');
 
   @override
   void go(BuildContext context) => context.go(location);

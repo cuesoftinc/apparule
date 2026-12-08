@@ -185,6 +185,27 @@ func TestDrainStopsAtItsBudgetAndSaysItIsBehind(t *testing.T) {
 	}
 }
 
+// A settle that finds another settle draining the reader waits no longer than its own budget.
+func TestADrainWaitingOnAnotherEndsAtItsBudget(t *testing.T) {
+	r := &recorder{}
+	c := drainConsumer(t, r, &queue{}, func(context.Context) (bool, error) { return false, nil })
+	holding := make(chan struct{})
+	go func() {
+		close(holding)
+		_, _ = c.Drain(context.Background(), 3*time.Second)
+	}()
+	<-holding
+	time.Sleep(50 * time.Millisecond)
+	start := time.Now()
+	ok, _ := c.Drain(context.Background(), 100*time.Millisecond)
+	if ok {
+		t.Fatal("Drain reported caught up with the group still behind")
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("Drain waited %s on another settle; want it ended at its 100ms budget", took)
+	}
+}
+
 func TestDrainDoesNotCommitWhenItsRequestEndsMidMessage(t *testing.T) {
 	r := &recorder{}
 	q := &queue{msgs: []kgo.Message{{Offset: 3, Value: example(t, "capture.measured")}}}

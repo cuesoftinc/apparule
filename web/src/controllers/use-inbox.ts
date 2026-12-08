@@ -9,6 +9,7 @@ import {
   messagesRepo,
   type InboxFolder,
 } from "@/models/repositories/messages-repo";
+import { useOnBlockChange } from "./block-events";
 
 export const INBOX_POLL_MS = 15_000;
 /** A thread tells the open inbox to refresh at once (a send, an answer). */
@@ -66,6 +67,9 @@ export function useInbox(folder: InboxFolder) {
     setState(null);
     return load();
   }, [load]);
+
+  // The post-block step: a blocked person's direct chat leaves the inbox.
+  useOnBlockChange(() => void load());
 
   const loadMore = useCallback(() => {
     const cursor = state?.folder === folder ? state.next : null;

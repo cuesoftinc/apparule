@@ -49,12 +49,13 @@ test.describe("desktop 1440", () => {
     await expect(
       page.getByRole("heading", { name: "Looks for You" }),
     ).toBeVisible();
-    // four columns, 4 px apart (Figma: 259 px tiles in a 1048 px column)
+    // four columns of the one picture tile (129.667:172), 2 px apart, in the 1048 px column
     const tiles = page.getByTestId("looks-grid").locator("li");
     const a = await tiles.nth(0).boundingBox();
     const b = await tiles.nth(1).boundingBox();
-    expect(Math.round(a!.width)).toBe(259);
-    expect(Math.round(b!.x - (a!.x + a!.width))).toBe(4);
+    expect(Math.abs(a!.width - (1048 - 3 * 2) / 4)).toBeLessThan(0.5);
+    expect(Math.abs(a!.height - (a!.width * 172) / 129.667)).toBeLessThan(0.75);
+    expect(Math.round(b!.x - (a!.x + a!.width))).toBe(2);
   });
 
   test("a tile shows likes and comments on hover and on keyboard focus", async ({
@@ -166,24 +167,32 @@ test.describe("desktop 1440", () => {
     await expect(page.getByTestId("looks-grid")).toBeVisible();
   });
 
-  test("Filters card: draft, Show Results, dot on the control, Reset", async ({
-    page,
-  }) => {
-    await openDiscover(page);
-    await page.getByRole("button", { name: "Filters" }).click();
-    const card = page.getByRole("dialog", { name: "Filters" });
-    await expect(card.getByRole("switch", { name: "Fits You" })).toBeChecked();
-    await expect(
-      card.getByRole("button", { name: "₦25,000 to ₦100,000" }),
-    ).toBeVisible();
-    await card.getByRole("button", { name: "Most Liked" }).click();
-    await card.getByRole("button", { name: "Show Results" }).click();
-    await expect(card).toBeHidden();
-    await expect(page.getByTestId("filters-dot")).toBeVisible();
-    await page.getByRole("button", { name: "Filters" }).click();
-    await page.getByRole("button", { name: "Reset" }).click();
-    await page.getByRole("button", { name: "Show Results" }).click();
-    await expect(page.getByTestId("filters-dot")).toHaveCount(0);
+  // Price bands show in the viewer's own currency, read from the browser's
+  // region: this viewer's is the naira the API's bands are set in.
+  test.describe("a viewer whose region prices in naira", () => {
+    test.use({ locale: "en-NG" });
+
+    test("Filters card: draft, Show Results, dot on the control, Reset", async ({
+      page,
+    }) => {
+      await openDiscover(page);
+      await page.getByRole("button", { name: "Filters" }).click();
+      const card = page.getByRole("dialog", { name: "Filters" });
+      await expect(
+        card.getByRole("switch", { name: "Fits You" }),
+      ).toBeChecked();
+      await expect(
+        card.getByRole("button", { name: "₦25,000 to ₦100,000" }),
+      ).toBeVisible();
+      await card.getByRole("button", { name: "Most Liked" }).click();
+      await card.getByRole("button", { name: "Show Results" }).click();
+      await expect(card).toBeHidden();
+      await expect(page.getByTestId("filters-dot")).toBeVisible();
+      await page.getByRole("button", { name: "Filters" }).click();
+      await page.getByRole("button", { name: "Reset" }).click();
+      await page.getByRole("button", { name: "Show Results" }).click();
+      await expect(page.getByTestId("filters-dot")).toHaveCount(0);
+    });
   });
 
   test("a post opens in the dialog: counts, thread, like, comment, Escape", async ({
