@@ -23,10 +23,11 @@ import 'whole_screen.dart';
 
 /// C84 for every state a capture can end in before it is measured: the
 /// safety refusal of either photo, the safety check starting, not answering,
-/// a pause, a limit, a lost connection, and capture where photo uploads are
-/// off. Each fills the iPad window in portrait and landscape (no blank band
-/// wider than the page margin), and each is drawn in the capture family's
-/// shell: the Body Capture header on the Ground.
+/// a pause, a limit, a lost connection, a failed measuring, a result that
+/// could not be read, an error the API answered, and capture where photo
+/// uploads are off. Each fills the iPad window in portrait and landscape (no
+/// blank band wider than the page margin), and each is drawn in the capture
+/// family's shell: the Body Capture header on the Ground.
 const String _refusal =
     'This photo can’t be used for measuring. It may show nudity, violence '
     'or hateful symbols. Retake it in fitted clothes.';
@@ -104,6 +105,24 @@ const List<_State> _states = <_State>[
     'lost connection',
     CaptureUnavailableException('connectionError'),
     'Couldn’t upload your photos',
+  ),
+  _State(
+    'measuring failed',
+    CaptureUnavailableException('pipeline_busy', CaptureProblem.measuring),
+    'Couldn’t measure your photos',
+  ),
+  _State(
+    'results unreachable',
+    CaptureUnavailableException(
+      'connectionError',
+      CaptureProblem.resultsUnreachable,
+    ),
+    'Couldn’t get your results',
+  ),
+  _State(
+    'server error',
+    CaptureUnavailableException('internal', CaptureProblem.server),
+    'Something went wrong',
   ),
   _State('uploads off', null, 'Photo uploads aren’t available yet'),
 ];

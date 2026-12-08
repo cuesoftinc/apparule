@@ -604,8 +604,62 @@ void main() {
     testWidgets('a lost connection says so and offers Try Again', (
       tester,
     ) async {
-      await refuseWith(tester, const CaptureUnavailableException('timeout'));
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException('connectionError'),
+      );
       expect(find.text('Couldn’t upload your photos'), findsOneWidget);
+      expect(find.text('Try Again'), findsOneWidget);
+    });
+
+    testWidgets('photos that uploaded and were not measured say so, and Try '
+        'Again sends them as a new attempt with a new key', (tester) async {
+      final repository = await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'pipeline_busy',
+          CaptureProblem.measuring,
+        ),
+      );
+      expect(find.text('Couldn’t measure your photos'), findsOneWidget);
+      expect(find.text('Couldn’t upload your photos'), findsNothing);
+      expect(find.textContaining('connection'), findsNothing);
+      await tester.tap(find.text('Try Again'));
+      await tester.pump();
+      await tester.pump();
+      expect(repository.calls, 2);
+      // The old key would be answered with the failed session and no ticket.
+      expect(repository.keys.toSet(), hasLength(2), reason: 'two attempts');
+      expect(repository.keys.last, isNotNull);
+    });
+
+    testWidgets('a result that could not be read keeps its key', (
+      tester,
+    ) async {
+      final repository = await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'connectionError',
+          CaptureProblem.resultsUnreachable,
+        ),
+      );
+      expect(find.text('Couldn’t get your results'), findsOneWidget);
+      expect(find.text('Couldn’t upload your photos'), findsNothing);
+      await tester.tap(find.text('Try Again'));
+      await tester.pump();
+      await tester.pump();
+      expect(repository.keys.toSet(), hasLength(1), reason: 'one attempt');
+    });
+
+    testWidgets('an error the API answered names no connection problem', (
+      tester,
+    ) async {
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException('internal', CaptureProblem.server),
+      );
+      expect(find.text('Something went wrong'), findsOneWidget);
+      expect(find.textContaining('connection'), findsNothing);
       expect(find.text('Try Again'), findsOneWidget);
     });
 

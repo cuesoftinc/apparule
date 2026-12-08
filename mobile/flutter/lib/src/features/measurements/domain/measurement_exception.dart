@@ -28,8 +28,20 @@ class CaptureQcException implements Exception {
 /// Why photos were not measured when no QC hint names it; each has its own
 /// state that says what happened and what to do.
 enum CaptureProblem {
-  /// The network or the pipeline was away: the photos stay and can be resent.
+  /// The connection dropped before the photos were in: they stay and can be
+  /// sent again with the same key.
   network,
+
+  /// The photos uploaded but the measuring failed or took too long; the
+  /// next send is a new attempt with a new key (flows/vault.md).
+  measuring,
+
+  /// The photos uploaded but their result could not be read; sending again
+  /// with the same key reads it.
+  resultsUnreachable,
+
+  /// The API answered with an error no other state names.
+  server,
 
   /// The safety check did not answer, even after the wait for it to start.
   safetyUnavailable,

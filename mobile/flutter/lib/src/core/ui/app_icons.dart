@@ -9,6 +9,7 @@ abstract final class AppIcons {
   static const IconData check = LucideIcons.check;
   static const IconData alert = LucideIcons.triangleAlert;
   static const IconData alertCircle = LucideIcons.circleAlert;
+  static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData heart = LucideIcons.heart;
   static const IconData comment = LucideIcons.messageSquare;
   static const IconData help = LucideIcons.messageSquare;

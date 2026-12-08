@@ -448,6 +448,13 @@ class CaptureViewModel extends _$CaptureViewModel {
       );
     } on CaptureUnavailableException catch (error) {
       if (!ref.mounted) return;
+      // Photos that were in but not measured go again as a new attempt with
+      // a new key: the API answers the old key with the finished session and
+      // takes no photos (flows/vault.md, pipeline slow or down).
+      if (error.problem == CaptureProblem.measuring) {
+        _attemptKey = null;
+        unawaited(_saveDraft());
+      }
       // Both photos stay; the state names the reason and, where sending
       // again can help, offers it.
       state = state.copyWith(
@@ -460,7 +467,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   }
 
   /// "Try Again" on the unavailable step: the same photos and height go again,
-  /// with the same key.
+  /// with the same key, or a new one once the measuring itself failed.
   Future<void> retrySubmit() => _submit();
 
   /// Tape entry instead of the photos: the draft goes, so the vault offers no

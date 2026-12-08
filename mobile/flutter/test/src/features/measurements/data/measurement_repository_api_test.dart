@@ -55,6 +55,7 @@ void main() {
   var created = 0;
   Map<String, dynamic>? createError;
   ResponseBody Function(RequestOptions)? uploadReply;
+  var readsFail = false;
 
   MeasurementRepositoryApi build({
     Duration safetyWait = const Duration(seconds: 120),
@@ -76,6 +77,7 @@ void main() {
 
   setUp(() {
     created = 0;
+    readsFail = false;
     createReply = <String, dynamic>{};
     createError = null;
     uploadReply = null;
@@ -105,6 +107,7 @@ void main() {
         });
       }
       if (path == '/api/v1/sessions/s-1' && options.method == 'GET') {
+        if (readsFail) return stubJson(502, _error('bad_gateway'));
         return stubJson(
           200,
           sessionReads.length > 1 ? sessionReads.removeAt(0) : sessionReads[0],
@@ -290,10 +293,57 @@ void main() {
     await expectLater(
       submit(),
       throwsA(
+        isA<CaptureUnavailableException>()
+            .having((e) => e.reason, 'reason', 'pipeline_busy')
+            // The photos uploaded: a failed measuring is not a lost upload.
+            .having((e) => e.problem, 'problem', CaptureProblem.measuring),
+      ),
+    );
+  });
+
+  test('a capture still processing past the wait failed measuring', () async {
+    sessionReads = [_session(status: 'processing')];
+    await expectLater(
+      submit(),
+      throwsA(
         isA<CaptureUnavailableException>().having(
-          (e) => e.reason,
-          'reason',
-          'pipeline_busy',
+          (e) => e.problem,
+          'problem',
+          CaptureProblem.measuring,
+        ),
+      ),
+    );
+  });
+
+  test('a result that cannot be read is not a lost upload', () async {
+    readsFail = true;
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureUnavailableException>().having(
+          (e) => e.problem,
+          'problem',
+          CaptureProblem.resultsUnreachable,
+        ),
+      ),
+    );
+    expect(
+      api.requests.where(
+        (r) => r.options.method == 'GET' && r.options.path.endsWith('/s-1'),
+      ),
+      hasLength(5),
+    );
+  });
+
+  test('an error the API answered is not a connection problem', () async {
+    uploadReply = (_) => stubJson(500, _error('internal'));
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureUnavailableException>().having(
+          (e) => e.problem,
+          'problem',
+          CaptureProblem.server,
         ),
       ),
     );
@@ -365,7 +415,7 @@ void main() {
           isA<CaptureUnavailableException>().having(
             (e) => e.problem,
             'problem',
-            CaptureProblem.network,
+            CaptureProblem.server,
           ),
         ),
       );

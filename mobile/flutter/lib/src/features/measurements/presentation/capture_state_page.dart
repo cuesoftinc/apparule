@@ -63,6 +63,27 @@ class CaptureStatePage extends StatelessWidget {
         l10n.captureNetworkBody,
         true,
       ),
+      CaptureProblem.measuring => (
+        StateMessageKind.error,
+        AppIcons.ruler,
+        l10n.captureMeasuringFailedTitle,
+        l10n.captureMeasuringFailedBody,
+        true,
+      ),
+      CaptureProblem.resultsUnreachable => (
+        StateMessageKind.error,
+        AppIcons.cloudOff,
+        l10n.captureResultsUnreachableTitle,
+        l10n.captureResultsUnreachableBody,
+        true,
+      ),
+      CaptureProblem.server => (
+        StateMessageKind.error,
+        AppIcons.alertCircle,
+        l10n.captureServerErrorTitle,
+        l10n.captureServerErrorBody,
+        true,
+      ),
       CaptureProblem.safetyUnavailable => (
         StateMessageKind.error,
         AppIcons.alert,

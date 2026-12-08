@@ -377,6 +377,13 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         CaptureProblem.safetyUnavailable,
       );
     }
+    // The API answered, so the connection is not what failed.
+    if (error.response != null) {
+      return CaptureUnavailableException(
+        code ?? 'http_${error.response!.statusCode}',
+        CaptureProblem.server,
+      );
+    }
     return CaptureUnavailableException(code ?? error.type.name);
   }
 
@@ -392,7 +399,14 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         json = response.data!;
         failures = 0;
       } on DioException catch (error) {
-        if (++failures >= 5) throw CaptureUnavailableException(error.type.name);
+        // The photos are in: a read that keeps failing loses the result,
+        // not the upload.
+        if (++failures >= 5) {
+          throw CaptureUnavailableException(
+            error.type.name,
+            CaptureProblem.resultsUnreachable,
+          );
+        }
         await Future<void>.delayed(pollInterval);
         continue;
       }
@@ -411,12 +425,18 @@ class MeasurementRepositoryApi implements MeasurementRepository {
           );
         case 'failed':
           unawaited(_discardQuietly(id));
-          throw CaptureUnavailableException(json['error_code'] as String?);
+          throw CaptureUnavailableException(
+            json['error_code'] as String?,
+            CaptureProblem.measuring,
+          );
       }
       await Future<void>.delayed(pollInterval);
     }
     unawaited(_discardQuietly(id));
-    throw const CaptureUnavailableException('timeout');
+    throw const CaptureUnavailableException(
+      'timeout',
+      CaptureProblem.measuring,
+    );
   }
 
   Future<void> _discardQuietly(String id) async {

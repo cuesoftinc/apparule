@@ -409,6 +409,21 @@
   },
   "captureNetworkTitle": "Couldn’t upload your photos",
   "captureNetworkBody": "Check your connection and try again. Your photos stay on this device until they upload.",
+  "captureMeasuringFailedTitle": "Couldn’t measure your photos",
+  "@captureMeasuringFailedTitle": {
+    "description": "Capture state: the photos uploaded but the measuring failed or took too long (pipeline_busy)."
+  },
+  "captureMeasuringFailedBody": "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+  "captureResultsUnreachableTitle": "Couldn’t get your results",
+  "@captureResultsUnreachableTitle": {
+    "description": "Capture state: the photos uploaded but reading their result kept failing."
+  },
+  "captureResultsUnreachableBody": "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+  "captureServerErrorTitle": "Something went wrong",
+  "@captureServerErrorTitle": {
+    "description": "Capture state: the API answered with an error no other capture state names."
+  },
+  "captureServerErrorBody": "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
   "captureSafetyUnavailableTitle": "The safety check isn’t answering",
   "captureSafetyUnavailableBody": "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
   "capturePausedTitle": "Photo uploads are paused",
