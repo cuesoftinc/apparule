@@ -1,5 +1,7 @@
 """Anny ground truth. Needs torch and anny (requirements-benchmark.txt), so it lives outside tests/ and CI's pytest never collects it: `make benchmark-test`."""
 
+import json
+
 import anny
 import numpy as np
 import pytest
@@ -10,6 +12,8 @@ from benchmark.fields import ADVISORY_CM, out_of_range
 from benchmark.synth.anny_body import AnnyBodies, arm_pose
 
 AVERAGE = dict(age=0.5, muscle=0.5, weight=0.5, height=0.5, proportions=0.5)
+HANG_DEG = 5.0  # the tape's posture (anny_fit.body.DOWN_DEG): arms straight and hanging; the rest pose bends the elbows, and ANSUR's sleeve needs a straight arm
+APEX_ARCS = ("shoulder_to_bust_point", "shoulder_to_under_bust", "shoulder_to_waist", "half_length", "gown_length")
 
 
 @pytest.fixture(scope="module")
@@ -19,7 +23,7 @@ def bodies() -> AnnyBodies:
 
 def taped(bodies: AnnyBodies, gender: float, stature_cm: float, **kw) -> tuple[BodyTape, dict[str, float]]:
     params = bodies.fit_height({**AVERAGE, **kw, "gender": gender}, stature_cm)
-    body = bodies.build(params)
+    body = bodies.build(params, arm_pose(bodies, params, HANG_DEG))
     tape = bodies.tape(body)
     return tape, tape.measure("women" if gender > 0.5 else "men").cm
 
@@ -54,10 +58,10 @@ def ring_of(bodies: AnnyBodies, body) -> tuple[float, float]:
 
 
 @pytest.mark.parametrize("gender, stature, kw", BODIES)
-@pytest.mark.parametrize("abduction", [None, 15.0, 45.0])
+@pytest.mark.parametrize("abduction", [HANG_DEG, 15.0, 45.0])
 def test_the_taped_waist_is_annys_waist_ring_within_the_tolerance_either_way(bodies, gender, stature, kw, abduction):
     params = bodies.fit_height({**AVERAGE, **kw, "gender": gender}, stature)
-    body = bodies.build(params, None if abduction is None else arm_pose(bodies, params, abduction))
+    body = bodies.build(params, arm_pose(bodies, params, abduction))
     ring_z, ring_girth = ring_of(bodies, body)
     tape = bodies.tape(body)
     truth = tape.measure("women" if gender > 0.5 else "men")
@@ -113,9 +117,9 @@ def test_a_skirt_hangs_plumb_and_a_gown_from_the_bust_so_neither_copies_the_trou
 
 
 def test_the_truth_is_the_same_whichever_way_the_arms_are_posed(bodies):
-    """The truth is taped on the posed (photographed) mesh, so the arm pose must not move the trunk's numbers."""
+    """The tape must not move the trunk's numbers with the arms, whatever pose a mesh is taped in (the truth is taped with the arms hanging)."""
     params = bodies.fit_height({**AVERAGE, "gender": 1.0}, 165.0)
-    rest = bodies.tape(bodies.build(params)).measure("women").cm
+    rest = bodies.tape(bodies.build(params, arm_pose(bodies, params, HANG_DEG))).measure("women").cm
     for deg in (15.0, 45.0):
         posed = bodies.tape(bodies.build(params, arm_pose(bodies, params, deg))).measure("women").cm
         for name in ("bust", "under_bust", "waist", "hip", "thigh", "knee", "trouser_length", "shoulder_to_waist"):
@@ -158,3 +162,23 @@ def test_the_generator_logs_only_the_folder_it_wrote_and_keeps_the_truth_on_disk
     assert logged == ["wrote subject_001_women", "wrote subject_002_men"]
     subjects = load_dataset(tmp_path / "set")
     assert [s.sex for s in subjects] == ["women", "men"] and all(s.truth_cm for s in subjects)
+    meta = json.loads((tmp_path / "set" / "subject_001_women" / "truth.json").read_text())["meta"]
+    assert meta["truth_pose"].startswith("arms hanging")
+
+
+def test_retape_rebuilds_each_body_from_its_phenotype_and_tapes_it_arms_down(tmp_path):
+    """A set drawn arms down, re-taped: the rebuilt bodies tape to the stored truth, the old values are kept, the photos are copied."""
+    from benchmark.synth.generate import main
+    from benchmark.synth.retape import main as retape
+
+    assert main([str(tmp_path / "set"), "--count", "2", "--size", "240x320", "--profile", "heldout"]) == 0
+    assert retape(["set", str(tmp_path / "set"), str(tmp_path / "down"), "--workers", "1"]) == 0
+    for name in ("subject_001_women", "subject_002_men"):
+        before = json.loads((tmp_path / "set" / name / "truth.json").read_text())
+        after = json.loads((tmp_path / "down" / name / "truth.json").read_text())
+        assert after["meta"]["measures_front"] == before["measures"] and (tmp_path / "down" / name / "front.jpg").is_file()
+        for k, v in before["measures"].items():
+            # the front lengths run down a section through the bust apex, which can move a vertex over on a body rebuilt from a phenotype
+            # rounded to four places; every other tape lands on the stored truth
+            tol = 1.0 if k in APEX_ARCS and before["sex"] == "women" else 0.15
+            assert after["measures"][k] == pytest.approx(v, abs=tol), (name, k)

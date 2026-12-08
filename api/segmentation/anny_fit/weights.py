@@ -1,4 +1,4 @@
-"""The trained anny_fit_v1 files the service image carries, pinned by SHA-256, and the one step that downloads them.
+"""The trained model files the service image carries (MODEL), pinned by SHA-256, and the one step that downloads them.
 
 Standalone on purpose (standard library only, no imports from this service): the image build copies only this file to fetch the
 weights into ANNY_FIT_MODELS, so that layer is cached until a pin changes. `python weights.py DEST [BASE_URL]` fetches and checks
@@ -11,12 +11,14 @@ import sys
 import urllib.request
 from pathlib import Path
 
-# The release asset folder the image build reads the weights from (anny_fit_v1 trained 4 Dec 2026, SYNTHETIC: Anny captures only).
-BASE_URL = "https://github.com/cuesoftinc/apparule/releases/download/anny-fit-v1"
+# MODEL is anny_fit.estimate.MODEL_FOLDER, its release tag MODEL with hyphens, TRUTH_DEFINITIONS what its meta.json learnt.
+MODEL = "anny_fit_v1_r3"  # trained 8 Dec 2026, SYNTHETIC: Anny captures only
+TRUTH_DEFINITIONS = "2026-12-08: arms hanging, thigh at the gluteal furrow, sleeve outseam"
+BASE_URL = "https://github.com/cuesoftinc/apparule/releases/download/anny-fit-v1-r3"
 FILES = {
-    "meta.json": "1b36d6b948a7ed64fd4dd89e5b30fe4cd1aff4553f405d7ec8243de369f9ed90",
-    "net.npz": "caa6b6ec00ceab70b95cfa165a8f358da119f31f0c706af1d12706970cc63468",
-    "envelope.npz": "f8f8ca218765cf614d25b2dd1ae156ca1bc9580acc3547f69fe49675e4f52489",
+    "meta.json": "6f2d1f68e64871bffda914b955e589dac426e18cc730a1a4bb3894346112ca7b",
+    "net.npz": "514f002dfcfd8ac49f820a67180e9443b3d4995a18e60d12f90cedc2b8ab8bcb",
+    "envelope.npz": "1244a1102a75503fe127f5f8c9ab8d0ec4963b7bd6a3c7d1249ea267a8b7b2e4",
 }
 
 
@@ -36,7 +38,7 @@ def check(dest: Path, files: dict[str, str] = FILES) -> None:
     """Raises WeightsMismatch naming every file that is missing or whose hash is not its pin."""
     bad = [name for name, pin in files.items() if not (dest / name).is_file() or sha256(dest / name) != pin]
     if bad:
-        raise WeightsMismatch(f"{dest}: {', '.join(bad)} missing or not the pinned anny_fit_v1 file")
+        raise WeightsMismatch(f"{dest}: {', '.join(bad)} missing or not the pinned {MODEL} file")
 
 
 def fetch(dest: Path, base_url: str = BASE_URL, files: dict[str, str] = FILES) -> None:
@@ -57,10 +59,10 @@ def fetch(dest: Path, base_url: str = BASE_URL, files: dict[str, str] = FILES) -
 def main(args: list[str]) -> None:
     if args[:1] == ["--check"] and len(args) == 2:
         check(Path(args[1]))
-        print(f"{args[1]}: {len(FILES)} anny_fit_v1 files match their pins")
+        print(f"{args[1]}: {len(FILES)} {MODEL} files match their pins")
     elif len(args) in (1, 2) and not args[0].startswith("-"):
         fetch(Path(args[0]), (args[1] if len(args) == 2 and args[1] else BASE_URL).rstrip("/"))
-        print(f"fetched {len(FILES)} anny_fit_v1 files into {args[0]}")
+        print(f"fetched {len(FILES)} {MODEL} files into {args[0]}")
     else:
         sys.exit("usage: python weights.py DEST [BASE_URL] | --check DEST")
 

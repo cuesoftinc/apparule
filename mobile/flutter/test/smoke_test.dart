@@ -5,6 +5,7 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,8 +24,12 @@ void main() {
     disableTestAnimations(tester);
     // The composition uses the REAL PersistenceService; SharedPreferences
     // has no platform plugin in widget tests (an unmocked read hangs the
-    // seed-fake engagement overlay), so the store is mocked empty.
-    SharedPreferences.setMockInitialValues(const <String, Object>{});
+    // seed-fake engagement overlay), so the store is mocked: the seeded
+    // account has answered the age question, like any restored session.
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
+          true,
+    });
     // Mirrors main_dev.dart's composition (bootstrap itself calls runApp,
     // so the test pumps the identical ProviderScope by hand) — seeded
     // signed in as the §6 test user, the restored-session boot path.

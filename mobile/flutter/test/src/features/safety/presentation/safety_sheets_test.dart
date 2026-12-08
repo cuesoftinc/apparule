@@ -72,6 +72,33 @@ void main() {
     });
   }
 
+  for (final kind in <ReportSubjectKind>[
+    ReportSubjectKind.post,
+    ReportSubjectKind.comment,
+    ReportSubjectKind.liveComment,
+    ReportSubjectKind.reel,
+    ReportSubjectKind.story,
+    ReportSubjectKind.account,
+    ReportSubjectKind.message,
+    ReportSubjectKind.live,
+    ReportSubjectKind.event,
+    ReportSubjectKind.conversation,
+    ReportSubjectKind.ad,
+  ]) {
+    testWidgets('a ${kind.name} report offers Child Safety, sent as '
+        'minor_safety', (tester) async {
+      await open(tester, ReportSubject(kind, 'id-1'));
+      await tester.ensureVisible(find.text('Child Safety'));
+      await tester.tap(find.text('Child Safety'));
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(safety.filedReports.single.reason, ReportReason.minorSafety);
+      expect(safety.filedReports.single.reason.wireName, 'minor_safety');
+      expect(safety.filedReports.single.detail, isNull);
+    });
+  }
+
   testWidgets('Not fashion sends reason other with a note', (tester) async {
     await open(tester, const ReportSubject(ReportSubjectKind.post, 'p1'));
     await tester.tap(find.text('Not fashion'));

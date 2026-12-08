@@ -3,14 +3,16 @@
 #        app-hosting-release.sh rollout <project> <production project> <backend> <commit>
 #        app-hosting-release.sh verify <project> <backend> <commit>
 # preflight: the variables are set, the project is production, the deployer holds every permission the rollout and its
-# read-back use (the backend's Developer Connect repository link and read token included), and the backend exists. rollout: starts the App Hosting rollout of <commit>. verify: the newest rollout
-# of <commit> SUCCEEDED, its build takes all traffic and the backend's address answers.
+# read-back use (the backend's Developer Connect repository link and read token included), the backend exists and the
+# deployer may act as the account it runs as. rollout: starts the App Hosting rollout of <commit>. verify: the newest
+# rollout of <commit> SUCCEEDED, its build takes all traffic and the backend's address answers.
 set -euo pipefail
 mode=${1:-}
 shift || true
 fail() { echo "::error::$*" >&2; exit 1; }
 api_root=${APPHOSTING_API:-https://firebaseapphosting.googleapis.com/v1beta}
 crm_root=${RESOURCE_MANAGER_API:-https://cloudresourcemanager.googleapis.com/v1}
+iam_root=${IAM_API:-https://iam.googleapis.com/v1}
 firebase_tools=firebase-tools@15.32.1
 needed='["firebaseapphosting.backends.list","firebaseapphosting.rollouts.create","firebaseapphosting.rollouts.list","firebaseapphosting.builds.get","firebaseapphosting.traffic.get","serviceusage.services.get","developerconnect.gitRepositoryLinks.get","developerconnect.gitRepositoryLinks.fetchReadToken"]'
 
@@ -42,7 +44,13 @@ case "$mode" in
     [ -z "$missing" ] || fail "the deployer lacks $missing on $1 (cuesoft-iac apparule stack)"
     backend=$(backend_of "$1" "$3")
     [ -n "$backend" ] || fail "$1 has no App Hosting backend $3"
-    echo "web: $(jq -r .name <<<"$backend") at https://$(jq -r .uri <<<"$backend"), the deployer may roll it out"
+    runtime=$(jq -r '.serviceAccount // empty' <<<"$backend")
+    [ -n "$runtime" ] || fail "the App Hosting backend $3 names no account it runs as"
+    acts=$(call --request POST --data '{"permissions":["iam.serviceAccounts.actAs"]}' "$iam_root/projects/-/serviceAccounts/$runtime:testIamPermissions") ||
+      fail "cannot test the deployer's permissions on $runtime"
+    jq -e '(.permissions // []) | index("iam.serviceAccounts.actAs")' >/dev/null <<<"$acts" ||
+      fail "the deployer lacks iam.serviceAccounts.actAs on $runtime, the account $3 runs as (cuesoft-iac apparule stack)"
+    echo "web: $(jq -r .name <<<"$backend") at https://$(jq -r .uri <<<"$backend"), the deployer may roll it out as $runtime"
     ;;
   rollout)
     [ "$#" -eq 4 ] || fail "usage: app-hosting-release.sh rollout <project> <production project> <backend> <commit>"

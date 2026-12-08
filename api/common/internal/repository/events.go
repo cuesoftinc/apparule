@@ -27,10 +27,14 @@ const eventFrom = ` FROM event e` + eventHostJoin + `
 	LEFT JOIN live_stream ls ON ls.id = e.live_stream_id
 	LEFT JOIN event_rsvp r ON r.event_id = e.id AND r.account_id = $1`
 
-// eventListed keeps drafts, cancelled and hidden events, suspended hosts and
-// blocked hosts out of public lists.
-const eventListed = ` e.status = 'published' AND NOT e.hidden_by_moderation
+// eventShown keeps drafts, cancelled and hidden events, suspended hosts and
+// blocked hosts from the viewer.
+const eventShown = ` e.status = 'published' AND NOT e.hidden_by_moderation
 	AND (ha.id IS NULL OR (ha.suspended_at IS NULL AND ha.parent_held IS NOT TRUE AND NOT app_blocked(ha.id, $1)))`
+
+// eventListed is eventShown for public lists, which also leave out hosts the
+// viewer may not discover (D72).
+var eventListed = eventShown + ` AND (ha.id IS NULL OR` + discoverableFor("$1", "ha") + `)`
 
 func scanEvent(r pgx.Row) (*model.Event, error) {
 	var e model.Event

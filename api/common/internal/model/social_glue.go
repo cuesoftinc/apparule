@@ -51,6 +51,9 @@ type QueuePreview struct {
 	ThumbURL       *string        `json:"thumb_url"`
 	AuthorUsername *string        `json:"author_username"`
 	Messages       []EvidenceLine `json:"messages,omitempty"`
+	// ConversationKind is direct or group on a conversation report: a group
+	// report offers remove_member.
+	ConversationKind *string `json:"conversation_kind,omitempty"`
 }
 
 // EvidenceLine is one held message: the reported one and the lines around it.
@@ -61,4 +64,7 @@ type EvidenceLine struct {
 	Body      *string   `json:"body"`
 	Reported  bool      `json:"reported"`
 	CreatedAt time.Time `json:"created_at"`
+	// SharedRef is the look, Reel or story a shared message pointed to, kept
+	// for staff after the message is removed.
+	SharedRef *SharedRef `json:"shared_ref,omitempty"`
 }

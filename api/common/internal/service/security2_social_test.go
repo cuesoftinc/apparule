@@ -149,7 +149,10 @@ func TestSecurity2NearMeDoesNotRankByAMinorsLocation(t *testing.T) {
 		t.Fatalf("adults: home Lagos ranks %v, want Lagos first", got)
 	}
 
-	// A 13 to 17 designer and an unbanded one rank the same wherever the viewer lives.
+	// A 13 to 17 designer and an unbanded one rank the same wherever the viewer lives
+	// (the viewer follows them, so an adult sees their looks in Explore at all, D72).
+	g.follow(t, viewer, abuja)
+	g.follow(t, viewer, lagos)
 	g.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, abuja.AccountID)
 	g.exec(t, `UPDATE account SET age_band = NULL WHERE id = $1`, lagos.AccountID)
 	var orders [][]string

@@ -45,7 +45,11 @@ GoRouter router(Ref ref) {
     // synchronous redirect below has a resolved value by the time a
     // sign-in lands — the redirect itself must not await.
     ..listen(firstActionFlagProvider, (previous, next) {})
-    ..listen(ageGateProvider, (previous, next) {})
+    // The age answer is read for each account that signs in; the sign-in
+    // redirect waits for it, so its landing re-evaluates the redirect.
+    ..listen(ageGateProvider, (previous, next) {
+      sessionRefresh.value++;
+    })
     // The hold follows the account's approval as it is read again, and the
     // device remembers an account it read as needing no approval, so a cold
     // start that cannot read it yet lets in only that account.
@@ -119,15 +123,24 @@ GoRouter router(Ref ref) {
       if (parentHeld(ref)) {
         return state.matchedLocation == holdLocation ? null : holdLocation;
       }
+      // Every account that has not answered the age question answers it
+      // before anything else, whatever this device saw before, on a sign-in
+      // or a restored session alike. The answer is read for this account:
+      // a read that fails lets it go on.
+      final age = ref.read(ageGateProvider);
+      final ageDone = age.isLoading || (age.value ?? true);
+      if (!ageDone) {
+        return state.matchedLocation == ageLocation ? null : ageLocation;
+      }
       if (signingIn || state.matchedLocation == holdLocation) {
+        // A sign-in waits while this account's answer loads (a previous
+        // account's answer may still be held).
+        if (age.isLoading) return null;
         // First sign-in hands off to the C1b interstitial (pages.md
         // C1b); an unresolved flag reads as seen — never strand a
         // sign-in on an extra screen it may already have dismissed.
         final firstActionSeen = ref.read(firstActionFlagProvider).value ?? true;
-        if (firstActionSeen) return homeLocation;
-        // A first sign-in answers the age step before the interstitial.
-        final ageDone = ref.read(ageGateProvider).value ?? true;
-        return ageDone ? firstActionLocation : ageLocation;
+        return firstActionSeen ? homeLocation : firstActionLocation;
       }
       return null;
     },

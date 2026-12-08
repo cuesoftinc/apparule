@@ -814,7 +814,8 @@ export class LiveStore {
     let rows = this.events
       .map((e) => e.event)
       .filter((e) => e.status === "published" || e.host.username === viewer)
-      .filter((e) => !this.hidden(viewer, e.host.username));
+      .filter((e) => !this.hidden(viewer, e.host.username))
+      .filter((e) => getStore().discoverableBy(viewer, e.host.username));
     if (q.city) rows = rows.filter((e) => e.venue?.city === q.city);
     if (q.week) rows = rows.filter((e) => e.fashion_week?.slug === q.week);
     if (q.from) rows = rows.filter((e) => e.starts_at >= q.from!);
@@ -957,7 +958,11 @@ export class LiveStore {
     const week = this.weeks.find((w) => w.slug === slug);
     if (!week) throw new MockApiError("not_found", "Not found", 404);
     const events = this.events
-      .filter((e) => e.event.fashion_week?.slug === slug)
+      .filter(
+        (e) =>
+          e.event.fashion_week?.slug === slug &&
+          getStore().discoverableBy(viewer, e.event.host.username),
+      )
       .map((e) => this.eventView(viewer, e))
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     const runways = this.streams

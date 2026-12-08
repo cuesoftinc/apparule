@@ -40,8 +40,10 @@ class AppResendRow extends StatelessWidget {
     final radius = BorderRadius.circular(ios ? radii.md : radii.full);
     final counting = countdownLabel != null;
 
-    return SizedBox(
-      height: height,
+    // The row keeps its designed height and grows only when large text
+    // wraps the countdown.
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: AppSpaceTokens.s4,
@@ -55,12 +57,15 @@ class AppResendRow extends StatelessWidget {
             ),
           ),
           if (counting)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                countdownLabel!,
-                style: typography.bodyStrong.copyWith(
-                  color: colors.textSecondary,
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  countdownLabel!,
+                  textAlign: TextAlign.center,
+                  style: typography.bodyStrong.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
             )

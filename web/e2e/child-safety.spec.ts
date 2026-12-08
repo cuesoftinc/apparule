@@ -269,13 +269,12 @@ test.describe("Child safety standards", () => {
       "On their profile, tap More (⋯) and choose Block (followed by their @handle).",
       "After a report, tap Block (followed by their name) when the Report sent sheet offers it.",
       "To unblock, open Settings, then Account and Data, Privacy and Consent and Blocked Accounts.",
-      "Staff hide the post, Reel, comment or story, or suspend the account behind it.",
+      "Staff hide the post, Reel, comment, story or event, end the live stream, stop the account from messaging or suspend it.",
     ])
       await expect(main).toContainText(line);
     for (const gone of [
       "asks for a parent or guardian’s email and a tick",
       "group member",
-      "end the live stream",
     ])
       await expect(main).not.toContainText(gone);
   });

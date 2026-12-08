@@ -225,16 +225,39 @@ func (s *Services) ActOnReport(ctx context.Context, p *Principal, id, action str
 }
 
 // staffActions says which subjects each action applies to; live_comment is a
-// live report whose subject is a chat message.
+// live report whose subject is a chat message. A conversation report (a chat or
+// a group) names the account it acts on, and the held messages it removes.
 var staffActions = map[string][]string{
 	"hide_post":          {"post", "reel", "comment", "live_comment"},
 	"hide_story":         {"story"},
 	"hide_event":         {"event"},
 	"cut_live":           {"live"},
 	"pause_ad":           {"ad"},
-	"restrict_messaging": {"message", "account", "comment", "story", "post", "reel", "live", "live_comment"},
-	"suspend_account":    {"post", "reel", "comment", "account", "story", "live", "live_comment", "event", "message", "ad"},
+	"remove_message":     {"message", "conversation"},
+	"remove_member":      {"conversation"},
+	"restrict_messaging": {"message", "conversation", "account", "comment", "story", "post", "reel", "live", "live_comment"},
+	"suspend_account":    {"post", "reel", "comment", "account", "story", "live", "live_comment", "event", "message", "conversation", "ad"},
 	"dismiss":            {"post", "reel", "comment", "account", "story", "live", "live_comment", "event", "message", "conversation", "ad"},
+}
+
+// maxRemovedMessages bounds one removal: a conversation report holds its last 20 lines.
+const maxRemovedMessages = 20
+
+// StaffAction is one staff decision on a report: the action, the days of a
+// restrict_messaging, and for a conversation report the account it acts on
+// (an id or a username of a member) and the held messages remove_message takes.
+type StaffAction struct {
+	Action     string
+	Days       int
+	Account    string
+	MessageIDs []string
+}
+
+// staffAfter is what an action leaves for after the commit: stored objects to
+// delete and the members to ping.
+type staffAfter struct {
+	keys []string
+	ping pingList
 }
 
 func effectiveKind(kind, subjectID string) string {
@@ -244,13 +267,19 @@ func effectiveKind(kind, subjectID string) string {
 	return kind
 }
 
-// ActOnReportDays applies a staff action to a report and answers every other
+// ActOnReportDays is ActOnReportWith for an action that names no member or message.
+func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action string, days int) (*model.Report, error) {
+	return s.ActOnReportWith(ctx, p, id, StaffAction{Action: action, Days: days})
+}
+
+// ActOnReportWith applies a staff action to a report and answers every other
 // open report on the same subject the same way. Each stores who did it and when
 // (A-6, D86); a dismissal also drops the evidence hold.
-func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action string, days int) (*model.Report, error) {
+func (s *Services) ActOnReportWith(ctx context.Context, p *Principal, id string, a StaffAction) (*model.Report, error) {
 	if err := requireStaff(p); err != nil {
 		return nil, err
 	}
+	action, days := a.Action, a.Days
 	if action != "approve_upload" {
 		if _, ok := staffActions[action]; !ok {
 			return nil, invalid("action is not one staff can take")
@@ -278,9 +307,47 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 	if action != "restrict_messaging" {
 		days = 0
 	}
+	account := strings.TrimSpace(a.Account)
+	if account != "" && (kind != "conversation" || action == "dismiss" || action == "remove_message") {
+		return nil, invalid("account names a member of a reported conversation for restrict_messaging, suspend_account or remove_member")
+	}
+	var messageIDs []string
+	if len(a.MessageIDs) > 0 {
+		if kind != "conversation" || action != "remove_message" {
+			return nil, invalid("message_ids are the held messages remove_message takes on a conversation report")
+		}
+		if len(a.MessageIDs) > maxRemovedMessages {
+			return nil, invalid("remove_message takes at most 20 messages")
+		}
+		seen := map[string]bool{}
+		for _, m := range a.MessageIDs {
+			m = strings.ToLower(strings.TrimSpace(m))
+			if !validID(m) {
+				return nil, invalid("message_ids must be message ids")
+			}
+			if !seen[m] {
+				seen[m] = true
+				messageIDs = append(messageIDs, m)
+			}
+		}
+	}
+	if kind == "conversation" {
+		switch action {
+		case "remove_message":
+			if len(messageIDs) == 0 {
+				return nil, invalid("remove_message on a conversation report names the held messages in message_ids")
+			}
+		case "restrict_messaging", "suspend_account", "remove_member":
+			if account == "" {
+				return nil, invalid("a conversation report names the member to act on in account")
+			}
+		}
+	}
 	var out *model.Report
 	var dropped []string
+	var after staffAfter
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		after = staffAfter{}
 		r, err := repository.GetReport(ctx, tx, id)
 		if err != nil {
 			return err
@@ -293,14 +360,16 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 			return invalid("that action does not apply to a " + eff + " report")
 		}
 		// Read before the rows close: every person whose report this answers.
-		// A block signal answers no one's report.
+		// A block signal answers no one's report, and dismissing another report
+		// leaves a child safety report open.
 		var reporters []string
 		if r.Reason != "blocked" {
-			if reporters, err = repository.OpenReporters(ctx, tx, r.SubjectKind, r.SubjectID); err != nil {
+			keep := action == "dismiss" && r.Reason != "minor_safety"
+			if reporters, err = repository.OpenReporters(ctx, tx, r.SubjectKind, r.SubjectID, keep); err != nil {
 				return err
 			}
 		}
-		if err := s.applyStaffAction(ctx, tx, r, eff, action, days); err != nil {
+		if err := s.applyStaffAction(ctx, tx, r, eff, StaffAction{Action: action, Days: days, Account: account, MessageIDs: messageIDs}, &after); err != nil {
 			return err
 		}
 		if err := repository.ActOnReportDays(ctx, tx, id, action, days, p.AccountID); err != nil {
@@ -327,9 +396,10 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 	if err != nil {
 		return nil, err
 	}
-	for _, k := range dropped {
+	for _, k := range append(dropped, after.keys...) {
 		_ = s.Store.Delete(ctx, k)
 	}
+	after.ping.send(ctx, s)
 	return s.reportOut(ctx, out), nil
 }
 
@@ -372,10 +442,27 @@ func contains(list []string, v string) bool {
 	return false
 }
 
-func (s *Services) applyStaffAction(ctx context.Context, tx pgx.Tx, r *model.Report, eff, action string, days int) error {
+func (s *Services) applyStaffAction(ctx context.Context, tx pgx.Tx, r *model.Report, eff string, a StaffAction, after *staffAfter) error {
+	action, days := a.Action, a.Days
 	switch action {
 	case "dismiss":
 		return nil
+	case "remove_message":
+		if eff == "message" {
+			return s.removeMessages(ctx, tx, "", []string{r.SubjectID}, after)
+		}
+		held, err := repository.HeldMessageIDs(ctx, tx, r.SubjectKind, r.SubjectID)
+		if err != nil {
+			return err
+		}
+		for _, m := range a.MessageIDs {
+			if !held[m] {
+				return invalid("message_ids names a message this report does not hold")
+			}
+		}
+		return s.removeMessages(ctx, tx, r.SubjectID, a.MessageIDs, after)
+	case "remove_member":
+		return s.removeGroupMember(ctx, tx, r.SubjectID, a.Account, after)
 	case "hide_post":
 		if eff == "comment" {
 			return repository.HideComment(ctx, tx, r.SubjectID)
@@ -396,6 +483,11 @@ func (s *Services) applyStaffAction(ctx context.Context, tx pgx.Tx, r *model.Rep
 	owner, err := repository.SubjectOwner(ctx, tx, eff, r.SubjectID)
 	if err != nil {
 		return err
+	}
+	if eff == "conversation" {
+		if owner, err = s.reportedMember(ctx, tx, r.SubjectID, a.Account); err != nil {
+			return err
+		}
 	}
 	if owner == "" {
 		return invalid("this report names no account to act on")

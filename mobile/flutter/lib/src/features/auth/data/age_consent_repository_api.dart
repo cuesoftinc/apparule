@@ -14,15 +14,10 @@ class AgeConsentRepositoryApi implements AgeConsentRepository {
   final Dio _dio;
 
   @override
-  Future<bool> isDone() async {
-    try {
-      final response = await _dio.get<Map<String, dynamic>>('/api/v1/me');
-      return response.data?['age_band'] != null;
-    } on DioException {
-      // Signed out, or offline: the router asks again once there is a session.
-      return false;
-    }
-  }
+  Future<bool> isDone() => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/me');
+    return response.data?['age_band'] != null;
+  });
 
   @override
   Future<void> confirmAdult() => _put(<String, Object?>{'band': '18_plus'});

@@ -1561,3 +1561,126 @@ describe("post price currency (C37, C72)", () => {
     expect(post.currency).toBe("");
   });
 });
+
+describe("staff actions on chat reports refuse what the API refuses", () => {
+  const staffName = () => store.accounts.find((a) => a.is_staff)!.username;
+  const convOf = (kind: "direct" | "group") =>
+    store.chat.conversations.find(
+      (c) =>
+        c.kind === kind &&
+        store.chat.messages.some(
+          (m) => m.conversation_id === c.id && m.kind !== "system",
+        ),
+    )!;
+  const lines = (conv: string) =>
+    store.chat.messages.filter(
+      (m) => m.conversation_id === conv && m.kind !== "system" && !m.deleted,
+    );
+
+  it("a conversation report holds the chat's lines and its kind", () => {
+    const group = convOf("group");
+    const r = store.fileReport(
+      "kiki.adeyemi",
+      "conversation",
+      group.id,
+      "harassment",
+    );
+    expect(r.preview?.conversation_kind).toBe("group");
+    expect(r.preview?.messages?.length).toBeGreaterThan(0);
+    expect(r.preview?.messages?.map((m) => m.id)).toEqual(
+      lines(group.id)
+        .filter((m) => m.visible_at <= Date.now())
+        .sort((a, b) => a.created_at - b.created_at)
+        .slice(-20)
+        .map((m) => m.id),
+    );
+  });
+
+  it("remove_member on a one-to-one chat is refused", () => {
+    const direct = convOf("direct");
+    const other = direct.members.find((m) => m.username !== "kiki.adeyemi")!;
+    const r = store.fileReport(
+      "kiki.adeyemi",
+      "conversation",
+      direct.id,
+      "harassment",
+    );
+    expect(() =>
+      store.actOnReport(r.id, staffName(), "remove_member", {
+        account: other.username,
+      }),
+    ).toThrow(MockApiError);
+    expect(
+      store.moderationQueue(staffName()).find((x) => x.id === r.id)?.status,
+    ).toBe("open");
+  });
+
+  it("remove_message takes only lines the report holds", () => {
+    const group = convOf("group");
+    const r = store.fileReport(
+      "kiki.adeyemi",
+      "conversation",
+      group.id,
+      "harassment",
+    );
+    const heldIds = r.preview!.messages!.map((m) => m.id);
+    const outside = store.chat.messages.find(
+      (m) => m.conversation_id !== group.id && !m.deleted,
+    )!;
+    expect(() =>
+      store.actOnReport(r.id, staffName(), "remove_message", {
+        message_ids: [heldIds[0]!, outside.id],
+      }),
+    ).toThrow(MockApiError);
+    expect(outside.deleted).toBe(false);
+    expect(store.chat.messages.find((m) => m.id === heldIds[0])!.deleted).toBe(
+      false,
+    );
+    const done = store.actOnReport(r.id, staffName(), "remove_message", {
+      message_ids: [heldIds[0]!],
+    });
+    expect(done.action).toBe("remove_message");
+    expect(store.chat.messages.find((m) => m.id === heldIds[0])!.deleted).toBe(
+      true,
+    );
+  });
+
+  it("a member staff act on must be in the reported chat", () => {
+    const group = convOf("group");
+    const r = store.fileReport(
+      "kiki.adeyemi",
+      "conversation",
+      group.id,
+      "harassment",
+    );
+    const stranger = store.accounts.find(
+      (a) => !group.members.some((m) => m.username === a.username),
+    )!;
+    expect(() =>
+      store.actOnReport(r.id, staffName(), "suspend_account", {
+        account: stranger.username,
+      }),
+    ).toThrow(MockApiError);
+    const member = group.members.find((m) => m.username !== "kiki.adeyemi")!;
+    expect(
+      store.actOnReport(r.id, staffName(), "remove_member", {
+        account: member.username,
+      }).action,
+    ).toBe("remove_member");
+  });
+
+  it("End Live Stream does not apply to a live stream chat comment", () => {
+    const r = store.fileReport(
+      "kiki.adeyemi",
+      "live",
+      "live_comment:lc-1",
+      "harassment",
+    );
+    expect(() => store.actOnReport(r.id, staffName(), "cut_live")).toThrow(
+      MockApiError,
+    );
+    expect(store.actOnReport(r.id, staffName(), "hide_post").action).toBe(
+      "hide_post",
+    );
+  });
+});

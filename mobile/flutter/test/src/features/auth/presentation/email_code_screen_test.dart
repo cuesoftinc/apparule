@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/email_sign_in_draft.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
@@ -38,7 +39,15 @@ Future<void> _bootToCodeStep(
   WidgetTester tester, {
   AuthRepositoryFake? repository,
 }) async {
-  await pumpBootedApp(tester, authRepository: repository);
+  // A first sign-in: the account has not answered the age question.
+  await pumpBootedApp(
+    tester,
+    authRepository: repository,
+    preferences: <String, Object>{
+      AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
+          false,
+    },
+  );
   await tester.tap(find.text('Continue with Email'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), 'grace@example.com');

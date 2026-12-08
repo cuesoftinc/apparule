@@ -615,6 +615,9 @@ const Map<String, String> _pictureRows = <String, String>{
   'lib/src/features/feed/presentation/post_detail_screen.dart':
       "post detail on wide windows: the post's media pane beside its "
       'details and comments pane, a two-pane screen',
+  'lib/src/features/orders/presentation/pad/orders_pad.dart':
+      'the iPad Orders list across the region: order cards in columns, '
+      "each with its look's thumbnail, a card list and not a grid",
 };
 
 /// What a picture is drawn with.

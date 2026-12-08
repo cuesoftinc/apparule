@@ -86,6 +86,13 @@ bool _isAdsForm(String path) =>
 bool _under(String path, String prefix) =>
     path == prefix || path.startsWith('$prefix/');
 
+/// Sign-in and the first-run pages lay themselves out across the whole
+/// window (C84): full-bleed media beside or above the copy and the form.
+bool _isWholeWindow(String path) =>
+    _under(path, '/signin') ||
+    _under(path, '/welcome') ||
+    _under(path, '/onboarding');
+
 AdaptiveDestination? _destinationOf(
   String path, {
   bool captureResults = false,
@@ -115,7 +122,8 @@ AdaptiveDestination? _destinationOf(
   return null;
 }
 
-/// The Orders list beside an order, its thread or its pages (expanded).
+/// The Orders list beside an order, its thread or its pages, or one of them
+/// across the region where two panes do not fit.
 bool _isOrdersPanes(String path) =>
     _under(path, '/orders') || path.startsWith('/messages/order/');
 
@@ -150,18 +158,25 @@ AdaptiveSpec adaptiveSpecFor(
       path == '/create/reel') {
     kind = AdaptiveFrameKind.region;
     immersive = true;
-  } else if (expanded && _under(path, '/messages') && path != '/messages/new') {
+  } else if (_isWholeWindow(path)) {
+    kind = AdaptiveFrameKind.region;
+  } else if (_under(path, '/messages')) {
+    // Messages, its threads and New Message lay themselves out across the
+    // region: the list beside the thread, or one page across it (C84).
+    kind = AdaptiveFrameKind.region;
+  } else if (_under(path, '/request')) {
     kind = AdaptiveFrameKind.region;
   } else if (expanded && _under(path, '/settings')) {
     kind = AdaptiveFrameKind.region;
-  } else if (expanded &&
-      (path == '/notifications' || path == '/profile' || path == '/vault')) {
+  } else if (path == '/notifications') {
+    kind = AdaptiveFrameKind.region;
+  } else if (expanded && (path == '/profile' || path == '/vault')) {
     kind = AdaptiveFrameKind.region;
   } else if (_under(path, '/discover') || _under(path, '/explore')) {
     column = AdaptiveColumn.discover;
   } else if (expanded && _under(path, '/post')) {
     column = AdaptiveColumn.post;
-  } else if (expanded && _isOrdersPanes(path)) {
+  } else if (_isOrdersPanes(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (results) {
     // C84: the measurements fill the region beside the rail.

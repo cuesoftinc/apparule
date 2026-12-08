@@ -77,6 +77,7 @@ url=${*: -1}
 for arg in "$@"; do [ "$arg" = --config ] && cat >"$STATE/curl.config"; done
 echo "$url" >>"$STATE/curl.calls"
 case "$url" in
+  */serviceAccounts/*:testIamPermissions) cat "$STATE/actas.json" ;;
   *:testIamPermissions) cat "$STATE/perms.json" ;;
   */locations/-/backends) cat "$STATE/backends.json" ;;
   */rollouts\?*) cat "$STATE/rollouts.json" ;;
@@ -310,8 +311,10 @@ check "target: a web project other than production refuses" 1 $s "FIREBASE_PROJE
 
 # The production backend, its rollouts (newest of the release commit C), their builds and the traffic.
 BACKEND=projects/apparule-website/locations/us-central1/backends/apparule-website
+RUNTIME=firebase-app-hosting-compute@apparule-website.iam.gserviceaccount.com
 web_state() {
-  jq -n --arg n "$BACKEND" '{backends:[{name:$n, uri:"apparule-website--apparule-website.us-central1.hosted.app"}]}' >"$STATE/backends.json"
+  jq -n --arg n "$BACKEND" --arg a "$RUNTIME" '{backends:[{name:$n, uri:"apparule-website--apparule-website.us-central1.hosted.app", serviceAccount:$a}]}' >"$STATE/backends.json"
+  jq -n '{permissions:["iam.serviceAccounts.actAs"]}' >"$STATE/actas.json"
   jq -n '{permissions:["firebaseapphosting.backends.list","firebaseapphosting.rollouts.create","firebaseapphosting.rollouts.list","firebaseapphosting.builds.get","firebaseapphosting.traffic.get","serviceusage.services.get","developerconnect.gitRepositoryLinks.get","developerconnect.gitRepositoryLinks.fetchReadToken"]}' >"$STATE/perms.json"
   jq -n --arg n "$BACKEND" '{rollouts:[
       {name:($n + "/rollouts/r1"), build:($n + "/builds/b1"), state:"SUCCEEDED", createTime:"2026-12-08T10:00:00Z"},
@@ -323,7 +326,7 @@ web_state() {
 run_web() { env PATH="$work/bin:$PATH" "$web" "$@" >"$STATE/out" 2>&1; }
 
 fresh; web_state; run_web preflight apparule-website apparule-website apparule-website; s=$?
-check "web preflight: variables, permissions and the backend pass" 0 $s "the deployer may roll it out"
+check "web preflight: variables, permissions, the backend and its account pass" 0 $s "the deployer may roll it out as $RUNTIME"
 if ! { grep -qi '^header = "authorization' "$STATE/curl.config" && grep -q stub-access-token "$STATE/curl.config" &&
   ! grep -q stub-access-token "$STATE/curl.calls"; }; then
   failed=$((failed + 1)); echo "FAIL web preflight: the token is not passed on stdin only"
@@ -336,6 +339,12 @@ for permission in developerconnect.gitRepositoryLinks.fetchReadToken developerco
   run_web preflight apparule-website apparule-website apparule-website; s=$?
   check "web preflight: a deployer without $permission refuses" 1 $s "the deployer lacks $permission"
 done
+fresh; web_state; echo '{}' >"$STATE/actas.json"
+run_web preflight apparule-website apparule-website apparule-website; s=$?
+check "web preflight: a deployer that may not act as the backend's account refuses" 1 $s "the deployer lacks iam.serviceAccounts.actAs on $RUNTIME"
+fresh; web_state; jq 'del(.backends[0].serviceAccount)' "$STATE/backends.json" >"$STATE/b" && mv "$STATE/b" "$STATE/backends.json"
+run_web preflight apparule-website apparule-website apparule-website; s=$?
+check "web preflight: a backend that names no account refuses" 1 $s "names no account it runs as"
 fresh; web_state; run_web preflight apparule-website apparule-website ""; s=$?
 check "web preflight: no FIREBASE_APPHOSTING_BACKEND_ID refuses" 1 $s "no FIREBASE_APPHOSTING_BACKEND_ID variable"
 fresh; web_state; run_web preflight apparule-website apparule-website apparule-web; s=$?

@@ -244,6 +244,7 @@ func TestForYouAndFollowingReels(t *testing.T) {
 	bo := e.designer(t, "bo")
 	cy := e.designer(t, "cy")
 	viewer := e.user(t, "viewer")
+	e.exec(t, `UPDATE account SET age_band = '18_plus'`) // everyone here answered 18 or older (D72)
 	e.follow(t, viewer, ada)
 	e.follow(t, viewer, bo)
 	mk := func(who *service.Principal, caption string, age time.Duration) string {

@@ -15,6 +15,7 @@ import {
 import { env } from "@/config/env";
 import type { Account } from "@/models";
 import { moveComposerDraft } from "@/lib/composer-draft";
+import { recordConsentOnce, withConsent } from "@/models/repositories/consent";
 import type {
   AuthProviderAdapter,
   EmailCodeRequestResult,
@@ -83,6 +84,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [provider]);
+
+  // C116: the sign-in line is consent; an account without a record gets one.
+  useEffect(() => {
+    if (!account) return;
+    let cancelled = false;
+    void recordConsentOnce(account).then((records) => {
+      if (cancelled || records.length === 0) return;
+      setAccount((current) =>
+        current?.id === account.id ? withConsent(current, records) : current,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [account]);
 
   const signInWithGoogle = useCallback(async (): Promise<SignInResult> => {
     const result = await provider.signInWithGoogle();

@@ -24,12 +24,13 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
-import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
+import 'package:apparule/src/features/orders/presentation/pad/request_layout.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_pad.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -223,9 +224,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     }
 
     if (pad) {
-      return PadPage(
+      final look = state.value?.post.media.firstOrNull?.url;
+      return RequestPadLayout(
         title: l10n.profileRequestOutfit,
         onBack: back,
+        image: look == null ? null : seedMediaImage(look),
         body: switch (state) {
           AsyncData() => step!.body,
           AsyncError() => PadStepFrame(
@@ -1026,10 +1029,13 @@ class _SuccessView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (context.windowClass.hasRail) {
-      return PadRequestSent(
+      return RequestSentPad(
+        title: context.l10n.profileRequestOutfit,
         designer: designerUsername,
+        lookUrl: order.post.thumbUrl,
         onViewOrder: () =>
             OrderDetailRoute(id: order.id).pushReplacement(context),
+        onBackToFeed: () => const HomeRoute().go(context),
       );
     }
     final l10n = context.l10n;

@@ -6,6 +6,11 @@ reads both photos' features (anny_fit/features.py) and predicts every measure di
 (anny_fit/tape.py, the same tape that measures the truth). Each measure is taken from the direct prediction, from the tape, or their
 mean, whichever scored best on held-out training captures (never the benchmark sets).
 
+Every measure is taped with the arms hanging (anny_fit.tape), the way the truth it learnt is taped (meta `truth_pose`); a model whose truth was
+taped another way (`truth_pose`, `truth_definitions`) is not loaded. A typed weight never changes a number: the model's `weight_gate` (fitted on
+real people's tape, dataset_validation/accuracy.py) withholds a girth it does not release, or whose photo reading lies more than `sigmas`
+of the height-and-weight guess's spread from that guess: it could not be measured well.
+
 It fails closed. A capture is refused, with no measures, when one photo lies outside what the model was trained on whatever the other
 photo shows (anny_fit/envelope.py: arms beyond the trained angles, or a view unlike the training views), when the ensemble's members
 disagree more than they did on all but 1% of held-out training captures, when the body cannot be taped, or when the posed body does not
@@ -25,19 +30,24 @@ from anny_fit.dataset import FITTED
 from anny_fit.envelope import ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, Envelope
 from anny_fit.features import to_cm
 from anny_fit.regress import MLPEnsemble
+from benchmark.body_truth import TRUTH_DEFINITIONS
 from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
 
 if TYPE_CHECKING:
     from anny_fit.tape import FittedBody
 
 SOURCES = ("direct", "mesh", "mean")
+TRUTH_POSE = "down"  # the pose the model's truth is taped in, the one anny_fit.tape tapes the fitted body in
 LOW_CONFIDENCE, BODY_UNREADABLE, POOR_FIT = "low_confidence", "body_unreadable", "poor_fit"
 REFUSALS = (ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, LOW_CONFIDENCE, BODY_UNREADABLE, POOR_FIT)
 
 
+MODEL_FOLDER = f"{METHOD}_r3"  # the model trained on the truth of TRUTH_DEFINITIONS (8 Dec 2026); earlier folders hold models of earlier truths
+
+
 def default_model_dir() -> Path:
-    """ANNY_FIT_MODELS when set, else ~/work/apparule-ml/models/anny_fit_v1 (the weights are never in the repository)."""
-    return Path(os.environ.get("ANNY_FIT_MODELS") or Path.home() / "work" / "apparule-ml" / "models" / METHOD)
+    """ANNY_FIT_MODELS when set, else ~/work/apparule-ml/models/anny_fit_v1_r3 (the weights are never in the repository)."""
+    return Path(os.environ.get("ANNY_FIT_MODELS") or Path.home() / "work" / "apparule-ml" / "models" / MODEL_FOLDER)
 
 
 class ModelMissing(FileNotFoundError):
@@ -60,6 +70,7 @@ class CaptureFit:
     residual: float | None = None  # how far the posed body is from the photos (anny_fit/refine.py)
     refinement: object | None = field(default=None, repr=False)  # the Refinement: arm poses and cameras
     body: "FittedBody | None" = field(default=None, repr=False)
+    withheld: list[str] = field(default_factory=list)  # measures a typed weight's gate did not release: they could not be measured well
 
     def write_body(self, folder: Path, faces: np.ndarray) -> dict[str, Path]:
         """body.obj, body.glb (rest pose, metres; z up for the obj, y up for the glb) and fit.json (method and measure sources only); returns the paths."""
@@ -99,6 +110,12 @@ class AnnyFit:
         for key in ("confidence_floor", "residual_ceiling", "envelope"):
             if key not in self.meta:
                 raise ModelMissing(f"{self.dir}/meta.json has no {key}: a model without its refusal limits is not used")
+        if self.meta.get("truth_pose") != TRUTH_POSE:
+            raise ModelMissing(f"{self.dir}: trained on truth taped {self.meta.get('truth_pose', 'on the front-pose mesh')}, not arms down; retrain on re-taped sets")
+        if self.meta.get("truth_definitions") != TRUTH_DEFINITIONS:
+            learnt = self.meta.get("truth_definitions") or "an earlier definition"
+            raise ModelMissing(f"{self.dir}: trained on truth of {learnt}, not {TRUTH_DEFINITIONS}; retrain on re-taped sets")
+        self.gate = self.meta.get("weight_gate")
         envelope_path = self.dir / "envelope.npz"
         if not envelope_path.is_file():
             raise ModelMissing(f"{self.dir}: no envelope.npz: a model without its envelope is not used")
@@ -160,9 +177,10 @@ class AnnyFit:
 
     # -- the whole fit ------------------------------------------------------
 
-    def fit(self, raw: np.ndarray, height_cm: float, sex: str, obs: dict | None = None) -> CaptureFit:
+    def fit(self, raw: np.ndarray, height_cm: float, sex: str, obs: dict | None = None, weight_kg: float | None = None) -> CaptureFit:
         """`obs` is the two photos' observations (anny_fit/observations.py). Without them there is no body: the measures are the direct
-        prediction alone, which is what a test or the training of the routes uses; the service always gives them."""
+        prediction alone, which is what a test or the training of the routes uses; the service always gives them. `weight_kg` is the
+        weight the person typed, if any: with the model's weight gate it withholds the girths that could not be measured well (`gated`)."""
         direct, fitted, spread = self.predict(raw, height_cm, sex)
         names = TEMPLATES[sex]
         agreement = capture_agreement(spread, names)
@@ -191,8 +209,13 @@ class AnnyFit:
                 measures[n], source[n] = direct[n], "direct"
             gap = abs(direct[n] - taped[n]) if has_mesh else 0.0
             confidence[n] = reliability(spread[n], gap, n)
+        withheld: list[str] = []
+        if weight_kg is not None and self.gate:
+            measures, withheld = gated(measures, sex, height_cm, weight_kg, self.gate)
+            confidence = {n: c for n, c in confidence.items() if n in measures}
         return CaptureFit(
             measures=measures,
+            withheld=withheld,
             confidence=confidence,
             source=source,
             mesh=taped or None,
@@ -226,3 +249,24 @@ def reliability(spread_cm: float, gap_cm: float, name: str) -> float:
 def capture_agreement(spread: dict[str, float], names: tuple[str, ...] | list[str]) -> float:
     """The capture's confidence from the ensemble alone: the median over the template's measures of their reliability with no route gap."""
     return float(np.median([reliability(spread[n], 0.0, n) for n in names]))
+
+
+def weight_guess(rule: dict, height_cm: float, weight_kg: float) -> float:
+    """The height-and-weight guess of one measure: least squares on (1, height in dm from 170 cm, weight in 10 kg from 70 kg), the design of
+    dataset_validation/prior.py `height_weight`, fitted on real people's reported height, weight and tape."""
+    b0, bh, bw = rule["beta"]
+    return float(b0 + bh * (height_cm - 170.0) / 10.0 + bw * (weight_kg - 70.0) / 10.0)
+
+
+def gated(measures: dict[str, float], sex: str, height_cm: float, weight_kg: float, gate: dict) -> tuple[dict[str, float], list[str]]:
+    """The measures with a typed weight: a measure the gate knows is withheld (listed, not returned) where the gate does not `release` it
+    or where the photo reading lies more than `sigmas` of the guess's spread from the guess; every other measure is returned unchanged."""
+    rules = gate["rules"].get(sex, {})
+    out, withheld = {}, []
+    for n, p in measures.items():
+        rule = rules.get(n)
+        if rule is not None and (not rule["release"] or abs(p - weight_guess(rule, height_cm, weight_kg)) > gate["sigmas"] * rule["sd"]):
+            withheld.append(n)
+            continue
+        out[n] = p
+    return out, withheld

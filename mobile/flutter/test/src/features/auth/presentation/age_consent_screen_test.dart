@@ -17,11 +17,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
+import '../../../adaptive/adaptive_helpers.dart';
 
 bool _enabled(WidgetTester tester) =>
     tester.widget<Button>(find.byType(Button)).onPressed != null;
 
+/// The phone flow: the step's whole form is on screen without scrolling
+/// (the iPad layouts are covered by the whole-screen lock test).
 Future<void> _bootToAge(WidgetTester tester) async {
+  useWindow(tester, const Size(390, 844));
   await pumpBootedApp(
     tester,
     reducedMotion: true,

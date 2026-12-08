@@ -11,7 +11,7 @@ const REASON: Record<ReportReason, string> = {
   other: "Other",
   intellectual_property: "Copied design",
   scam: "Scam",
-  minor_safety: "Minor safety",
+  minor_safety: "Child Safety",
   impersonation: "Impersonation",
   misleading_ad: "Misleading ad",
   blocked: "Blocked",
@@ -36,19 +36,41 @@ export function rowTitle(report: Report): string {
       return `Comment on ${preview.subject_title ?? "a post"}`;
     case "story":
       return `Story by ${preview.author_username ?? "a designer"}`;
+    case "message":
+      return `Message from ${preview.author_username ?? "a member"}`;
+    case "conversation":
+      return report.preview?.conversation_kind === "group"
+        ? "Reported group"
+        : "Reported conversation";
     default:
       return `Reported ${report.subject_kind}`;
   }
 }
 
+/** A live stream chat comment's report: subject live, id live_comment:{id}. */
+export const isLiveComment = (report: Report) =>
+  report.subject_kind === "live" &&
+  report.subject_id.startsWith("live_comment:");
+
+const isComment = (report: Report) =>
+  report.subject_kind === "comment" || isLiveComment(report);
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const ACTION_PAST: Record<ModerationAction, (r: Report) => string> = {
-  hide_post: (r) =>
-    r.subject_kind === "comment" ? "Comment hidden" : "Post hidden",
+  hide_post: (r) => (isComment(r) ? "Comment hidden" : "Post hidden"),
   hide_story: () => "Story hidden",
+  hide_event: () => "Event hidden",
+  cut_live: () => "Live stream ended",
+  pause_ad: () => "Ad paused",
+  restrict_messaging: (r) =>
+    `Messaging restricted for ${r.action_days ?? 7} days`,
   suspend_account: () => "Account suspended",
+  remove_message: (r) =>
+    r.subject_kind === "message" ? "Message removed" : "Messages removed",
+  remove_member: () => "Removed from the group",
   dismiss: () => "Report dismissed",
+  approve_upload: () => "Upload approved",
 };
 
 export const actionPast = (action: ModerationAction, report: Report) =>
@@ -57,8 +79,15 @@ export const actionPast = (action: ModerationAction, report: Report) =>
 const ACTION_SHORT: Record<ModerationAction, string> = {
   hide_post: "Hidden",
   hide_story: "Hidden",
+  hide_event: "Hidden",
+  cut_live: "Ended",
+  pause_ad: "Paused",
+  restrict_messaging: "Restricted",
   suspend_account: "Suspended",
+  remove_message: "Removed",
+  remove_member: "Removed",
   dismiss: "Dismissed",
+  approve_upload: "Approved",
 };
 
 /** "Misleading price · 3 reports · 2h", or what was done once answered. */
@@ -89,6 +118,12 @@ export function detailHeading(report: Report): string {
       return "Reported Comment";
     case "story":
       return "Reported Story";
+    case "message":
+      return "Reported Message";
+    case "conversation":
+      return report.preview?.conversation_kind === "group"
+        ? "Reported Group"
+        : "Reported Conversation";
     default:
       return "Reported Item";
   }
@@ -102,6 +137,8 @@ export function authorLabel(report: Report): string {
       return "Designer";
     case "comment":
       return "Commenter";
+    case "message":
+      return "Sender";
     default:
       return "Account";
   }
@@ -134,14 +171,26 @@ export function authorLine(report: Report): string {
 
 const AFTERMATH: Record<ModerationAction, (r: Report) => string> = {
   hide_post: (r) =>
-    r.subject_kind === "comment"
+    isComment(r)
       ? "Comment hidden. The author was told why and can ask for a review."
       : "Post hidden. The designer was told why and can ask for a review.",
   hide_story: () =>
     "Story hidden. The designer was told why and can ask for a review.",
+  hide_event: () => "Event hidden.",
+  cut_live: () => "Live stream ended.",
+  pause_ad: () => "Ad paused.",
+  restrict_messaging: (r) =>
+    `Messaging restricted for ${r.action_days ?? 7} days. They can't start conversations or message people who don't follow them.`,
   suspend_account: () =>
     "Account suspended. The account holder was told why and can ask for a review.",
+  remove_message: (r) =>
+    r.subject_kind === "message"
+      ? "Message removed for everyone in the chat. Staff keep the held copy until its hold ends."
+      : "Messages removed for everyone in the chat. Staff keep the held copy until its hold ends.",
+  remove_member: () =>
+    "Removed from the group. The group reads that Apparule removed them.",
   dismiss: () => "Report dismissed. The reporters were not told.",
+  approve_upload: () => "Upload approved.",
 };
 
 export const aftermath = (action: ModerationAction, report: Report) =>

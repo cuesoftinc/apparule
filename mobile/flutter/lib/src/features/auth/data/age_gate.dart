@@ -5,15 +5,15 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'age_gate.g.dart';
 
-/// Whether this device has passed the age step. The router's first sign-in
-/// redirect branches on it and primes it at boot, so the flag is resolved
-/// by the time a sign-in evaluates the redirect.
+/// Whether the signed-in account has answered the age question (D72): the
+/// answer is the account's, read again for every session, so a second
+/// account on the same device is asked and one that answered is not. The
+/// sign-in redirect waits while it reads and goes on when the read fails.
 @Riverpod(keepAlive: true)
 class AgeGate extends _$AgeGate {
   @override
-  Future<bool> build() {
-    // The answer belongs to the signed-in account: ask again on a new session.
-    ref.watch(authSessionProvider);
+  Future<bool> build() async {
+    if (ref.watch(authSessionProvider).value == null) return true;
     return ref.watch(ageConsentRepositoryProvider).isDone();
   }
 

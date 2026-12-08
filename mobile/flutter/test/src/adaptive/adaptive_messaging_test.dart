@@ -7,12 +7,14 @@ import 'package:apparule/src/core/ui/header.dart' show AppHeaderAction;
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show sheetCardWidth;
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/group_info_screen.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
@@ -147,6 +149,31 @@ Future<void> _openGroupInfo(WidgetTester tester) async {
   await _settle(tester);
 }
 
+/// A block closes the [blocked] chat and the newest other thread opens
+/// beside the list on its own Material ground, so the pane is never empty
+/// (C84).
+void _expectBlockedChatClosed(WidgetTester tester, String blocked) {
+  final chats = find.byType(ChatScreen);
+  expect(chats, findsOneWidget);
+  expect(tester.widget<ChatScreen>(chats).id, isNot(blocked));
+  expect(
+    find.descendant(of: chats, matching: find.byType(Material)),
+    findsWidgets,
+  );
+}
+
+/// The list's header and search run across the region beside the rail and
+/// the state stands centred in it, never in a phone-width column (C84).
+void _expectAcrossTheRegion(WidgetTester tester, Size size) {
+  final page = tester.getRect(find.byType(MessagesScreen).last);
+  expect(page.right, size.width, reason: 'the page reaches the right edge');
+  expect(page.left, lessThanOrEqualTo(AdaptiveMetrics.railClearAndroid + 1));
+  final search = tester.getRect(find.byType(SearchField));
+  expect(search.width, greaterThan(page.width - 2 * 40 - 1));
+  final state = tester.getCenter(find.byType(StateMessage));
+  expect(state.dx, closeTo(page.center.dx, 1));
+}
+
 Rect _card(WidgetTester tester, String insideText) {
   final box = find
       .ancestor(of: find.text(insideText), matching: find.byType(ClipRRect))
@@ -156,7 +183,6 @@ Rect _card(WidgetTester tester, String insideText) {
 
 void main() {
   for (final size in _windows) {
-    final expanded = size.width >= 840;
     final name = '${size.width.toInt()}x${size.height.toInt()}';
     group('iPad messaging extras at $name', () {
       testWidgets('requests: the list, the banner and the first request', (
@@ -166,15 +192,10 @@ void main() {
         await _openRequests(tester);
         expect(find.text('Keep payments in Apparule'), findsOneWidget);
         expect(find.text('Akosua Boateng'), findsWidgets);
-        expect(
-          find.byType(SplitPanes),
-          expanded ? findsOneWidget : findsNothing,
-        );
-        expect(
-          find.byType(ChatScreen),
-          expanded ? findsOneWidget : findsNothing,
-        );
-        expect(find.text('Accept'), expanded ? findsOneWidget : findsNothing);
+        // Every iPad width holds the list beside the first request (C84).
+        expect(find.byType(SplitPanes), findsOneWidget);
+        expect(find.byType(ChatScreen), findsOneWidget);
+        expect(find.text('Accept'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -188,7 +209,6 @@ void main() {
         expect(find.byType(ChatScreen), findsOneWidget);
         await _tapText(tester, 'Accept');
         expect(find.text('Accept'), findsNothing);
-        if (!expanded) await _tapLabel(tester, 'Back');
         expect(find.text('No requests'), findsOneWidget);
         await _tapText(tester, 'Primary');
         expect(find.text('Akosua Boateng'), findsWidgets);
@@ -206,17 +226,14 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('requests: empty is one column centred on the window', (
+      testWidgets('requests: empty runs the header across, the state centred', (
         tester,
       ) async {
         await _open(tester, size, '/messages', repo: _Empty());
         await _openRequests(tester);
         expect(find.text('No requests'), findsOneWidget);
         expect(find.byType(SplitPanes), findsNothing);
-        expect(
-          tester.getCenter(find.byType(SearchField)).dx,
-          closeTo(size.width / 2, 1),
-        );
+        _expectAcrossTheRegion(tester, size);
         expect(tester.takeException(), isNull);
       });
 
@@ -227,10 +244,7 @@ void main() {
         await _openRequests(tester);
         expect(find.text('Couldn’t load your requests'), findsOneWidget);
         expect(find.byType(SplitPanes), findsNothing);
-        expect(
-          tester.getCenter(find.byType(SearchField)).dx,
-          closeTo(size.width / 2, 1),
-        );
+        _expectAcrossTheRegion(tester, size);
         await _tapText(tester, 'Try Again');
         expect(find.text('Couldn’t load your requests'), findsNothing);
         expect(find.text('Akosua Boateng'), findsWidgets);
@@ -504,7 +518,7 @@ void main() {
       });
 
       testWidgets(
-        'a chat closed by a block leaves a styled empty pane',
+        'a chat closed by a block gives its pane to the next thread',
         skip: !WindowClass.of(size).isExpanded,
         (tester) async {
           await _open(tester, size, '/messages/conv-obi');
@@ -525,13 +539,7 @@ void main() {
           // The toast outlives the chat pane the block closed.
           expect(find.text('You blocked @obi.nnamdi'), findsOneWidget);
           await _settle(tester);
-          final empty = find.text('Select a Message');
-          expect(empty, findsOneWidget);
-          // Text on no Material ground draws the debug underline.
-          expect(
-            find.ancestor(of: empty, matching: find.byType(Material)),
-            findsWidgets,
-          );
+          _expectBlockedChatClosed(tester, 'conv-obi');
         },
       );
 
@@ -554,7 +562,7 @@ void main() {
           );
           await _settle(tester, 3);
           expect(find.text('You blocked @obi.nnamdi'), findsOneWidget);
-          expect(find.text('Select a Message'), findsOneWidget);
+          _expectBlockedChatClosed(tester, 'conv-obi');
           final from = safety.blockSources.single.from;
           expect(from?.kind, ReportSubjectKind.conversation);
           expect(from?.id, 'conv-obi');

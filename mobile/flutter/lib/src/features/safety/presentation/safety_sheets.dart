@@ -22,14 +22,17 @@ import 'package:material_ui/material_ui.dart';
 /// What the Report Sheet asks its caller to do next.
 enum _AfterReport { done, block }
 
-/// The six reasons of the Figma Report Sheet and the wire reason each one
-/// sends; a note names "Not fashion", which the wire has no reason for.
+/// The reasons of the Figma Report Sheet plus Child Safety (ruling C115) and
+/// the wire reason each one sends; a note names "Not fashion", which the wire
+/// has no reason for. Child Safety sends minor_safety, which tops the staff
+/// queue.
 enum _Reason {
   notFashion(ReportReason.other, 'Not fashion'),
   spamScam(ReportReason.spam, null),
   nudity(ReportReason.inappropriate, null),
   hate(ReportReason.harassment, null),
   copied(ReportReason.intellectualProperty, null),
+  childSafety(ReportReason.minorSafety, null),
   somethingElse(ReportReason.other, null),
   misleadingAd(ReportReason.misleadingAd, null);
 
@@ -160,6 +163,7 @@ class _ReportBodyState extends ConsumerState<_ReportBody> {
       _Reason.nudity => l10n.reportReasonNudity,
       _Reason.hate => l10n.reportReasonHate,
       _Reason.copied => l10n.reportReasonCopied,
+      _Reason.childSafety => l10n.reportReasonChildSafety,
       _Reason.somethingElse => l10n.reportReasonSomethingElse,
       _Reason.misleadingAd => l10n.reportReasonMisleadingAd,
     };

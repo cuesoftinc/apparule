@@ -246,8 +246,9 @@ paths:
     post:
       tags: [auth]
       summary: Record acceptance (emits consent_recorded event)
+      description: "Each call adds a row. The sign-in line is consent (C116): the web records only the documents an account is missing (version 1), at sign-in once the account has answered the age step and again on a 403 consent_required, then sends the refused call once more; the phone records tos and privacy at its first 403 consent_required from POST /me/sessions, whatever is already recorded. A held 13 to 17 account is refused with 403 parent_consent_pending."
       requestBody: { content: { application/json: { schema: { type: object, required: [document, version], properties: { document: { enum: [tos, privacy] }, version: { type: string } } } } } }
-      responses: { "201": { description: Recorded } }
+      responses: { "201": { description: Recorded }, "403": { description: forbidden (details.reason parent_consent_pending) } }
 
   /api/v1/me/sessions:
     post:
@@ -299,7 +300,7 @@ paths:
   /api/v1/feed:
     get:
       tags: ["social"]
-      summary: "Ranked home feed (rank frozen per cursor, 24h). Following also carries posts and Reels reposted by followed accounts (reposted_by, C43; For You never does) and a sponsored card for every 5 organic cards, never in the first 3 (D77); a story ad is a tray group"
+      summary: "Ranked home feed (rank frozen per cursor, 24h). Following also carries posts and Reels reposted by followed accounts (reposted_by, C43; For You never does); For You and those reposts follow the D72 discovery rule (api.md §2.3) and a sponsored card for every 5 organic cards, never in the first 3 (D77); a story ad is a tray group"
       x-domain: "safety-feed-glue"
       parameters: [{"name": "tab", "in": "query", "schema": {"enum": ["following", "for_you"], "default": "for_you"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -307,7 +308,7 @@ paths:
   /api/v1/explore:
     get:
       tags: [social]
-      summary: Search/discover
+      summary: "Search/discover; follows the D72 discovery rule (api.md §2.3): a 13 to 17 or unknown-age designer's looks reach an account that has not answered 13 to 17 only if it follows them or shares an order with them"
       parameters:
         - { name: q, in: query, schema: { type: string } }
         - { name: tags, in: query, schema: { type: string } }
@@ -478,7 +479,7 @@ paths:
   /api/v1/moderation/queue:
     get:
       tags: ["safety"]
-      summary: "Open reports (staff only), sorted by the review targets of D86 (minor_safety 1 h; scam, impersonation, unsafe 4 h; the rest 24 h) then by report count; includes system reports and the subjects story, reel, live, event, message, conversation, ad"
+      summary: "Open reports (staff only): child safety (minor_safety) rows first, then by the review targets of D86 (minor_safety 1 h; scam, impersonation, unsafe 4 h; the rest 24 h) then by report count; includes system reports and the subjects story, reel, live, event, message, conversation, ad"
       x-domain: "safety-feed-glue"
       parameters: [{"name": "subject_kind", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -487,7 +488,7 @@ paths:
   /api/v1/moderation/reports/{id}/action:
     post:
       tags: ["safety"]
-      summary: "Act on a report (staff); approve_upload applies only to an appeal (subject_kind upload): it releases the held photos into the batch; dismiss refuses them"
+      summary: "Act on a report (staff); approve_upload applies only to an appeal (subject_kind upload): it releases the held photos into the batch; dismiss refuses them. remove_message removes a reported message, or the held messages of a reported conversation, for every participant"
       x-domain: "safety-feed-glue"
       parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
       requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffAction"}}}}
@@ -591,7 +592,7 @@ paths:
   /api/v1/reels:
     get:
       tags: ["reels"]
-      summary: "For You: ranked Reels from the account's follows and affinity plus a recency floor; frozen 24 h snapshot like /feed; sponsored cards are never placed here"
+      summary: "For You: ranked Reels from the account's follows and affinity plus a recency floor; frozen 24 h snapshot like /feed; sponsored cards are never placed here; follows the D72 discovery rule (api.md §2.3)"
       x-domain: "stories-reels"
       parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -599,7 +600,7 @@ paths:
   /api/v1/reels/following:
     get:
       tags: ["reels"]
-      summary: "Reels from followed designers, newest first, plus Reels reposted by followed accounts with reposted_by (C43)"
+      summary: "Reels from followed designers, newest first, plus Reels reposted by followed accounts with reposted_by (C43); follows the D72 discovery rule (api.md §2.3)"
       x-domain: "stories-reels"
       parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -640,7 +641,7 @@ paths:
   /api/v1/inbox/recipients:
     get:
       tags: ["messages"]
-      summary: "People the caller may message, for New Message and New Group; blocked accounts and a minor's restricted pairs are never listed"
+      summary: "People the caller may message, for New Message and New Group; blocked accounts and a minor's restricted pairs are never listed; only an account that answered 13 to 17 finds a 13 to 17 or unknown-age account by name (D72)"
       x-domain: "messaging"
       parameters: [{"name": "q", "in": "query", "schema": {"type": "string"}, "description": "name or username; empty lists people you follow"}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -930,7 +931,7 @@ paths:
   /api/v1/events:
     get:
       tags: ["events"]
-      summary: "Published events, soonest first"
+      summary: "Published events, soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
       x-domain: "live-events"
       parameters: [{"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -1026,7 +1027,7 @@ paths:
   /api/v1/fashion-weeks/{slug}:
     get:
       tags: ["events"]
-      summary: "One week with its events"
+      summary: "One week with its events; the events follow the D72 discovery rule (api.md §2.3), and a signed-out visitor sees only events with an 18 or older host or none"
       x-domain: "live-events"
       parameters: [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}]
       security: []
@@ -1395,7 +1396,7 @@ paths:
   /api/v1/profiles/{username}/reposts:
     get:
       tags: ["social"]
-      summary: "The Reposts tab: posts and Reels the account reposted, newest repost first, as tiles"
+      summary: "The Reposts tab: posts and Reels the account reposted, newest repost first, as tiles; another viewer sees only looks whose designer the D72 discovery rule lets them find (api.md §2.3)"
       x-domain: "safety-feed-glue"
       parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -1535,7 +1536,7 @@ components:
     Playback: {"type": "object", "description": "A Reel's playback (D68). A post that is not ready is 404 to everyone but its author.", "required": ["state"], "properties": {"state": {"enum": ["processing", "ready", "failed"]}, "manifest_url": {"type": "string", "description": "short-lived signed CDN prefix URL (HLS); absent until ready"}, "poster_url": {"type": "string"}, "error_code": {"enum": ["transcode_failed", "unsupported_codec", "provider_unavailable"]}}}
     Sponsored: {"type": "object", "description": "On a feed card or a story group that is an ad (D77); never sent to a 13_17 or unknown-age account.", "required": ["serve_id", "label", "advertiser", "expires_at"], "properties": {"serve_id": {"type": "string", "description": "single-use, signed; the only handle for events, hide and why (D80)"}, "label": {"const": "Sponsored"}, "advertiser": {"$ref": "#/components/schemas/AccountRef"}, "cta": {"enum": ["view_look", "request_look", "view_profile"]}, "expires_at": {"type": "string", "format": "date-time"}}}
     RepostedBy: {"type": "object", "description": "Following only: one followed name and how many other followed accounts reposted too (C43).", "required": ["account", "others"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "others": {"type": "integer", "minimum": 0}}}
-    StoryLook: {"type": "object", "description": "The tagged look; opens Request this look. The price is in its own currency.", "required": ["post_id"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "price": {"$ref": "#/components/schemas/Money"}, "designer": {"$ref": "#/components/schemas/AccountRef"}}}
+    StoryLook: {"type": "object", "description": "The tagged look; opens Request this look. The price is in its own currency. Left off when the viewer may not see the post or the D72 discovery rule (api.md §2.3) does not let them find its designer.", "required": ["post_id"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "price": {"$ref": "#/components/schemas/Money"}, "designer": {"$ref": "#/components/schemas/AccountRef"}}}
     Story: {"type": "object", "required": ["id", "author", "kind", "media", "audience", "created_at", "expires_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "author": {"$ref": "#/components/schemas/AccountRef"}, "kind": {"enum": ["photo", "video"]}, "media": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string", "description": "signed"}, "poster_url": {"type": "string"}, "width": {"type": "integer"}, "height": {"type": "integer"}, "duration_ms": {"type": "integer"}}}, "audience": {"enum": ["followers", "everyone"]}, "text_overlay": {"type": ["string", "null"]}, "look": {"$ref": "#/components/schemas/StoryLook"}, "seen": {"type": "boolean"}, "view_count": {"type": "integer", "description": "author only"}, "created_at": {"type": "string", "format": "date-time"}, "expires_at": {"type": "string", "format": "date-time"}, "under_review": {"type": "boolean", "description": "five reporters hid it pending review (D81); the author sees Under review"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}}}
     StoryCreate: {"type": "object", "required": ["media_id"], "properties": {"media_id": {"type": "string", "format": "uuid", "description": "an item of a media batch of kind story, after the gate allowed it"}, "audience": {"enum": ["followers", "everyone"], "default": "followers"}, "text_overlay": {"type": "string", "maxLength": 80}, "look_post_id": {"type": "string", "format": "uuid"}}}
     StoryTrayItem: {"type": "object", "description": "One ring. A story ad is a group of one with `sponsored` set and no account stories behind it.", "required": ["account", "unseen", "latest_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "unseen": {"type": "boolean"}, "latest_at": {"type": "string", "format": "date-time"}, "has_live": {"type": "boolean"}, "own": {"type": "boolean"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}}}
@@ -1604,6 +1605,6 @@ components:
     BlockedAccount: {"type": "object", "required": ["account", "blocked_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "blocked_at": {"type": "string", "format": "date-time"}}}
     BlockedPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/BlockedAccount"}}, "next_cursor": {"type": ["string", "null"]}}}
     ReportCreate: {"type": "object", "description": "misleading_ad is for subject ad only. A report never tells the reported account who reported; the answer is 201. A live comment is reported as subject live with the comment id in detail's subject_id as live_comment:{id}.", "required": ["subject_kind", "subject_id", "reason"], "properties": {"subject_kind": {"enum": ["post", "comment", "account", "story", "reel", "live", "event", "message", "conversation", "ad"]}, "subject_id": {"type": "string"}, "reason": {"enum": ["spam", "inappropriate", "counterfeit", "harassment", "other", "minor_safety", "scam", "impersonation", "misleading_ad", "intellectual_property"]}, "detail": {"type": "string", "maxLength": 500}}}
-    StaffAction: {"type": "object", "description": "Each stores actioned_by and the time (D86). restrict_messaging: the account may not start conversations or send to non-followers.", "required": ["action"], "properties": {"action": {"enum": ["hide_post", "hide_story", "hide_event", "cut_live", "pause_ad", "restrict_messaging", "suspend_account", "dismiss", "approve_upload"]}, "days": {"type": "integer", "enum": [7, 30], "description": "restrict_messaging only"}}}
-    ModerationQueueItem: {"type": "object", "description": "Sorted by due_at (D86), then by report count.", "required": ["id", "subject_kind", "subject_id", "reason", "report_count", "due_at", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "subject_kind": {"type": "string"}, "subject_id": {"type": "string"}, "reason": {"type": "string", "description": "a ReportCreate reason, appeal (a person asking for review of a restriction, source system), or blocked (the staff signal of a block: the blocker as reporter, the blocked account as subject, detail the content it was made from)"}, "source": {"enum": ["user", "system"]}, "report_count": {"type": "integer"}, "due_at": {"type": "string", "format": "date-time"}, "preview": {"type": "object", "description": "the subject as staff see it; message and conversation reports show only the evidence hold"}, "evidence_hold_until": {"type": ["string", "null"]}, "status": {"enum": ["open", "actioned", "dismissed"]}}}
+    StaffAction: {"type": "object", "description": "Each stores actioned_by and the time (D86). restrict_messaging: the account may not start conversations or send to non-followers. remove_message: the message becomes the tombstone the sender's own delete leaves (participants read it as deleted, its photo is no longer served, nothing is pushed again); the evidence hold keeps it for staff for its 30 days. remove_member: a group only; the group reads \"Apparule removed {name}\". Dismissing another report on a subject leaves a minor_safety report open.", "required": ["action"], "properties": {"action": {"enum": ["hide_post", "hide_story", "hide_event", "cut_live", "pause_ad", "restrict_messaging", "suspend_account", "remove_message", "remove_member", "dismiss", "approve_upload"]}, "days": {"type": "integer", "enum": [7, 30], "description": "restrict_messaging only"}, "account": {"type": "string", "description": "conversation reports only, and required there for restrict_messaging, suspend_account and remove_member: the id or username of someone who is or was a member"}, "message_ids": {"type": "array", "maxItems": 20, "items": {"type": "string", "format": "uuid"}, "description": "remove_message on a conversation report only, and required there: messages its evidence hold keeps"}}}
+    ModerationQueueItem: {"type": "object", "description": "Child safety (minor_safety) rows first, then by due_at (D86), then by report count.", "required": ["id", "subject_kind", "subject_id", "reason", "report_count", "due_at", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "subject_kind": {"type": "string"}, "subject_id": {"type": "string"}, "reason": {"type": "string", "description": "a ReportCreate reason, appeal (a person asking for review of a restriction, source system), or blocked (the staff signal of a block: the blocker as reporter, the blocked account as subject, detail the content it was made from)"}, "source": {"enum": ["user", "system"]}, "report_count": {"type": "integer"}, "due_at": {"type": "string", "format": "date-time"}, "preview": {"type": "object", "description": "the subject as staff see it; message and conversation reports show only the evidence hold: messages, each {id, sender, kind, body, reported, created_at, shared_ref}, kept after a removal; a conversation report adds conversation_kind (direct or group)"}, "evidence_hold_until": {"type": ["string", "null"]}, "status": {"enum": ["open", "actioned", "dismissed"]}}}
     LiveCut: {"type": "object", "properties": {"reason": {"type": "string", "maxLength": 500, "description": "internal, never shown to the host"}}}

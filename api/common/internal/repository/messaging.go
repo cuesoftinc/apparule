@@ -22,21 +22,27 @@ import (
 // Peer is what the messaging rules need to know about an account.
 type Peer struct {
 	model.AccountRef
-	// AgeBand is `13_17` for an account that has not set one (D72).
+	// AgeBand is "13_17", "18_plus" or "" for an account that has not answered.
 	AgeBand        string
 	Unavailable    bool // suspended or on its way out
 	RestrictedTill *time.Time
 	DesignerID     *string
 }
 
+// Minor reports whether the 13 to 17 protections apply to the account: a
+// declared minor and one that has not answered (D72).
 func (p Peer) Minor() bool { return p.AgeBand != "18_plus" }
+
+// Teen reports an account that answered 13 to 17: only it may find another
+// minor by name (D72); one that has not answered may not.
+func (p Peer) Teen() bool { return p.AgeBand == "13_17" }
 
 func (p Peer) Restricted(now time.Time) bool {
 	return p.RestrictedTill != nil && p.RestrictedTill.After(now)
 }
 
 const peerCols = `a.id::text, a.username, coalesce(nullif(d.display_name, ''), nullif(a.display_name, ''), a.username), a.avatar_url,
-	d.id IS NOT NULL, coalesce(d.verified, false), coalesce(a.age_band, '13_17'),
+	d.id IS NOT NULL, coalesce(d.verified, false), coalesce(a.age_band, ''),
 	a.suspended_at IS NOT NULL OR a.parent_held IS TRUE OR a.deletion_state <> 'active', a.messaging_restricted_until, d.id::text`
 
 func scanPeer(r pgx.Row) (*Peer, error) {
