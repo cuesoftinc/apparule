@@ -2,13 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import {
-  HERO_DESIGNER,
-  HERO_POST,
-  LOOKS,
-  MARKET_DESIGNER,
-  MARKET_POST,
-} from "./landing-content";
+import { LOOKS, MARKET_DESIGNER, MARKET_POST } from "./landing-content";
 import { GLYPHS } from "./landing-glyphs";
 import { TYPE } from "./landing-type";
 import { DesignerCard, FeedPost, LookCard } from "./cards";
@@ -124,10 +118,8 @@ describe("landing cards: type roles", () => {
   });
 
   it("all four counts are drawn, as in the Feed Post master", () => {
-    for (const post of [HERO_POST, MARKET_POST]) {
-      expect(post.reposts).toBeTruthy();
-      expect(post.shares).toBeTruthy();
-    }
+    expect(MARKET_POST.reposts).toBeTruthy();
+    expect(MARKET_POST.shares).toBeTruthy();
   });
 });
 
@@ -143,7 +135,7 @@ describe("landing cards: accessible names and truncation", () => {
 
   it("every text line of the designer and look cards truncates", () => {
     const designer = render(
-      <DesignerCard designer={HERO_DESIGNER} sizes={SIZES} />,
+      <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />,
     ).container;
     const look = render(
       <LookCard look={LOOKS.ankara} sizes={SIZES} />,

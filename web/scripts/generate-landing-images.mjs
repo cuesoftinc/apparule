@@ -20,7 +20,6 @@ const QUALITY = 74;
 const PICTURES = {
   "couple-agbada": "04f893",
   "gele-portrait": "0c9140",
-  "feed-ankara-dress": "274fb1",
   "look-ankara-suit": "68f1dd",
   "look-kaftan": "bf85b1",
   "designer-red-gele": "f0f0ac",
