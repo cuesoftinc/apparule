@@ -242,9 +242,9 @@ describe("SelfHostSection", () => {
     expect(code).toHaveClass(CARD_INSET);
     // the architecture map draws its own card: its cell adds no second border or inset
     expect(map.className).not.toMatch(/\bborder\b|\bp-\d/);
-    expect(
-      within(map).getByTestId("architecture-frame").className,
-    ).toMatch(/\bborder\b/);
+    expect(within(map).getByTestId("architecture-frame").className).toMatch(
+      /\bborder\b/,
+    );
     expect(code.className).not.toMatch(/\b(px|pt|pb)-\d/);
     expect(screen.getByRole("tablist")).toHaveClass("gap-2");
   });

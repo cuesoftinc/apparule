@@ -1,6 +1,6 @@
 "use client";
 
-// /dashboard/messages — pages.md D-7: DM1 and DM3 as two panes from 768 px
+// /dashboard/messages — pages.md D-7: DM1 and DM3 as two panes from 744 px
 // (inbox 340, or 400 beside the wide rail, then the open chat or the "Your
 // messages" prompt), one pane below it (the inbox, or the open chat). When
 // the list has nothing to show (no conversation, or an empty, loading or

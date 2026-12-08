@@ -154,7 +154,7 @@ export function CreativeStep() {
                       src={media.url}
                       alt=""
                       fill
-                      sizes="(max-width: 768px) 30vw, 200px"
+                      sizes="(max-width: 743px) 30vw, 200px"
                       className="object-cover"
                     />
                   ) : null}

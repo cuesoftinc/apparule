@@ -28,7 +28,7 @@ export function OrdersListSkeleton() {
       className="flex flex-col"
     >
       {Array.from({ length: 3 }, (_, i) => (
-        <div key={i} className="px-4 py-2">
+        <div key={i} className="px-4 py-2 md:px-0">
           <div className="flex gap-3 p-4">
             <Bone className="size-16 shrink-0 rounded-card" />
             <div className="flex flex-1 flex-col gap-2 pt-1">

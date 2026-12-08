@@ -23,7 +23,7 @@ for (const viewport of VIEWPORTS) {
     await page.getByRole("button", { name: "Post overflow ⋯" }).click();
     const menu = page
       .getByRole("dialog")
-      .filter({ has: page.getByRole("menuitem", { name: "Copy link" }) });
+      .filter({ has: page.getByRole("menuitem", { name: "Copy Link" }) });
     await expect(menu).toBeVisible();
 
     const box = await menu.boundingBox();

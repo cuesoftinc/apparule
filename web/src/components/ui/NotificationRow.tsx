@@ -3,7 +3,8 @@
 // NotificationRow — design.md §8.2b: kind like / follow / comment / quote /
 // status-change / payout / the parent approval notices / report decision ·
 // state unread / read / selected (the post open in the pane beside the list) ·
-// trailing: post thumb / Follow button / the notice's icon / none.
+// trailing: post thumb / Follow Back button / the notice's icon / none.
+// The whole row hovers and presses; the opener button carries the focus ring.
 import clsx from "clsx";
 import Image from "next/image";
 import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";
@@ -40,7 +41,7 @@ export function NotificationRow({
   const unread = notification.read_at === null;
   const NoticeIcon = NOTICE_ICON[notification.kind];
   const bodyClass = clsx(
-    "flex min-w-0 flex-1 items-center gap-3 text-left",
+    "flex min-w-0 flex-1 items-center gap-3 rounded-card text-left",
     onOpen && "cursor-pointer",
   );
   return (
@@ -49,7 +50,7 @@ export function NotificationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "flex w-full items-center gap-3 px-4 py-3",
+        "flex w-full items-center gap-3 rounded-card px-4 py-3",
         selected ? "bg-accent-tint" : unread && "bg-accent-start/5",
         onOpen &&
           "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
@@ -72,7 +73,7 @@ export function NotificationRow({
       )}
       {notification.kind === "follow" && onFollowBack ? (
         <Button kind="gradient-primary" size="sm" onClick={onFollowBack}>
-          Follow
+          Follow Back
         </Button>
       ) : NoticeIcon ? (
         <NoticeIcon

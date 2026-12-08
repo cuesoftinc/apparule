@@ -3,7 +3,8 @@
 // Right column of the vault (Figma file A, Web pages 07 "Your Measurements"):
 // the confidence banner, the Women and Men sets, the in and cm switch, one
 // row per field, Save to Vault, the privacy line with Download My Data and
-// Delete All, and the Help link.
+// Delete All. From 744 a left-aligned section title; Help sits on the page
+// header there and on the phone header below 744.
 import clsx from "clsx";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { DialogAction } from "./DialogAction";
 import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
@@ -54,7 +56,7 @@ function Pill({
   );
 }
 
-/** Back arrow, title and Help; the phone shows it above the summary card. */
+/** The phone header: back arrow, title and Help, above the summary card. */
 export function MeasurementsHeader({
   onBack,
   className,
@@ -75,15 +77,25 @@ export function MeasurementsHeader({
       <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
         Your Measurements
       </h1>
-      <a
-        href={HELP_HREF}
-        target="_blank"
-        rel="noreferrer"
-        className="cursor-pointer text-body font-semibold text-accent-text max-sm:invisible transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
-      >
-        Help
-      </a>
+      <VaultHelpLink className="max-sm:invisible" />
     </header>
+  );
+}
+
+/** Help, on the phone header and on the page header from 744. */
+export function VaultHelpLink({ className }: { className?: string }) {
+  return (
+    <a
+      href={HELP_HREF}
+      target="_blank"
+      rel="noreferrer"
+      className={clsx(
+        "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover hover:underline active:bg-pressed motion-reduce:transition-none",
+        className,
+      )}
+    >
+      Help
+    </a>
   );
 }
 
@@ -99,7 +111,6 @@ export interface MeasurementsPanelProps {
   canSave: boolean;
   saving: boolean;
   onSave: () => void;
-  onBack: () => void;
 }
 
 export function MeasurementsPanel({
@@ -113,7 +124,6 @@ export function MeasurementsPanel({
   canSave,
   saving,
   onSave,
-  onBack,
 }: MeasurementsPanelProps) {
   const metrics = MANUAL_TEMPLATES[template];
   return (
@@ -122,7 +132,7 @@ export function MeasurementsPanel({
       className="flex min-w-0 flex-col gap-4"
       data-testid="measurements-panel"
     >
-      <MeasurementsHeader onBack={onBack} className="hidden min-[900px]:flex" />
+      <SectionTitle className="hidden md:flex">Your Measurements</SectionTitle>
 
       {confidence ? (
         <div

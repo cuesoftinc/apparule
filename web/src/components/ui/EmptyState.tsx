@@ -40,31 +40,31 @@ const CONTEXT: Record<
   feed: {
     icon: Home,
     line: "Follow designers to fill your feed",
-    cta: "Explore outfits",
+    cta: "Explore Outfits",
     ctaKind: "gradient-primary",
   },
   vault: {
     icon: Ruler,
     line: "No measurements yet — take your first scan",
-    cta: "Take measurement",
+    cta: "Take Measurement",
     ctaKind: "gradient-primary",
   },
   orders: {
     icon: ShoppingBag,
     line: "No orders yet",
-    cta: "Discover designers",
+    cta: "Discover Designers",
     ctaKind: "quiet",
   },
   explore: {
     icon: Search,
     line: "Nothing matches that search",
-    cta: "Clear search",
+    cta: "Clear Search",
     ctaKind: "quiet",
   },
   notifications: {
     icon: Bell,
     line: "You're all caught up",
-    cta: "Back to feed",
+    cta: "Back to Feed",
     ctaKind: "quiet",
   },
   // Profile tabs, lists and dialogs: icon, title and one line, no button.
@@ -78,7 +78,7 @@ const CONTEXT: Record<
     line: "Camera access is off — enable it in Settings to measure automatically",
     cta: "Open Settings",
     ctaKind: "gradient-primary",
-    cta2: "Enter manually instead",
+    cta2: "Enter Manually Instead",
   },
 };
 

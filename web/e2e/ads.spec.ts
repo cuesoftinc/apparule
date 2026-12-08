@@ -590,7 +590,7 @@ for (const width of [1024, 390] as const) {
       }
     });
 
-    test("the step rail is a side column from 768 and gone on the phone", async ({
+    test("the step rail is a side column from 744 and gone on the phone", async ({
       page,
     }) => {
       await openAs(page, "/dashboard/ads/new/creative");

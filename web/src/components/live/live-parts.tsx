@@ -158,7 +158,7 @@ export function LiveTile({ source }: { source: TileSource }) {
           src={image}
           alt=""
           fill
-          sizes="(max-width: 768px) 50vw, 320px"
+          sizes="(max-width: 743px) 50vw, 320px"
           className="object-cover transition-transform duration-200 ease-standard group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
       ) : null}
@@ -285,7 +285,7 @@ export function EventCard({
             src={event.cover_url}
             alt=""
             fill
-            sizes="(max-width: 768px) 100vw, 380px"
+            sizes="(max-width: 743px) 100vw, 380px"
             className="object-cover transition-transform duration-200 ease-standard group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         ) : null}
@@ -394,7 +394,7 @@ export function FashionWeekCard({
             src={week.cover_url}
             alt=""
             fill
-            sizes="(max-width: 768px) 100vw, 640px"
+            sizes="(max-width: 743px) 100vw, 640px"
             className="object-cover"
           />
         ) : null}

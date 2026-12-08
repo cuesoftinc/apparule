@@ -1,8 +1,8 @@
 "use client";
 
 // Dashboard shell (pages.md Part B chrome): left NavRail (the 72px icon rail
-// from 768px that opens to 244 over the content while hovered or focused),
-// the floating phone tab bar below 768px,
+// from 744px, md, that opens to 244 over the content while hovered or
+// focused), the floating phone tab bar below 744px,
 // auth guard, the age step for an account that has not answered it, the
 // Parent Approval screen alone for a held account (13 to 17, no parent's
 // approval yet: nothing else is mounted, so it calls only what the API

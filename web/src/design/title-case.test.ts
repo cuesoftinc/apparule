@@ -1,0 +1,180 @@
+// @vitest-environment node
+// Interface chrome is Title Case: every button and call to action reads
+// "Get Measured", never "Get measured"; articles, coordinating conjunctions
+// and prepositions stay lowercase unless first or last. Body copy,
+// placeholders, validation and empty-state titles stay sentence case and are
+// not scanned. Until 7 Dec 2026 only StatusPill and the Orders copy had a
+// case test, so a label written straight into a prop ("Get measured" on the
+// Vault empty state) or between <Button> tags passed; this scan reads every
+// such label in src.
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const SRC = join(__dirname, "..");
+
+const MINOR = new Set(
+  (
+    "a an the and but or nor for so yet as at by in of off on per to up via " +
+    "with from into onto over than upon about above across after along among " +
+    "around before behind below beneath beside between beyond down during " +
+    "except inside like near outside past since through toward towards under " +
+    "until within without"
+  ).split(" "),
+);
+
+/** Props and keys whose string value is a control's visible label. */
+const LABEL_PROPS =
+  "ctaLabel|retryLabel|confirmLabel|submitLabel|actionLabel|primaryLabel|secondaryLabel|buttonLabel|cancelLabel|cta|cta2";
+/** A menu item's label is chrome too. */
+const MENU_LABEL = /<MenuItem\b[^>]*?\blabel="([^"{}]+)"/g;
+const PROP_VALUE = new RegExp(
+  `\\b(?:${LABEL_PROPS})\\s*[=:]\\s*\\{?\\s*(["'\`])([^"'\`{}$]+)\\1`,
+  "g",
+);
+/** Labels a status line reads as a sentence, with the reason. */
+const SENTENCES = new Set([
+  // status lines on failed media and bubbles, read as sentences
+  "Failed — tap to retry",
+  "Tap to retry",
+  // the caption's inline "… more", part of the caption text
+  "more",
+]);
+
+/**
+ * Plain text between <Button …> or <button …> and its closing tag. The
+ * opening tag is read brace by brace, so `onClick={() => …}` does not end it.
+ */
+function controlTexts(text: string): { label: string; index: number }[] {
+  const out: { label: string; index: number }[] = [];
+  const open = /<(Button|button)\b/g;
+  for (let m = open.exec(text); m; m = open.exec(text)) {
+    let i = m.index + m[0].length;
+    let depth = 0;
+    let quote = "";
+    for (; i < text.length; i++) {
+      const c = text[i]!;
+      if (quote) {
+        if (c === quote) quote = "";
+      } else if (c === '"' || c === "'" || c === "`") quote = c;
+      else if (c === "{") depth++;
+      else if (c === "}") depth--;
+      else if (c === ">" && depth === 0) break;
+    }
+    if (text[i - 1] === "/") continue; // self-closing
+    const rest = text.slice(i + 1);
+    const close = rest.match(/^([^<{}]*?)<\/(Button|button)>/);
+    if (!close) continue;
+    const label = close[1]!.replace(/\s+/g, " ").trim();
+    if (/[A-Za-z]/.test(label)) out.push({ label, index: m.index });
+  }
+  return out;
+}
+
+/** The words of a label that break Title Case. */
+function caseFaults(label: string): string[] {
+  const words = label
+    .replace(/[“”"()]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const faults: string[] = [];
+  words.forEach((word, i) => {
+    const bare = word.replace(/[.,:;!?…]+$/, "");
+    if (!/^[a-z]/.test(bare)) return; // capitalised, symbol, number, @handle
+    if (/[A-Z]/.test(bare) || /[./@]/.test(bare)) return; // iOS, apparule.com
+    const head = bare.split(/[-’']/)[0]!;
+    const edge = i === 0 || i === words.length - 1;
+    if (!edge && MINOR.has(head)) return;
+    faults.push(bare);
+  });
+  return faults;
+}
+
+function sources(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      // generated code, mock data and the dev-only component gallery
+      if (!["generated", "mocks", "dev"].includes(entry.name)) {
+        out.push(...sources(path));
+      }
+    } else if (/\.tsx?$/.test(entry.name) && !/\.test\./.test(entry.name)) {
+      out.push(path);
+    }
+  }
+  return out;
+}
+
+/** Every control label in a source text, with its line. */
+function labelsIn(text: string): { label: string; line: number }[] {
+  const found: { label: string; line: number }[] = [];
+  const lineOf = (index: number) => text.slice(0, index).split("\n").length;
+  for (const m of text.matchAll(PROP_VALUE)) {
+    found.push({ label: m[2]!.trim(), line: lineOf(m.index!) });
+  }
+  for (const m of text.matchAll(MENU_LABEL)) {
+    found.push({ label: m[1]!.trim(), line: lineOf(m.index!) });
+  }
+  for (const c of controlTexts(text)) {
+    found.push({ label: c.label, line: lineOf(c.index) });
+  }
+  return found.filter(
+    (l) => !SENTENCES.has(l.label) && !/^[a-z]+(?:_[a-z]+)+$/.test(l.label),
+  );
+}
+
+describe("control labels are Title Case", () => {
+  const files = sources(SRC);
+  const labels = files.flatMap((file) =>
+    labelsIn(readFileSync(file, "utf8")).map((l) => ({
+      ...l,
+      file: relative(SRC, file),
+    })),
+  );
+
+  it("reads the sources and their labels", () => {
+    expect(files.length).toBeGreaterThan(300);
+    expect(labels.length).toBeGreaterThan(150);
+  });
+
+  it("no button or call to action is sentence case", () => {
+    const faults = labels
+      .map((l) => ({ ...l, words: caseFaults(l.label) }))
+      .filter((l) => l.words.length > 0)
+      .map((l) => `${l.file}:${l.line}: "${l.label}" (${l.words.join(", ")})`);
+    expect(faults).toEqual([]);
+  });
+
+  it("the scan catches a sentence-case label and passes a Title Case one", () => {
+    const probe = [
+      '<EmptyState context="vault" ctaLabel="Get measured" />',
+      '{ cta: "Back to feed" }',
+      '<Button kind="tonal">\n  Go to vault\n</Button>',
+      "<button type='button'>Try again</button>",
+      "<Button onClick={() => go(1)} kind={a > b ? 'x' : 'y'}>Save to vault</Button>",
+      '<MenuItem label="Copy link" onSelect={copy} />',
+    ].join("\n");
+    const found = labelsIn(probe).map((l) => l.label);
+    expect(found).toEqual([
+      "Get measured",
+      "Back to feed",
+      "Copy link",
+      "Go to vault",
+      "Try again",
+      "Save to vault",
+    ]);
+    expect(found.every((l) => caseFaults(l).length > 0)).toBe(true);
+    for (const good of [
+      "Get Measured",
+      "Back to Feed",
+      "Request an Outfit",
+      "Pay ₦45,000",
+      "Sign In with Apple",
+      "Open on apparule.com",
+      "Message @amara.designs",
+    ]) {
+      expect(caseFaults(good)).toEqual([]);
+    }
+  });
+});

@@ -304,14 +304,14 @@ export function FeedView() {
               data-testid="share-link-only"
               onClick={() => void copyShareLink(sharePost)}
             >
-              Copy link
+              Copy Link
             </Button>
             <Button
               kind="quiet"
               data-testid="share-link-with-measurements"
               onClick={() => void copyShareLink(sharePost, true)}
             >
-              Copy link + my measurements
+              Copy Link + My Measurements
             </Button>
             <p className="text-caption text-text-2">
               Adding measurements shares your latest tape values as text — handy

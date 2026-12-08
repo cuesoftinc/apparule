@@ -2,7 +2,7 @@
 // row (pages.md A9: Cloud column ends in Try Cloud, OSS column in Self
 // Host → docs quickstart). Figma master 143:2 (enriched landing, 2026-07-18):
 // icon/check (success) = included, icon/x (text-2) = not available; 100px
-// rows, 140px CTA columns closing in "Start on Cloud" / "Self-host it".
+// rows, 140px CTA columns closing in "Start on Cloud" / "Self-Host It".
 import clsx from "clsx";
 import { Check, X } from "lucide-react";
 import { Button } from "./Button";
@@ -96,7 +96,7 @@ export function ComparisonTable({
               </td>
               <td className="h-25 px-6 pl-0 text-center">
                 <Button kind="quiet" size="sm" onClick={onSelfHost}>
-                  Self-host it
+                  Self-Host It
                 </Button>
               </td>
             </tr>

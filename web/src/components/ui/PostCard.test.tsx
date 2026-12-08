@@ -25,14 +25,14 @@ describe("PostCard (§3 anatomy + §8.2)", () => {
     // visible count + the aria-live announcement both render the count
     expect(screen.getAllByText("214 likes").length).toBeGreaterThan(0);
     expect(
-      screen.getByRole("button", { name: "Request this outfit" }),
+      screen.getByRole("button", { name: "Request This Outfit" }),
     ).toBeInTheDocument();
   });
 
   it("CTA axis: without onRequest there is no request button", () => {
     render(<PostCard post={fixturePost} />);
     expect(
-      screen.queryByRole("button", { name: "Request this outfit" }),
+      screen.queryByRole("button", { name: "Request This Outfit" }),
     ).not.toBeInTheDocument();
   });
 

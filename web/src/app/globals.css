@@ -9,6 +9,15 @@
  * grid — identical to the design.md scale (4/8/12/16/24/32/48/64).
  */
 @theme inline {
+  /* md is 744, the iPad portrait width (C84). Every breakpoint is in px, the
+     unit of the arbitrary min-[880px] variants, so Tailwind orders them all
+     by width. */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 744px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
   /* Colors */
   --color-bg: var(--ap-bg);
   --color-bg-elev: var(--ap-bg-elev);

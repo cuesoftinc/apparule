@@ -505,8 +505,17 @@ to `/dashboard/{username}`, whose canonical and card url name `/{username}`.
 The site root's own routes and files (`api`, `auth`, `dashboard`, `dev`,
 `docs`, `signin`, `_next`, `robots.txt`, `sitemap.xml`,
 `manifest.webmanifest`, `llms.txt`, `favicon.ico`, `icon.svg`) are reserved
-too, and `src/lib/reserved-usernames.test.ts` fails on a new one that is not. Part C (mobile) has no web routes — it is the Flutter phase
-(§8).
+too, and `src/lib/reserved-usernames.test.ts` fails on a new one that is not.
+`src/app/dashboard/routes.test.ts` fails any in-app link that has no page
+or whose worded first segment would fall through to the profile (the rail's
+Notifications did, 7 Dec 2026). Part C (mobile) has no web routes — it is
+the Flutter phase (§8).
+
+Every dashboard page from 744 (md) up sits on the desktop page scaffold,
+`src/components/dashboard/page-scaffold.tsx` (its header comment is the
+recipe: content column, margins, header, toolbar, body, state area);
+`e2e/desktop-scaffold.spec.ts` lists the pages on it and fails a page that
+is a narrow column between empty bands or a state that is not centred.
 
 ## 5. TEST_MODE contract
 

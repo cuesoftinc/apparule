@@ -343,7 +343,7 @@ export function FashionWeeksScreen({
       <section
         aria-label="Fashion weeks"
         className={clsx(
-          "flex w-full flex-col px-4 min-[768px]:w-[339px] min-[768px]:shrink-0 min-[1264px]:w-[382px]",
+          "flex w-full flex-col px-4 md:w-[339px] md:shrink-0 min-[1264px]:w-[382px]",
           selectedSlug && "hidden md:flex",
         )}
       >

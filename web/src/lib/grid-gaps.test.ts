@@ -21,6 +21,8 @@ const UNEQUAL_ON_PURPOSE: Record<string, string> = {
     "the page's media and details columns, not a tile grid",
   "src/components/dashboard/vault/VaultView.tsx":
     "the page's two columns, not a tile grid",
+  "src/components/dashboard/vault/VaultSkeleton.tsx":
+    "the loading frame of the vault's two columns, not a tile grid",
   "src/components/landing/LandingFooter.tsx": "footer link columns",
 };
 

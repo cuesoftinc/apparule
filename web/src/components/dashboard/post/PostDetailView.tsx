@@ -125,7 +125,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
           alt={media[index]?.alt_text ?? ""}
           fill
           priority
-          sizes="(max-width: 768px) 100vw, 660px"
+          sizes="(max-width: 743px) 100vw, 660px"
           className="object-cover"
         />
         {media.length > 1 ? (
@@ -239,7 +239,7 @@ export function PostDetailView({
   const detail = usePost(postId);
   const { account } = useAuth();
   const { showToast } = useToasts();
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useMediaQuery("(min-width: 744px)");
   const viewerCurrency = useViewerCurrency();
   const rates = useFxRates();
   const me: CommentAuthorSeed | null = account
@@ -510,7 +510,7 @@ export function PostDetailView({
               onClick={() => onRequest(post)}
               className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
-              Request this outfit
+              Request This Outfit
             </button>
           ) : null}
         </div>

@@ -1,8 +1,12 @@
 "use client";
 
-// B4 — Measurement vault (Figma file A, Web pages 07): the 3D Body column and
-// the Measurements column with the capture flow, manual entry, history and
-// height cards on top. Render-only over useVault, useCapture and useUnits.
+// B4 — Measurement vault (Figma file A, Web pages 07) on the desktop page
+// scaffold: from 744 the title "Vault" with Help sits left (no back arrow,
+// the rail opens it), the 3D Body column stacks over the Measurements column
+// and the two sit side by side from 900; empty and error centre in the space
+// left. Under 744 the phone header (back, Your Measurements, Help) stands.
+// The capture flow, manual entry, history and height cards open on top.
+// Render-only over useVault, useCapture and useUnits.
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
@@ -15,6 +19,13 @@ import { freshnessOf } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
 import { useToasts } from "../toast-context";
 import { BodyPanel } from "./BodyPanel";
 import { CaptureFlow, type CaptureStage } from "./CaptureFlow";
@@ -23,7 +34,11 @@ import { EditHeightDialog } from "./HeightDialogs";
 import { HistoryDialog } from "./HistoryDialog";
 import { ManualEntryDialog } from "./ManualEntryDialog";
 import { measurementsShareText } from "./measurements-share";
-import { MeasurementsHeader, MeasurementsPanel } from "./MeasurementsPanel";
+import {
+  MeasurementsHeader,
+  MeasurementsPanel,
+  VaultHelpLink,
+} from "./MeasurementsPanel";
 import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
@@ -222,100 +237,115 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
     </>
   );
 
+  // The phone header below 744, the page header from 744.
+  const header = (
+    <>
+      <MeasurementsHeader onBack={back} className="flex md:hidden" />
+      <PageHeader title="Vault" hideOnPhone actions={<VaultHelpLink />} />
+    </>
+  );
+
   if (vault.loading) {
     return (
-      <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-[18px] max-[899px]:pb-32">
-        <VaultSkeleton />
+      <AppPage className="px-4 pb-32">
+        {header}
+        <PageBody>
+          <VaultSkeleton />
+        </PageBody>
         {dialogs}
-      </div>
+      </AppPage>
     );
   }
 
   if (vault.error || (complete.length === 0 && !pending)) {
     return (
-      <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-6">
-        {vault.error ? (
-          <EmptyState
-            context="vault"
-            line="The vault couldn’t load — try again."
-            ctaLabel="Retry"
-            onCta={() => void vault.reload()}
-          />
-        ) : (
-          <EmptyState
-            context="vault"
-            ctaLabel="Get measured"
-            onCta={() => setCard("options")}
-          />
-        )}
+      <AppPage className="px-4">
+        {header}
+        <PageState>
+          {vault.error ? (
+            <ErrorState
+              title="Couldn’t load your vault"
+              onRetry={() => void vault.reload()}
+            />
+          ) : (
+            <EmptyState
+              context="vault"
+              ctaLabel="Get Measured"
+              onCta={() => setCard("options")}
+            />
+          )}
+        </PageState>
         {dialogs}
-      </div>
+      </AppPage>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-[18px] max-[899px]:pb-32">
-      <MeasurementsHeader onBack={back} className="flex min-[900px]:hidden" />
-      <div className="grid gap-x-9 gap-y-4 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]">
-        <BodyPanel
-          accountName={accountName}
-          avatarSrc={null}
-          freshness={pending ? "fresh" : freshness}
-          measuredLabel={measuredLabel}
-          built={
-            bodySession
-              ? {
-                  valuesCm: Object.fromEntries(
-                    bodySession.measurements.map((m) => [m.name, m.value_cm]),
-                  ),
-                  heightCm: knownHeight,
-                  photoCount: 2,
-                }
-              : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
-          }
-          system={units.system}
-          onBack={back}
-          onRetake={() => void retake()}
-          onEditHeight={() => setCard("edit-height")}
-        />
-        <div className="flex min-w-0 flex-col gap-3">
-          <MeasurementsPanel
-            template={template}
-            onTemplateChange={setTab}
+    <AppPage className="px-4 pb-32">
+      {header}
+      <PageBody>
+        <div className="grid gap-x-9 gap-y-4 md:gap-y-10 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]">
+          <BodyPanel
+            accountName={accountName}
+            avatarSrc={null}
+            freshness={pending ? "fresh" : freshness}
+            measuredLabel={measuredLabel}
+            built={
+              bodySession
+                ? {
+                    valuesCm: Object.fromEntries(
+                      bodySession.measurements.map((m) => [m.name, m.value_cm]),
+                    ),
+                    heightCm: knownHeight,
+                    photoCount: 2,
+                  }
+                : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
+            }
             system={units.system}
-            onSystemChange={units.setSystem}
-            values={values}
-            confidence={confidence}
-            onRowClick={() => {
-              setCard("history");
-              void vault.refresh();
-            }}
-            canSave={pending !== null}
-            saving={savingPending || capture.phase === "saving"}
-            onSave={() => {
-              setSavingPending(true);
-              void capture.save().finally(() => setSavingPending(false));
-            }}
-            onBack={back}
+            onRetake={() => void retake()}
+            onEditHeight={() => setCard("edit-height")}
           />
-          {values.size > 0 ? (
-            <Button
-              kind="link"
-              data-testid="vault-share"
-              className="self-start"
-              onClick={() => {
-                void navigator.clipboard
-                  .writeText(measurementsShareText([...values.values()]))
-                  .catch(() => {});
-                showToast({ kind: "neutral", message: "Measurements copied" });
+          <div className="flex min-w-0 flex-col gap-3">
+            <MeasurementsPanel
+              template={template}
+              onTemplateChange={setTab}
+              system={units.system}
+              onSystemChange={units.setSystem}
+              values={values}
+              confidence={confidence}
+              onRowClick={() => {
+                setCard("history");
+                void vault.refresh();
               }}
-            >
-              Share Measurements
-            </Button>
-          ) : null}
+              canSave={pending !== null}
+              saving={savingPending || capture.phase === "saving"}
+              onSave={() => {
+                setSavingPending(true);
+                void capture.save().finally(() => setSavingPending(false));
+              }}
+            />
+            {values.size > 0 ? (
+              <Button
+                kind="link"
+                data-testid="vault-share"
+                className="self-start"
+                onClick={() => {
+                  void navigator.clipboard
+                    .writeText(measurementsShareText([...values.values()]))
+                    .catch(() => {});
+                  showToast({
+                    kind: "neutral",
+                    message: "Measurements copied",
+                  });
+                }}
+              >
+                Share Measurements
+              </Button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </PageBody>
       {dialogs}
-    </div>
+    </AppPage>
   );
 }

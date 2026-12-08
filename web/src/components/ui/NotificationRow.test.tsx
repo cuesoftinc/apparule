@@ -44,7 +44,7 @@ describe("NotificationRow (§8.2b)", () => {
     expect(screen.queryByTestId("unread-dot")).not.toBeInTheDocument();
   });
 
-  it("trailing: post thumb for content rows, Follow for follow rows", async () => {
+  it("trailing: post thumb for content rows, Follow Back for follow rows", async () => {
     const onFollowBack = vi.fn();
     const { rerender } = render(
       <NotificationRow notification={fixtureNotification} />,
@@ -60,7 +60,7 @@ describe("NotificationRow (§8.2b)", () => {
         onFollowBack={onFollowBack}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Follow" }));
+    await userEvent.click(screen.getByRole("button", { name: "Follow Back" }));
     expect(onFollowBack).toHaveBeenCalledOnce();
   });
 });

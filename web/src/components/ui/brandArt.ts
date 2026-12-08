@@ -16,3 +16,5 @@ export const LETTERS_PATH =
 
 export const MARK_VIEW_BOX = "-256 -256 512 512";
 export const WORDMARK_VIEW_BOX = "-268 -295.52 2759.2 580";
+/** The wordmark's box from the lettering's left edge (x 313) on. */
+export const LETTERS_VIEW_BOX = "313 -295.52 2178.2 580";

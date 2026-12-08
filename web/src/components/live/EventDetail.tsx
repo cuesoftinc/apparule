@@ -190,7 +190,7 @@ function EventBody({
             alt=""
             fill
             priority
-            sizes="(max-width: 768px) 100vw, 820px"
+            sizes="(max-width: 743px) 100vw, 820px"
             className="object-cover"
           />
         ) : null}

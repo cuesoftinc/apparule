@@ -32,7 +32,7 @@ export default function ErrorPage({
       </p>
       <div className="flex items-center gap-2">
         <Button kind="gradient-primary" onClick={() => reset()}>
-          Try again
+          Try Again
         </Button>
         <Link
           href="/"

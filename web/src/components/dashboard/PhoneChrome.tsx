@@ -1,6 +1,6 @@
 "use client";
 
-// Phone chrome (< 768 px): the floating glass tab bar (Home · Reels ·
+// Phone chrome (< 744 px): the floating glass tab bar (Home · Reels ·
 // Messages · Discover · You) and the Home header (create plus, wordmark,
 // bell). C61: the bar floats over content that stays visible around it, with
 // no fade, scrim or fill below; the content column carries a bottom inset.
