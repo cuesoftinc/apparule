@@ -72,7 +72,7 @@ class BlockActions extends Notifier<void> {
   void _fanOut() {
     ref
       ..invalidate(homeFeedListProvider)
-      ..invalidate(homeStoryTrayProvider)
+      ..invalidate(storyTrayProvider)
       ..invalidate(exploreViewModelProvider)
       ..invalidate(discoverReelsProvider)
       ..invalidate(reelsListProvider)

@@ -44,6 +44,14 @@ final FutureProvider<bool> ownStoryUpProvider =
       return tray.any((e) => e.kind == StoryTrayKind.own && e.hasStory);
     });
 
+/// Try Again on the signed-in account's own stories: the tray they are
+/// found through is read again with them, since a failed tray read is never
+/// retried on its own ([ownStoryGroupProvider] waits on it).
+void retryOwnStories(void Function(ProviderOrFamily provider) invalidate) {
+  invalidate(storyTrayProvider);
+  invalidate(ownStoryGroupProvider);
+}
+
 /// A story of the signed-in account's was posted or deleted: the tray and
 /// every story group read again. [invalidate] is a `ref.invalidate` or a
 /// `container.invalidate`.
