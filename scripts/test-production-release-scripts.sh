@@ -9,9 +9,10 @@ images="$scripts/production-release-images.sh"
 confirm="$scripts/confirm-staging-digests.sh"
 record="$scripts/record-staging-digests.sh"
 verify="$scripts/verify-cloud-run-release.sh"
+served="$scripts/cloud-run-image-digests.sh"
 target="$scripts/assert-production-target.sh"
 web="$scripts/app-hosting-release.sh"
-for script in "$gate" "$images" "$confirm" "$record" "$verify" "$target" "$web"; do
+for script in "$gate" "$images" "$confirm" "$record" "$verify" "$served" "$target" "$web"; do
   [ -x "$script" ] || { echo "missing $script" >&2; exit 1; }
 done
 for tool in jq git; do command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }; done
@@ -20,6 +21,8 @@ trap 'rm -rf "$work"' EXIT
 
 D=sha256:$(printf 'e%.0s' {1..64})
 OTHER=sha256:$(printf 'f%.0s' {1..64})
+INDEX=sha256:$(printf 'a%.0s' {1..64})
+ATTESTATION=sha256:$(printf 'b%.0s' {1..64})
 AR=us-central1-docker.pkg.dev/apparule-website/cuesoft
 SERVICES_ALL="common moderation uploads segmentation commerce"
 
@@ -40,10 +43,16 @@ case "$1 $2" in
   *) exit 2 ;;
 esac
 STUB
-# docker: "<ref> <digest>" lines in $STATE/registry.
+# docker: "<ref> <digest>" lines in $STATE/registry; inspect --raw prints the manifest of "<ref> <json>" lines in $STATE/raw.
 cat >"$work/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 ref=$4
+if [ "${5:-}" = --raw ]; then
+  manifest=$(awk -v r="$ref" '$1 == r { sub(/^[^ ]+ /, ""); m = $0 } END { print m }' "$STATE/raw")
+  [ -n "$manifest" ] || { echo "$ref: not found" >&2; exit 1; }
+  printf '%s\n' "$manifest"
+  exit 0
+fi
 digest=$(awk -v r="$ref" '$1 == r { d = $2 } END { print d }' "$STATE/registry")
 [ -n "$digest" ] || { echo "$ref: not found" >&2; exit 1; }
 printf '{"digest":"%s"}\n' "$digest"
@@ -123,6 +132,7 @@ artifact() {
 fresh() {
   STATE=$(mktemp -d "$work/case.XXXX"); export STATE
   : >"$STATE/registry"
+  : >"$STATE/raw"
   for svc in $SERVICES_ALL; do
     echo "docker.io/cuesoft/apparule-api-$svc:${B::12} $D" >>"$STATE/registry"
   done
@@ -201,6 +211,12 @@ service() {
     jq "$rev_jq" >"$STATE/rev-$name-00002-abc.json"
 }
 run_verify() { env PATH="$work/bin:$PATH" "$verify" apparule-website us-central1 v1.2.3 "$@" >"$STATE/out" 2>&1; }
+# The registry serves <ref> as an image index whose linux/amd64 image is <amd64 digest> and whose attestation is <other digest>.
+index() {
+  echo "$1 $(jq -nc --arg a "$2" --arg t "$3" \
+    '{mediaType:"application/vnd.oci.image.index.v1+json", manifests:[{digest:$a, platform:{architecture:"amd64", os:"linux"}}, {digest:$t, platform:{architecture:"unknown", os:"unknown"}}]}')" >>"$STATE/raw"
+}
+manifest() { echo "$1 $(jq -nc '{mediaType:"application/vnd.oci.image.manifest.v1+json", layers:[]}')" >>"$STATE/raw"; }
 
 fresh; service apparule-api-common; service apparule-api-uploads
 run_verify apparule-api-common "$AR/apparule-api-common@$D" apparule-api-uploads "$AR/apparule-api-uploads@$D"; s=$?
@@ -214,9 +230,26 @@ fresh; service apparule-api-common '.status.traffic = [{revisionName:"apparule-a
 run_verify apparule-api-common "$AR/apparule-api-common@$D"; s=$?
 check "verify: traffic pinned to an older revision fails" 1 $s "takes 0% of traffic"
 
-fresh; service apparule-api-common
+fresh; service apparule-api-common; manifest "$AR/apparule-api-common@$OTHER"
 run_verify apparule-api-common "$AR/apparule-api-common@$OTHER"; s=$?
-check "verify: a revision on another digest fails" 1 $s "not $OTHER"
+check "verify: a revision on another digest fails" 1 $s "not $OTHER or its linux/amd64 image"
+
+fresh; service apparule-api-common; index "$AR/apparule-api-common@$INDEX" "$D" "$ATTESTATION"
+run_verify apparule-api-common "$AR/apparule-api-common@$INDEX"; s=$?
+check "verify: a revision on the index's linux/amd64 image passes" 0 $s "verified 1 services at v1.2.3"
+
+fresh; service apparule-api-common; index "$AR/apparule-api-common@$INDEX" "$OTHER" "$D"
+run_verify apparule-api-common "$AR/apparule-api-common@$INDEX"; s=$?
+check "verify: a revision on an image the index does not run on linux/amd64 fails" 1 $s "not $INDEX or its linux/amd64 image"
+
+fresh; service apparule-api-common
+run_verify apparule-api-common "$AR/apparule-api-common@$INDEX"; s=$?
+check "verify: another digest the registry does not serve fails" 1 $s "cannot be read"
+
+fresh; service apparule-api-common
+echo "$AR/apparule-api-common@$INDEX $(jq -nc --arg d "$D" '{manifests:[{digest:$d, platform:{architecture:"arm64", os:"linux"}}]}')" >>"$STATE/raw"
+run_verify apparule-api-common "$AR/apparule-api-common@$INDEX"; s=$?
+check "verify: an index without a linux/amd64 image fails" 1 $s "has no linux/amd64 image for Cloud Run"
 
 fresh; service apparule-api-common . '.spec.containers[0].env = [{name:"DD_VERSION", value:"sha-1234567"}]'
 run_verify apparule-api-common "$AR/apparule-api-common@$D"; s=$?
@@ -238,9 +271,18 @@ fresh; service apparule-api-common; service apparule-api-uploads
 run_record apparule-api-common "$AR/apparule-api-common@$D" apparule-api-uploads "$AR/apparule-api-uploads@$D"; s=$?
 check "record: Ready revisions on the digests and the commit print the record" 0 $s "commit=$B"
 [ "$(grep -cE "^(common|uploads)=$D\$" "$STATE/out")" -eq 2 ] || { failed=$((failed + 1)); echo "FAIL record: not two service lines"; }
-fresh; service apparule-api-common
+fresh; service apparule-api-common; manifest "$AR/apparule-api-common@$OTHER"
 run_record apparule-api-common "$AR/apparule-api-common@$OTHER"; s=$?
-check "record: a revision on another digest fails" 1 $s "not $OTHER"
+check "record: a revision on another digest fails" 1 $s "not $OTHER or its linux/amd64 image"
+fresh; service apparule-api-common; index "$AR/apparule-api-common@$INDEX" "$D" "$ATTESTATION"
+run_record apparule-api-common "$AR/apparule-api-common@$INDEX"; s=$?
+check "record: a revision on the index's linux/amd64 image records the index" 0 $s "common=$INDEX"
+fresh; service apparule-api-common; index "$AR/apparule-api-common@$INDEX" "$OTHER" "$D"
+run_record apparule-api-common "$AR/apparule-api-common@$INDEX"; s=$?
+check "record: a revision on an image the index does not run on linux/amd64 fails" 1 $s "not $INDEX or its linux/amd64 image"
+fresh; service apparule-api-common
+run_record apparule-api-common "$AR/apparule-api-common@$INDEX"; s=$?
+check "record: another digest the registry does not serve fails" 1 $s "cannot be read"
 fresh; service apparule-api-common . '.spec.containers[0].env[1].value = "'"$A"'"'
 run_record apparule-api-common "$AR/apparule-api-common@$D"; s=$?
 check "record: a revision deployed from another commit fails" 1 $s "was deployed from '$A'"
