@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/data/ads_repository_api.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/feed_repository_api.dart'
     show feedItemFromJson;
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
@@ -249,6 +250,29 @@ void main() {
     expect(checkout.cost.budgetMinor, 3200000);
     expect(checkout.cost.vat.amountMinor, 240000);
   });
+
+  test(
+    'a store build names its store on the checkout, and only there',
+    () async {
+      final rec = RecordingDio((o, body) {
+        if (o.path == '/api/v1/ads/campaigns/cmp-1/pay') {
+          return jsonReply(503, error('capability_unavailable'));
+        }
+        return jsonReply(200, campaignJson());
+      });
+      final store = AdsRepositoryApi(dio: rec.dio, store: 'app_store');
+      await store.campaign('cmp-1');
+      await expectLater(store.pay('cmp-1'), throwsA(anything));
+      await expectLater(
+        AdsRepositoryApi(dio: rec.dio).pay('cmp-1'),
+        throwsA(anything),
+      );
+      expect(
+        <Object?>[for (final r in rec.requests) r.options.headers[storeHeader]],
+        <Object?>[null, 'app_store', null],
+      );
+    },
+  );
 
   group('verifying a payment', () {
     ResponseBody reply(

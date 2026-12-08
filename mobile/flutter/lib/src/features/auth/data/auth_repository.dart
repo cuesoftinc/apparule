@@ -25,9 +25,9 @@ abstract class AuthRepository {
   /// treat as a silent return (flows/auth.md §4).
   Future<AuthSession> signInWithGoogle();
 
-  /// The interactive "Continue with Apple" flow: the same browser handoff as
-  /// Google, shown on iOS and web. Throws `AuthException` like
-  /// [signInWithGoogle].
+  /// The interactive "Continue with Apple" flow: the system sheet on iPhone
+  /// and iPad, the same browser handoff as Google elsewhere. Throws
+  /// `AuthException` like [signInWithGoogle].
   Future<AuthSession> signInWithApple();
 
   /// Emails a six-digit code to [email]; the API answers the same for any

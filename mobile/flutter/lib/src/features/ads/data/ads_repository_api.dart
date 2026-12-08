@@ -4,14 +4,17 @@ import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
 /// The real ads calls over `/api/v1/ads` (api.md §2.10): the rate card, the
 /// estimate, campaigns and their review, the hosted checkout, pause and end,
 /// the report and receipts, and the serve calls (why, hide, report, events).
+/// A store build names its [store] on the checkout, so the server refuses
+/// one the store may not sell (`503 capability_unavailable`).
 class AdsRepositoryApi implements AdsRepository {
-  AdsRepositoryApi({required this._dio, MediaUploader? uploader})
+  AdsRepositoryApi({required this._dio, MediaUploader? uploader, this.store})
     : _uploader = uploader ?? MediaUploader(_dio);
 
   static const String _ads = '/api/v1/ads';
@@ -19,15 +22,20 @@ class AdsRepositoryApi implements AdsRepository {
   final Dio _dio;
   final MediaUploader _uploader;
 
+  /// The app store this build was published through; null on a dev build.
+  final String? store;
+
   @override
   Future<String> uploadCreative(
     String source, {
     void Function(double fraction)? onProgress,
+    void Function()? onSafetyCheckStarting,
   }) => mapApiErrors(
     () => _uploader.upload(
       UploadSource(source),
       kind: 'ad_creative',
       onProgress: onProgress,
+      onSafetyCheckStarting: onSafetyCheckStarting,
     ),
   );
 
@@ -209,7 +217,7 @@ class AdsRepositoryApi implements AdsRepository {
       await _post(
         '$_ads/campaigns/$id/pay',
         const <String, Object?>{},
-        <String, String>{'Idempotency-Key': key},
+        <String, String>{'Idempotency-Key': key, storeHeader: ?store},
       ),
     );
   });

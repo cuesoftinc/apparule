@@ -67,7 +67,7 @@
   short-lived ES256 JWT signed with the Apple key), and verifies the identity
   token: signature against Apple's published keys (RS256 only; cached by
   `Cache-Control`, refetched on an unknown key id at most every 10 seconds),
-  issuer, audience (`APPLE_CLIENT_ID` or one of `APPLE_BUNDLE_IDS`), expiry and
+  issuer, audience (`APPLE_CLIENT_ID`, the Services ID), expiry and
   the nonce. The account is found by `apple_sub`; failing that, by the verified
   email (never a private-relay address) and linked; otherwise created. Only a
   verified, non-relay Apple email is stored; otherwise the email stays empty
@@ -86,6 +86,47 @@
   the final deletion sweep.
   Then the same handoff and redirect as Google. Failures redirect to
   `/signin?error=<code>`.
+- **Native on iPhone and iPad.** The store app signs in through the system
+  sheet (AuthenticationServices, Face ID or Touch ID), not a web page:
+  `POST /api/v1/auth/sso/apple/native/start` reserves a start against the same
+  per-source and overall limits as the web start and keeps a single-use state
+  with a nonce (10 minute TTL); the app sets that nonce on the sheet request.
+  `POST /api/v1/auth/sso/apple/native {state, identity_token,
+authorization_code, given_name, family_name}` takes the state (a second use
+  is `401 expired_state`), verifies the identity token as above with one of
+  `APPLE_BUNDLE_IDS` as the audience (never the Services ID; the web callback
+  accepts only the Services ID) and the state's nonce, redeems the code as that
+  bundle id (the client secret's subject; no redirect URI) and checks the
+  returned token names the same subject. The account is found, linked or
+  created exactly as above, and the refresh token is kept tagged with its
+  bundle id so the deletion sweep revokes it as that client. It answers
+  `{access_token, expires_in}` and the session cookie, as the emailed code's
+  verify does. Neither Apple flow carries the emailed code's device proof:
+  Apple's own sign-in is the person check. Without `APPLE_BUNDLE_IDS` both
+  answer `503 apple_native_unavailable`; the dev build and Android always use
+  the web flow. The app never depends on the API shipping first: whenever the
+  native path cannot finish, it runs the web flow instead and shows no error.
+  That covers an API without these routes (it sends them through the auth
+  middleware, which answers `401 unauthenticated`),
+  `503 apple_native_unavailable`, a sheet that fails (a build without the
+  capability gets `ASAuthorizationError.unknown`), and a code exchange that
+  fails for any reason (`401 sso_failed` when the key is not set up for the
+  App ID, an expired state, a timeout). Only outcomes the web flow would end
+  in too are shown: a closed sheet, no network, `429 rate_limited` (both
+  starts share one meter), `403 account_disabled` and `409 account_conflict`.
+  Once the native finish has taken its state, each failure is logged by
+  `common` under its step: `apple native: state from another flow`
+  (`invalid_state`, a state the web or Google flow issued),
+  `apple native: verify identity token`, `apple native: exchange code`,
+  `apple native: exchanged token does not match`, `apple native: sign in` and
+  `apple native: issue session`. So is a state store that fails
+  (`apple native: load state`) or a start that fails on the server
+  (`apple native start: ...`). A key set up wrongly shows as
+  `apple native: exchange code`. A request refused before that is answered
+  without a log line: `csrf_rejected`, `invalid_body`,
+  `apple_native_unavailable`, `rate_limited`, `invalid_request` and
+  `expired_state` (no state there to take). The Apple account steps are in
+  the deploy runbook, section 2.1.
 - Local proof without Apple keys: `make apple-issuer` runs a test-only Apple
   (not part of the production image); it prints the `APPLE_*` settings.
 - `GET /api/v1/auth/providers` (public, no session, cacheable for a minute)
@@ -362,8 +403,10 @@ left in the source's current hour (1 to 3600). The challenge call can answer
 `429` or `503` in any mode other than `off`, since it spends the same hourly
 count. The check runs before the address is looked at or an email is sent, so a
 refused request costs the address nothing. The code request body may be up to
-32 KiB so that a 16 KiB Play token fits; every other auth body keeps its small
-cap.
+32 KiB so that a 16 KiB Play token fits, and the App Attest registration up to
+32 KiB (an attestation is about 8 KB as base64). The native Apple finish may be
+up to 16 KiB, Apple's callback form up to 64 KiB, and the code verify and the
+handoff exchange up to 4 KiB; a larger body is refused.
 
 Without Redis the counters live in the process, capped at 10,000 entries.
 When the table is full of live entries a new caller is let through uncounted

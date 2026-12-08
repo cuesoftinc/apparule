@@ -236,7 +236,7 @@ Routes: the 12 of §2. Migration `0017` backfills `report.due_at`; `0012` to `00
 | An ad is reported by | the campaign id, the creative id, or the serve id resolved by `Services.ServeCampaign` (the ads domain sets it) |
 | A second report from one account | the same open report; five distinct reporters count once each |
 | Report rate | 20 an hour per account (`429 rate_limited`) |
-| Queue rows | one per subject (the oldest target), `report_count` is distinct reporters; a system report counts one |
+| Queue rows | one per subject (the oldest target), `report_count` is distinct reporters; a system report counts one; a subject's block signals are their own row and never count as reports |
 | `restrict_messaging` target | the account that owns the subject (a message's sender); a conversation, an event and an ad name none |
 | Evidence hold | one per subject, 30 days, copies under `evidence/<report>/`, dropped with a dismissal, ended by the `social_retention` job; message and conversation rows show only the hold |
 | `cut_live` | `Services.CutLiveStream`: stream `cut`, strike, 7 day hosting suspension, `live.requested end` (reason `staff`), a system report on the host at the second strike inside 90 days; the live-events cut route calls it |

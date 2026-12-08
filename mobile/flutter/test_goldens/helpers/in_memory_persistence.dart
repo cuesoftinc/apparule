@@ -9,6 +9,13 @@ class InMemoryPersistenceService extends PersistenceService {
   /// The persisted session marker.
   String? sessionToken;
 
+  /// The capture draft's parts, kept in memory.
+  ({String? meta, String? front, String? side}) captureDraft = (
+    meta: null,
+    front: null,
+    side: null,
+  );
+
   /// Seed-fake engagement overlay slots — in-memory so the default
   /// `PostRepositoryFake` (persistence seam bound in di.dart) never
   /// touches SharedPreferences in golden scenarios.
@@ -23,7 +30,25 @@ class InMemoryPersistenceService extends PersistenceService {
   Future<void> writeSessionToken(String token) async => sessionToken = token;
 
   @override
-  Future<void> clearSessionToken() async => sessionToken = null;
+  Future<void> clearSessionToken() async {
+    sessionToken = null;
+    await clearCaptureDraft();
+  }
+
+  @override
+  Future<({String? meta, String? front, String? side})>
+  readCaptureDraft() async => captureDraft;
+
+  @override
+  Future<void> writeCaptureDraft({
+    required String meta,
+    String? front,
+    String? side,
+  }) async => captureDraft = (meta: meta, front: front, side: side);
+
+  @override
+  Future<void> clearCaptureDraft() async =>
+      captureDraft = (meta: null, front: null, side: null);
 
   @override
   Future<({List<String>? liked, List<String>? saved, List<String>? follows})>

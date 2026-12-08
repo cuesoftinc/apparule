@@ -15,6 +15,7 @@ import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart'
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
+import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
@@ -37,7 +38,9 @@ import 'package:apparule/src/features/live_events/presentation/go_live_screen.da
 import 'package:apparule/src/features/live_events/presentation/go_live_summary_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
@@ -304,13 +307,31 @@ class OnboardingRoute extends GoRouteData with $OnboardingRoute {
 /// fallback are SIBLING routes under the `/capture` prefix, not nested
 /// children — nesting would stack a live CaptureScreen (camera and all)
 /// beneath them on every deep link.
+///
+/// Capture stores two photos through the upload gate, so it is gated on
+/// `uploads_images` like the other screens that upload; tape entry stays
+/// reachable from its quiet state.
 @TypedGoRoute<CaptureRoute>(path: '/capture')
 class CaptureRoute extends GoRouteData with $CaptureRoute {
   const CaptureRoute();
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const CaptureScreen();
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.uploadsImages,
+    create: true,
+    // The capture family's shell (C84 on the iPad), as its other states.
+    fallback: CaptureStateScreen(
+      page: CaptureStatePage.problem(
+        context,
+        problem: CaptureProblem.uploadsOff,
+        onEnterManually: () =>
+            const ManualEntryRoute().pushReplacement(context),
+        onBack: () =>
+            context.canPop() ? context.pop() : const HomeRoute().go(context),
+      ),
+    ),
+    child: const CaptureScreen(),
+  );
 }
 
 /// C6's instructional guide — the first-run ➕ entry (§10).
@@ -542,6 +563,16 @@ class PrivacySettingsRoute extends GoRouteData with $PrivacySettingsRoute {
       const SettingsEntry(page: SettingsPage.privacy);
 }
 
+/// B7 sub-screen of Privacy and Consent — Blocked Accounts with Unblock.
+@TypedGoRoute<BlockedAccountsRoute>(path: '/settings/privacy/blocked')
+class BlockedAccountsRoute extends GoRouteData with $BlockedAccountsRoute {
+  const BlockedAccountsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SettingsEntry(page: SettingsPage.blockedAccounts);
+}
+
 /// B7 sub-screen — account & data (the danger ladder lives here).
 @TypedGoRoute<AccountDataRoute>(path: '/settings/account')
 class AccountDataRoute extends GoRouteData with $AccountDataRoute {
@@ -560,6 +591,29 @@ class AppearanceRoute extends GoRouteData with $AppearanceRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SettingsEntry(page: SettingsPage.appearance);
+}
+
+/// B7 sub-screen — Parent Approval: a 13 to 17 account's approval, once a
+/// parent or guardian approved it (a held account gets [ParentHoldRoute]).
+@TypedGoRoute<ParentApprovalRoute>(path: '/settings/parent-approval')
+class ParentApprovalRoute extends GoRouteData with $ParentApprovalRoute {
+  const ParentApprovalRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SettingsEntry(page: SettingsPage.parentApproval);
+}
+
+/// The only screen of a held account (13 to 17, no parent's approval yet):
+/// Parent Approval on its own, with Help, Log Out and Delete Account. The
+/// router sends a held account here from every other route.
+@TypedGoRoute<ParentHoldRoute>(path: '/parent-approval')
+class ParentHoldRoute extends GoRouteData with $ParentHoldRoute {
+  const ParentHoldRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ParentConsentScreen(held: true);
 }
 
 /// B7 sub-screen — help and support: the guide and the legal pages.
@@ -859,7 +913,11 @@ class AdsCreateRoute extends GoRouteData with $AdsCreateRoute {
       const CapabilityGate(
         capability: Capability.adsMedia,
         create: true,
-        child: AdsCreateScreen(),
+        child: CapabilityGate(
+          capability: Capability.buyPromotion,
+          create: true,
+          child: AdsCreateScreen(),
+        ),
       );
 }
 
@@ -867,9 +925,13 @@ class AdsCreateRoute extends GoRouteData with $AdsCreateRoute {
 class AdReceiptsRoute extends GoRouteData with $AdReceiptsRoute {
   const AdReceiptsRoute();
 
+  // A store build shows a campaign's status and results only.
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AdReceiptsScreen();
+      const CapabilityGate(
+        capability: Capability.buyPromotion,
+        child: AdReceiptsScreen(),
+      );
 }
 
 @TypedGoRoute<AdsCampaignRoute>(path: '/ads/:id')
@@ -904,7 +966,11 @@ class AdEditRoute extends GoRouteData with $AdEditRoute {
   Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
     capability: Capability.adsMedia,
     create: true,
-    child: AdsCreateScreen(editId: id),
+    child: CapabilityGate(
+      capability: Capability.buyPromotion,
+      create: true,
+      child: AdsCreateScreen(editId: id),
+    ),
   );
 }
 
@@ -915,8 +981,10 @@ class AdPaymentRoute extends GoRouteData with $AdPaymentRoute {
   final String id;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdPaymentScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdPaymentScreen(id: id),
+  );
 }
 
 @TypedGoRoute<AdEndRoute>(path: '/ads/:id/end')
@@ -925,9 +993,12 @@ class AdEndRoute extends GoRouteData with $AdEndRoute {
 
   final String id;
 
+  // A store build shows a campaign's status and results only.
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdEndScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdEndScreen(id: id),
+  );
 }
 
 @TypedGoRoute<AdAddBudgetRoute>(path: '/ads/:id/add-budget')
@@ -937,6 +1008,8 @@ class AdAddBudgetRoute extends GoRouteData with $AdAddBudgetRoute {
   final String id;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdAddBudgetScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdAddBudgetScreen(id: id),
+  );
 }

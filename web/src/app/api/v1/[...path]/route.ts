@@ -30,6 +30,9 @@ const FORWARD_REQUEST = [
   "idempotency-key",
   "upload-ticket",
   "x-request-id",
+  // The app store a native build came from: common sells promotion to it
+  // only where that store allows (buy_promotion).
+  "x-apparule-store",
 ];
 /** Response headers the client reads. */
 const FORWARD_RESPONSE = [

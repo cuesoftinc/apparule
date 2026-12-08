@@ -286,7 +286,8 @@ city/state/country seed from `ACCOUNT.profile_location`, §2); a saved
 ### 6.4 Notifications
 
 `NOTIFICATION { id, account_id, kind, payload_ref (order/post id), read_at,
-created_at }` — retention 90 days; unread badge counts derive from
+created_at }` — retention 90 days; `kind` `report_update` (payload the report
+id) tells a reporter what staff decided (flows/trust-safety.md §1); unread badge counts derive from
 `read_at IS NULL`; push delivery via FCM is fire-and-forget (the in-app row
 is the source of truth).
 
@@ -361,8 +362,11 @@ erDiagram
 
 | Column | Meaning |
 | --- | --- |
-| `ACCOUNT.age_band` | `13_17` \| `18_plus`, set from the Age and Parent Consent screen; the date of birth itself is not stored. Null until answered, and a null account is held to the `13_17` rules (D72). No such column exists in the code yet |
+| `ACCOUNT.age_band` | `13_17` \| `18_plus`, set from the Age and Parent Consent screen; the date of birth itself is not stored. Null until answered, and a null account is held to the `13_17` rules (D72) |
 | `ACCOUNT.age_checked_at` | when the band was last set |
+| `ACCOUNT.parent_consent_state` | `pending` \| `approved` \| `declined` for a `13_17` account, null otherwise (migration 0068); only `approved` lifts the hold (flows/trust-safety.md §3) |
+| `ACCOUNT.parent_held` | generated: `13_17` and not `approved`. Every query that hides a suspended account hides a held one with it, so nothing of a held account is shown to anyone |
+| `PARENT_CONSENT_REQUEST` | `id`, `account_id`, `parent_email`, `created_at`, `expires_at` (7 days), `sent_at` (set once the email was accepted; an unsent request decides nothing), `reminded_at`, `decided_at`, `decision` (`approved` \| `declined` \| `expired` \| `replaced`; an approval the parent withdraws reads `declined`); the link is the id and expiry signed with the server secret, so no token is stored; the address of every replaced or expired request (the newest included) is blanked 30 days after it closed, and `GET /me` then shows no address; deleted with the account |
 | `ACCOUNT.messaging_restricted_until` | set by the staff action `restrict_messaging` (7 or 30 days): no new conversations, no sends to non-followers; every attempt answers `messaging_unavailable` |
 | `ACCOUNT.live_suspended_until` | set by a stream cut for 7 days (D85); with `ACCOUNT_STRIKE` `{account_id, kind live_cut, reason, subject_id, created_at}`, which a second cut within 90 days sends to staff review |
 
@@ -484,7 +488,9 @@ in Redis only; an ad is never stored per impression (D80).
 `REPORT` also gains `source` (`user \| system`; a system report has no `reporter_id`, for a fan-out flag, an unsure ad text check or a live frame), `due_at` (the D86 review target, set when filed) and `action_days` (7 or 30 for `restrict_messaging`). `REPORT.subject_kind` gains `story`, `reel` (a post of kind `reel`), `live`, `event`,
 `message`, `conversation`, `ad` (the existing `post`, `comment`, `account`, `upload`
 stay) and `REPORT.reason` gains `minor_safety`, `scam`, `impersonation`,
-`misleading_ad`, `intellectual_property`. `EVIDENCE_HOLD` is `{id, report_id,
+`misleading_ad`, `intellectual_property`, and `blocked` (migration 0079: filed
+only by a block, as the staff signal of flows/trust-safety.md §3; a person
+cannot file it). `EVIDENCE_HOLD` is `{id, report_id,
 subject_kind, subject_id, object_key (copied media), messages (the reported
 message and the 20 around it, as JSON), held_until (30 days), created_at}`;
 the hold is the only place staff read message text, and it is deleted at

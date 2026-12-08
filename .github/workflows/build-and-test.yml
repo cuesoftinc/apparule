@@ -39,6 +39,8 @@ jobs:
           filters: |
             mobile:
               - 'mobile/**'
+              # The store feature graphic's words (test/store/store_graphics_test.dart).
+              - 'web/src/components/landing/landing-content.ts'
               - '.github/workflows/build-and-test.yml'
             body3d:
               - 'api/segmentation/body3d/**'
@@ -69,6 +71,12 @@ jobs:
 
       - name: Test deploy scripts
         run: make test-deploy-scripts
+
+      - name: Check the production release trigger
+        run: make check-production-release
+
+      - name: Test production release scripts
+        run: make test-production-release-scripts
 
   credential-scripts:
     name: scripts · no secret in a command's arguments

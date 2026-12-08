@@ -117,6 +117,8 @@ class StoryRepositoryApi implements StoryRepository {
       kind: 'story',
       onProgress: (fraction) =>
           onStage?.call(StoryPostStage.uploading, fraction),
+      onSafetyCheckStarting: () =>
+          onStage?.call(StoryPostStage.safetyStarting, null),
       onChecking: () => onStage?.call(StoryPostStage.checking, null),
     );
     final response = await mapApiErrors(

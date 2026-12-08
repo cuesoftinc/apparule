@@ -579,6 +579,8 @@ function ViewerBody({
             name: self?.display_name ?? username,
             avatarUrl: self?.avatar_url,
           }}
+          // A blocked author's stories leave with the viewer, as after Block.
+          onBlocked={onClose}
         />
       ) : null}
       {isOwn && story ? (

@@ -158,6 +158,29 @@ describe("useComposer", () => {
     expect(push).toHaveBeenCalledWith("/dashboard");
   });
 
+  it("says the safety check is starting while a photo waits for it", async () => {
+    let release: (v: { id: string; url: string }) => void = () => undefined;
+    uploadMedia.mockImplementation(
+      (_file: File, options: { onSafetyCheckStarting?: () => void }) => {
+        options.onSafetyCheckStarting?.();
+        return new Promise((resolve) => (release = resolve));
+      },
+    );
+    create.mockResolvedValue({ id: "p" });
+    const { result } = setup();
+    await ready(result);
+    let publishing!: Promise<unknown>;
+    act(() => {
+      publishing = result.current.publish();
+    });
+    await waitFor(() => expect(result.current.safetyStarting).toBe(true));
+    await act(async () => {
+      release({ id: "m1", url: "/u" });
+      await publishing;
+    });
+    expect(result.current.safetyStarting).toBe(false);
+  });
+
   it("prices a look in the designer's own currency, never an assumed one", async () => {
     uploadMedia.mockResolvedValue({ id: "m1", url: "/u" });
     create.mockResolvedValue({ id: "p" });

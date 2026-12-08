@@ -1,5 +1,6 @@
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'age_gate.g.dart';
@@ -22,11 +23,14 @@ class AgeGate extends _$AgeGate {
     state = const AsyncData<bool>(true);
   }
 
-  /// 13 to 17, with the parent's address.
+  /// 13 to 17, with the parent's address: the account is held from here,
+  /// so the approval is read again and the router keeps it on Parent
+  /// Approval.
   Future<void> requestParentConsent(String parentEmail) async {
     await ref
         .read(ageConsentRepositoryProvider)
         .requestParentConsent(parentEmail);
     state = const AsyncData<bool>(true);
+    ref.invalidate(parentConsentStatusProvider);
   }
 }

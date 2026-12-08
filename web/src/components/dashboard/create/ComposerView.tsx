@@ -347,7 +347,7 @@ export function ComposerView() {
         <PostingRow
           thumb={first?.previewUrl ?? null}
           title={`Uploading ${count} ${count === 1 ? "photo" : "photos"}`}
-          phase="uploading"
+          phase={composer.safetyStarting ? "starting" : "uploading"}
           fraction={composer.fraction}
           cancelLabel="Cancel upload"
           onCancel={composer.cancelPublish}

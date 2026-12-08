@@ -17,6 +17,7 @@ import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
@@ -65,6 +66,7 @@ class PostFeedCard extends ConsumerStatefulWidget {
     required this.ring,
     this.repostedBy,
     this.onRequest,
+    this.onAuthorBlocked,
     this.part = FeedPostPart.full,
     this.ad,
     super.key,
@@ -80,6 +82,11 @@ class PostFeedCard extends ConsumerStatefulWidget {
 
   /// Adds Request This Outfit to the post's ⋯ sheet.
   final VoidCallback? onRequest;
+
+  /// Runs once the author was blocked from the ⋯ sheet's report (a screen
+  /// that is only this post leaves; a list drops it through the post-block
+  /// step).
+  final VoidCallback? onAuthorBlocked;
 
   final Post post;
   final String? repostedBy;
@@ -141,6 +148,12 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         viewer != null &&
         viewer.canAdvertise &&
         viewer.owns(post.designer.username);
+    // Boost Post only where the server said this session that ads are on,
+    // and never in a store build that may not sell promotion.
+    final canBoost =
+        own &&
+        ref.capabilityAllows(Capability.adsMedia) &&
+        ref.capabilityAllows(Capability.buyPromotion);
     final city = ref
         .watch(designerLocalityProvider(post.designer.username))
         .value;
@@ -215,10 +228,12 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                 authorUsername: post.designer.username,
                 authorName: post.designer.displayName,
                 onRequest: widget.onRequest,
-                onBoost: own
+                onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,
-              )
+              ).then((blocked) {
+                if (blocked) widget.onAuthorBlocked?.call();
+              })
             : showAdMenu(
                 context,
                 serveId: ad.serveId,
@@ -244,7 +259,17 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       onRepost: () => unawaited(_repost(post)),
       onComment: () => showPostComments(context, post.id),
       onOpenComments: () => showPostComments(context, post.id),
-      onShare: () => unawaited(sharePostLink(context, ref, post.id)),
+      onShare: () => unawaited(
+        sharePostLink(
+          context,
+          ref,
+          post.id,
+          authorUsername: post.designer.username,
+          authorName: post.designer.displayName,
+        ).then((blocked) {
+          if (blocked) widget.onAuthorBlocked?.call();
+        }),
+      ),
     );
     return ad == null
         ? card

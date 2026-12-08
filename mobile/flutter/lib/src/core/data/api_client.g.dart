@@ -13,7 +13,9 @@ part of 'api_client.dart';
 ///
 /// `API_URL` is the origin serving `/api/v1`, injected through
 /// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
-/// `Authorization: Bearer <token>` while a session token is at rest.
+/// `Authorization: Bearer <token>` while a session token is at rest. A 403
+/// for an account that waits for its parent's approval is counted in
+/// [parentConsentRefusalsProvider], so the app can say why.
 
 @ProviderFor(apiClient)
 final apiClientProvider = ApiClientProvider._();
@@ -23,7 +25,9 @@ final apiClientProvider = ApiClientProvider._();
 ///
 /// `API_URL` is the origin serving `/api/v1`, injected through
 /// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
-/// `Authorization: Bearer <token>` while a session token is at rest.
+/// `Authorization: Bearer <token>` while a session token is at rest. A 403
+/// for an account that waits for its parent's approval is counted in
+/// [parentConsentRefusalsProvider], so the app can say why.
 
 final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
     with $Provider<Dio> {
@@ -32,7 +36,9 @@ final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
   ///
   /// `API_URL` is the origin serving `/api/v1`, injected through
   /// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
-  /// `Authorization: Bearer <token>` while a session token is at rest.
+  /// `Authorization: Bearer <token>` while a session token is at rest. A 403
+  /// for an account that waits for its parent's approval is counted in
+  /// [parentConsentRefusalsProvider], so the app can say why.
   ApiClientProvider._()
     : super(
         from: null,
@@ -66,4 +72,4 @@ final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
   }
 }
 
-String _$apiClientHash() => r'c377a6c2c777c22ad25c8851eb01c1f7b18215e3';
+String _$apiClientHash() => r'339af04df74b3fc5e9b5e70361c45eadc2e5f0aa';

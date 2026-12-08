@@ -21,6 +21,7 @@ import 'package:apparule/src/features/feed/presentation/engagement_actions.dart'
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -159,6 +160,7 @@ class _PostDetailBody extends ConsumerWidget {
             ring: storyRingOf(post.designer.username, tray),
             onRequest: () =>
                 unawaited(RequestRoute(postId: post.id).push<void>(context)),
+            onAuthorBlocked: () => leaveScreen(context),
           ),
         ],
       ),
@@ -302,6 +304,7 @@ class _PostPanes extends ConsumerWidget {
                       onRequest: () => unawaited(
                         RequestRoute(postId: post.id).push<void>(context),
                       ),
+                      onAuthorBlocked: () => leaveScreen(context),
                     ),
                   ),
                 ),

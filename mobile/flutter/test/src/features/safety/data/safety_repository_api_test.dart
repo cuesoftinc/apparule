@@ -89,6 +89,50 @@ void main() {
     expect(await repo.isBlocked('kente'), isFalse);
   });
 
+  test(
+    'a live comment goes out as subject live with its prefixed id',
+    () async {
+      final rig = RecordingDio((o, _) => jsonReply(201, {'id': 'rep-2'}));
+      await SafetyRepositoryApi(dio: rig.dio).report(
+        const ReportSubject(ReportSubjectKind.liveComment, 'c9'),
+        ReportReason.harassment,
+      );
+      final sent = rig.requests.single.body;
+      expect(sent, contains('"subject_kind":"live"'));
+      expect(sent, contains('"subject_id":"live_comment:c9"'));
+    },
+  );
+
+  test('the blocked list reads every page, newest first as served', () async {
+    final rig = RecordingDio((o, _) {
+      final second = o.queryParameters['cursor'] == 'p2';
+      return jsonReply(200, {
+        'items': [
+          {
+            'account': second
+                ? {'id': 'a2', 'username': 'kente', 'display_name': 'Kente'}
+                : {
+                    'id': 'a1',
+                    'username': 'noor',
+                    'display_name': 'Noor Atelier',
+                    'avatar_url': 'https://cdn.example/noor.jpg',
+                  },
+            'blocked_at': second
+                ? '2026-12-01T10:00:00Z'
+                : '2026-12-05T10:00:00Z',
+          },
+        ],
+        'next_cursor': second ? null : 'p2',
+      });
+    });
+    final list = await SafetyRepositoryApi(dio: rig.dio).blocked();
+    expect(rig.requests.map((r) => r.options.path).toSet(), {'/api/v1/blocks'});
+    expect(list.map((a) => a.username), <String>['noor', 'kente']);
+    expect(list.first.displayName, 'Noor Atelier');
+    expect(list.first.avatarUrl, 'https://cdn.example/noor.jpg');
+    expect(list.last.blockedAt.toUtc(), DateTime.utc(2026, 12, 1, 10));
+  });
+
   test('the API names no messaging restriction', () async {
     final rig = RecordingDio((o, _) => jsonReply(200, {}));
     expect(

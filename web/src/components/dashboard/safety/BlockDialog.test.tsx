@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
+import { onBlockChange } from "@/controllers/block-events";
+import { ToastProvider } from "../toast-context";
 import { BlockDialog } from "./BlockDialog";
 
 vi.mock("@/models/repositories/moderation-repo", () => ({
@@ -51,9 +53,55 @@ describe("BlockDialog", () => {
     block.mockResolvedValue(undefined);
     const { onOpenChange, onBlocked } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Block Nneka Obi" }));
-    await waitFor(() => expect(block).toHaveBeenCalledWith("nnekaobi"));
+    await waitFor(() =>
+      expect(block).toHaveBeenCalledWith("nnekaobi", {
+        kind: "account",
+        id: "nnekaobi",
+      }),
+    );
     await waitFor(() => expect(onBlocked).toHaveBeenCalledWith(TARGET));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("a block that lands announces itself to every listing screen and toasts", async () => {
+    block.mockResolvedValue(undefined);
+    const changes: unknown[] = [];
+    const off = onBlockChange((c) => changes.push(c));
+    render(
+      <ToastProvider>
+        <BlockDialog
+          open
+          onOpenChange={() => undefined}
+          target={TARGET}
+          from={{ kind: "reel", id: "reel-7" }}
+        />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Block Nneka Obi" }));
+    await waitFor(() =>
+      expect(changes).toEqual([{ username: "nnekaobi", blocked: true }]),
+    );
+    expect(block).toHaveBeenCalledWith("nnekaobi", {
+      kind: "reel",
+      id: "reel-7",
+    });
+    expect(
+      await screen.findByText("You blocked @nnekaobi"),
+    ).toBeInTheDocument();
+    off();
+  });
+
+  it("a failed block announces nothing", async () => {
+    block.mockRejectedValue(new Error("offline"));
+    const changes: unknown[] = [];
+    const off = onBlockChange((c) => changes.push(c));
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Block Nneka Obi" }));
+    expect(
+      await screen.findByText("Couldn’t block this account"),
+    ).toBeInTheDocument();
+    expect(changes).toEqual([]);
+    off();
   });
 
   it("reads Blocking… and stays shut while it works", () => {

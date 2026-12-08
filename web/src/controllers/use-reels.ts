@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
 import { reelsRepo } from "@/models/repositories/reels-repo";
+import { useOnBlockChange } from "./block-events";
 
 export type ReelActionKind = "like" | "save" | "repost" | "follow" | "share";
 
@@ -120,6 +121,9 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
     setList(INITIAL);
     void load();
   }, [load]);
+
+  // The post-block step: the blocked person's Reels leave at once.
+  useOnBlockChange(() => retry());
 
   const loadMore = useCallback(() => {
     if (loadingMoreRef.current || !list.cursor) return;

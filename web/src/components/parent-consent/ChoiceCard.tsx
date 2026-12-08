@@ -1,0 +1,90 @@
+"use client";
+
+// A one-of-several choice drawn as a card (the age step's bands), and a tick
+// box drawn the same way: the mobile Choice Row on the web, never a native
+// radio or checkbox.
+import clsx from "clsx";
+import { Check } from "lucide-react";
+
+const frame = clsx(
+  "flex w-full cursor-pointer items-start gap-3 rounded-card border px-4 py-3.5 text-left",
+  "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+);
+
+export function ChoiceCard({
+  title,
+  detail,
+  selected,
+  onSelect,
+}: {
+  title: string;
+  detail?: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={clsx(
+        frame,
+        selected
+          ? "border-accent bg-accent-tint"
+          : "border-border bg-bg-elev hover:bg-hover active:bg-pressed",
+      )}
+    >
+      <span
+        aria-hidden
+        className={clsx(
+          "mt-0.5 grid size-5 shrink-0 place-items-center rounded-pill border-[1.5px]",
+          selected ? "border-accent" : "border-text-2",
+        )}
+      >
+        {selected ? <span className="size-2.5 rounded-pill bg-accent" /> : null}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-body font-semibold text-text">{title}</span>
+        {detail ? (
+          <span className="text-caption text-text-2">{detail}</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+export function TickRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={clsx(
+        frame,
+        "items-center border-transparent px-1 hover:bg-hover active:bg-pressed",
+      )}
+    >
+      <span
+        aria-hidden
+        className={clsx(
+          "grid size-5 shrink-0 place-items-center rounded-[6px] border-[1.5px]",
+          checked ? "border-accent bg-accent text-on-accent" : "border-text-2",
+        )}
+      >
+        {checked ? <Check size={14} strokeWidth={3} /> : null}
+      </span>
+      <span className="text-body text-text">{label}</span>
+    </button>
+  );
+}

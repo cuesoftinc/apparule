@@ -1,10 +1,12 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service_haishin.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_files.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
 import 'package:apparule/src/features/stories/data/story_proof.dart';
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 /// The prod entrypoint's provider set for the given defines
@@ -14,16 +16,20 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 /// is set. [socialFake] (`SOCIAL_FAKE=true`) keeps the sample posts and
 /// social world on a dev phone; [capturePhotos] (`CAPTURE_PHOTOS`) swaps the
 /// viewfinder for stored, sample or proof frames. A store build sets neither
-/// (tool/store/prod_env_policy.dart refuses them).
+/// (tool/store/prod_env_policy.dart refuses them). The capability read names
+/// the store of [platform] (the device's own by default), so the server can
+/// keep purchases the store does not bill out of the app.
 List<Override> prodOverrides({
   required String apiUrl,
   String socialFake = '',
   String capturePhotos = '',
+  TargetPlatform? platform,
 }) {
   final api = apiUrl.isNotEmpty;
   final social = api && socialFake != 'true';
   return fakeRepositoryOverrides(
     apiAuth: api,
+    store: storeFor(platform ?? defaultTargetPlatform),
     apiPosts: social,
     apiMeasurements: api,
     apiOrders: api,

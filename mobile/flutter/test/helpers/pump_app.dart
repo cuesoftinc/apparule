@@ -5,6 +5,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -47,6 +48,7 @@ extension PumpApp on WidgetTester {
     Widget widget, {
     List<Override> overrides = const <Override>[],
     AuthRepository? authRepository,
+    AgeConsentRepository? ageConsentRepository,
     CameraService? cameraService,
     MediaPickerService? mediaPickerService,
     MeasurementRepository? measurementRepository,
@@ -77,6 +79,7 @@ extension PumpApp on WidgetTester {
         overrides: <Override>[
           ...fakeRepositoryOverrides(
             authRepository: authRepository,
+            ageConsentRepository: ageConsentRepository,
             // The secure-storage seam has no plugin in widget tests — the
             // in-memory stand-in keeps the fake auth lifecycle hermetic.
             persistenceService:

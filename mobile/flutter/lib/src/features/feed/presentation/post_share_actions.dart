@@ -15,6 +15,7 @@ import 'package:apparule/src/features/feed/presentation/engagement_actions.dart'
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -73,15 +74,23 @@ Future<void> maybeShowFirstSaveToast(
 /// never rides a share by default). Each option goes through the
 /// platform share sheet; environments without one (widget tests,
 /// desktop hosts) degrade to the clipboard-copy idiom with its
-/// confirmation snack.
-Future<void> sharePostLink(
+/// confirmation snack. True when the viewer blocked the author from the
+/// card's Report, so the caller ends it the way a direct Block ends.
+Future<bool> sharePostLink(
   BuildContext context,
   WidgetRef ref,
-  String postId,
-) async {
+  String postId, {
+  String? authorUsername,
+  String? authorName,
+}) async {
   if (!context.windowClass.isCompact) {
-    await _shareCard(context, ref, postId);
-    return;
+    return _shareCard(
+      context,
+      ref,
+      postId,
+      authorUsername: authorUsername,
+      authorName: authorName,
+    );
   }
   final l10n = context.l10n;
   final theme = Theme.of(context);
@@ -165,6 +174,7 @@ Future<void> sharePostLink(
       ),
     ),
   );
+  return false;
 }
 
 enum _ShareChoice { message, copyLink, measurements, report }
@@ -174,12 +184,18 @@ enum _ShareChoice { message, copyLink, measurements, report }
 /// Measurements keeps the capability the phone sheet has. Send in Message
 /// goes through the platform share sheet, whose Messages target sends the
 /// link.
-Future<void> _shareCard(
+Future<bool> _shareCard(
   BuildContext context,
   WidgetRef ref,
-  String postId,
-) async {
+  String postId, {
+  String? authorUsername,
+  String? authorName,
+}) async {
   final l10n = context.l10n;
+  final own =
+      authorUsername != null &&
+      await viewerOwns(ProviderScope.containerOf(context), authorUsername);
+  if (!context.mounted) return false;
   final choice = await Sheet.show<_ShareChoice>(
     context,
     title: l10n.shareLookTitle,
@@ -209,19 +225,20 @@ Future<void> _shareCard(
               label: l10n.shareLinkWithMeasurements,
               onPressed: () => pick(_ShareChoice.measurements),
             ),
-            MenuItem(
-              dense: true,
-              icon: LucideIcons.flag,
-              label: l10n.shareReport,
-              kind: MenuItemKind.destructive,
-              onPressed: () => pick(_ShareChoice.report),
-            ),
+            if (!own)
+              MenuItem(
+                dense: true,
+                icon: LucideIcons.flag,
+                label: l10n.shareReport,
+                kind: MenuItemKind.destructive,
+                onPressed: () => pick(_ShareChoice.report),
+              ),
           ],
         );
       },
     ),
   );
-  if (choice == null || !context.mounted) return;
+  if (choice == null || !context.mounted) return false;
   switch (choice) {
     case _ShareChoice.message:
       unawaited(
@@ -236,11 +253,14 @@ Future<void> _shareCard(
       );
       await _shareWithMeasurements(context, ref, postId);
     case _ShareChoice.report:
-      await showReportSheet(
+      return showReportSheet(
         context,
         ReportSubject(ReportSubjectKind.post, postId),
+        blockUsername: authorUsername,
+        blockName: authorName,
       );
   }
+  return false;
 }
 
 Future<void> _share(

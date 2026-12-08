@@ -119,6 +119,7 @@ var AnonymousAccount = map[string]string{
 	"live_suspended_until":       `NULL`,
 	"seed_set":                   `NULL`,
 	"review_account":             `false`,
+	"parent_consent_state":       `NULL`,
 	"session_epoch":              `a.session_epoch + 1`,
 }
 

@@ -965,11 +965,11 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("delivered transition: %+v", delivered)
 	}
 	// The designer, not the customer who confirmed, hears about delivery.
-	if list, err := e.s.Notifications(ctx, designer, service.Paging{Limit: 50}); err != nil ||
+	if list, err := e.s.Notifications(ctx, designer, service.Paging{Limit: 50}, ""); err != nil ||
 		!strings.Contains(fmt.Sprint(list), "Order #"+order.OrderNumber+" was delivered; your payout is on its way") {
 		t.Fatalf("designer notifications: %v %v", err, list)
 	}
-	if list, _ := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}); strings.Contains(fmt.Sprint(list), "delivered") {
+	if list, _ := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}, ""); strings.Contains(fmt.Sprint(list), "delivered") {
 		t.Fatalf("the customer confirmed delivery and needs no note of it: %v", list)
 	}
 
@@ -1017,7 +1017,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 
 	// Notifications reached both parties and respect the visible kinds.
-	list, err := e.s.Notifications(ctx, customer, service.Paging{Limit: 50})
+	list, err := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}, "")
 	if err != nil || !strings.Contains(fmt.Sprint(list), "Payment received") {
 		t.Fatalf("customer notifications: %v %v", err, list)
 	}

@@ -49,6 +49,8 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 		"media":           s.Media,
 		"live_reaper":     s.Services.LiveReaper,
 		"event_reminders": s.Services.EventReminders,
+		// A parent's approval link: one reminder after three days, closed at a week.
+		"parent_consent": s.Services.ParentConsentSweep,
 		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.
 		"ads_flush":    s.AdsFlush,
 		"ads_schedule": s.AdsSchedule,

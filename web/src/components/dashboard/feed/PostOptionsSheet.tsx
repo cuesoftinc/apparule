@@ -17,12 +17,18 @@ export interface PostOptionsSheetProps {
   onOpenChange: (open: boolean) => void;
   /** MI-9: the view flashes the card's gradient border on copy. */
   onCopied?: (postId: string) => void;
+  /**
+   * The author was blocked from the report's Sent state; lists reload on
+   * their own (block-events), a page that is only this post leaves.
+   */
+  onBlocked?: () => void;
 }
 
 export function PostOptionsSheet({
   post,
   onOpenChange,
   onCopied,
+  onBlocked,
 }: PostOptionsSheetProps) {
   const { showToast } = useToasts();
   const { account } = useAuth();
@@ -42,6 +48,9 @@ export function PostOptionsSheet({
   };
 
   const own = reportPost?.designer.username === account?.username;
+  // A person never sees Report on their own post.
+  const canReport =
+    post !== null && post.designer.username !== account?.username;
 
   return (
     <>
@@ -54,14 +63,16 @@ export function PostOptionsSheet({
             requires to be owned by a menu container (system QA a11y fix). */}
         <div role="menu" aria-label="Post options">
           <MenuItem label="Copy link" onSelect={() => void copyLink()} />
-          <MenuItem
-            label="Report post"
-            destructive
-            onSelect={() => {
-              setReportPost(post);
-              onOpenChange(false);
-            }}
-          />
+          {canReport ? (
+            <MenuItem
+              label="Report post"
+              destructive
+              onSelect={() => {
+                setReportPost(post);
+                onOpenChange(false);
+              }}
+            />
+          ) : null}
         </div>
       </Sheet>
       {reportPost ? (
@@ -71,6 +82,7 @@ export function PostOptionsSheet({
             if (!open) setReportPost(null);
           }}
           subject={{ kind: "post", id: reportPost.id }}
+          onBlocked={onBlocked}
           blockTarget={
             own
               ? null

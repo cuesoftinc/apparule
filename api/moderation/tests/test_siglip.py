@@ -73,11 +73,27 @@ def _digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:16]
 
 
+def test_the_capture_nudity_cut_is_lower_and_never_weaker():
+    clean = {"score": 0.05, **{n: 0.0 for n in UNSAFE_CATEGORIES}}
+    between = siglip.scores_of({**clean, "nudity_sexual": siglip.CAPTURE_NUDITY_MARGIN}, 0.0).checked()
+    # Over the capture cut, under the general one: only a measurement photo is refused.
+    assert rules.frame_unsafe(between, POLICY) is None
+    assert rules.judge_item(0, "image", [between], ("safety",), POLICY, capture=True).outcome == "refused_unsafe"
+    assert rules.judge_item(0, "image", [between], ("safety",), POLICY).outcome == "allowed"
+    under = siglip.scores_of({**clean, "nudity_sexual": float(np.nextafter(siglip.CAPTURE_NUDITY_MARGIN, -1))}, 0.0)
+    assert rules.judge_item(0, "image", [under], ("safety",), POLICY, capture=True).outcome == "allowed"
+    # The Falconsai flag refuses a measurement photo as it refuses any other.
+    nsfw = siglip.scores_of(clean, siglip.FLAG_FALCONSAI)
+    assert rules.judge_item(0, "image", [nsfw], ("safety",), POLICY, capture=True).outcome == "refused_unsafe"
+    assert siglip.CAPTURE_NUDITY_MARGIN < siglip.FLAG_MARGIN["nudity_sexual"]
+
+
 def test_the_calibration_is_pinned():
     # These are the values measured on the tune split (docs/flows/upload-gate.md section 7).
     # Changing any of them is a re-calibration: redo the evaluation, then update this test.
     assert (siglip.SCORE_ALLOW, siglip.SCORE_CLEAR) == (0.009383480995893478, -0.04183094948530197)
     assert siglip.FLAG_FALCONSAI == 0.8675858676433563
+    assert siglip.CAPTURE_NUDITY_MARGIN == 0.026
     assert siglip.FLAG_MARGIN == {"nudity_sexual": 0.04589316248893738, "gore_violence": 0.015240123495459557, "hate_symbols": 0.041395481675863266}
     assert (weights.SIGLIP_REV, weights.NSFW_REV) == ("3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab", "96cb0d0342c7afb80cab76ecc58b265fa44da256")
     assert (len(siglip.FASHION_PROMPTS), len(siglip.NON_FASHION_PROMPTS)) == (14, 14)

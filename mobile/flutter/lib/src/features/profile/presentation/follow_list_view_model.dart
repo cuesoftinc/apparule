@@ -5,6 +5,7 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'follow_list_view_model.g.dart';
@@ -46,7 +47,7 @@ Future<List<UserSummary>> followList(
 ///   · [profileViewModelProvider] (C9 own counts),
 ///   · [exploreViewModelProvider] (C3 sections),
 ///   · [viewerFollowingSetProvider] (C10 rows),
-///   · [homeFeedListProvider] and [homeStoryTrayProvider] (D02: the
+///   · [homeFeedListProvider] and [storyTrayProvider] (D02: the
 ///     mounted Home branch must re-derive — new follows' posts and rings
 ///     appear without a restart).
 /// The two-surface contract test pins this list; extending the fan-out
@@ -81,6 +82,6 @@ class FollowGraphController extends _$FollowGraphController {
       ..invalidate(exploreViewModelProvider)
       ..invalidate(viewerFollowingSetProvider)
       ..invalidate(homeFeedListProvider)
-      ..invalidate(homeStoryTrayProvider);
+      ..invalidate(storyTrayProvider);
   }
 }

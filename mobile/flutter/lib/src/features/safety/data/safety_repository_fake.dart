@@ -11,7 +11,8 @@ class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
   /// A restriction to show the Messaging Restricted banner.
   final MessagingRestriction? restriction;
 
-  final Set<String> _blocked = <String>{};
+  /// Blocked usernames and when, in the order they were blocked.
+  final Map<String, DateTime> _blocked = <String, DateTime>{};
 
   /// The own items under review, by id.
   final Map<String, ReviewItem> reviewItems = <String, ReviewItem>{};
@@ -34,17 +35,40 @@ class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
     filedReports.add((subject: subject, reason: reason, detail: detail));
   }
 
+  /// What each block was made from, in order, as the API's staff signal
+  /// would name it.
+  final List<({String username, ReportSubject? from})> blockSources =
+      <({String username, ReportSubject? from})>[];
+
   @override
-  Future<void> block(String username) async {
+  Future<void> block(String username, {ReportSubject? from}) async {
     maybeFailNext();
-    _blocked.add(username);
+    _blocked.putIfAbsent(username, DateTime.now);
+    blockSources.add((username: username, from: from));
   }
 
   @override
-  Future<void> unblock(String username) async => _blocked.remove(username);
+  Future<void> unblock(String username) async {
+    maybeFailNext();
+    _blocked.remove(username);
+  }
 
   @override
-  Future<bool> isBlocked(String username) async => _blocked.contains(username);
+  Future<bool> isBlocked(String username) async =>
+      _blocked.containsKey(username);
+
+  @override
+  Future<List<BlockedAccount>> blocked() async {
+    maybeFailNext();
+    return <BlockedAccount>[
+      for (final entry in _blocked.entries.toList().reversed)
+        BlockedAccount(
+          username: entry.key,
+          displayName: entry.key,
+          blockedAt: entry.value,
+        ),
+    ];
+  }
 
   @override
   Future<MessagingRestriction?> restrictionFor(String username) async =>

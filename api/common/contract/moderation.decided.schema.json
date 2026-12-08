@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/moderation.decided.schema.json",
   "title": "apparule.moderation.decided",
-  "description": "uploads -> common, on cuelabs.uploads. The upload gate's decision for one upload, allowed or refused, for the audit record (scores and versions only, never pixels). A refused_unsure decision also carries the appeal: the hash of the token the person was given, and the held copies in review/ that staff look at. Key: target id. 1.1 added the target kinds of the social set; an ad creative's gate decision rides here with target kind ad_creative.",
+  "description": "uploads -> common, on cuelabs.uploads. The upload gate's decision for one upload, allowed or refused, for the audit record (scores and versions only, never pixels). A refused_unsure decision also carries the appeal: the hash of the token the person was given, and the held copies in review/ that staff look at. Key: target id. 1.1 added the target kinds of the social set; an ad creative's gate decision rides here with target kind ad_creative. The measurement photos ride here with target kind and gate kind capture: safety only, so never refused_unsure and never an appeal.",
   "type": "object",
   "required": ["decision_id", "ticket_id", "account_id", "target", "gate_kind", "outcome", "reason", "message", "checks", "model_version", "policy_version", "index", "items", "decided_at"],
   "additionalProperties": false,
@@ -15,7 +15,7 @@
       "required": ["kind", "id"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "$ref": "defs.schema.json#/$defs/upload_target_kind" },
+        "kind": { "anyOf": [{ "$ref": "defs.schema.json#/$defs/upload_target_kind" }, { "const": "capture" }], "description": "capture is a measurement session's two photos, judged for safety only and never held for review." },
         "id": { "$ref": "defs.schema.json#/$defs/id" }
       }
     },

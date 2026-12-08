@@ -233,8 +233,22 @@ The router mounts only after the **C0 boot gate** settles the session
 (§9): cold start runs the silent restore behind the branded `BootScreen`
 (C0 — the Story wordmark on the token `bg`, continuing the native splash),
 so a signed-in relaunch never flashes C1 and a signed-out boot lands on C1
-with the answer known. C0 precedes the router — it has no route of its
-own.
+with the answer known. The same gate waits up to 3 seconds for the server's
+capabilities report (`GET /api/v1/capabilities`), so the shell opens on its
+answer; past that it opens on the answer kept on the device from the last
+run. With none kept it waits for the read itself, which counts as failed
+after 8 seconds, and only a failed read shows "Couldn't reach Apparule" with
+Try Again; Try Again shows the waiting splash while it reads once more. A
+screen that makes something new (the Create menu, a create screen, the Ads
+Manager's New Campaign, the Boost Sheet) offers it only once the server has
+said this session that the part is on, says the part is off only once the
+server has said so this session, and otherwise waits (skeleton rows or the
+bare ground) or offers Try Again. A menu row that makes something new
+(Boost Post in a post's ⋯, Boost Reel in a Reel's ⋯) is simply left out
+until the server has said ads are on; a designer's own Reel, whose ⋯ holds
+only Boost Reel, then has no ⋯ at all, and while who is signed in is still
+being read no Reel shows one (it could be the viewer's own). C0 precedes the router — it has no route of
+its own.
 
 Tab shell per pages.md Part C: **Home · Explore · ➕ · Orders · Profile**
 (design.md §3) as built. **Target [Specified 2026-12-04, not built, C43]:**
@@ -440,7 +454,10 @@ challenge>` in a browser tab (`flutter_web_auth_2`, callback scheme
 - **Boot gate**: cold start runs the silent restore behind the branded
   in-app boot frame (`BootScreen` — Story wordmark on the token `bg`,
   continuing the native splash; a quiet spinner only past ~300ms). The
-  router mounts only once the session value settles, so a signed-in
+  router mounts only once the session value settles and the capabilities
+  report is answered (at most 3 seconds, then the answer kept from the last
+  run; with none kept, until the read answers or fails after 8 seconds,
+  then the Try Again state), so a signed-in
   relaunch never flashes C1 and a signed-out boot lands on C1 with the
   answer known. The dev fake persists its session through the same seam
   (§6), so both flavors exercise this exact flow.

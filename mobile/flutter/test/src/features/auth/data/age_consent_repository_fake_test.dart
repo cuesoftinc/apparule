@@ -1,4 +1,5 @@
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
+import 'package:apparule/src/features/auth/domain/parent_consent.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,5 +25,27 @@ void main() {
 
     expect(repository.parentRequests, <String>['parent@example.com']);
     expect(await repository.isDone(), isTrue);
+  });
+
+  test('a teen waits for approval until the parent answers', () async {
+    final repository = AgeConsentRepositoryFake();
+    expect(await repository.parentConsent(), isNull);
+    await repository.requestParentConsent('parent@example.com');
+
+    final waiting = await repository.parentConsent();
+    expect(waiting?.state, ParentConsentState.pending);
+    expect(waiting?.parentEmail, 'parent@example.com');
+
+    await repository.sendParentConsent('aunt@example.com');
+    expect((await repository.parentConsent())?.parentEmail, 'aunt@example.com');
+
+    repository.approve();
+    expect((await repository.parentConsent())?.waiting, isFalse);
+    await repository.sendParentConsent('someone@example.com');
+    expect(
+      repository.parentRequests,
+      <String>['parent@example.com', 'aunt@example.com'],
+      reason: 'an approved account sends no new link',
+    );
   });
 }

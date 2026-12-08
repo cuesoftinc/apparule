@@ -19,6 +19,11 @@ enum Capability {
   adsMedia('ads_media'),
   realtime('realtime'),
 
+  /// Buying a boost or a campaign. An app store requires its own billing for
+  /// a digital feature bought in an app, so a store build sends its store
+  /// ([storeHeader]) and the server says whether that store may sell it.
+  buyPromotion('buy_promotion'),
+
   /// A look's draped render on Try On.
   tryOnRender('try_on_render'),
 
@@ -28,12 +33,29 @@ enum Capability {
   const Capability(this.wire);
 
   final String wire;
+
+  /// Whether a screen reads this part as off until the server has said yes
+  /// this session, even where it only shows something: a purchase is never
+  /// offered on a cached, missing or unread answer.
+  bool get failsClosed => this == Capability.buyPromotion;
 }
+
+/// The header a store build names its store in on `GET /api/v1/capabilities`.
+const String storeHeader = 'X-Apparule-Store';
+
+/// The store a release build is published through: `app_store` on iPhone and
+/// iPad, `play` on Android, null elsewhere.
+String? storeFor(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.iOS => 'app_store',
+  TargetPlatform.android => 'play',
+  _ => null,
+};
 
 /// Which optional parts the server runs. Of the parts every server had from
 /// the start, only one it says is off (`false`) is off and a missing key
-/// reads as on; the renders ([tryOnRender], [bodyViews]) are on only where
-/// the server says `true`, since a server that predates them serves none.
+/// reads as on; the renders ([tryOnRender], [bodyViews]) and buying
+/// promotion ([buyPromotion]) are on only where the server says `true`, since
+/// a server that predates them serves none.
 @immutable
 class Capabilities {
   const Capabilities({
@@ -43,6 +65,7 @@ class Capabilities {
     this.live = true,
     this.adsMedia = true,
     this.realtime = true,
+    this.buyPromotion = true,
     this.postsSnapshot = false,
     this.tryOnRender = true,
     this.bodyViews = true,
@@ -55,6 +78,7 @@ class Capabilities {
     live: json['live'] != false,
     adsMedia: json['ads_media'] != false,
     realtime: json['realtime'] != false,
+    buyPromotion: json['buy_promotion'] == true,
     postsSnapshot: json['posts_snapshot'] == true,
     tryOnRender: json['try_on_render'] == true,
     bodyViews: json['body_views'] == true,
@@ -75,6 +99,7 @@ class Capabilities {
   final bool live;
   final bool adsMedia;
   final bool realtime;
+  final bool buyPromotion;
   final bool tryOnRender;
   final bool bodyViews;
 
@@ -91,6 +116,7 @@ class Capabilities {
     Capability.live => live,
     Capability.adsMedia => adsMedia,
     Capability.realtime => realtime,
+    Capability.buyPromotion => buyPromotion,
     Capability.tryOnRender => tryOnRender,
     Capability.bodyViews => bodyViews,
   };
@@ -104,6 +130,7 @@ class Capabilities {
       other.live == live &&
       other.adsMedia == adsMedia &&
       other.realtime == realtime &&
+      other.buyPromotion == buyPromotion &&
       other.postsSnapshot == postsSnapshot &&
       other.tryOnRender == tryOnRender &&
       other.bodyViews == bodyViews;
@@ -116,10 +143,28 @@ class Capabilities {
     live,
     adsMedia,
     realtime,
+    buyPromotion,
     postsSnapshot,
     tryOnRender,
     bodyViews,
   );
+}
+
+/// What a screen that makes something new may say about one part: on or off
+/// once the server has answered this session, and until then either still
+/// reading or unreachable. Only [off] says the part is not there.
+enum CapabilityAnswer {
+  /// The server said this session that the part is on.
+  on,
+
+  /// The server said this session that the part is off.
+  off,
+
+  /// The server has not answered this session and a read is running.
+  pending,
+
+  /// The server has not answered this session and the last read failed.
+  unreachable,
 }
 
 /// What the app knows about the deployment's parts, and how a screen asks.
@@ -129,13 +174,15 @@ class Capabilities {
 /// or the one cached from an earlier run, and shows the part while nothing is
 /// known at all. Making something new (a Reel, Go Live, a post, a story, an
 /// ad) fails closed: it is offered only once the server has answered this
-/// session that the part is on.
+/// session that the part is on, and a screen says the part is off only once
+/// the server has said so this session ([answer]).
 @immutable
 class CapabilityReport {
   const CapabilityReport({
     this.known,
     this.confirmed = false,
     this.settled = false,
+    this.reading = false,
   });
 
   /// The fakes, tests and a build with no API: every part on and answered,
@@ -155,8 +202,18 @@ class CapabilityReport {
   /// At least one read finished, answered or failed.
   final bool settled;
 
-  /// Whether a screen shows what exists of [capability] (fails open).
-  bool shows(Capability capability) => known?.has(capability) ?? true;
+  /// A read of the server is running now.
+  final bool reading;
+
+  /// No answer this session yet, and one is on its way: the first read has
+  /// not finished, or a new read (Try Again) is running.
+  bool get answering => !confirmed && (!settled || reading);
+
+  /// Whether a screen shows what exists of [capability] (fails open, except
+  /// a part that [Capability.failsClosed], which reads as [allows]).
+  bool shows(Capability capability) => capability.failsClosed
+      ? allows(capability)
+      : known?.has(capability) ?? true;
 
   /// Whether a screen offers to make something new with [capability]
   /// (fails closed).
@@ -167,15 +224,38 @@ class CapabilityReport {
   /// (fails closed, as [allows]).
   bool get allowsPostsSnapshot => confirmed && (known?.postsSnapshot ?? false);
 
+  /// What a screen that makes something new with [capability] may say.
+  CapabilityAnswer answer(Capability capability) {
+    if (confirmed) {
+      return (known?.has(capability) ?? false)
+          ? CapabilityAnswer.on
+          : CapabilityAnswer.off;
+    }
+    return answering ? CapabilityAnswer.pending : CapabilityAnswer.unreachable;
+  }
+
+  CapabilityReport copyWith({
+    Capabilities? known,
+    bool? confirmed,
+    bool? settled,
+    bool? reading,
+  }) => CapabilityReport(
+    known: known ?? this.known,
+    confirmed: confirmed ?? this.confirmed,
+    settled: settled ?? this.settled,
+    reading: reading ?? this.reading,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is CapabilityReport &&
       other.known == known &&
       other.confirmed == confirmed &&
-      other.settled == settled;
+      other.settled == settled &&
+      other.reading == reading;
 
   @override
-  int get hashCode => Object.hash(known, confirmed, settled);
+  int get hashCode => Object.hash(known, confirmed, settled, reading);
 }
 
 /// Where the report comes from: the server, with the last answer kept on the
@@ -213,9 +293,14 @@ class CapabilitiesController extends Notifier<CapabilityReport> {
   /// (the server caches it for a minute).
   static const Duration resumeAfter = Duration(minutes: 1);
 
+  /// A read that has not answered by then counts as failed, so the splash
+  /// and Try Again never wait on the HTTP client's own longer timeouts.
+  static const Duration readTimeout = Duration(seconds: 8);
+
   CapabilitiesSource? _source;
   DateTime? _answeredAt;
   Future<void>? _inFlight;
+  Timer? _deadline;
 
   @override
   CapabilityReport build() {
@@ -230,6 +315,7 @@ class CapabilitiesController extends Notifier<CapabilityReport> {
     ref.onDispose(() {
       timer.cancel();
       lifecycle.dispose();
+      _deadline?.cancel();
     });
     unawaited(_start(source));
     return const CapabilityReport();
@@ -239,7 +325,7 @@ class CapabilitiesController extends Notifier<CapabilityReport> {
     try {
       final cached = await source.readCached();
       if (cached != null && ref.mounted && !state.confirmed) {
-        state = CapabilityReport(known: cached, settled: state.settled);
+        state = state.copyWith(known: cached);
       }
     } on Object {
       // No cache: the first answer comes from the server.
@@ -254,15 +340,17 @@ class CapabilitiesController extends Notifier<CapabilityReport> {
     }
   }
 
-  /// Reads the server again; a failed read keeps what is known.
+  /// Reads the server again, joining a read that is already running; a
+  /// failed read keeps what is known.
   Future<void> refresh() =>
       _inFlight ??= _read().whenComplete(() => _inFlight = null);
 
   Future<void> _read() async {
     final source = _source;
     if (source == null) return;
+    state = state.copyWith(reading: true);
     try {
-      final fresh = await source.fetch();
+      final fresh = await _bounded(source.fetch());
       if (!ref.mounted) return;
       _answeredAt = ref.read(clockProvider)();
       state = CapabilityReport(known: fresh, confirmed: true, settled: true);
@@ -273,19 +361,39 @@ class CapabilitiesController extends Notifier<CapabilityReport> {
       }
     } on Object {
       if (!ref.mounted) return;
-      state = CapabilityReport(
-        known: state.known,
-        confirmed: state.confirmed,
-        settled: true,
-      );
+      state = state.copyWith(settled: true, reading: false);
     }
+  }
+
+  /// [read], failed once [readTimeout] passes without an answer.
+  Future<Capabilities> _bounded(Future<Capabilities> read) {
+    final done = Completer<Capabilities>();
+    _deadline?.cancel();
+    _deadline = Timer(readTimeout, () {
+      if (!done.isCompleted) {
+        done.completeError(TimeoutException('capabilities', readTimeout));
+      }
+    });
+    unawaited(
+      read.then<void>(
+        (value) {
+          if (!done.isCompleted) done.complete(value);
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!done.isCompleted) done.completeError(error, stack);
+        },
+      ),
+    );
+    return done.future.whenComplete(() => _deadline?.cancel());
   }
 }
 
 /// The server's report, with the last answer kept in shared preferences.
+/// A store build names its [store] on every read.
 class ApiCapabilitiesSource implements CapabilitiesSource {
   ApiCapabilitiesSource(
     this._dio, {
+    this.store,
     this.refreshEvery = const Duration(minutes: 5),
   });
 
@@ -293,11 +401,14 @@ class ApiCapabilitiesSource implements CapabilitiesSource {
 
   final Dio _dio;
 
+  /// The app store of a store build (`storeFor`); null everywhere else.
+  final String? store;
+
   @override
   final Duration refreshEvery;
 
   @override
-  Future<Capabilities> fetch() => fetchCapabilities(_dio);
+  Future<Capabilities> fetch() => fetchCapabilities(_dio, store: store);
 
   @override
   Future<Capabilities?> readCached() async {
@@ -316,11 +427,17 @@ class ApiCapabilitiesSource implements CapabilitiesSource {
 }
 
 /// Asks `GET /api/v1/capabilities` (public, booleans only) which parts the
-/// server runs; throws when the report cannot be read, so the caller keeps
-/// what it knew. A part that is off still answers
-/// `503 capability_unavailable`, which [isCapabilityUnavailable] recognises.
-Future<Capabilities> fetchCapabilities(Dio dio) async {
-  final response = await dio.get<Map<String, dynamic>>('/api/v1/capabilities');
+/// server runs, naming [store] when this is a store build; throws when the
+/// report cannot be read, so the caller keeps what it knew. A part that is
+/// off still answers `503 capability_unavailable`, which
+/// [isCapabilityUnavailable] recognises.
+Future<Capabilities> fetchCapabilities(Dio dio, {String? store}) async {
+  final response = await dio.get<Map<String, dynamic>>(
+    '/api/v1/capabilities',
+    options: store == null
+        ? null
+        : Options(headers: <String, String>{storeHeader: store}),
+  );
   final data = response.data;
   if (data == null) {
     throw const FormatException('the capabilities report was empty');
@@ -357,12 +474,24 @@ final capabilityAllowedProvider = Provider.family<bool, Capability>(
   (ref, capability) => ref.watch(capabilitiesProvider).allows(capability),
 );
 
+/// What a screen that makes something new may say about one part
+/// ([CapabilityReport.answer]).
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final capabilityAnswerProvider = Provider.family<CapabilityAnswer, Capability>(
+  (ref, capability) => ref.watch(capabilitiesProvider).answer(capability),
+);
+
 /// How a widget asks: [capabilityOn] to show what exists, [capabilityAllows]
-/// to offer making something new.
+/// to offer making something new, [capabilityAnswer] for what a screen that
+/// makes something new may say.
 extension CapabilityRef on WidgetRef {
   bool capabilityOn(Capability capability) =>
       watch(capabilityShownProvider(capability));
 
   bool capabilityAllows(Capability capability) =>
       watch(capabilityAllowedProvider(capability));
+
+  CapabilityAnswer capabilityAnswer(Capability capability) =>
+      watch(capabilityAnswerProvider(capability));
 }

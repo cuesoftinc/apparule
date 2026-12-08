@@ -41,6 +41,36 @@ export interface PrivacyPrefs {
   share_links: boolean;
 }
 
+/**
+ * Where a 13 to 17 account's approval stands. Until `state` is `approved` the
+ * account is held: it sees only Parent Approval, and the API refuses the rest.
+ */
+export interface ParentConsent {
+  state: "pending" | "approved" | "declined";
+  /** The newest link's address and send time; null when none was sent. */
+  parent_email: string | null;
+  sent_at: string | null;
+  /** The newest link's expiry; `expired` once it no longer works. */
+  expires_at: string | null;
+  expired: boolean;
+  /** Who declined; once set, a new link goes only to that address. */
+  declined_by?: string | null;
+}
+
+/** The parent or guardian's answer from the link. */
+export type ConsentDecision = "approve" | "decline" | "withdraw";
+
+/** The parent or guardian's page (POST /parent-consent/open). */
+export interface ParentConsentLink {
+  state: "pending" | "approved" | "declined" | "expired" | "replaced";
+  child: { display_name: string; username: string };
+  expires_at: string;
+  decided_at: string | null;
+  /** What approving lets the child do. */
+  allows: string[];
+  product: { name: string; maker: string };
+}
+
 export interface Account {
   id: string;
   google_sub: string;
@@ -56,6 +86,11 @@ export interface Account {
   messaging_restricted_until?: string | null;
   /** Set by PUT /me/age-band; null until answered; absent on older mocks. */
   age_band?: "13_17" | "18_plus" | null;
+  /**
+   * A 13 to 17 account's parent or guardian approval (api.md parent
+   * consent); null or absent for every other account.
+   */
+  parent_consent?: ParentConsent | null;
   avatar_url: string | null;
   profile_location: ProfileLocation | null;
   deletion_state: "active" | "deletion_pending";

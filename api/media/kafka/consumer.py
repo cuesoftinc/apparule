@@ -34,6 +34,9 @@ ATTEMPTS = 3
 BACKOFF_SECONDS = 1.0
 # drain waits this long for a record before it looks at the lag again.
 IDLE_SECONDS = 1.0
+# drain fetches up to this many records at once: the lanes are shared, so most of a backlog is other products' records, skipped and
+# committed together instead of one broker round trip each.
+DRAIN_BATCH = 500
 
 
 def _decode(value: bytes) -> object:
@@ -63,6 +66,10 @@ class Dispatcher:
         self._on_failure = on_failure
         self._attempts = attempts
         self._backoff = backoff
+
+    def handles(self, value: object) -> bool:
+        """Whether a record is one of this pool's events, read before any validation."""
+        return envelope.event_of(value) in self.handlers
 
     async def handle(self, topic: str, value: object) -> None:
         event = envelope.event_of(value)
@@ -202,15 +209,41 @@ class Consumer:
                 left = deadline - time.monotonic()
                 if left <= 0:
                     return False
-                # One record at a time: commit() then covers only what was handled.
-                batches = await self._consumer.getmany(timeout_ms=int(min(left, IDLE_SECONDS) * 1000), max_records=1)
-                for records in batches.values():
-                    for record in records:
-                        await self._dispatcher.handle(record.topic, record.value)
-                        try:
-                            await self._consumer.commit()
-                        except Exception:
-                            log.warning("commit failed; the message may be redelivered", extra={"topic": record.topic, "offset": record.offset})
+                batches = await self._consumer.getmany(timeout_ms=int(min(left, IDLE_SECONDS) * 1000), max_records=DRAIN_BATCH)
+                fetched = list(batches.items())
+                for i, (tp, records) in enumerate(fetched):
+                    if not await self._drain_batch(tp, records, deadline):
+                        for later, rest in fetched[i + 1 :]:
+                            if rest:
+                                self._consumer.seek(later, rest[0].offset)  # fetched, not handled: the next drain reads them again
+                        return False
+
+    async def _drain_batch(self, tp: TopicPartition, records: list, deadline: float) -> bool:
+        """Handles one partition's fetched records in order, committing after each of this pool's events (at-least-once) and once
+        for a run of other products' records. Past the deadline it handles no more of its own: it seeks back to the first one left,
+        so the next drain fetches it again, and answers False."""
+        skipped_to: int | None = None
+        for record in records:
+            if not self._dispatcher.handles(record.value):
+                skipped_to = record.offset + 1
+                continue
+            if time.monotonic() >= deadline:
+                self._consumer.seek(tp, record.offset)
+                await self._commit(tp, skipped_to)
+                return False
+            await self._dispatcher.handle(record.topic, record.value)
+            await self._commit(tp, record.offset + 1)
+            skipped_to = None
+        await self._commit(tp, skipped_to)
+        return True
+
+    async def _commit(self, tp: TopicPartition, offset: int | None) -> None:
+        if offset is None:
+            return
+        try:
+            await self._consumer.commit({tp: offset})
+        except Exception:
+            log.warning("commit failed; the message may be redelivered", extra={"topic": tp.topic, "offset": offset - 1})
 
     async def _run(self) -> None:
         # Runs until stop(): no message or broker error ends it.

@@ -17,6 +17,7 @@ import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/auth/data/native_apple_sign_in.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
@@ -166,10 +167,14 @@ Dio _socialDio(Ref ref) {
 /// processing delay);
 /// [postRepository]/[orderRepository]/[notificationRepository] let tests
 /// pin the fake's clock, empty its bundle, or switch the seeded viewer
-/// role (the feed/orders wave's seams).
+/// role (the feed/orders wave's seams). [store] is the app store a store
+/// build names on the capability and notification reads and the ad checkout
+/// (`storeFor`); null everywhere else.
 List<Override> fakeRepositoryOverrides({
   AuthRepository? authRepository,
+  AgeConsentRepository? ageConsentRepository,
   bool apiAuth = false,
+  String? store,
   bool apiPosts = false,
   bool apiOrders = false,
   bool apiEarnings = false,
@@ -209,6 +214,7 @@ List<Override> fakeRepositoryOverrides({
                 dio: ref.watch(apiClientProvider),
                 persistenceService: ref.watch(persistenceServiceProvider),
                 integrity: platformAppIntegrity(ref.watch(apiClientProvider)),
+                nativeApple: platformNativeAppleSignIn(),
               )
             : AuthRepositoryFake(
                 persistenceService: ref.watch(persistenceServiceProvider),
@@ -216,7 +222,8 @@ List<Override> fakeRepositoryOverrides({
   ),
   if (apiAuth)
     capabilitiesSourceProvider.overrideWith(
-      (ref) => ApiCapabilitiesSource(ref.watch(apiClientProvider)),
+      (ref) =>
+          ApiCapabilitiesSource(ref.watch(apiClientProvider), store: store),
     ),
   if (apiAuth)
     authProvidersProvider.overrideWith(
@@ -227,9 +234,11 @@ List<Override> fakeRepositoryOverrides({
       ),
     ),
   ageConsentRepositoryProvider.overrideWith(
-    (ref) => apiAuth
-        ? AgeConsentRepositoryApi(dio: ref.watch(apiClientProvider))
-        : AgeConsentRepositoryFake(),
+    (ref) =>
+        ageConsentRepository ??
+        (apiAuth
+            ? AgeConsentRepositoryApi(dio: ref.watch(apiClientProvider))
+            : AgeConsentRepositoryFake()),
   ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),
@@ -270,7 +279,10 @@ List<Override> fakeRepositoryOverrides({
     final inner =
         notificationRepository ??
         (apiAuth
-            ? NotificationRepositoryApi(dio: ref.watch(apiClientProvider))
+            ? NotificationRepositoryApi(
+                dio: ref.watch(apiClientProvider),
+                store: store,
+              )
             : NotificationRepositoryFake());
     return _notificationStates ? NotificationRepositoryStates() : inner;
   }),
@@ -353,7 +365,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         adsRepository ??
         (apiSocial
-            ? AdsRepositoryApi(dio: _socialDio(ref))
+            ? AdsRepositoryApi(dio: _socialDio(ref), store: store)
             : AdsRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
               )),
@@ -442,5 +454,6 @@ Override apiAuthRepositoryOverride() =>
         dio: dio,
         persistenceService: ref.watch(persistenceServiceProvider),
         integrity: platformAppIntegrity(dio),
+        nativeApple: platformNativeAppleSignIn(),
       );
     });
