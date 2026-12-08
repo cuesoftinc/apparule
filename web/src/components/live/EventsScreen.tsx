@@ -11,11 +11,7 @@ import { Calendar } from "lucide-react";
 import { useCallback, useState } from "react";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import {
-  AppPage,
-  PageState,
-  PageToolbar,
-} from "@/components/dashboard/page-scaffold";
+import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import {
@@ -28,7 +24,13 @@ import {
 import type { EventItem } from "@/models/entities/live";
 import { EventDetail, EventDetailSkeleton, RsvpChips } from "./EventDetail";
 import { EventCard, EventRow } from "./live-parts";
-import { ItemTitleRow, LivePageHeader, SPLIT_LIST } from "./live-page";
+import {
+  ItemTitleRow,
+  LIVE_PHONE_COLUMN,
+  LivePageHeader,
+  LiveState,
+  SPLIT_LIST,
+} from "./live-page";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -185,7 +187,10 @@ export function EventsScreen({
 
   const [featured, ...rest] = ready ?? [];
   return (
-    <AppPage fill={!listless}>
+    <AppPage
+      fill={!listless}
+      className={listless ? LIVE_PHONE_COLUMN : undefined}
+    >
       <div
         data-testid="events"
         data-state={ready ? (none ? "empty" : "ready") : status}
@@ -214,7 +219,7 @@ export function EventsScreen({
           ) : null}
         </div>
         {listless && status === "error" ? (
-          <PageState>
+          <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind={list.state.offline ? "offline" : "error"}
@@ -223,10 +228,10 @@ export function EventsScreen({
               actionLabel="Try Again"
               onAction={list.reload}
             />
-          </PageState>
+          </LiveState>
         ) : null}
         {listless && none && filtered ? (
-          <PageState>
+          <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind="empty"
@@ -236,10 +241,10 @@ export function EventsScreen({
               actionLabel="Show All Events"
               onAction={() => setFilter({ kind: "all" })}
             />
-          </PageState>
+          </LiveState>
         ) : null}
         {listless && none && !filtered ? (
-          <PageState>
+          <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind="empty"
@@ -249,7 +254,7 @@ export function EventsScreen({
               actionLabel="Browse Fashion Weeks"
               actionHref="/dashboard/fashion-weeks"
             />
-          </PageState>
+          </LiveState>
         ) : null}
         {listless ? null : (
           <div
