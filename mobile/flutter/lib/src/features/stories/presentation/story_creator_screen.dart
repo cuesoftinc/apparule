@@ -92,6 +92,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   bool _cancelled = false;
   late final CameraService _cameraService;
 
+  /// Whether the camera opened the microphone: only where the deployment
+  /// takes clips, so a photo-only story never asks for it.
+  bool _withSound = false;
+
   @override
   void initState() {
     super.initState();
@@ -110,8 +114,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
 
   Future<void> _startCamera() async {
     setState(() => _camera = _CameraState.starting);
+    _withSound = ref.read(capabilitiesProvider).allows(Capability.uploadsVideo);
     try {
-      await _cameraService.initialize(audio: true);
+      await _cameraService.initialize(audio: _withSound);
       if (mounted) setState(() => _camera = _CameraState.ready);
     } on CameraPermissionDeniedException {
       if (mounted) setState(() => _camera = _CameraState.denied);
@@ -145,6 +150,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   bool get _videoOn =>
       ref.read(capabilitiesProvider).allows(Capability.uploadsVideo);
 
+  /// A hold records only where clips are taken and the camera opened with
+  /// sound for them.
+  bool get _recordsOn => _videoOn && _withSound;
+
   static String _clock(Duration d) =>
       '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
@@ -154,7 +163,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
 
   Future<void> _hold() async {
     final camera = _cameraService.recorder;
-    if (!_videoOn ||
+    if (!_recordsOn ||
         _camera != _CameraState.ready ||
         _recording ||
         camera == null) {
@@ -496,7 +505,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     final m = StoryMetrics(context);
     final ready = _camera == _CameraState.ready;
     // Where the deployment takes no clips, nothing says a hold records.
-    final video = ref.capabilityAllows(Capability.uploadsVideo);
+    final video = ref.capabilityAllows(Capability.uploadsVideo) && _withSound;
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -542,7 +551,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             // No video: a long press records nothing; release takes the photo.
             onLongPressStart: (_) => unawaited(_hold()),
             onLongPressEnd: (_) =>
-                unawaited(_videoOn ? _letGo() : _shootIfReady()),
+                unawaited(_recordsOn ? _letGo() : _shootIfReady()),
             onLongPressCancel: () => unawaited(_letGo()),
             child: AppShutterButton(
               onMedia: true,
@@ -570,10 +579,13 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               onPressed: null,
             ),
           ],
-          // The Reel mode only where the deployment takes Reels.
+          // The Reel mode only where the deployment takes Reels, which are
+          // clips.
           modes: <String>[
             l10n.storyModeStory,
-            if (ref.capabilityAllows(Capability.reels)) l10n.storyModeReel,
+            if (ref.capabilityAllows(Capability.reels) &&
+                ref.capabilityAllows(Capability.uploadsVideo))
+              l10n.storyModeReel,
           ],
           selectedMode: 0,
           onMode: (i) {
@@ -758,20 +770,6 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                           label: l10n.storyLookTagLabel,
                           active: _lookPostId != null,
                           onPressed: () => unawaited(_pickLook()),
-                        ),
-                      ),
-                      const CreatorTool(
-                        spec: CreatorToolSpec(
-                          icon: AppIcons.sparkles,
-                          label: 'Effects',
-                          onPressed: null,
-                        ),
-                      ),
-                      CreatorTool(
-                        spec: CreatorToolSpec(
-                          icon: AppIcons.more,
-                          label: l10n.storyMenuLabel,
-                          onPressed: null,
                         ),
                       ),
                     ],

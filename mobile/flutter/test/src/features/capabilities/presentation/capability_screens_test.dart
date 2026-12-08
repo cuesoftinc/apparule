@@ -13,6 +13,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
@@ -315,7 +316,11 @@ void main() {
   });
 
   group('the story camera', () {
-    Future<void> open(WidgetTester tester, Capabilities known) async {
+    Future<void> open(
+      WidgetTester tester,
+      Capabilities known, {
+      CameraServiceFake? camera,
+    }) async {
       tester.view
         ..physicalSize = const Size(393, 852)
         ..devicePixelRatio = 1;
@@ -323,6 +328,7 @@ void main() {
       await tester.pumpApp(
         const StoryCreatorScreen(),
         storyRepository: StoryRepositoryFake(),
+        cameraService: camera,
         overrides: <Override>[capabilitiesAre(known)],
       );
       await tester.pump(const Duration(milliseconds: 100));
@@ -340,11 +346,35 @@ void main() {
       expect(find.text('Reel'), findsOneWidget);
     });
 
+    testWidgets('has no Reel mode where clips are off', (tester) async {
+      await open(tester, noVideo);
+      expect(find.text('Reel'), findsNothing);
+    });
+
+    testWidgets('asks for no microphone where clips are off', (tester) async {
+      final camera = _SoundCamera();
+      await open(tester, noVideo, camera: camera);
+      expect(camera.audio, <bool>[false]);
+    });
+
+    testWidgets('opens the microphone where clips are on', (tester) async {
+      final camera = _SoundCamera();
+      await open(tester, Capabilities.all, camera: camera);
+      expect(camera.audio, <bool>[true]);
+    });
+
+    testWidgets('draws no camera tool that does nothing', (tester) async {
+      await open(tester, Capabilities.all);
+      for (final label in <String>['Flash', 'Timer', 'Effects', 'Look']) {
+        expect(find.bySemanticsLabel(label), findsNothing, reason: label);
+      }
+      expect(find.bySemanticsLabel('Flip camera'), findsNothing);
+      expect(find.bySemanticsLabel('Gallery'), findsOneWidget);
+    });
+
     const videoHint = 'Tap for photo, hold for video · up to 15 s';
 
-    testWidgets('says nothing about video where clips are off', (
-      tester,
-    ) async {
+    testWidgets('says nothing about video where clips are off', (tester) async {
       await open(tester, noVideo);
       expect(find.text('Tap for photo'), findsOneWidget);
       expect(find.text(videoHint), findsNothing);
@@ -434,7 +464,7 @@ void main() {
         '/ads/cmp-adaora-corset/review',
         capabilitiesAre(const Capabilities(adsMedia: false)),
       );
-      expect(find.text('Needs changes'), findsOneWidget);
+      expect(find.text('Needs Changes'), findsOneWidget);
       expect(find.text('Edit Ad'), findsNothing);
     });
 
@@ -461,4 +491,15 @@ void main() {
       expect(find.text('New Campaign'), findsNothing);
     });
   });
+}
+
+/// The camera fake, noting whether each start opened the microphone.
+class _SoundCamera extends CameraServiceFake {
+  final List<bool> audio = <bool>[];
+
+  @override
+  Future<void> initialize({bool audio = false}) {
+    this.audio.add(audio);
+    return super.initialize(audio: audio);
+  }
 }
