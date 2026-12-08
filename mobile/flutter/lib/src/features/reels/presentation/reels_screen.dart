@@ -213,7 +213,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel where the
   /// server said this session that ads are on (with ads off an own Reel has
-  /// no ⋯, see [_ownWithoutMenu]).
+  /// no ⋯, see [_ownWithoutMenu]; a ⋯ drawn before ads turned off opens
+  /// nothing).
   Future<void> _menu(Reel reel) async {
     AdViewer? viewer;
     try {
@@ -500,16 +501,22 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   }
 
   /// A designer's own Reel offers only Boost Reel, so where boosting is not
-  /// offered it has no ⋯ at all.
-  bool _ownWithoutMenu(Reel reel, AdViewer? viewer, {required bool boost}) =>
-      !boost &&
-      viewer != null &&
-      viewer.isDesigner &&
-      viewer.username == reel.designer;
+  /// offered it has no ⋯ at all, and no Reel has one while who is signed in
+  /// is still being read (it could be the viewer's own).
+  bool _ownWithoutMenu(
+    Reel reel,
+    AsyncValue<AdViewer> viewer, {
+    required bool boost,
+  }) {
+    if (boost) return false;
+    if (!viewer.hasValue && !viewer.hasError) return true;
+    final who = viewer.value;
+    return who != null && who.isDesigner && who.username == reel.designer;
+  }
 
   Widget _pager(BuildContext context, List<Reel> reels) {
     final l10n = context.l10n;
-    final viewer = ref.watch(adsViewerProvider).value;
+    final viewer = ref.watch(adsViewerProvider);
     final boost = ref.capabilityAllows(Capability.adsMedia);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

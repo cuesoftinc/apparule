@@ -175,7 +175,7 @@ final class HomeStoryTrayProvider
   }
 }
 
-String _$homeStoryTrayHash() => r'166e9d1fdb74a6ac083b9b677e10434013a221fc';
+String _$homeStoryTrayHash() => r'80a74a5d82db84363c22266bf495e15a507a615f';
 
 /// The campaign behind a sponsored card.
 

@@ -6,8 +6,8 @@ import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
-import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'home_feed_list_view_model.g.dart';
@@ -82,7 +82,7 @@ class HomeFeedList extends _$HomeFeedList {
 Future<List<StoryTrayEntry>> homeStoryTray(Ref ref) async {
   final live = ref.watch(capabilityShownProvider(Capability.live));
   final add = ref.watch(capabilityAllowedProvider(Capability.uploadsImages));
-  final tray = await ref.watch(storyRepositoryProvider).tray();
+  final tray = await ref.watch(storyTrayProvider.future);
   return <StoryTrayEntry>[
     for (final entry in tray)
       if ((live || entry.kind != StoryTrayKind.live) &&

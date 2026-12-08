@@ -21,9 +21,8 @@ void main() {
         'Measurement photos stay private and are deleted after 30 days; '
         'measurements are shared only inside an order you place.',
     'NSMicrophoneUsageDescription':
-        'Apparule uses the microphone to record sound with the videos you '
-        'take to post. Sound is recorded only while you are recording a '
-        'video.',
+        'Apparule uses the microphone for the sound in the videos you take '
+        'and share.',
     'NSPhotoLibraryUsageDescription':
         'Apparule opens your photo library so you can pick photos and videos '
         'to post. Only the items you select are attached.',

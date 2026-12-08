@@ -192,7 +192,89 @@ void main() {
         expect(find.text('Boost Reel'), findsOneWidget);
       });
     }
+
+    // With ads off a Reel's ⋯ is drawn only once who is signed in is known:
+    // drawn earlier, the viewer's own Reel would get a ⋯ that opens nothing.
+    Future<(Completer<AdViewer>, String)> whileSignedInIsRead(
+      WidgetTester tester,
+    ) async {
+      useWindow(tester);
+      final first = (await ReelRepositoryFake().reels()).first;
+      final who = Completer<AdViewer>();
+      await tester.pumpApp(
+        const ReelsScreen(),
+        reelRepository: ReelRepositoryFake(),
+        adsRepository: _PendingViewer(who),
+        overrides: <Override>[capabilitiesAre(adsOff)],
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.bySemanticsLabel('More options'), findsNothing);
+      return (who, first.designer);
+    }
+
+    testWidgets('ads off: no ⋯ until who is signed in is known, own Reel', (
+      tester,
+    ) async {
+      final (who, designer) = await whileSignedInIsRead(tester);
+      who.complete(AdViewer(username: designer, isDesigner: true));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.bySemanticsLabel('More options'), findsNothing);
+    });
+
+    testWidgets("ads off: someone else's Reel gets its ⋯ once known", (
+      tester,
+    ) async {
+      final (who, _) = await whileSignedInIsRead(tester);
+      who.complete(const AdViewer(username: 'someone.else', isDesigner: true));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.bySemanticsLabel('More options'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Report Reel'), findsOneWidget);
+      expect(find.text('Boost Reel'), findsNothing);
+    });
+
+    testWidgets('a ⋯ drawn before ads turned off never opens Boost Reel', (
+      tester,
+    ) async {
+      useWindow(tester);
+      final first = (await ReelRepositoryFake().reels()).first;
+      final server = ChangingCapabilities(CapabilityReport.everything);
+      await tester.pumpApp(
+        const ReelsScreen(),
+        reelRepository: ReelRepositoryFake(),
+        adsRepository: _Designer(first.designer),
+        overrides: <Override>[changingCapabilities(server)],
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.bySemanticsLabel('More options'), findsOneWidget);
+      // The server turns ads off; the ⋯ still on screen is tapped before
+      // the next frame takes it away.
+      server.answer(
+        const CapabilityReport(known: adsOff, confirmed: true, settled: true),
+      );
+      await tester.tap(find.bySemanticsLabel('More options'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Boost Reel'), findsNothing);
+      expect(find.text('Report Reel'), findsNothing);
+      expect(find.bySemanticsLabel('More options'), findsNothing);
+    });
   });
+}
+
+/// The ads fake whose signed-in account answers when the test says.
+class _PendingViewer extends AdsRepositoryFake {
+  _PendingViewer(this.who);
+
+  final Completer<AdViewer> who;
+
+  @override
+  Future<AdViewer> viewer() => who.future;
 }
 
 /// A designer with no campaigns yet.

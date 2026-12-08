@@ -145,6 +145,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   bool get _videoOn =>
       ref.read(capabilitiesProvider).allows(Capability.uploadsVideo);
 
+  static String _clock(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
   Future<void> _shootIfReady() async {
     if (_camera == _CameraState.ready) await _shoot();
   }
@@ -331,9 +334,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         await repo.delete(item.id);
         return;
       }
-      container
-        ..invalidate(ownStoryGroupProvider)
-        ..invalidate(storyGroupProvider);
+      storiesChanged(container.invalidate);
       if (_left || !mounted) {
         showAppToastOn(messenger, l10n.storyPostingCardTitle);
       } else {
@@ -489,6 +490,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     final l10n = context.l10n;
     final m = StoryMetrics(context);
     final ready = _camera == _CameraState.ready;
+    // Where the deployment takes no clips, nothing says a hold records.
+    final video = ref.capabilityAllows(Capability.uploadsVideo);
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -576,9 +579,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           onClose: _close,
           onFlip: null,
           onGallery: () => unawaited(_pick()),
-          elapsedLabel: '0:00',
-          limitLabel: '0:15',
-          hint: l10n.storyCaptureHint,
+          elapsedLabel: video ? _clock(_clipLimit * _recorded) : null,
+          limitLabel: video ? _clock(_clipLimit) : null,
+          hint: video ? l10n.storyCaptureHint : l10n.storyCapturePhotoHint,
         ),
       ],
     );

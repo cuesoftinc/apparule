@@ -5,6 +5,7 @@ import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
+import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -17,6 +18,7 @@ import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +34,7 @@ import '../../../../helpers/pump_app.dart';
 void main() {
   const noPhotos = Capabilities(uploadsImages: false);
   const noReelsOrLive = Capabilities(reels: false, live: false);
+  const noVideo = Capabilities(uploadsVideo: false);
 
   Future<void> bootAt(
     WidgetTester tester,
@@ -189,6 +192,26 @@ void main() {
       },
     );
 
+    testWidgets('an own story gone by the time it opens closes, photos off', (
+      tester,
+    ) async {
+      // The designer has no story up: the own group opens empty.
+      await bootAt(tester, '/stories/own', capabilitiesAre(noPhotos));
+      expect(find.byType(OwnStoryScreen), findsNothing);
+      expect(find.byType(StoryCreatorScreen), findsNothing);
+      expect(
+        find.text(Capability.uploadsImages.unavailableTitle),
+        findsNothing,
+      );
+    });
+
+    testWidgets('an own story gone by the time it opens opens the creator', (
+      tester,
+    ) async {
+      await bootAt(tester, '/stories/own', capabilitiesAre(Capabilities.all));
+      expect(find.byType(StoryCreatorScreen), findsOneWidget);
+    });
+
     testWidgets('with a story up and photos off the avatar opens it', (
       tester,
     ) async {
@@ -315,6 +338,64 @@ void main() {
     testWidgets('has the Reel mode where Reels are on', (tester) async {
       await open(tester, Capabilities.all);
       expect(find.text('Reel'), findsOneWidget);
+    });
+
+    const videoHint = 'Tap for photo, hold for video · up to 15 s';
+
+    testWidgets('says nothing about video where clips are off', (
+      tester,
+    ) async {
+      await open(tester, noVideo);
+      expect(find.text('Tap for photo'), findsOneWidget);
+      expect(find.text(videoHint), findsNothing);
+      expect(find.textContaining('0:15'), findsNothing);
+    });
+
+    testWidgets('offers video and its limit where clips are on', (
+      tester,
+    ) async {
+      await open(tester, Capabilities.all);
+      expect(find.text(videoHint), findsOneWidget);
+      expect(find.text('0:00 / 0:15'), findsOneWidget);
+    });
+
+    bool recording(WidgetTester tester) => tester
+        .widget<AppShutterButton>(find.byType(AppShutterButton))
+        .recording;
+
+    Future<TestGesture> hold(WidgetTester tester) async {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(AppShutterButton)),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      return gesture;
+    }
+
+    testWidgets('a hold records nothing where clips are off', (tester) async {
+      await open(tester, noVideo);
+      final gesture = await hold(tester);
+      expect(recording(tester), isFalse);
+      await gesture.cancel();
+      await tester.pump();
+    });
+
+    testWidgets('a hold records, and the timer counts, where clips are on', (
+      tester,
+    ) async {
+      await open(tester, Capabilities.all);
+      final gesture = await hold(tester);
+      expect(recording(tester), isTrue);
+      // The recording clock is a real stopwatch: let a real second pass.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('0:01 / 0:15'), findsOneWidget);
+      // Letting go of a clip past its shortest length moves on to editing.
+      await gesture.cancel();
+      await tester.pump();
+      expect(find.byType(AppShutterButton), findsNothing);
     });
   });
 

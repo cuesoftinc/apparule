@@ -293,9 +293,7 @@ class StoryViewersSheet extends ConsumerWidget {
     );
     if (sure != true || !context.mounted) return;
     await ref.read(storyRepositoryProvider).delete(item.id);
-    ref
-      ..invalidate(storyGroupProvider)
-      ..invalidate(ownStoryGroupProvider);
+    storiesChanged(ref.invalidate);
     if (context.mounted) Navigator.of(context).pop(true);
   }
 }

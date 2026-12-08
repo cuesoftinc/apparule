@@ -2342,6 +2342,10 @@
   "@storyCaptureHint": {
     "description": "Story capture hint."
   },
+  "storyCapturePhotoHint": "Tap for photo",
+  "@storyCapturePhotoHint": {
+    "description": "Story capture hint where the server takes no videos."
+  },
   "storyModeStory": "Story",
   "@storyModeStory": {
     "description": "Capture mode."

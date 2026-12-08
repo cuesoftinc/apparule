@@ -36,7 +36,7 @@
 		<key>NSCameraUsageDescription</key>
 		<string>Apparule uses the camera to take the full-body photos that become your measurements, and the photos and videos you choose to post. Measurement photos stay private and are deleted after 30 days; measurements are shared only inside an order you place.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>Apparule uses the microphone to record sound with the videos you take to post. Sound is recorded only while you are recording a video.</string>
+		<string>Apparule uses the microphone for the sound in the videos you take and share.</string>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Apparule connects to the development server on your local network to load your account and looks.</string>
 		<key>NSPhotoLibraryUsageDescription</key>

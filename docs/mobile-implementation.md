@@ -240,11 +240,15 @@ run. With none kept it waits for the read itself, which counts as failed
 after 8 seconds, and only a failed read shows "Couldn't reach Apparule" with
 Try Again; Try Again shows the waiting splash while it reads once more. A
 screen that makes something new (the Create menu, a create screen, the Ads
-Manager's New Campaign, the Boost Sheet, Boost Post, Boost Reel) offers it
-only once the server has said this session that the part is on, says the
-part is off only once the server has said so this session, and otherwise
-waits (skeleton rows or the bare ground) or offers Try Again. C0 precedes
-the router — it has no route of its own.
+Manager's New Campaign, the Boost Sheet) offers it only once the server has
+said this session that the part is on, says the part is off only once the
+server has said so this session, and otherwise waits (skeleton rows or the
+bare ground) or offers Try Again. A menu row that makes something new
+(Boost Post in a post's ⋯, Boost Reel in a Reel's ⋯) is simply left out
+until the server has said ads are on; a designer's own Reel, whose ⋯ holds
+only Boost Reel, then has no ⋯ at all, and while who is signed in is still
+being read no Reel shows one (it could be the viewer's own). C0 precedes the router — it has no route of
+its own.
 
 Tab shell per pages.md Part C: **Home · Explore · ➕ · Orders · Profile**
 (design.md §3) as built. **Target [Specified 2026-12-04, not built, C43]:**
