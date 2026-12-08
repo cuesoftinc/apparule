@@ -34,10 +34,6 @@ const GATEWAY_CODES = new Set<QcFailCode>([
   "refused_unsafe",
 ]);
 
-export function isGatewayCode(code: string): boolean {
-  return isQcCode(code) && GATEWAY_CODES.has(code);
-}
-
 /** Codes whose guidance already says what to retake, so no suffix is added. */
 const COMPLETE_GUIDANCE = new Set<QcFailCode>([
   "not_measurable",
