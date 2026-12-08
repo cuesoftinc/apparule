@@ -135,6 +135,9 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   String? _mediaId;
   String? _mediaPath;
   double? _uploadProgress;
+
+  /// The safety check is starting after a quiet spell; the photo goes again.
+  bool _safetyStarting = false;
   final TextEditingController _headline = TextEditingController();
   String _cta = 'view_look';
   AudienceDraft _audience = const AudienceDraft(
@@ -319,6 +322,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     if (picked.isEmpty || !mounted) return;
     setState(() {
       _uploadProgress = 0;
+      _safetyStarting = false;
       _mediaPath = picked.first.url;
       _error = null;
     });
@@ -330,17 +334,22 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
             onProgress: (f) {
               if (mounted) setState(() => _uploadProgress = f);
             },
+            onSafetyCheckStarting: () {
+              if (mounted) setState(() => _safetyStarting = true);
+            },
           );
       if (!mounted) return;
       setState(() {
         _mediaId = id;
         _uploadProgress = null;
+        _safetyStarting = false;
       });
     } on Object {
       if (!mounted) return;
       setState(() {
         _mediaPath = null;
         _uploadProgress = null;
+        _safetyStarting = false;
         _error = 'That photo could not be used. Pick another.';
       });
     }
@@ -790,7 +799,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   Widget _storyPicker(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
     child: UploadSlot(
-      label: _uploadProgress == null ? 'Add Photo' : 'Uploading',
+      label: _uploadProgress == null
+          ? 'Add Photo'
+          : _safetyStarting
+          ? 'Starting Safety Check'
+          : 'Uploading',
       image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
       onPressed: _uploadProgress == null ? _pickPhoto : null,
       onRemove: _mediaId == null

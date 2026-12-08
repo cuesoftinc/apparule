@@ -47,7 +47,7 @@ enum _Stage { capture, edit, posting }
 
 enum _CameraState { starting, ready, denied, failed }
 
-enum _PostState { uploading, checking, failed, gone }
+enum _PostState { uploading, starting, checking, failed, gone }
 
 /// The story creator: the Figma `Story Creator` Capture, Edit and Posting
 /// frames in one flow. Capture shows the camera (or the gallery pick), Edit
@@ -320,9 +320,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         onStage: (stage, fraction) {
           if (!mounted || _left) return;
           setState(() {
-            _post = stage == StoryPostStage.uploading
-                ? _PostState.uploading
-                : _PostState.checking;
+            _post = switch (stage) {
+              StoryPostStage.uploading => _PostState.uploading,
+              StoryPostStage.safetyStarting => _PostState.starting,
+              StoryPostStage.checking => _PostState.checking,
+            };
             if (fraction != null) _fraction = fraction;
           });
         },
@@ -963,17 +965,24 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               ProcessingCard(
                 stage: failed
                     ? ProcessingStage.failed
-                    : (_post == _PostState.checking
-                          ? ProcessingStage.checking
-                          : ProcessingStage.uploading),
+                    : switch (_post) {
+                        _PostState.starting ||
+                        _PostState.checking => ProcessingStage.checking,
+                        _ => ProcessingStage.uploading,
+                      },
                 title: l10n.storyPostingCardTitle,
                 detail: failed
                     ? l10n.storyPostFailedCard
-                    : (_post == _PostState.checking
-                          ? l10n.storyChecking
-                          : l10n.storyUploading((_fraction * 100).round())),
+                    : switch (_post) {
+                        _PostState.starting => l10n.uploadSafetyStarting,
+                        _PostState.checking => l10n.storyChecking,
+                        _ => l10n.storyUploading((_fraction * 100).round()),
+                      },
                 image: image,
-                progress: _post == _PostState.checking ? 1 : _fraction,
+                progress:
+                    _post == _PostState.checking || _post == _PostState.starting
+                    ? 1
+                    : _fraction,
                 retryLabel: l10n.homeTryAgain,
                 onRetry: () => unawaited(_publish()),
                 onCancel: failed ? null : () => setState(_backToEdit),

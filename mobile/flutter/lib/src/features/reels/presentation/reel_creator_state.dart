@@ -140,7 +140,7 @@ final FutureProvider<List<Post>> reelLookOptionsProvider =
       ];
     });
 
-enum ReelPostPhase { idle, uploading, checking, failed, gone, done }
+enum ReelPostPhase { idle, uploading, starting, checking, failed, gone, done }
 
 @immutable
 class ReelPostState {
@@ -180,9 +180,11 @@ class ReelPostController extends Notifier<ReelPostState> {
         onStage: (stage, fraction) {
           if (run != _run) return;
           state = ReelPostState(
-            phase: stage == ReelPostStage.uploading
-                ? ReelPostPhase.uploading
-                : ReelPostPhase.checking,
+            phase: switch (stage) {
+              ReelPostStage.uploading => ReelPostPhase.uploading,
+              ReelPostStage.safetyStarting => ReelPostPhase.starting,
+              ReelPostStage.checking => ReelPostPhase.checking,
+            },
             fraction: fraction ?? state.fraction,
           );
         },

@@ -4,6 +4,7 @@ import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
+import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -228,4 +229,72 @@ void main() {
       expect(create.body, contains('"text_overlay":"Hi"'));
     },
   );
+
+  test('the first upload after a quiet spell waits for the safety check, '
+      'and says so', () async {
+    var sends = 0;
+    final cold = RecordingDio(
+      (o, b) => ++sends <= 2
+          ? jsonReply(503, {
+              'error': {
+                'code': 'service_unavailable',
+                'message': 'Uploads are temporarily unavailable',
+                'details': {'reason': 'moderation_unavailable'},
+              },
+            })
+          : jsonReply(202, {'ok': true}),
+    );
+    final waiting = StoryRepositoryApi(
+      dio: rig.dio,
+      viewer: ApiViewer(rig.dio),
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        safetyRetry: Duration.zero,
+        uploadDio: cold.dio,
+      ),
+    );
+    final file = File('${Directory.systemTemp.path}/story_cold.jpg')
+      ..writeAsBytesSync(<int>[1, 2, 3]);
+    addTearDown(file.deleteSync);
+    final stages = <StoryPostStage>[];
+    final item = await waiting.post(
+      mediaAsset: file.path,
+      onStage: (stage, _) => stages.add(stage),
+    );
+    expect(item.id, 's-new');
+    expect(cold.requests, hasLength(3), reason: 'the same file, sent again');
+    expect(
+      stages.where((s) => s == StoryPostStage.safetyStarting),
+      hasLength(2),
+    );
+    expect(stages.last, StoryPostStage.checking);
+  });
+
+  test('the wait is bounded; then the 503 stands', () async {
+    final cold = RecordingDio(
+      (o, b) => jsonReply(503, {
+        'error': {
+          'code': 'service_unavailable',
+          'message': 'Uploads are temporarily unavailable',
+          'details': {'reason': 'moderation_unavailable'},
+        },
+      }),
+    );
+    final uploader = MediaUploader(
+      rig.dio,
+      pollEvery: Duration.zero,
+      safetyWait: const Duration(milliseconds: 60),
+      safetyRetry: const Duration(milliseconds: 20),
+      uploadDio: cold.dio,
+    );
+    final file = File('${Directory.systemTemp.path}/story_cold2.jpg')
+      ..writeAsBytesSync(<int>[1, 2, 3]);
+    addTearDown(file.deleteSync);
+    await expectLater(
+      uploader.upload(UploadSource(file.path), kind: 'story'),
+      throwsA(isA<DioException>()),
+    );
+    expect(cold.requests.length, inInclusiveRange(2, 4));
+  });
 }

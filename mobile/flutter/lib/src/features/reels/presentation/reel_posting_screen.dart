@@ -168,17 +168,23 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
             ProcessingCard(
               stage: failed
                   ? ProcessingStage.failed
-                  : (post.phase == ReelPostPhase.checking
-                        ? ProcessingStage.checking
-                        : ProcessingStage.uploading),
+                  : switch (post.phase) {
+                      ReelPostPhase.starting ||
+                      ReelPostPhase.checking => ProcessingStage.checking,
+                      _ => ProcessingStage.uploading,
+                    },
               title: l10n.reelPostingCardTitle,
               detail: failed
                   ? l10n.reelPostFailedCard
-                  : (post.phase == ReelPostPhase.checking
-                        ? l10n.storyChecking
-                        : l10n.storyUploading((post.fraction * 100).round())),
+                  : switch (post.phase) {
+                      ReelPostPhase.starting => l10n.uploadSafetyStarting,
+                      ReelPostPhase.checking => l10n.storyChecking,
+                      _ => l10n.storyUploading((post.fraction * 100).round()),
+                    },
               image: image,
-              progress: post.phase == ReelPostPhase.checking
+              progress:
+                  post.phase == ReelPostPhase.checking ||
+                      post.phase == ReelPostPhase.starting
                   ? 1
                   : post.fraction,
               retryLabel: l10n.homeTryAgain,

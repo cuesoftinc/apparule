@@ -9,7 +9,9 @@ enum StoryTrayKind { live, own, unseen, seen }
 enum StoryAudience { followers, everyone }
 
 /// Where a posting story is: the file going up, then the gate judging it.
-enum StoryPostStage { uploading, checking }
+/// Where a posting is: the file going up, waiting for the safety check to
+/// start after a quiet spell, or the gate judging it.
+enum StoryPostStage { uploading, safetyStarting, checking }
 
 /// One story item (24 hours; photo 5 s, video its length).
 @immutable

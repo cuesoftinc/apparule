@@ -127,6 +127,7 @@ class AdsRepositoryFake implements AdsRepository {
   Future<String> uploadCreative(
     String source, {
     void Function(double fraction)? onProgress,
+    void Function()? onSafetyCheckStarting,
   }) async => source;
 
   @override

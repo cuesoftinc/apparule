@@ -40,6 +40,9 @@ abstract class AdsRepository {
   Future<String> uploadCreative(
     String source, {
     void Function(double fraction)? onProgress,
+
+    /// The safety check is starting after a quiet spell; the photo goes again.
+    void Function()? onSafetyCheckStarting,
   });
 
   /// Saves a draft and submits it for review; a deterministic check approves
