@@ -135,6 +135,8 @@ Future<void> Function(WidgetTester) _campaignStep(int step) => (tester) async {
       );
       await tester.pumpAndSettle(const Duration(milliseconds: 400));
     }
+    await tester.ensureVisible(find.text('Continue').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continue').last);
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
   }
@@ -228,8 +230,18 @@ final List<YouPage> youPages = <YouPage>[
       before: _picker(label),
     ),
   for (final (mode, state, pictured) in <(String, Finder Function(), bool)>[
-    ('loading', () => find.byType(ProfileTabsSkeleton), false),
-    ('empty', () => find.text('No looks yet'), false),
+    // The tabs row stays while loading: its skeleton in one column, the
+    // real tabs over the tile skeleton when the panes stand side by side.
+    (
+      'loading',
+      () => find.byWidgetPredicate(
+        (w) => w is ProfileTabsSkeleton || w is ProfileTabs,
+      ),
+      false,
+    ),
+    // A shopper's Looks tab lists saved looks, so its empty state is the
+    // saved one; a designer's is No looks yet.
+    ('empty', () => find.byType(EmptyState), false),
     ('error', () => find.text('Retry'), true),
   ])
     YouPage(
@@ -419,7 +431,17 @@ void _expectNoError(WidgetTester tester, String name) {
 const double _buttonMax = 360;
 
 void _expectDesignedButtons(WidgetTester tester, String name) {
+  // A form page's actions span its form pane, as the phone step does; its
+  // own lock owns them (AdaptiveFormPage).
+  final formButtons = find
+      .descendant(
+        of: find.byType(AdaptiveFormPage),
+        matching: find.byType(Button),
+      )
+      .evaluate()
+      .toSet();
   for (final element in find.byType(Button).evaluate()) {
+    if (formButtons.contains(element)) continue;
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize) continue;
     final label = (element.widget as Button).label;

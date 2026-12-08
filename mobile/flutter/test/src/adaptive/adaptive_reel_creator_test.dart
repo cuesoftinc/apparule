@@ -405,14 +405,15 @@ void main() {
         expect(card.top, closeTo(layout.card.top, 1));
         expect(card.width / card.height, closeTo(9 / 16, 0.01));
         expect(card.center.dx, closeTo(centre.dx, 1));
-        // The close at the left margin; the shutter under the card in
-        // portrait, in the right column in landscape.
+        // Portrait: the close at the left margin and the shutter under the
+        // card. Landscape: both inside the card (Figma 1024:40666).
         final close = tester.getRect(find.bySemanticsLabel('Close'));
-        expect(close.left, lessThanOrEqualTo(layout.margin));
         final shutter = tester.getRect(find.bySemanticsLabel('Hold to record'));
         if (layout.landscape) {
-          expect(shutter.left, greaterThan(card.right));
+          expect(card.inflate(1).contains(close.center), isTrue);
+          expect(card.inflate(1).contains(shutter.center), isTrue);
         } else {
+          expect(close.left, lessThanOrEqualTo(layout.margin));
           expect(shutter.top, greaterThan(card.bottom));
           final flip = tester.getRect(find.bySemanticsLabel('Flip camera'));
           expect(flip.right, greaterThan(window.width - layout.margin));

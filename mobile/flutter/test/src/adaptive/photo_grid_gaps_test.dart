@@ -593,6 +593,9 @@ const Map<String, String> _liveTileLayouts = <String, String>{
       'stretched across the row at a fixed 260 high (Figma 419:7653)',
   'lib/src/features/feed/presentation/explore_screen.dart Wrap':
       'Discover search Live results: Live Tile cards, 170 by 260',
+  'lib/src/features/live_events/presentation/live_viewer_screen.dart Wrap':
+      'Ended viewer pane: the Runways Live Tiles live now and upcoming, two '
+      'rows at the Runways tile size (LiveLayout)',
 };
 
 /// The marker [_Index.pictures] records for a Live Tile card.

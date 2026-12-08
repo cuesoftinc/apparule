@@ -318,7 +318,7 @@ void main() {
         await tester.tap(find.text('Continue'));
         await settle(tester);
         expect(find.byType(PadReviewStep), findsOneWidget);
-        await tester.tap(find.text('Snapshot · 8 values'));
+        await tester.tap(find.text('Snapshot · 9 values'));
         await settle(tester);
         await tester.scrollUntilVisible(
           find.text('Submit Request'),

@@ -374,7 +374,9 @@ void main() {
 
       final lines = csv.trim().split('\n');
       expect(lines.first, 'Measurement,Inches,Centimetres');
-      expect(lines, hasLength(9));
+      // The header and the manual session's nine rows, hip included (C24).
+      expect(lines, hasLength(10));
+      expect(lines, contains(startsWith('Hip,')));
       expect(lines[1], startsWith('Shoulder,'));
       expect(lines[1], contains('42.2 cm'));
     });

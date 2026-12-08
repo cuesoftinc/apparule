@@ -316,10 +316,15 @@ void main() {
         expect(card, rectMoreOrLessEquals(layout.card, epsilon: 1));
         expect(card.width / card.height, closeTo(9 / 16, 0.01));
         expect(card.center.dx, closeTo(centre.dx, 1));
-        // The close and the tools stand at the left margin, off the card.
+        // Landscape draws the chrome inside the card (Figma 1024:40666);
+        // portrait keeps the close and the tools at the left margin.
         final close = tester.getRect(find.bySemanticsLabel('Close'));
-        expect(close.right, lessThan(card.left));
-        expect(close.left, lessThanOrEqualTo(layout.margin));
+        if (layout.landscape) {
+          expect(card.inflate(1).contains(close.center), isTrue);
+        } else {
+          expect(close.right, lessThan(card.left));
+          expect(close.left, lessThanOrEqualTo(layout.margin));
+        }
       });
 
       _ipadTest('Capture taps: mode, gallery, close', (tester) async {
@@ -363,17 +368,20 @@ void main() {
         final layout = CameraWindowLayout.of(window, EdgeInsets.zero);
         final audience = tester.getRect(find.text('Followers'));
         final post = tester.getRect(find.bySemanticsLabel('Post story'));
-        // The audience and Post stand off the card: under it in portrait,
-        // in the right column in landscape.
+        // The audience and Post stand under the card in portrait and along
+        // its foot in landscape, the tools at its top left (Figma 1024:40666).
+        final text = tester.getRect(find.bySemanticsLabel('Text'));
         if (layout.landscape) {
-          expect(audience.left, greaterThan(layout.card.right));
-          expect(post.left, greaterThan(layout.card.right));
+          final inside = layout.card.inflate(1);
+          expect(inside.contains(audience.center), isTrue);
+          expect(inside.contains(post.center), isTrue);
+          expect(inside.contains(text.center), isTrue);
+          expect(post.center.dy, greaterThan(layout.card.center.dy));
         } else {
           expect(audience.top, greaterThan(layout.card.bottom));
           expect(post.top, greaterThan(layout.card.bottom));
+          expect(text.right, lessThan(layout.card.left));
         }
-        final text = tester.getRect(find.bySemanticsLabel('Text'));
-        expect(text.right, lessThan(layout.card.left));
         await tester.tap(find.bySemanticsLabel('Text'));
         await tester.pump();
         await tester.enterText(find.byType(TextField), 'Ready in five days');
