@@ -8,6 +8,7 @@ import { MODERATION_DECIDED } from "../kafka/topics";
 import { WakeService } from "../kafka/wake.service";
 import { StorageService, type StoredObject } from "../storage/storage.service";
 import type { TicketClaims } from "../ticket/ticket.service";
+import { GateAdmission } from "./gate-admission";
 import { gateKindFor } from "./gate-kind";
 import { ModerationClient } from "./moderation.client";
 import { RefusalPause, tryAgainIn } from "./refusal-pause";
@@ -49,6 +50,14 @@ export interface DecidedEvent {
 
 const REFUSAL_STATUS = 422;
 
+const moderationUnavailable = () =>
+  new ApiError(
+    503,
+    "service_unavailable",
+    "Uploads are temporarily unavailable; try again shortly",
+    { reason: "moderation_unavailable", retry_after: 30 },
+  );
+
 /**
  * The upload gate (ruling C25, docs/flows/upload-gate.md): asks api/moderation
  * about the cleaned images before anything reaches tmp/, and records every
@@ -60,6 +69,9 @@ export class GateService {
   private readonly logger = new Logger(GateService.name);
   private readonly retentionMs: number;
   private readonly pause: RefusalPause;
+  private readonly admission: GateAdmission;
+  private readonly timeoutMs: number;
+  private readonly videoTimeoutMs: number;
 
   constructor(
     @Inject(CONFIG) config: Pick<Config, "moderation">,
@@ -74,14 +86,17 @@ export class GateService {
       3_600_000,
       config.moderation.refusalPauseMinutes * 60_000,
     );
+    this.admission = new GateAdmission((account) => this.pause.slots(account));
+    this.timeoutMs = config.moderation.timeoutMs;
+    this.videoTimeoutMs = config.moderation.videoTimeoutMs;
   }
 
   /**
    * Throws the typed refusal (after recording it) when the upload may not
    * proceed, and `429 uploads_paused` without asking the gate while the
-   * account's refusals pause its uploads; otherwise returns the allowed
-   * decision, which the caller records with `record` just before it hands
-   * the media to common.
+   * account's refusals pause its uploads (checked again when its turn at the
+   * gate comes); otherwise returns the allowed decision, which the caller
+   * records with `record` just before it hands the media to common.
    */
   async enforce(
     ticket: TicketClaims,
@@ -91,26 +106,36 @@ export class GateService {
       ? "video"
       : "image";
     const kind = gateKindFor(ticket.target.kind, media);
-    const paused = this.pause.remaining(ticket.account_id, ticket.iat * 1000);
-    if (paused > 0) {
-      throw new ApiError(
-        429,
-        "uploads_paused",
-        "Several of your uploads were turned away, so uploads are paused for now. " +
-          tryAgainIn(paused),
-        { retry_after: Math.ceil(paused / 1000) },
-      );
-    }
+    this.assertNotPaused(ticket);
 
-    const verdict = await this.client.check(
-      kind,
-      images.map((image) => image.data),
-      media,
+    // At most `slots` of an account's uploads are at the gate at once, the rest wait inside its timeout; per instance, like the pause.
+    const deadline =
+      Date.now() + (media === "video" ? this.videoTimeoutMs : this.timeoutMs);
+    const release = await this.admission.acquire(
+      ticket.account_id,
+      deadline,
+      moderationUnavailable,
     );
+    let verdict: Verdict;
+    try {
+      this.assertNotPaused(ticket);
+      verdict = await this.client.check(
+        kind,
+        images.map((image) => image.data),
+        media,
+        Math.max(1, deadline - Date.now()),
+      );
+      // A refusal counts once the gate has answered, whatever is recorded after.
+      if (this.countsAsRefusal(ticket, verdict)) {
+        this.pause.refused(ticket.account_id);
+      }
+    } finally {
+      release();
+    }
     const event = this.event(ticket, verdict);
     if (verdict.outcome === "allowed") return event;
     const capture = ticket.target.kind === "capture";
-    if (capture && verdict.outcome !== "refused_unsafe") {
+    if (!this.countsAsRefusal(ticket, verdict)) {
       // Safety only is never unsure: a measurement photo is never held for staff.
       this.logger.error({
         message: "the gate answered a capture with a fashion outcome; refused",
@@ -118,12 +143,7 @@ export class GateService {
         ticket: ticket.jti,
         outcome: verdict.outcome,
       });
-      throw new ApiError(
-        503,
-        "service_unavailable",
-        "Uploads are temporarily unavailable; try again shortly",
-        { reason: "moderation_unavailable", retry_after: 30 },
-      );
+      throw moderationUnavailable();
     }
 
     let appealToken: string | undefined;
@@ -132,7 +152,6 @@ export class GateService {
       event.appeal = await this.hold(ticket, verdict, images, appealToken);
     }
     await this.record(event);
-    this.pause.refused(ticket.account_id);
     // The person may tap Ask for Review at once: common must have the appeal.
     if (appealToken) await this.wake.common(MODERATION_DECIDED);
 
@@ -157,6 +176,28 @@ export class GateService {
           ? { pose: images[verdict.index].pose }
           : {}),
       },
+    );
+  }
+
+  /** `429 uploads_paused` while the account's refusals pause a ticket issued before them. */
+  private assertNotPaused(ticket: TicketClaims): void {
+    const paused = this.pause.remaining(ticket.account_id, ticket.iat * 1000);
+    if (paused > 0) {
+      throw new ApiError(
+        429,
+        "uploads_paused",
+        "Several of your uploads were turned away, so uploads are paused for now. " +
+          tryAgainIn(paused),
+        { retry_after: Math.ceil(paused / 1000) },
+      );
+    }
+  }
+
+  /** A refusal common will record; a fashion outcome on a capture becomes a 503 with no record. */
+  private countsAsRefusal(ticket: TicketClaims, verdict: Verdict): boolean {
+    if (verdict.outcome === "allowed") return false;
+    return (
+      ticket.target.kind !== "capture" || verdict.outcome === "refused_unsafe"
     );
   }
 
