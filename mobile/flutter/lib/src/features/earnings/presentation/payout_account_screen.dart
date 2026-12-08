@@ -298,11 +298,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     // An iPad window: the form beside the designer photo (C84).
     if (isYouFormWide(context)) {
       return YouFormPage(
-        media: Image.asset(
-          youDesignerPhoto,
-          fit: BoxFit.cover,
-          excludeFromSemantics: true,
-        ),
+        media: const YouCoverImage(image: AssetImage(youDesignerPhoto)),
         title: l10n.payoutTitle,
         backLabel: l10n.screenBackLabel,
         onBack: back,

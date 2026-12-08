@@ -3,6 +3,7 @@ import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -199,9 +200,9 @@ class YouFormPage extends StatelessWidget {
   );
 }
 
-/// A picture that fills its box around its centre (a face stays in a wide
-/// band), or the Raised fill while it is missing (the box under it draws
-/// the fill).
+/// A picture that fills its box keeping the top of the picture (a standing
+/// person's face stays in a wide portrait band, [FocusPhoto.head]), or the
+/// Raised fill while it is missing (the box under it draws the fill).
 class YouCoverImage extends StatelessWidget {
   const YouCoverImage({required this.image, super.key});
 
@@ -214,6 +215,9 @@ class YouCoverImage extends StatelessWidget {
     return Image(
       image: image,
       fit: BoxFit.cover,
+      alignment: FocusPhoto.head,
+      width: double.infinity,
+      height: double.infinity,
       excludeFromSemantics: true,
       errorBuilder: (context, error, stack) => const SizedBox.expand(),
     );

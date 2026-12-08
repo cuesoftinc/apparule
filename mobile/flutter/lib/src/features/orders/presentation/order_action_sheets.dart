@@ -385,11 +385,12 @@ class _QuoteFormState extends State<_QuoteForm> {
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _pickDate(BuildContext anchor) async {
     final l10n = context.l10n;
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.quoteDueLabel,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -420,14 +421,16 @@ class _QuoteFormState extends State<_QuoteForm> {
           onChanged: (_) => setState(() {}),
           hintText: '45,000',
         ),
-        AppSelectField(
-          label: l10n.quoteDueLabel,
-          icon: LucideIcons.calendar,
-          value:
-              '${_dueAt.year}-'
-              '${_dueAt.month.toString().padLeft(2, '0')}-'
-              '${_dueAt.day.toString().padLeft(2, '0')}',
-          onPressed: _pickDate,
+        Builder(
+          builder: (field) => AppSelectField(
+            label: l10n.quoteDueLabel,
+            icon: LucideIcons.calendar,
+            value:
+                '${_dueAt.year}-'
+                '${_dueAt.month.toString().padLeft(2, '0')}-'
+                '${_dueAt.day.toString().padLeft(2, '0')}',
+            onPressed: () => _pickDate(field),
+          ),
         ),
         Button(
           label: l10n.quoteSubmit,

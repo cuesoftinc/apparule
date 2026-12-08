@@ -233,7 +233,9 @@ class PadDetailsStep extends StatelessWidget {
   final TextEditingController country;
   final TextEditingController phone;
   final DateTime? needBy;
-  final VoidCallback onPickNeedBy;
+
+  /// Opens the need-by picker beside the field (its context).
+  final ValueChanged<BuildContext> onPickNeedBy;
   final VoidCallback onFieldChanged;
   final bool budgetBelowBase;
   final int? turnaroundDays;
@@ -292,12 +294,14 @@ class PadDetailsStep extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
-          child: PadSelectField(
-            label: l10n.requestNeedByLabel,
-            icon: LucideIcons.calendar,
-            value: needBy == null ? null : formatMonthDayYear(needBy!),
-            hintText: l10n.requestNeedByHint,
-            onPressed: onPickNeedBy,
+          child: Builder(
+            builder: (field) => PadSelectField(
+              label: l10n.requestNeedByLabel,
+              icon: LucideIcons.calendar,
+              value: needBy == null ? null : formatMonthDayYear(needBy!),
+              hintText: l10n.requestNeedByHint,
+              onPressed: () => onPickNeedBy(field),
+            ),
           ),
         ),
         if (turnaroundDays case final days?)
