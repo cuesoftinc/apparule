@@ -159,9 +159,10 @@ test.describe("desktop 1440", () => {
       page.getByText("No designers match “zebra lace”."),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        "No looks match “zebra lace”. Try a style, a fabric or a city.",
-      ),
+      page.getByRole("heading", { name: "No looks match “zebra lace”" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Try a style, a fabric or a city."),
     ).toBeVisible();
     // no looks: one state, centred in the room under the Looks heading
     await expect(

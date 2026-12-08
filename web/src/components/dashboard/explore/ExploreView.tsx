@@ -363,7 +363,8 @@ export function ExploreView() {
               <PageState>
                 <EmptyState
                   context="explore"
-                  line={`No looks match “${explore.submitted}”. Try a style, a fabric or a city.`}
+                  title={`No looks match “${explore.submitted}”`}
+                  line="Try a style, a fabric or a city."
                   ctaLabel="Clear Search"
                   onCta={explore.clearSearch}
                 />

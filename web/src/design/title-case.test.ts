@@ -268,10 +268,16 @@ function stateTitles(text: string): { label: string; line: number }[] {
   const out: { label: string; line: number }[] = [];
   const lineOf = (index: number) => text.slice(0, index).split("\n").length;
   for (const m of text.matchAll(STATE_PARTS)) {
-    const title = openingTag(text, m.index!).match(
-      /\btitle=(?:\{\s*)?(["'])([^"'{}]+)\1/,
-    );
-    if (title) out.push({ label: title[2]!.trim(), line: lineOf(m.index!) });
+    const tag = openingTag(text, m.index!);
+    const title = tag.match(/\btitle=(?:\{\s*)?(["'])([^"'{}]+)\1/);
+    // a template title reads with each placeholder as one word
+    const template = tag.match(/\btitle=\{\s*`([^`]*)`\s*\}/);
+    const label = title
+      ? title[2]!
+      : template
+        ? template[1]!.replace(/\$\{[^}]*\}/g, "x")
+        : null;
+    if (label) out.push({ label: label.trim(), line: lineOf(m.index!) });
   }
   return out;
 }
@@ -304,6 +310,15 @@ describe("empty-state and error titles are sentence case", () => {
     expect(titles.length).toBeGreaterThan(40);
   });
 
+  it("a state title is one short line, never a sentence with a full stop", () => {
+    // the body line carries the sentence ("No events match this filter" over
+    // "Try another city or week.")
+    const faults = titles
+      .filter((t) => /\.\s*$/.test(t.label) && !/…$/.test(t.label))
+      .map((t) => `${t.file}:${t.line}: "${t.label}"`);
+    expect(faults).toEqual([]);
+  });
+
   it("no state title is Title Case", () => {
     const faults = titles
       .map((t) => ({ ...t, words: sentenceFaults(t.label) }))
@@ -317,16 +332,19 @@ describe("empty-state and error titles are sentence case", () => {
       '<EmptyState\n  context="notifications"\n  title="Select a Notification"\n  line="x"\n/>',
       '<ErrorState title="Couldn’t Load Events" onRetry={retry} />',
       '<EmptyState context="reels" title="No Reels yet" />',
+      '<EmptyState\n  context="explore"\n  title={`No looks match “${q}”`}\n/>',
     ].join("\n");
     const found = stateTitles(probe).map((t) => t.label);
     expect(found).toEqual([
       "Select a Notification",
       "Couldn’t Load Events",
       "No Reels yet",
+      "No looks match “x”",
     ]);
     expect(found.map((l) => sentenceFaults(l))).toEqual([
       ["Notification"],
       ["Load", "Events"],
+      [],
       [],
     ]);
   });
