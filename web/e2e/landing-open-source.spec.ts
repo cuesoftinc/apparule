@@ -1,16 +1,22 @@
 // P11's guard (spec C85 P11, open-source chapter): at 1440, 1180, 834, 744
 // and 393, Light and Dark, the Developers topics sit on column lines (cols 1
 // to 4, 5 to 8 and 9 to 12; on tablets the icon in col 1 and the text in cols
-// 2 to 7), the first contribute link's text and the self-host guide's text
-// sit on their column edges, the code card and the architecture map are one
-// height from 1180 (±1), no command wraps and the commands scroll sideways
-// where they are wider than the card, every FAQ question's text sits on its
-// column edge and each panel opens in 200 ms or less, the Community card
-// spans the whole content width with the note under it, and the Final call is
-// the tint band with its title on two lines at desktop and no box inside it.
-// In the commercial edition the chapter is absent. Every rule prints what it
-// read and fails when it read nothing; it also prints the chapter's height,
-// which the open-source length budget adds to the commercial one.
+// 2 to 7); the link row is read as a person sees it (a ghost by its text, a
+// filled button by its fill): one line with even gaps from 1180, two rows of
+// two on cols 1 and 5 on tablets, stacked on the margin on phones; no control
+// holds an empty slot; the self-host guide's text sits on its card's edge;
+// the code card and the map share one inset and, from 1180, one height (±1),
+// with the tab chips apart; no command wraps and the commands scroll sideways
+// where they are wider than the card; every FAQ question's text sits on its
+// column edge and each panel opens in 200 ms or less; no paragraph runs over
+// 75 characters a line and no line opens with an em dash; the Community card
+// spans the content with the note under it; on phones the Community and Final
+// call actions are one box across their container, labels centred; and the
+// Final call is the tint band with its title on two lines at desktop and no
+// box inside it. In the commercial edition the chapter is absent. Every rule
+// prints what it read and fails when it read nothing; it also prints the
+// chapter's height, which the open-source length budget adds to the
+// commercial one.
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
@@ -42,7 +48,23 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     faqRows: 0,
     community: 0,
     finalCall: 0,
+    controls: 0,
+    insets: 0,
+    tabGaps: 0,
+    lines: 0,
+    dashes: 0,
+    actions: 0,
   };
+  const CHAPTER_PARTS = [
+    "#developers",
+    "#self-host",
+    "#faq",
+    "#community",
+    '[data-testid="final-call"]',
+  ];
+  const CHAPTER_CONTROLS = CHAPTER_PARTS.map((p) => `${p} a, ${p} button`).join(
+    ", ",
+  );
   const vw = document.documentElement.clientWidth;
   const content = Math.min(1200, vw - 2 * args.margin);
   const x0 = (vw - content) / 2;
@@ -56,6 +78,30 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     return range.getBoundingClientRect().left;
   };
   const f = (v: number) => v.toFixed(1);
+  // on phones a stacked pair of actions is one family: every button the same
+  // box across its container's content, its label centred in it
+  const stackedFamily = (
+    label: string,
+    root: HTMLElement,
+    left: number,
+    right: number,
+  ) => {
+    for (const a of root.querySelectorAll<HTMLElement>("a")) {
+      counts.actions += 1;
+      const b = a.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(a);
+      const t = range.getBoundingClientRect();
+      if (!near(b.left, left, 0.5) || !near(b.right, right, 0.5))
+        out.push(
+          `in ${label} "${a.textContent?.trim()}" runs ${f(b.left)} to ${f(b.right)}, not across ${f(left)} to ${f(right)}`,
+        );
+      if (!near((t.left + t.right) / 2, (b.left + b.right) / 2))
+        out.push(
+          `in ${label} "${a.textContent?.trim()}" has its label off its centre by ${f((t.left + t.right) / 2 - (b.left + b.right) / 2)}`,
+        );
+    }
+  };
 
   // a. Developers: topics on the column lines
   const topics = [
@@ -98,33 +144,88 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     }
   });
 
-  // ghost link text on its column edge: the first contribute link, every
-  // stacked one, and the self-host guide inside its card
+  // the link row as a person sees it: a ghost button is its text (its fill
+  // shows only on hover), any other button is its fill. One line from 1180
+  // with every visible gap the same; two rows of two on the column lines 1
+  // and 5 on tablets; stacked on the margin on phones. Every ghost that
+  // starts a line or a column has its text on that line.
   const devLinks = [
     ...document.querySelectorAll<HTMLElement>('[data-testid="dev-links"] > a'),
   ];
-  devLinks.forEach((a, i) => {
-    const stacked = vw < 1180;
-    if (a.dataset.variant !== "ghost" || (i > 0 && !stacked)) return;
-    counts.edges += 1;
-    if (!near(textLeft(a), x0))
-      out.push(
-        `"${a.textContent?.trim()}" text at ${f(textLeft(a))}, not on the column edge ${f(x0)}`,
-      );
+  const seen = devLinks.map((a) => {
+    const box = a.getBoundingClientRect();
+    if (a.dataset.variant !== "ghost")
+      return { a, left: box.left, right: box.right, top: box.top };
+    const range = document.createRange();
+    range.selectNodeContents(a);
+    const text = range.getBoundingClientRect();
+    return { a, left: text.left, right: text.right, top: box.top };
   });
-  if (vw < 1180) {
-    const tops = devLinks.map((a) => a.getBoundingClientRect().top);
-    if (devLinks.length !== 4)
-      out.push(`${devLinks.length} developer links, not 4`);
-    if (tops.some((t, i) => i > 0 && t <= tops[i - 1]))
-      out.push("the developer links do not stack under 1180");
-  } else {
-    const tops = devLinks.map((a) => a.getBoundingClientRect().top);
+  const name = (a: HTMLElement) => `"${a.textContent?.trim()}"`;
+  if (devLinks.length !== 4)
+    out.push(`${devLinks.length} developer links, not 4`);
+  else if (vw >= 1180) {
+    counts.edges += 1;
+    if (!near(seen[0].left, x0))
+      out.push(
+        `${name(seen[0].a)} starts at ${f(seen[0].left)}, not on the column edge ${f(x0)}`,
+      );
+    const tops = seen.map((s) => s.top);
     if (Math.max(...tops) - Math.min(...tops) > 0.5)
       out.push(
         `the developer links are not on one line at desktop (${tops.map(f).join(", ")})`,
       );
+    const gaps = seen.slice(1).map((s, i) => s.left - seen[i].right);
+    if (Math.max(...gaps) - Math.min(...gaps) > 1)
+      out.push(
+        `the link row's visible gaps are uneven: ${gaps.map(f).join(", ")}`,
+      );
+  } else if (args.cols === 8) {
+    seen.forEach((s, i) => {
+      counts.edges += 1;
+      const line = i % 2 === 0 ? start(1) : start(5);
+      if (!near(s.left, line))
+        out.push(
+          `${name(s.a)} starts at ${f(s.left)}, not on col ${i % 2 === 0 ? 1 : 5} (${f(line)})`,
+        );
+    });
+    if (
+      !near(seen[0].top, seen[1].top, 0.5) ||
+      !near(seen[2].top, seen[3].top, 0.5) ||
+      seen[2].top <= seen[0].top
+    )
+      out.push(
+        `the developer links are not two rows of two on tablets (${seen.map((s) => f(s.top)).join(", ")})`,
+      );
+  } else {
+    seen.forEach((s, i) => {
+      counts.edges += 1;
+      if (!near(s.left, x0))
+        out.push(
+          `${name(s.a)} starts at ${f(s.left)}, not on the margin ${f(x0)}`,
+        );
+      if (i > 0 && s.top <= seen[i - 1].top)
+        out.push("the developer links do not stack on phones");
+    });
   }
+
+  // no control holds an empty slot: every leaf inside a link or button has
+  // something to show (a count that has not arrived leaves no hole)
+  for (const control of document.querySelectorAll<HTMLElement>(
+    CHAPTER_CONTROLS,
+  )) {
+    counts.controls += 1;
+    for (const leaf of control.querySelectorAll<HTMLElement>("span, div")) {
+      if (leaf.closest("svg") || leaf.children.length > 0) continue;
+      if ((leaf.textContent ?? "").trim() === "") {
+        const r = leaf.getBoundingClientRect();
+        out.push(
+          `an empty ${f(r.width)} by ${f(r.height)} slot inside ${name(control)}`,
+        );
+      }
+    }
+  }
+
   const guide = [
     ...document.querySelectorAll<HTMLElement>(
       '[data-testid="selfhost-snippet"] a[data-variant="ghost"]',
@@ -181,6 +282,55 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
         out.push(`map ${f(map.top - card.bottom)} below the code card, not 32`);
     }
   }
+  // like parts alike: the code card and the map hold their contents at one
+  // inset, and the code card's contents start on it (the first tab, the
+  // commands, the guide's text)
+  const cardEl = document.querySelector<HTMLElement>(
+    '[data-testid="selfhost-snippet"] > *',
+  );
+  const mapEl = document.querySelector<HTMLElement>(
+    '[data-testid="selfhost-map"]',
+  );
+  if (cardEl && mapEl) {
+    counts.insets += 1;
+    const inset = (el: HTMLElement) => {
+      const cs = getComputedStyle(el);
+      return ["Top", "Right", "Bottom", "Left"].map(
+        (side) =>
+          parseFloat(cs.getPropertyValue(`padding-${side.toLowerCase()}`)) +
+          parseFloat(cs.getPropertyValue(`border-${side.toLowerCase()}-width`)),
+      );
+    };
+    const [ci, mi] = [inset(cardEl), inset(mapEl)];
+    if (ci.some((v, i) => !near(v, mi[i], 0.5)))
+      out.push(
+        `the code card's inset is ${ci.map(f).join(" ")}, the map's ${mi.map(f).join(" ")}: not alike`,
+      );
+    const cr = cardEl.getBoundingClientRect();
+    const tab = cardEl.querySelector('[role="tab"]')!.getBoundingClientRect();
+    const firstLine = textLeft(cardEl.querySelector("[data-code-line]")!);
+    if (!near(tab.left - cr.left, ci[3]) || !near(tab.top - cr.top, ci[0]))
+      out.push(
+        `the first tab sits ${f(tab.left - cr.left)} in and ${f(tab.top - cr.top)} down, not on the inset ${f(ci[3])}`,
+      );
+    if (!near(firstLine - cr.left, ci[3]))
+      out.push(
+        `the commands start ${f(firstLine - cr.left)} in, not on the inset ${f(ci[3])}`,
+      );
+  }
+  // the tab chips never touch
+  const tabs = [
+    ...document.querySelectorAll<HTMLElement>(
+      '#self-host [role="tablist"] [role="tab"]',
+    ),
+  ].map((t) => t.getBoundingClientRect());
+  tabs.slice(1).forEach((t, i) => {
+    counts.tabGaps += 1;
+    const before = tabs[i];
+    if (near(t.top, before.top, 0.5) && t.left - before.right < 7.5)
+      out.push(`two tab chips are ${f(t.left - before.right)} apart, under 8`);
+  });
+
   // no command wraps; where the commands are wider than the card they scroll
   const region = document.querySelector<HTMLElement>("[data-code-lines]");
   for (const line of document.querySelectorAll<HTMLElement>(
@@ -254,19 +404,28 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
       out.push("the CueLABS note is not 16 under the card");
     else if (!near(note.left + note.width / 2, x0 + content / 2))
       out.push("the CueLABS note is not centred");
-    const buttons = [
-      ...document.querySelectorAll<HTMLElement>(
-        '[data-testid="community-card"] a',
-      ),
-    ].map((a) => a.getBoundingClientRect());
+    const card = document.querySelector<HTMLElement>(
+      '[data-testid="community-card"]',
+    )!;
+    const buttons = [...card.querySelectorAll<HTMLElement>("a")].map((a) =>
+      a.getBoundingClientRect(),
+    );
     if (vw < 744) {
-      const inner = community.width - 2 * 21;
-      if (buttons.some((b) => b.width < inner - 0.5))
-        out.push(
-          `under 744 the card's buttons are ${buttons.map((b) => f(b.width)).join(", ")} wide, not across the card (${f(inner)})`,
-        );
-    } else if (!near(buttons[0].top, buttons[1].top, 0.5))
-      out.push("Join and Roadmap are not side by side");
+      const cs = getComputedStyle(card);
+      const inner = (side: "left" | "right") =>
+        parseFloat(cs.getPropertyValue(`padding-${side}`)) +
+        parseFloat(cs.getPropertyValue(`border-${side}-width`));
+      stackedFamily(
+        "the Community card",
+        card,
+        community.left + inner("left"),
+        community.right - inner("right"),
+      );
+    } else {
+      counts.actions += 1;
+      if (!near(buttons[0].top, buttons[1].top, 0.5))
+        out.push("Join and Roadmap are not side by side");
+    }
   }
 
   // e. Final call: the tint band, no box inside it, the title on two lines at desktop
@@ -275,6 +434,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   );
   if (final) {
     counts.finalCall += 1;
+    if (vw < 744) stackedFamily("the Final call", final, x0, x0 + content);
     const section = final.closest("section")!;
     const tint = getComputedStyle(document.querySelector(".landing")!)
       .getPropertyValue("--ln-accent-tint")
@@ -308,6 +468,64 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     );
     if (vw >= 1180 && lines !== 2)
       out.push(`the Final call title is ${lines} lines at desktop, not 2`);
+  }
+
+  // reading: no paragraph of the chapter runs over 75 characters a line, and
+  // no line opens with an em dash (each dash keeps a no-break space before it)
+  const lineChars = (el: Element) => {
+    const lines = new Map<number, number>();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (let i = 0; i < text.length; i += 1) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const rects = range.getClientRects();
+        if (rects.length === 0) continue;
+        const top = Math.round(rects[0].top);
+        lines.set(top, (lines.get(top) ?? 0) + 1);
+      }
+    }
+    return [...lines.values()];
+  };
+  for (const part of CHAPTER_PARTS)
+    for (const p of document.querySelectorAll<HTMLElement>(`${part} p`)) {
+      counts.lines += 1;
+      const longest = Math.max(0, ...lineChars(p));
+      if (longest > 75)
+        out.push(
+          `"${p.textContent?.slice(0, 32)}…" runs ${longest} characters a line, over 75`,
+        );
+    }
+  for (const part of CHAPTER_PARTS) {
+    const root = document.querySelector(part);
+    if (!root) continue;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (let i = text.indexOf("—"); i >= 0; i = text.indexOf("—", i + 1)) {
+        counts.dashes += 1;
+        if (i > 0 && text[i - 1] === " ")
+          out.push(
+            `a breakable space before the dash in "${text.slice(Math.max(0, i - 20), i + 2)}"`,
+          );
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const dash = range.getClientRects()[0];
+        let j = i - 1;
+        while (j >= 0 && /\s/.test(text[j])) j -= 1;
+        if (!dash || j < 0) continue;
+        range.setStart(node, j);
+        range.setEnd(node, j + 1);
+        const before = range.getClientRects()[0];
+        if (before && dash.top - before.top > before.height / 2)
+          out.push(
+            `a line opens with the dash in "${text.slice(Math.max(0, i - 20), i + 20)}"`,
+          );
+      }
+    }
   }
 
   // the chapter's height: Developers to the end of the Final call

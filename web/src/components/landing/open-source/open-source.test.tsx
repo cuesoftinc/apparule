@@ -1,31 +1,39 @@
 // The open-source edition's sections (ruling C75): copy, anchors, analytics events and the landing's own parts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   setAnalyticsTransport,
   type AnalyticsEvent,
 } from "@/controllers/use-analytics";
+import { resetGithubStarsCache } from "@/controllers/use-github-stars";
 
+const github = vi.hoisted(() => ({ stars: null as number | null }));
 vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@/models/repositories/github-repo")>();
-  return { ...original, githubRepo: { stars: () => Promise.resolve(null) } };
+  return {
+    ...original,
+    githubRepo: { stars: () => Promise.resolve(github.stars) },
+  };
 });
 
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
-import { CodeSnippet } from "./CodeSnippet";
+import { CARD_INSET, CodeSnippet } from "./CodeSnippet";
 import { CommunitySection } from "./CommunitySection";
 import { DevelopersSection } from "./DevelopersSection";
 import { FaqSection } from "./FaqSection";
 import { FinalCallSection } from "./FinalCallSection";
 import { OpenSourceSections } from "./OpenSourceSections";
 import { SelfHostSection } from "./SelfHostSection";
+import { keepDash } from "./dash";
 import { COMMUNITY, FAQ, SELF_HOST } from "../open-source-content";
 
 let events: AnalyticsEvent[] = [];
 
 beforeEach(() => {
+  github.stars = null;
+  resetGithubStarsCache();
   events = [];
   setAnalyticsTransport({ send: (e) => events.push(e) });
   window.location.hash = "";
@@ -100,11 +108,23 @@ describe("DevelopersSection", () => {
     );
   });
 
-  it("holds the star count's room before the count arrives", () => {
+  it("leaves no empty slot while the star count is missing", async () => {
     render(<DevelopersSection />);
-    const slot = screen.getByTestId("dev-star-count");
-    expect(slot).toBeEmptyDOMElement();
-    expect(slot).toHaveClass("min-w-[6ch]");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByTestId("dev-star-count")).toBeNull();
+    const badge = screen.getByTestId("dev-star-badge");
+    for (const leaf of badge.querySelectorAll("span"))
+      expect(leaf.textContent?.trim()).not.toBe("");
+  });
+
+  it("shows the live star count inside the star button", async () => {
+    github.stars = 1284;
+    render(<DevelopersSection />);
+    const count = await screen.findByTestId("dev-star-count");
+    await waitFor(() => expect(count).toHaveTextContent("1,284"), {
+      timeout: 2000,
+    });
+    expect(screen.getByTestId("dev-star-badge")).toContainElement(count);
   });
 
   it("fires github_click and contribute_click on the links", async () => {
@@ -145,7 +165,7 @@ describe("DevelopersSection", () => {
     });
   });
 
-  it("the first contribute link's text sits on the column edge, the rest when the row stacks", () => {
+  it("the first contribute link's text sits on the column edge, the rest where they start a line or a column", () => {
     render(<DevelopersSection />);
     const [first, contributing, discord] = screen
       .getAllByRole("link")
@@ -154,6 +174,23 @@ describe("DevelopersSection", () => {
     expect(first.className).toMatch(/-ms-4/);
     expect(contributing.className).toMatch(/max-\[743px\]:-ms-4/);
     expect(discord.className).toMatch(/max-\[1179px\]:-ms-5/);
+    // tablets: two rows of two on the column lines; desktop: the star
+    // button's fill takes the ghost padding as its start margin
+    const row = screen.getByTestId("dev-links");
+    expect(row.className).toMatch(/min-\[744px\]:grid-cols-2/);
+    expect(row.className).toMatch(/min-\[744px\]:gap-x-5/);
+    expect(screen.getByTestId("dev-star-badge").className).toMatch(
+      /min-\[1180px\]:ms-5/,
+    );
+  });
+
+  it("keeps every em dash of the chapter off the start of a line", () => {
+    const { container } = render(<OpenSourceSections />);
+    const text = container.textContent ?? "";
+    expect(text).toContain(
+      "For Developers\u00a0— Hack on the Interesting Parts",
+    );
+    expect(text).not.toMatch(/ —/);
   });
 });
 
@@ -161,7 +198,7 @@ describe("SelfHostSection", () => {
   it("renders the pitch, the tabbed snippet, what ships and the guide link", () => {
     render(<SelfHostSection />);
     expect(
-      screen.getByRole("heading", { name: "Self-Host — Own Your Data" }),
+      screen.getByRole("heading", { name: keepDash(SELF_HOST.title) }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("tablist", { name: "Install method" }),
@@ -195,6 +232,18 @@ describe("SelfHostSection", () => {
     expect(screen.getByTestId("selfhost-map").className).toMatch(
       /min-\[1180px\]:col-\[8\/13\]/,
     );
+  });
+
+  it("the code card and the map hold their contents at one inset, the tab chips apart", () => {
+    render(<SelfHostSection />);
+    const code = screen.getByTestId("selfhost-snippet")
+      .firstElementChild as HTMLElement;
+    const map = screen.getByTestId("selfhost-map");
+    expect(CARD_INSET).toBe("p-6");
+    expect(code).toHaveClass(CARD_INSET);
+    expect(map).toHaveClass(CARD_INSET);
+    expect(code.className).not.toMatch(/\b(px|pt|pb)-\d/);
+    expect(screen.getByRole("tablist")).toHaveClass("gap-2");
   });
 
   it("fires self_host_click on the guide handoff", () => {
@@ -316,6 +365,16 @@ describe("FaqSection", () => {
     expect(panels[0]).toHaveAttribute("inert");
   });
 
+  it("caps every answer at the step measure, not 62ch of this face", () => {
+    const { container } = render(<FaqSection />);
+    const answers = container.querySelectorAll("[data-faq-panel] p");
+    expect(answers).toHaveLength(FAQ.items.length);
+    for (const answer of answers) {
+      expect(answer).toHaveClass("max-w-[520px]");
+      expect(answer.className).not.toMatch(/62ch/);
+    }
+  });
+
   it("renders all five questions", () => {
     render(<FaqSection />);
     expect(
@@ -360,6 +419,10 @@ describe("CommunitySection", () => {
       within(card).getByRole("link", { name: "Roadmap →" }),
     ).toHaveAttribute("data-variant", "ghost");
     expect(card).toHaveClass("rounded-(--ln-radius-card)", "bg-ln-surface");
+    // phones: both actions one box across the card, labels centred
+    const roadmap = within(card).getByRole("link", { name: "Roadmap →" });
+    expect(roadmap.className).not.toMatch(/max-\[743px\]/);
+    expect(roadmap.className).not.toMatch(/justify-start/);
     expect(within(card).queryByText(COMMUNITY.note)).toBeNull();
     expect(card.nextElementSibling).toHaveTextContent(COMMUNITY.note);
   });
