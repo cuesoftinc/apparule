@@ -84,6 +84,10 @@ Size _storyCard(Size window) {
   return Size(w, h);
 }
 
+/// The middle of the story card that is playing.
+double _cardCentreX(WidgetTester tester) =>
+    tester.getRect(find.byType(StoryCardFrame).first).center.dx;
+
 /// A widget test on iOS, the platform override cleared before the binding
 /// checks its invariants.
 void _ipadTest(String name, Future<void> Function(WidgetTester) body) {
@@ -131,7 +135,9 @@ void main() {
         expect(find.text('Seen by 3'), findsOneWidget);
         final card = tester.getRect(find.byType(StoryCardFrame).first);
         expect(card.width, closeTo(story.width, 1));
-        expect(card.center.dx, closeTo(centre.dx, 1));
+        // Your story leads the row, so the row stops at the left margin and
+        // the people after it fill the width.
+        expect(card.left, closeTo(AdaptiveMetrics.pageMargin(window.width), 1));
         expect(card.top, closeTo(window.height > window.width ? 30 : 24, 1));
         expect(find.byType(PageView), findsOneWidget);
       });
@@ -177,7 +183,7 @@ void main() {
       _ipadTest('a swipe up opens the Viewers card', (tester) async {
         await _open(tester, window, '/stories/own');
         await tester.flingFrom(
-          Offset(centre.dx, window.height * 0.45),
+          Offset(_cardCentreX(tester), window.height * 0.45),
           const Offset(0, -300),
           2000,
         );
@@ -190,7 +196,7 @@ void main() {
         final before = find.byType(StoryPlayer);
         expect(before, findsOneWidget);
         await tester.flingFrom(
-          Offset(centre.dx, window.height * 0.45),
+          Offset(_cardCentreX(tester), window.height * 0.45),
           const Offset(-300, 0),
           1500,
         );
@@ -224,16 +230,16 @@ void main() {
         expect(find.text('Viewers'), findsOneWidget);
       });
 
-      _ipadTest('Own Error sits on a State Card centred on the window', (
+      _ipadTest('Own Error sits on a State Card centred on the story card', (
         tester,
       ) async {
         await _open(tester, window, '/stories/own', states: 'own-error');
         expect(find.text('Couldn’t load your story'), findsOneWidget);
         final card = tester.getRect(find.byType(StoryStateCard));
-        expect(card.width, closeTo(409, 0.5));
-        expect(card.height, closeTo(299, 1));
-        expect(card.center.dx, closeTo(centre.dx, 1));
-        expect(card.center.dy, closeTo(centre.dy, 1));
+        final slate = tester.getRect(find.byType(StoryCardFrame).first);
+        expect(card.width, closeTo(math.min(409, story.width - 32), 0.5));
+        expect(card.center.dx, closeTo(slate.center.dx, 1));
+        expect(card.center.dy, closeTo(slate.top + story.height / 2, 1));
         await tester.tap(find.text('Try Again'));
         await _settle(tester);
       });
@@ -335,10 +341,7 @@ void main() {
         expect(find.byType(StateMessage), findsOneWidget);
         final layout = CameraWindowLayout.of(window, EdgeInsets.zero);
         final card = tester.getRect(find.byType(StoryStateCard));
-        expect(
-          card.width,
-          closeTo(math.min(409, layout.card.width - 32), 0.5),
-        );
+        expect(card.width, closeTo(math.min(409, layout.card.width - 32), 0.5));
         expect(card.center.dx, closeTo(layout.card.center.dx, 1));
         expect(card.center.dy, closeTo(layout.card.center.dy, 1));
         // The gallery still works without the camera.
