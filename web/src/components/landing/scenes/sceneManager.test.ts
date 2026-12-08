@@ -1,33 +1,54 @@
 import { describe, expect, it } from "vitest";
-import { SMOOTHING_S, damp, sceneTime } from "./sceneManager";
+import { SCENE_WINDOWS, SMOOTHING_S, damp, sceneTime } from "./sceneManager";
 
-// The scroll mapping of the See It First scenes (spec C85 §1.5): scene time
-// is smoothstep(0.04, 0.96) of the track's progress, then critically damped
-// smoothing with a 100 ms time constant.
+// The scroll mapping of the See It First scenes (spec C85 §1.5, §1.8): scene
+// time holds in the first and last 4% of the track and eases across the part
+// of each scene that moves, then critically damped smoothing with a 100 ms
+// time constant.
 describe("scene scroll mapping", () => {
-  it("scene time holds in the first and last 4% and eases between", () => {
-    expect(sceneTime(0)).toBe(0);
-    expect(sceneTime(0.04)).toBe(0);
-    expect(sceneTime(0.5)).toBeCloseTo(0.5, 10);
-    expect(sceneTime(0.96)).toBe(1);
-    expect(sceneTime(1)).toBe(1);
-    const t = 0.25;
-    const x = (t - 0.04) / 0.92;
-    expect(sceneTime(t)).toBeCloseTo(x * x * (3 - 2 * x), 10);
+  const IDS = ["garment", "body", "runway"] as const;
+
+  it("scene time holds in the first and last 4% and eases across each scene's window", () => {
+    for (const id of IDS) {
+      const [from, to] = SCENE_WINDOWS[id];
+      expect(sceneTime(0, id)).toBe(from);
+      expect(sceneTime(0.04, id)).toBe(from);
+      expect(sceneTime(0.5, id)).toBeCloseTo((from + to) / 2, 10);
+      expect(sceneTime(0.96, id)).toBe(to);
+      expect(sceneTime(1, id)).toBe(to);
+      const p = 0.25;
+      const u = (p - 0.04) / 0.92;
+      const eased = (u + u * u * (3 - 2 * u)) / 2;
+      expect(sceneTime(p, id)).toBeCloseTo(from + (to - from) * eased, 10);
+      // it only moves forward
+      for (let q = 0.01; q <= 1; q += 0.01)
+        expect(sceneTime(q, id)).toBeGreaterThanOrEqual(
+          sceneTime(q - 0.01, id),
+        );
+    }
+    // the garment's sketch holds before 0.19, its turn ends at 0.99; the body is laid out by 0.95
+    expect(SCENE_WINDOWS).toEqual({
+      garment: [0.19, 0.99],
+      body: [0, 0.95],
+      runway: [0, 1],
+    });
   });
 
-  it("every 10% of the track moves scene time on", () => {
+  it("every 10% of the track moves scene time on by at least 3% of its window", () => {
     let steps = 0;
-    for (let p = 0; p < 0.9 + 1e-9; p += 0.1) {
-      const a = sceneTime(p);
-      const b = sceneTime(p + 0.1);
-      expect(
-        b - a,
-        `${p.toFixed(1)} to ${(p + 0.1).toFixed(1)}`,
-      ).toBeGreaterThan(0.01);
-      steps += 1;
+    for (const id of IDS) {
+      const [from, to] = SCENE_WINDOWS[id];
+      for (let k = 0; k < 10; k += 1) {
+        const a = sceneTime(k / 10, id);
+        const b = sceneTime((k + 1) / 10, id);
+        expect(
+          (b - a) / (to - from),
+          `${id} ${k * 10}% to ${(k + 1) * 10}%`,
+        ).toBeGreaterThan(0.03);
+        steps += 1;
+      }
     }
-    expect(steps).toBe(10);
+    expect(steps).toBe(30);
   });
 
   it("the smoothing is critically damped with a 100 ms time constant: no overshoot, no oscillation", () => {

@@ -3,11 +3,20 @@
 // when a scene is within one viewport. One renderer serves every canvas,
 // draws only the stages within one viewport of the screen, and only when the
 // scroll position, size or theme changed; phones draw at most 30 frames a
-// second. Scene time is smoothstep(0.04, 0.96) of the track's progress,
-// followed by critically damped smoothing with a 100 ms time constant.
+// second. Scene time holds in the first and last 4% of the track and eases
+// between over the part of each scene's timeline where something moves, so
+// every 10% of a track changes the picture (§1.8), followed by critically
+// damped smoothing with a 100 ms time constant.
 import { webglAvailable } from "@/components/body-viewer/webgl";
 import type { Engine } from "./engine";
-import { clamp01, ease, trackProgress, type SceneId } from "./scene-math";
+import {
+  clamp01,
+  lerp,
+  segment,
+  smooth,
+  trackProgress,
+  type SceneId,
+} from "./scene-math";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
@@ -47,9 +56,27 @@ export const SMOOTHING_S = 0.1;
 const PHONE_FRAME_MS = 1000 / 30;
 const PHONE_QUERY = "(max-width: 743px)";
 
-/** Scene time of a track progress: no change in the first and last 4%, eased between. */
-export function sceneTime(progress: number): number {
-  return ease(progress, 0.04, 0.96);
+/**
+ * The part of each scene's timeline where the picture changes: the garment
+ * scene holds its sketch until 0.16 and its turn ends at 0.99; the body scene
+ * is laid out by 0.95. The track spends all its travel inside it.
+ */
+export const SCENE_WINDOWS: Record<SceneId, readonly [number, number]> = {
+  garment: [0.19, 0.99],
+  body: [0, 0.95],
+  runway: [0, 1],
+};
+
+/**
+ * Scene time of a track progress: it holds in the first and last 4% and moves
+ * across the scene's window between, half linear and half smoothstep, so the
+ * ends ease in without a decile that barely moves (smoothstep alone covers
+ * 1% of the scene in the first and last 10% of the track).
+ */
+export function sceneTime(progress: number, id: SceneId): number {
+  const u = segment(progress, 0.04, 0.96);
+  const [from, to] = SCENE_WINDOWS[id];
+  return lerp(from, to, (u + smooth(u)) / 2);
 }
 
 /**
@@ -102,7 +129,7 @@ function stickyTop(stage: HTMLElement): number {
 
 function targetOf(item: Live): number {
   const { track, stage } = item.surface;
-  return sceneTime(sceneProgress(track, stage));
+  return sceneTime(sceneProgress(track, stage), item.surface.id);
 }
 
 function sizeCanvas(item: Live) {
@@ -259,7 +286,10 @@ export function registerSurface(surface: Surface): () => void {
   }
   if (failed) surface.onStatus("unavailable");
   else surface.onStatus(engine ? "ready" : "loading");
-  const initial = sceneTime(sceneProgress(surface.track, surface.stage));
+  const initial = sceneTime(
+    sceneProgress(surface.track, surface.stage),
+    surface.id,
+  );
   const item: Live = {
     surface,
     visible: false,
