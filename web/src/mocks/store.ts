@@ -276,6 +276,15 @@ const BANK_NAMES: Record<string, string> = {
   "033": "UBA",
 };
 
+// The bank list as the payments provider names it, in the order the Select shows.
+const PAYOUT_BANKS = [
+  { code: "058", name: "Guaranty Trust Bank" },
+  { code: "044", name: "Access Bank" },
+  { code: "057", name: "Zenith Bank" },
+  { code: "011", name: "First Bank" },
+  { code: "033", name: "United Bank for Africa" },
+];
+
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
   designers: DesignerProfile[] = deepClone(seedDesigners);
@@ -1998,9 +2007,7 @@ export class MockStore {
       country,
       available,
       items: available
-        ? Object.entries(BANK_NAMES)
-            .map(([code, name]) => ({ code, name, country }))
-            .sort((a, b) => a.name.localeCompare(b.name))
+        ? PAYOUT_BANKS.map(({ code, name }) => ({ code, name, country }))
         : [],
     };
   }
