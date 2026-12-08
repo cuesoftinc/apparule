@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Report and Block on profiles, posts, Reels, comments, stories, live and events.
+- Blocked Accounts in Privacy settings lists blocked people with Unblock.
+- A block takes the person's content off every screen at once.
+- Each block tells the trust and safety team, never the blocked person.
+- Reporters get a notification once staff decide on their report.
 - Teen accounts wait on Parent Approval until a parent approves by email.
 - Parents approve, decline or later withdraw consent from an emailed link.
 - Parent approval answers show in activity and on Parent Approval.
