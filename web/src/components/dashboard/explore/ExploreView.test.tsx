@@ -30,6 +30,9 @@ const fx = vi.hoisted(() => ({
   table: null as import("@/models/entities/fx").FxTable | null,
 }));
 vi.mock("@/controllers/use-fx-rates", () => ({ useFxRates: () => fx.table }));
+vi.mock("@/controllers/use-viewer-currency", () => ({
+  useViewerCurrency: () => "NGN",
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
 }));
@@ -456,7 +459,7 @@ describe("Filters card", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Show Results" }),
     );
-    // The defaults, with the band read in the viewer's own currency (NG).
+    // The defaults, with the band read in the viewer's own currency.
     expect(base.setFilters).toHaveBeenCalledWith({
       ...DEFAULT_FILTERS,
       currency: "NGN",
