@@ -2,7 +2,8 @@
 
 // Notifications (C10 on the web): the activity list behind the rail's dot.
 // Rows unread when the page opened lead under New, the rest follow under
-// Earlier, and the visit marks them read so the dot clears. A row opens what
+// Earlier with their dots for the visit, and the visit marks them read so the
+// rail's dot clears. A row opens what
 // it names; a report decision ("We acted on the post you reported") is the
 // answer Report Sent promised and opens nothing.
 import { useRouter } from "next/navigation";
@@ -86,7 +87,8 @@ export function NotificationsScreen() {
     return (
       <li key={n.id}>
         <NotificationRow
-          notification={n}
+          // This visit keeps the dots it opened with, as the app does.
+          notification={unreadAtLoad?.has(n.id) ? { ...n, read_at: null } : n}
           className="rounded-card"
           onOpen={href ? () => router.push(href) : undefined}
         />

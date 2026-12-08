@@ -1,6 +1,6 @@
 // Notifications on the web: Report Sent promises "We will review this ...
 // and let you know what we decide", and this is where the decision shows.
-// New and Earlier, the visit clears the dot, rows open what they name, and
+// New and Earlier, the visit marks them read, rows open what they name, and
 // the loading, empty and error states.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -66,7 +66,12 @@ describe("NotificationsScreen", () => {
         "The profile you reported broke no rules",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByTestId("unread-dot")).not.toBeInTheDocument();
+    // The rows keep their dots for the visit, as the app does.
+    expect(
+      within(screen.getByRole("region", { name: "New" })).getByTestId(
+        "unread-dot",
+      ),
+    ).toBeInTheDocument();
 
     const earlier = screen.getByRole("region", { name: "Earlier" });
     await userEvent.click(within(earlier).getByRole("button"));
