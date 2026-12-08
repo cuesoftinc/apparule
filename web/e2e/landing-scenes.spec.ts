@@ -1,15 +1,24 @@
-// See It First stages (spec C85 P5a, §1.8): at 1440, 1180, 834, 744 and 393,
-// Light and Dark, in the edition the server was built for, every scene stage
-// stands on the page with no box (no border, fill, radius or shadow on the
-// track, the stage, its grid or the canvas box), its track is 130svh (120svh
-// under 744), its canvas box has the spec size (cols 1 to 7 by stage − 96 at
-// desktop, cols 1 to 5 by min(580, stage − 96) at tablet, full width by
-// clamp(240, stage − 280, 451) on phones) vertically centred in the stage,
-// and its text is centred on the canvas within 8 px and at least 30% of the
-// canvas height from 744 up, and starts below the canvas on phones. With
-// WebGL, each scene draws on the page ground: the canvas's corner pixel is
-// the theme's --ln-ground within 2 per channel. It prints what each rule
-// read and fails when a rule reads nothing, unless the rule is PENDING.
+// See It First stages (spec C85 P5a, §1.8). At 1440, 1180, 834, 744 and
+// 393, Light and Dark, in the edition the server was built for, every scene
+// stage stands on the page with no box (no border, fill, radius or shadow on
+// the track, the stage, its grid, the span or the canvas box), its track is
+// 130svh (120svh under 744), and its canvas box keeps its band's poster shape
+// at its spec size (cols 1 to 7 at desktop, 1 to 5 of 8 from 834, 1 to 4 of
+// 8 to 833, full width on phones), centred in its span and in the stage from
+// 744. The section lead sits one header gap above the first canvas and the
+// canvases one block gap apart. The text is centred on the canvas within
+// 8 px and fills at least 30% of its height from 744 up, starts below it on
+// phones, and no title or sentence ends on one word. The picture never shows
+// a hard edge: the outer ring of every canvas box is the page ground. At
+// non-design viewports the box keeps its poster's shape too.
+// With WebGL (the headless software renderer): each scene clears to the page
+// ground; a poster never changes while its stage is within a viewport of the
+// screen; the finished poster frames the figure as the live canvas does; and
+// every 10% of a track changes the picture.
+// Each test prints what each rule read and fails when a rule reads nothing,
+// unless the rule is PENDING.
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import {
   EDITION,
@@ -20,33 +29,40 @@ import {
   openLanding,
   pending,
   pendingLine,
+  type View,
 } from "./landing-guard-kit";
-import { noWebGL } from "./slideshow-helpers";
+import { IPAD_UA, IPHONE_UA, noWebGL } from "./slideshow-helpers";
 
 const WIDTHS = [1440, 1180, 834, 744, 393] as const;
 const SCENE_IDS = ["garment", "body", "runway"] as const;
 
+/** The band's canvas shape: the poster's width over its height (§1.8, A3). */
+const ASPECT = { phone: 722 / 902, tablet: 928 / 1160, desktop: 1380 / 1480 };
+
 interface StageRead {
   id: string;
-  track: number;
+  track: { top: number; height: number };
   stage: { top: number; height: number; stickyTop: number };
+  span: { left: number; right: number };
   canvas: { left: number; right: number; top: number; bottom: number };
   text: { top: number; bottom: number };
+  poster: { natural: number } | null;
   boxed: string[];
+  lines: { what: string; words: number; last: string }[];
+  scrolled: number;
 }
 
-/** In the page: the geometry and the computed boxes of every scene stage. */
+/** In the page: the geometry, the computed boxes and the line breaks of every scene stage. */
 function readStages(): StageRead[] {
   const boxOf = (el: Element, label: string): string[] => {
     const cs = getComputedStyle(el);
     const out: string[] = [];
-    for (const side of ["Top", "Right", "Bottom", "Left"] as const)
+    for (const side of ["top", "right", "bottom", "left"] as const)
       if (
-        parseFloat(cs.getPropertyValue(`border-${side.toLowerCase()}-width`)) >
-          0 &&
-        cs.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "none"
+        parseFloat(cs.getPropertyValue(`border-${side}-width`)) > 0 &&
+        cs.getPropertyValue(`border-${side}-style`) !== "none"
       )
-        out.push(`${label} has a ${side.toLowerCase()} border`);
+        out.push(`${label} has a ${side} border`);
     const bg = cs.backgroundColor;
     if (bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent")
       out.push(`${label} has the fill ${bg}`);
@@ -56,6 +72,30 @@ function readStages(): StageRead[] {
     if (cs.boxShadow !== "none") out.push(`${label} has a shadow`);
     return out;
   };
+  // the words of an element, grouped by the line they sit on
+  const linesOf = (el: Element) => {
+    const words: { top: number; word: string }[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (const m of text.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, m.index);
+        range.setEnd(node, m.index + m[0].length);
+        words.push({ top: range.getBoundingClientRect().top, word: m[0] });
+      }
+    }
+    const lines: string[][] = [];
+    let top = 0;
+    for (const w of words) {
+      if (lines.length === 0 || Math.abs(w.top - top) > 4) {
+        lines.push([]);
+        top = w.top;
+      }
+      lines[lines.length - 1].push(w.word);
+    }
+    return lines;
+  };
   return [
     ...document.querySelectorAll<HTMLElement>(
       ".landing [data-track^='scene-']",
@@ -64,90 +104,189 @@ function readStages(): StageRead[] {
     const stage = track.querySelector<HTMLElement>("[data-stage]")!;
     const grid = stage.firstElementChild as HTMLElement;
     const box = stage.querySelector<HTMLElement>("[data-scene-canvas]")!;
+    const span = box.parentElement!;
     const text = stage.querySelector<HTMLElement>("[data-scene-text]")!;
+    const r = track.getBoundingClientRect();
     const s = stage.getBoundingClientRect();
+    const sp = span.getBoundingClientRect();
     const c = box.getBoundingClientRect();
     const t = text.getBoundingClientRect();
+    const img = [
+      ...box.querySelectorAll<HTMLImageElement>("img[data-scene-poster]"),
+    ].find((i) => i.offsetWidth > 0 && i.naturalWidth > 0);
+    const lines = [...text.querySelectorAll("h3, p")].map((el) => {
+      const ls = linesOf(el);
+      return {
+        what: el.tagName === "H3" ? "title" : "sentence",
+        words: ls.flat().length,
+        last: ls.length > 1 ? ls[ls.length - 1].join(" ") : "",
+      };
+    });
     return {
       id: track.dataset.track ?? "",
-      track: track.getBoundingClientRect().height,
+      track: { top: r.top, height: r.height },
       stage: {
         top: s.top,
         height: s.height,
         stickyTop: parseFloat(getComputedStyle(stage).top) || 0,
       },
+      span: { left: sp.left, right: sp.right },
       canvas: { left: c.left, right: c.right, top: c.top, bottom: c.bottom },
       text: { top: t.top, bottom: t.bottom },
+      poster: img ? { natural: img.naturalWidth / img.naturalHeight } : null,
       boxed: [
         ...boxOf(track, "track"),
         ...boxOf(stage, "stage"),
         ...boxOf(grid, "grid"),
+        ...boxOf(span, "span"),
         ...boxOf(box, "canvas box"),
       ],
+      lines,
+      scrolled: scrollY,
     };
   });
 }
 
-/** The spec's canvas box at a viewport (P5): x from, width, height. */
+/** The spec's canvas box at a viewport: its span, its shape, and its size there (P5, §1.8). */
 function canvasSpec(width: number, height: number, flip: boolean) {
   const nav = width < 744 ? 56 : 64;
   const stage = height - nav;
-  if (width < 744)
+  if (width < 744) {
+    const spanW = width - 32;
+    const hmax = Math.min(451, Math.max(240, stage - 280));
+    const w = Math.min(spanW, hmax * ASPECT.phone);
     return {
-      left: 16,
-      width: width - 32,
-      height: Math.min(451, Math.max(240, stage - 280)),
+      band: "phone" as const,
+      spanLeft: 16,
+      spanW,
+      left: 16 + (spanW - w) / 2,
+      width: w,
+      height: w / ASPECT.phone,
     };
-  const margin = width < 1180 ? 40 : Math.max(40, (width - 1200) / 2);
-  const cols = width < 1180 ? 8 : 12;
-  const gutter = width < 1180 ? 20 : 24;
+  }
+  const desktop = width >= 1180;
+  const margin = desktop ? Math.max(40, (width - 1200) / 2) : 40;
+  const cols = desktop ? 12 : 8;
+  const gutter = desktop ? 24 : 20;
   const content = Math.min(1200, width - 80);
   const col = (content - (cols - 1) * gutter) / cols;
   const span = (k: number) => k * col + (k - 1) * gutter;
   const at = (n: number) => margin + (n - 1) * (col + gutter);
-  if (width < 1180)
-    return {
-      left: flip ? at(4) : at(1),
-      width: span(5),
-      height: Math.min(580, stage - 96),
-    };
+  const k = desktop ? 7 : width >= 834 ? 5 : 4;
+  const spanLeft = flip ? at(cols - k + 1) : at(1);
+  const spanW = span(k);
+  const aspect = desktop ? ASPECT.desktop : ASPECT.tablet;
+  const w = Math.min(spanW, (stage - 96) * aspect);
   return {
-    left: flip ? at(6) : at(1),
-    width: span(7),
-    height: stage - 96,
+    band: desktop ? ("desktop" as const) : ("tablet" as const),
+    spanLeft,
+    spanW,
+    left: spanLeft + (spanW - w) / 2,
+    width: w,
+    height: w / aspect,
   };
 }
 
-/** Scrolls one viewport and a half above a track, where its scene loads but its stage is off screen, then waits for its first frame. */
-async function drawScene(page: Page, id: string) {
-  await page.evaluate((track) => {
-    const el = document.querySelector<HTMLElement>(`[data-track="${track}"]`)!;
-    window.scrollTo(
-      0,
-      el.getBoundingClientRect().top + scrollY - innerHeight * 1.5,
-    );
-  }, id);
-  await page
-    .locator(`[data-stage="${id}"][data-phase="drawn"]`)
-    .waitFor({ state: "attached", timeout: 180_000 });
-  await page.evaluate((track) => {
-    const el = document.querySelector<HTMLElement>(`[data-track="${track}"]`)!;
-    const stage = el.querySelector<HTMLElement>("[data-stage]")!;
-    window.scrollTo(
-      0,
-      el.getBoundingClientRect().top +
+/** The ground colour of the page in its theme, as [r, g, b]. */
+async function groundOf(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--ln-ground)";
+    document.querySelector(".landing")!.appendChild(probe);
+    const ground = getComputedStyle(probe).color;
+    probe.remove();
+    return (ground.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+  });
+}
+
+/** Puts a scene's stage at a progress of its track (0 pins it, 1 is its last pinned frame). */
+async function toProgress(page: Page, id: string, progress: number) {
+  await page.evaluate(
+    ([sid, p]) => {
+      const el = document.querySelector<HTMLElement>(
+        `[data-track="scene-${sid}"]`,
+      )!;
+      const stage = el.querySelector<HTMLElement>("[data-stage]")!;
+      const top =
+        el.getBoundingClientRect().top +
         scrollY -
-        (parseFloat(getComputedStyle(stage).top) || 0),
-    );
-  }, id);
-  await page.waitForTimeout(1200);
+        (parseFloat(getComputedStyle(stage).top) || 0);
+      window.scrollTo(
+        0,
+        top + Math.max(0, el.offsetHeight - stage.offsetHeight) * Number(p),
+      );
+    },
+    [id, progress] as const,
+  );
+}
+
+/** Waits until a scene's canvas stops changing: the smoothing has reached the scroll position (the software renderer draws slowly). */
+async function settled(page: Page, id: string) {
+  let last = "";
+  for (let i = 0; i < 120; i += 1) {
+    await page.waitForTimeout(250);
+    const now = await page.evaluate((sid) => {
+      const c = document.querySelector<HTMLCanvasElement>(
+        `[data-track="scene-${sid}"] canvas`,
+      );
+      if (!c) return "";
+      const o = document.createElement("canvas");
+      o.width = 48;
+      o.height = 48;
+      const ctx = o.getContext("2d")!;
+      ctx.drawImage(c, 0, 0, 48, 48);
+      return Array.from(ctx.getImageData(0, 0, 48, 48).data).join(",");
+    }, id);
+    if (now && now === last) return;
+    last = now;
+  }
+  throw new Error(`scene-${id} never settled`);
+}
+
+/** The outer 1 px ring of a canvas box on screen: the pixels further than `tolerance` from the ground. */
+async function hardEdge(
+  page: Page,
+  id: string,
+  ground: number[],
+  tolerance = 10,
+): Promise<number> {
+  const box = page.locator(`[data-track="scene-${id}"] [data-scene-canvas]`);
+  const png = await box.screenshot({ animations: "disabled" });
+  return page.evaluate(
+    async ([data, g, tol]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const { data: px } = ctx.getImageData(0, 0, c.width, c.height);
+      let off = 0;
+      for (let y = 0; y < c.height; y += 1)
+        for (let x = 0; x < c.width; x += 1) {
+          if (x >= 1 && y >= 1 && x < c.width - 1 && y < c.height - 1) continue;
+          const i = (y * c.width + x) * 4;
+          if (
+            Math.abs(px[i] - g[0]) > tol ||
+            Math.abs(px[i + 1] - g[1]) > tol ||
+            Math.abs(px[i + 2] - g[2]) > tol
+          )
+            off += 1;
+        }
+      return off;
+    },
+    [png.toString("base64"), ground, tolerance] as const,
+  );
 }
 
 for (const width of WIDTHS)
   for (const theme of THEMES)
-    test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages with no box, at the spec size, text beside or below the canvas`, async ({
+    test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages with no box, at the spec size and shape, text beside or below the canvas`, async ({
       browser,
     }) => {
+      test.setTimeout(3 * 60_000);
       const view = VIEWS[width];
       const { context, page } = await newView(browser, view, theme, {
         motionOff: true,
@@ -156,43 +295,49 @@ for (const width of WIDTHS)
       await openLanding(page);
       console.info(pendingLine("scenes"));
       const out: string[] = [];
-      const counts = { stages: 0, boxes: 0, tracks: 0, sizes: 0, texts: 0 };
+      const counts = {
+        stages: 0,
+        boxes: 0,
+        tracks: 0,
+        sizes: 0,
+        shapes: 0,
+        texts: 0,
+        wraps: 0,
+        gaps: 0,
+        edges: 0,
+      };
       const svh = view.height / 100;
+      const ground = await groundOf(page);
+      const nav = width < 744 ? 56 : 64;
+      const reads: StageRead[] = [];
       for (const [index, id] of SCENE_IDS.entries()) {
-        // pin the stage, then read it
-        await page.evaluate((track) => {
-          const el = document.querySelector<HTMLElement>(
-            `[data-track="scene-${track}"]`,
-          );
-          if (!el) return;
-          const stage = el.querySelector<HTMLElement>("[data-stage]")!;
-          window.scrollTo(
-            0,
-            el.getBoundingClientRect().top +
-              scrollY -
-              (parseFloat(getComputedStyle(stage).top) || 0) +
-              20,
-          );
-        }, id);
+        // pin the stage, wait for its poster, then read it
+        await toProgress(page, id, 0.02);
+        await page
+          .locator(
+            `[data-track="scene-${id}"] img[data-scene-poster="end"]:visible`,
+          )
+          .evaluate((img: HTMLImageElement) => img.decode().catch(() => {}));
         await page.waitForTimeout(100);
-        const all = await page.evaluate(readStages);
-        const s = all.find((x) => x.id === `scene-${id}`);
+        const s = (await page.evaluate(readStages)).find(
+          (x) => x.id === `scene-${id}`,
+        );
         if (!s) {
           out.push(`scene-${id}: no stage`);
           continue;
         }
+        reads.push(s);
         counts.stages += 1;
         counts.boxes += 1;
         out.push(...s.boxed.map((b) => `scene-${id}: ${b}`));
         // the track
         counts.tracks += 1;
         const track = (width < 744 ? 120 : 130) * svh;
-        if (Math.abs(s.track - track) > 1)
+        if (Math.abs(s.track.height - track) > 1)
           out.push(
-            `scene-${id}: track ${s.track.toFixed(1)} px, not ${track.toFixed(1)}`,
+            `scene-${id}: track ${s.track.height.toFixed(1)} px, not ${track.toFixed(1)}`,
           );
         // the stage pins under the nav and is one screen minus the nav
-        const nav = width < 744 ? 56 : 64;
         if (Math.abs(s.stage.stickyTop - nav) > 0.5)
           out.push(
             `scene-${id}: stage pins at ${s.stage.stickyTop}, not ${nav}`,
@@ -201,11 +346,18 @@ for (const width of WIDTHS)
           out.push(
             `scene-${id}: stage ${s.stage.height.toFixed(1)} tall, not ${view.height - nav}`,
           );
-        // the canvas box at its spec size, centred in the stage from 744
+        // the canvas box at its spec size, centred in its span and, from 744, in the stage
         counts.sizes += 1;
         const spec = canvasSpec(width, view.height, index === 1);
         const cw = s.canvas.right - s.canvas.left;
         const ch = s.canvas.bottom - s.canvas.top;
+        if (
+          Math.abs(s.span.left - spec.spanLeft) > 1 ||
+          Math.abs(s.span.right - s.span.left - spec.spanW) > 1
+        )
+          out.push(
+            `scene-${id}: span ${s.span.left.toFixed(1)} to ${s.span.right.toFixed(1)}, not ${spec.spanLeft.toFixed(1)} to ${(spec.spanLeft + spec.spanW).toFixed(1)}`,
+          );
         if (Math.abs(s.canvas.left - spec.left) > 1)
           out.push(
             `scene-${id}: canvas starts at ${s.canvas.left.toFixed(1)}, not ${spec.left.toFixed(1)}`,
@@ -214,6 +366,19 @@ for (const width of WIDTHS)
           out.push(
             `scene-${id}: canvas ${cw.toFixed(1)} × ${ch.toFixed(1)}, not ${spec.width.toFixed(1)} × ${spec.height.toFixed(1)}`,
           );
+        // the box keeps its poster's shape, so the poster frames the figure as the canvas does
+        if (s.poster) {
+          counts.shapes += 1;
+          const shape = cw / ch;
+          if (Math.abs(shape / s.poster.natural - 1) > 0.005)
+            out.push(
+              `scene-${id}: canvas shape ${shape.toFixed(4)}, its poster ${s.poster.natural.toFixed(4)}`,
+            );
+          if (Math.abs(s.poster.natural - ASPECT[spec.band]) > 0.005)
+            out.push(
+              `scene-${id}: the ${spec.band} poster is ${s.poster.natural.toFixed(4)}, not ${ASPECT[spec.band].toFixed(4)}`,
+            );
+        } else out.push(`scene-${id}: no poster shows`);
         const canvasMid = (s.canvas.top + s.canvas.bottom) / 2;
         const textMid = (s.text.top + s.text.bottom) / 2;
         counts.texts += 1;
@@ -239,6 +404,75 @@ for (const width of WIDTHS)
           out.push(
             `scene-${id}: text top ${s.text.top.toFixed(1)} is not 20 below the canvas bottom ${s.canvas.bottom.toFixed(1)}`,
           );
+        // no title or sentence leaves one word on its last line (a title of
+        // three words or fewer may break two and one)
+        for (const line of s.lines) {
+          counts.wraps += 1;
+          if (!line.last) continue;
+          const alone = line.last.split(" ").length === 1;
+          if (alone && (line.what === "sentence" || line.words > 3))
+            out.push(
+              `scene-${id}: its ${line.what} ends on "${line.last}" alone`,
+            );
+        }
+        // the outer ring of the picture is the page ground: no box edge
+        counts.edges += 1;
+        const off = await hardEdge(page, id, ground);
+        if (off > 0)
+          out.push(
+            `scene-${id}: ${off} pixels of its outer ring are not the ground: the picture shows a box edge`,
+          );
+      }
+      // the lead one header gap above the first canvas, the canvases one block gap apart
+      const rhythm = await page.evaluate(() => {
+        const header = document.querySelector("#scenes header")!;
+        const tokens = getComputedStyle(document.querySelector(".landing")!);
+        return {
+          header: header.getBoundingClientRect().bottom + scrollY,
+          headerGap: parseFloat(tokens.getPropertyValue("--ln-header-gap")),
+          blockGap: parseFloat(tokens.getPropertyValue("--ln-block-gap")),
+        };
+      });
+      const doc = reads.map((s) => {
+        // where the canvas sits in its stage, at the track's start and end
+        const inStage = s.canvas.top - s.stage.top;
+        const top = s.track.top + s.scrolled;
+        return {
+          first: top + inStage,
+          last:
+            top +
+            s.track.height -
+            s.stage.height +
+            inStage +
+            (s.canvas.bottom - s.canvas.top),
+          textBottom:
+            top +
+            s.track.height -
+            s.stage.height +
+            (s.text.bottom - s.stage.top),
+        };
+      });
+      if (doc.length === 3) {
+        counts.gaps += 1;
+        const lead = doc[0].first - rhythm.header;
+        if (Math.abs(lead - rhythm.headerGap) > 1)
+          out.push(
+            `the first canvas is ${lead.toFixed(1)} under the section lead, not the header gap ${rhythm.headerGap}`,
+          );
+        for (let i = 1; i < doc.length; i += 1) {
+          counts.gaps += 1;
+          // on phones the text under the canvas comes first
+          const above = width < 744 ? doc[i - 1].textBottom : doc[i - 1].last;
+          const gap = doc[i].first - above;
+          const ok =
+            width < 744
+              ? gap >= rhythm.blockGap - 1 && gap <= rhythm.blockGap + 120
+              : Math.abs(gap - rhythm.blockGap) <= 1;
+          if (!ok)
+            out.push(
+              `scene ${i + 1}'s canvas is ${gap.toFixed(1)} under scene ${i}, not the block gap ${rhythm.blockGap}`,
+            );
+        }
       }
       const { empty, stale } = floors("scenes", counts);
       out.push(...empty, ...stale);
@@ -249,6 +483,135 @@ for (const width of WIDTHS)
       expect(out).toEqual([]);
       await context.close();
     });
+
+// Away from the design viewports the canvas box still has its band's poster
+// shape and size, and fits its span and the stage.
+const ODD_VIEWS: View[] = [
+  { name: "laptop 1280 × 720", width: 1280, height: 720, touch: false },
+  { name: "desktop 1920 × 1080", width: 1920, height: 1080, touch: false },
+  {
+    name: "iPad landscape 1024 × 768",
+    width: 1024,
+    height: 768,
+    touch: true,
+    userAgent: IPAD_UA,
+  },
+  {
+    name: "iPhone 375 × 667",
+    width: 375,
+    height: 667,
+    touch: true,
+    userAgent: IPHONE_UA,
+  },
+];
+for (const view of ODD_VIEWS)
+  test(`See It First ${EDITION} ${view.name}: every canvas box keeps its poster's shape`, async ({
+    browser,
+  }) => {
+    const { context, page } = await newView(browser, view, "light", {
+      motionOff: true,
+    });
+    await noWebGL(page);
+    await openLanding(page);
+    const out: string[] = [];
+    let read = 0;
+    for (const [index, id] of SCENE_IDS.entries()) {
+      await toProgress(page, id, 0.02);
+      await page
+        .locator(
+          `[data-track="scene-${id}"] img[data-scene-poster="end"]:visible`,
+        )
+        .evaluate((img: HTMLImageElement) => img.decode().catch(() => {}));
+      const s = (await page.evaluate(readStages)).find(
+        (x) => x.id === `scene-${id}`,
+      );
+      if (!s?.poster) {
+        out.push(`scene-${id}: no poster shows`);
+        continue;
+      }
+      read += 1;
+      const spec = canvasSpec(view.width, view.height, index === 1);
+      const cw = s.canvas.right - s.canvas.left;
+      const ch = s.canvas.bottom - s.canvas.top;
+      if (Math.abs(cw / ch / s.poster.natural - 1) > 0.005)
+        out.push(
+          `scene-${id}: canvas ${cw.toFixed(1)} × ${ch.toFixed(1)}, its poster's shape ${s.poster.natural.toFixed(4)}`,
+        );
+      if (
+        Math.abs(cw - spec.width) > 1 ||
+        Math.abs(s.canvas.left - spec.left) > 1
+      )
+        out.push(
+          `scene-${id}: canvas ${s.canvas.left.toFixed(1)} + ${cw.toFixed(1)}, not ${spec.left.toFixed(1)} + ${spec.width.toFixed(1)}`,
+        );
+      if (
+        s.canvas.top < s.stage.top - 0.5 ||
+        s.canvas.bottom > s.stage.top + s.stage.height + 0.5
+      )
+        out.push(`scene-${id}: the canvas leaves its stage`);
+    }
+    console.info(
+      `See It First shapes ${EDITION} ${view.name}: read ${read} canvases; ${out.length} findings`,
+    );
+    expect(read, "canvases read").toBe(3);
+    expect(out).toEqual([]);
+    await context.close();
+  });
+
+// D4 (P5): the finished body scene's figure boxes keep their clearances, read
+// from A3's bounding-box file beside the posters.
+test("See It First: the finished body scene keeps the D4 clearances", () => {
+  const file = path.join(
+    process.cwd(),
+    "public/landing/scenes/body-end-bounds.json",
+  );
+  console.info(pendingLine("scenes.d4"));
+  const out: string[] = [];
+  const counts = { d4: 0 };
+  if (existsSync(file)) {
+    const bands = JSON.parse(readFileSync(file, "utf8")) as Record<
+      string,
+      {
+        width: number;
+        height: number;
+        boxes: { name: string; x: number; y: number; w: number; h: number }[];
+        photos: { x: number; y: number; w: number; h: number }[];
+      }
+    >;
+    for (const [band, b] of Object.entries(bands)) {
+      counts.d4 += 1;
+      const front = b.boxes.find((x) => x.name === "front");
+      if (!front || Math.abs(front.h / b.height - 0.7) > 0.03)
+        out.push(`${band}: the front body is not 70% of the height`);
+      for (const [i, a] of b.boxes.entries()) {
+        if (
+          a.x < 16 ||
+          a.y < 16 ||
+          a.x + a.w > b.width - 16 ||
+          a.y + a.h > b.height - 16
+        )
+          out.push(`${band}: ${a.name} is within 16 px of the edge`);
+        for (const c of b.boxes.slice(i + 1))
+          if (
+            a.x < c.x + c.w + 16 &&
+            c.x < a.x + a.w + 16 &&
+            a.y < c.y + c.h + 16 &&
+            c.y < a.y + a.h + 16
+          )
+            out.push(`${band}: ${a.name} and ${c.name} are closer than 16 px`);
+      }
+      for (const p of b.photos)
+        if (p.x < 0 || p.y < 0 || p.x + p.w > b.width || p.y + p.h > b.height)
+          out.push(`${band}: an input photo leaves the canvas`);
+    }
+  }
+  const { empty, stale } = floors("scenes", counts);
+  out.push(...empty, ...stale);
+  console.info(
+    `See It First D4: read ${JSON.stringify(counts)}; ${out.length} findings`,
+  );
+  expect(out).toEqual([]);
+});
 
 // The clear colour is the page ground (§1.8). WebGL here is the headless
 // software renderer, which draws the clear colour exactly.
@@ -264,25 +627,50 @@ for (const width of [1440, 834, 393] as const)
       console.info(pendingLine("scenes.clear"));
       const out: string[] = [];
       let read = 0;
+      const ground = await groundOf(page);
       for (const id of SCENE_IDS) {
         const stageId = `scene-${id}`;
-        // before it draws, the start poster waits under the transparent canvas
+        await page.evaluate((track) => {
+          const el = document.querySelector<HTMLElement>(
+            `[data-track="${track}"]`,
+          )!;
+          window.scrollTo(
+            0,
+            el.getBoundingClientRect().top + scrollY - innerHeight * 2.5,
+          );
+        }, stageId);
+        await page.waitForTimeout(300);
+        // far below the screen, the start poster waits under the transparent canvas
         const before = await page.evaluate((sid) => {
           const stage = document.querySelector<HTMLElement>(
             `[data-stage="${sid}"]`,
           )!;
-          const canvas = stage.querySelector("canvas");
           return {
             phase: stage.dataset.phase,
-            canvas: !!canvas,
-            start: stage.querySelectorAll("img[data-scene-poster='start']")
-              .length,
+            canvas: !!stage.querySelector("canvas"),
+            poster: stage.querySelector<HTMLElement>("[data-scene-canvas]")!
+              .dataset.poster,
           };
         }, stageId);
         if (!before.canvas) out.push(`${stageId}: no canvas with WebGL`);
-        if (before.phase === "waiting" && before.start !== 2)
-          out.push(`${stageId}: no start poster while the scene loads`);
-        await drawScene(page, stageId);
+        if (before.phase !== "drawn" && before.poster !== "start")
+          out.push(
+            `${stageId}: the ${before.poster} poster, not the start, while the scene loads far below`,
+          );
+        await page.evaluate((track) => {
+          const el = document.querySelector<HTMLElement>(
+            `[data-track="${track}"]`,
+          )!;
+          window.scrollTo(
+            0,
+            el.getBoundingClientRect().top + scrollY - innerHeight * 1.5,
+          );
+        }, stageId);
+        await page
+          .locator(`[data-stage="${stageId}"][data-phase="drawn"]`)
+          .waitFor({ state: "attached", timeout: 180_000 });
+        await toProgress(page, id, 0);
+        await settled(page, id);
         const pixel = await page.evaluate((sid) => {
           const stage = document.querySelector<HTMLElement>(
             `[data-stage="${sid}"]`,
@@ -290,16 +678,8 @@ for (const width of [1440, 834, 393] as const)
           const canvas = stage.querySelector("canvas")!;
           const ctx = canvas.getContext("2d")!;
           const [r, g, b] = ctx.getImageData(2, 2, 1, 1).data;
-          const probe = document.createElement("span");
-          probe.style.color = "var(--ln-ground)";
-          stage.appendChild(probe);
-          const ground = getComputedStyle(probe).color;
-          probe.remove();
           return {
             corner: [r, g, b],
-            ground: (ground.match(/\d+(\.\d+)?/g) ?? [])
-              .slice(0, 3)
-              .map(Number),
             opacity: getComputedStyle(canvas).opacity,
           };
         }, stageId);
@@ -307,12 +687,12 @@ for (const width of [1440, 834, 393] as const)
         if (pixel.opacity !== "1")
           out.push(`${stageId}: the drawn canvas has opacity ${pixel.opacity}`);
         const off = pixel.corner.some(
-          (v, i) => Math.abs(v - (pixel.ground[i] ?? -99)) > 2,
+          (v, i) => Math.abs(v - (ground[i] ?? -99)) > 2,
         );
         const key = `scenes.clear.${id}`;
         if (off && !pending(key))
           out.push(
-            `${stageId}: clears to rgb(${pixel.corner.join(", ")}), not the ground rgb(${pixel.ground.join(", ")})`,
+            `${stageId}: clears to rgb(${pixel.corner.join(", ")}), not the ground rgb(${ground.join(", ")})`,
           );
         if (!off && pending(key))
           out.push(`${key} passes: delete its PENDING line`);
@@ -324,3 +704,323 @@ for (const width of [1440, 834, 393] as const)
       expect(out).toEqual([]);
       await context.close();
     });
+
+/** Records, in the page, every change of a scene's poster with where its stage was. */
+async function watchPosters(page: Page) {
+  await page.addInitScript(() => {
+    const log: {
+      id: string;
+      poster: string;
+      top: number;
+      bottom: number;
+      vh: number;
+    }[] = [];
+    (window as unknown as { __posters: typeof log }).__posters = log;
+    const seen = new WeakMap<Element, string>();
+    const note = () => {
+      for (const box of document.querySelectorAll<HTMLElement>(
+        "[data-scene-canvas]",
+      )) {
+        const shown = box.querySelector("img[data-scene-poster='start']")
+          ? `start:${box.dataset.poster}`
+          : `end:${box.dataset.poster}`;
+        if (seen.get(box) === shown) continue;
+        const first = !seen.has(box);
+        seen.set(box, shown);
+        if (first && shown === "end:end") continue;
+        const stage = box.closest<HTMLElement>("[data-stage]")!;
+        const r = stage.getBoundingClientRect();
+        log.push({
+          id: stage.dataset.stage ?? "",
+          poster: shown,
+          top: r.top,
+          bottom: r.bottom,
+          vh: innerHeight,
+        });
+      }
+    };
+    new MutationObserver(note).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-poster"],
+    });
+  });
+}
+
+/** The poster changes that happened while the stage was within one viewport of the screen. */
+async function rewinds(page: Page): Promise<{ all: number; near: string[] }> {
+  const log = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __posters: {
+            id: string;
+            poster: string;
+            top: number;
+            bottom: number;
+            vh: number;
+          }[];
+        }
+      ).__posters,
+  );
+  return {
+    all: log.length,
+    near: log
+      .filter((e) => e.bottom > -e.vh && e.top < 2 * e.vh)
+      .map(
+        (e) =>
+          `${e.id}: the poster became ${e.poster} with the stage at ${e.top.toFixed(0)} to ${e.bottom.toFixed(0)} of a ${e.vh} screen`,
+      ),
+  };
+}
+
+// A poster never changes on screen (§1.8): the start poster goes in only while
+// the stage is more than one viewport away, so the dressed figure never jumps
+// back to the sketch. Landing on #scenes, reloading in the middle of a track,
+// and walking the page from the top each record every poster change.
+for (const width of [1440, 834] as const)
+  test(`See It First ${EDITION} ${VIEWS[width].name}: no poster changes while its stage is within a viewport`, async ({
+    browser,
+  }) => {
+    test.setTimeout(6 * 60_000);
+    const view = VIEWS[width];
+    const out: string[] = [];
+    let changes = 0;
+    let walks = 0;
+    {
+      const { context, page } = await newView(browser, view, "light");
+      await watchPosters(page);
+      await page.goto("/#scenes", { waitUntil: "load" });
+      await page
+        .locator(".landing[data-motion]")
+        .waitFor({ state: "attached" });
+      await page.waitForTimeout(4000);
+      const r = await rewinds(page);
+      changes += r.all;
+      walks += 1;
+      out.push(...r.near.map((n) => `on #scenes, ${n}`));
+      // reload at 30% of the garment track
+      await toProgress(page, "garment", 0.3);
+      await page.waitForTimeout(500);
+      await page.reload({ waitUntil: "load" });
+      await page
+        .locator(".landing[data-motion]")
+        .waitFor({ state: "attached" });
+      await page.waitForTimeout(4000);
+      const again = await rewinds(page);
+      changes += again.all;
+      walks += 1;
+      out.push(...again.near.map((n) => `reloaded at 30%, ${n}`));
+      await context.close();
+    }
+    {
+      const { context, page } = await newView(browser, view, "light");
+      await watchPosters(page);
+      await openLanding(page);
+      const end = await page.evaluate(() => {
+        const s = document.querySelector<HTMLElement>("#scenes")!;
+        return s.getBoundingClientRect().bottom + scrollY;
+      });
+      for (let y = 0; y < end; y += Math.round(view.height / 2)) {
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.waitForTimeout(250);
+      }
+      await page.waitForTimeout(1500);
+      const r = await rewinds(page);
+      changes += r.all;
+      walks += 1;
+      out.push(...r.near.map((n) => `walking down, ${n}`));
+      await context.close();
+    }
+    console.info(
+      `See It First posters ${EDITION} ${view.name}: ${walks} walks, ${changes} poster changes read; ${out.length} findings`,
+    );
+    expect(changes, "poster changes read").toBeGreaterThan(0);
+    expect(out).toEqual([]);
+  });
+
+/** The box around the pixels of an RGBA image that are not the ground, as fractions of its size. */
+function figureBox(
+  data: number[],
+  w: number,
+  h: number,
+  ground: number[],
+): { left: number; top: number; right: number; bottom: number } | null {
+  let left = w;
+  let top = h;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      const d =
+        Math.abs(data[i] - ground[0]) +
+        Math.abs(data[i + 1] - ground[1]) +
+        Math.abs(data[i + 2] - ground[2]);
+      if (d < 60) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  if (right < 0) return null;
+  return { left: left / w, top: top / h, right: right / w, bottom: bottom / h };
+}
+
+// The finished poster frames the figure as the live canvas does (§1.8), away
+// from the design viewports too, so the fade-in never shows a double image
+// and every fallback shows the figure the visitor would have seen.
+const FRAMING_VIEWS: View[] = [
+  ODD_VIEWS[0],
+  ODD_VIEWS[2],
+  ODD_VIEWS[3],
+  VIEWS[744],
+];
+for (const view of FRAMING_VIEWS)
+  test(`See It First ${EDITION} ${view.name}: the finished poster frames each figure as the canvas does`, async ({
+    browser,
+  }) => {
+    test.setTimeout(8 * 60_000);
+    const { context, page } = await newView(browser, view, "light");
+    await openLanding(page);
+    const ground = await groundOf(page);
+    const out: string[] = [];
+    let read = 0;
+    for (const id of SCENE_IDS) {
+      const sel = `[data-track="scene-${id}"]`;
+      await page.evaluate((s) => {
+        const el = document.querySelector<HTMLElement>(s)!;
+        window.scrollTo(
+          0,
+          el.getBoundingClientRect().top + scrollY - innerHeight * 1.5,
+        );
+      }, sel);
+      await page
+        .locator(`${sel} [data-stage][data-phase="drawn"]`)
+        .waitFor({ state: "attached", timeout: 180_000 });
+      await toProgress(page, id, 1);
+      await settled(page, id);
+      const pixels = await page.evaluate(async (s) => {
+        const root = document.querySelector<HTMLElement>(s)!;
+        const canvas = root.querySelector("canvas")!;
+        const w = 160;
+        const h = Math.round((w * canvas.height) / canvas.width);
+        const read = (src: CanvasImageSource) => {
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d")!;
+          ctx.drawImage(src, 0, 0, w, h);
+          return Array.from(ctx.getImageData(0, 0, w, h).data);
+        };
+        const theme = document.documentElement.dataset.theme ?? "light";
+        const img = [
+          ...root.querySelectorAll<HTMLImageElement>(
+            "img[data-scene-poster='end']",
+          ),
+        ].find((i) => i.closest(`[data-ln-theme='${theme}']`))!;
+        const poster = new Image();
+        poster.src = img.currentSrc || img.src;
+        await poster.decode();
+        return {
+          w,
+          h,
+          live: read(canvas),
+          poster: read(poster),
+          file: poster.src.split("/").pop(),
+        };
+      }, sel);
+      const boxes = {
+        live: figureBox(pixels.live, pixels.w, pixels.h, ground),
+        poster: figureBox(pixels.poster, pixels.w, pixels.h, ground),
+        file: pixels.file,
+      };
+      read += 1;
+      if (!boxes.live || !boxes.poster) {
+        out.push(`scene-${id}: no figure in the canvas or its poster`);
+        continue;
+      }
+      for (const edge of ["left", "top", "right", "bottom"] as const) {
+        const d = Math.abs(boxes.live[edge] - boxes.poster[edge]);
+        if (d > 0.03)
+          out.push(
+            `scene-${id}: the figure's ${edge} edge is at ${(boxes.live[edge] * 100).toFixed(1)}% of the canvas, ${(boxes.poster[edge] * 100).toFixed(1)}% of ${boxes.file}`,
+          );
+      }
+    }
+    console.info(
+      `See It First framing ${EDITION} ${view.name}: read ${read} scenes; ${out.length} findings`,
+    );
+    expect(read, "scenes read").toBe(3);
+    expect(out).toEqual([]);
+    await context.close();
+  });
+
+// Every 10% of a track changes the picture (§1.8): no stretch of scroll where
+// the scene stands still. Read on the drawn canvas, downsampled, at each
+// tenth of each track; at least 0.5% of the picture changes in every step.
+for (const width of [1440, 393] as const)
+  test(`See It First ${EDITION} ${VIEWS[width].name}: every 10% of each track changes the scene`, async ({
+    browser,
+  }) => {
+    test.setTimeout(10 * 60_000);
+    const view = VIEWS[width];
+    const { context, page } = await newView(browser, view, "light");
+    await openLanding(page);
+    const out: string[] = [];
+    let steps = 0;
+    for (const id of SCENE_IDS) {
+      const sel = `[data-track="scene-${id}"]`;
+      await page.evaluate((s) => {
+        const el = document.querySelector<HTMLElement>(s)!;
+        window.scrollTo(
+          0,
+          el.getBoundingClientRect().top + scrollY - innerHeight * 1.5,
+        );
+      }, sel);
+      await page
+        .locator(`${sel} [data-stage][data-phase="drawn"]`)
+        .waitFor({ state: "attached", timeout: 180_000 });
+      let before: number[] | null = null;
+      for (let k = 0; k <= 10; k += 1) {
+        await toProgress(page, id, k / 10);
+        await settled(page, id);
+        const frame = await page.evaluate((s) => {
+          const c = document.querySelector<HTMLCanvasElement>(`${s} canvas`)!;
+          const w = 120;
+          const h = Math.round((w * c.height) / c.width);
+          const o = document.createElement("canvas");
+          o.width = w;
+          o.height = h;
+          const ctx = o.getContext("2d")!;
+          ctx.drawImage(c, 0, 0, w, h);
+          return Array.from(ctx.getImageData(0, 0, w, h).data);
+        }, sel);
+        if (before) {
+          steps += 1;
+          let changed = 0;
+          for (let i = 0; i < frame.length; i += 4) {
+            const d =
+              (Math.abs(frame[i] - before[i]) +
+                Math.abs(frame[i + 1] - before[i + 1]) +
+                Math.abs(frame[i + 2] - before[i + 2])) /
+              3;
+            if (d > 12) changed += 1;
+          }
+          const share = changed / (frame.length / 4);
+          if (share < 0.005)
+            out.push(
+              `scene-${id}: ${((k - 1) * 10).toFixed(0)}% to ${(k * 10).toFixed(0)}% of its track changes ${(share * 100).toFixed(2)}% of the picture`,
+            );
+        }
+        before = frame;
+      }
+    }
+    console.info(
+      `See It First steps ${EDITION} ${view.name}: read ${steps} tenths; ${out.length} findings`,
+    );
+    expect(steps, "tenths read").toBe(30);
+    expect(out).toEqual([]);
+    await context.close();
+  });

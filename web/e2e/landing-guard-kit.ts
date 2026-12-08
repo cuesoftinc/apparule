@@ -69,11 +69,9 @@ export const PENDING: Record<string, string> = {
   // See It First: the runway scene draws its own venue until candidate B's
   // walk replaces it on the page ground.
   "scenes.clear.runway": "P5b",
-  // See It First at 1180 × 820: "A Runway Walk" and its one sentence fill
-  // 27% of the 660 px canvas, under the 30% of P5's check: the chapter role
-  // scales to 48 px at 1180 (§1.3), so the title holds one line. Closes with
-  // owner copy or a chapter size that does not drop below 56 (C88).
-  "scenes.text-share.1180.scene-runway": "owner",
+  // See It First D4: the finished body scene's figure boxes come from A3's
+  // bounding-box file, rendered with candidate B's scene.
+  "scenes.d4": "P5b",
   // G5: the hero headline is the largest paint once the hero drops its cards.
   "g5.lcp-h1": "P2",
 };
