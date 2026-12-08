@@ -79,9 +79,16 @@ describe("OpenSourceSections", () => {
 });
 
 describe("DevelopersSection", () => {
-  it("renders the three topic cards, the links and the neutral star badge", () => {
+  it("renders the three topic columns with no card, the links and the neutral star badge", () => {
     render(<DevelopersSection />);
-    expect(screen.getAllByTestId("dev-topic-card")).toHaveLength(3);
+    const topics = screen.getAllByTestId("dev-topic");
+    expect(topics).toHaveLength(3);
+    // P11a: columns on the grid, no card frame around a topic
+    expect(topics[0].closest("[data-grid]")).toHaveClass("ln-grid");
+    for (const topic of topics) {
+      expect(topic.className).not.toMatch(/\b(border|bg-ln-surface|rounded)/);
+      expect(topic.querySelector("article")).toBeNull();
+    }
     expect(screen.getByText("MediaPipe Pose QC")).toBeInTheDocument();
     expect(screen.getByText("Anny Body Modeling")).toBeInTheDocument();
     expect(screen.getByText("Escrow Order Lifecycle")).toBeInTheDocument();
@@ -113,6 +120,37 @@ describe("DevelopersSection", () => {
       name: "contribute_click",
       props: { link: "discord" },
     });
+  });
+
+  it("fires the same events as before on CONTRIBUTING.md and Star on GitHub", async () => {
+    render(<DevelopersSection />);
+    const contributing = screen.getByRole("link", {
+      name: /contributing\.md/i,
+    });
+    contributing.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(contributing);
+    expect(events.slice(-2)).toMatchObject([
+      { name: "github_click", props: { section: "developers" } },
+      { name: "contribute_click", props: { link: "contributing" } },
+    ]);
+    const star = screen.getByTestId("dev-star-badge");
+    star.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(star);
+    expect(events.at(-1)).toMatchObject({
+      name: "github_click",
+      props: { section: "developers" },
+    });
+  });
+
+  it("the first contribute link's text sits on the column edge, the rest when the row stacks", () => {
+    render(<DevelopersSection />);
+    const [first, contributing, discord] = screen
+      .getAllByRole("link")
+      .filter((a) => a.dataset.variant === "ghost");
+    expect(first).toHaveTextContent("Good First Issues");
+    expect(first.className).toMatch(/-ms-4/);
+    expect(contributing.className).toMatch(/max-\[743px\]:-ms-4/);
+    expect(discord.className).toMatch(/max-\[1179px\]:-ms-5/);
   });
 });
 
