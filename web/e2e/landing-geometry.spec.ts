@@ -35,8 +35,10 @@ import {
 import { noWebGL } from "./slideshow-helpers";
 
 const WIDTHS = [1440, 1180, 834, 744, 393] as const;
+/** The design widths, small phones and each band's last pixel (743, 833, 1179). */
 const OVERFLOW_WIDTHS = [
-  320, 360, 393, 414, 600, 744, 834, 1024, 1180, 1280, 1440, 1920,
+  320, 360, 393, 414, 600, 743, 744, 833, 834, 1024, 1179, 1180, 1280, 1440,
+  1920,
 ];
 
 interface Measures {
