@@ -185,4 +185,30 @@ abstract final class AdaptiveMetrics {
   /// Discover columns: 3 under 840, 4 from 840.
   static int gridColumns(WindowClass windowClass) =>
       windowClass.isExpanded ? 4 : 3;
+
+  /// The outer margin of a whole-screen page (C84): 32 under 840 wide, 40
+  /// from 840 up. A page's content reaches this margin on both sides.
+  static double pageMargin(double windowWidth) =>
+      windowWidth >= WindowClass.expandedMin ? 40 : 32;
+
+  /// The longest line a page's copy runs to inside a layout that fills the
+  /// screen.
+  static const double readableWidth = 560;
+
+  /// The gap between two columns of one page.
+  static const double columnGap = 40;
+
+  /// The pane beside full-height media in a landscape window: 44% of the
+  /// width, 460 to 600.
+  static double sidePaneWidth(double windowWidth) =>
+      (windowWidth * 0.44).clamp(460.0, 600.0).roundToDouble();
+
+  /// The actions column beside the copy under portrait media: 42% of the
+  /// content width, 280 to 400.
+  static double actionsColumnWidth(double contentWidth) =>
+      (contentWidth * 0.42).clamp(280.0, 400.0).roundToDouble();
+
+  /// A window at least as wide as it is high takes the landscape recipes:
+  /// media one side, copy and actions the other.
+  static bool isLandscape(Size window) => window.width >= window.height;
 }
