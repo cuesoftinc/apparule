@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/data/height_unit_controller.dart';
@@ -971,6 +972,50 @@ class _ProcessingStep extends StatelessWidget {
               l10n.captureProcessingBody,
               style: typography.body.copyWith(color: colors.textSecondary),
             ),
+            // The two photos being measured, under the line.
+            if (state.frontPhoto != null && state.sidePhoto != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+                child: Row(
+                  spacing: AppSpaceTokens.s16,
+                  children: <Widget>[
+                    for (final (bytes, label) in <(Uint8List, String)>[
+                      (state.frontPhoto!.bytes, l10n.photoCheckFrontPhoto),
+                      (state.sidePhoto!.bytes, l10n.photoCheckSidePhoto),
+                    ])
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: AppSpaceTokens.s8,
+                          children: <Widget>[
+                            SizedBox(
+                              height: 260,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  context.appRadii.card,
+                                ),
+                                child: ColoredBox(
+                                  color: colors.bgRaised,
+                                  child: Image(
+                                    image: MemoryImage(bytes),
+                                    fit: BoxFit.cover,
+                                    excludeFromSemantics: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              label,
+                              style: typography.label.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ),
         actions: const SizedBox.shrink(),
