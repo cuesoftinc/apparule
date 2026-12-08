@@ -85,6 +85,23 @@ describe("FashionWeeksScreen", () => {
     expect(list).toHaveTextContent("Accra Fashion Week");
   });
 
+  it("offers one chip per country the weeks are in, none fixed", async () => {
+    list.mockResolvedValue({
+      items: [
+        week({ id: "fw-k", slug: "nairobi-fw", country: "Kenya" }),
+        week({ id: "fw-f", slug: "paris-fw", country: "France" }),
+      ],
+    });
+    render(<FashionWeeksScreen />);
+    await screen.findAllByTestId("fashion-week-card");
+    const chips = screen.getByRole("group", { name: "Filter fashion weeks" });
+    expect(
+      within(chips)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["All", "Upcoming", "France", "Kenya"]);
+  });
+
   it("the address picks the open week and marks its card", async () => {
     render(<FashionWeeksScreen selectedSlug="edo-carnival" />);
     await waitFor(() => expect(get).toHaveBeenCalledWith("edo-carnival"));
@@ -134,10 +151,12 @@ describe("FashionWeeksScreen", () => {
     list.mockReturnValue(new Promise(() => undefined));
     render(<FashionWeeksScreen />);
     expect(screen.getByTestId("fashion-weeks-skeleton")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nigeria" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Upcoming" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
+    // No country is listed before the weeks are read.
+    expect(screen.queryByRole("button", { name: "Nigeria" })).toBeNull();
   });
 
   it("an empty hub says so and offers events", async () => {

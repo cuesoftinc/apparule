@@ -66,6 +66,26 @@ describe.each([
   });
 });
 
+describe.each(["commercial", "open-source"])("the %s card config", (name) => {
+  it("is on the Apparule product set with a look photo that exists", async () => {
+    const config = (await import(`../../tools/og-card/${name}.config.mjs`))
+      .default as {
+      set: string;
+      tokens: Record<string, string>;
+      lockup: string;
+      photo: { src: string };
+    };
+    expect(config.set).toBe("product");
+    expect(config.tokens).toEqual({
+      deep: "--apparule-brand",
+      lift: "--brand-white",
+      brand: "--apparule-ink",
+    });
+    expect(config.lockup).toBe("apparule-horizontal-white-trim.png");
+    expect(read(`tools/og-card/${config.photo.src}`).length).toBeGreaterThan(0);
+  });
+});
+
 describe("the two cards", () => {
   it("differ, since the editions publish different copy", () => {
     expect(manifestOf("commercial").image).not.toBe(

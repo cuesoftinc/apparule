@@ -3,20 +3,26 @@ import 'dart:async';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
+import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 
@@ -27,6 +33,7 @@ import '../../../../helpers/pump_app.dart';
 /// null-locked inputs) through `runAction` — a failed publish toasts and
 /// KEEPS the draft (CLASS 4), a successful one lands the author on the
 /// feed the new post now leads.
+
 void main() {
   const caption = 'Agbada set — brocade, relaxed fit.';
 
@@ -35,6 +42,8 @@ void main() {
     MediaPickerServiceFake? mediaPicker,
     PostRepositoryFake? postRepository,
     MeasurementRepositoryFake? measurementRepository,
+    ProfileRepositoryFake? profileRepository,
+    List<Override> overrides = const <Override>[],
   }) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -54,6 +63,8 @@ void main() {
       mediaPickerService: mediaPicker,
       postRepository: postRepository,
       measurementRepository: measurementRepository,
+      profileRepository: profileRepository,
+      overrides: overrides,
     );
     routerOf(tester).go(const ComposerRoute().location);
     await tester.pumpAndSettle();
@@ -198,6 +209,53 @@ void main() {
     expect(buttonEnabled(tester, 'Post'), isFalse);
     final feed = await postRepository.homeFeed();
     expect(feed.where((post) => post.caption == caption), isEmpty);
+  });
+
+  testWidgets('a refusal that names no photo is said in a toast and pins '
+      'nothing when there are several photos', (tester) async {
+    final postRepository = _UnindexedRefusal(
+      const MediaRefusal(
+        code: 'refused_not_fashion',
+        message: 'This upload does not show fashion.',
+      ),
+    );
+    await bootToComposer(tester, postRepository: postRepository);
+    await addPhotosAndCaption(tester);
+
+    await tester.tap(find.text('Post'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(ComposerScreen), findsOneWidget);
+    expect(find.text('This upload does not show fashion.'), findsOneWidget);
+    expect(find.text('Not accepted'), findsNothing);
+    expect(find.text('Photos (3/10)'), findsOneWidget);
+    expect(find.text(caption), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a refusal that names no photo pins on a lone photo', (
+    tester,
+  ) async {
+    final postRepository = _UnindexedRefusal(
+      const MediaRefusal(
+        code: 'refused_not_fashion',
+        message: 'This upload does not show fashion.',
+      ),
+    );
+    await bootToComposer(
+      tester,
+      postRepository: postRepository,
+      mediaPicker: MediaPickerServiceFake(batchSize: 1),
+    );
+    await addPhotosAndCaption(tester);
+
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Not accepted'), findsOneWidget);
+    expect(find.text('Photo 1'), findsOneWidget);
+    expect(buttonEnabled(tester, 'Post'), isFalse);
   });
 
   testWidgets('removing the refused photo re-arms Post and the next '
@@ -386,6 +444,79 @@ void main() {
     expect(feed!.first.snapshotSessionId, isNull);
   });
 
+  /// Publishes with [report] and checks no toggle is drawn and none is sent.
+  Future<void> expectNoSnapshot(WidgetTester tester, Override report) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
+    await bootToComposer(
+      tester,
+      postRepository: postRepository,
+      overrides: <Override>[report],
+    );
+
+    expect(find.text('Attach Measurement Snapshot'), findsNothing);
+    expect(find.byType(AppSwitch), findsNothing);
+
+    // The seeded vault has sessions, yet nothing is attached.
+    await addPhotosAndCaption(tester);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    final feed = await tester.runAsync(postRepository.homeFeed);
+    expect(feed!.first.caption, caption);
+    expect(feed.first.snapshotSessionId, isNull);
+  }
+
+  testWidgets('without the posts_snapshot capability the snapshot toggle '
+      'is absent and the post carries no snapshot (store build)', (
+    tester,
+  ) async {
+    // The report api/common answers today: no posts_snapshot key.
+    await expectNoSnapshot(tester, capabilitiesAre(Capabilities.all));
+  });
+
+  testWidgets('without a profile name the alt text is left to the server, '
+      'never "Outfit by " with no name', (tester) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
+    await bootToComposer(
+      tester,
+      postRepository: postRepository,
+      profileRepository: _NoProfile(),
+    );
+    await addPhotosAndCaption(tester);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+
+    final feed = await tester.runAsync(postRepository.homeFeed);
+    expect(feed!.first.caption, caption);
+    expect(feed.first.media.map((m) => m.altText).toSet(), <String>{''});
+  });
+
+  testWidgets('the snapshot toggle appears once the server reports '
+      'posts_snapshot, and the post carries its value', (tester) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
+    final measurementRepository = MeasurementRepositoryFake();
+    await bootToComposer(
+      tester,
+      postRepository: postRepository,
+      measurementRepository: measurementRepository,
+      overrides: <Override>[
+        capabilitiesAre(const Capabilities(postsSnapshot: true)),
+      ],
+    );
+    final newestSessionId = await tester.runAsync(() async {
+      final sessions = await measurementRepository.vaultSessions();
+      return sessions.first.id;
+    });
+
+    expect(find.text('Attach Measurement Snapshot'), findsOneWidget);
+    await addPhotosAndCaption(tester);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+
+    final feed = await tester.runAsync(postRepository.homeFeed);
+    expect(feed!.first.snapshotSessionId, newestSessionId);
+  });
+
   testWidgets('keeps content clear of notch and status-bar top insets', (
     tester,
   ) async {
@@ -482,4 +613,24 @@ void main() {
       }
     }
   }
+}
+
+/// A gate whose refusal names no photo (`details.index` missing).
+class _UnindexedRefusal extends PostRepositoryFake {
+  _UnindexedRefusal(this.refusal) : super(uploadDelay: Duration.zero);
+
+  final MediaRefusal refusal;
+
+  @override
+  Future<Post> createPost({
+    required String caption,
+    required List<PostMedia> media,
+    String? snapshotSessionId,
+  }) async => throw MediaRefusedException(index: null, refusal: refusal);
+}
+
+/// A profile read that returns nothing.
+class _NoProfile extends ProfileRepositoryFake {
+  @override
+  Future<Profile?> me() async => null;
 }

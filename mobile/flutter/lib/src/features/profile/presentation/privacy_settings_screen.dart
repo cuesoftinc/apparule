@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
@@ -128,7 +129,7 @@ class _PrivacyBody extends ConsumerWidget {
           icon: AppIcons.link,
           title: l10n.helpPrivacyRow,
           onPressed: () => launchUrl(
-            Uri.parse('https://privacy.cuesoft.io'),
+            Uri.parse(kPrivacyUrl),
             mode: LaunchMode.externalApplication,
           ),
         ),

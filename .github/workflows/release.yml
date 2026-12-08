@@ -190,11 +190,12 @@ jobs:
       id-token: write # Workload Identity Federation: no JSON keys
     env:
       REGION: ${{ vars.GCP_REGION }}
-      COMMON: docker.io/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
-      MODERATION: docker.io/cuesoft/apparule-api-moderation@${{ needs.images.outputs.moderation }}
-      UPLOADS: docker.io/cuesoft/apparule-api-uploads@${{ needs.images.outputs.uploads }}
-      SEGMENTATION: docker.io/cuesoft/apparule-api-segmentation@${{ needs.images.outputs.segmentation }}
-      COMMERCE: docker.io/cuesoft/apparule-api-commerce@${{ needs.images.outputs.commerce }}
+      # The project's Artifact Registry repository (cuesoft-iac gcp.artifactRegistry), copied into from Docker Hub below.
+      COMMON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
+      MODERATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-moderation@${{ needs.images.outputs.moderation }}
+      UPLOADS: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-uploads@${{ needs.images.outputs.uploads }}
+      SEGMENTATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-segmentation@${{ needs.images.outputs.segmentation }}
+      COMMERCE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-commerce@${{ needs.images.outputs.commerce }}
     steps:
       - name: Checkout deploy scripts
         uses: actions/checkout@v7
@@ -202,18 +203,36 @@ jobs:
           sparse-checkout: .github/scripts
 
       - name: Authenticate to Google Cloud
+        id: auth
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
           project_id: ${{ vars.GCP_PROJECT_ID }}
+          token_format: access_token
 
       - name: Setup gcloud
         uses: google-github-actions/setup-gcloud@v3
 
-      # Deploy by digest, never by tag: Cloud Run pulls Docker Hub images
-      # through mirror.gcr.io, which has served stale manifests for tags and
-      # can lag a fresh digest, so each deploy retries image pull failures.
+      - name: Log in to Artifact Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # Cloud Run pulls Docker Hub through mirror.gcr.io, which lags fresh digests: deploy only from the project's registry.
+      # Each tag names its commit and digest, so the registry's immutable tags are never re-pointed.
+      - name: Copy the images to Artifact Registry
+        run: .github/scripts/copy-to-artifact-registry.sh "sha-${GITHUB_SHA::7}" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE"
+
+      # Deploy by digest from Artifact Registry, never by tag and never from Docker Hub.
       # common first: it runs the database migrations on start.
       - name: Deploy api-common
         run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet

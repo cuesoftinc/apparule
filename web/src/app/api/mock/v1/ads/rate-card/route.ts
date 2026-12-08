@@ -4,9 +4,13 @@ import { getAdsStore } from "@/mocks/ads-store";
 
 export async function GET(request: Request) {
   return handle(() => {
-    const currency = new URL(request.url).searchParams.get("currency");
+    const query = new URL(request.url).searchParams;
     return jsonResponse(
-      getAdsStore().rateCard(actorUsername(request), currency ?? undefined),
+      getAdsStore().rateCard(
+        actorUsername(request),
+        query.get("currency") ?? undefined,
+        query.get("region"),
+      ),
     );
   });
 }

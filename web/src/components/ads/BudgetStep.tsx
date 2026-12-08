@@ -70,7 +70,13 @@ export function BudgetStep() {
         : run > MAX_RUN_DAYS
           ? `A campaign runs up to ${MAX_RUN_DAYS} days`
           : null;
+  // No currency is known yet: the person picks one before any amount.
+  const priced = draft.currency !== "";
+  const currencyLabel = priced
+    ? currencyFieldLabel(draft.currency)
+    : "Choose a currency";
   const valid =
+    priced &&
     budget !== null &&
     budget >= minMinor &&
     budgetError === null &&
@@ -85,25 +91,27 @@ export function BudgetStep() {
         <DialogField
           className="mt-2"
           label="Currency"
-          value={currencyFieldLabel(draft.currency)}
-          ariaLabel={`Currency, ${currencyFieldLabel(draft.currency)}`}
+          value={currencyLabel}
+          ariaLabel={`Currency, ${currencyLabel}`}
           onOpen={() => setDialog("currency")}
         />
-        <LineInput
-          className="mt-2"
-          label="Total Budget"
-          prefix={currencySymbol(draft.currency)}
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder={formatAmountPlain(minMinor, draft.currency)}
-          value={budgetText}
-          onChange={(e) => {
-            setTouched(true);
-            update({ budgetText: e.target.value.replace(/[^\d.,]/g, "") });
-          }}
-          error={budgetError}
-          hint={`Minimum ${formatAmountPlain(minMinor, draft.currency)}`}
-        />
+        {priced ? (
+          <LineInput
+            className="mt-2"
+            label="Total Budget"
+            prefix={currencySymbol(draft.currency)}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={formatAmountPlain(minMinor, draft.currency)}
+            value={budgetText}
+            onChange={(e) => {
+              setTouched(true);
+              update({ budgetText: e.target.value.replace(/[^\d.,]/g, "") });
+            }}
+            error={budgetError}
+            hint={`Minimum ${formatAmountPlain(minMinor, draft.currency)}`}
+          />
+        ) : null}
         <div className="mt-2 grid grid-cols-2 gap-x-1">
           <DialogField
             label="Start Date"
@@ -123,15 +131,17 @@ export function BudgetStep() {
           value={draft.startTime}
           onOpen={() => setDialog("time")}
         />
-        <div className="mt-6">
-          <EstimateCard
-            state={budget === null ? { status: "idle" } : state}
-            currency={draft.currency}
-            budgetMinor={budget}
-            cpmMinor={cpm}
-            onRetry={retry}
-          />
-        </div>
+        {priced ? (
+          <div className="mt-6">
+            <EstimateCard
+              state={budget === null ? { status: "idle" } : state}
+              currency={draft.currency}
+              budgetMinor={budget}
+              cpmMinor={cpm}
+              onRetry={retry}
+            />
+          </div>
+        ) : null}
         <AdsContinue
           disabled={!valid}
           onClick={() => {

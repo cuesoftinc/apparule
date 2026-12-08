@@ -102,6 +102,29 @@ describe("EmailCodeForm", () => {
     expect(verifyEmailCode).toHaveBeenCalledWith("g@x.co", "123456");
   });
 
+  it.each([
+    [
+      "the path it was given",
+      "/dashboard/settings/account/delete",
+      "/dashboard/settings/account/delete",
+    ],
+    ["the dashboard for another site", "//evil.example/steal", "/dashboard"],
+    ["the dashboard for a backslash host", "/\\evil.example", "/dashboard"],
+  ])("lands on %s after the code", async (_, redirectTo, landing) => {
+    verifyEmailCode.mockResolvedValue({
+      ok: true,
+      session: { account: { username: "grace" } as never },
+    });
+    render(<EmailCodeForm redirectTo={redirectTo} />);
+    await sendCodeTo("g@x.co");
+    await userEvent.type(
+      await screen.findByLabelText("Six-digit code"),
+      "123456",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(landing));
+  });
+
   it("shows a wrong code and lets the user try again", async () => {
     verifyEmailCode.mockResolvedValue({
       ok: false,

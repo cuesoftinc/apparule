@@ -12,13 +12,12 @@ enum SkeletonRowKind {
   bubbleSent,
   orderCard,
   feedPost,
-  grid,
   reason,
   campaign,
   person,
 }
 
-/// SkeletonRow — the Figma `Skeleton Row` set (529:3953), ten layouts built
+/// SkeletonRow — the Figma `Skeleton Row` set (529:3953), nine layouts built
 /// from [Skeleton] primitives. Nothing here is announced.
 class SkeletonRow extends StatelessWidget {
   const SkeletonRow({required this.kind, super.key});
@@ -206,15 +205,6 @@ class SkeletonRow extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        );
-      case SkeletonRowKind.grid:
-        return Row(
-          children: <Widget>[
-            for (var i = 0; i < 3; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: 2),
-              const Expanded(child: Skeleton(kind: SkeletonKind.tile)),
-            ],
           ],
         );
       case SkeletonRowKind.reason:
