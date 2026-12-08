@@ -1,7 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AddressFieldset, NG_STATES } from "./AddressFieldset";
+import { resetCountriesForTest } from "@/controllers/use-countries";
+
+vi.mock("@/models/repositories/reference-repo", () => ({
+  referenceRepo: {
+    countries: () =>
+      Promise.resolve([
+        { code: "GH", name: "Ghana", currency: "GHS" },
+        { code: "KE", name: "Kenya", currency: "KES" },
+        { code: "NG", name: "Nigeria", currency: "NGN" },
+      ]),
+  },
+}));
+
+beforeEach(() => resetCountriesForTest());
 
 describe("AddressFieldset (§8.2)", () => {
   it("delivery context renders the full frozen-per-order address form", () => {
@@ -48,7 +62,7 @@ describe("AddressFieldset (§8.2)", () => {
     // Outside Nigeria the state is typed, not picked from Nigeria's list.
     expect(screen.getByRole("textbox", { name: "State" })).toBeInTheDocument();
     await userEvent.click(country);
-    await userEvent.click(screen.getByRole("option", { name: "Kenya" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Kenya" }));
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ country: "KE" }),
     );

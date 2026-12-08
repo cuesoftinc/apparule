@@ -237,6 +237,7 @@ void main() {
       likeCount: 0,
       commentCount: 0,
       createdAt: now,
+      currency: 'USD',
       turnaroundDays: 14,
     );
     expect(turnaroundTight(post, now.add(const Duration(days: 7)), now), true);

@@ -4,6 +4,10 @@ import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/sample/sample_media.dart'
+    show sampleAvatarAsset;
+import 'package:apparule/src/core/sample/sample_posts.dart'
+    show sampleReelCommentsFor, sampleReels;
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
@@ -74,6 +78,10 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   Future<void>? _loading;
   final List<Post> _posts = <Post>[];
   final List<PostComment> _comments = <PostComment>[];
+
+  /// The sample world's Reels: posts on the API, so their comments read,
+  /// post and like through this repository too.
+  final Set<String> _reelIds = <String>{};
   final List<DesignerSummary> _designers = <DesignerSummary>[];
   final Set<String> _likedPostIds = <String>{};
   final Set<String> _savedPostIds = <String>{};
@@ -199,6 +207,27 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       }
       for (final entry in seed['comments'] as List<dynamic>) {
         _comments.add(_commentFromSeed(entry as Map<String, dynamic>, now));
+      }
+    }
+
+    for (final reel in sampleReels) {
+      _reelIds.add(reel.id);
+      for (final comment in sampleReelCommentsFor(reel.id)) {
+        _comments.add(
+          PostComment(
+            id: comment.id,
+            postId: reel.id,
+            author: CommentAuthor(
+              id: 'acc-${comment.author}',
+              username: comment.author,
+              avatarUrl: sampleAvatarAsset(comment.author),
+            ),
+            body: comment.text,
+            createdAt: comment.createdAt,
+            likeCount: comment.likes,
+            parentId: comment.parentId,
+          ),
+        );
       }
     }
 
@@ -517,7 +546,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }) async {
     await _ensureLoaded();
     maybeFailNext();
-    final post = _postById(postId);
+    final post = _reelIds.contains(postId) ? null : _postById(postId);
     final comment = PostComment(
       id: 'cmt-local-${++_commentSequence}',
       postId: postId,
@@ -529,9 +558,11 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     );
     _comments.add(comment);
     // The web store's unit-gated invariant: count mirrors the list.
-    _posts[_posts.indexOf(post)] = post.copyWith(
-      commentCount: post.commentCount + 1,
-    );
+    if (post != null) {
+      _posts[_posts.indexOf(post)] = post.copyWith(
+        commentCount: post.commentCount + 1,
+      );
+    }
     return comment;
   }
 
@@ -718,6 +749,8 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       likeCount: 0,
       commentCount: 0,
       createdAt: _now(),
+      // The composer sets no price: the dev set's currency stands in.
+      currency: 'NGN',
       snapshotSessionId: snapshotSessionId,
     );
     _posts.insert(0, post);

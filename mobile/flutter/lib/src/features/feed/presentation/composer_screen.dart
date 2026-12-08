@@ -9,6 +9,8 @@ import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart'
+    show photoGridDelegate;
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -289,43 +291,40 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ] else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                // Three-up on one gap; narrower devices shrink the tile, never
-                // the count.
-                final tileSize = ((constraints.maxWidth - 2 * _tileGap) / 3)
-                    .floorToDouble();
-                return Wrap(
-                  spacing: _tileGap,
-                  runSpacing: _tileGap,
-                  children: <Widget>[
-                    for (final (index, item) in _media.indexed)
-                      _MediaTile(
-                        size: tileSize,
-                        image: seedMediaImage(item.url),
-                        stripLabel: _posting
-                            ? l10n.composerUploading
-                            : (_refusals.containsKey(item)
-                                  ? l10n.composerNotAccepted
-                                  : null),
-                        removeLabel: l10n.composerRemovePhoto(index + 1),
-                        // Null handler while the publish is in flight —
-                        // the dot stays painted (frame parity), taps
-                        // are ignored.
-                        onRemove: _posting
-                            ? null
-                            : () => setState(() {
-                                _refusals.remove(item);
-                                _media.removeAt(index);
-                              }),
-                      ),
-                    if (_media.length < ComposerScreen.maxPhotos)
-                      _AddTile(
-                        size: tileSize,
-                        label: l10n.composerAddPhotos,
-                        onTap: _posting ? null : _addPhotos,
-                      ),
-                  ],
+            // The picture grid, three across: the tile shape and gap of
+            // every grid of pictures.
+            GridView.builder(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: photoGridDelegate(columns: 3),
+              itemCount:
+                  _media.length +
+                  (_media.length < ComposerScreen.maxPhotos ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == _media.length) {
+                  return _AddTile(
+                    label: l10n.composerAddPhotos,
+                    onTap: _posting ? null : _addPhotos,
+                  );
+                }
+                final item = _media[index];
+                return _MediaTile(
+                  image: seedMediaImage(item.url),
+                  stripLabel: _posting
+                      ? l10n.composerUploading
+                      : (_refusals.containsKey(item)
+                            ? l10n.composerNotAccepted
+                            : null),
+                  removeLabel: l10n.composerRemovePhoto(index + 1),
+                  // Null handler while the publish is in flight: the dot
+                  // stays painted (frame parity), taps are ignored.
+                  onRemove: _posting
+                      ? null
+                      : () => setState(() {
+                          _refusals.remove(item);
+                          _media.removeAt(index);
+                        }),
                 );
               },
             ),
@@ -404,10 +403,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   }
 }
 
-/// The gutter between tiles, across and down (Figma `Media Grid`: 8 px both
-/// ways).
-const double _tileGap = AppSpaceTokens.s8;
-
 /// The remove dot / uploading strip scrim: an over-media surface, so it
 /// stays dark ink in both themes (tokens would invert it off the photo).
 const Color _onMediaScrim = Color(0xCC111111);
@@ -468,15 +463,10 @@ class _AddZone extends StatelessWidget {
   }
 }
 
-/// The grid's dashed add-tile: tile-sized, centred plus.
+/// The grid's dashed add-tile: it fills its cell, centred plus.
 class _AddTile extends StatelessWidget {
-  const _AddTile({
-    required this.size,
-    required this.label,
-    required this.onTap,
-  });
+  const _AddTile({required this.label, required this.onTap});
 
-  final double size;
   final String label;
 
   /// Null while the publish is in flight.
@@ -486,7 +476,6 @@ class _AddTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
 
     return AppPressable(
       onPressed: onTap,
@@ -496,13 +485,8 @@ class _AddTile extends StatelessWidget {
         clipBehavior: Clip.none,
         children: <Widget>[
           CustomPaint(
-            painter: _DashedBorderPainter(
-              color: colors.lineStrong,
-              radius: radii.md,
-            ),
-            child: SizedBox(
-              width: size,
-              height: size,
+            painter: _DashedBorderPainter(color: colors.lineStrong, radius: 0),
+            child: SizedBox.expand(
               child: Icon(
                 LucideIcons.plus,
                 size: 24,
@@ -510,11 +494,7 @@ class _AddTile extends StatelessWidget {
               ),
             ),
           ),
-          ...appControlOverlays(
-            context,
-            state,
-            radius: BorderRadius.circular(radii.md),
-          ),
+          ...appControlOverlays(context, state, radius: BorderRadius.zero),
         ],
       ),
     );
@@ -525,14 +505,12 @@ class _AddTile extends StatelessWidget {
 /// uploading and refused states lay a strip across the tile's foot.
 class _MediaTile extends StatelessWidget {
   const _MediaTile({
-    required this.size,
     required this.image,
     required this.stripLabel,
     required this.removeLabel,
     required this.onRemove,
   });
 
-  final double size;
   final ImageProvider<Object> image;
 
   /// "Uploading…" while the publish is in flight, "Not accepted" on a photo
@@ -550,16 +528,12 @@ class _MediaTile extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
-    final radius = BorderRadius.circular(radii.md);
 
-    return SizedBox(
-      width: size,
-      height: size,
+    return SizedBox.expand(
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          ClipRRect(
-            borderRadius: radius,
+          ClipRect(
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
@@ -567,7 +541,6 @@ class _MediaTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: colors.bgRaised,
                     border: Border.all(color: colors.lineHairline),
-                    borderRadius: radius,
                   ),
                   child: Image(image: image, fit: BoxFit.cover),
                 ),

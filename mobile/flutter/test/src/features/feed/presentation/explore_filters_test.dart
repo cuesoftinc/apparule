@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/data/reference_repository.dart';
+import 'package:apparule/src/core/data/reference_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,52 +74,110 @@ void main() {
 
   test('a category keeps its tagged posts, a search skips it', () {
     final f = const ExploreFilters().tapChip(4);
-    expect(_ids(f.apply(posts, searching: false)), <String>['a']);
-    expect(_ids(f.apply(posts, searching: true)).length, posts.length);
+    expect(
+      _ids(f.apply(posts, searching: false, rates: kSampleFxRates)),
+      <String>['a'],
+    );
+    expect(
+      _ids(f.apply(posts, searching: true, rates: kSampleFxRates)).length,
+      posts.length,
+    );
   });
 
   test('a price band keeps posts priced in its currency, no quotes', () {
     ExploreFilters band(PriceBand b, [String currency = 'NGN']) =>
         ExploreFilters(band: b, currency: currency);
     expect(
-      _ids(band(PriceBand.budget).apply(posts, searching: false)),
+      _ids(
+        band(
+          PriceBand.budget,
+        ).apply(posts, searching: false, rates: kSampleFxRates),
+      ),
       <String>['a'],
     );
-    expect(_ids(band(PriceBand.mid).apply(posts, searching: false)), <String>[
-      'b',
-    ]);
     expect(
-      _ids(band(PriceBand.premium).apply(posts, searching: false)),
+      _ids(
+        band(
+          PriceBand.mid,
+        ).apply(posts, searching: false, rates: kSampleFxRates),
+      ),
+      <String>[
+        'b',
+      ],
+    );
+    expect(
+      _ids(
+        band(
+          PriceBand.premium,
+        ).apply(posts, searching: false, rates: kSampleFxRates),
+      ),
       <String>['c'],
     );
+    // £300 against the naira edges at the API's rates (£15 and £61).
     expect(
-      _ids(band(PriceBand.budget, 'GBP').apply(posts, searching: false)),
+      _ids(
+        band(
+          PriceBand.premium,
+          'GBP',
+        ).apply(posts, searching: false, rates: kSampleFxRates),
+      ),
       <String>['e'],
     );
-  });
-
-  test("the band starts on the viewer's currency, never an assumed one", () {
-    expect(bandCurrencyFor('GBP'), 'GBP');
-    expect(bandCurrencyFor('JPY'), isNull);
-    expect(bandCurrencyFor(null), isNull);
-    expect(const ExploreFilters().currency, isNull);
-    // With no currency named, a band keeps nothing rather than guess one.
     expect(
-      const ExploreFilters(
-        band: PriceBand.budget,
-      ).apply(posts, searching: false),
+      _ids(
+        band(
+          PriceBand.budget,
+          'GBP',
+        ).apply(posts, searching: false, rates: kSampleFxRates),
+      ),
+      isEmpty,
+    );
+    // No rates yet: no band can be read, so a band keeps nothing.
+    expect(
+      _ids(band(PriceBand.budget).apply(posts, searching: false, rates: null)),
       isEmpty,
     );
   });
 
+  test("band edges are the API's naira edges at the API's rates, two "
+      'significant figures', () {
+    expect(bandEdges('NGN', kSampleFxRates), (2500000, 10000000));
+    // 25,000 / 1,500 = 16.67 and 100,000 / 1,500 = 66.67 dollars.
+    expect(bandEdges('USD', kSampleFxRates), (1700, 6700));
+    // Yen has no minor unit: 25,000 / 10.3 = 2,427 and 9,709 yen.
+    expect(bandEdges('JPY', kSampleFxRates), (2400, 9700));
+    expect(bandEdges('CHF', kSampleFxRates), isNull);
+    expect(bandEdges('USD', null), isNull);
+  });
+
+  test("the price row offers the API's currencies, the viewer's own "
+      'first', () {
+    const rates = FxTable(
+      base: 'NGN',
+      perUnit: <String, double>{'NGN': 1, 'USD': 1500, 'GHS': 140},
+    );
+    expect(priceCurrencies(rates, 'GHS'), <String>['GHS', 'NGN', 'USD']);
+    expect(priceCurrencies(rates, 'chf'), <String>['NGN', 'USD', 'GHS']);
+    expect(priceCurrencies(rates, null), <String>['NGN', 'USD', 'GHS']);
+    expect(priceCurrencies(null, 'USD'), isEmpty);
+    // No currency is assumed until the viewer opens the price row.
+    expect(const ExploreFilters().currency, isNull);
+  });
+
   test('city filters by the designer city', () {
     const f = ExploreFilters(city: 'Lagos');
-    expect(_ids(f.apply(posts, searching: false)), <String>['a', 'c']);
+    expect(
+      _ids(f.apply(posts, searching: false, rates: kSampleFxRates)),
+      <String>['a', 'c'],
+    );
   });
 
   test('sorts order the grid and put quotes last', () {
-    List<String> sorted(ExploreSort s) =>
-        _ids(ExploreFilters(sort: s).apply(posts, searching: false));
+    List<String> sorted(ExploreSort s) => _ids(
+      ExploreFilters(
+        sort: s,
+      ).apply(posts, searching: false, rates: kSampleFxRates),
+    );
     expect(sorted(ExploreSort.bestMatch), <String>['a', 'b', 'c', 'd', 'e']);
     expect(sorted(ExploreSort.newest), <String>['e', 'd', 'b', 'c', 'a']);
     expect(sorted(ExploreSort.mostLiked), <String>['b', 'd', 'a', 'c', 'e']);

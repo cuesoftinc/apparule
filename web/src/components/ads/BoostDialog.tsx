@@ -10,17 +10,16 @@ import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import {
   classifyAdsError,
-  loadRateCard,
   useAdPromotable,
   type AdsLoad,
 } from "@/controllers/use-ads";
-import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import type { EstimateState } from "@/controllers/use-ad-draft";
 import { ApiError } from "@/lib/api";
 import { formatCount, formatMoney } from "@/lib/format";
+import { browserRegion } from "@/lib/region";
 import { adsRepo } from "@/models/repositories/ads-repo";
 import type { Post } from "@/models/entities/post";
-import type { AdRateCard } from "@/models/entities/ads";
+import type { AdAudience, AdRateCard } from "@/models/entities/ads";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { Bone } from "./AdsSkeleton";
 import { ChoiceChip } from "./ChoiceChip";
@@ -38,6 +37,9 @@ function startsAt(now: number): number {
   return Math.ceil((now + 2 * HOUR) / HOUR) * HOUR;
 }
 
+/** A boost is shown to everyone, everywhere: no country is assumed. */
+const BOOST_AUDIENCE: AdAudience = { kind: "everyone", regions: [] };
+
 function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
   const router = useRouter();
   const feed = rate.placements.find((p) => p.placement === "feed");
@@ -54,10 +56,6 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
   const start = startsAt(now);
   const startIso = new Date(start).toISOString();
   const endIso = new Date(start + days * DAY).toISOString();
-  const { account } = useAuth();
-  // The audience is the account's own country, or everywhere when it has none.
-  const country = account?.profile_location?.country || null;
-  const regions = country ? [{ country }] : [];
 
   useEffect(() => {
     let live = true;
@@ -65,10 +63,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       adsRepo
         .estimate({
           placements: ["feed"],
-          audience: {
-            kind: "everyone",
-            regions: country ? [{ country }] : [],
-          },
+          audience: BOOST_AUDIENCE,
           budget_minor: budget,
           currency: rate.currency,
           starts_at: startIso,
@@ -87,7 +82,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [budget, days, country, rate.currency, startIso, endIso]);
+  }, [budget, days, rate.currency, startIso, endIso]);
 
   const percent = max > min ? ((budget - min) / (max - min)) * 100 : 0;
 
@@ -104,7 +99,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
           media_url: media?.url,
         },
         placements: ["feed"],
-        audience: { kind: "everyone", regions },
+        audience: BOOST_AUDIENCE,
         currency: rate.currency,
         budget_minor: budget,
         starts_at: startIso,
@@ -299,15 +294,16 @@ export function BoostDialog({
   const own = useAdPromotable(account?.username ?? "");
   const [rate, setRate] = useState<AdsLoad<AdRateCard>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  // The viewer's own currency (C72), or the one the person picks when ads are
-  // not sold in it or none is known.
-  const viewer = useViewerCurrency();
+  // The currency the person picked when the card named none of their own.
   const [picked, setPicked] = useState<string | null>(null);
-  const currency = picked ?? viewer;
 
   useEffect(() => {
     let live = true;
-    loadRateCard(currency, { picked: picked !== null }).then(
+    // The account's own currency, else the viewer's region's: never assumed.
+    (picked
+      ? adsRepo.rateCard(picked)
+      : adsRepo.rateCard(undefined, browserRegion())
+    ).then(
       (data) => {
         if (live) setRate({ status: "ready", data });
       },
@@ -318,7 +314,7 @@ export function BoostDialog({
     return () => {
       live = false;
     };
-  }, [currency, picked, attempt]);
+  }, [picked, attempt]);
 
   const retry = () => {
     setRate({ status: "loading" });

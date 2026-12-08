@@ -1,7 +1,9 @@
 import 'dart:async' show unawaited;
 import 'dart:ui' show Size;
 
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -50,6 +52,8 @@ Future<void> _boot(
     ),
     overrides: [
       accountCountryProvider.overrideWithValue(country),
+      // No phone region either: the account alone names the country.
+      deviceRegionProvider.overrideWithValue(null),
       viewerCurrencyProvider.overrideWithValue('NGN'),
     ],
   );

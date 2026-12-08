@@ -1,6 +1,3 @@
-import 'package:apparule/src/core/data/height_unit_controller.dart';
-import 'package:apparule/src/core/utils/currencies.g.dart';
-import 'package:apparule/src/core/utils/region_currency.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
@@ -24,58 +21,25 @@ class _Account extends SettingsViewModel {
   );
 }
 
-Future<String?> _viewerCurrency({String? account, String? device}) async {
+Future<String?> _accountCountry(String? country) async {
   final container = ProviderContainer(
     overrides: [
-      settingsViewModelProvider.overrideWith(() => _Account(account)),
-      deviceRegionProvider.overrideWithValue(device),
+      settingsViewModelProvider.overrideWith(() => _Account(country)),
     ],
   );
   addTearDown(container.dispose);
   await container.read(settingsViewModelProvider.future);
-  return container.read(viewerCurrencyProvider);
+  return container.read(accountCountryProvider);
 }
 
 void main() {
-  test("the account's own country names the viewer's currency", () async {
-    expect(await _viewerCurrency(account: 'GB', device: 'NG'), 'GBP');
-    expect(await _viewerCurrency(account: 'gh', device: 'US'), 'GHS');
+  test("is the account's own country, in capitals", () async {
+    expect(await _accountCountry('GB'), 'GB');
+    expect(await _accountCountry(' gh '), 'GH');
   });
 
-  test("the phone's region answers when the account names none", () async {
-    expect(await _viewerCurrency(device: 'FR'), 'EUR');
-    expect(await _viewerCurrency(account: 'AQ', device: 'JP'), 'JPY');
-  });
-
-  test('no currency is assumed when neither names one', () async {
-    expect(await _viewerCurrency(), isNull);
-    expect(await _viewerCurrency(account: 'AQ', device: 'AQ'), isNull);
-  });
-
-  test('every euro area member prices in euros', () {
-    // The 21 members since Bulgaria joined on 1 January 2026.
-    const members = <String>[
-      'AT', 'BE', 'BG', 'HR', 'CY', 'EE', 'FI', 'FR', 'DE', 'GR', 'IE', //
-      'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PT', 'SK', 'SI', 'ES',
-    ];
-    for (final member in members) {
-      expect(currencyForRegion(member), 'EUR', reason: member);
-    }
-  });
-
-  test('a Bulgarian account or phone reads prices in euros', () async {
-    expect(await _viewerCurrency(account: 'BG'), 'EUR');
-    expect(await _viewerCurrency(device: 'BG'), 'EUR');
-  });
-
-  test('every region currency is in the money table', () {
-    expect(kRegionCurrencies, isNotEmpty);
-    for (final entry in kRegionCurrencies.entries) {
-      expect(kCurrencies, contains(entry.value), reason: entry.key);
-      expect(entry.key, matches(RegExp(r'^[A-Z]{2}$')));
-    }
-    expect(currencyForRegion(' ng '), 'NGN');
-    expect(currencyForRegion(''), isNull);
-    expect(currencyForRegion(null), isNull);
+  test('is unknown when the account names none, never assumed', () async {
+    expect(await _accountCountry(null), isNull);
+    expect(await _accountCountry(''), isNull);
   });
 }

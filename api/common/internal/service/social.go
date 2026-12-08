@@ -84,7 +84,7 @@ func (s *Services) Explore(ctx context.Context, p *Principal, f repository.Explo
 	if f.MaxTurnaroundDays > 0 {
 		turnaround = strconv.Itoa(f.MaxTurnaroundDays)
 	}
-	fingerprint := strings.Join([]string{"explore", f.Q, strings.Join(f.Tags, ","), f.PriceBand, f.PriceCurrency, turnaround, near}, "|")
+	fingerprint := strings.Join([]string{"explore", f.Q, strings.Join(f.Tags, ","), f.PriceBand, turnaround, near}, "|")
 	return s.rankedPage(ctx, p, fingerprint, cursor, limit, func(tx pgx.Tx) ([]string, error) {
 		var home *model.Location
 		if f.NearMe {
@@ -92,7 +92,10 @@ func (s *Services) Explore(ctx context.Context, p *Principal, f repository.Explo
 			if err != nil {
 				return nil, err
 			}
-			home = a.ProfileLocation
+			// The phone's "Use My City for Nearby Recommendations" switch.
+			if a.PrivacyPrefs.NearbyRecommendations {
+				home = a.ProfileLocation
+			}
 		}
 		return repository.ExploreIDs(ctx, tx, p.AccountID, f, home, rankDepth)
 	})
@@ -122,10 +125,7 @@ type PostInput struct {
 	// Tagged are the usernames the look is made for or worn by (at most 10).
 	Tagged         []string `json:"tagged"`
 	BasePriceCents *int64   `json:"base_price_cents"`
-	// Currency names the ISO 4217 code of BasePriceCents; a price never
-	// goes without one.
-	Currency       string `json:"currency"`
-	TurnaroundDays *int   `json:"turnaround_days"`
+	TurnaroundDays *int     `json:"turnaround_days"`
 	Media          []struct {
 		MediaID string `json:"media_id"`
 		URL     string `json:"url"`
@@ -160,14 +160,20 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	if turnaround < 1 || turnaround > 365 {
 		return nil, invalid("turnaround_days must be 1-365")
 	}
-	if in.BasePriceCents != nil && *in.BasePriceCents <= 0 {
-		return nil, invalid("base_price_cents must be positive or null")
+	priceCurrency := ""
+	if in.Price != nil {
+		amount, code, err := priceOf(in.Price)
+		if err != nil {
+			return nil, err
+		}
+		in.BasePriceCents, priceCurrency = amount, code
+	} else if in.BasePriceCents != nil {
+		amount, code, err := s.legacyPrice(ctx, p, *in.BasePriceCents)
+		if err != nil {
+			return nil, err
+		}
+		in.BasePriceCents, priceCurrency = amount, code
 	}
-	amount, priceCurrency, err := postPrice(in)
-	if err != nil {
-		return nil, err
-	}
-	in.BasePriceCents = amount
 	tags := cleanTags(in.StyleTags)
 	ids := make([]string, len(in.Media))
 	for i, m := range in.Media {
@@ -643,9 +649,9 @@ func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, 
 func (s *Services) actor(ctx context.Context, tx pgx.Tx, p *Principal) *model.Actor {
 	a, err := repository.LoadAccountNotify(ctx, tx, p.AccountID)
 	if err != nil {
-		return &model.Actor{Username: p.Username}
+		return &model.Actor{Username: p.Username, AccountID: p.AccountID}
 	}
-	return &model.Actor{Username: a.Username, AvatarURL: a.AvatarURL}
+	return &model.Actor{Username: a.Username, AvatarURL: a.AvatarURL, AccountID: p.AccountID}
 }
 
 // ── Media batches (create-then-upload for post media and attachments) ──

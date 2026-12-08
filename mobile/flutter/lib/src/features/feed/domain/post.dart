@@ -42,12 +42,12 @@ abstract class Post with _$Post {
     required int commentCount,
     required DateTime createdAt,
 
+    /// The ISO 4217 currency of [basePriceCents]: the designer's own, as the
+    /// API stores it.
+    required String currency,
+
     /// Base price in minor units of [currency]; `null` = "quote on request".
     int? basePriceCents,
-
-    /// The ISO 4217 code the server names for the price; empty when it
-    /// names none, and no currency is assumed.
-    @Default('') String currency,
     @Default(0) int turnaroundDays,
 
     /// Viewer-scoped engagement (web `viewPost` parity).

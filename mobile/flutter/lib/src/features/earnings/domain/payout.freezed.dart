@@ -287,7 +287,7 @@ as KycState,
 /// @nodoc
 mixin _$DesignerStatus {
 
- bool get enabled; String? get username; String? get displayName; String? get bio; PayoutAccount? get payoutAccount;
+ bool get enabled; String? get username; String? get displayName; String? get bio; PayoutAccount? get payoutAccount; bool get payoutsAvailable;
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -298,16 +298,16 @@ $DesignerStatusCopyWith<DesignerStatus> get copyWith => _$DesignerStatusCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DesignerStatus&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DesignerStatus&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount)&&(identical(other.payoutsAvailable, payoutsAvailable) || other.payoutsAvailable == payoutsAvailable));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,enabled,username,displayName,bio,payoutAccount);
+int get hashCode => Object.hash(runtimeType,enabled,username,displayName,bio,payoutAccount,payoutsAvailable);
 
 @override
 String toString() {
-  return 'DesignerStatus(enabled: $enabled, username: $username, displayName: $displayName, bio: $bio, payoutAccount: $payoutAccount)';
+  return 'DesignerStatus(enabled: $enabled, username: $username, displayName: $displayName, bio: $bio, payoutAccount: $payoutAccount, payoutsAvailable: $payoutsAvailable)';
 }
 
 
@@ -318,7 +318,7 @@ abstract mixin class $DesignerStatusCopyWith<$Res>  {
   factory $DesignerStatusCopyWith(DesignerStatus value, $Res Function(DesignerStatus) _then) = _$DesignerStatusCopyWithImpl;
 @useResult
 $Res call({
- bool enabled, String? username, String? displayName, String? bio, PayoutAccount? payoutAccount
+ bool enabled, String? username, String? displayName, String? bio, PayoutAccount? payoutAccount, bool payoutsAvailable
 });
 
 
@@ -335,14 +335,15 @@ class _$DesignerStatusCopyWithImpl<$Res>
 
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? username = freezed,Object? displayName = freezed,Object? bio = freezed,Object? payoutAccount = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? username = freezed,Object? displayName = freezed,Object? bio = freezed,Object? payoutAccount = freezed,Object? payoutsAvailable = null,}) {
   return _then(DesignerStatus(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,username: freezed == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
 as String?,displayName: freezed == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String?,bio: freezed == bio ? _self.bio : bio // ignore: cast_nullable_to_non_nullable
 as String?,payoutAccount: freezed == payoutAccount ? _self.payoutAccount : payoutAccount // ignore: cast_nullable_to_non_nullable
-as PayoutAccount?,
+as PayoutAccount?,payoutsAvailable: null == payoutsAvailable ? _self.payoutsAvailable : payoutsAvailable // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 /// Create a copy of DesignerStatus
@@ -439,10 +440,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DesignerStatus() when $default != null:
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
   return orElse();
 
 }
@@ -460,10 +461,10 @@ return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.p
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)  $default,) {final _that = this;
 switch (_that) {
 case _DesignerStatus():
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -480,10 +481,10 @@ return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.p
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)?  $default,) {final _that = this;
 switch (_that) {
 case _DesignerStatus() when $default != null:
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
   return null;
 
 }
@@ -495,7 +496,7 @@ return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.p
 
 
 class _DesignerStatus implements DesignerStatus {
-  const _DesignerStatus({this.enabled = false, this.username, this.displayName, this.bio, this.payoutAccount});
+  const _DesignerStatus({this.enabled = false, this.username, this.displayName, this.bio, this.payoutAccount, this.payoutsAvailable = true});
   
 
 @override@JsonKey() final  bool enabled;
@@ -503,6 +504,7 @@ class _DesignerStatus implements DesignerStatus {
 @override final  String? displayName;
 @override final  String? bio;
 @override final  PayoutAccount? payoutAccount;
+@override@JsonKey() final  bool payoutsAvailable;
 
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
@@ -514,16 +516,16 @@ _$DesignerStatusCopyWith<_DesignerStatus> get copyWith => __$DesignerStatusCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DesignerStatus&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DesignerStatus&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount)&&(identical(other.payoutsAvailable, payoutsAvailable) || other.payoutsAvailable == payoutsAvailable));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,enabled,username,displayName,bio,payoutAccount);
+int get hashCode => Object.hash(runtimeType,enabled,username,displayName,bio,payoutAccount,payoutsAvailable);
 
 @override
 String toString() {
-  return 'DesignerStatus(enabled: $enabled, username: $username, displayName: $displayName, bio: $bio, payoutAccount: $payoutAccount)';
+  return 'DesignerStatus(enabled: $enabled, username: $username, displayName: $displayName, bio: $bio, payoutAccount: $payoutAccount, payoutsAvailable: $payoutsAvailable)';
 }
 
 
@@ -534,7 +536,7 @@ abstract mixin class _$DesignerStatusCopyWith<$Res> implements $DesignerStatusCo
   factory _$DesignerStatusCopyWith(_DesignerStatus value, $Res Function(_DesignerStatus) _then) = __$DesignerStatusCopyWithImpl;
 @override @useResult
 $Res call({
- bool enabled, String? username, String? displayName, String? bio, PayoutAccount? payoutAccount
+ bool enabled, String? username, String? displayName, String? bio, PayoutAccount? payoutAccount, bool payoutsAvailable
 });
 
 
@@ -551,14 +553,15 @@ class __$DesignerStatusCopyWithImpl<$Res>
 
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,Object? username = freezed,Object? displayName = freezed,Object? bio = freezed,Object? payoutAccount = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,Object? username = freezed,Object? displayName = freezed,Object? bio = freezed,Object? payoutAccount = freezed,Object? payoutsAvailable = null,}) {
   return _then(_DesignerStatus(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,username: freezed == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
 as String?,displayName: freezed == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String?,bio: freezed == bio ? _self.bio : bio // ignore: cast_nullable_to_non_nullable
 as String?,payoutAccount: freezed == payoutAccount ? _self.payoutAccount : payoutAccount // ignore: cast_nullable_to_non_nullable
-as PayoutAccount?,
+as PayoutAccount?,payoutsAvailable: null == payoutsAvailable ? _self.payoutsAvailable : payoutsAvailable // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

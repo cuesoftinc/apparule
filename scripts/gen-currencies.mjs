@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes the web and Flutter currency tables and the shared golden cases from
-// api/common/contract/currency/currencies.json (ruling C60), and the countries
-// that price in each currency from regions.json (C72: a viewer's currency
+// api/common/contract/currency/currencies.json (ruling C60), and the web's
+// countries that price in each currency from regions.json (C72: a viewer's currency
 // follows the account's own country, then the device's region; no currency
 // is assumed for a country outside it). `make gen-currencies` runs it and
 // formats the output; the Go package reads the JSON directly.
@@ -209,11 +209,6 @@ class CurrencyInfo {
 
 const Map<String, CurrencyInfo> kCurrencies = <String, CurrencyInfo>{
 ${table.map((r) => `  '${r.code}': CurrencyInfo(${dartString(r.symbol)}, ${dartString(r.disambiguated)}, ${r.exponent}),`).join("\n")}
-};
-
-/// Country code to the ISO 4217 code it prices in.
-const Map<String, String> kRegionCurrencies = <String, String>{
-${[...regionCurrency].map(([country, code]) => `  '${country}': '${code}',`).join("\n")}
 };
 `;
 writeFileSync(join(root, "mobile/flutter/lib/src/core/utils/currencies.g.dart"), dart);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_slider.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -83,54 +84,60 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     super.dispose();
   }
 
-  /// The boost's currency: the post's own price currency, else the viewer's;
-  /// null when neither is known, and the viewer picks one.
-  String? _currencyFor(Post post) => post.currency.isNotEmpty
-      ? post.currency
-      : ref.read(viewerCurrencyProvider);
-
-  /// The rate card in [currency]; when ads do not price in it (or it is
-  /// unknown) the card the server answers with, which names no currency
-  /// when it assumes none.
-  Future<RateCard> _fetchCard(String? currency, {bool picked = false}) async {
-    final ads = ref.read(adsRepositoryProvider);
-    if (currency == null || currency.isEmpty) return ads.rateCard();
+  Future<void> _load() async {
     try {
-      return await ads.rateCard(currency: currency);
-    } on Object {
-      if (picked) rethrow;
-      return ads.rateCard();
-    }
-  }
-
-  Future<void> _load({String? picked}) async {
-    try {
-      final post =
-          _post ?? await ref.read(postRepositoryProvider).post(widget.postId);
-      final card = await _fetchCard(
-        picked ?? _currencyFor(post),
-        picked: picked != null,
-      );
-      if (card.currency.isEmpty && !card.currencies.any((c) => c.available)) {
-        throw StateError('ads are paid in no currency yet');
-      }
+      final post = await ref.read(postRepositoryProvider).post(widget.postId);
+      final card = await _rateCard(post.currency);
       // An account that cannot advertise is refused here, not at Boost.
       await ref.read(adsRepositoryProvider).campaigns();
       if (!mounted) return;
       setState(() {
         _post = post;
         _card = card;
+        // No currency of the advertiser's own: they choose one first.
         _budget = card.currency.isEmpty
             ? null
             : (card.minimumMinor * 2).toDouble();
       });
-      await _estimateNow();
+      if (card.currency.isNotEmpty) await _estimateNow();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error;
         _noAccess = isNoAccess(error);
       });
+    }
+  }
+
+  /// The rate card in the post's currency, or the advertiser's own when ads
+  /// are not priced in the post's.
+  Future<RateCard> _rateCard(String? currency) async {
+    final repo = ref.read(adsRepositoryProvider);
+    final region = ref.read(deviceRegionProvider);
+    try {
+      return await repo.rateCard(currency: currency, region: region);
+    } on Object catch (error) {
+      final unsupported =
+          error is ApiFailure && error.code == 'currency_unsupported';
+      if (currency == null || !unsupported) rethrow;
+      return repo.rateCard(region: region);
+    }
+  }
+
+  Future<void> _chooseCurrency(String currency) async {
+    setState(() => _error = null);
+    try {
+      final card = await ref
+          .read(adsRepositoryProvider)
+          .rateCard(currency: currency);
+      if (!mounted) return;
+      setState(() {
+        _card = card;
+        _budget = (card.minimumMinor * 2).toDouble();
+      });
+      await _estimateNow();
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
     }
   }
 
@@ -259,33 +266,28 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     final post = _post;
     final card = _card;
     final budget = _budget;
-    final choices = <CurrencyChoice>[
-      for (final c in card?.currencies ?? const <AdCurrency>[])
-        if (c.available) currencyChoiceFor(c.code),
-    ];
-    if (_error == null &&
-        post != null &&
-        card != null &&
-        card.currency.isEmpty &&
-        choices.isNotEmpty) {
-      // No currency is known for this boost: the viewer picks one.
+    if (post != null && card != null && card.currency.isEmpty) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            'Choose a currency',
-            style: type.title.copyWith(color: colors.textPrimary),
+            AdsText.chooseCurrency,
+            style: type.label.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: 8),
           CurrencyPicker(
             selected: '',
-            options: choices,
-            onChanged: (code) {
-              setState(() => _card = null);
-              unawaited(_load(picked: code));
-            },
+            options: adCurrencyChoices(card),
+            onChanged: (c) => unawaited(_chooseCurrency(c)),
           ),
+          if (_error != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              'Could not load that currency. Try again.',
+              style: type.caption.copyWith(color: colors.stateDanger),
+            ),
+          ],
         ],
       );
     }

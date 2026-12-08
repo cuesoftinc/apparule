@@ -212,6 +212,14 @@ class _EarningsBody extends ConsumerWidget {
               ],
             ),
           )
+        else if (!(status?.payoutsAvailable ?? true))
+          AppSurface(
+            child: AppInfoRow(
+              icon: LucideIcons.landmark,
+              title: l10n.payoutTitle,
+              detail: l10n.earningsPayoutsUnavailable,
+            ),
+          )
         else
           AppSurface(
             child: Column(
@@ -240,7 +248,11 @@ class _EarningsBody extends ConsumerWidget {
         AppSectionLabel(l10n.earningsRecentActivity),
         const SizedBox(height: AppSpaceTokens.s12),
         if (earnings.transactions.isEmpty)
-          const EmptyState(kind: EmptyStateKind.earningsLedger)
+          EmptyState(
+            kind: (status?.payoutsAvailable ?? true)
+                ? EmptyStateKind.earningsLedger
+                : EmptyStateKind.earningsLedgerUnpaid,
+          )
         else
           AppSurface(
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
@@ -285,18 +297,18 @@ class _RequestPayoutConfirm extends ConsumerWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final earnings = ref.watch(earningsViewModelProvider).value;
-    final available = earnings?.availableCents ?? 0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          l10n.earningsRequestPayoutBody(
-            formatMoney(available, currency: earnings?.currency ?? ''),
+        if (earnings != null)
+          Text(
+            l10n.earningsRequestPayoutBody(
+              formatMoney(earnings.availableCents, currency: earnings.currency),
+            ),
+            style: typography.body.copyWith(color: colors.textSecondary),
           ),
-          style: typography.body.copyWith(color: colors.textSecondary),
-        ),
         const SizedBox(height: AppSpaceTokens.s16),
         Button(
           label: l10n.earningsRequestPayoutConfirm,

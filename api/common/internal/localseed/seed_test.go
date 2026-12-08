@@ -627,7 +627,7 @@ func legacy(t *testing.T, db *repository.DB, store *memStore, customer string) (
 		}
 		request, err = repository.InsertOrder(ctx, tx, repository.NewOrder{PostID: post, PostCaption: "Ankara maxi skirt", PostThumbKey: key, CustomerAccountID: customer,
 			DesignerID: did, DesignerAccountID: designerAccount, Notes: "old", BudgetCents: &price,
-			Delivery: model.Delivery{RecipientName: "Old", Phone: "1", Line1: "1", City: "Lagos", State: "Lagos", Country: "NG"}, Snapshot: model.SnapshotValues{Method: "manual"}})
+			Delivery: model.Delivery{RecipientName: "Old", Phone: "1", Line1: "1", City: "Lagos", State: "Lagos", Country: "NG"}, Snapshot: model.SnapshotValues{Method: "manual"}, Currency: "NGN"})
 		if err != nil {
 			return err
 		}

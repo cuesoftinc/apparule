@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:apparule/src/core/data/reference_repository.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:flutter/foundation.dart';
 
@@ -40,32 +44,49 @@ enum ExploreCategory {
 /// The price bands of `GET /explore?price_band` (budget, mid, premium).
 enum PriceBand { budget, mid, premium }
 
-const List<({String currency, int mid, int premium})> _priceBands =
-    <({String currency, int mid, int premium})>[
-      (currency: 'NGN', mid: 2500000, premium: 10000000),
-      (currency: 'USD', mid: 50000, premium: 150000),
-      (currency: 'GBP', mid: 40000, premium: 120000),
-      (currency: 'EUR', mid: 100000, premium: 300000),
-      (currency: 'GHS', mid: 150000, premium: 500000),
-    ];
+/// The currency `GET /explore?price_band` reads its bands in, and its edges
+/// in minor units (api.md §5: budget under 25,000, mid up to 100,000,
+/// premium above). A contract fact, never a default for anyone: every other
+/// currency's edges are these converted at the API's exchange rates.
+const String _apiBandCurrency = 'NGN';
+const int _apiMidMinor = 2500000;
+const int _apiPremiumMinor = 10000000;
 
-/// The currencies the price band offers, in the order the sheet draws them.
-final List<String> kPriceCurrencies = <String>[
-  for (final band in _priceBands) band.currency,
-];
+/// Band edges in [currency]'s minor units: below the first is budget, from
+/// the first up to the second is mid, above the second is premium. The
+/// API's edges converted at [rates] and rounded to two significant figures;
+/// null while the rates are unknown or [currency] has none.
+(int, int)? bandEdges(String currency, FxTable? rates) {
+  final from = rates?.perUnit[_apiBandCurrency];
+  final to = rates?.perUnit[currency.toUpperCase()];
+  if (from == null || to == null || to <= 0) return null;
+  int convert(int minor) {
+    final major =
+        minor / math.pow(10, currencyExponent(_apiBandCurrency)) * from / to;
+    return (_twoFigures(major) * math.pow(10, currencyExponent(currency)))
+        .round();
+  }
 
-/// Band edges in minor units per currency: below the first is budget, from
-/// the first up to the second is mid, above the second is premium. Naira
-/// follows the API (25k and 100k); the rest are Apparule's own until the
-/// C37 rate table lands.
-final Map<String, (int, int)> kBandEdges = <String, (int, int)>{
-  for (final band in _priceBands) band.currency: (band.mid, band.premium),
-};
+  return (convert(_apiMidMinor), convert(_apiPremiumMinor));
+}
 
-/// The band currency the sheet starts on: the viewer's own when the band
-/// offers it, else none, and the viewer picks one.
-String? bandCurrencyFor(String? viewerCurrency) =>
-    kPriceCurrencies.contains(viewerCurrency) ? viewerCurrency : null;
+double _twoFigures(double value) {
+  if (value <= 0) return 0;
+  final step = math.pow(10, (math.log(value) / math.ln10).floor() - 1);
+  return (value / step).round() * step.toDouble();
+}
+
+/// The currencies the price row offers: every one the API's rate table
+/// prices, the viewer's own first.
+List<String> priceCurrencies(FxTable? rates, String? viewer) {
+  final codes = rates?.perUnit.keys.toList() ?? const <String>[];
+  final own = viewer?.toUpperCase();
+  return <String>[
+    if (own != null && codes.contains(own)) own,
+    for (final code in codes)
+      if (code != own) code,
+  ];
+}
 
 /// How the results are ordered.
 enum ExploreSort { bestMatch, newest, mostLiked, priceLow, priceHigh }
@@ -88,7 +109,7 @@ class ExploreFilters {
   final PriceBand? band;
 
   /// The currency the [band] is read in; only posts priced in it match.
-  /// Null until the viewer's currency or a pick names one.
+  /// Null until the viewer opens the price row, which starts on their own.
   final String? currency;
   final String? city;
   final ExploreSort sort;
@@ -137,10 +158,15 @@ class ExploreFilters {
   }
 
   /// The posts the filters keep, ordered by [sort]; a search skips the
-  /// category tags.
-  List<Post> apply(List<Post> posts, {required bool searching}) {
+  /// category tags, and a band reads its edges at [rates].
+  List<Post> apply(
+    List<Post> posts, {
+    required bool searching,
+    required FxTable? rates,
+  }) {
     final tags = category?.tags;
-    final edges = kBandEdges[currency];
+    final code = currency;
+    final edges = code == null ? null : bandEdges(code, rates);
     final kept = <Post>[
       for (final post in posts)
         if ((searching || tags == null || post.styleTags.any(tags.contains)) &&

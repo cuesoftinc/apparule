@@ -113,9 +113,9 @@ func TestExplorePriceBandsStayInTheirOwnCurrency(t *testing.T) {
 		return nil
 	})
 
-	captions := func(band, cur string) map[string]bool {
+	captions := func(band string) map[string]bool {
 		t.Helper()
-		page, err := e.s.Explore(ctx, viewer, repository.ExploreFilter{PriceBand: band, PriceCurrency: cur}, "", 50)
+		page, err := e.s.Explore(ctx, viewer, repository.ExploreFilter{PriceBand: band}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,17 +125,12 @@ func TestExplorePriceBandsStayInTheirOwnCurrency(t *testing.T) {
 		}
 		return got
 	}
-	for key, want := range map[[2]string][]string{
-		{"budget", "NGN"}:  {"ngn-budget"},
-		{"mid", "NGN"}:     {"ngn-mid-low", "ngn-mid-high"},
-		{"premium", "NGN"}: {"ngn-premium"},
-		{"budget", "USD"}:  {"usd-50"},
-		{"premium", "USD"}: {"usd-5000"},
-		{"budget", "GBP"}:  {"gbp-300"},
-		{"mid", "GBP"}:     {},
+	for band, want := range map[string][]string{
+		"budget":  {"ngn-budget"},
+		"mid":     {"ngn-mid-low", "ngn-mid-high"},
+		"premium": {"ngn-premium"},
 	} {
-		band := key[0]
-		got := captions(key[0], key[1])
+		got := captions(band)
 		if len(got) != len(want) {
 			t.Fatalf("band %s: got %v, want %v", band, got, want)
 		}
@@ -145,13 +140,7 @@ func TestExplorePriceBandsStayInTheirOwnCurrency(t *testing.T) {
 			}
 		}
 	}
-	if got := captions("", ""); len(got) != len(items) {
+	if got := captions(""); len(got) != len(items) {
 		t.Fatalf("no band returns every post, in every currency: %v", got)
-	}
-	// A band without a currency, or in one with no bands, assumes none.
-	for _, cur := range []string{"", "JPY"} {
-		if got := captions("budget", cur); len(got) != len(items) {
-			t.Fatalf("band with currency %q filters nothing: %v", cur, got)
-		}
 	}
 }

@@ -14,26 +14,10 @@ class CurrencyChoice {
   final String name;
 }
 
-/// The picker rows of the currencies ads are sold in, with their names.
-const List<CurrencyChoice> kCurrencyChoices = <CurrencyChoice>[
-  CurrencyChoice(currency: 'NGN', name: 'Naira'),
-  CurrencyChoice(currency: 'USD', name: 'Dollar'),
-  CurrencyChoice(currency: 'GBP', name: 'Pound'),
-  CurrencyChoice(currency: 'EUR', name: 'Euro'),
-  CurrencyChoice(currency: 'GHS', name: 'Cedi'),
-  CurrencyChoice(currency: 'KES', name: 'Shilling'),
-  CurrencyChoice(currency: 'ZAR', name: 'Rand'),
-];
-
-/// The picker row for [code]: its name, or its symbol when it has none.
-CurrencyChoice currencyChoiceFor(String code) => kCurrencyChoices.firstWhere(
-  (choice) => choice.currency == code,
-  orElse: () => CurrencyChoice(currency: code, name: currencySymbol(code)),
-);
-
 /// CurrencyPicker — the Figma `Currency Picker` (285:3238): the currencies
-/// a flow offers (the rate card's, never a fixed list) as radio rows showing
-/// the symbol and the name.
+/// a flow offers as radio rows showing the symbol and the name. The caller
+/// passes the [options] its source serves (the ads rate card's); the picker
+/// assumes none.
 class CurrencyPicker extends StatelessWidget {
   const CurrencyPicker({
     required this.selected,

@@ -9,7 +9,8 @@ import type { DeliveryAddress } from "@/models";
 import { FormRow } from "./FormRow";
 import { Input } from "./Input";
 import { Select } from "./Select";
-import { COUNTRIES } from "@/lib/countries";
+import { useCountries } from "@/controllers/use-countries";
+import { countryOptions } from "@/models/entities/reference";
 
 export const NG_STATES = [
   "Abia",
@@ -77,6 +78,7 @@ export function AddressFieldset({
   // Programmatic label→control association (semantic-forms rule).
   const idBase = useId();
   const fieldId = (name: string) => `${idBase}-${name}`;
+  const countries = useCountries();
 
   return (
     <fieldset
@@ -172,7 +174,7 @@ export function AddressFieldset({
       >
         <Select
           aria-label="Country"
-          options={COUNTRIES}
+          options={countryOptions(countries, value.country)}
           value={value.country || undefined}
           onValueChange={(country) => set({ country })}
           placeholder="Select your country"

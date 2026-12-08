@@ -215,19 +215,34 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 // cannot be read share one unattributed source, as SSO starts do. The binding is
 // a secret the client made: the code can be tried only with it, so a request by
 // someone else neither ends a code already sent nor lets them guess it.
+//
+// The review address (REVIEW_SIGNIN_EMAIL) goes through the same checks, limits
+// and write, but what it stores is a code nobody holds, nothing is sent, and the
+// answer waits as long as a send takes, so neither the answer nor its timing
+// tells it from another address.
 func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sourceHash string) error {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) {
 		return invalid("A valid email address is required")
 	}
+	a := s.Config.Auth
+	review := a.IsReviewSignInEmail(email)
 	if !auth.ValidEmailBinding(binding) {
+		if review {
+			AuditReviewRequestRefused(ctx, ReviewRefusalMalformedBinding, sourceHash)
+		}
 		return newErr(http.StatusBadRequest, "invalid_binding", "The sign-in request is not valid")
 	}
 	if s.Mailer == nil {
+		if review {
+			AuditReviewRequestRefused(ctx, ReviewRefusalEmailUnavailable, sourceHash)
+		}
 		return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now")
 	}
-	a := s.Config.Auth
 	code, err := auth.NewEmailCode()
+	if review && err == nil {
+		code, err = reviewPlaceholder()
+	}
 	if err != nil {
 		return err
 	}
@@ -240,11 +255,13 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	}
 	now := s.Now()
 	var refused error
+	var verdict repository.EmailCodeVerdict
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
 			return err
 		}
-		verdict, err := repository.CountEmailCodes(ctx, tx, email, sourceHash, now, limits)
+		var err error
+		verdict, err = repository.CountEmailCodes(ctx, tx, email, sourceHash, now, limits)
 		if err != nil {
 			return err
 		}
@@ -262,15 +279,27 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		return err
 	}
 	if refused != nil {
+		if review {
+			AuditReviewRequestRefused(ctx, reviewVerdictReason[verdict], sourceHash)
+		}
 		return refused
 	}
+	if review {
+		auditReview(ctx, slog.LevelInfo, EventReviewRequested, "review sign-in code requested; nothing sent", "source", sourceHash)
+		s.pace.wait(ctx)
+		return nil
+	}
 	minutes := int(a.EmailCodeTTL / time.Minute)
+	started := time.Now()
 	sendErr := s.Mailer.Send(ctx, mail.Message{
 		To:      email,
 		Subject: "Your Apparule sign-in code",
 		Text: fmt.Sprintf("Your Apparule sign-in code is %s. It expires in %d minutes and works once. "+
 			"If you did not ask for it, you can ignore this email.", code, minutes),
 	})
+	if sendErr == nil && !mail.Reserved(email) { // a reserved address is never sent to, so it is not a send's timing
+		s.pace.observe(time.Since(started))
+	}
 	if sendErr != nil {
 		slog.ErrorContext(ctx, "email code not sent", "error", sendErr)
 		detached := context.WithoutCancel(ctx) // a cancelled request still removes the code it could not send
@@ -297,14 +326,27 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 // like any other, so nothing tells a guesser that a code is live. The address
 // lock serializes the count and the guess, so parallel calls cannot slip past
 // it. A first sign-in creates the account.
+//
+// For the review address the fixed review code (compared in constant time)
+// stands in for the code that was never sent: it redeems a live code of the
+// binding exactly as an emailed code would, so it needs a code request first and
+// takes the same expiry, attempt cap and daily limit. It opens only the one
+// account the seed marked for review, plain, and never creates one; any other
+// account at that address takes it as a wrong guess.
 func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
+	a := s.Config.Auth
+	review := a.IsReviewSignInEmail(email)
 	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
+		if review {
+			AuditReviewFailed(ctx, ReviewRefusalMalformedBinding)
+		}
 		return "", auth.ErrEmailCodeInvalid
 	}
-	a := s.Config.Auth
+	fixed := a.ReviewSignInCodeMatches(code)
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
-	good := false
+	good, viaReview := false, false
+	var reviewID, refusal string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		now := s.Now()
 		if err := repository.LockEmailCodes(ctx, tx, email); err != nil {
@@ -325,14 +367,44 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 					return repository.ConsumeEmailCodes(ctx, tx, email, now)
 				}
 			}
+			if review && fixed && len(live) > 0 {
+				if reviewID, refusal, err = repository.ReviewAccountAt(ctx, tx, email); err != nil {
+					return err
+				}
+				if refusal == "" {
+					good, viaReview = true, true
+					return repository.ConsumeEmailCodes(ctx, tx, email, now)
+				}
+			}
 		}
 		return repository.RecordEmailCodeFailure(ctx, tx, live) // commits the guess
 	})
 	switch {
 	case err != nil:
 		return "", err
+	case review && refusal != "":
+		auditReview(ctx, slog.LevelError, EventReviewRefused, "review sign-in refused: the account at the review address is not the review account",
+			"reason", refusal, "account", reviewID)
+		return "", auth.ErrEmailCodeInvalid
+	case review && !good:
+		why := ReviewFailedWrongCode
+		if fixed {
+			why = ReviewFailedNoLiveRequest // the right code, but no request of this binding is live: never asked, expired or spent
+		}
+		AuditReviewFailed(ctx, why)
+		return "", auth.ErrEmailCodeInvalid
 	case !good:
 		return "", auth.ErrEmailCodeInvalid
+	}
+	if viaReview {
+		token, err := s.IssueSession(ctx, reviewID)
+		switch {
+		case err == nil:
+			auditReview(ctx, slog.LevelInfo, EventReviewSignedIn, "review sign-in: signed in with the review code", "account", reviewID)
+		case errors.Is(err, auth.ErrAccountDisabled):
+			auditReview(ctx, slog.LevelError, EventReviewRefused, "review sign-in refused: the review account is suspended", "reason", "suspended", "account", reviewID)
+		}
+		return token, err
 	}
 	var accountID string
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {

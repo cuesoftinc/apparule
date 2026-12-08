@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/data/reel_json.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
@@ -65,11 +66,13 @@ class ReelRepositoryApi implements ReelRepository {
     String? posterAsset,
     String? videoPath,
     String? caption,
-    String? lookPostId,
+    Post? look,
     ClipChoices? choices,
     void Function(ReelPostStage stage, double? fraction)? onStage,
   }) async {
     onStage?.call(ReelPostStage.uploading, 0);
+    final price = look?.basePriceCents;
+    final turnaround = look?.turnaroundDays ?? 0;
     final mediaId = await _uploader.upload(
       UploadSource((videoPath ?? posterAsset)!),
       kind: 'reel',
@@ -87,6 +90,12 @@ class ReelRepositoryApi implements ReelRepository {
           'media': <Map<String, Object?>>[
             <String, Object?>{'media_id': mediaId, 'alt_text': caption ?? ''},
           ],
+          if (price != null)
+            'price': <String, Object?>{
+              'amount_minor': price,
+              'currency': look!.currency,
+            },
+          if (turnaround > 0) 'turnaround_days': turnaround,
         },
       ),
     );

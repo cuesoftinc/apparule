@@ -336,6 +336,8 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       viewerRole: OrderRole.customer,
       notes: notes,
       budgetCents: budgetCents,
+      // The summary carries no price: the dev set's currency stands in.
+      currency: 'NGN',
       delivery: delivery,
       // Frozen copy — later vault changes never mutate the order.
       snapshot: snapshot,

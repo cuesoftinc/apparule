@@ -113,29 +113,20 @@ class AdsRepositoryFake implements AdsRepository {
   ];
 
   /// Like `GET /ads/rate-card`: the card in the currency asked for, a
-  /// `currency_unsupported` refusal for one ads are not sold in, and with
-  /// no currency a card that names none and lists the currencies to pick.
+  /// `currency_unsupported` refusal for one ads are not sold in.
   @override
-  Future<RateCard> rateCard({String? currency}) async {
+  Future<RateCard> rateCard({String? currency, String? region}) async {
     final code = currency?.trim().toUpperCase() ?? '';
-    if (code.isEmpty) {
-      return const RateCard(
-        currency: '',
-        currencies: _currencies,
-        minimumMinor: 0,
-        feedCpmMinor: 0,
-        storyCpmMinor: 0,
-      );
-    }
-    if (!_currencies.any((c) => c.code == code)) {
+    if (code.isNotEmpty && !_currencies.any((c) => c.code == code)) {
       throw ApiFailure(
         'That currency isn’t available for ads',
         status: 422,
         code: 'currency_unsupported',
       );
     }
+    // With no currency named, the sample advertiser's own (the first listed).
     return RateCard(
-      currency: code,
+      currency: code.isEmpty ? _currencies.first.code : code,
       currencies: _currencies,
       minimumMinor: minimumMinor,
       feedCpmMinor: _cpmMinor,

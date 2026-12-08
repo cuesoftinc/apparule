@@ -185,7 +185,7 @@ void main() {
             }
           });
 
-          testWidgets('Skeleton kinds, tones and the ten row layouts', (
+          testWidgets('Skeleton kinds, tones and the nine row layouts', (
             tester,
           ) async {
             for (final row in SkeletonRowKind.values) {
@@ -370,28 +370,36 @@ void main() {
             expect(minor, 1250000);
           });
 
-          testWidgets('CurrencyPicker draws four symbols, never codes', (
-            tester,
-          ) async {
-            String? chosen;
-            await pump(
+          testWidgets(
+            'CurrencyPicker draws its options as symbols, never codes',
+            (
               tester,
-              SizedBox(
-                width: 393,
-                child: CurrencyPicker(
-                  selected: 'NGN',
-                  options: kCurrencyChoices.take(4).toList(),
-                  onChanged: (c) => chosen = c,
+            ) async {
+              String? chosen;
+              await pump(
+                tester,
+                SizedBox(
+                  width: 393,
+                  child: CurrencyPicker(
+                    selected: 'NGN',
+                    onChanged: (c) => chosen = c,
+                    options: const <CurrencyChoice>[
+                      CurrencyChoice(currency: 'NGN', name: 'Naira'),
+                      CurrencyChoice(currency: 'USD', name: 'Dollar'),
+                      CurrencyChoice(currency: 'GBP', name: 'Pound'),
+                      CurrencyChoice(currency: 'EUR', name: 'Euro'),
+                    ],
+                  ),
                 ),
-              ),
-            );
-            for (final symbol in <String>['₦', r'$', '£', '€']) {
-              expect(find.text(symbol), findsOneWidget);
-            }
-            expect(find.text('NGN'), findsNothing);
-            await tester.tap(find.text('Pound'));
-            expect(chosen, 'GBP');
-          });
+              );
+              for (final symbol in <String>['₦', r'$', '£', '€']) {
+                expect(find.text(symbol), findsOneWidget);
+              }
+              expect(find.text('NGN'), findsNothing);
+              await tester.tap(find.text('Pound'));
+              expect(chosen, 'GBP');
+            },
+          );
 
           testWidgets('Calendar day kinds and the range grid', (tester) async {
             final picked = <DateTime>[];

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -135,25 +136,18 @@ func adMinBudget(rates map[string]int64, placements []string) int64 {
 	return top * adMinImpressions / 1000
 }
 
-func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*model.AdRateCard, error) {
+// RateCard is GET /ads/rate-card. With no cur it is in the advertiser's own
+// currency: the profile country's, else that of region (the caller's own
+// region, an ISO 3166 code), never an assumed one. When neither names a
+// priced currency the card has no currency and no prices, only the
+// supported currencies to choose from.
+func (s *Services) RateCard(ctx context.Context, p *Principal, cur, region string) (*model.AdRateCard, error) {
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}
-	// No currency named: the card names none and lists the currencies to
-	// pick (C72), with no prices; none is assumed.
 	cur = strings.ToUpper(strings.TrimSpace(cur))
-	out := &model.AdRateCard{Currency: cur, Placements: []model.AdRatePlacement{}}
+	out := &model.AdRateCard{Placements: []model.AdRatePlacement{}, SupportedCurrencies: []model.AdSupportedCurrency{}}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		if cur != "" {
-			rates, err := adRates(ctx, tx, cur)
-			if err != nil {
-				return err
-			}
-			for _, pl := range []string{ads.PlacementFeed, ads.PlacementStory} {
-				out.Placements = append(out.Placements, model.AdRatePlacement{Placement: pl, CPMMinor: rates[pl], MinBudgetMinor: adMinBudget(rates, []string{pl})})
-			}
-			out.MinBudgetMinor = adMinBudget(rates, []string{ads.PlacementFeed, ads.PlacementStory})
-		}
 		codes, err := repository.AdRateCurrencies(ctx, tx)
 		if err != nil {
 			return err
@@ -165,9 +159,38 @@ func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*mod
 			provider := s.adProvider(c)
 			out.SupportedCurrencies = append(out.SupportedCurrencies, model.AdSupportedCurrency{Currency: c, Provider: provider, Available: s.adProviderAvailable(provider)})
 		}
+		if cur == "" {
+			if cur, err = advertiserCurrency(ctx, tx, p, codes, region); err != nil || cur == "" {
+				return err
+			}
+		}
+		out.Currency = cur
+		rates, err := adRates(ctx, tx, cur)
+		if err != nil {
+			return err
+		}
+		for _, pl := range []string{ads.PlacementFeed, ads.PlacementStory} {
+			out.Placements = append(out.Placements, model.AdRatePlacement{Placement: pl, CPMMinor: rates[pl], MinBudgetMinor: adMinBudget(rates, []string{pl})})
+		}
+		out.MinBudgetMinor = adMinBudget(rates, []string{ads.PlacementFeed, ads.PlacementStory})
 		return nil
 	})
 	return out, err
+}
+
+// advertiserCurrency is the currency of the advertiser's profile country
+// when ads are priced in it, else that of region when they are, else "".
+func advertiserCurrency(ctx context.Context, tx pgx.Tx, p *Principal, codes []string, region string) (string, error) {
+	facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+	if err != nil {
+		return "", err
+	}
+	for _, place := range []string{facts.Country, region} {
+		if c, ok := country(place); ok && c.Currency != "" && currency.Known(c.Currency) && slices.Contains(codes, c.Currency) {
+			return c.Currency, nil
+		}
+	}
+	return "", nil
 }
 
 // ── Validation ──────────────────────────────────────────────────────────

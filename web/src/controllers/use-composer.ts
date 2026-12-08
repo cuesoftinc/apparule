@@ -11,6 +11,7 @@ import { inputToMinor } from "@/lib/format";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
+import { composerDraftKey } from "@/lib/composer-draft";
 
 /**
  * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
@@ -65,7 +66,7 @@ const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 export const CAPTION_MAX = 380;
 export const FABRIC_MAX = 100;
 
-const draftKey = (username: string) => `apparule.composer.draft.${username}`;
+const draftKey = composerDraftKey;
 
 type SavedDraft = Omit<ComposerDetails, "altText"> & { altText?: string };
 
@@ -87,8 +88,8 @@ export function useComposer({
   username: string;
   designerName: string;
   /**
-   * The designer's own currency, the one a price is set in (C72); null when
-   * none is known, and then the look is quoted on request.
+   * The designer's own currency (their profile country's); null when it is
+   * not known, and then the look can only be quoted on request.
    */
   currency: string | null;
   onPublished?: (post: Post) => void;
@@ -277,15 +278,17 @@ export function useComposer({
     if (!live()) return null;
     const alt = details.altText.trim() || defaultAlt;
     const notes = details.fabricNotes.trim();
+    const priceMinor =
+      details.quote || !currency ? null : inputToMinor(details.price, currency);
     try {
       const post = await postsRepo.create({
         caption: [details.caption.trim(), notes].filter(Boolean).join("\n"),
         style_tags: details.styleTags.map((t) => t.toLowerCase()),
-        base_price_cents:
-          details.quote || !currency
+        base_price_cents: priceMinor,
+        price:
+          priceMinor === null
             ? null
-            : inputToMinor(details.price, currency),
-        currency: details.quote || !currency ? "" : currency,
+            : { amount_minor: priceMinor, currency: currency! },
         turnaround_days: turnaroundDays,
         media: photos.map((p) => ({
           url: uploaded.get(p.localId)!.url,
@@ -317,10 +320,10 @@ export function useComposer({
     canPublish,
     photos,
     details,
-    currency,
     defaultAlt,
     turnaroundDays,
     username,
+    currency,
     onPublished,
     router,
   ]);

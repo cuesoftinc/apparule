@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Try On reads each look's fabrics, colours and fit points from the API.
+- Advertisers choose a priced currency when their country has none.
+- Store release scripts for iPhone, iPad and Android, with a check that no secret is passed on a command line.
+- Link cards use Apparule violet, the wordmark and a look photo.
 - Landing page adds a fashion weeks calendar linking to event pages.
 - Upload gate refuses non-fashion and unsafe photos and videos before storing them.
 - Video check scores every 0.5 seconds and every cut to a new picture.
@@ -192,6 +196,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Reel creation and Reel comments use the real API in store builds.
+- Your Body and the events avatar read the signed-in account from the API.
+- Payout banks come from the API for the country on the profile.
+- Prices show in the look's own currency, never an assumed one.
+- Picture grids share one tile shape and a 2 px gap on web and app.
+- Landing card pictures are equal height in every grid.
+- Buttons stay still; cards holding controls fade in plainly.
+- Each web element uses one text colour and one background.
 - Footer legal line now credits Cuesoft Inc. as the maker of Apparule™.
 - `NEXT_PUBLIC_TEST_MODE` is switched on with `true` instead of `1`.
 - Docs describe provisioning without naming internal repositories.
@@ -508,6 +520,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Messages switch in Settings silences direct, group and request messages.
+- A profile address opens that profile on the web.
+- Scheduled jobs answer inside the scheduler's 60 s deadline.
+- Rate limits count each visitor by their own address.
+- Kafka clients redial quietly while the network comes up.
+- Deploys pull service images from Artifact Registry by digest.
 - Late settle answers are logged as dispatched and confirmed by a later pass.
 - Commerce and segmentation connect to Kafka as soon as the network is up.
 - Commerce and segmentation Kafka connects take a bounded share of NAT ports.

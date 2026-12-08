@@ -3,7 +3,11 @@
 // (mock-ahead-of-contract).
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
-import type { DesignerProfile, Earnings } from "../entities/designer";
+import type {
+  DesignerProfile,
+  Earnings,
+  PayoutBanks,
+} from "../entities/designer";
 import type { BankResolution, UserSummary } from "../entities/profile";
 import { pollUntil } from "./upload";
 
@@ -90,6 +94,9 @@ export const designerRepo = {
         apiFetch<DesignerProfile["payout_account"]>(
           "/v1/designer/payout-account",
         ),
+
+  /** GET /api/v1/designer/banks — where payouts reach for this designer. */
+  banks: () => apiFetch<PayoutBanks>("/v1/designer/banks"),
 
   /** GET /api/v1/designer/earnings — balance + payout history. */
   earnings: () => apiFetch<Earnings>("/v1/designer/earnings"),

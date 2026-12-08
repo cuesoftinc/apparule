@@ -20,7 +20,6 @@ type MediaURL func(key string) string
 
 type DesignerRow struct {
 	model.DesignerProfile
-	BankCode        *string
 	PayoutAttemptID *string
 }
 
@@ -38,7 +37,7 @@ func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	var location []byte
 	pa := &d.PayoutAccount
 	err := r.Scan(&d.ID, &d.AccountID, &d.Username, &d.DisplayName, &d.Bio, &d.AvatarURL, &d.Verified,
-		&pa.KYCState, &pa.Reason, &pa.ProviderRef, &d.BankCode, &pa.BankName, &pa.AccountLast4, &pa.AccountName,
+		&pa.KYCState, &pa.Reason, &pa.ProviderRef, &pa.BankCode, &pa.BankName, &pa.AccountLast4, &pa.AccountName,
 		&d.PayoutAttemptID, &location, &d.FollowersCount, &d.FollowingCount, &d.PostsCount)
 	if err != nil {
 		return nil, translate(err)
@@ -206,45 +205,28 @@ func FeedIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string
 
 // ExploreFilter is GET /explore's query (api.md §5).
 type ExploreFilter struct {
-	Q         string
-	Tags      []string
-	PriceBand string
-	// PriceCurrency is the currency PriceBand is read in; a band without
-	// one filters nothing.
-	PriceCurrency     string
+	Q                 string
+	Tags              []string
+	PriceBand         string
 	MaxTurnaroundDays int
 	NearMe            bool
 }
 
-// PriceBandEdges are each band currency's edges in minor units: below the
-// first is budget, from the first to the second is mid, above the second is
-// premium. The clients draw the same table (discover-filters.ts,
-// explore_filters.dart); no exchange rate applies until C37's daily rate.
-var PriceBandEdges = map[string][2]int64{
-	"NGN": {2_500_000, 10_000_000},
-	"USD": {50_000, 150_000},
-	"GBP": {40_000, 120_000},
-	"EUR": {100_000, 300_000},
-	"GHS": {150_000, 500_000},
-}
-
-// priceBandCondition filters a band within its own currency: only a post
-// priced in that currency is compared against the band's edges, and a band
-// with no currency, or one with no edges, filters nothing (none is assumed).
-func priceBandCondition(band, currency string) (string, []any) {
-	edges, ok := PriceBandEdges[currency]
-	if !ok {
-		return "", nil
-	}
+// priceBandCondition filters a band within its own currency: the bands are
+// NGN amounts (budget <25k, mid 25-100k, premium >100k, api.md §5), a post
+// in another currency is never compared against them, and no exchange rate
+// applies until C37's daily rate lands.
+func priceBandCondition(band string) string {
+	const ngn = `p.currency = 'NGN' AND `
 	switch band {
 	case "budget":
-		return `p.currency = ? AND p.base_price_cents < ?`, []any{currency, edges[0]}
+		return ngn + `p.base_price_cents < 2500000`
 	case "mid":
-		return `p.currency = ? AND p.base_price_cents BETWEEN ? AND ?`, []any{currency, edges[0], edges[1]}
+		return ngn + `p.base_price_cents BETWEEN 2500000 AND 10000000`
 	case "premium":
-		return `p.currency = ? AND p.base_price_cents > ?`, []any{currency, edges[1]}
+		return ngn + `p.base_price_cents > 10000000`
 	}
-	return "", nil
+	return ""
 }
 
 // ExploreIDs ranks explore: filtered, newest first; near_me orders by
@@ -263,11 +245,7 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 	if len(f.Tags) > 0 {
 		add(`p.style_tags && ?`, f.Tags)
 	}
-	if cond, values := priceBandCondition(f.PriceBand, f.PriceCurrency); cond != "" {
-		for _, v := range values {
-			args = append(args, v)
-			cond = strings.Replace(cond, "?", "$"+itoa(len(args)), 1)
-		}
+	if cond := priceBandCondition(f.PriceBand); cond != "" {
 		where = append(where, cond)
 	}
 	if f.MaxTurnaroundDays > 0 {
@@ -311,7 +289,7 @@ type NewPost struct {
 	Caption        string
 	StyleTags      []string
 	BasePriceCents *int64
-	Currency       string // empty only for a post with no price
+	Currency       string // empty: none (the post has no price)
 	TurnaroundDays int
 }
 

@@ -24,6 +24,8 @@ extension CapabilityCopy on Capability {
     Capability.live => AppIcons.radio,
     Capability.adsMedia => AppIcons.megaphone,
     Capability.realtime => AppIcons.radio,
+    Capability.tryOnRender => AppIcons.tryOn,
+    Capability.bodyViews => AppIcons.tryOn,
   };
 
   String get unavailableTitle => switch (this) {
@@ -33,6 +35,8 @@ extension CapabilityCopy on Capability {
     Capability.live => 'Live isn’t available yet',
     Capability.adsMedia => 'Ads aren’t available yet',
     Capability.realtime => 'Live updates aren’t available yet',
+    Capability.tryOnRender => 'Try-on previews aren’t available yet',
+    Capability.bodyViews => '3D body views aren’t available yet',
   };
 
   String get unavailableBody => switch (this) {
@@ -44,6 +48,9 @@ extension CapabilityCopy on Capability {
     Capability.adsMedia =>
       'Your existing campaigns and receipts stay as they are.',
     Capability.realtime => 'New messages show up when you open them.',
+    Capability.tryOnRender =>
+      'The fit read on your measurements works as usual.',
+    Capability.bodyViews => 'Your measurements work as usual.',
   };
 }
 

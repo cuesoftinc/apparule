@@ -220,7 +220,7 @@ func (h *Handlers) Feed(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) Explore(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	f := service.ExploreFilter(q.Get("q"), q.Get("tags"), q.Get("price_band"), q.Get("price_currency"), q.Get("max_turnaround_days"), q.Get("near_me"))
+	f := service.ExploreFilter(q.Get("q"), q.Get("tags"), q.Get("price_band"), q.Get("max_turnaround_days"), q.Get("near_me"))
 	out, err := h.S.Explore(r.Context(), principal(r), f, q.Get("cursor"), paging(r).Limit)
 	h.respond(w, r, http.StatusOK, out, err)
 }

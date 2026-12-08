@@ -16,7 +16,6 @@ interface PostBody {
   caption?: string;
   style_tags?: string[];
   base_price_cents?: number | null;
-  currency?: string;
   price?: { amount_minor: number; currency: string };
   turnaround_days?: number;
   media?: { url?: string; media_id?: string; alt_text: string }[];
@@ -98,7 +97,7 @@ export async function POST(request: Request) {
       base_price_cents: body.price
         ? body.price.amount_minor
         : (body.base_price_cents ?? null),
-      currency: body.price ? body.price.currency : body.currency,
+      currency: body.price?.currency,
       turnaround_days: body.turnaround_days ?? 14,
       media: (body.media ?? []).map((m) => ({
         url: m.url ?? `/api/mock/v1/media/${m.media_id}`,

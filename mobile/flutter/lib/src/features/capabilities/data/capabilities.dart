@@ -17,15 +17,23 @@ enum Capability {
   reels('reels'),
   live('live'),
   adsMedia('ads_media'),
-  realtime('realtime');
+  realtime('realtime'),
+
+  /// A look's draped render on Try On.
+  tryOnRender('try_on_render'),
+
+  /// The rendered views (and live model) of a person's own body.
+  bodyViews('body_views');
 
   const Capability(this.wire);
 
   final String wire;
 }
 
-/// Which optional parts the server runs. Only a part the server says is off
-/// (`false`) is off; a missing key reads as on.
+/// Which optional parts the server runs. Of the parts every server had from
+/// the start, only one it says is off (`false`) is off and a missing key
+/// reads as on; the renders ([tryOnRender], [bodyViews]) are on only where
+/// the server says `true`, since a server that predates them serves none.
 @immutable
 class Capabilities {
   const Capabilities({
@@ -36,6 +44,8 @@ class Capabilities {
     this.adsMedia = true,
     this.realtime = true,
     this.postsSnapshot = false,
+    this.tryOnRender = true,
+    this.bodyViews = true,
   });
 
   factory Capabilities.fromJson(Map<String, dynamic> json) => Capabilities(
@@ -46,6 +56,8 @@ class Capabilities {
     adsMedia: json['ads_media'] != false,
     realtime: json['realtime'] != false,
     postsSnapshot: json['posts_snapshot'] == true,
+    tryOnRender: json['try_on_render'] == true,
+    bodyViews: json['body_views'] == true,
   );
 
   /// Every part on: the fakes and tests.
@@ -63,6 +75,8 @@ class Capabilities {
   final bool live;
   final bool adsMedia;
   final bool realtime;
+  final bool tryOnRender;
+  final bool bodyViews;
 
   Map<String, bool> toJson() => <String, bool>{
     for (final capability in Capability.values)
@@ -77,6 +91,8 @@ class Capabilities {
     Capability.live => live,
     Capability.adsMedia => adsMedia,
     Capability.realtime => realtime,
+    Capability.tryOnRender => tryOnRender,
+    Capability.bodyViews => bodyViews,
   };
 
   @override
@@ -88,7 +104,9 @@ class Capabilities {
       other.live == live &&
       other.adsMedia == adsMedia &&
       other.realtime == realtime &&
-      other.postsSnapshot == postsSnapshot;
+      other.postsSnapshot == postsSnapshot &&
+      other.tryOnRender == tryOnRender &&
+      other.bodyViews == bodyViews;
 
   @override
   int get hashCode => Object.hash(
@@ -99,6 +117,8 @@ class Capabilities {
     adsMedia,
     realtime,
     postsSnapshot,
+    tryOnRender,
+    bodyViews,
   );
 }
 

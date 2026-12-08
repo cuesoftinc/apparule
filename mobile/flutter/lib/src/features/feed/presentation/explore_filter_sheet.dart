@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
@@ -10,19 +11,23 @@ import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens the Discover filter sheet over [current]; resolves the filters the
-/// viewer applied, or null when the sheet was dismissed.
+/// viewer applied, or null when the sheet was dismissed. The price row
+/// offers the currencies the API's [rates] price, starting on the
+/// [viewerCurrency]; with no rates yet it is left out.
 Future<ExploreFilters?> showExploreFilterSheet(
   BuildContext context, {
   required ExploreFilters current,
   required List<String> cities,
-  String? bandCurrency,
+  required FxTable? rates,
+  required String? viewerCurrency,
 }) => Sheet.show<ExploreFilters>(
   context,
   title: context.l10n.discoverFilterTitle,
   child: _FilterSheet(
     initial: current,
     cities: cities,
-    bandCurrency: bandCurrency,
+    rates: rates,
+    viewerCurrency: viewerCurrency,
   ),
 );
 
@@ -30,23 +35,27 @@ class _FilterSheet extends StatefulWidget {
   const _FilterSheet({
     required this.initial,
     required this.cities,
-    this.bandCurrency,
+    required this.rates,
+    required this.viewerCurrency,
   });
 
   final ExploreFilters initial;
   final List<String> cities;
-
-  /// The band currency a fresh sheet starts on (the viewer's own when the
-  /// band offers it); null leaves the pick to the viewer.
-  final String? bandCurrency;
+  final FxTable? rates;
+  final String? viewerCurrency;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
 }
 
 class _FilterSheetState extends State<_FilterSheet> {
-  late ExploreFilters _filters = widget.initial.currency == null
-      ? widget.initial.copyWith(currency: widget.bandCurrency)
+  late final List<String> _currencies = priceCurrencies(
+    widget.rates,
+    widget.viewerCurrency,
+  );
+  late ExploreFilters _filters =
+      widget.initial.currency == null && _currencies.isNotEmpty
+      ? widget.initial.copyWith(currency: _currencies.first)
       : widget.initial;
 
   @override
@@ -55,7 +64,7 @@ class _FilterSheetState extends State<_FilterSheet> {
     final colors = context.appColors;
     final type = context.appType;
     final currency = _filters.currency;
-    final edges = currency == null ? null : kBandEdges[currency];
+    final edges = currency == null ? null : bandEdges(currency, widget.rates);
     String money(int minor) => formatMoney(minor, currency: currency!);
 
     Widget section(String title, Widget body) => Padding(
@@ -156,22 +165,22 @@ class _FilterSheetState extends State<_FilterSheet> {
               ),
           ]),
         ),
-        section(
-          l10n.discoverFilterPrice,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              chips(<Widget>[
-                for (final currency in kPriceCurrencies)
-                  AppChip(
-                    label: currencySymbol(currency),
-                    selected: _filters.currency == currency,
-                    onPressed: () => setState(
-                      () => _filters = _filters.copyWith(currency: currency),
+        if (bandLabels.isNotEmpty)
+          section(
+            l10n.discoverFilterPrice,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                chips(<Widget>[
+                  for (final code in _currencies)
+                    AppChip(
+                      label: currencySymbol(code),
+                      selected: currency == code,
+                      onPressed: () => setState(
+                        () => _filters = _filters.copyWith(currency: code),
+                      ),
                     ),
-                  ),
-              ]),
-              if (bandLabels.isNotEmpty) ...<Widget>[
+                ]),
                 const SizedBox(height: AppSpaceTokens.s12),
                 chips(<Widget>[
                   for (final entry in bandLabels.entries)
@@ -187,9 +196,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ),
                 ]),
               ],
-            ],
+            ),
           ),
-        ),
         if (widget.cities.isNotEmpty)
           section(
             l10n.discoverFilterCity,
@@ -230,7 +238,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           kind: ButtonKind.quiet,
           expand: true,
           onPressed: () => setState(
-            () => _filters = ExploreFilters(currency: widget.bandCurrency),
+            () => _filters = ExploreFilters(currency: _currencies.firstOrNull),
           ),
         ),
       ],

@@ -12,9 +12,11 @@ import 'package:dio/dio.dart';
 /// The viewer's designer state and names come from `GET /me`. Verification is
 /// asynchronous server-side (the account reads `pending` until commerce
 /// resolves it with Paystack), so resolveBank and attachPayoutAccount
-/// poll the account a few times. What the API has no route for stays out:
-/// the bank list is the seeded set the API accepts, and [requestPayout] has
-/// no route (payouts settle server-side).
+/// poll the account a few times. The bank list is the payment provider's for
+/// the designer's own profile country (`GET /designer/banks`, which says
+/// where payouts can be added today), and the API checks a submitted bank
+/// against that same list. [requestPayout] has no route (payouts settle
+/// server-side).
 class EarningsRepositoryApi implements EarningsRepository {
   EarningsRepositoryApi({
     required this._dio,
@@ -26,15 +28,7 @@ class EarningsRepositoryApi implements EarningsRepository {
   static const String _profilePath = '/api/v1/designer-profile';
   static const String _earningsPath = '/api/v1/designer/earnings';
   static const String _payoutPath = '/api/v1/designer/payout-account';
-
-  /// The five banks the API accepts (its seeded NG list).
-  static const List<BankOption> bankOptions = <BankOption>[
-    BankOption(code: '058', name: 'GTBank'),
-    BankOption(code: '044', name: 'Access Bank'),
-    BankOption(code: '057', name: 'Zenith Bank'),
-    BankOption(code: '011', name: 'First Bank'),
-    BankOption(code: '033', name: 'UBA'),
-  ];
+  static const String _banksPath = '/api/v1/designer/banks';
 
   final Dio _dio;
   final Duration pollInterval;
@@ -44,8 +38,9 @@ class EarningsRepositoryApi implements EarningsRepository {
   Future<DesignerStatus> status() async {
     final me = (await _dio.get<Map<String, dynamic>>(_mePath)).data!;
     final designer = me['designer'] as Map<String, dynamic>?;
+    final payoutsAvailable = designer?['payouts_available'] != false;
     if (designer == null || designer['enabled'] != true) {
-      return const DesignerStatus();
+      return DesignerStatus(payoutsAvailable: payoutsAvailable);
     }
     final account = await _payoutAccount();
     return DesignerStatus(
@@ -53,6 +48,7 @@ class EarningsRepositoryApi implements EarningsRepository {
       username: me['username'] as String?,
       displayName: me['display_name'] as String?,
       payoutAccount: account,
+      payoutsAvailable: payoutsAvailable,
     );
   }
 
@@ -65,13 +61,9 @@ class EarningsRepositoryApi implements EarningsRepository {
     final state = json['kyc_state'] as String? ?? 'none';
     final bankName = json['bank_name'] as String?;
     if (state == 'none' || bankName == null) return null;
-    final code = bankOptions
-        .where((bank) => bank.name == bankName)
-        .map((bank) => bank.code)
-        .firstOrNull;
     return PayoutAccount(
       providerRef: json['provider_ref'] as String? ?? '',
-      bankCode: code ?? '',
+      bankCode: json['bank_code'] as String? ?? '',
       bankName: bankName,
       accountLast4: json['account_last4'] as String? ?? '',
       accountName: json['account_name'] as String? ?? '',
@@ -108,7 +100,25 @@ class EarningsRepositoryApi implements EarningsRepository {
   }
 
   @override
-  Future<List<BankOption>> banks() async => bankOptions;
+  Future<PayoutBanks> banks() async {
+    final response = await _dio.get<Map<String, dynamic>>(_banksPath);
+    final json = response.data ?? <String, dynamic>{};
+    final country = (json['country'] as String? ?? '').trim().toUpperCase();
+    return PayoutBanks(
+      country: country.isEmpty ? null : country,
+      available: json['available'] == true,
+      banks: <BankOption>[
+        for (final bank
+            in (json['items'] as List<dynamic>? ?? <dynamic>[])
+                .whereType<Map<String, dynamic>>())
+          if ((bank['code'], bank['name']) case (
+            final String code,
+            final String name,
+          ))
+            BankOption(code: code, name: name),
+      ],
+    );
+  }
 
   /// Polls the payout account until it leaves `pending` or carries a
   /// refusal reason.
@@ -132,14 +142,16 @@ class EarningsRepositoryApi implements EarningsRepository {
     if (bankCode.isEmpty || accountNumber.isEmpty) {
       throw const EarningsException(EarningsErrorCode.validationFailed);
     }
-    await _dio.post<Map<String, dynamic>>(
-      '$_payoutPath/resolve',
-      data: <String, Object?>{
-        'bank_code': bankCode,
-        'account_number': accountNumber,
-      },
-    );
-    final json = await _settled();
+    final json = await _payoutCall(() async {
+      await _dio.post<Map<String, dynamic>>(
+        '$_payoutPath/resolve',
+        data: <String, Object?>{
+          'bank_code': bankCode,
+          'account_number': accountNumber,
+        },
+      );
+      return _settled();
+    });
     final name = json['account_name'] as String?;
     if (json['reason'] != null || name == null) {
       throw EarningsException(
@@ -158,7 +170,7 @@ class EarningsRepositoryApi implements EarningsRepository {
   Future<DesignerStatus> attachPayoutAccount(
     String bankCode,
     String accountNumber,
-  ) async {
+  ) => _payoutCall(() async {
     await _dio.post<Map<String, dynamic>>(
       _payoutPath,
       data: <String, Object?>{
@@ -167,6 +179,34 @@ class EarningsRepositoryApi implements EarningsRepository {
       },
     );
     return status();
+  });
+
+  /// Runs a payout-form call and turns every API failure into the form's
+  /// own: a 403 naming `payouts_unavailable` is final, anything else (a
+  /// refusal, a server error, no answer) is a failure the designer can
+  /// retry. Nothing leaves as a raw [DioException], so the form always
+  /// settles.
+  static Future<T> _payoutCall<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      final details = body is Map && body['error'] is Map
+          ? (body['error'] as Map)['details']
+          : null;
+      final reason = details is Map ? details['reason'] : null;
+      if (error.response?.statusCode == 403 &&
+          reason == 'payouts_unavailable') {
+        throw const EarningsException(
+          EarningsErrorCode.payoutsUnavailable,
+          'payouts_unavailable',
+        );
+      }
+      throw EarningsException(
+        EarningsErrorCode.bankResolutionFailed,
+        'HTTP ${error.response?.statusCode ?? 'no answer'}',
+      );
+    }
   }
 
   @override

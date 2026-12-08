@@ -58,3 +58,14 @@ export interface Earnings {
   currency: string;
   transactions: EarningsEntry[];
 }
+
+/**
+ * GET /designer/banks (api.md §2.12): the designer's own country (ISO 3166,
+ * "" when the profile names none), whether a payout account can be added
+ * there today, and the provider's banks when it can.
+ */
+export interface PayoutBanks {
+  country: string;
+  available: boolean;
+  items: { code: string; name: string; country: string }[];
+}

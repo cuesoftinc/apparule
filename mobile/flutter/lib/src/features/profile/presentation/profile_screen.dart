@@ -266,7 +266,7 @@ class _OwnPanes extends ConsumerWidget {
               child: CustomScrollView(
                 slivers: <Widget>[
                   if (own == null)
-                    const ProfileTilesSkeleton(pane: true)
+                    const ProfileTilesSkeleton()
                   else
                     ProfileTabSliver(
                       username: own.profile.username,
@@ -274,7 +274,6 @@ class _OwnPanes extends ConsumerWidget {
                       looks: own.looks,
                       own: true,
                       shopperLooksAreSaved: !own.designerEnabled,
-                      pane: true,
                     ),
                 ],
               ),

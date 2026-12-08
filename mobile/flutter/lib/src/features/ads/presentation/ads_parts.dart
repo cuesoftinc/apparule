@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 
 import 'package:apparule/src/core/ui/campaign_row.dart';
+import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -11,6 +12,31 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// What the currency picker calls a currency; one it does not name reads
+/// as its symbol. A name table only: the choices are the rate card's.
+const List<({String currency, String name})> _currencyNames =
+    <({String currency, String name})>[
+      (currency: 'NGN', name: 'Naira'),
+      (currency: 'USD', name: 'Dollar'),
+      (currency: 'GBP', name: 'Pound'),
+      (currency: 'EUR', name: 'Euro'),
+      (currency: 'GHS', name: 'Cedi'),
+      (currency: 'KES', name: 'Shilling'),
+      (currency: 'ZAR', name: 'Rand'),
+    ];
+
+/// The currency's name as the picker shows it, or its symbol when unnamed.
+String adCurrencyName(String code) =>
+    _currencyNames.where((c) => c.currency == code).firstOrNull?.name ??
+    currencySymbol(code);
+
+/// The rate card's payable currencies as currency picker rows.
+List<CurrencyChoice> adCurrencyChoices(RateCard? card) => <CurrencyChoice>[
+  for (final c
+      in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
+    CurrencyChoice(currency: c.code, name: adCurrencyName(c.code)),
+];
 
 /// The campaign's creative picture as an image provider, from the engine's
 /// URL or the sample asset.

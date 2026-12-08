@@ -93,23 +93,7 @@ beforeEach(() => {
 });
 
 describe("BoostDialog (AD6)", () => {
-  it("prices a boost in the account's own currency and audience", async () => {
-    where.country = "DE";
-    rateCard.mockResolvedValue({ ...fixtureRateCard, currency: "EUR" });
-    render(<BoostDialog postId="p1" onClose={vi.fn()} />);
-    expect(await screen.findByText(post.caption)).toBeInTheDocument();
-    expect(rateCard).toHaveBeenCalledWith("EUR");
-    await waitFor(() =>
-      expect(estimate).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          currency: "EUR",
-          audience: { kind: "everyone", regions: [{ country: "DE" }] },
-        }),
-      ),
-    );
-  });
-
-  it("with no currency known it asks, never assuming one", async () => {
+  it("a card with no currency of the account's own asks for one, never assuming it", async () => {
     where.country = null;
     const language = vi.spyOn(navigator, "language", "get");
     language.mockReturnValue("en");
@@ -128,7 +112,7 @@ describe("BoostDialog (AD6)", () => {
     );
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
     const usd = await screen.findByRole("button", { name: /USD/ });
-    expect(rateCard).toHaveBeenCalledWith();
+    expect(rateCard).toHaveBeenCalledWith(undefined, null);
     expect(screen.queryByRole("button", { name: /GBP/ })).toBeNull();
     expect(screen.queryByRole("slider")).toBeNull();
     await user.click(usd);
@@ -145,26 +129,6 @@ describe("BoostDialog (AD6)", () => {
       ),
     );
     language.mockRestore();
-  });
-
-  it("a currency ads are not sold in falls back to the server's choice", async () => {
-    where.country = "JP";
-    rateCard.mockImplementation((currency?: string) =>
-      currency === "JPY"
-        ? Promise.reject(
-            new ApiError("currency_unsupported", "Not for ads", 422),
-          )
-        : Promise.resolve({
-            ...fixtureRateCard,
-            currency: "",
-            placements: [],
-            min_budget_minor: 0,
-          }),
-    );
-    render(<BoostDialog postId="p1" onClose={vi.fn()} />);
-    expect(await screen.findByText("Choose a currency")).toBeInTheDocument();
-    expect(rateCard).toHaveBeenCalledWith("JPY");
-    expect(rateCard).toHaveBeenLastCalledWith();
   });
 
   it("shows the post, a budget from the minimum to four times it, and the price", async () => {
@@ -213,6 +177,33 @@ describe("BoostDialog (AD6)", () => {
       creative: { kind: "promoted_post", post_id: "p1" },
     });
     expect(submit).toHaveBeenCalledWith("camp-boost");
+  });
+
+  it("a boost runs everywhere, in the currency the rate card names for the account", async () => {
+    const language = vi
+      .spyOn(navigator, "language", "get")
+      .mockReturnValue("en-GH");
+    try {
+      const user = userEvent.setup();
+      rateCard.mockResolvedValue({ ...fixtureRateCard, currency: "GHS" });
+      render(<BoostDialog postId="p1" onClose={vi.fn()} />);
+      await user.click(
+        await screen.findByRole("button", { name: /^Boost for/ }),
+      );
+      await waitFor(() => expect(create).toHaveBeenCalled());
+      // No currency is asked for: the API answers with the account's own,
+      // else the viewer's region's.
+      expect(rateCard).toHaveBeenCalledWith(undefined, "GH");
+      expect(create.mock.calls[0][0]).toMatchObject({
+        currency: "GHS",
+        audience: { kind: "everyone", regions: [] },
+      });
+      for (const [body] of estimate.mock.calls) {
+        expect(body.audience).toEqual({ kind: "everyone", regions: [] });
+      }
+    } finally {
+      language.mockRestore();
+    }
   });
 
   it("a boost the server refuses says Budget is too low", async () => {

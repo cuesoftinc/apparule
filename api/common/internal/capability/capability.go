@@ -16,6 +16,11 @@ const (
 	Live          Name = "live"
 	AdsMedia      Name = "ads_media"
 	Realtime      Name = "realtime"
+	// TryOnRender is a look's draped render (GET /posts/{id}/try-on
+	// render_url) and BodyViews the rendered views of a person's own body;
+	// no service stores either yet, so both are off on every deployment.
+	TryOnRender Name = "try_on_render"
+	BodyViews   Name = "body_views"
 )
 
 // Report is GET /api/v1/capabilities: booleans only, no settings.
@@ -26,11 +31,13 @@ type Report struct {
 	Live          bool `json:"live"`
 	AdsMedia      bool `json:"ads_media"`
 	Realtime      bool `json:"realtime"`
+	TryOnRender   bool `json:"try_on_render"`
+	BodyViews     bool `json:"body_views"`
 }
 
 // All is every capability on: tests, fakes and a stack that runs everything.
 func All() Report {
-	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true}
+	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, TryOnRender: true, BodyViews: true}
 }
 
 // Has reports whether n is on.
@@ -48,6 +55,10 @@ func (r Report) Has(n Name) bool {
 		return r.AdsMedia
 	case Realtime:
 		return r.Realtime
+	case TryOnRender:
+		return r.TryOnRender
+	case BodyViews:
+		return r.BodyViews
 	}
 	return false
 }
@@ -67,6 +78,10 @@ func (n Name) Message() string {
 		return "Ad creatives aren't available on this site yet"
 	case Realtime:
 		return "Live updates aren't available on this site yet"
+	case TryOnRender:
+		return "Try-on renders aren't available on this site yet"
+	case BodyViews:
+		return "3D body views aren't available on this site yet"
 	}
 	return "This isn't available on this site yet"
 }

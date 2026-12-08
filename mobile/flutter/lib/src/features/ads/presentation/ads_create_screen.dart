@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -14,10 +16,12 @@ import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
@@ -71,26 +75,11 @@ const List<String> _interests = <String>[
   'Streetwear',
 ];
 
-const List<(String, String)> _countries = <(String, String)>[
-  ('NG', 'Nigeria'),
-  ('GH', 'Ghana'),
-  ('KE', 'Kenya'),
-  ('ZA', 'South Africa'),
-  ('GB', 'United Kingdom'),
-  ('US', 'United States'),
-];
-
-/// What an audience with no country reaches.
-const String _everywhere = 'Everywhere';
-
 const List<(String, String)> _ctas = <(String, String)>[
   ('view_look', 'Shop the Look'),
   ('request_look', 'Request This Look'),
   ('view_profile', 'View Profile'),
 ];
-
-/// The currency's name as the picker shows it, or its symbol when unnamed.
-String _currencyName(String code) => currencyChoiceFor(code).name;
 
 /// New Campaign: four steps in one screen. Creative (a post of yours, or a
 /// photo for a story ad, a headline and a button), Audience (everyone,
@@ -110,6 +99,7 @@ class AdsCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
+  bool _pickingCountry = false;
   static const int _steps = 4;
   static const String _stepLabels =
       'Creative|Audience|Budget and Dates|Review and Pay';
@@ -126,13 +116,23 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   double? _uploadProgress;
   final TextEditingController _headline = TextEditingController();
   String _cta = 'view_look';
-  AudienceDraft _audience = const AudienceDraft(
+  late AudienceDraft _audience = AudienceDraft(
     kind: AdAudience.interests,
-    styleTags: <String>['Ankara'],
+    styleTags: const <String>['Ankara'],
+    country: _ownCountry(ref.read(accountCountryProvider)),
   );
 
-  /// The campaign's currency: the viewer's own when ads offer it, else the
-  /// one the rate card answers in; empty until one is known or picked.
+  /// Set once the advertiser picks a Location; the account's country then
+  /// no longer moves it.
+  bool _countryPicked = false;
+
+  /// The account's own country, else the phone's region; null (everywhere)
+  /// when neither is known.
+  String? _ownCountry(String? account) =>
+      account ?? ref.read(deviceRegionProvider)?.toUpperCase();
+
+  /// The rate card's currency; empty until the card arrives (the API answers
+  /// the advertiser's own currency when ads are priced in it).
   String _currency = '';
   final TextEditingController _budget = TextEditingController();
   int? _budgetMinor;
@@ -147,9 +147,6 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   bool _sending = false;
   String? _error;
   RateCard? _card;
-  bool _cardFailed = false;
-  bool _picked = false;
-  bool _countryPicked = false;
 
   static DateTime _defaultStart() {
     final tomorrow = DateTime.now().add(const Duration(days: 1));
@@ -161,15 +158,14 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     super.initState();
     _headline.addListener(() => setState(() {}));
     if (widget.editId == null) {
-      // The account's own country once it is known, until one is picked.
-      _audience = _audienceIn(ref.read(accountCountryProvider));
-      ref.listenManual<String?>(accountCountryProvider, (_, country) {
-        if (_countryPicked || _audience.country == _pickable(country)) return;
-        setState(() => _audience = _audienceIn(country));
+      // The account's own country once it loads, until a Location is picked.
+      ref.listenManual<String?>(accountCountryProvider, (_, account) {
+        final country = _ownCountry(account);
+        if (_countryPicked || _audience.country == country) return;
+        setState(() => _audience = _audience.copyWith(country: country));
         _scheduleAudienceSize();
       });
-      _currency = ref.read(viewerCurrencyProvider) ?? '';
-      unawaited(_loadCard(_currency));
+      unawaited(_loadCard(null));
       _scheduleAudienceSize();
     } else {
       _loadingEdit = true;
@@ -225,60 +221,40 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     super.dispose();
   }
 
-  Future<void> _loadCard(String currency) async {
-    if (_cardFailed) setState(() => _cardFailed = false);
+  Future<void> _loadCard(String? currency) async {
     try {
-      final card = await _fetchCard(currency);
+      final card = await ref
+          .read(adsRepositoryProvider)
+          .rateCard(
+            currency: currency,
+            region: ref.read(deviceRegionProvider),
+          );
       if (!mounted) return;
       setState(() {
         _card = card;
-        if (!_picked && _editing == null) _currency = card.currency;
-        // A card with no currency names no price: the viewer picks one.
-        if (_budgetMinor == null && _currency.isNotEmpty) {
+        _currency = card.currency;
+        // No currency of the advertiser's own: they choose one first.
+        if (card.currency.isEmpty) return;
+        if (_budgetMinor == null) {
           _budgetMinor = card.minimumMinor;
-          _budget.text = _fieldAmount(card.minimumMinor, _currency);
+          _budget.text = _fieldAmount(card.minimumMinor, card.currency);
         }
       });
-      _scheduleEstimate();
+      if (card.currency.isNotEmpty) _scheduleEstimate();
     } on Object {
-      // The Budget step offers to load the rate card again.
-      if (mounted) setState(() => _cardFailed = true);
+      // The Budget step reports a missing rate card.
     }
-  }
-
-  /// The rate card in [currency]; when that is the viewer's own and ads do
-  /// not offer it (or it is unknown), the card the server answers with.
-  Future<RateCard> _fetchCard(String currency) async {
-    final ads = ref.read(adsRepositoryProvider);
-    if (currency.isEmpty) return ads.rateCard();
-    try {
-      return await ads.rateCard(currency: currency);
-    } on Object {
-      if (_editing != null || _picked) rethrow;
-      return ads.rateCard();
-    }
-  }
-
-  /// The audience as drafted, reaching [country] when the picker offers it.
-  AudienceDraft _audienceIn(String? country) => AudienceDraft(
-    kind: _audience.kind,
-    styleTags: _audience.styleTags,
-    country: _pickable(country),
-  );
-
-  /// [country] when the Location picker offers it, else null (everywhere).
-  static String? _pickable(String? country) =>
-      _countries.any((c) => c.$1 == country) ? country : null;
-
-  /// The Location picker's name for the audience's country; null for none.
-  String? get _countryName {
-    for (final (code, name) in _countries) {
-      if (code == _audience.country) return name;
-    }
-    return null;
   }
 
   String get _stepTitle => _stepLabels.split('|')[_step];
+
+  /// The audience country's name, its code until the names arrive, or
+  /// Everywhere when the ad names no country.
+  String _countryName(String? code) {
+    if (code == null) return 'Everywhere';
+    return countryByCode(ref.watch(countriesProvider).value, code)?.name ??
+        code;
+  }
 
   int get _days => _end.difference(_start).inDays.clamp(1, 30);
 
@@ -297,7 +273,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final card = _card;
     return minor != null &&
         card != null &&
-        _currency.isNotEmpty &&
+        card.currency.isNotEmpty &&
         minor >= card.minimumMinor;
   }
 
@@ -324,7 +300,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   void _scheduleEstimate() {
     _debounce?.cancel();
     final minor = _budgetMinor;
-    if (minor == null || minor <= 0) {
+    if (minor == null || minor <= 0 || _currency.isEmpty) {
       setState(() => _estimate = null);
       return;
     }
@@ -386,24 +362,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     }
   }
 
-  /// The currencies the picker offers: the rate card's payable ones, else
-  /// the campaign's own; empty when neither is known.
-  List<CurrencyChoice> get _currencyOptions {
-    final options = <CurrencyChoice>[
-      for (final c
-          in _card?.currencies.where((c) => c.available) ??
-              const <AdCurrency>[])
-        currencyChoiceFor(c.code),
-    ];
-    if (options.isEmpty && _currency.isNotEmpty) {
-      options.add(currencyChoiceFor(_currency));
-    }
-    return options;
-  }
-
   Future<void> _pickCurrency() async {
-    final options = _currencyOptions;
-    if (options.isEmpty) return;
+    final options = adCurrencyChoices(_card);
+    if (options.isEmpty) {
+      // No rate card yet: ask for it again rather than offer a guess.
+      return _loadCard(_currency.isEmpty ? null : _currency);
+    }
     final picked = await Sheet.show<String>(
       context,
       title: 'Currency',
@@ -415,7 +379,6 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     );
     if (picked == null || picked == _currency || !mounted) return;
     setState(() {
-      _picked = true;
       _currency = picked;
       _budgetMinor = null;
       _budget.clear();
@@ -513,17 +476,35 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   }
 
   Future<void> _pickCountry() async {
+    if (_pickingCountry) return;
+    _pickingCountry = true;
+    try {
+      await _pickCountryOnce();
+    } finally {
+      _pickingCountry = false;
+    }
+  }
+
+  Future<void> _pickCountryOnce() async {
+    final countries = await readReference(ref, countriesProvider);
+    if (!mounted) return;
+    if (countries == null || countries.isEmpty) {
+      // A failed read is asked again now, not on the backoff.
+      ref.invalidate(countriesProvider);
+      showAppToast(context, AdsText.countriesFailed, kind: ToastKind.error);
+      return;
+    }
     final picked = await Sheet.show<String>(
       context,
       title: 'Location',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          for (final (code, name) in _countries)
+          for (final country in countries)
             MenuItem(
               icon: AppIcons.mapPin,
-              label: name,
-              onPressed: () => Navigator.of(context).pop(code),
+              label: country.name,
+              onPressed: () => Navigator.of(context).pop(country.code),
             ),
         ],
       ),
@@ -789,54 +770,31 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     ];
   }
 
-  /// Your posts as a grid of three equal columns (4:5 tiles on one gap); the
-  /// chosen one carries the accent frame.
-  Widget _postGrid(BuildContext context, List<Post> posts) {
-    final colors = context.appColors;
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppSpaceTokens.s8,
-      crossAxisSpacing: AppSpaceTokens.s8,
-      childAspectRatio: 4 / 5,
-      children: <Widget>[
-        for (final post in posts)
-          AppTapArea(
-            onPressed: () => setState(() {
-              _postId = post.id;
-              _post = post;
-              if (_headline.text.isEmpty) {
-                _headline.text = _headlineOf(post.caption);
-              }
-            }),
-            radius: BorderRadius.circular(context.appRadii.md),
-            semanticLabel: post.caption,
-            selected: post.id == _postId,
-            builder: (context, state) => Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(context.appRadii.md),
-                border: Border.all(
-                  color: post.id == _postId
-                      ? colors.accentDefault
-                      : Colors.transparent,
-                  width: 3,
-                ),
-                color: colors.bgRaised,
-              ),
-              child: post.media.isEmpty
-                  ? null
-                  : Image(
-                      image: seedMediaImage(post.media.first.url),
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                    ),
-            ),
-          ),
-      ],
-    );
-  }
+  /// Your posts as the picture grid in three columns; the chosen one carries
+  /// the accent frame.
+  Widget _postGrid(BuildContext context, List<Post> posts) => GridView.builder(
+    shrinkWrap: true,
+    padding: EdgeInsets.zero,
+    physics: const NeverScrollableScrollPhysics(),
+    gridDelegate: photoGridDelegate(columns: 3),
+    itemCount: posts.length,
+    itemBuilder: (context, index) {
+      final post = posts[index];
+      return ReelGridTile(
+        kind: ReelGridKind.post,
+        image: post.media.isEmpty ? null : seedMediaImage(post.media.first.url),
+        semanticLabel: post.caption,
+        selected: post.id == _postId,
+        onPressed: () => setState(() {
+          _postId = post.id;
+          _post = post;
+          if (_headline.text.isEmpty) {
+            _headline.text = _headlineOf(post.caption);
+          }
+        }),
+      );
+    },
+  );
 
   Widget _storyPicker(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
@@ -856,6 +814,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   List<Widget> _audienceStep(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
+    final country = _countryName(_audience.country);
     return <Widget>[
       _title(
         context,
@@ -910,8 +869,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           Expanded(
             child: UnderlineSelect(
               label: 'Location',
-              value: _countryName,
-              hintText: _everywhere,
+              value: country,
               onPressed: _pickCountry,
             ),
           ),
@@ -973,54 +931,35 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
 
   List<Widget> _budgetStep(BuildContext context) {
     final card = _card;
-    if (card == null || _currencyOptions.isEmpty) {
-      return <Widget>[
-        _title(context, 'Set Budget and Dates'),
-        if (_cardFailed || card != null)
-          AppLoadFailed(
-            message: 'Could not load ad prices',
-            retryLabel: AdsText.retry,
-            onRetry: () => unawaited(_loadCard(_currency)),
-          )
-        else ...const <Widget>[
-          AppBone(height: 48),
-          SizedBox(height: AppSpaceTokens.s16),
-          AppBone(height: 48),
-        ],
-      ];
-    }
     final minor = _budgetMinor;
-    final priced = _currency.isNotEmpty;
-    final below = priced && minor != null && minor < card.minimumMinor;
-    final minimumText = priced
-        ? formatMoney(card.minimumMinor, currency: _currency)
-        : null;
-    final name = _currencyName(_currency);
+    final below = minor != null && card != null && minor < card.minimumMinor;
+    final minimumText = card == null || _currency.isEmpty
+        ? null
+        : formatMoney(card.minimumMinor, currency: _currency);
+    final name = adCurrencyName(_currency);
     final symbol = currencySymbol(_currency);
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
       UnderlineSelect(
         label: 'Currency',
-        value: priced ? '$name ($symbol)' : null,
-        hintText: 'Choose a currency',
+        value: _currency.isEmpty ? null : '$name ($symbol)',
+        hintText: AdsText.chooseCurrency,
         onPressed: _pickCurrency,
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      if (priced) ...<Widget>[
-        MoneyInput(
-          label: 'Total Budget',
-          controller: _budget,
-          currency: _currency,
-          leading: true,
-          helperText: minimumText == null ? null : 'Minimum $minimumText',
-          errorText: below ? 'The minimum is $minimumText' : null,
-          onChanged: (v) {
-            setState(() => _budgetMinor = v);
-            _scheduleEstimate();
-          },
-        ),
-        const SizedBox(height: AppSpaceTokens.s16),
-      ],
+      MoneyInput(
+        label: 'Total Budget',
+        controller: _budget,
+        currency: _currency,
+        leading: true,
+        helperText: minimumText == null ? null : 'Minimum $minimumText',
+        errorText: below ? 'The minimum is $minimumText' : null,
+        onChanged: (v) {
+          setState(() => _budgetMinor = v);
+          _scheduleEstimate();
+        },
+      ),
+      const SizedBox(height: AppSpaceTokens.s16),
       Row(
         children: <Widget>[
           Expanded(
@@ -1048,15 +987,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
         onPressed: _pickTime,
       ),
-      if (priced) ...<Widget>[
-        const SizedBox(height: AppSpaceTokens.s24),
-        EstimatePanel(
-          currency: _currency,
-          budgetMinor: below ? 0 : (minor ?? 0),
-          estimate: below ? null : _estimate,
-          loading: _estimating && !below,
-        ),
-      ],
+      const SizedBox(height: AppSpaceTokens.s24),
+      EstimatePanel(
+        currency: _currency,
+        budgetMinor: below ? 0 : (minor ?? 0),
+        estimate: below ? null : _estimate,
+        loading: _estimating && !below,
+      ),
     ];
   }
 
@@ -1096,7 +1033,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final tags = _audience.kind == AdAudience.interests
         ? _audience.styleTags.join(', ')
         : '';
-    final countryName = _countryName ?? _everywhere;
+    final countryName = _countryName(_audience.country);
     final audience =
         '${switch (_audience.kind) {
           AdAudience.everyone => 'Everyone',

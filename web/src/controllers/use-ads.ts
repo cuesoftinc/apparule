@@ -10,12 +10,7 @@ import { openCheckout } from "@/lib/paystack";
 import { adsRepo } from "@/models/repositories/ads-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import type { Post } from "@/models/entities/post";
-import type {
-  AdCampaign,
-  AdRateCard,
-  AdReceipt,
-  AdReport,
-} from "@/models/entities/ads";
+import type { AdCampaign, AdReceipt, AdReport } from "@/models/entities/ads";
 
 export type AdsDenied = "designer_required" | "minor";
 
@@ -39,26 +34,6 @@ export function classifyAdsError(error: unknown): AdsLoad<never> {
     return { status: "error", offline: false };
   }
   return { status: "error", offline: true };
-}
-
-/**
- * The rate card in `currency`. When ads are not sold in it, or no currency is
- * known, the server's card with no currency, listing the ones to pick (none
- * is assumed). A currency the person picked is asked for as is.
- */
-export async function loadRateCard(
-  currency: string | null,
-  { picked = false }: { picked?: boolean } = {},
-): Promise<AdRateCard> {
-  if (!currency) return adsRepo.rateCard();
-  try {
-    return await adsRepo.rateCard(currency);
-  } catch (error) {
-    const unsupported =
-      error instanceof ApiError && error.code === "currency_unsupported";
-    if (picked || !unsupported) throw error;
-    return adsRepo.rateCard();
-  }
 }
 
 export interface AdsStats {

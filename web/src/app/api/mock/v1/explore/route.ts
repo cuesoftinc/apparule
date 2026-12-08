@@ -1,6 +1,5 @@
-// Mock: GET /api/v1/explore?q&tags&price_band&price_currency&max_turnaround_days&near_me
-// (api.md §5 — a band is read in price_currency and matches only posts
-// priced in it; a band without a currency filters nothing;
+// Mock: GET /api/v1/explore?q&tags&price_band&max_turnaround_days&near_me
+// (api.md §5 — bands: budget <25k, mid 25–100k, premium >100k NGN;
 // max_turnaround_days + near_me are the 2026-07-19 filter-chip extension —
 // near_me proximity-ranks by designer profile_location vs the caller's).
 import { actorUsername, handle, jsonResponse, parseLimit } from "@/mocks/http";
@@ -16,12 +15,6 @@ export async function GET(request: Request) {
       bandRaw === "budget" || bandRaw === "mid" || bandRaw === "premium"
         ? bandRaw
         : undefined;
-    const currencyRaw = url.searchParams
-      .get("price_currency")
-      ?.trim()
-      .toUpperCase();
-    const priceCurrency =
-      currencyRaw && /^[A-Z]{3}$/.test(currencyRaw) ? currencyRaw : undefined;
     const turnaroundRaw = Number(
       url.searchParams.get("max_turnaround_days") ?? "",
     );
@@ -41,7 +34,6 @@ export async function GET(request: Request) {
       q ?? "",
       (tags ?? []).join(","),
       priceBand ?? "",
-      priceCurrency ?? "",
       maxTurnaroundDays ?? "",
       nearMe ? "1" : "",
     ].join("|");
@@ -50,15 +42,7 @@ export async function GET(request: Request) {
         actor,
         fingerprint,
         () =>
-          store.explore(
-            actor,
-            q,
-            tags,
-            priceBand,
-            maxTurnaroundDays,
-            nearMe,
-            priceCurrency,
-          ),
+          store.explore(actor, q, tags, priceBand, maxTurnaroundDays, nearMe),
         url.searchParams.get("cursor"),
         parseLimit(url),
       ),

@@ -86,7 +86,7 @@ export const ordersRepo = {
 
   /**
    * POST /api/v1/requests/{id}/quote — designer (7d expiry). The quote is in
-   * the request's own currency; the body names none.
+   * the request's own currency, which the API fixed when it was placed.
    */
   quote: (id: string, quoteCents: number, dueAt: string) =>
     apiFetch<CommissionRequest>(`/v1/requests/${id}/quote`, {

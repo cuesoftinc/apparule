@@ -260,9 +260,14 @@ void main() {
         label: 'Budget',
       ),
       'currency': () => CurrencyPicker(
-        selected: kCurrencyChoices[2].currency,
-        options: kCurrencyChoices.take(4).toList(),
+        selected: 'GBP', // the chosen currency
         onChanged: (_) {},
+        options: const <CurrencyChoice>[
+          CurrencyChoice(currency: 'NGN', name: 'Naira'),
+          CurrencyChoice(currency: 'USD', name: 'Dollar'),
+          CurrencyChoice(currency: 'GBP', name: 'Pound'),
+          CurrencyChoice(currency: 'EUR', name: 'Euro'),
+        ],
       ),
       'buttons': () => Wrap(
         spacing: 8,

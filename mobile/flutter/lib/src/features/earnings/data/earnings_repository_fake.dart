@@ -34,7 +34,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   static const String _designersAsset = 'assets/seed/dev/designers.json';
   static const String _earningsAsset = 'assets/seed/dev/earnings.json';
 
-  /// Web store `BANK_NAMES` parity.
+  /// The dev set's banks (web store `BANK_NAMES` parity).
   static const List<BankOption> bankOptions = <BankOption>[
     BankOption(code: '058', name: 'GTBank'),
     BankOption(code: '044', name: 'Access Bank'),
@@ -184,7 +184,8 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   }
 
   @override
-  Future<List<BankOption>> banks() async => bankOptions;
+  Future<PayoutBanks> banks() async =>
+      const PayoutBanks(country: null, available: true, banks: bankOptions);
 
   @override
   Future<BankResolution> resolveBank(

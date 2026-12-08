@@ -44,22 +44,6 @@ type PriceInput struct {
 
 // priceOf validates an optional price: positive minor units in a known ISO
 // 4217 currency (C37).
-// postPrice is a post's price and its currency: price {amount_minor,
-// currency}, or base_price_cents with currency; no currency is assumed (C37).
-func postPrice(in PostInput) (*int64, string, error) {
-	if in.Price != nil {
-		return priceOf(in.Price)
-	}
-	if in.BasePriceCents == nil {
-		return nil, "", nil
-	}
-	code := strings.ToUpper(strings.TrimSpace(in.Currency))
-	if !currency.Known(code) {
-		return nil, "", invalid("base_price_cents needs its currency: a supported ISO 4217 code")
-	}
-	return in.BasePriceCents, code, nil
-}
-
 func priceOf(in *PriceInput) (*int64, string, error) {
 	if in == nil {
 		return nil, "", nil
@@ -70,6 +54,36 @@ func priceOf(in *PriceInput) (*int64, string, error) {
 	}
 	amount := in.AmountMinor
 	return &amount, code, nil
+}
+
+var errPriceCurrency = newErr(http.StatusUnprocessableEntity, "price_currency_missing",
+	"Give the price its currency, or add your country to your profile")
+
+// legacyPrice is a bare base_price_cents in the designer's own currency (the
+// profile country's); with no country to read it from the price is refused,
+// never assumed to be naira.
+func (s *Services) legacyPrice(ctx context.Context, p *Principal, cents int64) (*int64, string, error) {
+	if cents <= 0 {
+		return nil, "", invalid("base_price_cents must be positive or null")
+	}
+	var code string
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if c, ok := country(facts.Country); ok && currency.Known(c.Currency) {
+			code = c.Currency
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	if code == "" {
+		return nil, "", errPriceCurrency
+	}
+	return &cents, code, nil
 }
 
 // signReels signs the poster and playback URLs a read left as keys.
@@ -307,12 +321,14 @@ func (s *Services) CreateReel(ctx context.Context, p *Principal, in PostInput) (
 	if turnaround < 1 || turnaround > 365 {
 		return nil, invalid("turnaround_days must be 1-365")
 	}
-	if in.BasePriceCents != nil && *in.BasePriceCents <= 0 {
-		return nil, invalid("base_price_cents must be positive or null")
-	}
-	price, code, err := postPrice(in)
+	price, code, err := priceOf(in.Price)
 	if err != nil {
 		return nil, err
+	}
+	if in.Price == nil && in.BasePriceCents != nil {
+		if price, code, err = s.legacyPrice(ctx, p, *in.BasePriceCents); err != nil {
+			return nil, err
+		}
 	}
 	tags := cleanTags(in.StyleTags)
 	mediaID := in.Media[0].MediaID
