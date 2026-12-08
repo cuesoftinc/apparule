@@ -11,15 +11,23 @@ enum Capability {
   reels('reels'),
   live('live'),
   adsMedia('ads_media'),
-  realtime('realtime');
+  realtime('realtime'),
+
+  /// A look's draped render on Try On.
+  tryOnRender('try_on_render'),
+
+  /// The rendered views (and live model) of a person's own body.
+  bodyViews('body_views');
 
   const Capability(this.wire);
 
   final String wire;
 }
 
-/// Which optional parts the server runs. Only a part the server says is off
-/// (`false`) is off; a missing key reads as on.
+/// Which optional parts the server runs. Of the parts every server had from
+/// the start, only one it says is off (`false`) is off and a missing key
+/// reads as on; the renders ([tryOnRender], [bodyViews]) are on only where
+/// the server says `true`, since a server that predates them serves none.
 @immutable
 class Capabilities {
   const Capabilities({
@@ -29,6 +37,8 @@ class Capabilities {
     this.live = true,
     this.adsMedia = true,
     this.realtime = true,
+    this.tryOnRender = true,
+    this.bodyViews = true,
   });
 
   factory Capabilities.fromJson(Map<String, dynamic> json) => Capabilities(
@@ -38,6 +48,8 @@ class Capabilities {
     live: json['live'] != false,
     adsMedia: json['ads_media'] != false,
     realtime: json['realtime'] != false,
+    tryOnRender: json['try_on_render'] == true,
+    bodyViews: json['body_views'] == true,
   );
 
   /// Every part on: the fakes, an unreachable server (the typed
@@ -50,6 +62,8 @@ class Capabilities {
   final bool live;
   final bool adsMedia;
   final bool realtime;
+  final bool tryOnRender;
+  final bool bodyViews;
 
   bool has(Capability capability) => switch (capability) {
     Capability.uploadsImages => uploadsImages,
@@ -58,6 +72,8 @@ class Capabilities {
     Capability.live => live,
     Capability.adsMedia => adsMedia,
     Capability.realtime => realtime,
+    Capability.tryOnRender => tryOnRender,
+    Capability.bodyViews => bodyViews,
   };
 
   @override
@@ -68,11 +84,21 @@ class Capabilities {
       other.reels == reels &&
       other.live == live &&
       other.adsMedia == adsMedia &&
-      other.realtime == realtime;
+      other.realtime == realtime &&
+      other.tryOnRender == tryOnRender &&
+      other.bodyViews == bodyViews;
 
   @override
-  int get hashCode =>
-      Object.hash(uploadsImages, uploadsVideo, reels, live, adsMedia, realtime);
+  int get hashCode => Object.hash(
+    uploadsImages,
+    uploadsVideo,
+    reels,
+    live,
+    adsMedia,
+    realtime,
+    tryOnRender,
+    bodyViews,
+  );
 }
 
 /// The capabilities the screens read; the default is every part on (the

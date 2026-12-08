@@ -40,6 +40,7 @@ List<Post> _posts() => <Post>[
       likeCount: 0,
       commentCount: 0,
       createdAt: DateTime.utc(2026, 7, 22),
+      currency: 'EUR',
     ),
 ];
 
@@ -64,7 +65,6 @@ Future<ScrollController> _pumpGrid(WidgetTester tester, Size size) async {
             looks: _posts(),
             own: false,
             shopperLooksAreSaved: false,
-            pane: size.width >= WindowClass.expandedMin,
           ),
         ],
       ),
@@ -97,7 +97,7 @@ void main() {
     final name = '${size.width.toInt()}x${size.height.toInt()}';
     final expanded = size.width >= WindowClass.expandedMin;
     group('iPad profile gestures at $name', () {
-      testWidgets('grid tiles fill their cells at the frame aspect', (
+      testWidgets('grid tiles fill their cells at the picture grid aspect', (
         tester,
       ) async {
         await _pumpGrid(tester, size);
@@ -107,15 +107,7 @@ void main() {
         final second = tester.getRect(tiles.at(1));
         final third = tester.getRect(tiles.at(2));
         final fourth = tester.getRect(tiles.at(3));
-        expect(
-          first.width / first.height,
-          closeTo(
-            AdaptiveMetrics.profileTileAspect(
-              pane: size.width >= WindowClass.expandedMin,
-            ),
-            0.005,
-          ),
-        );
+        expect(first.width / first.height, closeTo(photoGridTileAspect, 0.005));
         expect(second.left - first.right, closeTo(2, 0.01));
         expect(third.left - second.right, closeTo(2, 0.01));
         expect(fourth.top - first.bottom, closeTo(2, 0.01));

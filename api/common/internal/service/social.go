@@ -92,7 +92,10 @@ func (s *Services) Explore(ctx context.Context, p *Principal, f repository.Explo
 			if err != nil {
 				return nil, err
 			}
-			home = a.ProfileLocation
+			// The phone's "Use My City for Nearby Recommendations" switch.
+			if a.PrivacyPrefs.NearbyRecommendations {
+				home = a.ProfileLocation
+			}
 		}
 		return repository.ExploreIDs(ctx, tx, p.AccountID, f, home, rankDepth)
 	})
@@ -157,12 +160,15 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	if turnaround < 1 || turnaround > 365 {
 		return nil, invalid("turnaround_days must be 1-365")
 	}
-	if in.BasePriceCents != nil && *in.BasePriceCents <= 0 {
-		return nil, invalid("base_price_cents must be positive or null")
-	}
 	priceCurrency := ""
 	if in.Price != nil {
 		amount, code, err := priceOf(in.Price)
+		if err != nil {
+			return nil, err
+		}
+		in.BasePriceCents, priceCurrency = amount, code
+	} else if in.BasePriceCents != nil {
+		amount, code, err := s.legacyPrice(ctx, p, *in.BasePriceCents)
 		if err != nil {
 			return nil, err
 		}

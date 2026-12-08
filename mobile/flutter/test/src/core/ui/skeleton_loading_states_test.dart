@@ -32,6 +32,7 @@ import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:flutter_test/flutter_test.dart';

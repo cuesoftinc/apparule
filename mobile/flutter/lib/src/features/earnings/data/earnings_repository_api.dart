@@ -12,9 +12,11 @@ import 'package:dio/dio.dart';
 /// The viewer's designer state and names come from `GET /me`. Verification is
 /// asynchronous server-side (the account reads `pending` until commerce
 /// resolves it with Paystack), so resolveBank and attachPayoutAccount
-/// poll the account a few times. What the API has no route for stays out:
-/// the bank list is the seeded set the API accepts, and [requestPayout] has
-/// no route (payouts settle server-side).
+/// poll the account a few times. The bank list is the payment provider's for
+/// the designer's own profile country (`GET /designer/banks`, which says
+/// where payouts can be added today), and the API checks a submitted bank
+/// against that same list. [requestPayout] has no route (payouts settle
+/// server-side).
 class EarningsRepositoryApi implements EarningsRepository {
   EarningsRepositoryApi({
     required this._dio,
@@ -26,15 +28,7 @@ class EarningsRepositoryApi implements EarningsRepository {
   static const String _profilePath = '/api/v1/designer-profile';
   static const String _earningsPath = '/api/v1/designer/earnings';
   static const String _payoutPath = '/api/v1/designer/payout-account';
-
-  /// The five banks the API accepts (its seeded NG list).
-  static const List<BankOption> bankOptions = <BankOption>[
-    BankOption(code: '058', name: 'GTBank'),
-    BankOption(code: '044', name: 'Access Bank'),
-    BankOption(code: '057', name: 'Zenith Bank'),
-    BankOption(code: '011', name: 'First Bank'),
-    BankOption(code: '033', name: 'UBA'),
-  ];
+  static const String _banksPath = '/api/v1/designer/banks';
 
   final Dio _dio;
   final Duration pollInterval;
@@ -65,13 +59,9 @@ class EarningsRepositoryApi implements EarningsRepository {
     final state = json['kyc_state'] as String? ?? 'none';
     final bankName = json['bank_name'] as String?;
     if (state == 'none' || bankName == null) return null;
-    final code = bankOptions
-        .where((bank) => bank.name == bankName)
-        .map((bank) => bank.code)
-        .firstOrNull;
     return PayoutAccount(
       providerRef: json['provider_ref'] as String? ?? '',
-      bankCode: code ?? '',
+      bankCode: json['bank_code'] as String? ?? '',
       bankName: bankName,
       accountLast4: json['account_last4'] as String? ?? '',
       accountName: json['account_name'] as String? ?? '',
@@ -108,7 +98,25 @@ class EarningsRepositoryApi implements EarningsRepository {
   }
 
   @override
-  Future<List<BankOption>> banks() async => bankOptions;
+  Future<PayoutBanks> banks() async {
+    final response = await _dio.get<Map<String, dynamic>>(_banksPath);
+    final json = response.data ?? <String, dynamic>{};
+    final country = (json['country'] as String? ?? '').trim().toUpperCase();
+    return PayoutBanks(
+      country: country.isEmpty ? null : country,
+      available: json['available'] == true,
+      banks: <BankOption>[
+        for (final bank
+            in (json['items'] as List<dynamic>? ?? <dynamic>[])
+                .whereType<Map<String, dynamic>>())
+          if ((bank['code'], bank['name']) case (
+            final String code,
+            final String name,
+          ))
+            BankOption(code: code, name: name),
+      ],
+    );
+  }
 
   /// Polls the payout account until it leaves `pending` or carries a
   /// refusal reason.
@@ -185,7 +193,7 @@ class EarningsRepositoryApi implements EarningsRepository {
     return Earnings(
       availableCents: (json['balance_cents'] as num).toInt(),
       pendingCents: (json['pending_cents'] as num).toInt(),
-      currency: json['currency'] as String? ?? 'NGN',
+      currency: json['currency'] as String,
       transactions: <EarningsEntry>[
         for (final entry
             in (json['transactions'] as List<dynamic>? ?? <dynamic>[])
@@ -198,7 +206,7 @@ class EarningsRepositoryApi implements EarningsRepository {
               _ => EarningsEntryKind.feeLine,
             },
             amountCents: (entry['amount_cents'] as num).toInt(),
-            currency: entry['currency'] as String? ?? 'NGN',
+            currency: entry['currency'] as String,
             orderNumber: entry['order_number'] as String?,
             providerRef: entry['provider_ref'] as String?,
             createdAt: DateTime.parse(entry['created_at'] as String),

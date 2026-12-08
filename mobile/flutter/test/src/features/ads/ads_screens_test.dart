@@ -8,6 +8,7 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show EditableText, ListView;
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../helpers/boot_app.dart';
 import '../../adaptive/adaptive_helpers.dart' show useWindow;
@@ -19,6 +20,7 @@ Future<AdsRepositoryFake> open(
   String path, {
   AdsRepositoryFake? ads,
   ViewerPersona persona = ViewerPersona.designer,
+  List<Override> overrides = const <Override>[],
 }) async {
   useWindow(tester, const Size(393, 852));
   final fake = ads ?? AdsRepositoryFake(viewer: persona.username);
@@ -35,6 +37,7 @@ Future<AdsRepositoryFake> open(
       viewer: persona.username,
       resolveDelay: Duration.zero,
     ),
+    overrides: overrides,
   );
   routerOf(tester).go(path);
   await tester.pumpAndSettle();

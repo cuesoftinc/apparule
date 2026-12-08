@@ -215,14 +215,14 @@ return $default(_that.id,_that.kind,_that.amountCents,_that.createdAt,_that.curr
 
 
 class _EarningsEntry implements EarningsEntry {
-  const _EarningsEntry({required this.id, required this.kind, required this.amountCents, required this.createdAt, this.currency = 'NGN', this.label, this.orderNumber, this.providerRef, this.held = false});
+  const _EarningsEntry({required this.id, required this.kind, required this.amountCents, required this.createdAt, required this.currency, this.label, this.orderNumber, this.providerRef, this.held = false});
   
 
 @override final  String id;
 @override final  EarningsEntryKind kind;
 @override final  int amountCents;
 @override final  DateTime createdAt;
-@override@JsonKey() final  String currency;
+@override final  String currency;
 @override final  String? label;
 @override final  String? orderNumber;
 @override final  String? providerRef;
@@ -491,12 +491,12 @@ return $default(_that.availableCents,_that.pendingCents,_that.currency,_that.tra
 
 
 class _Earnings implements Earnings {
-  const _Earnings({required this.availableCents, required this.pendingCents, this.currency = 'NGN',  List<EarningsEntry> transactions = const <EarningsEntry>[]}): _transactions = transactions;
+  const _Earnings({required this.availableCents, required this.pendingCents, required this.currency,  List<EarningsEntry> transactions = const <EarningsEntry>[]}): _transactions = transactions;
   
 
 @override final  int availableCents;
 @override final  int pendingCents;
-@override@JsonKey() final  String currency;
+@override final  String currency;
  final  List<EarningsEntry> _transactions;
 @override@JsonKey() List<EarningsEntry> get transactions {
   if (_transactions is EqualUnmodifiableListView) return _transactions;

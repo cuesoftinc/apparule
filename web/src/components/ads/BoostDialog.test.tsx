@@ -137,6 +137,33 @@ describe("BoostDialog (AD6)", () => {
     expect(submit).toHaveBeenCalledWith("camp-boost");
   });
 
+  it("a boost runs everywhere, in the currency the rate card names for the account", async () => {
+    const language = vi
+      .spyOn(navigator, "language", "get")
+      .mockReturnValue("en-GH");
+    try {
+      const user = userEvent.setup();
+      rateCard.mockResolvedValue({ ...fixtureRateCard, currency: "GHS" });
+      render(<BoostDialog postId="p1" onClose={vi.fn()} />);
+      await user.click(
+        await screen.findByRole("button", { name: /^Boost for/ }),
+      );
+      await waitFor(() => expect(create).toHaveBeenCalled());
+      // No currency is asked for: the API answers with the account's own,
+      // else the viewer's region's.
+      expect(rateCard).toHaveBeenCalledWith(undefined, "GH");
+      expect(create.mock.calls[0][0]).toMatchObject({
+        currency: "GHS",
+        audience: { kind: "everyone", regions: [] },
+      });
+      for (const [body] of estimate.mock.calls) {
+        expect(body.audience).toEqual({ kind: "everyone", regions: [] });
+      }
+    } finally {
+      language.mockRestore();
+    }
+  });
+
   it("a boost the server refuses says Budget is too low", async () => {
     const user = userEvent.setup();
     create.mockRejectedValue(new ApiError("budget_too_low", "x", 422));

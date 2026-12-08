@@ -16,7 +16,7 @@ abstract class EarningsEntry with _$EarningsEntry {
     required EarningsEntryKind kind,
     required int amountCents,
     required DateTime createdAt,
-    @Default('NGN') String currency,
+    required String currency,
     String? label,
     String? orderNumber,
     String? providerRef,
@@ -32,7 +32,7 @@ abstract class Earnings with _$Earnings {
   const factory Earnings({
     required int availableCents,
     required int pendingCents,
-    @Default('NGN') String currency,
+    required String currency,
     @Default(<EarningsEntry>[]) List<EarningsEntry> transactions,
   }) = _Earnings;
 }

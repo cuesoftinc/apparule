@@ -40,7 +40,7 @@ final class EditProfileViewModelProvider
 }
 
 String _$editProfileViewModelHash() =>
-    r'109253189d2ba8e4d00111d2557a1abe552a4e5a';
+    r'eb19e6b9b20aba8fec6387f982ff654a1f6bc2a4';
 
 /// The C9 edit-profile ViewModel — loads the current account for the
 /// form's initial values; [save] persists and re-derives the C9 header.
