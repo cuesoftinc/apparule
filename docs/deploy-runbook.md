@@ -494,8 +494,9 @@ On `cuesoftinc/apparule`:
    its deployment policies allow only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`. The deployer
    `apparule-deploy@apparule-website.iam.gserviceaccount.com` holds `roles/run.developer`, `roles/iam.serviceAccountUser`
    on each of the five runtime accounts and `roles/artifactregistry.writer` on the repository `cuesoft`; the web rollout
-   also needs `roles/firebaseapphosting.developer` and `roles/serviceusage.serviceUsageViewer` on the project. Until the
-   stack grants those two roles and publishes the two variables, every production release stops at its first checks,
+   also needs `roles/firebaseapphosting.developer`, `roles/serviceusage.serviceUsageViewer` and
+   `roles/developerconnect.readTokenAccessor` (the backend's repository link and read token) on the project. Until the
+   stack grants those three roles and publishes the two variables, every production release stops at its first checks,
    before any service is touched. The Datadog and Docker Hub secrets are the repository's, shared with staging.
 
 ### 8.1 Production release (`release-production.yml`)
@@ -523,8 +524,11 @@ registry or cloud sign-in comes before the gate:
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
    it never falls back to an older run. Then, signed in to Docker Hub, it refuses when a tag staging deployed
    (`cuesoft/apparule-api-<svc>:<sha12>`) now resolves to another digest (`confirm-staging-digests.sh`).
-3. **Web check.** The deployer holds every permission the web rollout and its read-back use, and the backend exists
+3. **Web check.** The deployer holds every project permission the web rollout and its read-back use (the rollouts, builds
+   and traffic reads, `serviceusage.services.get`, and Developer Connect's `gitRepositoryLinks.get` and `fetchReadToken`
+   for the backend's repository link), each tested through `projects.testIamPermissions`, and the backend exists
    (`app-hosting-release.sh preflight`), so a release that could not roll the web out stops before the first service.
+   Acting as the backend's runtime account is a grant on that account, which that test cannot see.
 4. **Copy.** Copies the five digests into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
    `vX.Y.Z-<digest12>` and proves the registry serves them. The registry keeps every `v` tag, so each release stays
    restorable.
@@ -541,10 +545,12 @@ registry or cloud sign-in comes before the gate:
 
 `make check-production-release` fails the build if the workflow gains any other trigger, an environment other than
 `Production`, a staging name, a job whose `if:` is not exactly the release-tag guard, a checkout of anything but
-`main`, a git command that moves the checked-out tree, a sign-in or script before its job's gate, a digest source but the
-staging record, or loses the web check, rollout or read-back or their order; if `release.yml` stops recording and
-uploading `staging-digests` after its revisions are Ready; and if any other workflow declares an environment that is
-not the literal `Sandbox` (an expression included). It does not resume the sweeps (§9.2).
+`main`, a git command that moves the checked-out tree, a sign-in (an action, or an inline `docker login` or
+`gcloud auth`) or script before its job's gate, a gate, check, deploy, read-back or rollout step with its own `if:` or
+`continue-on-error:`, a gate call that is not the bare script, a digest source but the staging record, or loses the web
+check, rollout or read-back or their order; if `release.yml` stops recording and uploading `staging-digests` after its
+revisions are Ready; and if any other workflow declares an environment that is not the literal `Sandbox` (an expression
+included). It does not resume the sweeps (§9.2).
 
 ## 9. First deploy and switching the website over
 

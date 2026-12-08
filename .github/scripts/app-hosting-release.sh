@@ -3,7 +3,7 @@
 #        app-hosting-release.sh rollout <project> <production project> <backend> <commit>
 #        app-hosting-release.sh verify <project> <backend> <commit>
 # preflight: the variables are set, the project is production, the deployer holds every permission the rollout and its
-# read-back use, and the backend exists. rollout: starts the App Hosting rollout of <commit>. verify: the newest rollout
+# read-back use (the backend's Developer Connect repository link and read token included), and the backend exists. rollout: starts the App Hosting rollout of <commit>. verify: the newest rollout
 # of <commit> SUCCEEDED, its build takes all traffic and the backend's address answers.
 set -euo pipefail
 mode=${1:-}
@@ -12,7 +12,7 @@ fail() { echo "::error::$*" >&2; exit 1; }
 api_root=${APPHOSTING_API:-https://firebaseapphosting.googleapis.com/v1beta}
 crm_root=${RESOURCE_MANAGER_API:-https://cloudresourcemanager.googleapis.com/v1}
 firebase_tools=firebase-tools@15.32.1
-needed='["firebaseapphosting.backends.list","firebaseapphosting.rollouts.create","firebaseapphosting.rollouts.list","firebaseapphosting.builds.get","firebaseapphosting.traffic.get","serviceusage.services.get"]'
+needed='["firebaseapphosting.backends.list","firebaseapphosting.rollouts.create","firebaseapphosting.rollouts.list","firebaseapphosting.builds.get","firebaseapphosting.traffic.get","serviceusage.services.get","developerconnect.gitRepositoryLinks.get","developerconnect.gitRepositoryLinks.fetchReadToken"]'
 
 names() {
   [ -n "$1" ] || fail "the Production environment has no FIREBASE_PROJECT_ID variable (cuesoft-iac apparule stack)"

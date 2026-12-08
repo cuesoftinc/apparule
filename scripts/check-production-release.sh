@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fails (exit 3) when a production deploy can run from anything but a published vX.Y.Z release tag on main, when the
 # production workflow names the staging environment or project, runs a script from the tag's tree, signs in before its
-# gate, promotes digests staging did not record or leaves out the web rollout and its read-back, or when another workflow
+# gate, skips a gate, check, deploy or read-back step with its own if: or continue-on-error:, promotes digests staging did
+# not record or leaves out the web rollout and its read-back, or when another workflow
 # names the Production project or any environment but Sandbox. Exit 1 means it read nothing.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -78,11 +79,14 @@ grep -qF '^v[0-9]+\.[0-9]+\.[0-9]+$' "$gate" || problem "$gate does not hold the
 grep -qF 'merge-base --is-ancestor "$commit" refs/remotes/origin/main' "$gate" || problem "$gate does not require the tag on main"
 grep -qF '^v[0-9]+\.[0-9]+\.[0-9]+$' "$target" || problem "$target does not hold the vX.Y.Z tag pattern"
 grep -qF -- '--name staging-digests' "$images" || problem "$images does not take the digests staging recorded"
+{ grep -qF 'developerconnect.gitRepositoryLinks.fetchReadToken' "$web" && grep -qF 'developerconnect.gitRepositoryLinks.get' "$web"; } ||
+  problem "$web's preflight does not test the Developer Connect repository link and read token the rollout uses"
 grep -qE 'docker (buildx|pull|manifest)|imagetools' "$images" && problem "$images reads a registry; the digests come from the staging record only"
 
-# One line per step: job, position, flags, name. C checkout, M ref: main, S registry or cloud sign-in, G gate, X another
-# repository script, P web preflight, R web rollout, V web read-back, U a Cloud Run deploy, A the release read-back,
-# K a git command that moves the tree.
+# One line per step: job, position, flags, name. C checkout, M ref: main, S registry or cloud sign-in (an action or an
+# inline docker login or gcloud auth), G gate, X another repository script, P web preflight, R web rollout, V web
+# read-back, U a Cloud Run deploy, A the release read-back, B a service read-back, K a git command that moves the tree,
+# I the step's own if: or continue-on-error:, W a gate whose run line is not the bare script call.
 steps_of() {
   awk '
     function flush() {
@@ -90,23 +94,28 @@ steps_of() {
       f = ""
       if (text ~ /uses: actions\/checkout@/) f = f "C"
       if (text ~ /\n          ref: main\n/) f = f "M"
-      if (text ~ /uses: (docker\/login-action|google-github-actions\/auth)@/) f = f "S"
-      if (text ~ /\.github\/scripts\/assert-production-(release|target)\.sh/) f = f "G"
+      if (text ~ /uses: (docker\/login-action|google-github-actions\/auth)@/ || text ~ /docker[[:space:]]+login/ || text ~ /gcloud[^\n]*[[:space:]]auth[[:space:]]+(login|activate-service-account|print-access-token)/) f = f "S"
+      if (text ~ /\.github\/scripts\/assert-production-(release|target)\.sh/) {
+        f = f "G"
+        if (run !~ /^        run: \.github\/scripts\/assert-production-(release|target)\.sh( "\$[A-Z_]+")*$/) f = f "W"
+      }
       else if (text ~ /\.github\/scripts\/[a-z-]+\.sh/) f = f "X"
       if (text ~ /app-hosting-release\.sh preflight/) f = f "P"
       if (text ~ /app-hosting-release\.sh rollout/) f = f "R"
       if (text ~ /app-hosting-release\.sh verify/) f = f "V"
       if (text ~ /gcloud run services update/) f = f "U"
       if (text ~ /\/ready/) f = f "A"
+      if (text ~ /\.github\/scripts\/verify-cloud-run-release\.sh/) f = f "B"
       if (text ~ /git (checkout|switch|restore|worktree|reset)/) f = f "K"
+      if (text ~ /\n(        |      - )(if|continue-on-error):/) f = f "I"
       print job "\t" step "\t" (f == "" ? "-" : f) "\t" name
       step = 0
     }
     /^jobs:/ { inside = 1; next }
     !inside { next }
     /^  [a-z][a-z0-9_-]*:$/ { flush(); job = $1; sub(/:$/, "", job); count = 0; next }
-    /^      - / { flush(); count++; step = count; name = $0; sub(/^      - (name: )?/, "", name); text = "\n" $0 "\n"; next }
-    step { text = text $0 "\n" }
+    /^      - / { flush(); count++; step = count; name = $0; sub(/^      - (name: )?/, "", name); text = "\n" $0 "\n"; run = ""; next }
+    step { text = text $0 "\n"; if ($0 ~ /^        run:/) run = $0 }
     END { flush() }
   ' "$1"
 }
@@ -119,6 +128,15 @@ from_main=$(awk -F'\t' '$3 ~ /C/ && $3 ~ /M/' <<<"$steps" | wc -l | tr -d ' ')
 while IFS=$'\t' read -r job position _ name; do
   problem "job $job step $position ($name) moves the checked-out tree with git"
 done < <(awk -F'\t' '$3 ~ /K/' <<<"$steps")
+while IFS=$'\t' read -r job position _ name; do
+  problem "job $job step $position ($name) carries its own if: or continue-on-error:, so it can be skipped or ignored"
+done < <(awk -F'\t' '$3 ~ /I/ && $3 ~ /[GPRVUABSX]/' <<<"$steps")
+while IFS=$'\t' read -r job position _ name; do
+  problem "job $job step $position ($name) calls its gate with more than the bare script"
+done < <(awk -F'\t' '$3 ~ /W/' <<<"$steps")
+job_tolerant=$(grep -cE '^    continue-on-error:' "$prod")
+[ "$job_tolerant" -eq 0 ] || problem "$job_tolerant jobs carry continue-on-error:"
+critical=$(awk -F'\t' '$3 ~ /[GPRVUABSX]/' <<<"$steps" | wc -l | tr -d ' ')
 while IFS= read -r job; do
   gate_at=$(awk -F'\t' -v j="$job" '$1 == j && $3 ~ /G/ { print $2; exit }' <<<"$steps")
   if [ -z "$gate_at" ]; then
@@ -207,6 +225,6 @@ for file in .github/workflows/*.yml .github/workflows/*.yaml; do
   done < <(environments_of "$file")
 done
 
-echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production, $(wc -l <<<"$steps" | tr -d ' ') steps, $from_main of $checkouts checkouts from main) and $others other workflows ($other_environments environments), $bad problems"
+echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production, $(wc -l <<<"$steps" | tr -d ' ') steps, $from_main of $checkouts checkouts from main, $critical gate, deploy and read-back steps held to no if: or continue-on-error:) and $others other workflows ($other_environments environments), $bad problems"
 [ "$jobs" -gt 0 ] && [ "$others" -gt 0 ] || { echo "read no production jobs or no other workflows" >&2; exit 1; }
 [ "$bad" -eq 0 ] || exit 3

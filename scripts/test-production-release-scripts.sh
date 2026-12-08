@@ -270,7 +270,7 @@ check "target: a web project other than production refuses" 1 $s "FIREBASE_PROJE
 BACKEND=projects/apparule-website/locations/us-central1/backends/apparule-website
 web_state() {
   jq -n --arg n "$BACKEND" '{backends:[{name:$n, uri:"apparule-website--apparule-website.us-central1.hosted.app"}]}' >"$STATE/backends.json"
-  jq -n '{permissions:["firebaseapphosting.backends.list","firebaseapphosting.rollouts.create","firebaseapphosting.rollouts.list","firebaseapphosting.builds.get","firebaseapphosting.traffic.get","serviceusage.services.get"]}' >"$STATE/perms.json"
+  jq -n '{permissions:["firebaseapphosting.backends.list","firebaseapphosting.rollouts.create","firebaseapphosting.rollouts.list","firebaseapphosting.builds.get","firebaseapphosting.traffic.get","serviceusage.services.get","developerconnect.gitRepositoryLinks.get","developerconnect.gitRepositoryLinks.fetchReadToken"]}' >"$STATE/perms.json"
   jq -n --arg n "$BACKEND" '{rollouts:[
       {name:($n + "/rollouts/r1"), build:($n + "/builds/b1"), state:"SUCCEEDED", createTime:"2026-12-08T10:00:00Z"},
       {name:($n + "/rollouts/r2"), build:($n + "/builds/b2"), state:"SUCCEEDED", createTime:"2026-12-08T11:00:00Z"}]}' >"$STATE/rollouts.json"
@@ -289,6 +289,11 @@ fi
 fresh; web_state; jq '.permissions -= ["firebaseapphosting.rollouts.create"]' "$STATE/perms.json" >"$STATE/p" && mv "$STATE/p" "$STATE/perms.json"
 run_web preflight apparule-website apparule-website apparule-website; s=$?
 check "web preflight: a deployer without rollouts.create refuses" 1 $s "the deployer lacks firebaseapphosting.rollouts.create"
+for permission in developerconnect.gitRepositoryLinks.fetchReadToken developerconnect.gitRepositoryLinks.get serviceusage.services.get; do
+  fresh; web_state; jq --arg p "$permission" '.permissions -= [$p]' "$STATE/perms.json" >"$STATE/p" && mv "$STATE/p" "$STATE/perms.json"
+  run_web preflight apparule-website apparule-website apparule-website; s=$?
+  check "web preflight: a deployer without $permission refuses" 1 $s "the deployer lacks $permission"
+done
 fresh; web_state; run_web preflight apparule-website apparule-website ""; s=$?
 check "web preflight: no FIREBASE_APPHOSTING_BACKEND_ID refuses" 1 $s "no FIREBASE_APPHOSTING_BACKEND_ID variable"
 fresh; web_state; run_web preflight apparule-website apparule-website apparule-web; s=$?
