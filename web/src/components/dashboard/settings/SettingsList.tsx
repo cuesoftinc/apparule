@@ -161,15 +161,20 @@ export function SettingsList({
                     })
                   : row(item),
               )}
-        <SettingsRow
-          icon={ArrowLeft}
-          title="Log Out"
-          chevron={false}
-          testId="settings-log-out"
-          onClick={() => {
-            void auth.signOut().then(() => router.replace("/signin"));
-          }}
-        />
+        {/* From 880 the list scrolls inside a viewport-tall column, so on a
+            short window Log Out rests at the column's foot, whole and in
+            view, while the rows above it scroll. */}
+        <div className="min-[880px]:sticky min-[880px]:bottom-0 min-[880px]:bg-bg">
+          <SettingsRow
+            icon={ArrowLeft}
+            title="Log Out"
+            chevron={false}
+            testId="settings-log-out"
+            onClick={() => {
+              void auth.signOut().then(() => router.replace("/signin"));
+            }}
+          />
+        </div>
       </div>
     </nav>
   );

@@ -24,13 +24,38 @@ import {
   QueueRows,
   QueueSkeleton,
   QueueTabs,
+  QueueTabsSkeleton,
   type QueueTab,
 } from "./QueueList";
-import { ReportDetail } from "./ReportDetail";
+import { ReportDetail, ReportSkeleton } from "./ReportDetail";
 import { actionPast } from "./labels";
 
 /** Under 744 the panel keeps the phone's 48 px under the tabs. */
 const PHONE_PANEL = "max-md:pt-12";
+
+/**
+ * The report pane's title, level with the list's first row; the arrow back
+ * to the list only while the list is not beside it.
+ */
+function ReportPaneHeader() {
+  return (
+    <div
+      data-pane-header=""
+      className="relative flex h-[67px] shrink-0 items-end justify-center pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:px-4 md:pb-0"
+    >
+      <Link
+        href={MODERATION_HOME}
+        aria-label="Back to reports"
+        className="absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-4 min-[880px]:hidden"
+      >
+        <ChevronLeft size={24} aria-hidden />
+      </Link>
+      <h2 className="text-body-lg font-semibold text-text md:font-display md:text-title-lg min-[880px]:text-title">
+        Report
+      </h2>
+    </div>
+  );
+}
 
 export function ModerationView() {
   const { reports, loading, error, forbidden, reload, act } = useModeration();
@@ -123,6 +148,11 @@ export function ModerationView() {
           <PageToolbar label="Report lists">
             <QueueTabs tab={tab} openCount={open.length} onChange={setTab} />
           </PageToolbar>
+        ) : loading ? (
+          // from 744 the tabs keep their place while the queue loads
+          <PageToolbar className="max-md:hidden">
+            <QueueTabsSkeleton />
+          </PageToolbar>
         ) : null}
       </div>
       {listless ? (
@@ -158,25 +188,15 @@ export function ModerationView() {
               alone ? "block" : "hidden",
             )}
           >
-            {shown ? (
+            {loading ? (
+              // from 880 the open report's place, beside the loading list
+              <div className="hidden min-[880px]:contents">
+                <ReportPaneHeader />
+                <ReportSkeleton />
+              </div>
+            ) : shown ? (
               <>
-                {/* The pane title, level with the list's first row; the
-                    arrow back to the list only while the list is not beside. */}
-                <div
-                  data-pane-header=""
-                  className="relative flex h-[67px] shrink-0 items-end justify-center pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:px-4 md:pb-0"
-                >
-                  <Link
-                    href={MODERATION_HOME}
-                    aria-label="Back to reports"
-                    className="absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-4 min-[880px]:hidden"
-                  >
-                    <ChevronLeft size={24} aria-hidden />
-                  </Link>
-                  <h2 className="text-body-lg font-semibold text-text md:font-display md:text-title-lg min-[880px]:text-title">
-                    Report
-                  </h2>
-                </div>
+                <ReportPaneHeader />
                 <ReportDetail key={shown.id} report={shown} onAct={onAct} />
               </>
             ) : null}

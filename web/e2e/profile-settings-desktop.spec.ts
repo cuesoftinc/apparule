@@ -163,10 +163,18 @@ async function reportPaneFaults(page: Page, width: number): Promise<string[]> {
       header: header ? { top: header.top, bottom: header.bottom } : null,
       sectionTop: firstSection ? firstSection.top : null,
       firstRow: firstRow ? { top: firstRow.top, right: firstRow.right } : null,
-      actions: actions ? { top: actions.top, bottom: actions.bottom } : null,
+      actions: actions
+        ? {
+            top: actions.top,
+            bottom: actions.bottom,
+            left: actions.left,
+            right: actions.right,
+          }
+        : null,
       sectionText: range.getBoundingClientRect().left,
       pane: {
         left: p.left,
+        right: p.right,
         top: p.top,
         bottom: Math.min(p.bottom, innerHeight),
       },
@@ -206,6 +214,21 @@ async function reportPaneFaults(page: Page, width: number): Promise<string[]> {
       out.push(
         `the report actions sit at ${r.actions.top}-${r.actions.bottom}, outside the pane's view (ends ${r.pane.bottom})`,
       );
+    // the actions are the pane's footer: at its foot, their rule from one
+    // content edge to the other (16 px inside the pane on both sides)
+    if (r.actions) {
+      if (
+        Math.abs(r.actions.left - (r.pane.left + 16)) > 1 ||
+        Math.abs(r.actions.right - (r.pane.right - 16)) > 1
+      )
+        out.push(
+          `the report actions run ${r.actions.left - r.pane.left} to ${r.pane.right - r.actions.right} px inside the pane, not 16 and 16`,
+        );
+      if (Math.abs(r.actions.bottom - r.pane.bottom) > 1)
+        out.push(
+          `the report actions end ${r.pane.bottom - r.actions.bottom} px above the pane's foot`,
+        );
+    }
   } else if (width >= 744) {
     if (r.firstRow) out.push("the queue shows beside a report under 880");
     if (Math.abs(r.sectionText - r.column) > 1)
@@ -434,6 +457,44 @@ for (const width of WIDTHS) {
         expect(next.y).toBeGreaterThan(banner.y + banner.height);
       }
     });
+  });
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 640],
+  [1024, 700],
+] as const) {
+  test(`${width}x${height}: Log Out shows whole at the foot of the Settings list`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signIn(page);
+    await page.goto("/dashboard/settings");
+    const row = page.getByTestId("settings-log-out");
+    await expect(row).toBeVisible();
+    const seen = await row.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const list = document
+        .querySelector('[data-testid="settings-list-pane"]')!
+        .getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        b.left + b.width / 2,
+        b.top + b.height / 2,
+      );
+      return {
+        top: b.top,
+        bottom: b.bottom,
+        listBottom: Math.min(list.bottom, innerHeight),
+        drawn: Boolean(hit && el.contains(hit)),
+      };
+    });
+    // the whole row, inside the list's own view, and not drawn over
+    expect(seen.bottom, JSON.stringify(seen)).toBeLessThanOrEqual(
+      seen.listBottom + 0.5,
+    );
+    expect(seen.top).toBeGreaterThanOrEqual(0);
+    expect(seen.drawn).toBe(true);
   });
 }
 

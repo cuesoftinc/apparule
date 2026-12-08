@@ -115,23 +115,69 @@ export function QueueRows({
   );
 }
 
-export function QueueSkeleton() {
+/** A text line's box at its line height, holding a bone of the given width. */
+function LineBone({ line, bone }: { line: string; bone: string }) {
+  return (
+    <span className={clsx("flex items-center", line)}>
+      <Bone className={clsx("h-3 rounded-pill", bone)} />
+    </span>
+  );
+}
+
+/**
+ * The Open and Actioned tabs while the queue loads (from 744, where the
+ * toolbar shows them), at the loaded tabs' places.
+ */
+export function QueueTabsSkeleton() {
   return (
     <div
-      role="status"
-      aria-busy="true"
-      aria-label="Loading"
-      className="flex flex-col gap-5 px-4 pt-5 md:pt-2"
+      aria-hidden
+      data-testid="queue-tabs-skeleton"
+      className="flex gap-6 md:-ml-2.5"
     >
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="flex items-center gap-3">
-          <Bone className="size-11 shrink-0 rounded-pill" />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <Bone className="h-3 w-full rounded-pill" />
-            <Bone className="h-3 w-[100px] rounded-pill" />
-          </div>
-        </div>
+      {["w-[52px]", "w-[62px]"].map((w) => (
+        <span key={w} className="flex h-9 items-center px-2.5">
+          <Bone className={clsx("h-3.5 rounded-pill", w)} />
+        </span>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Queue loading. Under 744 the phone's rows; from 744 the loaded rows as
+ * QueueRows draws them: the 24 px glyph, the title and meta lines and the
+ * chevron, 56 px tall and 4 px apart, on the list's own edges.
+ */
+export function QueueSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading">
+      <div className="flex flex-col gap-5 px-4 pt-5 md:hidden">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <Bone className="size-11 shrink-0 rounded-pill" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Bone className="h-3 w-full rounded-pill" />
+              <Bone className="h-3 w-[100px] rounded-pill" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div
+        data-testid="queue-skeleton-wide"
+        className="hidden flex-col gap-1 md:flex"
+      >
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex min-h-14 items-center gap-3.5 px-4 py-2">
+            <Bone className="size-6 shrink-0 rounded-md" />
+            <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+              <LineBone line="h-5" bone="w-40 max-w-full" />
+              <LineBone line="h-4" bone="w-24" />
+            </div>
+            <Bone className="size-5 shrink-0 rounded-md" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
