@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Child Safety report reason in the app and on the web.
 - Child Safety reports sit at the top of the staff queue.
 - Staff console shows held messages and ends live streams, hides events, pauses ads.
+- Staff console hides a reported live stream chat comment.
 - Posts publish and ask for review through the API in store builds.
 - A post sends its measurement snapshot only where the server accepts one.
 - Web boost offers a currency choice when the advertiser has none.

@@ -20,6 +20,7 @@ import {
   authorLabel,
   authorLine,
   detailHeading,
+  isLiveComment,
   reasonLine,
   reporterLine,
 } from "./labels";
@@ -136,7 +137,9 @@ function actionsFor(report: Report): {
     case "event":
       return { hide: "Hide Event", hideAction: "hide_event" };
     case "live":
-      return { hide: "End Live Stream", hideAction: "cut_live" };
+      return isLiveComment(report)
+        ? { hide: "Hide Comment", hideAction: "hide_post" }
+        : { hide: "End Live Stream", hideAction: "cut_live" };
     case "ad":
       return { hide: "Pause Ad", hideAction: "pause_ad" };
     default:

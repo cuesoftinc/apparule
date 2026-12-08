@@ -248,3 +248,35 @@ describe("the other report kinds", () => {
     await waitFor(() => expect(onAct).toHaveBeenCalledWith(action));
   });
 });
+
+describe("a reported live stream chat comment", () => {
+  const liveComment = (over: Partial<Report> = {}) =>
+    chatReport({
+      subject_kind: "live",
+      subject_id: "live_comment:lc-1",
+      preview: null,
+      ...over,
+    });
+
+  it("offers Hide Comment, never End Live Stream", async () => {
+    render(<ReportDetail report={liveComment()} onAct={onAct} />);
+    expect(buttons()).toEqual(["Hide Comment", "Suspend Account", "Dismiss"]);
+    fireEvent.click(screen.getByRole("button", { name: "Hide Comment" }));
+    await waitFor(() => expect(onAct).toHaveBeenCalledWith("hide_post"));
+    expect(onAct).not.toHaveBeenCalledWith("cut_live");
+  });
+
+  it("says the comment was hidden once answered", () => {
+    const done = liveComment({
+      status: "actioned",
+      action: "hide_post",
+      actioned_by: { id: "s", username: "mod.sarah" },
+      actioned_at: "2026-12-08T10:20:00Z",
+    });
+    expect(actionPast("hide_post", done)).toBe("Comment hidden");
+    render(<ReportDetail report={done} onAct={onAct} />);
+    expect(screen.getByTestId("report-aftermath")).toHaveTextContent(
+      /^Comment hidden\./,
+    );
+  });
+});

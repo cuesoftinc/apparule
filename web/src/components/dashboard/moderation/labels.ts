@@ -47,11 +47,18 @@ export function rowTitle(report: Report): string {
   }
 }
 
+/** A live stream chat comment's report: subject live, id live_comment:{id}. */
+export const isLiveComment = (report: Report) =>
+  report.subject_kind === "live" &&
+  report.subject_id.startsWith("live_comment:");
+
+const isComment = (report: Report) =>
+  report.subject_kind === "comment" || isLiveComment(report);
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const ACTION_PAST: Record<ModerationAction, (r: Report) => string> = {
-  hide_post: (r) =>
-    r.subject_kind === "comment" ? "Comment hidden" : "Post hidden",
+  hide_post: (r) => (isComment(r) ? "Comment hidden" : "Post hidden"),
   hide_story: () => "Story hidden",
   hide_event: () => "Event hidden",
   cut_live: () => "Live stream ended",
@@ -164,7 +171,7 @@ export function authorLine(report: Report): string {
 
 const AFTERMATH: Record<ModerationAction, (r: Report) => string> = {
   hide_post: (r) =>
-    r.subject_kind === "comment"
+    isComment(r)
       ? "Comment hidden. The author was told why and can ask for a review."
       : "Post hidden. The designer was told why and can ask for a review.",
   hide_story: () =>
