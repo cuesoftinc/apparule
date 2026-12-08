@@ -7,6 +7,7 @@ import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
+import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' show WidgetTester;
@@ -28,6 +29,19 @@ class _FixedCaptureViewModel extends CaptureViewModel {
   CaptureState build() => fixed;
 }
 
+/// A recorded Reel: Details opens on one; without it, it goes back to the
+/// camera.
+class _RecordedDraft extends ReelDraftNotifier {
+  @override
+  ReelDraft build() => const ReelDraft(
+    poster: 'assets/seed/dev/social/looks/ifeoma-studio-day.jpg',
+  );
+}
+
+final List<Override> _recorded = <Override>[
+  reelDraftProvider.overrideWith(_RecordedDraft.new),
+];
+
 /// The iPad mini in portrait and in landscape.
 const Size _portrait = Size(744, 1133);
 const Size _landscape = Size(1133, 744);
@@ -46,7 +60,12 @@ void _ipadGolden(
     name: label,
     child: viewerPersona == null
         ? screenFrame(screen, size: size, overrides: overrides)
-        : _personaFrame(screen, size: size, viewerPersona: viewerPersona),
+        : _personaFrame(
+            screen,
+            size: size,
+            viewerPersona: viewerPersona,
+            overrides: overrides,
+          ),
   );
   themedGoldenTest(
     name,
@@ -121,12 +140,14 @@ void main() {
     'ipad_reel_details_screen',
     const ReelDetailsScreen(),
     viewerPersona: ViewerPersona.designer,
+    overrides: _recorded,
     pump: settleThenPrecache,
   );
   _ipadGolden(
     'ReelDetailsScreen designer gate iPad',
     'ipad_reel_details_gate',
     const ReelDetailsScreen(),
+    overrides: _recorded,
     pump: settleThenPrecache,
   );
 }
@@ -137,11 +158,15 @@ Widget _personaFrame(
   Widget screen, {
   required Size size,
   required ViewerPersona viewerPersona,
+  List<Override> overrides = const <Override>[],
 }) => ProviderScope(
-  overrides: fakeRepositoryOverrides(
-    persistenceService: InMemoryPersistenceService(),
-    viewerPersona: viewerPersona,
-  ),
+  overrides: <Override>[
+    ...fakeRepositoryOverrides(
+      persistenceService: InMemoryPersistenceService(),
+      viewerPersona: viewerPersona,
+    ),
+    ...overrides,
+  ],
   child: Localizations(
     locale: const Locale('en'),
     delegates: appLocalizationsDelegates,

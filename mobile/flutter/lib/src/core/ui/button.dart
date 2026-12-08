@@ -191,6 +191,7 @@ class Button extends StatelessWidget {
             Container(
               height: height,
               padding: EdgeInsets.symmetric(horizontal: horizontal),
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: worded
                     ? colors.bgRaised
@@ -204,9 +205,7 @@ class Button extends StatelessWidget {
                     ? Border.all(color: colors.glassRim)
                     : null,
               ),
-              // A button that does not [expand] hugs its label, however
-              // wide the room it is given (an iPad pane, a page's start).
-              child: Align(widthFactor: expand ? null : 1, child: content),
+              child: content,
             ),
             ...appControlOverlays(
               context,

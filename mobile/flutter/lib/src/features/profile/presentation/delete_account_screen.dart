@@ -73,6 +73,12 @@ class DeleteAccountScreen extends ConsumerWidget {
         detail: l10n.deleteAccountMessagesDetail,
       ),
     ];
+    final keptLink = Button(
+      label: l10n.deleteAccountKeptLink,
+      kind: ButtonKind.ghost,
+      size: ButtonSize.sm,
+      onPressed: () => open(kDeleteAccountKeptUrl),
+    );
     final list = <Widget>[
       Semantics(
         header: true,
@@ -98,12 +104,11 @@ class DeleteAccountScreen extends ConsumerWidget {
       ),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: Button(
-          label: l10n.deleteAccountKeptLink,
-          kind: ButtonKind.ghost,
-          size: ButtonSize.sm,
-          onPressed: () => open(kDeleteAccountKeptUrl),
-        ),
+        child: wide
+            // An iPad window: the link at its label's width from the page's
+            // start, never across the wide page (C84).
+            ? IntrinsicWidth(child: keptLink)
+            : keptLink,
       ),
     ];
     final actions = <Widget>[
