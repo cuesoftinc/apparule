@@ -295,15 +295,9 @@ class _Body extends ConsumerWidget {
                         ? null
                         : c.creative.mediaAsset),
               ),
-              onPressed: () => switch (c.status) {
-                CampaignStatus.draft ||
-                CampaignStatus.inReview ||
-                CampaignStatus.rejected ||
-                CampaignStatus.approved => CampaignReviewRoute(
-                  id: c.id,
-                ).push<void>(context),
-                _ => AdsCampaignRoute(id: c.id).push<void>(context),
-              },
+              onPressed: () => campaignAtReview(c)
+                  ? CampaignReviewRoute(id: c.id).push<void>(context)
+                  : AdsCampaignRoute(id: c.id).push<void>(context),
             ),
         ],
       ),

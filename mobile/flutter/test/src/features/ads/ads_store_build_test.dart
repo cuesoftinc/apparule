@@ -1,4 +1,4 @@
-import 'dart:async' show Completer;
+import 'dart:async' show Completer, unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
@@ -6,10 +6,13 @@ import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
+import 'package:apparule/src/features/profile/data/notification_repository.dart';
+import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +54,46 @@ class _DesignerAds extends AdsRepositoryFake {
       AdViewer(username: username, isDesigner: true);
 }
 
+/// The designer's notifications: the ad review notices the server sends a
+/// store build, one rejected ad and one approved, unpaid one.
+class _AdNotices implements NotificationRepository {
+  _AdNotices(this.approvedId);
+
+  final String approvedId;
+
+  @override
+  Future<List<AppNotification>> notifications() async => <AppNotification>[
+    AppNotification(
+      id: 'ntf-ad-rejected',
+      kind: NotificationKind.adReview,
+      payloadRef: 'cmp-adaora-corset',
+      text: "Corset Campaign wasn't approved: the photo is not your own work",
+      actorUsername: 'apparule',
+      createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+    ),
+    AppNotification(
+      id: 'ntf-ad-approved',
+      kind: NotificationKind.adReview,
+      payloadRef: approvedId,
+      text: 'Adire shirt was approved',
+      actorUsername: 'apparule',
+      createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+    ),
+  ];
+
+  @override
+  Future<void> markAllRead() async {}
+
+  @override
+  Future<void> markOrderKindsRead() async {}
+
+  @override
+  Future<void> remove(String id) async {}
+
+  @override
+  Future<int> unreadOrderCount() async => 0;
+}
+
 Future<AdsRepositoryFake> _open(
   WidgetTester tester,
   String path, {
@@ -58,6 +101,7 @@ Future<AdsRepositoryFake> _open(
   Size size = _phone,
   AdsRepositoryFake? ads,
   ViewerPersona persona = ViewerPersona.designer,
+  NotificationRepository? notifications,
 }) async {
   useWindow(tester, size);
   final fake = ads ?? AdsRepositoryFake(viewer: persona.username);
@@ -70,6 +114,7 @@ Future<AdsRepositoryFake> _open(
     reducedMotion: true,
     preferences: <String, Object>{'capture_guide_seen': true},
     adsRepository: fake,
+    notificationRepository: notifications,
     earningsRepository: EarningsRepositoryFake(
       viewer: persona.username,
       resolveDelay: Duration.zero,
@@ -81,22 +126,41 @@ Future<AdsRepositoryFake> _open(
   return fake;
 }
 
+final AdDraft _adire = AdDraft(
+  name: 'Adire shirt',
+  placements: const <AdPlacement>[AdPlacement.feed],
+  audience: const AudienceDraft(),
+  currency: 'NGN',
+  budgetMinor: 3200000,
+  startsAt: DateTime(2026, 12, 20, 9),
+  endsAt: DateTime(2026, 12, 27, 9),
+  postId: 'post-1',
+);
+
 Future<Campaign> _approvedUnpaid(AdsRepositoryFake ads) async {
-  final made = await ads.create(
-    AdDraft(
-      name: 'Adire shirt',
-      placements: const <AdPlacement>[AdPlacement.feed],
-      audience: const AudienceDraft(),
-      currency: 'NGN',
-      budgetMinor: 3200000,
-      startsAt: DateTime(2026, 12, 20, 9),
-      endsAt: DateTime(2026, 12, 27, 9),
-      postId: 'post-1',
-    ),
-  );
+  final made = await ads.create(_adire);
   expect(made.status, CampaignStatus.approved);
   expect(made.paid, isFalse);
   return made;
+}
+
+/// A campaign saved but never sent: a draft, as one left on the web.
+Future<Campaign> _draft(AdsRepositoryFake ads) async {
+  final made = await ads.create(_adire);
+  final draft = await ads.update(made.id, _adire);
+  expect(draft.status, CampaignStatus.draft);
+  return draft;
+}
+
+/// Nothing on screen promises the ad will run.
+void _promisesNoRun() {
+  expect(find.text('Campaign Detail'), findsNothing);
+  expect(find.textContaining('spent'), findsNothing);
+  expect(find.text('Data appears once the ad runs'), findsNothing);
+  expect(find.textContaining('starts running'), findsNothing);
+  expect(find.textContaining('goes live'), findsNothing);
+  expect(find.text('What Happens Next'), findsNothing);
+  expect(find.text('Dates'), findsNothing);
 }
 
 void main() {
@@ -239,6 +303,103 @@ void main() {
         await tester.pumpAndSettle(const Duration(seconds: 5));
       });
 
+      testWidgets('a rejected ad opened as its notification does shows its '
+          'review', (tester) async {
+        await _open(
+          tester,
+          '/ads/cmp-adaora-corset',
+          report: _storeBuild,
+          size: size,
+        );
+        expect(find.text('Campaign Review'), findsOneWidget);
+        expect(find.text('Not approved'), findsOneWidget);
+        expect(find.text('Ask for Another Look'), findsOneWidget);
+        expect(find.textContaining('send it again'), findsNothing);
+        _promisesNoRun();
+      });
+
+      testWidgets('an approved ad opened as its notification does promises '
+          'no run', (tester) async {
+        final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
+        final made = await _approvedUnpaid(ads);
+        await _open(
+          tester,
+          '/ads/${made.id}',
+          report: _storeBuild,
+          size: size,
+          ads: ads,
+        );
+        expect(find.text('Campaign Review'), findsOneWidget);
+        expect(find.text('Your ad passed our check.'), findsOneWidget);
+        expect(find.textContaining('Pay'), findsNothing);
+        _promisesNoRun();
+      });
+
+      testWidgets('an ad in review promises no launch', (tester) async {
+        for (final path in <String>[
+          '/ads/cmp-adaora-slip/review',
+          '/ads/cmp-adaora-slip',
+        ]) {
+          await _open(tester, path, report: _storeBuild, size: size);
+          expect(find.text('Campaign Review'), findsOneWidget, reason: path);
+          expect(
+            find.text('We are checking your ad. This takes up to a day.'),
+            findsOneWidget,
+            reason: path,
+          );
+          _promisesNoRun();
+        }
+      });
+
+      testWidgets('a draft is left out and says it was not sent', (
+        tester,
+      ) async {
+        final ads = _DesignerAds('newdesigner');
+        final draft = await _draft(ads);
+        await _open(
+          tester,
+          '/settings',
+          report: _storeBuild,
+          size: size,
+          ads: ads,
+        );
+        expect(find.text('Account and Data'), findsWidgets);
+        expect(find.text('Ads'), findsNothing);
+        routerOf(tester).go('/ads');
+        await tester.pumpAndSettle();
+        expect(find.text('No campaigns'), findsOneWidget);
+        expect(find.text('Adire shirt'), findsNothing);
+        routerOf(tester).go('/ads/${draft.id}/review');
+        await tester.pumpAndSettle();
+        expect(find.text('Draft'), findsWidgets);
+        expect(
+          find.text('This ad has not been sent for review.'),
+          findsOneWidget,
+        );
+        expect(find.text('In Review'), findsNothing);
+        expect(find.textContaining('checking your ad'), findsNothing);
+        expect(find.text('Edit Ad'), findsNothing);
+        expect(find.text('View Campaign'), findsNothing);
+        _promisesNoRun();
+      });
+
+      testWidgets('an ended ad with no reach promises no run', (tester) async {
+        final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
+        final made = await _approvedUnpaid(ads);
+        await ads.end(made.id);
+        await _open(
+          tester,
+          '/ads/${made.id}',
+          report: _storeBuild,
+          size: size,
+          ads: ads,
+        );
+        expect(find.text('Campaign Detail'), findsOneWidget);
+        expect(find.text('No reach in the last seven days'), findsOneWidget);
+        expect(find.text('Data appears once the ad runs'), findsNothing);
+        expect(find.textContaining('starts running'), findsNothing);
+      });
+
       testWidgets('every buy route opens the quiet state, never a form', (
         tester,
       ) async {
@@ -299,6 +460,74 @@ void main() {
     );
     expect(find.text('Ads'), findsOneWidget);
     expect(find.text('Campaigns, budgets and receipts'), findsOneWidget);
+  });
+
+  testWidgets('the boost sheet opened directly in a store build sells '
+      'nothing', (tester) async {
+    await _open(tester, '/', report: _storeBuild);
+    unawaited(
+      showBoostSheet(
+        tester.element(find.byType(Scaffold).first),
+        postId: 'post-iyabo-agbada-royal',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Boosting posts isn’t available'), findsOneWidget);
+    expect(find.text('Total Budget'), findsNothing);
+    expect(find.textContaining('Boost for'), findsNothing);
+  });
+
+  testWidgets('a store build opens each ad review notice on its review', (
+    tester,
+  ) async {
+    final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
+    final made = await _approvedUnpaid(ads);
+    for (final (notice, shown) in <(String, String)>[
+      ("Corset Campaign wasn't approved", 'Not approved'),
+      ('Adire shirt was approved', 'Your ad passed our check.'),
+    ]) {
+      await _open(
+        tester,
+        '/notifications',
+        report: _storeBuild,
+        ads: ads,
+        notifications: _AdNotices(made.id),
+      );
+      await tester.tap(find.textContaining(notice));
+      await tester.pumpAndSettle();
+      expect(find.text('Campaign Review'), findsOneWidget, reason: notice);
+      expect(find.text(shown), findsOneWidget, reason: notice);
+      _promisesNoRun();
+    }
+  });
+
+  testWidgets('where promotion is sold, an unpaid ad opened as its '
+      'notification does offers Pay', (tester) async {
+    final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
+    final made = await _approvedUnpaid(ads);
+    await _open(tester, '/ads/${made.id}', report: Capabilities.all, ads: ads);
+    expect(find.text('Campaign Review'), findsOneWidget);
+    expect(find.textContaining('Pay ₦'), findsOneWidget);
+    expect(find.text('Campaign Detail'), findsNothing);
+  });
+
+  testWidgets('where promotion is sold, a draft is listed and offers Edit Ad', (
+    tester,
+  ) async {
+    final ads = _DesignerAds('newdesigner');
+    final draft = await _draft(ads);
+    await _open(tester, '/ads', report: Capabilities.all, ads: ads);
+    expect(find.text('Adire shirt'), findsOneWidget);
+    routerOf(tester).go('/ads/${draft.id}/review');
+    await tester.pumpAndSettle();
+    expect(find.text('Draft'), findsWidgets);
+    expect(
+      find.text('This ad has not been sent for review. Edit it to send it.'),
+      findsOneWidget,
+    );
+    expect(find.text('Edit Ad'), findsOneWidget);
+    expect(find.text('View Campaign'), findsNothing);
+    expect(find.text('What Happens Next'), findsNothing);
   });
 
   group('Boost Post in the own post ⋯', () {

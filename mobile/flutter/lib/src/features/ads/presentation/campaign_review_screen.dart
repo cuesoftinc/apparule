@@ -24,11 +24,12 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Campaign Review: what happened to a submitted ad. In Review (being
-/// checked), Approved (pay it, or "scheduled to run" once paid) and Rejected
-/// (the reasons and Edit Ad). A store build that may not sell promotion shows
-/// a rejected ad's reason and Ask for Another Look only. Loading and Error
-/// draw the same layout.
+/// Campaign Review: what happened to a submitted ad. Draft (not sent yet, and
+/// Edit Ad), In Review (being checked), Approved (pay it, or "scheduled to
+/// run" once paid) and Rejected (the reasons and Edit Ad). A store build that
+/// may not sell promotion shows the status only: a rejected ad's reason and
+/// Ask for Another Look, and no What Happens Next for an ad it cannot pay for.
+/// Loading and Error draw the same layout.
 class CampaignReviewScreen extends ConsumerWidget {
   const CampaignReviewScreen({required this.id, super.key});
 
@@ -120,6 +121,14 @@ class CampaignReviewScreen extends ConsumerWidget {
           onPressed: () => AdPaymentRoute(id: c.id).push<void>(context),
         ),
       ],
+      CampaignStatus.draft => <Widget>[
+        if (buy)
+          Button(
+            label: 'Edit Ad',
+            expand: true,
+            onPressed: () => AdEditRoute(id: c.id).push<void>(context),
+          ),
+      ],
       CampaignStatus.rejected => <Widget>[
         if (buy)
           Button(
@@ -169,7 +178,14 @@ class _Body extends StatelessWidget {
     final type = context.appType;
     final start = c.startsAt?.toLocal();
     final (ReviewResult result, String title, String body) = switch (c.status) {
-      CampaignStatus.inReview || CampaignStatus.draft => (
+      CampaignStatus.draft => (
+        ReviewResult.inReview,
+        'Draft',
+        buy
+            ? 'This ad has not been sent for review. Edit it to send it.'
+            : 'This ad has not been sent for review.',
+      ),
+      CampaignStatus.inReview => (
         ReviewResult.inReview,
         'In Review',
         'We are checking your ad. This takes up to a day.',
@@ -220,9 +236,9 @@ class _Body extends StatelessWidget {
       children: <Widget>[
         CampaignHeaderRow(
           campaign: c,
-          onPressed: c.paid
-              ? () => AdsCampaignRoute(id: c.id).push<void>(context)
-              : campaignRowTap(context, c),
+          onPressed: campaignAtReview(c)
+              ? campaignRowTap(context, c)
+              : () => AdsCampaignRoute(id: c.id).push<void>(context),
         ),
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
@@ -234,11 +250,11 @@ class _Body extends StatelessWidget {
             reasons: c.rejectionReasons,
           ),
         ),
-        // An approved ad nobody can pay for here has no next step to list,
-        // and a rejected one cannot be fixed and sent again here.
-        if (buy ||
-            (c.status != CampaignStatus.rejected &&
-                (c.status != CampaignStatus.approved || c.paid))) ...<Widget>[
+        // A draft has not been sent, so nothing happens next. In a store
+        // build an ad still at review cannot be paid for or sent again here,
+        // so it neither goes live nor gets fixed from this build.
+        if (c.status != CampaignStatus.draft &&
+            (buy || !campaignAtReview(c))) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s24),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

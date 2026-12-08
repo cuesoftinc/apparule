@@ -84,7 +84,8 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 /// Whether Settings lists Ads: for a designer, and in a store build that may
-/// not sell promotion only once the designer has a campaign to look at.
+/// not sell promotion only once the designer has a campaign to look at (the
+/// list there leaves drafts out, so a draft alone does not count).
 bool _showsAds(WidgetRef ref) {
   if (!(ref.watch(adsViewerProvider).value?.isDesigner ?? false)) return false;
   if (ref.capabilityOn(Capability.buyPromotion)) return true;

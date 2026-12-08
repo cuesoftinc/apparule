@@ -62,6 +62,17 @@ CampaignRowStatus campaignRowStatus(CampaignStatus s) => switch (s) {
   CampaignStatus.ended || CampaignStatus.cancelled => CampaignRowStatus.ended,
 };
 
+/// Whether [c] is still at review (a draft, in review, rejected, or approved
+/// and not paid): its screen is Campaign Review wherever it is opened from,
+/// since Campaign Detail's spend and reach describe an ad that runs.
+bool campaignAtReview(Campaign c) => switch (c.status) {
+  CampaignStatus.draft ||
+  CampaignStatus.inReview ||
+  CampaignStatus.rejected => true,
+  CampaignStatus.approved => !c.paid,
+  _ => false,
+};
+
 /// "₦8,400 of ₦12,500", or "Starts 10 Dec" before it runs. Where [buy] is
 /// off (a store build) an approved ad waiting for payment has no line: nothing
 /// in the app can make it start.

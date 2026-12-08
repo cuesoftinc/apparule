@@ -22,6 +22,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/ads/presentation/campaign_review_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:dio/dio.dart' show DioException;
@@ -34,7 +35,9 @@ import 'package:material_ui/material_ui.dart';
 /// (Add Budget and Pause, Resume, or nothing once ended or in a store build
 /// that may not sell promotion). States: Loading,
 /// Error, Offline, No Access, Empty (nothing has run yet), Paused, Budget
-/// Used and Ended.
+/// Used and Ended. A campaign still at review ([campaignAtReview]: a draft,
+/// in review, rejected, or approved and not paid) shows Campaign Review
+/// instead, so a notification or link that names it lands on its review.
 class AdsCampaignScreen extends ConsumerWidget {
   const AdsCampaignScreen({required this.id, super.key});
 
@@ -44,6 +47,9 @@ class AdsCampaignScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(adsCampaignProvider(id));
     final campaign = state.value;
+    if (campaign != null && campaignAtReview(campaign)) {
+      return CampaignReviewScreen(id: id);
+    }
     // A store build that may not sell promotion shows status and results
     // only: no End, Pause, Resume or Add Budget.
     final buy = ref.capabilityOn(Capability.buyPromotion);
@@ -180,6 +186,11 @@ class _Body extends ConsumerWidget {
     final days = _lastSeven(report);
     final values = <int>[for (final d in days) d.reach];
     final hasData = values.any((v) => v > 0);
+    // Only an ad that runs, or one this build can resume, gets numbers later.
+    final runs =
+        c.status == CampaignStatus.scheduled ||
+        c.status == CampaignStatus.active ||
+        (buy && c.status == CampaignStatus.paused);
     var selected = values.length - 1;
     var best = -1;
     for (var i = 0; i < values.length; i++) {
@@ -258,13 +269,15 @@ class _Body extends ConsumerWidget {
             caption: hasData
                 ? '${_weekday(day)} ${formatDayMonth(day)} · '
                       '${formatCount(values[selected])} people'
-                : 'Data appears once the ad runs',
+                : runs
+                ? 'Data appears once the ad runs'
+                : 'No reach in the last seven days',
             values: values,
             labels: <String>[for (final d in days) _initial(d.day)],
             selected: hasData ? selected : -1,
           ),
         ),
-        if (!hasData)
+        if (!hasData && runs)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Text(
