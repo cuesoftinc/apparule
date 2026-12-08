@@ -51,6 +51,9 @@ interface Box {
 interface StateReading {
   area: Box;
   block: Box;
+  /** The tops of the block's icon and title rows. */
+  iconTop: number;
+  titleTop: number;
   above: number;
   pane: "list" | "detail" | "frame";
 }
@@ -67,6 +70,10 @@ interface Reading {
   emptyBars: number;
   intro: { area: Box; content: Box; composerTop: number } | null;
   states: StateReading[];
+  /** The top of the inbox's body (under its search and tabs) and of the
+   *  "Your messages" prompt's state area beside it. */
+  inboxBodyTop: number | null;
+  promptTop: number | null;
 }
 
 const read = (page: Page) =>
@@ -117,6 +124,9 @@ const read = (page: Page) =>
         const area = box(el);
         const block = box(el.firstElementChild);
         if (!area || !block) return null;
+        const rows = el.firstElementChild!.children;
+        const iconTop = rows[0]?.getBoundingClientRect().top ?? block.top;
+        const titleTop = rows[1]?.getBoundingClientRect().top ?? block.top;
         // what sits above the state in its pane: its bar or toolbar
         const prev =
           el.previousElementSibling ??
@@ -130,11 +140,19 @@ const read = (page: Page) =>
           : el.closest("[data-messages-detail]")
             ? "detail"
             : "frame";
-        return { area, block, above, pane };
+        return { area, block, iconTop, titleTop, above, pane };
       })
       .filter((s): s is StateReading => s !== null);
     const firstBar = chatHeaders.find(seen);
+    const inboxBody = q("[data-messages-list] [data-inbox-body]");
+    const prompt = q('[data-testid="no-chat-selected"] [data-messages-state]');
     return {
+      inboxBodyTop:
+        inboxBody && seen(inboxBody)
+          ? inboxBody.getBoundingClientRect().top
+          : null,
+      promptTop:
+        prompt && seen(prompt) ? prompt.getBoundingClientRect().top : null,
       main: box(q("main"))!,
       frame: box(q("[data-messages-frame]"))!,
       list: box(q("[data-messages-list]")),
@@ -245,6 +263,16 @@ function faults(width: number, scene: Scene, r: Reading): string[] {
         );
     }
   }
+  // the prompt starts where the inbox's body starts, whatever the inbox
+  // shows, so it never moves when only the inbox changed
+  if (
+    r.promptTop !== null &&
+    r.inboxBodyTop !== null &&
+    !near(r.promptTop, r.inboxBodyTop, 1)
+  )
+    out.push(
+      `the prompt's area starts at ${Math.round(r.promptTop)}, the inbox body at ${Math.round(r.inboxBodyTop)}`,
+    );
   if (!STATE_SCENES.includes(scene)) return out;
   if (r.states.length < 1) out.push("no state area");
   for (const s of r.states) {
@@ -272,6 +300,15 @@ function faults(width: number, scene: Scene, r: Reading): string[] {
     if (!near(a, b, 2))
       out.push(
         `the states side by side do not share one line: ${Math.round(a)} and ${Math.round(b)}`,
+      );
+    // their rows, not only their centres: the icons and the titles
+    if (!near(inList.iconTop, inDetail.iconTop, 2))
+      out.push(
+        `the states side by side do not share one line: icons at ${Math.round(inList.iconTop)} and ${Math.round(inDetail.iconTop)}`,
+      );
+    if (!near(inList.titleTop, inDetail.titleTop, 2))
+      out.push(
+        `the states side by side do not share one line: titles at ${Math.round(inList.titleTop)} and ${Math.round(inDetail.titleTop)}`,
       );
   }
   if (scene === "bare") {
@@ -776,6 +813,38 @@ test("the check fails two states side by side on different lines", async ({
   await page.waitForTimeout(200);
   expect(faults(1280, "requests-empty", await read(page)).join("\n")).toContain(
     "do not share one line",
+  );
+  await context.close();
+});
+
+test("the check fails side-by-side states whose rows differ though their centres match", async ({
+  browser,
+}) => {
+  const { context, page } = await widthPage(browser, 1280);
+  await open(page, "requests-empty");
+  // as before 8 Dec: each block only as tall as its copy, centred
+  await page.addStyleTag({
+    content:
+      "[data-messages-block]{min-height:0!important;justify-content:center!important}",
+  });
+  await page.waitForTimeout(200);
+  expect(faults(1280, "requests-empty", await read(page)).join("\n")).toContain(
+    "icons at",
+  );
+  await context.close();
+});
+
+test("the check fails a prompt that moves with the inbox", async ({
+  browser,
+}) => {
+  const { context, page } = await widthPage(browser, 1280);
+  await open(page, "inbox");
+  await page.addStyleTag({
+    content: '[data-testid="no-chat-selected"]{padding-top:0!important}',
+  });
+  await page.waitForTimeout(200);
+  expect(faults(1280, "inbox", await read(page)).join("\n")).toContain(
+    "the prompt's area starts",
   );
   await context.close();
 });
