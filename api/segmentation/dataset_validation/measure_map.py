@@ -106,7 +106,7 @@ MAP: dict[str, Match] = {
         _c(("thighcircumference", 1)),
         DIRECT,
         "girth at the gluteal furrow (the juncture of buttock and thigh), square to the thigh, legs apart; the mesh tapes 1 cm under the crotch, square to the"
-        " thigh: on Anny meshes the buttock-thigh bend lies at the crotch (median 0.4 cm under it for women and 0.4 cm over it for men, 80 synthetic bodies)",
+        " thigh: on Anny meshes the buttock-thigh bend lies at the crotch (median 0.8 cm under it for women and 0.0 for men on 100 training bodies)",
     ),
     "knee": Match(
         _c(("lowerthighcircumference", 1)),

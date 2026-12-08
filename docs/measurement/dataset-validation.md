@@ -3,6 +3,7 @@
 > Ruling C58 (5 Dec 2026): the measurement model is built and validated on public datasets of real people before any of the owner's own photos or tape.
 > Branch `feature/measurement/dataset-validation`, from `feature/measurement/anny-fit-v1` at 1ece498. Source level: full data files, full code; nothing here is a photo result, because no public set pairs photos with tape for us yet (BodyM and NOMO wait for permission and were not downloaded).
 > The numbers in the tables are written by `make dataset-validation-report` from `make dataset-validation`; the text around them is written by hand.
+> Taped with the definitions of 7 Dec 2026 (run4): the thigh 5 cm under the crotch and the sleeve the chord through the elbow and wrist joints. Since round 2 ([real-people-accuracy.md](real-people-accuracy.md)) the tape takes ANSUR's thigh at the gluteal furrow and ANSUR's sleeve outseam, so a fresh run of this code reads those two measures differently from the tables here.
 
 ## Summary
 
