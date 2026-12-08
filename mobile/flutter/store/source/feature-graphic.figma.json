@@ -1,0 +1,62 @@
+{
+  "source": "Figma file A, page Store Listing, section Google Play · Feature Graphic",
+  "fileKey": "yerUzEUIbqEFVCuFBTkFcH",
+  "nodeId": "1310:22",
+  "name": "Play Feature Graphic · 1024 x 500",
+  "width": 1024,
+  "height": 500,
+  "fill": {
+    "hex": "#EEF1F6",
+    "variable": "bg/ground"
+  },
+  "wordmark": {
+    "component": "Logo / Kind=Wordmark, Theme=Light",
+    "file": "assets/brand/src/wordmark-light.svg",
+    "box": {
+      "x": 388.31,
+      "y": 132,
+      "width": 247.38,
+      "height": 52
+    }
+  },
+  "texts": {
+    "eyebrow": {
+      "characters": "The Fashion Social App",
+      "textStyle": "Store/Feature Eyebrow",
+      "fontFamily": "Plus Jakarta Sans",
+      "fontStyle": "SemiBold",
+      "fontSize": 40,
+      "lineHeight": 48,
+      "letterSpacing": 0,
+      "fill": {
+        "hex": "#5B49D6",
+        "variable": "accent/pressed"
+      },
+      "box": {
+        "x": 292,
+        "y": 224,
+        "width": 440,
+        "height": 48
+      }
+    },
+    "headline": {
+      "characters": "Where Fashion Walks",
+      "textStyle": "Store/Feature Headline",
+      "fontFamily": "Space Grotesk",
+      "fontStyle": "Bold",
+      "fontSize": 76,
+      "lineHeight": 84,
+      "letterSpacing": 0,
+      "fill": {
+        "hex": "#1E2433",
+        "variable": "text/primary"
+      },
+      "box": {
+        "x": 128,
+        "y": 284,
+        "width": 768,
+        "height": 84
+      }
+    }
+  }
+}

@@ -1,15 +1,16 @@
 # Store Graphics
 
 The listing graphics for the App Store and Google Play. Every file is written
-by `node tool/gen_store_graphics.mjs` (run from `mobile/flutter/`) from the
-approved brand sources, and the script ends with measured checks (exit 3 on a
-failure). `test/store/store_graphics_test.dart` guards the file rules.
+by `make store-graphics` (`tool/gen_store_graphics.mjs`) from the approved
+brand sources, and the script ends with measured checks (exit 3 on a
+failure). `test/store/store_graphics_test.dart` guards the file rules and
+fails in CI when the feature graphic no longer matches its sources.
 
-| File                                       | Store       | Size        | Format                                 | Source                                                                                                                                  |
-| ------------------------------------------ | ----------- | ----------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `app-store/app-store-icon-1024.png`        | App Store   | 1024 x 1024 | PNG, sRGB, RGB (no alpha), square      | the pixels of `assets/brand/icon_ios.png`, unchanged                                                                                    |
-| `google-play/play-icon-512.png`            | Google Play | 512 x 512   | PNG, sRGB, 32-bit RGBA, opaque, square | `assets/brand/icon_ios.png` scaled to 512 (Lanczos)                                                                                     |
-| `google-play/feature-graphic-1024x500.png` | Google Play | 1024 x 500  | PNG, sRGB, 24-bit RGB (no alpha)       | `assets/brand/src/wordmark-light.svg`, the landing `HERO.eyebrow` and `HERO.headline` (`web/src/components/landing/landing-content.ts`) |
+| File                                       | Store       | Size        | Format                                 | Source                                                                                                                         |
+| ------------------------------------------ | ----------- | ----------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `app-store/app-store-icon-1024.png`        | App Store   | 1024 x 1024 | PNG, sRGB, RGB (no alpha), square      | the pixels of `assets/brand/icon_ios.png`, unchanged                                                                           |
+| `google-play/play-icon-512.png`            | Google Play | 512 x 512   | PNG, sRGB, 32-bit RGBA, opaque, square | `assets/brand/icon_ios.png` scaled to 512 (Lanczos)                                                                            |
+| `google-play/feature-graphic-1024x500.png` | Google Play | 1024 x 500  | PNG, sRGB, 24-bit RGB (no alpha)       | the Figma frame (below), with the landing `HERO.eyebrow` and `HERO.headline` (`web/src/components/landing/landing-content.ts`) |
 
 Both stores round the icon themselves, so neither file carries rounded
 corners. App Store Connect takes the app icon from the build's asset catalog
@@ -18,11 +19,31 @@ corners. App Store Connect takes the app icon from the build's asset catalog
 asks for it separately. Play Console takes the 512 icon and the feature
 graphic on Main store listing.
 
-The feature graphic is the landing hero in one calm frame: the wordmark, the
-eyebrow in accent/pressed (Plus Jakarta Sans 600, 22 px) and the headline in
-text/primary (Space Grotesk 700, 76 px) on the bg/ground tone, every word
-inside a 96 x 64 px margin. Its words are read from the landing copy, so a
-change there is a change here on the next run.
+## Feature Graphic
+
+The master is the frame "Play Feature Graphic · 1024 x 500" in Figma file A
+(page Store Listing, section Google Play · Feature Graphic, node `1310:22`):
+the Logo wordmark instance, the eyebrow in Store/Feature Eyebrow (Plus
+Jakarta Sans SemiBold 40/48, accent/pressed) and the headline in
+Store/Feature Headline (Space Grotesk Bold 76/84, text/primary) on
+bg/ground. Nothing on the 1024 px canvas is under 40 px, so the eyebrow still
+reads (about 14 dp) where Play shows the graphic at phone width.
+
+| File                                   | What it is                                                       |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `source/feature-graphic.figma.json`    | the frame's layout, type and colours, read from the frame        |
+| `source/feature-graphic.figma.png`     | the frame's own 1x render                                        |
+| `source/feature-graphic.manifest.json` | the words, the input hashes and the picture hash of the last run |
+
+The generator lays the picture out at the frame's coordinates with the words
+from `HERO`, fails when the frame's words differ from `HERO`, and compares the
+picture with the frame's render (every element's ink within 2 px, mean
+channel difference at most 2.5). The test fails when `HERO`, the frame spec,
+the fonts, the wordmark or the generator change without a rerun, when the
+committed picture is not the one the generator wrote, and when any type is
+under 40 px. After a change to the frame, read its layout into
+`feature-graphic.figma.json`, export its render, then run
+`make store-graphics`.
 
 ## Screenshots
 
@@ -35,9 +56,5 @@ Screenshots are taken from the store build on a device, not drawn here.
 | Google Play | Phone                | yes, 2 to 8               | 1080 x 1920 (9:16)           | PNG or JPEG, 24-bit, no alpha; sides 320 to 3840 px; long side at most twice the short; taken on Android |
 | Google Play | 7 and 10 inch tablet | no                        | 1200 x 1920 and 1600 x 2560  | same, sides 1080 to 7680 px                                                                              |
 
-Regenerate after a change to the icon, the wordmark or the landing hero:
-
-```sh
-cd mobile/flutter
-node tool/gen_store_graphics.mjs
-```
+Regenerate after a change to the icon, the wordmark, the Figma frame or the
+landing hero with `make store-graphics`.

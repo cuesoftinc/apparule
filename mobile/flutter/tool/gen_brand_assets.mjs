@@ -16,6 +16,7 @@
  *   icon_adaptive_fg.png       1024 white mark, ring 38.8 of 108 dp (Figma Android)
  *   icon_adaptive_mono.png     same geometry (Android 13+ themed icons)
  *   splash_blank.png           transparent, the native launch image on every platform
+ *   brand-assets.manifest.json the input and output hashes of the last run
  *
  * Run from mobile/flutter/ (assets are committed, not built):
  *   node tool/gen_brand_assets.mjs
@@ -262,9 +263,9 @@ async function main() {
     "icon_adaptive_bg is Violet",
   );
 
+  const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
   for (const [name, { buf }] of files) {
-    const sha = createHash("sha256").update(buf).digest("hex");
-    console.log(`${name}.png  ${buf.length}B  sha256 ${sha}`);
+    console.log(`${name}.png  ${buf.length}B  sha256 ${sha256(buf)}`);
   }
   console.log(`checks ${checks}, failures ${failures.length}`);
   if (checks === 0) process.exit(1);
@@ -272,6 +273,30 @@ async function main() {
     for (const f of failures) console.error(`FAIL ${f}`);
     process.exit(3);
   }
+  // What the PNGs were drawn from: test/store/store_graphics_test.dart fails
+  // when an input or an output no longer matches.
+  const inputs = [
+    "tool/gen_brand_assets.mjs",
+    "assets/brand/src/mark.svg",
+    "assets/brand/src/mark-dark.svg",
+  ];
+  const manifest = {
+    inputs: Object.fromEntries(
+      inputs.map((f) => [f, sha256(readFileSync(path.join(flutterRoot, f)))]),
+    ),
+    outputs: Object.fromEntries(
+      [...files.keys()]
+        .sort()
+        .map((name) => [
+          `assets/brand/${name}.png`,
+          sha256(files.get(name).buf),
+        ]),
+    ),
+  };
+  writeFileSync(
+    path.join(brandDir, "brand-assets.manifest.json"),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
 }
 
 main().catch((err) => {

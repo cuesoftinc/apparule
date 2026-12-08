@@ -1,0 +1,18 @@
+{
+  "figma": {
+    "fileKey": "yerUzEUIbqEFVCuFBTkFcH",
+    "nodeId": "1310:22"
+  },
+  "words": {
+    "eyebrow": "The Fashion Social App",
+    "headline": "Where Fashion Walks"
+  },
+  "inputs": {
+    "tool/gen_store_graphics.mjs": "efa46c9702d6ebb6a05d0b5dbea61b1d6eeb77e674737df986e6ec8deb53ef46",
+    "store/source/feature-graphic.figma.json": "280a1d8efeeafc38fb43eb1d4dcad75e28be449095904fbfa8c63c15baa82ed8",
+    "assets/brand/src/wordmark-light.svg": "31cde1cdb8915b983e7a71902261ff87492d6c49846c4e72f4dfbb87ecc430f3",
+    "assets/fonts/PlusJakartaSans-SemiBold.ttf": "65dbcedb6596a41c30869729eb31cb57d1f5edfe365684314bba8a1994eaa4cb",
+    "assets/fonts/SpaceGrotesk-Bold.ttf": "7209bbb75fc0f5c546a5f5773b0db74ffc6abf04c2148c1105cace5765a96bdb"
+  },
+  "image": "8c970bcc40edf1928239e89d0d1d0bfbeefa2d2e21e52d62a72020bf9c446358"
+}

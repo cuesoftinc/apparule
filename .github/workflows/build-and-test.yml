@@ -39,6 +39,8 @@ jobs:
           filters: |
             mobile:
               - 'mobile/**'
+              # The store feature graphic's words (test/store/store_graphics_test.dart).
+              - 'web/src/components/landing/landing-content.ts'
               - '.github/workflows/build-and-test.yml'
             body3d:
               - 'api/segmentation/body3d/**'

@@ -10,14 +10,19 @@
  *                                             icon_ios.png scaled down
  *   store/google-play/feature-graphic-1024x500.png
  *                                             1024 x 500, 24-bit, no alpha:
- *                                             the wordmark, the landing
- *                                             eyebrow and headline
+ *                                             the Figma frame "Play Feature
+ *                                             Graphic · 1024 x 500"
+ *   store/source/feature-graphic.manifest.json
+ *                                             the words and input hashes the
+ *                                             graphic was drawn from
  *
- * The feature graphic's words are read from the landing copy
- * (web/src/components/landing/landing-content.ts, HERO), never typed here;
- * its type is the landing's (Space Grotesk 700, Plus Jakarta Sans 600, the
- * fonts committed in assets/fonts/) and its colours the landing tokens
- * (web/src/design/landing-tokens.css), quoted by value.
+ * The feature graphic's layout, type and colours are the Figma master's
+ * (store/source/feature-graphic.figma.json, read from file A node 1310:22,
+ * rendered in store/source/feature-graphic.figma.png); its words are the
+ * landing HERO (web/src/components/landing/landing-content.ts), and the run
+ * fails when the frame's words differ from HERO. test/store/
+ * store_graphics_test.dart fails when HERO, the frame or an input changes
+ * without a rerun.
  *
  * Run from mobile/flutter/:
  *   node tool/gen_store_graphics.mjs
@@ -44,16 +49,26 @@ const { chromium } = require("@playwright/test");
 const sharp = require("sharp");
 
 const ACCENT = [0x6d, 0x5b, 0xe8]; // accent/default
-const GROUND = "#EEF1F6"; // bg/ground, the landing hero's tone
-const TEXT = "#1E2433"; // text/primary, the hero headline
-const ACCENT_PRESSED = "#5B49D6"; // accent/pressed, the eyebrow ink
 
 const FEATURE = { width: 1024, height: 500 };
 // Play crops and overlays the feature graphic's edges on some surfaces, so
 // every word stays inside this margin.
 const SAFE_X = 96;
 const SAFE_Y = 64;
+// Play shows the 1024 px graphic about 360 dp wide on a phone (x0.35), so
+// no type is smaller than 40 px on the canvas (14 dp there).
+const MIN_TYPE_PX = 40;
+// Figma and Chromium raster the same fonts with different antialiasing.
+const FIGMA_MAX_MEAN_DIFF = 2.5;
+const FIGMA_MAX_BOX_DRIFT_PX = 2;
 const PLAY_ICON_MAX_BYTES = 1024 * 1024;
+
+const SOURCE_DIR = path.join(storeDir, "source");
+const SPEC_FILE = path.join(SOURCE_DIR, "feature-graphic.figma.json");
+const FIGMA_RENDER = path.join(SOURCE_DIR, "feature-graphic.figma.png");
+const MANIFEST_FILE = path.join(SOURCE_DIR, "feature-graphic.manifest.json");
+const FONT_WEIGHT = { Regular: 400, Medium: 500, SemiBold: 600, Bold: 700 };
+const fontFile = (t) => `${t.fontFamily.replace(/ /g, "")}-${t.fontStyle}.ttf`;
 
 const OUT = {
   appStoreIcon: path.join(storeDir, "app-store", "app-store-icon-1024.png"),
@@ -82,36 +97,58 @@ function heroCopy() {
   return { eyebrow, headline };
 }
 
-const fontFace = (family, weight, file) =>
-  `@font-face{font-family:"${family}";font-weight:${weight};src:url(data:font/ttf;base64,${readFileSync(
-    path.join(fontDir, file),
+const fontFace = (t) =>
+  `@font-face{font-family:"${t.fontFamily}";font-weight:${FONT_WEIGHT[t.fontStyle]};src:url(data:font/ttf;base64,${readFileSync(
+    path.join(fontDir, fontFile(t)),
   ).toString("base64")}) format("truetype")}`;
 
 const escapeHtml = (s) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function featureHtml({ eyebrow, headline }) {
+const at = (b) =>
+  `position:absolute;left:${b.x}px;top:${b.y}px;width:${b.width}px;height:${b.height}px`;
+
+/** The Figma frame, laid out at its own coordinates; words from HERO. */
+function featureHtml(spec, copy) {
   const wordmark = readFileSync(
-    path.join(brandDir, "src", "wordmark-light.svg"),
+    path.join(flutterRoot, spec.wordmark.file),
     "utf8",
   )
     .replace(/<title>[^<]*<\/title>/, "")
-    .replace(/ width="[^"]+" height="[^"]+"/, ' height="52"');
+    .replace(/ width="[^"]+" height="[^"]+"/, ' width="100%" height="100%"');
+  const text = (id) => {
+    const t = spec.texts[id];
+    return `<p id="${id}" style="${at(t.box)};font:${FONT_WEIGHT[t.fontStyle]} ${t.fontSize}px/${t.lineHeight}px '${t.fontFamily}';letter-spacing:${t.letterSpacing}px;color:${t.fill.hex}">${escapeHtml(copy[id])}</p>`;
+  };
+  const faces = [...new Set(Object.values(spec.texts).map(fontFace))].join(
+    "\n",
+  );
   return `<!doctype html><html><head><style>
-${fontFace("Space Grotesk", 700, "SpaceGrotesk-Bold.ttf")}
-${fontFace("Plus Jakarta Sans", 600, "PlusJakartaSans-SemiBold.ttf")}
+${faces}
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:${FEATURE.width}px;height:${FEATURE.height}px;background:${GROUND}}
-body{display:flex;flex-direction:column;align-items:center;justify-content:center;
-  -webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
-#wordmark{display:block;height:52px;width:auto}
-#eyebrow{margin-top:52px;font:600 22px/28px "Plus Jakarta Sans";color:${ACCENT_PRESSED}}
-#headline{margin-top:14px;font:700 76px/84px "Space Grotesk";color:${TEXT};letter-spacing:-0.01em;white-space:nowrap}
+html,body{width:${spec.width}px;height:${spec.height}px;background:${spec.fill.hex};position:relative;overflow:hidden}
+body{-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+p{text-align:center;white-space:nowrap}
+#wordmark{display:block}
 </style></head><body>
-<div id="wordmark-box">${wordmark.replace("<svg ", '<svg id="wordmark" ')}</div>
-<p id="eyebrow">${escapeHtml(eyebrow)}</p>
-<h1 id="headline">${escapeHtml(headline)}</h1>
+<div id="wordmark" style="${at(spec.wordmark.box)}">${wordmark}</div>
+${text("eyebrow")}
+${text("headline")}
 </body></html>`;
+}
+
+const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
+
+/** Every file the feature graphic is drawn from, by path from mobile/flutter. */
+function inputFiles(spec) {
+  return [
+    "tool/gen_store_graphics.mjs",
+    path.relative(flutterRoot, SPEC_FILE),
+    spec.wordmark.file,
+    ...[...new Set(Object.values(spec.texts).map(fontFile))]
+      .sort()
+      .map((f) => `assets/fonts/${f}`),
+  ];
 }
 
 async function main() {
@@ -135,40 +172,55 @@ async function main() {
     .png({ compressionLevel: 9 })
     .toFile(OUT.playIcon);
 
-  // Feature graphic.
+  // Feature graphic: the Figma frame, with the landing HERO words.
   const copy = heroCopy();
+  const spec = JSON.parse(readFileSync(SPEC_FILE, "utf8"));
   const browser = await chromium.launch();
   const page = await browser.newPage({
-    viewport: FEATURE,
+    viewport: { width: spec.width, height: spec.height },
     deviceScaleFactor: 1,
   });
-  await page.setContent(featureHtml(copy));
+  await page.setContent(featureHtml(spec, copy));
   await page.evaluate(() => document.fonts.ready);
-  const layout = await page.evaluate(() => {
-    const box = (id) => {
-      const r = document.getElementById(id).getBoundingClientRect();
-      return { x: r.x, y: r.y, w: r.width, h: r.height };
-    };
-    // Measure the ink of the headline, not its line box.
-    const range = document.createRange();
-    range.selectNodeContents(document.getElementById("headline"));
-    const ink = range.getBoundingClientRect();
-    return {
-      fonts: {
-        grotesk: document.fonts.check('700 76px "Space Grotesk"'),
-        jakarta: document.fonts.check('600 22px "Plus Jakarta Sans"'),
-      },
-      wordmark: box("wordmark"),
-      eyebrow: box("eyebrow"),
-      headline: { x: ink.x, y: ink.y, w: ink.width, h: ink.height },
-      text: {
-        eyebrow: document.getElementById("eyebrow").textContent,
-        headline: document.getElementById("headline").textContent,
-      },
-    };
-  });
+  const layout = await page.evaluate(
+    (texts) => {
+      const box = (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      };
+      // The run of the words, not their positioned box.
+      const run = (id) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById(id));
+        return box(range);
+      };
+      return {
+        fonts: Object.fromEntries(
+          Object.entries(texts).map(([id, t]) => [
+            id,
+            document.fonts.check(
+              `${t.weight} ${t.fontSize}px "${t.fontFamily}"`,
+            ),
+          ]),
+        ),
+        wordmark: box(document.querySelector("#wordmark svg")),
+        eyebrow: run("eyebrow"),
+        headline: run("headline"),
+        text: {
+          eyebrow: document.getElementById("eyebrow").textContent,
+          headline: document.getElementById("headline").textContent,
+        },
+      };
+    },
+    Object.fromEntries(
+      Object.entries(spec.texts).map(([id, t]) => [
+        id,
+        { ...t, weight: FONT_WEIGHT[t.fontStyle] },
+      ]),
+    ),
+  );
   const shot = await page.screenshot({
-    clip: { x: 0, y: 0, ...FEATURE },
+    clip: { x: 0, y: 0, width: spec.width, height: spec.height },
     omitBackground: false,
   });
   await browser.close();
@@ -275,6 +327,8 @@ async function main() {
   check(playBytes < PLAY_ICON_MAX_BYTES, `Play icon ${playBytes} B under 1 MB`);
 
   const fg = await read(OUT.feature);
+  let figmaMeanDiff = null;
+  const inkDrift = {};
   check(
     fg.meta.width === FEATURE.width && fg.meta.height === FEATURE.height,
     "feature graphic is 1024 x 500",
@@ -287,26 +341,126 @@ async function main() {
     statSync(OUT.feature).size < 15 * 1024 * 1024,
     "feature graphic under 15 MB",
   );
-  check(layout.fonts.grotesk, "Space Grotesk 700 loaded");
-  check(layout.fonts.jakarta, "Plus Jakarta Sans 600 loaded");
   check(
-    layout.text.eyebrow === copy.eyebrow &&
-      layout.text.headline === copy.headline,
-    "feature graphic words equal the landing HERO eyebrow and headline",
+    spec.width === FEATURE.width && spec.height === FEATURE.height,
+    `Figma frame is ${FEATURE.width} x ${FEATURE.height}`,
   );
+  for (const [id, ok] of Object.entries(layout.fonts)) {
+    check(ok, `${id} font ${spec.texts[id].fontFamily} loaded`);
+  }
+  for (const id of ["eyebrow", "headline"]) {
+    const t = spec.texts[id];
+    check(
+      t.characters === copy[id],
+      `Figma frame ${id} "${t.characters}" equals HERO.${id} "${copy[id]}"`,
+    );
+    check(layout.text[id] === copy[id], `feature graphic ${id} is HERO.${id}`);
+    check(
+      t.fontSize >= MIN_TYPE_PX,
+      `${id} is ${t.fontSize} px, at least ${MIN_TYPE_PX} px on the canvas`,
+    );
+    // The run's height is the font's content area, so only its x and
+    // width are the frame's; the rows are compared as ink below.
+    const b = layout[id];
+    const drift = Math.max(
+      Math.abs(b.x - t.box.x),
+      Math.abs(b.width - t.box.width),
+    );
+    check(
+      drift <= FIGMA_MAX_BOX_DRIFT_PX,
+      `${id} run sits where the Figma frame puts it (drift ${drift.toFixed(2)} px)`,
+    );
+  }
+  {
+    const b = layout.wordmark;
+    const f = spec.wordmark.box;
+    const drift = Math.max(
+      Math.abs(b.x - f.x),
+      Math.abs(b.y - f.y),
+      Math.abs(b.width - f.width),
+      Math.abs(b.height - f.height),
+    );
+    check(
+      drift <= FIGMA_MAX_BOX_DRIFT_PX,
+      `wordmark sits where the Figma frame puts it (drift ${drift.toFixed(2)} px)`,
+    );
+  }
   for (const [name, b] of Object.entries({
     wordmark: layout.wordmark,
     eyebrow: layout.eyebrow,
     headline: layout.headline,
   })) {
     check(
-      b.w > 0 &&
+      b.width > 0 &&
         b.x >= SAFE_X &&
-        b.x + b.w <= FEATURE.width - SAFE_X &&
+        b.x + b.width <= FEATURE.width - SAFE_X &&
         b.y >= SAFE_Y &&
-        b.y + b.h <= FEATURE.height - SAFE_Y,
-      `${name} inside the ${SAFE_X} x ${SAFE_Y} px safe margin (${b.x.toFixed(0)},${b.y.toFixed(0)} ${b.w.toFixed(0)}x${b.h.toFixed(0)})`,
+        b.y + b.height <= FEATURE.height - SAFE_Y,
+      `${name} inside the ${SAFE_X} x ${SAFE_Y} px safe margin (${b.x.toFixed(0)},${b.y.toFixed(0)} ${b.width.toFixed(0)}x${b.height.toFixed(0)})`,
     );
+  }
+  {
+    // The picture matches the Figma frame's own render.
+    const ref = await sharp(FIGMA_RENDER)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    check(
+      ref.info.width === FEATURE.width && ref.info.height === FEATURE.height,
+      "Figma render is 1024 x 500",
+    );
+    let sum = 0;
+    for (let i = 0; i < ref.data.length; i++)
+      sum += Math.abs(ref.data[i] - fg.data[i]);
+    const mean = sum / ref.data.length;
+    figmaMeanDiff = mean;
+    check(
+      mean <= FIGMA_MAX_MEAN_DIFF,
+      `feature graphic matches the Figma render (mean channel diff ${mean.toFixed(3)})`,
+    );
+    // Each element's ink lands on the same pixels in both pictures.
+    const ground = [0xee, 0xf1, 0xf6];
+    const ink = (data, b) => {
+      const pad = 8;
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -1;
+      let y1 = -1;
+      const top = Math.max(0, Math.floor(b.y) - pad);
+      const bottom = Math.min(FEATURE.height, Math.ceil(b.y + b.height) + pad);
+      for (let y = top; y < bottom; y++) {
+        for (let x = 0; x < FEATURE.width; x++) {
+          const i = (y * FEATURE.width + x) * 3;
+          const d = ground.reduce(
+            (m, v, c) => Math.max(m, Math.abs(data[i + c] - v)),
+            0,
+          );
+          if (d > 64) {
+            x0 = Math.min(x0, x);
+            y0 = Math.min(y0, y);
+            x1 = Math.max(x1, x);
+            y1 = Math.max(y1, y);
+          }
+        }
+      }
+      return { x0, y0, x1, y1 };
+    };
+    for (const [name, b] of Object.entries({
+      wordmark: spec.wordmark.box,
+      eyebrow: spec.texts.eyebrow.box,
+      headline: spec.texts.headline.box,
+    })) {
+      const a = ink(fg.data, b);
+      const f = ink(ref.data, b);
+      const drift = Math.max(
+        ...["x0", "y0", "x1", "y1"].map((k) => Math.abs(a[k] - f[k])),
+      );
+      inkDrift[name] = { generated: a, figma: f, drift };
+      check(
+        Number.isFinite(drift) && drift <= FIGMA_MAX_BOX_DRIFT_PX,
+        `${name} ink matches the Figma render (drift ${drift} px)`,
+      );
+    }
   }
   {
     // The wordmark's mark and the eyebrow are Violet ink: the picture has it.
@@ -329,9 +483,24 @@ async function main() {
     check(groundEdge, "feature graphic edges are the plain ground");
   }
 
+  const manifest = {
+    figma: { fileKey: spec.fileKey, nodeId: spec.nodeId },
+    words: { eyebrow: copy.eyebrow, headline: copy.headline },
+    inputs: Object.fromEntries(
+      inputFiles(spec).map((f) => [
+        f,
+        sha256(readFileSync(path.join(flutterRoot, f))),
+      ]),
+    ),
+    image: sha256(readFileSync(OUT.feature)),
+  };
+  if (failures.length === 0) {
+    writeFileSync(MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`);
+  }
+
   for (const file of Object.values(OUT)) {
     const buf = readFileSync(file);
-    const sha = createHash("sha256").update(buf).digest("hex");
+    const sha = sha256(buf);
     console.log(
       `${path.relative(flutterRoot, file)}  ${buf.length}B  sha256 ${sha}`,
     );
@@ -339,6 +508,8 @@ async function main() {
   console.log(
     `layout ${JSON.stringify({ wordmark: layout.wordmark, eyebrow: layout.eyebrow, headline: layout.headline })}`,
   );
+  console.log(`figma mean channel diff ${figmaMeanDiff?.toFixed(3)}`);
+  console.log(`figma ink ${JSON.stringify(inkDrift)}`);
   console.log(`checks ${checks}, failures ${failures.length}`);
   if (checks === 0) process.exit(1);
   if (failures.length > 0) {
