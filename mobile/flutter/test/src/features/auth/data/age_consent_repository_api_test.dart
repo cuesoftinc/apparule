@@ -115,13 +115,16 @@ void main() {
     expect(await doneWith('13_17'), isTrue);
   });
 
-  test('signed out reads as not done', () async {
+  test('a failed read is not taken as no answer', () async {
     final rig = RecordingDio(
-      (options, body) => jsonReply(401, <String, Object?>{
-        'error': <String, Object?>{'code': 'unauthorized', 'message': 'no'},
+      (options, body) => jsonReply(503, <String, Object?>{
+        'error': <String, Object?>{'code': 'unavailable', 'message': 'no'},
       }),
     );
-    expect(await AgeConsentRepositoryApi(dio: rig.dio).isDone(), isFalse);
+    await expectLater(
+      AgeConsentRepositoryApi(dio: rig.dio).isDone(),
+      throwsA(isA<ApiFailure>()),
+    );
   });
 
   test('a refusal from the API surfaces', () async {

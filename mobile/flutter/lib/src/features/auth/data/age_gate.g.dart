@@ -8,20 +8,23 @@ part of 'age_gate.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Whether this device has passed the age step. The router's first sign-in
-/// redirect branches on it and primes it at boot, so the flag is resolved
-/// by the time a sign-in evaluates the redirect.
+/// Whether the signed-in account has answered the age question (D72): the
+/// answer is the account's, read again for every session, so a second
+/// account on the same device is asked and one that answered is not. The
+/// sign-in redirect waits while it reads and goes on when the read fails.
 
 @ProviderFor(AgeGate)
 final ageGateProvider = AgeGateProvider._();
 
-/// Whether this device has passed the age step. The router's first sign-in
-/// redirect branches on it and primes it at boot, so the flag is resolved
-/// by the time a sign-in evaluates the redirect.
+/// Whether the signed-in account has answered the age question (D72): the
+/// answer is the account's, read again for every session, so a second
+/// account on the same device is asked and one that answered is not. The
+/// sign-in redirect waits while it reads and goes on when the read fails.
 final class AgeGateProvider extends $AsyncNotifierProvider<AgeGate, bool> {
-  /// Whether this device has passed the age step. The router's first sign-in
-  /// redirect branches on it and primes it at boot, so the flag is resolved
-  /// by the time a sign-in evaluates the redirect.
+  /// Whether the signed-in account has answered the age question (D72): the
+  /// answer is the account's, read again for every session, so a second
+  /// account on the same device is asked and one that answered is not. The
+  /// sign-in redirect waits while it reads and goes on when the read fails.
   AgeGateProvider._()
     : super(
         from: null,
@@ -41,11 +44,12 @@ final class AgeGateProvider extends $AsyncNotifierProvider<AgeGate, bool> {
   AgeGate create() => AgeGate();
 }
 
-String _$ageGateHash() => r'bf132fc468e74e31299fc919043f5aae213272e9';
+String _$ageGateHash() => r'e120ec376c4015028dd2c828f6d97cd035ecb455';
 
-/// Whether this device has passed the age step. The router's first sign-in
-/// redirect branches on it and primes it at boot, so the flag is resolved
-/// by the time a sign-in evaluates the redirect.
+/// Whether the signed-in account has answered the age question (D72): the
+/// answer is the account's, read again for every session, so a second
+/// account on the same device is asked and one that answered is not. The
+/// sign-in redirect waits while it reads and goes on when the read fails.
 
 abstract class _$AgeGate extends $AsyncNotifier<bool> {
   FutureOr<bool> build();

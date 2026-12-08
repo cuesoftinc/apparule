@@ -6,7 +6,9 @@ import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -37,7 +39,8 @@ import 'reduced_motion.dart';
 /// seeded — mirrors the entrypoints' composition. [preferences] mocks
 /// SharedPreferences (e.g. `{'capture_guide_seen': true}` for a user past
 /// the C6 guide's first completion). Every boot starts past the first-run
-/// onboarding (`onboarding_seen: true`) so signed-out suites land on C1;
+/// onboarding (`onboarding_seen: true`) and with the seeded account's age
+/// answered, so signed-out suites land on C1;
 /// pass `'onboarding_seen': false` to start as a first-ever launch.
 /// [persistenceService] swaps the
 /// in-memory persistence (seed a session marker for a signed-in cold
@@ -80,6 +83,10 @@ Future<void> pumpBootedApp(
   if (reducedMotion) disableTestAnimations(tester);
   SharedPreferences.setMockInitialValues(<String, Object>{
     'onboarding_seen': true,
+    // The seeded account has answered the age question; a suite that
+    // replays a first sign-in sets this false.
+    AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
+        true,
     ...preferences,
   });
   await tester.pumpWidget(

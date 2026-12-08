@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
@@ -53,6 +54,10 @@ Future<void> bootJourneyApp(
     earningsRepository: earningsRepository,
     preferences: <String, Object>{
       if (firstActionSeen) 'first_action_seen': true,
+      // A returning account has answered the age question.
+      if (signedIn || firstActionSeen)
+        AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
+            true,
     },
   );
   await $.pumpAndTrySettle();

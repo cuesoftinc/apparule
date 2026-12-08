@@ -6,6 +6,7 @@ import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_campaign_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
@@ -51,6 +52,11 @@ import '../../helpers/boot_app.dart';
 import '../../helpers/open_create_chooser.dart';
 import '../adaptive/adaptive_helpers.dart';
 
+/// The seeded account has answered the age question.
+final String _temiAnswered = AgeConsentRepositoryFake.doneKeyFor(
+  AuthRepositoryFake.seedSession.uid,
+);
+
 AuthRepositoryFake _signedIn() =>
     AuthRepositoryFake(initialSession: AuthRepositoryFake.seedSession);
 
@@ -68,7 +74,10 @@ void main() {
     testWidgets('a FIRST sign-in on C1 meets the age step, then C1b', (
       tester,
     ) async {
-      await pumpBootedApp(tester);
+      await pumpBootedApp(
+        tester,
+        preferences: <String, Object>{_temiAnswered: false},
+      );
 
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
@@ -91,7 +100,7 @@ void main() {
       await pumpBootedApp(
         tester,
         reducedMotion: true,
-        preferences: <String, Object>{'age_consent_done': true},
+        preferences: <String, Object>{_temiAnswered: true},
       );
 
       await tester.tap(find.text('Continue with Google'));
@@ -127,6 +136,25 @@ void main() {
 
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
+    });
+
+    testWidgets('a restored account that has not answered meets the age '
+        'step first', (tester) async {
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        authRepository: _signedIn(),
+        preferences: <String, Object>{
+          'first_action_seen': true,
+          _temiAnswered: false,
+        },
+      );
+
+      expect(find.byType(AgeConsentScreen), findsOneWidget);
+      routerOf(tester).go(const HomeRoute().location);
+      await tester.pumpAndSettle();
+      expect(find.byType(AgeConsentScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsNothing);
     });
 
     testWidgets('an authenticated boot lands on the home feed', (tester) async {
