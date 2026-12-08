@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/utils/capture_pose.dart';
@@ -65,6 +66,11 @@ void main() {
     processingTimeout: const Duration(seconds: 5),
     safetyWait: safetyWait,
     safetyRetry: safetyRetry,
+    networkRetries: const <Duration>[
+      Duration.zero,
+      Duration.zero,
+      Duration.zero,
+    ],
   );
   var createReply = <String, dynamic>{};
 
@@ -387,6 +393,25 @@ void main() {
       );
     });
 
+    test('a capture limit or the daily quota keeps the API sentence', () async {
+      const sentence = 'Daily upload limit reached. Try again in 5 hours.';
+      createError = {
+        'error': {
+          'code': 'rate_limited',
+          'message': sentence,
+          'details': <String, dynamic>{},
+        },
+      };
+      await expectLater(
+        submit(),
+        throwsA(
+          isA<CaptureUnavailableException>()
+              .having((e) => e.problem, 'problem', CaptureProblem.limited)
+              .having((e) => e.message, 'message', sentence),
+        ),
+      );
+    });
+
     test('a deployment without photo uploads says so', () async {
       createError = _error('capability_unavailable', {
         'capability': 'uploads_images',
@@ -494,4 +519,71 @@ void main() {
     expect(paths, contains('POST /api/v1/sessions/s-1/exports'));
     expect(paths, contains('DELETE /api/v1/sessions/s-1'));
   });
+
+  group('a lost connection (flows/vault.md §1: three tries, one key)', () {
+    test('the capture goes again with the same key, then measures', () async {
+      var drops = 2;
+      final keys = <Object?>[];
+      final adapter = api;
+      dio.httpClientAdapter = _Dropping(adapter, () {
+        if (drops > 0) {
+          drops--;
+          return true;
+        }
+        return false;
+      }, keys);
+      final session = await build().submitCapture(
+        front: _photo,
+        side: _photo,
+        userHeightCm: 159.1,
+        template: MeasurementTemplate.women,
+        idempotencyKey: 'attempt-1',
+      );
+      expect(session.status, SessionStatus.pendingSave);
+      expect(keys, <Object?>['attempt-1', 'attempt-1', 'attempt-1']);
+    });
+
+    test('after three more tries the network state stands', () async {
+      final keys = <Object?>[];
+      dio.httpClientAdapter = _Dropping(api, () => true, keys);
+      await expectLater(
+        submit(),
+        throwsA(
+          isA<CaptureUnavailableException>().having(
+            (e) => e.problem,
+            'problem',
+            CaptureProblem.network,
+          ),
+        ),
+      );
+      expect(keys, hasLength(4));
+      expect(keys.toSet(), hasLength(1), reason: 'one attempt, one key');
+    });
+  });
+}
+
+/// Drops the create request while `drop` says so (no answer at all, as when
+/// the phone is offline), recording each create's Idempotency-Key.
+class _Dropping implements HttpClientAdapter {
+  _Dropping(this._inner, this._drop, this._keys);
+
+  final HttpClientAdapter _inner;
+  final bool Function() _drop;
+  final List<Object?> _keys;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    if (options.path == '/api/v1/me/sessions' && options.method == 'POST') {
+      _keys.add(options.headers['Idempotency-Key']);
+      if (_drop()) throw const SocketException('Network is unreachable');
+    }
+    return _inner.fetch(options, requestStream, cancelFuture);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

@@ -38,7 +38,9 @@ import 'package:apparule/src/features/live_events/presentation/go_live_screen.da
 import 'package:apparule/src/features/live_events/presentation/go_live_summary_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
@@ -314,10 +316,16 @@ class CaptureRoute extends GoRouteData with $CaptureRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
     capability: Capability.uploadsImages,
-    fallback: CapabilityUnavailable(
-      capability: Capability.uploadsImages,
-      actionLabel: 'Enter Manually Instead',
-      onAction: () => const ManualEntryRoute().pushReplacement(context),
+    // The capture family's shell (C84 on the iPad), as its other states.
+    fallback: CaptureStateScreen(
+      page: CaptureStatePage.problem(
+        context,
+        problem: CaptureProblem.uploadsOff,
+        onEnterManually: () =>
+            const ManualEntryRoute().pushReplacement(context),
+        onBack: () =>
+            context.canPop() ? context.pop() : const HomeRoute().go(context),
+      ),
     ),
     child: const CaptureScreen(),
   );

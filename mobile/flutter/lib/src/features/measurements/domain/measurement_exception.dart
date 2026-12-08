@@ -37,6 +37,10 @@ enum CaptureProblem {
   /// Several refusals paused this account's uploads (429 `uploads_paused`).
   uploadsPaused,
 
+  /// A capture limit or the daily upload quota (429 `rate_limited`); the
+  /// API's sentence names when the next capture goes through.
+  limited,
+
   /// This deployment takes no photos (503 `capability_unavailable`).
   uploadsOff,
 }

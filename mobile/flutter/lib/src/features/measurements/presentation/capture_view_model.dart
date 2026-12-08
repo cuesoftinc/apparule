@@ -8,6 +8,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
@@ -135,17 +136,26 @@ class CaptureViewModel extends _$CaptureViewModel {
   String? _pendingSessionId;
   bool _sessionSaved = false;
 
+  /// The key of the attempt the current photos belong to (flows/vault.md
+  /// §1): sending the same photos again reuses it; new photos start a new
+  /// attempt.
+  String? _attemptKey;
+
   @override
   CaptureState build() {
     final camera = ref.watch(cameraServiceProvider);
     final repository = ref.watch(measurementRepositoryProvider);
+    final drafts = ref.watch(captureDraftStoreProvider);
     ref.onDispose(() {
       _alignTimer?.cancel();
       _countdownTimer?.cancel();
-      // Leaving without saving purges the pending session ("Retake
-      // discards" semantics, flows/vault.md §1) and releases the camera.
+      // Leaving the results without saving purges the pending session
+      // ("Retake discards" semantics, flows/vault.md §1) and its draft, and
+      // releases the camera. Leaving before the photos were measured keeps
+      // the draft: the vault offers it as an unsaved capture.
       if (_pendingSessionId case final pending? when !_sessionSaved) {
         unawaited(repository.discardSession(pending));
+        unawaited(drafts.clear());
       }
       unawaited(camera.release());
     });
@@ -161,15 +171,70 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// file the height step is skipped after Pose 2).
   Future<void> _start() async {
     unawaited(_prefillHeight());
+    // A capture the app lost (the connection, or the app was killed) comes
+    // back from its draft: both photos go again with the same key; a front
+    // photo alone resumes at Pose 2.
+    final draft = await ref.read(captureDraftStoreProvider).read();
+    if (!ref.mounted) return;
+    if (draft != null) {
+      _attemptKey = draft.idempotencyKey;
+      state = state.copyWith(
+        frontPhoto: draft.front == null
+            ? null
+            : CapturePhoto(bytes: draft.front!),
+        sidePhoto: draft.side == null ? null : CapturePhoto(bytes: draft.side!),
+        heightCm: draft.heightCm ?? state.heightCm,
+        pose: draft.front == null ? CapturePose.front : CapturePose.side,
+      );
+    }
     try {
       await ref.read(cameraServiceProvider).initialize();
       if (!ref.mounted) return;
       state = state.copyWith(cameraReady: true);
+      if (draft != null && draft.complete) {
+        await _resumeDraft();
+        return;
+      }
       _armAutoCapture();
     } on CameraPermissionDeniedException {
+      if (draft != null && draft.complete) {
+        // The photos are already taken: no camera is needed to send them.
+        if (ref.mounted) await _resumeDraft();
+        return;
+      }
       if (!ref.mounted) return;
       state = state.copyWith(step: CaptureStep.permission);
     }
+  }
+
+  /// Both photos came back from the draft: send them, or ask the height
+  /// first when it was never entered.
+  Future<void> _resumeDraft() async {
+    if (state.heightCm != null && heightInRange(state.heightCm)) {
+      await _submit();
+    } else {
+      state = state.copyWith(step: CaptureStep.height);
+    }
+  }
+
+  /// Keeps the accepted photos, the height and the attempt's key on the
+  /// phone until they are measured (flows/vault.md §1).
+  Future<void> _saveDraft() async {
+    await ref
+        .read(captureDraftStoreProvider)
+        .write(
+          CaptureDraft(
+            front: state.frontPhoto?.bytes,
+            side: state.sidePhoto?.bytes,
+            heightCm: state.heightCm,
+            idempotencyKey: _attemptKey,
+          ),
+        );
+  }
+
+  Future<void> _clearDraft() async {
+    _attemptKey = null;
+    await ref.read(captureDraftStoreProvider).clear();
   }
 
   Future<void> _prefillHeight() async {
@@ -270,14 +335,20 @@ class CaptureViewModel extends _$CaptureViewModel {
     if (!ref.mounted) return;
     switch (pose) {
       case CapturePose.front:
+        // A new photo is a new attempt.
+        _attemptKey = null;
         state = state.copyWith(
           frontPhoto: photo,
           countdown: null,
           pose: CapturePose.side,
         );
+        unawaited(_saveDraft());
         _armAutoCapture();
       case CapturePose.side:
+        _attemptKey = null;
         state = state.copyWith(sidePhoto: photo, countdown: null);
+        await _saveDraft();
+        if (!ref.mounted) return;
         if (state.heightCm != null) {
           await _submit();
         } else {
@@ -320,6 +391,11 @@ class CaptureViewModel extends _$CaptureViewModel {
       problem: null,
       problemMessage: null,
     );
+    // The attempt's key goes into the draft before the photos leave, so a
+    // send after a lost connection or a restart is the same attempt.
+    final key = _attemptKey ??= newIdempotencyKey();
+    await _saveDraft();
+    if (!ref.mounted) return;
     try {
       final session = await ref
           .read(measurementRepositoryProvider)
@@ -331,6 +407,7 @@ class CaptureViewModel extends _$CaptureViewModel {
             onSafetyCheckStarting: () {
               if (ref.mounted) state = state.copyWith(safetyStarting: true);
             },
+            idempotencyKey: key,
           );
       _pendingSessionId = session.id;
       if (!ref.mounted) return;
@@ -341,6 +418,25 @@ class CaptureViewModel extends _$CaptureViewModel {
       );
     } on CaptureQcException catch (error) {
       if (!ref.mounted) return;
+      // The photos were read: the retake is a new attempt, and the failing
+      // photo leaves the draft (an accepted pose stays).
+      _attemptKey = null;
+      final both = QcFailCode.fromWireName(error.code)?.failsBothPoses ?? false;
+      unawaited(
+        ref
+            .read(captureDraftStoreProvider)
+            .write(
+              CaptureDraft(
+                front: both || error.pose == CapturePose.front
+                    ? null
+                    : state.frontPhoto?.bytes,
+                side: both || error.pose == CapturePose.side
+                    ? null
+                    : state.sidePhoto?.bytes,
+                heightCm: state.heightCm,
+              ),
+            ),
+      );
       // Per-pose, first-failure-only — the repository already reports
       // exactly one code naming the failing pose (capture-qc.md §2).
       state = state.copyWith(
@@ -363,8 +459,13 @@ class CaptureViewModel extends _$CaptureViewModel {
     }
   }
 
-  /// "Try Again" on the unavailable step: the same photos and height go again.
+  /// "Try Again" on the unavailable step: the same photos and height go again,
+  /// with the same key.
   Future<void> retrySubmit() => _submit();
+
+  /// Tape entry instead of the photos: the draft goes, so the vault offers no
+  /// unsaved capture.
+  Future<void> abandonForManualEntry() => _clearDraft();
 
   /// QC-fail "Retake": re-enters the FAILING pose's camera only — the
   /// pose counter never advances on retry, and the other pose's accepted
@@ -398,6 +499,7 @@ class CaptureViewModel extends _$CaptureViewModel {
       await ref.read(measurementRepositoryProvider).discardSession(pending.id);
       _pendingSessionId = null;
     }
+    await _clearDraft();
     if (!ref.mounted) return;
     state = state.copyWith(
       step: CaptureStep.camera,
@@ -421,6 +523,8 @@ class CaptureViewModel extends _$CaptureViewModel {
     ref.invalidate(manualTemplateProvider);
     await ref.read(measurementRepositoryProvider).discardSession(session.id);
     _pendingSessionId = null;
+    // The same photos read with the other set are a new attempt.
+    _attemptKey = null;
     if (!ref.mounted) return;
     state = state.copyWith(session: null);
     await _submit(template);
@@ -436,6 +540,8 @@ class CaptureViewModel extends _$CaptureViewModel {
     state = state.copyWith(saving: true);
     await ref.read(vaultActionsProvider.notifier).saveSession(session.id);
     _sessionSaved = true;
+    // Saved: nothing is left to send.
+    await _clearDraft();
     if (!ref.mounted) return;
     state = state.copyWith(saving: false, saved: true);
   }

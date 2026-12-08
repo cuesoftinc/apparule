@@ -403,7 +403,10 @@
   "@captureSafetyStartingTitle": {
     "description": "C6 processing title while the photo safety check starts after a quiet spell (it scales to zero, ruling C50)."
   },
-  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to a minute. We send your photos again as soon as it answers.",
+  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
+  "@captureSafetyStartingBody": {
+    "description": "Measured cold starts on staging took 57 to 67 s; the app waits up to 120 s (flows/upload-gate.md)."
+  },
   "captureNetworkTitle": "Couldn’t upload your photos",
   "captureNetworkBody": "Check your connection and try again. Your photos stay on this device until they upload.",
   "captureSafetyUnavailableTitle": "The safety check isn’t answering",
@@ -412,6 +415,15 @@
   "capturePausedBody": "Several of your uploads were turned away, so uploads are paused for now. Try again later.",
   "@capturePausedBody": {
     "description": "Shown only when the API's own pause sentence (which names when it ends) is missing."
+  },
+  "vaultUnsavedCapture": "1 unsaved capture",
+  "@vaultUnsavedCapture": {
+    "description": "C7 chip for the capture kept on the phone because its photos were never measured (flows/vault.md §1); opens the capture, which sends them again."
+  },
+  "captureLimitedTitle": "You’ve reached the photo limit",
+  "captureLimitedBody": "You’ve sent a lot of measurement photos. Try again later.",
+  "@captureLimitedBody": {
+    "description": "Shown only when the API's own limit sentence (which names when to try again) is missing."
   },
   "captureTryAgain": "Try Again",
   "photoCheckSubtitleGatewayFront": "Retake the front photo. We check both photos for quality once it can be used.",
@@ -2436,6 +2448,10 @@
     "placeholders": {
       "percent": {"type": "int"}
     }
+  },
+  "uploadSafetyStarting": "Starting the safety check, up to two minutes",
+  "@uploadSafetyStarting": {
+    "description": "A posting's stage line while the safety check starts after a quiet spell (it scales to zero, ruling C50; the app waits up to 120 s)."
   },
   "storyChecking": "Checking it follows our rules",
   "@storyChecking": {

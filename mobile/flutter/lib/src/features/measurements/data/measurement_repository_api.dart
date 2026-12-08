@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -31,6 +31,11 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     this.processingTimeout = const Duration(seconds: 200),
     this.safetyWait = const Duration(seconds: 120),
     this.safetyRetry = const Duration(seconds: 15),
+    this.networkRetries = const <Duration>[
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+      Duration(seconds: 4),
+    ],
   }) : _uploadDio =
            uploadDio ??
            Dio(
@@ -64,22 +69,12 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   final Duration safetyWait;
   final Duration safetyRetry;
 
-  final Random _random = Random.secure();
+  /// A lost connection sends the capture again with the same key after each
+  /// of these waits (flows/vault.md §1: three tries with backoff); then the
+  /// network state stands and the draft keeps the photos.
+  final List<Duration> networkRetries;
 
-  String _key() {
-    final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    final groups = <String>[
-      hex.substring(0, 8),
-      hex.substring(8, 12),
-      hex.substring(12, 16),
-      hex.substring(16, 20),
-      hex.substring(20),
-    ];
-    return groups.join('-');
-  }
+  String _key() => newIdempotencyKey();
 
   static String? _errorCode(Object error) {
     if (error is! DioException) return null;
@@ -110,8 +105,9 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   Future<Map<String, dynamic>> _create(
     Map<String, Object?> body, {
     MeasurementTemplate? template,
+    String? idempotencyKey,
   }) async {
-    final key = _key();
+    final key = idempotencyKey ?? _key();
     Future<Map<String, dynamic>> post() async {
       final response = await _dio.post<Map<String, dynamic>>(
         _sessionsPath,
@@ -244,28 +240,49 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     required double userHeightCm,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
   }) async {
-    final Map<String, dynamic> started;
-    try {
-      started = await _create(<String, Object?>{
-        'input_height_cm': userHeightCm,
-      }, template: template);
-    } on DioException catch (error) {
-      throw _uploadFailure(error);
+    final key = idempotencyKey ?? _key();
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final started = await _create(
+          <String, Object?>{'input_height_cm': userHeightCm},
+          template: template,
+          idempotencyKey: key,
+        );
+        final id = started['id'] as String;
+        // A retried create of a session already past its upload carries no
+        // ticket: its photos are in, so only the result is read.
+        if (started['upload'] case final Map<String, dynamic> upload) {
+          await _uploadThroughColdStart(
+            upload,
+            front,
+            side,
+            onSafetyCheckStarting,
+          );
+        }
+        return await _awaitResult(id);
+      } on DioException catch (error) {
+        if (!_lostConnection(error) || attempt >= networkRetries.length) {
+          throw _uploadFailure(error);
+        }
+        await Future<void>.delayed(networkRetries[attempt]);
+      }
     }
-    final id = started['id'] as String;
-    // A retried create of a session already past its upload carries no
-    // ticket: its photos are in, so only the result is read.
-    if (started['upload'] case final Map<String, dynamic> upload) {
-      await _uploadThroughColdStart(
-        upload,
-        front,
-        side,
-        onSafetyCheckStarting,
-      );
-    }
-    return _awaitResult(id);
   }
+
+  /// The request never got an answer: the phone is offline or the line
+  /// dropped, so the same capture can go again.
+  static bool _lostConnection(DioException error) =>
+      error.response == null &&
+      switch (error.type) {
+        DioExceptionType.connectionError ||
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.unknown => true,
+        _ => false,
+      };
 
   Future<void> _uploadThroughColdStart(
     Map<String, dynamic> upload,
@@ -288,11 +305,9 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         );
         return;
       } on DioException catch (error) {
-        if (!_safetyCheckUnavailable(error)) throw _uploadFailure(error);
+        if (!_safetyCheckUnavailable(error)) rethrow;
         deadline ??= DateTime.now().add(safetyWait);
-        if (DateTime.now().add(safetyRetry).isAfter(deadline)) {
-          throw _uploadFailure(error);
-        }
+        if (DateTime.now().add(safetyRetry).isAfter(deadline)) rethrow;
         onSafetyCheckStarting?.call();
         await Future<void>.delayed(safetyRetry);
       }
@@ -343,6 +358,13 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       return CaptureUnavailableException(
         code,
         CaptureProblem.uploadsPaused,
+        _errorMessage(error),
+      );
+    }
+    if (code == 'rate_limited') {
+      return CaptureUnavailableException(
+        code,
+        CaptureProblem.limited,
         _errorMessage(error),
       );
     }

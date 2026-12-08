@@ -42,6 +42,11 @@ abstract class MeasurementRepository {
     /// Called each time the safety check is found starting (it scales to
     /// zero) and the photos are about to be sent again.
     void Function()? onSafetyCheckStarting,
+
+    /// The capture attempt's key (flows/vault.md §1): the same photos sent
+    /// again carry it, so the API answers the same session. A fresh one is
+    /// made when null.
+    String? idempotencyKey,
   });
 
   /// "Save to vault": flips a pending session `complete` so C7 lists it.

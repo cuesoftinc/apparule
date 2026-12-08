@@ -186,6 +186,7 @@ class MeasurementRepositoryFake
     required double userHeightCm,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
   }) async {
     maybeFailNext();
     await _ensureVault();

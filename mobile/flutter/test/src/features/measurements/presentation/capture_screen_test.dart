@@ -579,6 +579,26 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(repository.calls, 2);
+      expect(repository.keys.toSet(), hasLength(1), reason: 'one attempt');
+      expect(repository.keys.first, isNotNull);
+    });
+
+    testWidgets('a capture limit shows the API sentence and tape entry, never '
+        'a connection problem', (tester) async {
+      const sentence = 'Daily upload limit reached. Try again in 5 hours.';
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'rate_limited',
+          CaptureProblem.limited,
+          sentence,
+        ),
+      );
+      expect(find.text('You’ve reached the photo limit'), findsOneWidget);
+      expect(find.text(sentence), findsOneWidget);
+      expect(find.text('Try Again'), findsNothing);
+      expect(find.textContaining('connection'), findsNothing);
+      expect(find.text('Enter Manually Instead'), findsOneWidget);
     });
 
     testWidgets('a lost connection says so and offers Try Again', (
@@ -613,6 +633,9 @@ void main() {
       await tester.pump();
       expect(find.text('Starting the safety check'), findsOneWidget);
       expect(find.text('Measuring…'), findsNothing);
+      // The wait the copy names covers the measured starts (57 to 67 s) and
+      // the app's own bound (120 s).
+      expect(find.textContaining('up to two minutes'), findsOneWidget);
       repository.release.complete();
       await tester.pump(const Duration(milliseconds: 50));
     });
@@ -892,12 +915,13 @@ class _NoVaultSeedBundle extends CachingAssetBundle {
   }
 }
 
-/// Refuses every capture with [error], counting the sends.
+/// Refuses every capture with [error], counting the sends and their keys.
 class _Refusing extends MeasurementRepositoryFake {
   _Refusing(this.error);
 
   final Exception error;
   int calls = 0;
+  final List<String?> keys = <String?>[];
 
   @override
   Future<MeasurementSession> submitCapture({
@@ -906,8 +930,10 @@ class _Refusing extends MeasurementRepositoryFake {
     required double userHeightCm,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
   }) async {
     calls++;
+    keys.add(idempotencyKey);
     throw error;
   }
 }
@@ -923,6 +949,7 @@ class _Starting extends MeasurementRepositoryFake {
     required double userHeightCm,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
   }) async {
     onSafetyCheckStarting?.call();
     await release.future;
