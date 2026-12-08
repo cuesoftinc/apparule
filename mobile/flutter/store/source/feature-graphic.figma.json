@@ -14,9 +14,13 @@
     "file": "assets/brand/src/wordmark-light.svg",
     "box": {
       "x": 388.31,
-      "y": 132,
+      "y": 140,
       "width": 247.38,
       "height": 52
+    },
+    "letters": {
+      "layer": "Letters",
+      "font": "assets/fonts/SpaceGrotesk-Bold.ttf"
     }
   },
   "texts": {
@@ -34,28 +38,28 @@
       },
       "box": {
         "x": 292,
-        "y": 224,
+        "y": 232,
         "width": 440,
         "height": 48
       }
     },
     "headline": {
       "characters": "Where Fashion Walks",
-      "textStyle": "Store/Feature Headline",
+      "textStyle": "Landing Hero",
       "fontFamily": "Space Grotesk",
       "fontStyle": "Bold",
-      "fontSize": 76,
-      "lineHeight": 84,
+      "fontSize": 64,
+      "lineHeight": 68,
       "letterSpacing": 0,
       "fill": {
         "hex": "#1E2433",
         "variable": "text/primary"
       },
       "box": {
-        "x": 128,
-        "y": 284,
-        "width": 768,
-        "height": 84
+        "x": 188.5,
+        "y": 292,
+        "width": 647,
+        "height": 68
       }
     }
   }

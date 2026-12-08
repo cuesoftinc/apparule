@@ -4,7 +4,8 @@ The listing graphics for the App Store and Google Play. Every file is written
 by `make store-graphics` (`tool/gen_store_graphics.mjs`) from the approved
 brand sources, and the script ends with measured checks (exit 3 on a
 failure). `test/store/store_graphics_test.dart` guards the file rules and
-fails in CI when the feature graphic no longer matches its sources.
+fails in CI when the feature graphic no longer matches its sources or the
+Figma frame's render.
 
 | File                                       | Store       | Size        | Format                                 | Source                                                                                                                         |
 | ------------------------------------------ | ----------- | ----------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -23,11 +24,16 @@ graphic on Main store listing.
 
 The master is the frame "Play Feature Graphic · 1024 x 500" in Figma file A
 (page Store Listing, section Google Play · Feature Graphic, node `1310:22`):
-the Logo wordmark instance, the eyebrow in Store/Feature Eyebrow (Plus
-Jakarta Sans SemiBold 40/48, accent/pressed) and the headline in
-Store/Feature Headline (Space Grotesk Bold 76/84, text/primary) on
-bg/ground. Nothing on the 1024 px canvas is under 40 px, so the eyebrow still
-reads (about 14 dp) where Play shows the graphic at phone width.
+the Logo wordmark instance (52 px tall), the eyebrow in Store/Feature Eyebrow
+(Plus Jakarta Sans SemiBold 40/48, accent/pressed; the file has no Plus
+Jakarta Sans style at 40 px or more) and the headline in the landing's own
+Landing Hero style (Space Grotesk Bold 64/68, text/primary) on bg/ground.
+Nothing on the 1024 px canvas is under 40 px, so the eyebrow still reads
+(about 14 dp) where Play shows the graphic at phone width. The Logo's
+letters are one outlined vector (Letters), not a text layer: their x-height
+over Space Grotesk's x-height ratio puts them at about 54 px at 52 px tall
+(37 px in the 36 px Logo main), measured from `wordmark-light.svg` by the
+generator and the test.
 
 | File                                   | What it is                                                       |
 | -------------------------------------- | ---------------------------------------------------------------- |
@@ -37,11 +43,13 @@ reads (about 14 dp) where Play shows the graphic at phone width.
 
 The generator lays the picture out at the frame's coordinates with the words
 from `HERO`, fails when the frame's words differ from `HERO`, and compares the
-picture with the frame's render (every element's ink within 2 px, mean
-channel difference at most 2.5). The test fails when `HERO`, the frame spec,
-the fonts, the wordmark or the generator change without a rerun, when the
-committed picture is not the one the generator wrote, and when any type is
-under 40 px. After a change to the frame, read its layout into
+picture with the frame's render. The test makes the same comparison in CI:
+each element's ink box within 2 px and its ink within 10% of the render's,
+no 32 px tile with a mean channel difference over 12, and the whole picture
+at most 1. It also fails when `HERO`, the frame spec, the fonts, the
+wordmark or the generator change without a rerun, when the committed
+picture is not the one the generator wrote, and when any type, the
+wordmark's letters included, reads under 40 px. After a change to the frame, read its layout into
 `feature-graphic.figma.json`, export its render, then run
 `make store-graphics`.
 
@@ -57,4 +65,8 @@ Screenshots are taken from the store build on a device, not drawn here.
 | Google Play | 7 and 10 inch tablet | no                        | 1200 x 1920 and 1600 x 2560  | same, sides 1080 to 7680 px                                                                              |
 
 Regenerate after a change to the icon, the wordmark, the Figma frame or the
-landing hero with `make store-graphics`.
+landing hero with `make store-graphics`. After a change to
+`assets/brand/src/mark.svg`, run `make brand-assets` first: it redraws the
+brand PNGs, the iOS Icon Composer bundle (`ios/Runner/AppIcon.icon`) and the
+web favicon and apple-touch icon, and each writes the manifest its test
+checks.

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -22,8 +23,13 @@ const _generator = 'tool/gen_store_graphics.mjs';
 
 // Play shows the 1024 px graphic about 360 dp wide on a phone.
 const _minTypePx = 40;
-// The generator's own limit for Figma's and Chromium's antialiasing.
-const _figmaMaxMeanDiff = 2.5;
+// The generator's own limits for Figma's and Chromium's antialiasing.
+const _figmaMaxMeanDiff = 1.0;
+const _figmaMaxBoxDriftPx = 2;
+const _figmaMaxInkRatioDiff = 0.1;
+const _figmaTilePx = 32;
+const _figmaMaxTileMeanDiff = 12.0;
+const _ground = [0xEE, 0xF1, 0xF6];
 
 const _colourRgb = 2;
 const _colourRgba = 6;
@@ -88,6 +94,123 @@ String _sha(String path) =>
 
 String _fontFile(Map<String, dynamic> t) =>
     '${(t['fontFamily'] as String).replaceAll(' ', '')}-${t['fontStyle']}.ttf';
+
+/// OS/2 sxHeight over unitsPerEm of a TrueType file.
+double _xHeightRatio(String path) {
+  final b = ByteData.sublistView(File(path).readAsBytesSync());
+  final tables = <String, int>{};
+  for (var i = 0; i < b.getUint16(4); i++) {
+    final at = 12 + 16 * i;
+    tables[String.fromCharCodes([
+      for (var k = 0; k < 4; k++) b.getUint8(at + k),
+    ])] = b.getUint32(
+      at + 8,
+    );
+  }
+  final os2 = tables['OS/2'];
+  final head = tables['head'];
+  expect(os2, isNotNull, reason: '$path has no OS/2 table');
+  expect(head, isNotNull, reason: '$path has no head table');
+  expect(b.getUint16(os2!), greaterThanOrEqualTo(2), reason: 'no sxHeight');
+  return b.getInt16(os2 + 86) / b.getUint16(head! + 18);
+}
+
+/// The font size the Logo's letters read as at [height]: the Letters layer
+/// is one outlined vector (the SVG's last path), so its x-height (baseline of
+/// the ascender glyph to the flat top of the shortest outer glyph) over the
+/// font's x-height ratio is its em, scaled from the view box to [height].
+double _wordmarkLetterPx(String svgPath, String fontPath, num height) {
+  final svg = File(svgPath).readAsStringSync();
+  final viewBox = RegExp(
+    'viewBox="([^"]+)"',
+  ).firstMatch(svg)!.group(1)!.split(RegExp(r'\s+')).map(double.parse).toList();
+  final d = RegExp('<path d="([^"]+)"').allMatches(svg).last.group(1)!;
+  expect(
+    RegExp(r'[^MLQZ0-9.\s-]').hasMatch(d),
+    isFalse,
+    reason: '$svgPath letters use commands other than M L Q Z',
+  );
+  final boxes = [
+    for (final part in d.split('M').where((p) => p.trim().isNotEmpty))
+      () {
+        final n = RegExp(
+          r'-?\d+(?:\.\d+)?',
+        ).allMatches(part).map((m) => double.parse(m.group(0)!)).toList();
+        final xs = [for (var i = 0; i < n.length; i += 2) n[i]];
+        final ys = [for (var i = 1; i < n.length; i += 2) n[i]];
+        return (
+          x0: xs.reduce(min),
+          x1: xs.reduce(max),
+          y0: ys.reduce(min),
+          y1: ys.reduce(max),
+        );
+      }(),
+  ];
+  // Counters (the holes of p, a, e) sit inside another glyph's box.
+  final outer = [
+    for (final b in boxes)
+      if (!boxes.any(
+        (o) =>
+            !identical(o, b) &&
+            o.x0 <= b.x0 &&
+            o.x1 >= b.x1 &&
+            o.y0 <= b.y0 &&
+            o.y1 >= b.y1,
+      ))
+        b,
+  ];
+  final ascender = outer.reduce((a, b) => b.y0 < a.y0 ? b : a);
+  final xTop = outer
+      .where((b) => !identical(b, ascender))
+      .map((b) => b.y0)
+      .reduce(max);
+  final em = (ascender.y1 - xTop) / _xHeightRatio(fontPath);
+  return em * height / viewBox[3];
+}
+
+typedef _Ink = ({int x0, int y0, int x1, int y1, int count});
+
+/// Where an element's ink lands: its bounds across the rows of [box] (8 px
+/// padded, full width) and the ink pixels inside [box], as the generator
+/// counts them.
+_Ink _ink(ByteData d, Map<String, num> box) {
+  bool inked(int x, int y) {
+    final i = (y * 1024 + x) * 4;
+    return [0, 1, 2].any((k) => (d.getUint8(i + k) - _ground[k]).abs() > 64);
+  }
+
+  var x0 = 1 << 30;
+  var y0 = 1 << 30;
+  var x1 = -1;
+  var y1 = -1;
+  var count = 0;
+  final top = max(0, box['y']!.floor() - 8);
+  final bottom = min(500, (box['y']! + box['height']!).ceil() + 8);
+  for (var y = top; y < bottom; y++) {
+    for (var x = 0; x < 1024; x++) {
+      if (inked(x, y)) {
+        x0 = min(x0, x);
+        y0 = min(y0, y);
+        x1 = max(x1, x);
+        y1 = max(y1, y);
+      }
+    }
+  }
+  for (
+    var y = box['y']!.floor();
+    y < (box['y']! + box['height']!).ceil();
+    y++
+  ) {
+    for (
+      var x = box['x']!.floor();
+      x < (box['x']! + box['width']!).ceil();
+      x++
+    ) {
+      if (inked(x, y)) count++;
+    }
+  }
+  return (x0: x0, y0: y0, x1: x1, y1: y1, count: count);
+}
 
 List<int> _hex(String hex) => [
   for (var i = 1; i < 7; i += 2) int.parse(hex.substring(i, i + 2), radix: 16),
@@ -182,14 +305,16 @@ void main() {
 
     test('no input changed since the picture was drawn', () {
       final inputs = (manifest['inputs'] as Map).cast<String, String>();
-      final wordmark = (spec['wordmark'] as Map)['file'] as String;
-      final fonts = {for (final t in texts.values) _fontFile(t)}.toList()
-        ..sort();
+      final wordmark = spec['wordmark'] as Map;
+      final fonts = {
+        for (final t in texts.values) 'assets/fonts/${_fontFile(t)}',
+        (wordmark['letters'] as Map)['font'] as String,
+      }.toList()..sort();
       expect(inputs.keys.toList(), [
         _generator,
         _spec,
-        wordmark,
-        for (final f in fonts) 'assets/fonts/$f',
+        wordmark['file'] as String,
+        ...fonts,
       ]);
       for (final MapEntry(key: file, value: hash) in inputs.entries) {
         expect(_sha(file), hash, reason: '$file changed: rerun $_generator');
@@ -206,13 +331,16 @@ void main() {
           reason: '$id is ${t['fontSize']} px, unreadable at phone width',
         );
       }
-      // The Logo wordmark sets its letters at 22 px in a 28 px tall box (the
-      // Wordmark text style), so its letters are 40 px from 51 px tall.
-      final wordmark = ((spec['wordmark'] as Map)['box'] as Map)['height'];
+      final wordmark = spec['wordmark'] as Map;
+      final letters = _wordmarkLetterPx(
+        wordmark['file'] as String,
+        (wordmark['letters'] as Map)['font'] as String,
+        (wordmark['box'] as Map)['height'] as num,
+      );
       expect(
-        (wordmark as num) * 22 / 28,
+        letters,
         greaterThanOrEqualTo(_minTypePx),
-        reason: 'the wordmark letters are under $_minTypePx px',
+        reason: 'the wordmark letters read as $letters px',
       );
     });
 
@@ -242,15 +370,71 @@ void main() {
       final a = await _rgba(_feature);
       final b = await _rgba(_figmaRender);
       expect(b.lengthInBytes, a.lengthInBytes);
-      var sum = 0;
-      var n = 0;
-      for (var i = 0; i < a.lengthInBytes; i += 4) {
+      expect(a.lengthInBytes, 1024 * 500 * 4);
+      int diff(int x, int y) {
+        final i = (y * 1024 + x) * 4;
+        var s = 0;
         for (var k = 0; k < 3; k++) {
-          sum += (a.getUint8(i + k) - b.getUint8(i + k)).abs();
-          n++;
+          s += (a.getUint8(i + k) - b.getUint8(i + k)).abs();
+        }
+        return s;
+      }
+
+      var sum = 0;
+      var worstTile = 0.0;
+      var tiles = 0;
+      for (var ty = 0; ty < 500; ty += _figmaTilePx) {
+        for (var tx = 0; tx < 1024; tx += _figmaTilePx) {
+          var tileSum = 0;
+          var n = 0;
+          for (var y = ty; y < min(ty + _figmaTilePx, 500); y++) {
+            for (var x = tx; x < min(tx + _figmaTilePx, 1024); x++) {
+              tileSum += diff(x, y);
+              n += 3;
+            }
+          }
+          sum += tileSum;
+          worstTile = max(worstTile, tileSum / n);
+          tiles++;
         }
       }
-      expect(sum / n, lessThanOrEqualTo(_figmaMaxMeanDiff));
+      expect(tiles, 32 * 16);
+      expect(sum / (1024 * 500 * 3), lessThanOrEqualTo(_figmaMaxMeanDiff));
+      expect(
+        worstTile,
+        lessThanOrEqualTo(_figmaMaxTileMeanDiff),
+        reason: 'a $_figmaTilePx px tile differs from the Figma render',
+      );
+
+      // Each element's ink lands where the render has it, in the same amount.
+      final boxes = {
+        'wordmark': (spec['wordmark'] as Map)['box'] as Map,
+        for (final MapEntry(key: id, value: t) in texts.entries)
+          id: t['box'] as Map,
+      };
+      expect(boxes.keys, containsAll(['wordmark', 'eyebrow', 'headline']));
+      for (final MapEntry(key: id, value: box) in boxes.entries) {
+        final mine = _ink(a, box.cast<String, num>());
+        final figma = _ink(b, box.cast<String, num>());
+        expect(figma.count, greaterThan(1000), reason: 'render has no $id');
+        expect(mine.count, greaterThan(0), reason: 'the picture has no $id');
+        final drift = [
+          mine.x0 - figma.x0,
+          mine.y0 - figma.y0,
+          mine.x1 - figma.x1,
+          mine.y1 - figma.y1,
+        ].map((v) => v.abs()).reduce(max);
+        expect(
+          drift,
+          lessThanOrEqualTo(_figmaMaxBoxDriftPx),
+          reason: '$id ink moved $drift px from the Figma render',
+        );
+        expect(
+          (mine.count - figma.count).abs() / figma.count,
+          lessThanOrEqualTo(_figmaMaxInkRatioDiff),
+          reason: '$id ink ${mine.count} px against ${figma.count} in Figma',
+        );
+      }
     });
   });
 
@@ -278,6 +462,49 @@ void main() {
         _sha(file),
         hash,
         reason: '$file changed: rerun node tool/gen_brand_assets.mjs',
+      );
+    }
+  });
+
+  test('the iOS icon bundle is what build_icon_bundle drew from mark.svg', () {
+    final manifest = _json('assets/brand/icon-bundle.manifest.json');
+    final inputs = (manifest['inputs'] as Map).cast<String, String>();
+    final outputs = (manifest['outputs'] as Map).cast<String, String>();
+    expect(inputs.keys.toList(), [
+      'tool/build_icon_bundle.mjs',
+      'assets/brand/src/mark.svg',
+    ]);
+    // Every file Xcode reads from the bundle is one the run wrote.
+    final bundle = Directory('ios/Runner/AppIcon.icon');
+    final files = [
+      for (final f in bundle.listSync(recursive: true))
+        if (f is File && !f.uri.pathSegments.last.startsWith('.')) f.path,
+    ]..sort();
+    expect(files, isNotEmpty);
+    expect(outputs.keys.toList()..sort(), files);
+    for (final MapEntry(key: file, value: hash) in {
+      ...inputs,
+      ...outputs,
+    }.entries) {
+      expect(
+        _sha(file),
+        hash,
+        reason: '$file changed: rerun node tool/build_icon_bundle.mjs',
+      );
+    }
+    // The glass layers draw the mark's own ring and letter paths.
+    final mark = [
+      for (final m in RegExp(
+        '<path d="([^"]+)"',
+      ).allMatches(File('assets/brand/src/mark.svg').readAsStringSync()))
+        m.group(1)!,
+    ];
+    expect(mark, hasLength(2));
+    for (final (i, layer) in ['ring', 'letter'].indexed) {
+      expect(
+        File('${bundle.path}/Assets/$layer.svg').readAsStringSync(),
+        contains('d="${mark[i]}"'),
+        reason: '$layer.svg is not the mark.svg $layer',
       );
     }
   });

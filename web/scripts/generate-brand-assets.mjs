@@ -18,6 +18,9 @@
  *
  * Run manually (assets are committed, not built):
  *   node scripts/generate-brand-assets.mjs
+ * Each run writes scripts/brand-assets.manifest.json, the input and output
+ * hashes; src/app/brand-assets.test.ts fails when a committed asset, the
+ * script or the mark no longer matches it.
  *
  * The engine is shared; the per-product section below is keyed by
  * `package.json` name. Raw hex is intentional here — assets are rendered
@@ -266,11 +269,32 @@ async function main() {
 
   await browser.close();
 
+  const sha256 = (file) =>
+    createHash("sha256").update(readFileSync(file)).digest("hex");
   for (const rel of written) {
     const buf = readFileSync(path.join(appDir, rel));
-    const sha = createHash("sha256").update(buf).digest("hex");
-    console.log(`${rel}  ${buf.length}B  sha256 ${sha}`);
+    console.log(
+      `${rel}  ${buf.length}B  sha256 ${sha256(path.join(appDir, rel))}`,
+    );
   }
+  const inputs = [
+    "scripts/generate-brand-assets.mjs",
+    ...(product.tile.svg ? ["src/app/icon.svg"] : []),
+  ];
+  const manifest = {
+    inputs: Object.fromEntries(
+      inputs.map((f) => [f, sha256(path.join(webRoot, f))]),
+    ),
+    outputs: Object.fromEntries(
+      [...written]
+        .sort()
+        .map((rel) => [`src/app/${rel}`, sha256(path.join(appDir, rel))]),
+    ),
+  };
+  writeFileSync(
+    path.join(__dirname, "brand-assets.manifest.json"),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
 }
 
 main().catch((err) => {

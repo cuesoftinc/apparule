@@ -20,9 +20,11 @@
  * (store/source/feature-graphic.figma.json, read from file A node 1310:22,
  * rendered in store/source/feature-graphic.figma.png); its words are the
  * landing HERO (web/src/components/landing/landing-content.ts), and the run
- * fails when the frame's words differ from HERO. test/store/
- * store_graphics_test.dart fails when HERO, the frame or an input changes
- * without a rerun.
+ * fails when the frame's words differ from HERO. Like test/store/
+ * store_graphics_test.dart, it compares the picture with the render element
+ * by element (ink box and ink count) and tile by tile, and fails when any
+ * type, the wordmark's letters included, reads under 40 px. The test fails
+ * when HERO, the frame or an input changes without a rerun.
  *
  * Run from mobile/flutter/:
  *   node tool/gen_store_graphics.mjs
@@ -59,8 +61,14 @@ const SAFE_Y = 64;
 // no type is smaller than 40 px on the canvas (14 dp there).
 const MIN_TYPE_PX = 40;
 // Figma and Chromium raster the same fonts with different antialiasing.
-const FIGMA_MAX_MEAN_DIFF = 2.5;
+const FIGMA_MAX_MEAN_DIFF = 1;
 const FIGMA_MAX_BOX_DRIFT_PX = 2;
+// Each element lays down within 10% of the ink the Figma render has in its
+// box, and no 32 px tile of the picture differs from the render by more
+// than a mean of 12 per channel.
+const FIGMA_MAX_INK_RATIO_DIFF = 0.1;
+const FIGMA_TILE_PX = 32;
+const FIGMA_MAX_TILE_MEAN_DIFF = 12;
 const PLAY_ICON_MAX_BYTES = 1024 * 1024;
 
 const SOURCE_DIR = path.join(storeDir, "source");
@@ -139,15 +147,96 @@ ${text("headline")}
 
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
+/** OS/2 sxHeight over unitsPerEm of a TrueType file. */
+function xHeightRatio(file) {
+  const b = readFileSync(file);
+  const tables = {};
+  for (let i = 0; i < b.readUInt16BE(4); i++) {
+    const at = 12 + 16 * i;
+    tables[b.toString("latin1", at, at + 4)] = b.readUInt32BE(at + 8);
+  }
+  if (tables.head === undefined || tables["OS/2"] === undefined) {
+    throw new Error(`${file}: no head or OS/2 table`);
+  }
+  if (b.readUInt16BE(tables["OS/2"]) < 2) {
+    throw new Error(`${file}: OS/2 has no sxHeight`);
+  }
+  return b.readInt16BE(tables["OS/2"] + 86) / b.readUInt16BE(tables.head + 18);
+}
+
+/**
+ * The font size the wordmark's letters read as at the frame's height. The
+ * Logo's Letters layer is one outlined vector (the last path of the SVG):
+ * its x-height (baseline of the ascender glyph to the flat top of the
+ * shortest outer glyph) over the font's x-height ratio is its em, scaled
+ * from the SVG view box to the box height.
+ */
+function wordmarkLetterPx(spec) {
+  const svg = readFileSync(path.join(flutterRoot, spec.wordmark.file), "utf8");
+  const viewBox = svg
+    .match(/viewBox="([^"]+)"/)?.[1]
+    .split(/\s+/)
+    .map(Number);
+  const d = [...svg.matchAll(/<path d="([^"]+)"/g)].at(-1)?.[1];
+  if (!viewBox || viewBox.length !== 4 || !d) {
+    throw new Error(
+      `${spec.wordmark.file}: view box or letters path not found`,
+    );
+  }
+  if (/[^MLQZ0-9.\s-]/.test(d)) {
+    throw new Error(
+      `${spec.wordmark.file}: letters use commands other than M L Q Z`,
+    );
+  }
+  const boxes = d
+    .split("M")
+    .filter((p) => p.trim())
+    .map((p) => {
+      const n = p.match(/-?\d+(?:\.\d+)?/g).map(Number);
+      const xs = n.filter((_, i) => i % 2 === 0);
+      const ys = n.filter((_, i) => i % 2 === 1);
+      return {
+        x0: Math.min(...xs),
+        x1: Math.max(...xs),
+        y0: Math.min(...ys),
+        y1: Math.max(...ys),
+      };
+    });
+  // Counters (the holes of p, a, e) sit inside another glyph's box.
+  const outer = boxes.filter(
+    (b) =>
+      !boxes.some(
+        (o) =>
+          o !== b &&
+          o.x0 <= b.x0 &&
+          o.x1 >= b.x1 &&
+          o.y0 <= b.y0 &&
+          o.y1 >= b.y1,
+      ),
+  );
+  const ascender = outer.reduce((a, b) => (b.y0 < a.y0 ? b : a));
+  const baseline = ascender.y1;
+  const xTop = Math.max(
+    ...outer.filter((b) => b !== ascender).map((b) => b.y0),
+  );
+  const em =
+    (baseline - xTop) /
+    xHeightRatio(path.join(flutterRoot, spec.wordmark.letters.font));
+  return (em * spec.wordmark.box.height) / viewBox[3];
+}
+
 /** Every file the feature graphic is drawn from, by path from mobile/flutter. */
 function inputFiles(spec) {
   return [
     "tool/gen_store_graphics.mjs",
     path.relative(flutterRoot, SPEC_FILE),
     spec.wordmark.file,
-    ...[...new Set(Object.values(spec.texts).map(fontFile))]
-      .sort()
-      .map((f) => `assets/fonts/${f}`),
+    ...[
+      ...new Set([
+        ...Object.values(spec.texts).map((t) => `assets/fonts/${fontFile(t)}`),
+        spec.wordmark.letters.font,
+      ]),
+    ].sort(),
   ];
 }
 
@@ -328,6 +417,7 @@ async function main() {
 
   const fg = await read(OUT.feature);
   let figmaMeanDiff = null;
+  let tileMeanDiff = null;
   const inkDrift = {};
   check(
     fg.meta.width === FEATURE.width && fg.meta.height === FEATURE.height,
@@ -348,6 +438,11 @@ async function main() {
   for (const [id, ok] of Object.entries(layout.fonts)) {
     check(ok, `${id} font ${spec.texts[id].fontFamily} loaded`);
   }
+  const letterPx = wordmarkLetterPx(spec);
+  check(
+    letterPx >= MIN_TYPE_PX,
+    `wordmark letters read as ${letterPx.toFixed(1)} px, at least ${MIN_TYPE_PX} px on the canvas`,
+  );
   for (const id of ["eyebrow", "headline"]) {
     const t = spec.texts[id];
     check(
@@ -418,6 +513,36 @@ async function main() {
       mean <= FIGMA_MAX_MEAN_DIFF,
       `feature graphic matches the Figma render (mean channel diff ${mean.toFixed(3)})`,
     );
+    let worstTile = 0;
+    for (let ty = 0; ty < FEATURE.height; ty += FIGMA_TILE_PX) {
+      for (let tx = 0; tx < FEATURE.width; tx += FIGMA_TILE_PX) {
+        let tileSum = 0;
+        let n = 0;
+        for (
+          let y = ty;
+          y < Math.min(ty + FIGMA_TILE_PX, FEATURE.height);
+          y++
+        ) {
+          for (
+            let x = tx;
+            x < Math.min(tx + FIGMA_TILE_PX, FEATURE.width);
+            x++
+          ) {
+            const i = (y * FEATURE.width + x) * 3;
+            for (let c = 0; c < 3; c++) {
+              tileSum += Math.abs(ref.data[i + c] - fg.data[i + c]);
+              n++;
+            }
+          }
+        }
+        worstTile = Math.max(worstTile, tileSum / n);
+      }
+    }
+    tileMeanDiff = worstTile;
+    check(
+      worstTile <= FIGMA_MAX_TILE_MEAN_DIFF,
+      `every ${FIGMA_TILE_PX} px tile matches the Figma render (worst mean channel diff ${worstTile.toFixed(2)})`,
+    );
     // Each element's ink lands on the same pixels in both pictures.
     const ground = [0xee, 0xf1, 0xf6];
     const ink = (data, b) => {
@@ -445,6 +570,17 @@ async function main() {
       }
       return { x0, y0, x1, y1 };
     };
+    // The ink inside an element's own box, counted the same way.
+    const inkCount = (data, b) => {
+      let count = 0;
+      for (let y = Math.floor(b.y); y < Math.ceil(b.y + b.height); y++) {
+        for (let x = Math.floor(b.x); x < Math.ceil(b.x + b.width); x++) {
+          const i = (y * FEATURE.width + x) * 3;
+          if (ground.some((v, c) => Math.abs(data[i + c] - v) > 64)) count++;
+        }
+      }
+      return count;
+    };
     for (const [name, b] of Object.entries({
       wordmark: spec.wordmark.box,
       eyebrow: spec.texts.eyebrow.box,
@@ -455,10 +591,17 @@ async function main() {
       const drift = Math.max(
         ...["x0", "y0", "x1", "y1"].map((k) => Math.abs(a[k] - f[k])),
       );
-      inkDrift[name] = { generated: a, figma: f, drift };
+      const inkA = inkCount(fg.data, b);
+      const inkF = inkCount(ref.data, b);
+      const ratio = inkF > 0 ? Math.abs(inkA - inkF) / inkF : Infinity;
+      inkDrift[name] = { generated: a, figma: f, drift, inkA, inkF };
       check(
         Number.isFinite(drift) && drift <= FIGMA_MAX_BOX_DRIFT_PX,
         `${name} ink matches the Figma render (drift ${drift} px)`,
+      );
+      check(
+        inkF > 0 && ratio <= FIGMA_MAX_INK_RATIO_DIFF,
+        `${name} lays down the Figma render's ink (${inkA} px against ${inkF})`,
       );
     }
   }
@@ -508,7 +651,9 @@ async function main() {
   console.log(
     `layout ${JSON.stringify({ wordmark: layout.wordmark, eyebrow: layout.eyebrow, headline: layout.headline })}`,
   );
-  console.log(`figma mean channel diff ${figmaMeanDiff?.toFixed(3)}`);
+  console.log(
+    `figma mean channel diff ${figmaMeanDiff?.toFixed(3)}, worst tile ${tileMeanDiff?.toFixed(2)}, wordmark letters ${letterPx.toFixed(1)} px`,
+  );
   console.log(`figma ink ${JSON.stringify(inkDrift)}`);
   console.log(`checks ${checks}, failures ${failures.length}`);
   if (checks === 0) process.exit(1);
