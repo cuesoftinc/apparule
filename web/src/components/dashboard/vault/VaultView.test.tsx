@@ -190,7 +190,7 @@ describe("VaultView page", () => {
     expect(header).toHaveTextContent("Vault");
     expect(
       within(header as HTMLElement).getByRole("link", { name: "Help" }),
-    ).toHaveAttribute("href", "https://clients.cuesoft.io");
+    ).toHaveAttribute("href", "/support");
     expect(
       within(header as HTMLElement).queryByRole("button", { name: "Back" }),
     ).toBeNull();

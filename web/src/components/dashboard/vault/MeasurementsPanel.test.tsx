@@ -161,9 +161,8 @@ describe("MeasurementsPanel", () => {
       "href",
       "/dashboard/settings/account",
     );
-    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
-      "href",
-      "/support",
-    );
+    // Help is the page's (its header from 744, the phone header under it),
+    // not the panel's: VaultView.test reads it there
+    expect(screen.queryByRole("link", { name: "Help" })).toBeNull();
   });
 });

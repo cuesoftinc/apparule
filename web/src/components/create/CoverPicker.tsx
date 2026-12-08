@@ -44,7 +44,7 @@ export function CoverPicker({
             aria-label={`Cover ${index + 1}`}
             onClick={() => onSelect(index)}
             className={clsx(
-              "relative h-[86px] w-[62px] shrink-0 cursor-pointer overflow-hidden rounded-[8px] bg-raised transition-shadow duration-120 ease-standard motion-reduce:transition-none",
+              "relative aspect-[62/86] w-[62px] min-w-0 cursor-pointer overflow-hidden rounded-[8px] bg-raised transition-shadow duration-120 ease-standard motion-reduce:transition-none",
               "hover:shadow-[0_0_0_2px_var(--ap-line-strong)]",
               selected === index && "ring-2 ring-accent",
             )}
@@ -65,7 +65,7 @@ export function CoverPicker({
           type="button"
           aria-label="Upload a cover"
           onClick={() => input.current?.click()}
-          className="grid h-[86px] w-[62px] shrink-0 cursor-pointer place-items-center rounded-[8px] border border-dashed border-line-strong text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="grid aspect-[62/86] w-[62px] min-w-0 cursor-pointer place-items-center rounded-[8px] border border-dashed border-line-strong text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           <Plus size={20} aria-hidden />
         </button>
