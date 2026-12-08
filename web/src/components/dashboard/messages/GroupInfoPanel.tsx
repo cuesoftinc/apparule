@@ -277,7 +277,7 @@ export function GroupInfoPanel({
       </div>
       <RadixDialog.Root open={confirmLeave} onOpenChange={setConfirmLeave}>
         <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-30 bg-scrim/40" />
+          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
           <RadixDialog.Content
             aria-describedby={undefined}
             className="fixed left-1/2 top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-[24px] bg-bg-elev p-6 shadow-lg"

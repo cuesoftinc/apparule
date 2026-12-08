@@ -87,8 +87,8 @@ describe("sign-in page providers", () => {
 describe("sign-in page return path", () => {
   const all = (path: string) => [
     `gate: ${path}`,
-    `Continue with Google: ${path}`,
     `Continue with Apple: ${path}`,
+    `Continue with Google: ${path}`,
     `Continue with Email: ${path}`,
   ];
 

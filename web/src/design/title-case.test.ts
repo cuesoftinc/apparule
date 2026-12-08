@@ -26,6 +26,8 @@ const MINOR = new Set(
 /** Props and keys whose string value is a control's visible label. */
 const LABEL_PROPS =
   "ctaLabel|retryLabel|confirmLabel|submitLabel|actionLabel|primaryLabel|secondaryLabel|buttonLabel|cancelLabel|cta|cta2";
+/** A sheet or dialog title is chrome ("Post Options", "Report Post"). */
+const SHEET_TITLE = /<Sheet\b(?:=>|[^>])*?\btitle=(["'])([^"'{}]+)\1/g;
 /** A menu item's label is chrome too. */
 const MENU_LABEL = /<MenuItem\b[^>]*?\blabel="([^"{}]+)"/g;
 const PROP_VALUE = new RegExp(
@@ -41,13 +43,20 @@ const SENTENCES = new Set([
   "more",
 ]);
 
+/** A label held in state for a control ("Start Sign-In Again" on a retry). */
+const STATE_LABEL =
+  /(?:\[\s*\w*[lL]abel\s*,\s*\w+\s*\]\s*=\s*useState(?:<[^>]*>)?\(|\bset\w*Label\()\s*(["'`])([^"'`{}$]+)\1/g;
+/** A link drawn as a button: the button heights and corner radii. */
+const BUTTON_SHAPE = /\b(?:h-(?:9|10|11|12)|rounded-(?:card|pill))\b/;
+
 /**
- * Plain text between <Button …> or <button …> and its closing tag. The
- * opening tag is read brace by brace, so `onClick={() => …}` does not end it.
+ * Plain text between <Button …> or <button …> and its closing tag, and
+ * between <Link …> or <a …> when the link is drawn as a button. The opening
+ * tag is read brace by brace, so `onClick={() => …}` does not end it.
  */
 function controlTexts(text: string): { label: string; index: number }[] {
   const out: { label: string; index: number }[] = [];
-  const open = /<(Button|button)\b/g;
+  const open = /<(Button|button|Link|a)\b/g;
   for (let m = open.exec(text); m; m = open.exec(text)) {
     let i = m.index + m[0].length;
     let depth = 0;
@@ -62,8 +71,15 @@ function controlTexts(text: string): { label: string; index: number }[] {
       else if (c === ">" && depth === 0) break;
     }
     if (text[i - 1] === "/") continue; // self-closing
+    const tag = m[1]!;
+    if (
+      (tag === "Link" || tag === "a") &&
+      !BUTTON_SHAPE.test(text.slice(m.index, i))
+    ) {
+      continue; // a link inside prose keeps its sentence
+    }
     const rest = text.slice(i + 1);
-    const close = rest.match(/^([^<{}]*?)<\/(Button|button)>/);
+    const close = rest.match(new RegExp(`^([^<{}]*?)</${tag}>`));
     if (!close) continue;
     const label = close[1]!.replace(/\s+/g, " ").trim();
     if (/[A-Za-z]/.test(label)) out.push({ label, index: m.index });
@@ -113,6 +129,12 @@ function labelsIn(text: string): { label: string; line: number }[] {
   for (const m of text.matchAll(PROP_VALUE)) {
     found.push({ label: m[2]!.trim(), line: lineOf(m.index!) });
   }
+  for (const m of text.matchAll(SHEET_TITLE)) {
+    found.push({ label: m[2]!.trim(), line: lineOf(m.index!) });
+  }
+  for (const m of text.matchAll(STATE_LABEL)) {
+    found.push({ label: m[2]!.trim(), line: lineOf(m.index!) });
+  }
   for (const m of text.matchAll(MENU_LABEL)) {
     found.push({ label: m[1]!.trim(), line: lineOf(m.index!) });
   }
@@ -154,15 +176,24 @@ describe("control labels are Title Case", () => {
       "<button type='button'>Try again</button>",
       "<Button onClick={() => go(1)} kind={a > b ? 'x' : 'y'}>Save to vault</Button>",
       '<MenuItem label="Copy link" onSelect={copy} />',
+      'const [retryLabel, setRetryLabel] = useState("Start sign-in again");',
+      'setRetryLabel("Retry completion");',
+      '<Link href="/" className="inline-flex h-11 rounded-card">Back home</Link>',
+      '<a href="/terms" className="underline">read the terms</a>',
+      '<Sheet\n  open={open}\n  onOpenChange={(o) => set(o)}\n  title="Post options"\n>',
     ].join("\n");
     const found = labelsIn(probe).map((l) => l.label);
     expect(found).toEqual([
       "Get measured",
       "Back to feed",
+      "Post options",
+      "Start sign-in again",
+      "Retry completion",
       "Copy link",
       "Go to vault",
       "Try again",
       "Save to vault",
+      "Back home",
     ]);
     expect(found.every((l) => caseFaults(l).length > 0)).toBe(true);
     for (const good of [
