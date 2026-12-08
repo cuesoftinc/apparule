@@ -1,4 +1,4 @@
-import 'dart:async' show Completer, unawaited;
+import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
@@ -16,6 +16,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
@@ -23,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/boot_app.dart';
+import '../../../helpers/capabilities_override.dart';
 import '../../../helpers/pump_app.dart';
 import '../../adaptive/adaptive_helpers.dart' show useWindow;
 import 'ads_serving_test.dart' show post;
@@ -30,7 +32,7 @@ import 'ads_serving_test.dart' show post;
 // A store build whose store may not sell promotion (buy_promotion false):
 // every way to buy a boost is gone, and existing campaigns stay readable.
 
-const Capabilities _storeBuild = Capabilities.unreachable;
+const Capabilities _storeBuild = Capabilities(buyPromotion: false);
 
 const Size _phone = Size(393, 852);
 const Size _ipadPortrait = Size(744, 1133);
@@ -53,9 +55,14 @@ class _DesignerAds extends AdsRepositoryFake {
 
   final String username;
 
-  @override
-  Future<AdViewer> viewer() async =>
-      AdViewer(username: username, isDesigner: true);
+  /// The `/me` account the screens read: an adult designer.
+  SignedInViewer get account => SignedInViewer(
+    id: 'acct-$username',
+    username: username,
+    displayName: username,
+    isDesigner: true,
+    isAdult: true,
+  );
 }
 
 /// The designer's notifications: the ad review notices the server sends a
@@ -119,11 +126,12 @@ Future<AdsRepositoryFake> _open(
     preferences: <String, Object>{'capture_guide_seen': true},
     adsRepository: fake,
     notificationRepository: notifications,
+    signedInViewer: fake is _DesignerAds ? fake.account : null,
     earningsRepository: EarningsRepositoryFake(
       viewer: persona.username,
       resolveDelay: Duration.zero,
     ),
-    overrides: [capabilitiesProvider.overrideWith((ref) async => report)],
+    overrides: [capabilitiesAre(report)],
   );
   routerOf(tester).go(path);
   await tester.pumpAndSettle();
@@ -611,7 +619,11 @@ void main() {
     for (final (label, report, boost) in <(String, Capabilities?, Matcher)>[
       ('is offered where promotion is sold', Capabilities.all, findsOneWidget),
       ('is gone in a store build', _storeBuild, findsNothing),
-      ('is gone while the server has not answered', null, findsNothing),
+      (
+        'is gone on a cached yes the server has not confirmed',
+        null,
+        findsNothing,
+      ),
     ]) {
       testWidgets(label, (tester) async {
         useWindow(tester, const Size(393, 1400));
@@ -620,13 +632,13 @@ void main() {
             child: PostFeedCard(post: post, ring: StoryRingKind.seen),
           ),
           adsRepository: _DesignerAds(post.designer.username),
+          signedInViewer: _DesignerAds(post.designer.username).account,
           reducedMotion: true,
           overrides: [
-            capabilitiesProvider.overrideWith(
-              (ref) => report == null
-                  ? Completer<Capabilities>().future
-                  : Future<Capabilities>.value(report),
-            ),
+            if (report == null)
+              capabilitiesAre(Capabilities.all, confirmed: false)
+            else
+              capabilitiesAre(report),
           ],
         );
         await tester.pump(const Duration(milliseconds: 400));
@@ -649,9 +661,8 @@ void main() {
       const ReelsScreen(),
       reelRepository: ReelRepositoryFake(),
       adsRepository: _DesignerAds(first.designer),
-      overrides: [
-        capabilitiesProvider.overrideWith((ref) async => _storeBuild),
-      ],
+      signedInViewer: _DesignerAds(first.designer).account,
+      overrides: [capabilitiesAre(_storeBuild)],
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));

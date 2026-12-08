@@ -76,9 +76,7 @@ AudienceDraft audienceFromJson(Object? value) {
       for (final tag in (json['style_tags'] as List<dynamic>? ?? <dynamic>[]))
         tag as String,
     ],
-    country: regions.isEmpty
-        ? 'NG'
-        : (regions.first['country'] as String? ?? 'NG'),
+    country: regions.isEmpty ? null : regions.first['country'] as String?,
   );
 }
 

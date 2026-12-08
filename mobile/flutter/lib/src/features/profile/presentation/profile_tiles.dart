@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
@@ -87,15 +86,9 @@ profileTilesProvider = FutureProvider.autoDispose
       }
     });
 
-/// The grid under the tab strip: 3 columns of 129.67 x 172 tiles with 2 px
-/// gaps (Figma `Profile · Designer Looks`).
-const double _tileAspect = 129.667 / 172;
-
-/// The phone's tile, or the tile of the iPad profile frames.
-double _aspectOf(BuildContext context, {required bool pane}) =>
-    context.windowClass.isCompact
-    ? _tileAspect
-    : AdaptiveMetrics.profileTileAspect(pane: pane);
+/// The profile grids' columns on every window size (Figma `Profile ·
+/// Designer Looks`): the tile and gap are the picture grid standard.
+const int _columns = 3;
 
 /// The content sliver of the selected tab: the grid, six skeleton tiles
 /// while the list loads, the tab's empty state, its error with Try Again, or
@@ -108,7 +101,6 @@ class ProfileTabSliver extends ConsumerWidget {
     required this.own,
     required this.shopperLooksAreSaved,
     this.isPrivate = false,
-    this.pane = false,
     this.aboveTabBar = false,
     super.key,
   });
@@ -125,10 +117,6 @@ class ProfileTabSliver extends ConsumerWidget {
 
   /// A private account the viewer does not follow: nothing is listed.
   final bool isPrivate;
-
-  /// The grid fills the looks pane beside the profile header (expanded own
-  /// profile), not a centred column.
-  final bool pane;
 
   /// The profile is the You tab: a centred state sits in the gap above the
   /// floating tab bar.
@@ -159,7 +147,7 @@ class ProfileTabSliver extends ConsumerWidget {
           onAction: () => ref.invalidate(profileTilesProvider(key)),
         ),
       ),
-      _ => ProfileTilesSkeleton(pane: pane),
+      _ => const ProfileTilesSkeleton(),
     };
   }
 
@@ -175,10 +163,7 @@ class ProfileTabSliver extends ConsumerWidget {
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
       sliver: SliverGrid(
-        gridDelegate: photoGridDelegate(
-          columns: 3,
-          aspectRatio: _aspectOf(context, pane: pane),
-        ),
+        gridDelegate: photoGridDelegate(columns: _columns),
         delegate: SliverChildBuilderDelegate(childCount: tiles.length, (
           context,
           index,
@@ -241,16 +226,11 @@ class _Centered extends StatelessWidget {
 
 /// The grid's loading drawing: six tiles in the loaded grid's geometry.
 class ProfileTilesSkeleton extends StatelessWidget {
-  const ProfileTilesSkeleton({this.pane = false, super.key});
-
-  final bool pane;
+  const ProfileTilesSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => SliverGrid(
-    gridDelegate: photoGridDelegate(
-      columns: 3,
-      aspectRatio: _aspectOf(context, pane: pane),
-    ),
+    gridDelegate: photoGridDelegate(columns: _columns),
     delegate: SliverChildBuilderDelegate(
       childCount: 6,
       (context, index) => const Skeleton(kind: SkeletonKind.tile),

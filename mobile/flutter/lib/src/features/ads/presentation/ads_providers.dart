@@ -7,19 +7,13 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 
-/// The signed-in account as ads see it (its own username, designer or not).
-final FutureProvider<AdViewer> adsViewerProvider =
-    FutureProvider.autoDispose<AdViewer>(
-      (ref) => ref.watch(adsRepositoryProvider).viewer(),
-    );
-
 /// The viewer's campaigns, newest first. A store build that may not sell
 /// promotion leaves drafts out: one cannot be sent from it, and a draft is
 /// not a campaign the designer has (Settings lists Ads only for those).
 final FutureProvider<List<Campaign>> adsCampaignsProvider =
     FutureProvider.autoDispose<List<Campaign>>((ref) async {
-      // Unknown (loading, unreachable) reads as no buying, as everywhere.
-      final buy = ref.watch(capabilitiesProvider).value?.buyPromotion ?? false;
+      // Unknown (loading, unreachable, cached) reads as no buying.
+      final buy = ref.watch(capabilityAllowedProvider(Capability.buyPromotion));
       final all = await ref.watch(adsRepositoryProvider).campaigns();
       return buy
           ? all

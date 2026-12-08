@@ -16,6 +16,7 @@ import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -83,12 +84,15 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// Whether Settings lists Ads: for a designer, and in a store build that may
+/// Whether Settings lists Ads: for an advertiser (an adult designer), and in
+/// a store build that may
 /// not sell promotion only once the designer has a campaign to look at (the
 /// list there leaves drafts out, so a draft alone does not count).
 bool _showsAds(WidgetRef ref) {
-  if (!(ref.watch(adsViewerProvider).value?.isDesigner ?? false)) return false;
-  if (ref.capabilityOn(Capability.buyPromotion)) return true;
+  if (!(ref.watch(signedInViewerProvider).value?.canAdvertise ?? false)) {
+    return false;
+  }
+  if (ref.capabilityAllows(Capability.buyPromotion)) return true;
   return ref.watch(adsCampaignsProvider).value?.isNotEmpty ?? false;
 }
 
@@ -101,7 +105,9 @@ class _SettingsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final designer = ref.watch(designerStatusProvider).value;
+    final designer =
+        ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
+    final status = ref.watch(designerStatusProvider).value;
     final themeMode = ref.watch(themeModeControllerProvider);
     final shown = inPanes
         ? ref.watch(selectedSettingsPageProvider) ?? SettingsPage.accountData
@@ -189,7 +195,7 @@ class _SettingsBody extends ConsumerWidget {
           onPressed: () => open(SettingsPage.help, const HelpSupportRoute()),
         ),
         AppSectionHead(l10n.settingsCreatorSection),
-        if (designer == null || !designer.enabled)
+        if (!designer)
           AppFlatRow(
             icon: AppIcons.sparkles,
             title: l10n.settingsBecomeDesigner,
@@ -198,16 +204,24 @@ class _SettingsBody extends ConsumerWidget {
                 const DesignerOnboardingRoute().push<void>(context),
           )
         else ...<Widget>[
-          AppFlatRow(
-            icon: AppIcons.sparkles,
-            title: l10n.settingsDesignerActive,
-            detail: switch (designer.payoutAccount?.kycState) {
-              KycState.verified => l10n.settingsPayoutVerifiedMeta,
-              KycState.lapsed => l10n.settingsPayoutLapsedMeta,
-              _ => l10n.settingsPayoutPendingMeta,
-            },
-            onPressed: () => const PayoutAccountRoute().push<void>(context),
-          ),
+          if (status?.payoutsAvailable ?? true)
+            AppFlatRow(
+              icon: AppIcons.sparkles,
+              title: l10n.settingsDesignerActive,
+              detail: switch (status?.payoutAccount?.kycState) {
+                KycState.verified => l10n.settingsPayoutVerifiedMeta,
+                KycState.lapsed => l10n.settingsPayoutLapsedMeta,
+                _ => l10n.settingsPayoutPendingMeta,
+              },
+              onPressed: () => const PayoutAccountRoute().push<void>(context),
+            )
+          else
+            AppFlatRow(
+              icon: AppIcons.sparkles,
+              title: l10n.settingsDesignerActive,
+              detail: l10n.settingsPayoutsUnavailableMeta,
+              chevron: false,
+            ),
           AppFlatRow(
             icon: AppIcons.wallet,
             title: l10n.earningsTitle,
@@ -219,7 +233,7 @@ class _SettingsBody extends ConsumerWidget {
           AppFlatRow(
             icon: AppIcons.megaphone,
             title: 'Ads',
-            detail: ref.capabilityOn(Capability.buyPromotion)
+            detail: ref.capabilityAllows(Capability.buyPromotion)
                 ? 'Campaigns, budgets and receipts'
                 : 'Your campaigns and their results',
             onPressed: () => const AdsManagerRoute().push<void>(context),

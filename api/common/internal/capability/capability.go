@@ -18,6 +18,11 @@ const (
 	AdsMedia      Name = "ads_media"
 	Realtime      Name = "realtime"
 	BuyPromotion  Name = "buy_promotion"
+	// TryOnRender is a look's draped render (GET /posts/{id}/try-on
+	// render_url) and BodyViews the rendered views of a person's own body;
+	// no service stores either yet, so both are off on every deployment.
+	TryOnRender Name = "try_on_render"
+	BodyViews   Name = "body_views"
 )
 
 // StoreHeader names the app store a native build was published through
@@ -33,11 +38,13 @@ type Report struct {
 	AdsMedia      bool `json:"ads_media"`
 	Realtime      bool `json:"realtime"`
 	BuyPromotion  bool `json:"buy_promotion"`
+	TryOnRender   bool `json:"try_on_render"`
+	BodyViews     bool `json:"body_views"`
 }
 
 // All is every capability on: tests, fakes and a stack that runs everything.
 func All() Report {
-	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, BuyPromotion: true}
+	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, TryOnRender: true, BodyViews: true, BuyPromotion: true}
 }
 
 // Has reports whether n is on.
@@ -57,6 +64,10 @@ func (r Report) Has(n Name) bool {
 		return r.Realtime
 	case BuyPromotion:
 		return r.BuyPromotion
+	case TryOnRender:
+		return r.TryOnRender
+	case BodyViews:
+		return r.BodyViews
 	}
 	return false
 }
@@ -78,6 +89,10 @@ func (n Name) Message() string {
 		return "Live updates aren't available on this site yet"
 	case BuyPromotion:
 		return "Buying promotion isn't available here"
+	case TryOnRender:
+		return "Try-on renders aren't available on this site yet"
+	case BodyViews:
+		return "3D body views aren't available on this site yet"
 	}
 	return "This isn't available on this site yet"
 }

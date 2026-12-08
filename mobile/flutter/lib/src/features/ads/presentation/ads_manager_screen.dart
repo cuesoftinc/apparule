@@ -100,8 +100,8 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
     // Without the ad checks no campaign can be submitted, and a store build
     // that may not sell promotion starts none: existing campaigns stay
     // readable with no way to buy.
-    final buy = ref.capabilityOn(Capability.buyPromotion);
-    final adsOn = ref.capabilityOn(Capability.adsMedia) && buy;
+    final buy = ref.capabilityAllows(Capability.buyPromotion);
+    final adsOn = ref.capabilityAllows(Capability.adsMedia) && buy;
     final denied = state.hasError && isNoAccess(state.error!);
     final minor =
         denied &&
@@ -292,7 +292,7 @@ class _Body extends ConsumerWidget {
               statusLabel: campaignStatusLabel(c),
               spendLine: campaignSpendLine(
                 c,
-                buy: ref.capabilityOn(Capability.buyPromotion),
+                buy: ref.capabilityAllows(Capability.buyPromotion),
               ),
               image: seedMediaImageOrNull(
                 c.mediaUrl ??

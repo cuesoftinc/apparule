@@ -125,7 +125,9 @@ void main() {
           ],
         );
         addTearDown(container.dispose);
-        final report = await container.read(capabilitiesProvider.future);
+        final report = await container
+            .read(capabilitiesSourceProvider)!
+            .fetch();
         expect(sent, <Object?>[store], reason: '$platform');
         expect(report.buyPromotion, isFalse, reason: '$platform');
       }

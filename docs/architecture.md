@@ -81,8 +81,8 @@ anything (§2.7).
 - **Upload authorization** (S-15): consent, ownership, account state, rate
   limits and the 100 MB/day quota are checked before an Ed25519 upload ticket
   exists.
-- **Webhooks** (S-12): Paystack signatures verified, raw events stored, handed
-  to `commerce`.
+- **Webhooks** (S-12): Paystack signatures verified, each event stored with
+  its money fields only (nothing that names the payer), handed to `commerce`.
 - **Outbox** (§6.6) and **consumers** for `capture.uploaded`,
   `media.uploaded`, `moderation.decided`, `capture.measured`, `payments.outcome`.
 - **Upload gate records** (§2.7): every decision, and the appeal an unsure

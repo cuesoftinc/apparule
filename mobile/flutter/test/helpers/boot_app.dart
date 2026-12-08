@@ -1,9 +1,8 @@
-import 'dart:async' show unawaited;
-
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
@@ -11,7 +10,6 @@ import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
@@ -20,6 +18,7 @@ import 'package:apparule/src/features/messaging/data/conversation_repository.dar
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
@@ -27,8 +26,6 @@ import 'package:apparule/src/routing/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart'
-    show MaterialPageRoute, Navigator, Scaffold;
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -72,7 +69,9 @@ Future<void> pumpBootedApp(
   EventRepository? eventRepository,
   BroadcastService? broadcastService,
   ViewerPersona? viewerPersona,
+  SignedInViewer? signedInViewer,
   AdsRepository? adsRepository,
+  ReferenceRepository? referenceRepository,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -108,7 +107,9 @@ Future<void> pumpBootedApp(
           eventRepository: eventRepository,
           broadcastService: broadcastService,
           viewerPersona: viewerPersona,
+          signedInViewer: signedInViewer,
           adsRepository: adsRepository,
+          referenceRepository: referenceRepository,
         ),
         ...overrides,
       ],
@@ -122,15 +123,3 @@ Future<void> pumpBootedApp(
 GoRouter routerOf(WidgetTester tester) => ProviderScope.containerOf(
   tester.element(find.byType(ApparuleApp)),
 ).read(routerProvider);
-
-/// Opens the full-bleed post feed (`HomeFeedScreen`) over the booted app:
-/// no tab shows it now that the Reels tab plays Reels.
-Future<void> openFullBleedFeed(WidgetTester tester) async {
-  unawaited(
-    Navigator.of(
-      tester.element(find.byType(Scaffold).first),
-      rootNavigator: true,
-    ).push(MaterialPageRoute<void>(builder: (_) => const HomeFeedScreen())),
-  );
-  await tester.pumpAndSettle();
-}

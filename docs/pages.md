@@ -46,7 +46,7 @@ embedded at the public `/docs/api` route — the footer Docs column's
 
 Desktop adaptation of the mobile IA (design.md §2 layout). Left rail: Home,
 Explore, Create, Orders, Vault, Profile, Settings; bottom of rail: theme
-toggle, support (`clients.cuesoft.io`).
+toggle, support (`/support`, the Apparule support page).
 
 ### B1 `/app` — Feed
 - Story rail (fresh outfits from followed designers, MI-8) above feed.
@@ -156,7 +156,21 @@ toggle, support (`clients.cuesoft.io`).
 - Intro screen (what you get: posts, commissions, payouts; flows/designer.md
   §1) → banking form: bank Select + account number with **Paystack
   resolution states** (resolving spinner → resolved account-name confirm /
-  mismatch error, retry + support link after 3 fails) → done.
+  mismatch error, retry + support link after 3 fails) → done. An account the
+  API never pays (`403`, reason `payouts_unavailable`) gets a final
+  unavailable state instead: only the API's sentence, with no intro, inputs,
+  footer, retry, save or support link. Such an account carries
+  `designer.payouts_available: false` on `GET /me`, so the form opens on that
+  state and nothing leads to it: no Payout Account row in Settings (the
+  designer row reads "Designer profile active" over "Payouts aren't available
+  on this account"; on the phone it opens nothing), no Add Payout Account on
+  Earnings (it says "Payouts aren't available on this account, so its looks
+  don't take requests." and its empty list says no payouts will show there),
+  the composer's info banner says the same sentence in place of the
+  verification banner, with Base Price kept ("Customers see this price on the
+  look.") and no Quote on Request, Become a Designer reads "Designer profile
+  active" with that sentence, and creating a designer profile lands on
+  Earnings instead of the form.
 - KYC-lapse banner state (Banner warn, design.md §8.2b): posts stop accepting
   requests, payouts queue until re-verification — persistent until resolved.
 
@@ -192,7 +206,7 @@ Existing screens (splash/welcome/auth/capture) remain the entry path.
 | C13 | Designer onboarding & KYC **[Specified 2026-07-18]** | = B8: intro → banking form (Paystack resolution states: resolving / resolved-name confirm / mismatch error) → done; KYC-lapse banner state |
 | C14 | Earnings & payouts **[Specified 2026-07-18]** | = B9: EarningsSummary + TransactionRow list; payout push notifications deep-link here |
 | ➕ | Create menu **[Decided 2026-07-22, M-11; revised C43, specified 2026-12-04, not built]** | a plus at the top left of Home and Reels (not a bar slot) opens a menu (pull-down on iOS, anchored menu on Android): **Story** for everyone → ST4; **Look** (a post of images) → C15 and **Reel** → RL2, both for designers (a buyer sees one item; a non-designer's Look or Reel route is become-a-designer, C13). "Take measurements" (C6) leaves the chooser and opens from the vault on You (C7) and the C1b interstitial (dated default 4 Dec 2026, the bar has no centre tab). At 744 pt and wider the plus moves into the left rail |
-| C15 | Post composer **[Decided 2026-07-22, M-11]** | = B5 composer mirrored to mobile, trimmed to the ratified v1 contract: device media picker (≤10, JPEG/PNG/WebP, ≤10 MB), required caption, snapshot-attach toggle **default ON** (the post carries the vault's latest measurement-snapshot ref — buyers request with exact measurements), Post CTA disabled/default/loading with per-tile uploading strips; alt text defaults to "Outfit by {designer}"; style tags / base price / turnaround / fabric notes stay web-B5-only in v1 |
+| C15 | Post composer **[Decided 2026-07-22, M-11]** | = B5 composer mirrored to mobile, trimmed to the ratified v1 contract: device media picker (≤10, JPEG/PNG/WebP, ≤10 MB), required caption, snapshot-attach toggle **default ON** (the post carries the vault's latest measurement-snapshot ref — buyers request with exact measurements; **dated default 2026-12-07**: the toggle is drawn and its value sent (`snapshot_session_id` on `POST /posts`) only once `GET /capabilities` has answered `posts_snapshot: true` in this session, which the API does not offer yet, so builds on the real API show no toggle and the fakes keep it), Post CTA disabled/default/loading with per-tile uploading strips; alt text defaults to "Outfit by {designer}"; style tags / base price / turnaround / fabric notes stay web-B5-only in v1 |
 
 Push notifications **[Proposed]**: quote received, payment confirmed, status
 changes, delivery confirm reminder (customer), new request (designer).

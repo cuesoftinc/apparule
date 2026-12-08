@@ -52,7 +52,7 @@ class AdsCampaignScreen extends ConsumerWidget {
     }
     // A store build that may not sell promotion shows status and results
     // only: no End, Pause, Resume or Add Budget.
-    final buy = ref.capabilityOn(Capability.buyPromotion);
+    final buy = ref.capabilityAllows(Capability.buyPromotion);
     final live =
         buy &&
         campaign != null &&
@@ -107,7 +107,7 @@ class AdsCampaignScreen extends ConsumerWidget {
         c.status == CampaignStatus.ended ||
         c.status == CampaignStatus.cancelled;
     if (ended || !c.paid) return const <Widget>[];
-    if (!ref.capabilityOn(Capability.buyPromotion)) return const <Widget>[];
+    if (!ref.capabilityAllows(Capability.buyPromotion)) return const <Widget>[];
     final repo = ref.read(adsRepositoryProvider);
     final addBudget = Button(
       label: AdsText.addBudget,

@@ -37,6 +37,7 @@ class AppTabBar extends StatelessWidget {
   const AppTabBar({
     required this.active,
     required this.onSelect,
+    this.tabs = AppTab.values,
     this.messagesUnread = false,
     this.youImage,
     this.youName = 'You',
@@ -46,6 +47,10 @@ class AppTabBar extends StatelessWidget {
   });
 
   final AppTab active;
+
+  /// The tabs drawn, in [AppTab] order: Reels leaves while the deployment
+  /// runs no Reels, and the pill closes up around the rest.
+  final List<AppTab> tabs;
 
   /// Tab tap handler (re-tapping the active tab is the consumer's
   /// pop-to-root concern).
@@ -73,9 +78,10 @@ class _IosBar extends StatelessWidget {
 
   final AppTabBar bar;
 
-  /// The Figma pill: 58 high, five 68 x 50 tabs inside a 9 and 4 inset, 19
-  /// above the screen's bottom edge.
-  static const double _pillWidth = 358;
+  /// The Figma pill: 58 high, 68 x 50 tabs inside a 9 and 4 inset (358 wide
+  /// with all five), 19 above the screen's bottom edge.
+  static const double _tabWidth = 68;
+  static const double _inset = 9;
   static const double _pillHeight = 58;
   static const double _bottomGap = 19;
 
@@ -86,11 +92,12 @@ class _IosBar extends StatelessWidget {
     final native =
         defaultTargetPlatform == TargetPlatform.iOS &&
         PlatformVersion.isIOS26OrLater;
+    final pillWidth = 2 * _inset + _tabWidth * bar.tabs.length;
     final items = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: _inset, vertical: 4),
       child: Row(
         children: <Widget>[
-          for (final tab in AppTab.values)
+          for (final tab in bar.tabs)
             Expanded(
               child: _TabItem(bar: bar, tab: tab, ios: true),
             ),
@@ -105,7 +112,7 @@ class _IosBar extends StatelessWidget {
         ? LiquidGlassContainer(
             config: const LiquidGlassConfig(interactive: true),
             child: SizedBox(
-              width: _pillWidth,
+              width: pillWidth,
               height: _pillHeight,
               child: items,
             ),
@@ -132,7 +139,7 @@ class _IosBar extends StatelessWidget {
                     border: Border.all(color: colors.glassEdge),
                   ),
                   child: SizedBox(
-                    width: _pillWidth,
+                    width: pillWidth,
                     height: _pillHeight,
                     child: items,
                   ),
@@ -168,7 +175,7 @@ class _AndroidBar extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 4),
             child: Row(
               children: <Widget>[
-                for (final tab in AppTab.values)
+                for (final tab in bar.tabs)
                   Expanded(
                     child: _TabItem(bar: bar, tab: tab, ios: false),
                   ),

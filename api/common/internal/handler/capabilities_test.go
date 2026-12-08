@@ -28,7 +28,7 @@ func capabilitiesBody(t *testing.T, h *Handlers, store ...string) (string, http.
 func TestCapabilitiesReportsWhatTheDeploymentRuns(t *testing.T) {
 	report := capability.Report{UploadsImages: true, AdsMedia: true, Realtime: true}
 	got, header := capabilitiesBody(t, &Handlers{S: &service.Services{Capabilities: &report}})
-	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":true,"realtime":true,"buy_promotion":false}`
+	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":true,"realtime":true,"buy_promotion":false,"try_on_render":false,"body_views":false}`
 	if got != want {
 		t.Fatalf("body = %s", got)
 	}
@@ -38,7 +38,7 @@ func TestCapabilitiesReportsWhatTheDeploymentRuns(t *testing.T) {
 }
 
 func TestCapabilitiesIsEveryPartOnWithoutAReport(t *testing.T) {
-	want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":true}`
+	want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":true,"try_on_render":true,"body_views":true}`
 	if got, _ := capabilitiesBody(t, &Handlers{S: &service.Services{}}); got != want {
 		t.Fatalf("with no report = %s", got)
 	}
@@ -59,7 +59,7 @@ func TestCapabilitiesSellPromotionOnlyWhereTheStoreAllowsIt(t *testing.T) {
 	}
 	for _, store := range []string{"app_store", "play"} {
 		got, _ := capabilitiesBody(t, open, store)
-		want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":false}`
+		want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":false,"try_on_render":true,"body_views":true}`
 		if got != want {
 			t.Fatalf("%s = %s", store, got)
 		}

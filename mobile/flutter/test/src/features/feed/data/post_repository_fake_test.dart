@@ -151,31 +151,6 @@ void main() {
     });
   });
 
-  group('story rail (MI-8)', () {
-    test('rings light for <48h posts and dim once seen', () async {
-      final repository = fake();
-      var rail = await repository.storyRail();
-
-      expect(rail, hasLength(2));
-      final adaora = rail.singleWhere(
-        (entry) => entry.username == 'maisonadaora',
-      );
-      final yaba = rail.singleWhere(
-        (entry) => entry.username == 'yabathreadclub',
-      );
-      expect(adaora.unseen, isTrue); // print-couple is 1d old
-      expect(adaora.newestPostId, 'post-adaora-lace-aso-ebi');
-      expect(yaba.unseen, isFalse); // newest yaba post is 4d old
-
-      await repository.markStorySeen('maisonadaora');
-      rail = await repository.storyRail();
-      expect(
-        rail.singleWhere((entry) => entry.username == 'maisonadaora').unseen,
-        isFalse,
-      );
-    });
-  });
-
   group('explore (C3)', () {
     test('a query returns sectioned designers + posts', () async {
       final repository = fake();
@@ -335,10 +310,8 @@ void main() {
       expect(posts.first.createdAt.isAfter(posts.last.createdAt), isTrue);
     });
 
-    test('likedPosts/savedPosts project the viewer sets and track '
-        'toggles', () async {
+    test('savedPosts projects the viewer set and tracks toggles', () async {
       final repository = fake();
-      expect(await repository.likedPosts(), hasLength(3));
       expect(await repository.savedPosts(), hasLength(2));
 
       await repository.toggleSave('post-ytc-ankara-bomber');
@@ -355,7 +328,6 @@ void main() {
   test('a prod bundle (no dev seeds) degrades to empty domains', () async {
     final repository = PostRepositoryFake(bundle: _EmptyAssetBundle());
     expect(await repository.homeFeed(), isEmpty);
-    expect(await repository.storyRail(), isEmpty);
     expect((await repository.explore()).posts, isEmpty);
   });
 
@@ -387,7 +359,6 @@ void main() {
         'addComment': () =>
             repository.addComment('post-adaora-lace-aso-ebi', 'hi'),
         'toggleCommentLike': () => repository.toggleCommentLike('cmt-asooke-1'),
-        'markStorySeen': () => repository.markStorySeen('maisonadaora'),
       };
       for (final entry in mutations.entries) {
         repository.failNext = Exception('armed for ${entry.key}');

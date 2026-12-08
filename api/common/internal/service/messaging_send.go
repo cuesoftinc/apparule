@@ -521,7 +521,8 @@ func (s *Services) checkContent(ctx context.Context, tx pgx.Tx, p *Principal, c 
 
 // notifyMembers writes the in-app row for each recipient and queues the push
 // (D82): messages push at once unless muted; a request never pushes, and its
-// text carries no message body (D70, engineering.md §5).
+// text carries no message body (D70, engineering.md §5). The recipient's
+// Messages switch off writes neither the row nor the push.
 func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository.Peer, c *repository.ConvRow, others []repository.MemberRow, peers map[string]repository.Peer, row *repository.ChatMessageRow) error {
 	if row.Kind == "system" {
 		return nil
@@ -534,8 +535,8 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 	if err != nil {
 		return err
 	}
-	actor := &model.Actor{Username: from.Username, AvatarURL: from.AvatarURL}
-	plain := &model.Actor{Username: stripLinks(from.Username), AvatarURL: from.AvatarURL} // no link is live in Requests
+	actor := &model.Actor{Username: from.Username, AvatarURL: from.AvatarURL, AccountID: from.ID}
+	plain := &model.Actor{Username: stripLinks(from.Username), AvatarURL: from.AvatarURL, AccountID: from.ID} // no link is live in Requests
 	now := s.now()
 	for _, o := range others {
 		if blocked[o.AccountID] {
@@ -562,6 +563,9 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 			to, err := repository.LoadAccountNotify(ctx, tx, o.AccountID)
 			if err != nil {
 				return err
+			}
+			if !prefFor(kind, to.Prefs) {
+				return nil
 			}
 			id, at, err := repository.PutMessageNotification(ctx, tx, repository.NewNotification{
 				AccountID: o.AccountID, Kind: kind, PayloadRef: c.ID, Text: text, Actor: who})

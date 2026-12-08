@@ -149,7 +149,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
   ),
   // -- pending rows: the lanes' wiring ledger -------------------------------
   MiRegistryEntry(
-    screen: 'C2 reels feed',
+    screen: 'C2 home feed',
     mi: 'MI-5 pull-to-refresh',
     primitive: GradientRefreshSpinner,
     pump: (tester) async {
@@ -163,7 +163,6 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
           initialSession: AuthRepositoryFake.seedSession,
         ),
       );
-      await openFullBleedFeed(tester);
     },
   ),
   MiRegistryEntry(

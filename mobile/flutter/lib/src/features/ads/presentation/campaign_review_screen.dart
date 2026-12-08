@@ -49,7 +49,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       body: switch (state) {
         AsyncData(:final value) => _Body(
           campaign: value,
-          buy: ref.capabilityOn(Capability.buyPromotion),
+          buy: ref.capabilityAllows(Capability.buyPromotion),
         ),
         AsyncError() => AppLoadFailed(
           message: 'Could not load this campaign',
@@ -91,7 +91,9 @@ class CampaignReviewScreen extends ConsumerWidget {
       }
     } on Object catch (error) {
       if (!context.mounted) return;
-      final buy = ref.read(capabilitiesProvider).value?.buyPromotion ?? false;
+      final buy = ref
+          .read(capabilitiesProvider)
+          .allows(Capability.buyPromotion);
       showTopToast(
         context,
         message: apiErrorCode(error) != 'campaign_not_editable'
@@ -111,7 +113,9 @@ class CampaignReviewScreen extends ConsumerWidget {
     );
     // A store build that may not sell promotion shows the review only: no
     // Pay, and no Edit Ad (editing leads back to paying).
-    final buy = ref.capabilityOn(Capability.buyPromotion);
+    final buy = ref.capabilityAllows(Capability.buyPromotion);
+    // A rejected ad is edited only where the deployment checks ad creatives.
+    final edit = buy && ref.capabilityAllows(Capability.adsMedia);
     return switch (c.status) {
       CampaignStatus.approved when !c.paid && !buy => const <Widget>[],
       CampaignStatus.approved when !c.paid => <Widget>[
@@ -130,7 +134,7 @@ class CampaignReviewScreen extends ConsumerWidget {
           ),
       ],
       CampaignStatus.rejected => <Widget>[
-        if (buy)
+        if (edit)
           Button(
             label: 'Edit Ad',
             expand: true,
@@ -138,7 +142,7 @@ class CampaignReviewScreen extends ConsumerWidget {
           ),
         Button(
           label: 'Ask for Another Look',
-          kind: buy ? ButtonKind.secondary : ButtonKind.primary,
+          kind: edit ? ButtonKind.secondary : ButtonKind.primary,
           expand: true,
           onPressed: () => unawaited(_appeal(context, ref, c)),
         ),
