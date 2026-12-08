@@ -70,6 +70,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     alpha: true,
     powerPreference: "high-performance",
   });
+  // reading a program's log waits for its compile: in production the
+  // parallel compile runs unchecked, so no frame blocks on it
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
