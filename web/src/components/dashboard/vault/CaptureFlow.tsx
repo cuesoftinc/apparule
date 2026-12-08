@@ -25,6 +25,7 @@ export function CaptureFlow({
   onSystemChange,
   initialHeightCm,
   onHeightChosen,
+  onEnterManually,
 }: {
   stage: CaptureStage;
   onStageChange: (stage: CaptureStage) => void;
@@ -33,6 +34,8 @@ export function CaptureFlow({
   onSystemChange: (system: UnitSystem) => void;
   initialHeightCm: number | null;
   onHeightChosen: (cm: number) => void;
+  /** Leaves the photos for tape entry, the way past a state that cannot be retried. */
+  onEnterManually: () => void;
 }) {
   const [photos, setPhotos] = useState<Photos>(NONE);
   const [rejected, setRejected] = useState<Record<CapturePose, boolean>>({
@@ -133,10 +136,16 @@ export function CaptureFlow({
         open={stage === "checking"}
         onOpenChange={(open) => (open ? undefined : close())}
         previewUrl={capture.previewUrl}
+        safetyStarting={capture.safetyStarting}
       />
       <UploadErrorDialog
         open={stage === "error"}
         onOpenChange={(open) => (open ? undefined : close())}
+        problem={capture.problem ?? { kind: "network" }}
+        onEnterManually={() => {
+          close();
+          onEnterManually();
+        }}
         onRetry={() => {
           if (lastHeight.current !== null) measure(lastHeight.current);
           else onStageChange("photos");

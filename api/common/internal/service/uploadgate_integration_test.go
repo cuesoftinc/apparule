@@ -511,3 +511,85 @@ func TestAnApprovedAppealDoesNotCountTowardThePause(t *testing.T) {
 	setAppeal("dismissed")
 	wantPaused(t, e, designer, "minutes")
 }
+
+// measuringCustomer signs in a customer who may start a capture.
+func measuringCustomer(t *testing.T, e *env) *service.Principal {
+	t.Helper()
+	ctx := context.Background()
+	p := e.signIn(t, "uid-"+uuid.NewString(), "c"+uuid.NewString()[:8]+"@example.com")
+	for _, d := range []string{"tos", "privacy"} {
+		if _, err := e.s.RecordConsent(ctx, p, d, "2026-07"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tmpl := "women"
+	if _, err := e.s.UpdateMe(ctx, p, service.MePatch{MeasurementTemplate: &tmpl, TemplateSet: true}); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// captureDecision is the gate's safety-only decision on a capture's two photos.
+func captureDecision(p *service.Principal, jti, sessionID, outcome, decision string, at time.Time) map[string]any {
+	ev := decidedEvent(p.AccountID, jti, sessionID, outcome, decision, nil)
+	ev["target"] = map[string]string{"kind": "capture", "id": sessionID}
+	ev["gate_kind"], ev["checks"] = "capture", []string{"safety"}
+	item := ev["items"].([]any)[0].(map[string]any)
+	item["fashion_score"] = nil
+	ev["items"] = []any{item, map[string]any{"index": 1, "media": "image", "frames": 1, "outcome": "allowed", "fashion_score": nil,
+		"unsafe_scores": map[string]any{"nudity_sexual": 0.01, "gore_violence": 0, "hate_symbols": 0}}}
+	ev["decided_at"] = at.UTC().Format(time.RFC3339Nano)
+	return ev
+}
+
+func TestACaptureDecisionIsKeptWithScoresOnlyAndNeverHeld(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	p := measuringCustomer(t, e)
+	started, err := e.s.CreateCapture(ctx, p, 168, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jti := claimsOf(t, started.Upload.Ticket).JTI
+	id := uuid.NewString()
+	e.deliver(t, kafka.EventModerationDecided, captureDecision(p, jti, started.ID, "refused_unsafe", id, time.Now()), e.s.OnModerationDecided)
+	got := scalar[string](t, e, `SELECT target_kind || '/' || gate_kind || '/' || outcome || '/' || (appeal_status IS NULL)::text || '/' || (appeal_images IS NULL)::text
+		FROM upload_moderation WHERE decision_id = $1`, id)
+	if got != "capture/capture/refused_unsafe/true/true" {
+		t.Fatalf("capture decision = %s", got)
+	}
+	// Nothing can hold a measurement photo for review, whatever writes the row.
+	err = e.db.AsSystem(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE upload_moderation SET appeal_images = '[]' WHERE decision_id = $1`, id)
+		return err
+	})
+	if err == nil || !strings.Contains(err.Error(), "upload_moderation_capture_never_held") {
+		t.Fatalf("holding a capture = %v, want the never-held check", err)
+	}
+}
+
+func TestUnsafeCaptureRefusalsPauseCapturesLikeAnyUpload(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	base := time.Now()
+	e.s.Now = func() time.Time { return base }
+	p := measuringCustomer(t, e)
+	started, err := e.s.CreateCapture(ctx, p, 168, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jti := claimsOf(t, started.Upload.Ticket).JTI
+	for i := 0; i < 5; i++ {
+		e.deliver(t, kafka.EventModerationDecided,
+			captureDecision(p, jti, started.ID, "refused_unsafe", uuid.NewString(), base.Add(-time.Duration(30-i)*time.Minute)), e.s.OnModerationDecided)
+	}
+	_, err = e.s.CreateCapture(ctx, p, 168, "")
+	var apiErr *service.Error
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusTooManyRequests || apiErr.Code != "uploads_paused" {
+		t.Fatalf("CreateCapture = %v, want 429 uploads_paused", err)
+	}
+	e.s.Now = func() time.Time { return base.Add(2 * time.Hour) }
+	if _, err := e.s.CreateCapture(ctx, p, 168, ""); err != nil {
+		t.Fatalf("CreateCapture after the pause = %v", err)
+	}
+}

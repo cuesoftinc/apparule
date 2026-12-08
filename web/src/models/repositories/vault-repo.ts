@@ -3,11 +3,19 @@
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
 import type { Measurement, MeasurementSession } from "../entities/measurement";
-import { pollUntil, uploadWithTicket, type UploadTicket } from "./upload";
+import {
+  pollUntil,
+  throughColdStart,
+  uploadWithTicket,
+  type UploadTicket,
+} from "./upload";
 
-/** api/common's answer to a capture create or a retake ticket (§6.1). */
+/**
+ * api/common's answer to a capture create or a retake ticket (§6.1). A retried
+ * create of a session past awaiting_upload carries no ticket.
+ */
 interface CaptureStarted extends MeasurementSession {
-  upload: UploadTicket;
+  upload?: UploadTicket;
 }
 
 /** A capture still being measured, as GET /sessions/{id} reports it. */
@@ -36,11 +44,25 @@ let retake: { sessionId: string; pose: "front" | "side" } | null = null;
 
 const MEASURED = new Set(["pending_save", "complete", "failed_qc", "failed"]);
 
+/** common fails a capture still processing after 180 s; the wait sits above it. */
+export const MEASURING_WAIT_MS = 200_000;
+
+/** Reads of a measuring capture that may fail in a row before it is given up. */
+export const RESULT_READ_FAILURES = 5;
+
+/** A capture whose photos are in is deleted once it can no longer be measured. */
+function discardQuietly(id: string): void {
+  void apiFetch<void>(`/v1/sessions/${id}`, { method: "DELETE" }).catch(
+    () => undefined, // the sweep removes what a failed delete leaves
+  );
+}
+
 async function captureOnBackend(
   imageFront: File,
   imageSide: File,
   inputHeightCm: number,
   idempotencyKey: string,
+  onSafetyCheckStarting?: () => void,
 ): Promise<MeasurementSession> {
   let started: CaptureStarted | null = null;
   let files: [string, File][] = [
@@ -65,12 +87,45 @@ async function captureOnBackend(
       headers: { "Idempotency-Key": idempotencyKey },
     });
   }
-  await uploadWithTicket(started.upload, files);
+  // A retried create of a session already past its upload has no ticket:
+  // its photos are in, so only the result is read.
+  if (started.upload) {
+    const upload = started.upload;
+    await throughColdStart(
+      () => uploadWithTicket(upload, files),
+      onSafetyCheckStarting,
+    );
+  }
   const id = started.id;
+  // The photos are in from here: a read that fails is a lost result, not a
+  // lost upload, and is read again before it is given up.
+  let failures = 0;
+  const read = async (): Promise<CaptureStatus | null> => {
+    try {
+      const status = await apiFetch<CaptureStatus>(`/v1/sessions/${id}`);
+      failures = 0;
+      return status;
+    } catch {
+      if (++failures < RESULT_READ_FAILURES) return null;
+      throw new ApiError(
+        "results_unreachable",
+        "Couldn’t read the result of your photos",
+        0,
+      );
+    }
+  };
   const result = await pollUntil(
-    () => apiFetch<CaptureStatus>(`/v1/sessions/${id}`),
-    (s) => MEASURED.has(s.status),
+    read,
+    (s) => s !== null && MEASURED.has(s.status),
+    { timeoutMs: MEASURING_WAIT_MS },
   );
+  if (result === null) {
+    throw new ApiError(
+      "results_unreachable",
+      "Couldn’t read the result of your photos",
+      0,
+    );
+  }
   if (result.status === "failed_qc" && result.qc) {
     // The same 422 shape the mock answers with, so use-capture is unchanged.
     retake =
@@ -83,6 +138,9 @@ async function captureOnBackend(
     });
   }
   if (result.status !== "pending_save" && result.status !== "complete") {
+    // Failed or still not measured: this session is done with, and the next
+    // try is a new attempt with a new key (flows/vault.md, pipeline down).
+    discardQuietly(id);
     throw new ApiError(
       "pipeline_busy",
       "Measuring took too long — try again",
@@ -154,6 +212,7 @@ export const vaultRepo = {
     imageSide: File,
     inputHeightCm: number,
     idempotencyKey: string,
+    onSafetyCheckStarting?: () => void,
   ) => {
     if (!env.testMode) {
       return captureOnBackend(
@@ -161,17 +220,22 @@ export const vaultRepo = {
         imageSide,
         inputHeightCm,
         idempotencyKey,
+        onSafetyCheckStarting,
       );
     }
     const form = new FormData();
     form.set("image_front", imageFront);
     form.set("image_side", imageSide);
     form.set("input_height_cm", String(inputHeightCm));
-    return apiFetch<MeasurementSession>("/v1/me/sessions", {
-      method: "POST",
-      body: form,
-      headers: { "Idempotency-Key": idempotencyKey },
-    });
+    return throughColdStart(
+      () =>
+        apiFetch<MeasurementSession>("/v1/me/sessions", {
+          method: "POST",
+          body: form,
+          headers: { "Idempotency-Key": idempotencyKey },
+        }),
+      onSafetyCheckStarting,
+    );
   },
 
   /** POST /api/v1/sessions/{id}/save — pending_save → complete. */

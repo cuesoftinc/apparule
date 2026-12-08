@@ -1,5 +1,5 @@
 // The child safety standards page: what Google Play's Child Safety Standards ask a published page to hold.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
@@ -254,8 +254,8 @@ describe("Apparule Child Safety Standards", () => {
       );
       expect(starts.length, w.title).toBeLessThanOrEqual(1);
     }
-    expect(options("A Message or Group Member").length).toBe(2);
-    expect(options("Block Someone").length).toBe(2);
+    expect(options("A Message or Person").length).toBe(3);
+    expect(options("Block Someone").length).toBe(3);
     const { container } = render(<ChildSafetyPage />);
     const lists = [...container.querySelectorAll("ul[data-options]")];
     expect(lists.length).toBe(2);
@@ -280,6 +280,13 @@ describe("Apparule Child Safety Standards", () => {
       '"reportSheetSubmit": "Submit Report"',
       '"reportSheetSentTitle": "Report sent"',
       '"reportSheetBlock": "Block {name}"',
+      '"reportSheetTitleProfile": "Report Profile"',
+      '"blockSheetAction": "Block {name}"',
+      '"blockedAccountsTitle": "Blocked Accounts"',
+      '"unblockAction": "Unblock"',
+      '"settingsAccountDataRow": "Account and Data"',
+      '"settingsPrivacyRow": "Privacy and Consent"',
+      '"parentConsentRow": "Parent Approval"',
       '"reportReasonNudity": "Nudity or sexual content"',
       '"chatActionReport": "Report"',
       '"chatBlockAction": "Block"',
@@ -464,17 +471,17 @@ describe("Apparule Child Safety Standards", () => {
 
   it("states the age step as the app and the API take it today", () => {
     // 13 to 17 gives a parent or guardian's email and ticks that they asked;
-    // the API stores the band with that tick, keeps no parent address and
-    // sends no email, so the page says no parent agrees or is asked by us.
+    // the app sends the band, the tick and the address, and the API emails
+    // that address the approval link.
     const arb = ARB();
-    expect(arb).toContain(
+    for (const label of [
       '"ageSubtitle": "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree."',
-    );
-    expect(arb).toContain('"ageTeen": "I am 13 to 17"');
-    expect(arb).toContain(
+      '"ageTeen": "I am 13 to 17"',
       '"ageAskedParent": "I have asked my parent or guardian"',
-    );
-    expect(arb).toContain('"ageParentEmailLabel": "Parent or Guardian Email"');
+      '"ageParentEmailLabel": "Parent or Guardian Email"',
+      '"ageParentEmailHelper": "We will email them a link to approve you."',
+    ])
+      expect(arb).toContain(label);
     const ageScreen = APP(
       "src/features/auth/presentation/age_consent_screen.dart",
     );
@@ -482,87 +489,330 @@ describe("Apparule Child Safety Standards", () => {
       "AgeBand.teen => _address.isNotEmpty && _askedParent,",
     );
     expect(ageScreen).toContain("!_emailShape.hasMatch(_address)");
-    const repo = APP("src/features/auth/data/age_consent_repository_api.dart");
-    expect(repo).toContain(
-      "<String, Object?>{'band': '13_17', 'parent_consent': true},",
+    expect(
+      APP("src/features/auth/data/age_consent_repository_api.dart"),
+    ).toMatch(
+      /requestParentConsent\(String parentEmail\) =>\s+_put\(<String, Object\?>\{\s+'band': '13_17',\s+'parent_consent': true,\s+'parent_email': parentEmail,\s+\}\)/,
     );
-    expect(repo).toContain("the engine keeps no parent");
-    expect(API("service/glue_agebands.go")).toContain(
-      "if in.Band == repository.AgeBand13to17 && !in.ParentConsent {",
+    const ages = API("service/glue_agebands.go");
+    expect(ages).toContain(
+      "if in.Band != repository.AgeBand13to17 && in.Band != repository.AgeBand18Plus {",
+    );
+    expect(ages).toContain("if !in.ParentConsent {");
+    expect(ages).toContain(
+      "if err := checkParentEmail(p, parent); err != nil {",
+    );
+    expect(ages).toContain(
+      "current == repository.AgeBand13to17 && in.Band == repository.AgeBand18Plus",
     );
     expect(CHILD_SAFETY_PAGE.who.subtitle).toBe(
-      "Apparule is for people 13 and over. Anyone 13 to 17 must confirm they have asked a parent or guardian.",
-    );
-    expect(fact("13 to 17 confirm they asked a parent or guardian")).toBe(
-      "Choosing “I am 13 to 17” asks for a parent or guardian’s email and a tick on “I have asked my parent or guardian” before they can go on.",
+      "Apparule is for people 13 and over. If you are 13 to 17, a parent or guardian must agree before you can use Apparule.",
     );
     expect(
       CHILD_SAFETY_PAGE.contents.links.find(
         (l) => l.title === "Who Can Use Apparule",
       )?.body,
     ).toBe(
-      "Ages, asking a parent or guardian and the protections for ages 13 to 17.",
+      "Ages, a parent or guardian’s approval and the protections for ages 13 to 17.",
     );
-    // Nothing gets or checks a parent's agreement today.
-    if (!/parent_email/.test(repo))
-      expect(PAGE_TEXT).not.toMatch(/\bagree|agreement|consent/i);
-    // Until the parent or guardian approval by emailed link ships, the page
-    // promises no link, approval screen, hold, withdrawal or decline.
-    if (!/parent_email/.test(repo))
-      expect(PAGE_TEXT).not.toMatch(
-        /approv|email them|a link|Parent Approval|withdraw|declin|runs out|no one else can see/i,
-      );
     // Accounts under 13 are suspended: staff have no deletion action.
     expect(fact("Not for anyone under 13")).toContain(
       "If we learn that an account belongs to someone under 13, we suspend it.",
     );
+    expect(API("service/moderation.go")).not.toMatch(/"delete_account"/);
+  });
+
+  it("emails the parent or guardian a link and holds the account until they approve", () => {
+    expect(fact("A parent or guardian approves 13 to 17")).toBe(
+      "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
+    );
+    const ages = API("service/glue_agebands.go");
+    // The link is made, then sent through the mailer; a link that cannot be
+    // sent is removed and the person is told so, never shown as sent.
+    expect(ages).toContain(
+      "send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, true)",
+    );
+    expect(ages).toContain(
+      "if err := s.sendParentConsent(ctx, send); err != nil {",
+    );
+    expect(ages).toContain(
+      "if err := s.Mailer.Send(ctx, parentConsentMessage(m)); err != nil {",
+    );
+    expect(ages).toContain('"email_unavailable"');
+    expect(ages).toContain(
+      'link: s.Config.WebURL + "/parent-consent#" + token',
+    );
+    expect(ages).toContain(
+      "Approve an Apparule account for someone in your care",
+    );
+    expect(ages).toContain(
+      "Until you approve, they cannot use Apparule, and nothing of theirs is shown to anyone.",
+    );
+    expect(API("app/app.go")).toContain("Mailer: mailer(cfg)");
+    // The account is held from its first 13 to 17 answer, even if the email
+    // fails, and held again for as long as no parent approved it.
+    expect(ages).toMatch(
+      /if state == "" \{[^}]*?SetParentConsentState\(ctx, tx, accountID, repository\.ParentConsentPending\)/,
+    );
+    expect(API("repository/accounts.go")).toContain(
+      "return p.AgeBand == AgeBand13to17 && p.ParentConsent != ParentConsentApproved",
+    );
+    // A held account reaches only the routes its Parent Approval screen
+    // needs: every other route refuses it.
+    expect(API("router/router.go")).toMatch(
+      /if !parentOpen\[pattern\] \{\s+fn = h\.AwaitingParent\(fn\)/,
+    );
+    expect(API("service/glue_agebands.go")).toContain(
+      '"parent_consent_pending", "Your parent or guardian needs to approve your account first"',
+    );
+    const open = [
+      ...API("router/parent_consent.go").matchAll(
+        /^\t"([A-Z]+ \/api\/v1\/[^"]+)":\s+true,$/gm,
+      ),
+    ].map((m) => m[1]);
+    expect(open.length).toBeGreaterThan(5);
+    for (const route of [
+      "PUT /api/v1/me/age-band",
+      "POST /api/v1/me/parent-consent",
+      "POST /api/v1/parent-consent/decision",
+      "POST /api/v1/me/deletion",
+    ])
+      expect(open, route).toContain(route);
+    for (const route of open)
+      expect(route, route).not.toMatch(
+        /\/(feed|posts|reels|stories|messag|conversations|live|events|orders|reports|blocks|follow|designers|search|explore|ads)/,
+      );
+    // The app moves a held account to its Parent Approval screen from every
+    // route, and that screen sends a new link.
+    expect(APP("src/routing/router.dart")).toMatch(
+      /if \(parentHeld\(ref\)\) \{\s+return state\.matchedLocation == holdLocation \? null : holdLocation;/,
+    );
+    expect(APP("src/routing/routes.dart")).toMatch(
+      /@TypedGoRoute<ParentHoldRoute>\(path: '\/parent-approval'\)[\s\S]*?ParentConsentScreen\(held: true\)/,
+    );
+    expect(ARB()).toContain('"parentConsentRow": "Parent Approval"');
+    expect(ARB()).toContain('"parentConsentResend": "Send New Link"');
+    expect(
+      APP("src/features/auth/data/age_consent_repository_api.dart"),
+    ).toContain("'/api/v1/me/parent-consent',");
+    // Nothing of a held account is shown to anyone: it is a stored column
+    // every visibility filter that hides a suspended account reads too.
+    expect(API("../migrations/0078_parent_consent.sql")).toContain(
+      "GENERATED ALWAYS AS (coalesce(age_band = '13_17' AND parent_consent_state IS DISTINCT FROM 'approved', false)) STORED",
+    );
+    const dir = join(REPO, "api/common/internal/repository");
+    let filters = 0;
+    for (const file of readdirSync(dir).filter(
+      (f) => f.endsWith(".go") && !f.endsWith("_test.go"),
+    )) {
+      const src = readFileSync(join(dir, file), "utf8");
+      for (const m of src.matchAll(/\b([a-z]+)\.suspended_at IS NULL/g)) {
+        filters += 1;
+        const rest = src.slice(
+          (m.index ?? 0) + m[0].length,
+          (m.index ?? 0) + m[0].length + 60,
+        );
+        expect(rest, `${file}: ${m[0]}`).toContain(
+          ` AND ${m[1]}.parent_held IS NOT TRUE`,
+        );
+      }
+    }
+    expect(filters).toBeGreaterThan(30);
+    expect(API("repository/parent_held_test.go")).toContain(
+      "func TestEveryVisibilityFilterHidesHeldAccounts(",
+    );
+  });
+
+  it("lets a parent decline or withdraw, and sends a new link when it runs out", () => {
+    expect(fact("They can withdraw their approval")).toBe(
+      "A parent or guardian who approved can withdraw it at any time from the same link. The account goes back to its Parent Approval screen, and a new link can go only to them.",
+    );
+    expect(fact("If they decline or the link runs out")).toBe(
+      "The account stays on its Parent Approval screen, and a new link can be sent from there. After a decline, it can go only to the parent or guardian who declined.",
+    );
+    const ages = API("service/glue_agebands.go");
+    // The parent's answer: approve, decline, and withdraw from the approving link.
+    expect(ages).toContain('if in.Decision == "withdraw" {');
+    expect(ages).toContain(
+      'map[string]string{"approve": repository.ParentConsentApproved, "decline": repository.ParentConsentDeclined}[in.Decision]',
+    );
+    const withdraw =
+      ages.match(
+        /func \(s \*Services\) withdrawParentConsent[\s\S]*?\n\}\n/,
+      )?.[0] ?? "";
+    expect(withdraw).toContain(
+      "repository.WithdrawConsentRequest(ctx, tx, req.ID, now)",
+    );
+    expect(withdraw).toContain(
+      "repository.SetParentConsentState(ctx, tx, req.AccountID, repository.ParentConsentDeclined)",
+    );
+    expect(API("router/glue.go")).toContain(
+      '"POST /api/v1/parent-consent/decision":    h.DecideParentConsent,',
+    );
+    expect(API("repository/parent_consent.go")).toContain(
+      "WHERE id = $1 AND decision = 'approved'`",
+    );
+    // Declined, withdrawn or expired, the account stays held (only an
+    // approval lifts the hold), and after a decline a new link goes only to
+    // the parent who declined.
+    expect(API("repository/accounts.go")).toContain(
+      "p.ParentConsent != ParentConsentApproved",
+    );
+    expect(ages).toContain('if declinedBy != "" && declinedBy != parent {');
+    expect(ages).toContain("return nil, declinedOnly(declinedBy)");
+    expect(ages).toContain('"parent_consent_declined"');
+    // A link runs out after a week: read as expired, closed by the hourly
+    // sweep, and the sweep never lifts the account's hold.
+    expect(ages).toContain("ParentConsentTTL        = 7 * 24 * time.Hour");
+    expect(ages).toContain(
+      'case !req.ExpiresAt.After(now):\n\t\tv.State = "expired"',
+    );
+    expect(API("sweep/sweep.go")).toContain(
+      '"parent_consent": s.Services.ParentConsentSweep,',
+    );
+    const sweep =
+      ages.match(
+        /func \(s \*Services\) ParentConsentSweep[\s\S]*?\n\}\n/,
+      )?.[0] ?? "";
+    expect(sweep).toContain(
+      'repository.DecideConsentRequest(ctx, tx, req.ID, "expired", now)',
+    );
+    expect(sweep).not.toContain("SetParentConsentState");
+    // The Parent Approval screen sends a new link; the parent's page has the
+    // three answers.
+    expect(
+      APP("src/features/auth/presentation/parent_consent_screen.dart"),
+    ).toContain("sendParentConsent(address)");
+    const view = read(
+      "web/src/components/parent-consent/ParentConsentView.tsx",
+    );
+    for (const id of ["consent-approve", "consent-decline", "consent-withdraw"])
+      expect(view).toContain(`data-testid="${id}"`);
+    expect(read("web/src/app/parent-consent/page.tsx")).toContain(
+      "ParentConsentFromLink",
+    );
   });
 
   it("names only the report and block paths the app has today", () => {
-    // Each guard below lifts once the path it guards ships.
     const lib = "src/features";
+    // A profile reports and blocks from its More (⋯) menu, never on one's own.
     const profile = APP(
       `${lib}/profile/presentation/public_profile_screen.dart`,
     );
-    if (!profile.includes("ReportSubjectKind.account"))
-      expect(PAGE_TEXT).not.toMatch(/Report Profile|on their profile/i);
-    if (
-      !APP(`${lib}/live_events/presentation/live_viewer_screen.dart`).includes(
-        "reportComment(",
-      )
-    )
-      expect(PAGE_TEXT).not.toMatch(/live stream’s chat|live chat/i);
-    const routes = APP("src/routing/routes.dart");
-    if (!routes.includes("BlockedAccountsRoute"))
-      expect(PAGE_TEXT).not.toMatch(/unblock|Blocked Accounts/i);
-    // A block in the app refreshes no screen: the server drops their content
-    // on the next load, so the page says nothing about when it leaves.
-    expect(APP(`${lib}/safety/presentation/safety_sheets.dart`)).not.toMatch(
-      /invalidate\(/,
+    expect(profile).toContain(
+      "ReportSubject(ReportSubjectKind.account, profile.username)",
     );
-    expect(PAGE_TEXT).not.toMatch(/at once|right away|immediately/i);
+    expect(profile).toMatch(
+      /if \(!profile\.viewerIsSelf\) \.\.\.<ProfileMenuEntry>\[\s+ProfileMenuEntry\(\s+AppIcons\.flag,\s+l10n\.reportSheetTitleProfile,/,
+    );
+    expect(profile).toContain("l10n.blockSheetAction('@${profile.username}'),");
+    expect(profile).toContain("showBlockSheet(");
+    expect(APP(`${lib}/profile/presentation/profile_parts.dart`)).toMatch(
+      /icon: AppIcons\.more,[\s\S]*?semanticLabel: 'More',/,
+    );
+    expect(way("A Message or Person")?.kinds).toEqual(["message", "account"]);
+    expect(CHILD_SAFETY_PAGE.report.subtitle).toBe(
+      "You can report a post, story, Reel, comment, live stream, event, message or profile without leaving the app. Your report is private, and only our moderation staff see it.",
+    );
+    expect(
+      CHILD_SAFETY_PAGE.contents.links.find(
+        (l) => l.title === "How to Report in the App",
+      )?.body,
+    ).toBe(
+      "Report a post, story, Reel, comment, live stream, event, message or profile, and block someone.",
+    );
+    // A chat line in a live stream is reported by pressing and holding it,
+    // except the host's lines and one's own.
+    const live = APP(`${lib}/live_events/presentation/live_viewer_screen.dart`);
+    expect(live).toContain(
+      "bool _reportable(LiveComment c) => !c.isHost && c.author != _self;",
+    );
+    expect(live).toMatch(
+      /onLongPress: _reportable\(c\)\s+\? \(\) => unawaited\(_reportLine\(c\)\)/,
+    );
+    expect(live).toMatch(
+      /reportComment\(\s+context,\s+id: line\.id,\s+author: line\.author,\s+live: true,/,
+    );
+    expect(APP(`${lib}/safety/data/safety_repository_api.dart`)).toContain(
+      "'live_comment:${subject.id}'",
+    );
+    expect(way("A Comment")?.body).toBe(
+      "Under a post or a Reel, or in a live stream’s chat:",
+    );
+    expect(way("A Comment")?.kinds).toEqual(["comment", "live_comment"]);
     // Group Info opens from the chat header on wider windows only.
     expect(APP(`${lib}/messaging/presentation/chat_screen.dart`)).toMatch(
       /\? \(context\.windowClass\.isCompact\s+\? null\s+: \(\) => unawaited\(_groupInfo\(context\)\)\)/,
     );
-    expect(options("A Message or Group Member")).toEqual([
+    expect(options("A Message or Person")).toEqual([
+      "On their profile, tap More (⋯) and choose Report Profile.",
       "In a chat, press and hold a message and choose Report.",
       "On a tablet, in a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
     ]);
     // A Reel in the home feed has More (⋯) only when it is an ad; an organic
-    // one is reported from the Reels tab.
+    // one is reported from the Reels tab, which offers Report on someone
+    // else's Reel (one's own Reel offers Boost Reel only where a boost can be
+    // bought, otherwise nothing).
     expect(APP(`${lib}/feed/presentation/home_screen.dart`)).toMatch(
       /onMenu: ad == null\s+\? null\s+: \(\) => unawaited\(\s+showAdMenu\(/,
     );
-    expect(APP(`${lib}/reels/presentation/reels_screen.dart`)).toContain(
-      "onMenu: () => unawaited(_menu(reel)),",
+    const reels = APP(`${lib}/reels/presentation/reels_screen.dart`);
+    expect(reels).toMatch(
+      /onMenu: _withoutMenu\(reel, viewer, buy: buy\)\s+\? null\s+: \(\) => unawaited\(_menu\(reel\)\),/,
+    );
+    expect(reels).toMatch(
+      /await showReportSheet\(\s+context,\s+ReportSubject\(ReportSubjectKind\.reel, reel\.id\),/,
     );
     expect(way("A Post, Story or Reel")?.body).toBe(
       "On a post in the feed, a story, or a Reel in the Reels tab:",
     );
-    expect(way("A Comment")?.body).toBe("Under a post or a Reel:");
-    expect(way("A Comment")?.kinds).toEqual(["comment"]);
-    expect(then("Block Someone")).toBe("");
+    // A block takes the blocked person's content off every screen the moment
+    // it succeeds (the declared fan-out), and Unblock brings it back.
+    const actions = APP(`${lib}/safety/presentation/block_actions.dart`);
+    expect(actions).toMatch(
+      /Future<void> block\(String username, \{ReportSubject\? from\}\) async \{\s+await ref\.read\(safetyRepositoryProvider\)\.block\(username, from: from\);\s+_fanOut\(\);/,
+    );
+    for (const provider of [
+      "homeFeedListProvider",
+      "storyTrayProvider",
+      "exploreViewModelProvider",
+      "reelsListProvider",
+      "commentsViewModelProvider",
+      "publicProfileViewModelProvider",
+      "inboxProvider",
+      "eventsListProvider",
+      "blockedAccountsProvider",
+    ])
+      expect(actions, provider).toContain(`..invalidate(${provider})`);
+    expect(APP(`${lib}/safety/presentation/safety_sheets.dart`)).toMatch(
+      /ref\s+\.read\(blockActionsProvider\.notifier\)\s+\.block\(widget\.username, from: widget\.from\)/,
+    );
+    expect(way("Block Someone")?.body).toBe(
+      "A blocked account can’t message you, see your stories or find your profile, and isn’t told. What they posted leaves your screens at once. Block them from whichever fits:",
+    );
+    // Unblock: Settings, Account and Data, Privacy and Consent, Blocked Accounts.
+    expect(APP(`${lib}/profile/presentation/settings_screen.dart`)).toContain(
+      "title: l10n.settingsAccountDataRow,",
+    );
+    expect(APP(`${lib}/profile/presentation/account_data_screen.dart`)).toMatch(
+      /title: l10n\.settingsPrivacyRow,[\s\S]*?PrivacySettingsRoute\(\)\.push<void>\(context\)/,
+    );
+    expect(
+      APP(`${lib}/profile/presentation/privacy_settings_screen.dart`),
+    ).toMatch(
+      /title: l10n\.blockedAccountsTitle,[\s\S]*?BlockedAccountsRoute\(\)\.push<void>\(context\)/,
+    );
+    expect(
+      APP(`${lib}/safety/presentation/blocked_accounts_screen.dart`),
+    ).toMatch(
+      /\.read\(blockActionsProvider\.notifier\)\s+\.unblock\(widget\.account\.username\)/,
+    );
+    expect(then("Block Someone")).toBe(
+      "To unblock, open Settings, then Account and Data, Privacy and Consent and Blocked Accounts.",
+    );
+    expect(options("Block Someone")[0]).toBe(
+      "On their profile, tap More (⋯) and choose Block (followed by their @handle).",
+    );
   });
 
   it("rests the age choices, the report's privacy and the block entry points on the code", () => {
@@ -598,6 +848,7 @@ describe("Apparule Child Safety Standards", () => {
       /if \(direct\)\s+MessageActionItem<_ChatMore>\(\s+icon: AppIcons\.block,\s+label: l10n\.chatBlockAction,/,
     );
     expect(options("Block Someone")).toEqual([
+      "On their profile, tap More (⋯) and choose Block (followed by their @handle).",
       "After a report, tap Block (followed by their name) when the Report sent sheet offers it.",
       "In a one-to-one chat, open More options (⋯) and choose Block.",
     ]);
@@ -642,13 +893,11 @@ describe("Apparule Child Safety Standards", () => {
       /\b(chats?|groups?|conversations?|threads?)\b/i.test(line),
     );
     expect(chats).toEqual([
-      "Report a post, story, Reel, comment, live stream, event, message or group member, and block someone.",
       "No chats from 18 or older accounts they don’t follow",
       "An account that answered 18 or older can’t start a chat with them unless they follow that account or share an order with them.",
       "No group chats from strangers",
       "No one they don’t follow or share an order with can add them to a group chat.",
-      "You can report a post, story, Reel, comment, live stream, event, message or group member without leaving the app.",
-      "A Message or Group Member",
+      "Under a post or a Reel, or in a live stream’s chat:",
       "In a chat, press and hold a message and choose Report.",
       "On a tablet, in a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
       "In a one-to-one chat, open More options (⋯) and choose Block.",
@@ -656,6 +905,29 @@ describe("Apparule Child Safety Standards", () => {
     expect(PAGE_TEXT).not.toMatch(
       /\b(flag|report|send|escalate|raise)\w*\s+(\S+\s+){0,3}(whole|entire|the) (chat|group|conversation)/i,
     );
+  });
+
+  it("says nothing of the Child Safety report reason or of removing a reported chat message", () => {
+    // Both are built on other branches: while the app has no such reason and
+    // staff have no such action, the page promises neither.
+    const reasons = [...ARB().matchAll(/"reportReason(\w+)":/g)].map(
+      (m) => m[1],
+    );
+    expect(reasons.length).toBeGreaterThan(5);
+    if (!reasons.some((r) => /child|minor/i.test(r)))
+      expect(CHILD_SAFETY_PAGE.report.reason.body).toBe(
+        "Choose Nudity or sexual content as the reason, then email our child safety point of contact with what you saw and where.",
+      );
+    const moderation = API("service/moderation.go");
+    const hide = moderation.match(/"hide_post":\s+\{([^}]*)\}/)?.[1] ?? "";
+    if (!/"message"/.test(hide))
+      expect(
+        PAGE_SENTENCES.filter((line) =>
+          /\b(staff|we)\b.*\b(remov|delet|hid|take[s]? down)\w*\b.*\bmessages?\b/i.test(
+            line,
+          ),
+        ),
+      ).toEqual([]);
   });
 
   it("gives the report's evidence copy no time the hold can't keep", () => {

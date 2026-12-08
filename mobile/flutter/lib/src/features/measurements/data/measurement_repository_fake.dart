@@ -185,6 +185,8 @@ class MeasurementRepositoryFake
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
   }) async {
     maybeFailNext();
     await _ensureVault();
@@ -257,7 +259,7 @@ class MeasurementRepositoryFake
   @override
   Future<MeasurementSession> resumeCapture(String sessionId) async {
     maybeFailNext();
-    throw const CaptureUnavailableException('gone');
+    throw const CaptureUnavailableException('gone', CaptureProblem.measuring);
   }
 
   @override

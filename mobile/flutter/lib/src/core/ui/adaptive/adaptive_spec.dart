@@ -127,8 +127,8 @@ bool _onGround(String path) =>
 
 /// Resolves the frame for [path] in [windowClass]. Compact windows get the
 /// phone layout untouched. [captureResults] is the Capture flow showing its
-/// measurements: that step is a page of the You tab (rail, column or split
-/// panes), the camera steps stay full-screen.
+/// measurements: that step is a page of the You tab (rail, then the region
+/// or split panes), the camera steps stay full-screen.
 AdaptiveSpec adaptiveSpecFor(
   String path,
   WindowClass windowClass, {
@@ -164,8 +164,12 @@ AdaptiveSpec adaptiveSpecFor(
   } else if (expanded && _isOrdersPanes(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (results) {
-    kind = expanded ? AdaptiveFrameKind.region : AdaptiveFrameKind.column;
-  } else if (_under(path, '/capture')) {
+    // C84: the measurements fill the region beside the rail.
+    kind = AdaptiveFrameKind.region;
+  } else if (_under(path, '/capture') ||
+      path == '/create/reel/posting' ||
+      _isAdsForm(path)) {
+    // C84: whole-screen pages that draw their own media and panes.
     kind = AdaptiveFrameKind.region;
   }
   return AdaptiveSpec(
@@ -174,6 +178,10 @@ AdaptiveSpec adaptiveSpecFor(
     active: _destinationOf(path, captureResults: results),
     column: column,
     immersive: immersive,
-    grey: (_under(path, '/capture') && !results) || _onGround(path),
+    grey:
+        (_under(path, '/capture') && !results) ||
+        path == '/create/reel/posting' ||
+        _isAdsForm(path) ||
+        _onGround(path),
   );
 }

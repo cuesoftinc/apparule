@@ -59,6 +59,15 @@ func TestMediaTicketsAreRefusedWithoutTheUploadGate(t *testing.T) {
 	wantUnavailable(t, err, capability.AdsMedia)
 }
 
+func TestCaptureTicketsNeedTheUploadGate(t *testing.T) {
+	s := offServices(capability.Report{})
+	p := &Principal{AccountID: "account-1"}
+	_, err := s.CreateCapture(context.Background(), p, 168, "")
+	wantUnavailable(t, err, capability.UploadsImages)
+	_, err = s.RetakeTicket(context.Background(), p, "session-1", "side")
+	wantUnavailable(t, err, capability.UploadsImages)
+}
+
 func TestAttachmentTicketNeedsTheUploadGate(t *testing.T) {
 	_, err := offServices(capability.Report{}).startBatch(context.Background(), designerPrincipal(), "attachment", nil, 1)
 	wantUnavailable(t, err, capability.UploadsImages)

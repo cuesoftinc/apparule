@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A block takes the person's content off every screen at once.
 - Each block tells the trust and safety team, never the blocked person.
 - Reporters get a notification once staff decide on their report.
+- Measurement photos pass a safety check before anything is stored.
+- Capture names paused uploads, limits and a starting safety check.
+- Uploads wait up to two minutes while the safety check starts.
 - Teen accounts wait on Parent Approval until a parent approves by email.
 - Parents approve, decline or later withdraw consent from an emailed link.
 - Parent approval answers show in activity and on Parent Approval.
@@ -219,6 +222,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Child Safety page states parent approval, profile reports and unblocking.
 - Store builds offer no boost or ad purchase; the web still sells them.
 - Store builds show existing campaigns and results read only.
 - Store build notifications and pushes name no ad amount or payment prompt.
@@ -567,6 +571,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Story and Reel cameras drop Flash, Timer, Effects and Flip, which did nothing.
 - Try Again on your own story reads it again after a failed load.
 - Following or blocking someone refreshes the story tray from the server.
+- Story posting, Reel posting and the ad form fill the iPad screen.
+- An ad photo that did not upload says why, not "pick another".
 - Web Campaign Review result titles use Title Case like the app.
 - Ad refund notices in USD, GBP or EUR now reach push and email.
 - Landing hero fills the first screen with the nav floating over it.
@@ -588,6 +594,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Release deploys also retry while the region is out of CPU quota.
 - Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
 - Partial retention sweeps fail with HTTP 500 instead of reporting success.
+- Uploads sent at once can no longer outrun the refusal pause.
 - `PrivacySettingsView` shows a retry-able error instead of looking like an
   empty consent history when it fails to load, and `AccountDataView` shows a
   loading skeleton (previously a matching error state) while account data is
@@ -1337,6 +1344,7 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- An upload ticket from before an upload pause never reaches the gate.
 - Emailed code requests and verifies are limited per address, source and overall.
 - Logout from an ended session no longer signs out a newer session.
 - Cloud Run refuses short or equal `JWT_SECRET` and `SESSION_SECRET` values.

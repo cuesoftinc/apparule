@@ -3,6 +3,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/measurements/data/capture_guide_flag.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
@@ -25,9 +26,14 @@ Future<void> launchCaptureFlow(BuildContext context, WidgetRef ref) async {
     final picked = await _chooseTemplate(context, ref);
     if (picked != true || !context.mounted) return;
   }
+  // Without the upload gate no photo can be taken: skip the guide and land on
+  // the capture route's quiet state, which offers tape entry.
+  final uploads = ref
+      .read(capabilitiesProvider)
+      .shows(Capability.uploadsImages);
   final guideSeen = await ref.read(captureGuideFlagProvider.future);
   if (!context.mounted) return;
-  if (guideSeen) {
+  if (guideSeen || !uploads) {
     await const CaptureRoute().push<void>(context);
   } else {
     await const CaptureGuideRoute().push<void>(context);

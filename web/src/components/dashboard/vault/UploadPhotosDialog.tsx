@@ -59,7 +59,8 @@ export function UploadPhotosDialog({
           <p className="text-body text-text-2">
             Stand 2 to 3 metres from the camera in fitted clothes, arms slightly
             away from your body. Upload one photo from the front and one from
-            the side.
+            the side. Keep your clothes on — a photo that shows nudity
+            can&apos;t be used.
           </p>
         ) : null}
         <div className="grid grid-cols-2 gap-4">
@@ -69,6 +70,7 @@ export function UploadPhotosDialog({
               pose={pose}
               previewUrl={photos[pose]?.previewUrl ?? null}
               failed={rejected[pose] || failedPoses.includes(pose)}
+              fileRejected={rejected[pose]}
               onFile={(file) => onFile(pose, file)}
               onRemove={() => onRemove(pose)}
             />

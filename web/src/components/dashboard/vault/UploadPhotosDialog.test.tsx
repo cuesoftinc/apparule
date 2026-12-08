@@ -33,7 +33,9 @@ describe("UploadPhotosDialog", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Stand 2 to 3 metres from the camera/),
-    ).toBeInTheDocument();
+    ).toHaveTextContent(
+      "Keep your clothes on — a photo that shows nudity can't be used.",
+    );
     expect(screen.getByText("Front Photo")).toBeInTheDocument();
     expect(screen.getByText("Side Photo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
@@ -80,6 +82,8 @@ describe("UploadPhotosDialog", () => {
     expect(rows[1]).toHaveTextContent("Arms are hiding your waist line");
     expect(rows[1]).toHaveTextContent("then upload the side photo again");
     expect(screen.getByTestId("measure-me")).toBeDisabled();
+    // The check asked for a retake: the tile does not blame the file type.
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("removing a ready photo and cancelling call back", () => {

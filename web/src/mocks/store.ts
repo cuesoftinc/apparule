@@ -109,6 +109,11 @@ const PRIVACY_KEYS = new Set([
  */
 const QC_PRECHECKS: [code: string, guidance: string][] = [
   ["undecodable_image", "That image couldn't be read — try another photo"],
+  // The upload gate's safety check runs on the decoded photo before QC.
+  [
+    "refused_unsafe",
+    "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+  ],
   ["low_resolution", "Move closer or use a higher-quality camera"],
   ["poor_lighting", "Find better lighting — avoid strong backlight"],
   ["blurry", "Hold steady and retake"],

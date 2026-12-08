@@ -29,11 +29,13 @@ class AdsRepositoryApi implements AdsRepository {
   Future<String> uploadCreative(
     String source, {
     void Function(double fraction)? onProgress,
+    void Function()? onSafetyCheckStarting,
   }) => mapApiErrors(
     () => _uploader.upload(
       UploadSource(source),
       kind: 'ad_creative',
       onProgress: onProgress,
+      onSafetyCheckStarting: onSafetyCheckStarting,
     ),
   );
 

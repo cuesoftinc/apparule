@@ -37,9 +37,16 @@ class FrameScores:
 
     fashion: float
     unsafe: Mapping[str, float]
+    # Nudity cut for the two measurement photos (`capture`), which show a
+    # standing body: the same probability scale, with a lower raw threshold
+    # (docs/flows/upload-gate.md section 7). None where the model has none;
+    # the gate then uses `unsafe["nudity_sexual"]`.
+    capture_nudity: float | None = None
 
     def checked(self) -> "FrameScores":
         if not 0.0 <= self.fashion <= 1.0 or set(self.unsafe) != set(UNSAFE_CATEGORIES) or not all(0.0 <= v <= 1.0 for v in self.unsafe.values()):
+            raise ValueError("classifier returned scores outside the FashionClassifier contract")
+        if self.capture_nudity is not None and not 0.0 <= self.capture_nudity <= 1.0:
             raise ValueError("classifier returned scores outside the FashionClassifier contract")
         return self
 

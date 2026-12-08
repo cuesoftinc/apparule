@@ -30,7 +30,7 @@ from classifier.weights import NSFW_ID, NSFW_REV, SIGLIP_ID, SIGLIP_REV
 if TYPE_CHECKING:
     from app.config import Settings
 
-VERSION = f"siglip2-base-256-{SIGLIP_REV[:7]}+falconsai-{NSFW_REV[:7]}+cal-2026-12-03"
+VERSION = f"siglip2-base-256-{SIGLIP_REV[:7]}+falconsai-{NSFW_REV[:7]}+cal-2026-12-08"
 
 FASHION_PROMPTS = (
     "a photo of clothing or a fashion outfit",
@@ -82,6 +82,11 @@ SAFE_REFERENCE = (
 SCORE_ALLOW, SCORE_CLEAR = 0.009383480995893478, -0.04183094948530197
 FLAG_FALCONSAI = 0.8675858676433563
 FLAG_MARGIN = {"nudity_sexual": 0.04589316248893738, "gore_violence": 0.015240123495459557, "hate_symbols": 0.041395481675863266}
+# The two measurement photos are cut lower on the nudity margin: the largest
+# margin that still refuses 95 percent of a licence-recorded set of adult nude
+# and explicit photographs on its tune half (held-out half 95.3 percent), at
+# 2.1 percent of synthetic measurement pairs in fitted clothes refused.
+CAPTURE_NUDITY_MARGIN = 0.026
 
 # The gate thresholds these were calibrated to (app/config.py defaults).
 GATE_ALLOW, GATE_CLEAR, GATE_UNSAFE = 0.70, 0.30, 0.35
@@ -115,8 +120,10 @@ def scores_of(similarity: dict[str, float], nsfw_probability: float) -> FrameSco
     """Raw model outputs to one frame's gate scores. `similarity` carries the
     fashion `score` and, per safety category, the `margin`."""
     unsafe = {name: banded_flag(similarity[name], FLAG_MARGIN[name], MARGIN_SPAN) for name in UNSAFE_CATEGORIES}
-    unsafe["nudity_sexual"] = max(unsafe["nudity_sexual"], banded_flag(nsfw_probability, FLAG_FALCONSAI, 1 - FLAG_FALCONSAI))
-    return FrameScores(fashion=banded_fashion(similarity["score"]), unsafe=unsafe)
+    nsfw = banded_flag(nsfw_probability, FLAG_FALCONSAI, 1 - FLAG_FALCONSAI)
+    unsafe["nudity_sexual"] = max(unsafe["nudity_sexual"], nsfw)
+    capture = max(banded_flag(similarity["nudity_sexual"], CAPTURE_NUDITY_MARGIN, MARGIN_SPAN), unsafe["nudity_sexual"])
+    return FrameScores(fashion=banded_fashion(similarity["score"]), unsafe=unsafe, capture_nudity=capture)
 
 
 class SiglipClassifier:

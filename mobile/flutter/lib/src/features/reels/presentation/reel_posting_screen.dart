@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/posting_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -20,8 +21,8 @@ import 'package:material_ui/material_ui.dart';
 /// The Reel posting screen (Figma `Reel Creator · Posting`): the poster, a
 /// processing card that follows the file up and through the rules check, and
 /// Done, because the person may leave while it finishes. Loading is the
-/// check, Error the post that failed (Try Again). The same screen on every
-/// window.
+/// check, Error the post that failed (Try Again). On an iPad window the
+/// poster fills the media side and the card stands beside or under it (C84).
 class ReelPostingScreen extends StatelessWidget {
   const ReelPostingScreen({super.key});
 
@@ -116,30 +117,36 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
     final post = ref.watch(reelPostProvider);
     final draft = ref.watch(reelDraftProvider);
     final failed = post.phase == ReelPostPhase.failed;
+    final compact = context.windowClass.isCompact;
     if (post.phase == ReelPostPhase.gone) {
+      final gone = StateMessage(
+        kind: StateMessageKind.empty,
+        icon: LucideIcons.lock,
+        title: l10n.reelDesignersOnlyTitle,
+        body: l10n.reelPostingGoneBody,
+        actionLabel: l10n.storyBackHome,
+        onAction: () => const HomeRoute().go(context),
+      );
+      if (!compact) {
+        return AdaptivePostingState(
+          title: l10n.storyPostingTitle,
+          backLabel: l10n.storyBackLabel,
+          onBack: _back,
+          child: gone,
+        );
+      }
       return AppScreen(
         title: l10n.storyPostingTitle,
         backLabel: l10n.storyBackLabel,
         onBack: _back,
         body: Padding(
           padding: const EdgeInsets.only(top: 162),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: StateMessage(
-              kind: StateMessageKind.empty,
-              icon: LucideIcons.lock,
-              title: l10n.reelDesignersOnlyTitle,
-              body: l10n.reelPostingGoneBody,
-              actionLabel: l10n.storyBackHome,
-              onAction: () => const HomeRoute().go(context),
-            ),
-          ),
+          child: Align(alignment: Alignment.topCenter, child: gone),
         ),
       );
     }
     final image = draft.poster == null ? null : seedMediaImage(draft.poster!);
-    // The phone pins the button; wider windows put it 24 under the note.
-    final compact = context.windowClass.isCompact;
+    final clipOnly = draft.poster == null && draft.video != null;
     final action = Button(
       label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
       kind: failed ? ButtonKind.primary : ButtonKind.secondary,
@@ -148,17 +155,70 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
           ? () => unawaited(ref.read(reelPostProvider.notifier).start())
           : _leave,
     );
+    final card = ProcessingCard(
+      stage: failed
+          ? ProcessingStage.failed
+          : switch (post.phase) {
+              ReelPostPhase.starting ||
+              ReelPostPhase.checking => ProcessingStage.checking,
+              _ => ProcessingStage.uploading,
+            },
+      title: l10n.reelPostingCardTitle,
+      detail: failed
+          ? l10n.reelPostFailedCard
+          : switch (post.phase) {
+              ReelPostPhase.starting => l10n.uploadSafetyStarting,
+              ReelPostPhase.checking => l10n.storyChecking,
+              _ => l10n.storyUploading((post.fraction * 100).round()),
+            },
+      image: image,
+      progress:
+          post.phase == ReelPostPhase.checking ||
+              post.phase == ReelPostPhase.starting
+          ? 1
+          : post.fraction,
+      retryLabel: l10n.homeTryAgain,
+      onRetry: () => unawaited(ref.read(reelPostProvider.notifier).start()),
+      onCancel: failed ? null : _back,
+      cancelLabel: l10n.storyPostCancel,
+    );
+    Widget note(TextAlign align) => Text(
+      failed ? l10n.reelPostFailedNote : l10n.storyPostNote,
+      textAlign: align,
+      style: type.caption.copyWith(
+        color: failed ? colors.stateDanger : colors.textSecondary,
+      ),
+    );
+    if (!compact) {
+      return AdaptivePostingPage(
+        title: l10n.storyPostingTitle,
+        backLabel: l10n.storyBackLabel,
+        onBack: _back,
+        media: clipOnly
+            ? ClipPreview(path: draft.video!)
+            : image == null
+            ? const SizedBox.shrink()
+            : Image(
+                image: image,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+              ),
+        card: card,
+        note: note(TextAlign.start),
+        action: action,
+      );
+    }
     return AppScreen(
       title: l10n.storyPostingTitle,
       backLabel: l10n.storyBackLabel,
       onBack: _back,
-      actions: compact ? <Widget>[action] : const <Widget>[],
+      actions: <Widget>[action],
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
         child: Column(
           children: <Widget>[
             Center(
-              child: draft.poster == null && draft.video != null
+              child: clipOnly
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(context.appRadii.sm),
                       child: SizedBox(
@@ -175,40 +235,9 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
                     ),
             ),
             const SizedBox(height: AppSpaceTokens.s24),
-            ProcessingCard(
-              stage: failed
-                  ? ProcessingStage.failed
-                  : (post.phase == ReelPostPhase.checking
-                        ? ProcessingStage.checking
-                        : ProcessingStage.uploading),
-              title: l10n.reelPostingCardTitle,
-              detail: failed
-                  ? l10n.reelPostFailedCard
-                  : (post.phase == ReelPostPhase.checking
-                        ? l10n.storyChecking
-                        : l10n.storyUploading((post.fraction * 100).round())),
-              image: image,
-              progress: post.phase == ReelPostPhase.checking
-                  ? 1
-                  : post.fraction,
-              retryLabel: l10n.homeTryAgain,
-              onRetry: () =>
-                  unawaited(ref.read(reelPostProvider.notifier).start()),
-              onCancel: failed ? null : _back,
-              cancelLabel: l10n.storyPostCancel,
-            ),
+            card,
             const SizedBox(height: AppSpaceTokens.s16),
-            Text(
-              failed ? l10n.reelPostFailedNote : l10n.storyPostNote,
-              textAlign: TextAlign.center,
-              style: type.caption.copyWith(
-                color: failed ? colors.stateDanger : colors.textSecondary,
-              ),
-            ),
-            if (!compact) ...<Widget>[
-              const SizedBox(height: AppSpaceTokens.s24),
-              action,
-            ],
+            note(TextAlign.center),
           ],
         ),
       ),
