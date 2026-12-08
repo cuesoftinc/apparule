@@ -19,9 +19,11 @@ const FILM_ALT = "A model in a long red gown walking down a red carpet";
 //   the container's right edge, at most as tall as the screen under the nav
 //   less the section's 48 + 48 (never under 480), so in landscape and short
 //   windows the whole hero, film and See How It Works stay on the first screen;
-// - under 744 the film runs under the copy at its 393 design size, 361 wide at
-//   most and never taller than the screen under the nav less 72 (never under
-//   240 wide), on the copy's left edge; the actions keep their 361 column.
+// - under 744 the copy, the actions and the film share one column, centred
+//   in the content: the content's width, at most 480 (the page's stacked
+//   column) and at most as wide as a film that fits the screen under the nav
+//   (never under 240), so the lead, See How It Works and the film end on one
+//   right edge at every phone width.
 // It is on screen at load: painted in place, nothing animates.
 export function Hero() {
   // one preload of the poster, at high priority
@@ -31,7 +33,7 @@ export function Hero() {
       id="top"
       labelledBy="hero-heading"
       padding={false}
-      className="pt-8 pb-10 min-[744px]:py-12 min-[1180px]:flex min-[1180px]:h-(--ln-hero-h) min-[1180px]:items-center min-[1180px]:py-0 [--ln-hero-h:clamp(720px,calc(100svh_-_var(--landing-nav-h)),960px)] [--ln-hero-phone:361px]"
+      className="pt-8 pb-10 min-[744px]:py-12 min-[1180px]:flex min-[1180px]:h-(--ln-hero-h) min-[1180px]:items-center min-[1180px]:py-0 [--ln-hero-h:clamp(720px,calc(100svh_-_var(--landing-nav-h)),960px)] [--ln-hero-phone:min(480px,max(240px,calc((100svh_-_var(--landing-nav-h))*9/16)))]"
     >
       <div
         data-grid="hero"
@@ -39,7 +41,7 @@ export function Hero() {
       >
         <div
           data-hero-copy=""
-          className="col-span-4 flex flex-col items-start min-[744px]:col-[1/5] min-[1180px]:col-[1/7]"
+          className="col-span-4 mx-auto flex w-full max-w-(--ln-hero-phone) flex-col items-start min-[744px]:col-[1/5] min-[744px]:mx-0 min-[744px]:max-w-none min-[1180px]:col-[1/7]"
         >
           <p className={`${ty("eyebrow")} mb-(--ln-eyebrow-gap)`}>
             {HERO.eyebrow}
@@ -52,13 +54,13 @@ export function Hero() {
           </p>
           <div
             data-hero-actions=""
-            className="mt-(--ln-lead-gap) flex w-full max-w-(--ln-hero-phone) flex-col items-start gap-3 min-[744px]:max-w-none min-[744px]:gap-4 min-[1180px]:flex-row min-[1180px]:items-center"
+            className="mt-(--ln-lead-gap) flex w-full flex-col items-start gap-3 min-[744px]:gap-4 min-[1180px]:flex-row min-[1180px]:items-center"
           >
             <StoreBadges />
             <LandingButton
               href={HERO.secondary.href}
               variant="secondary"
-              className="max-[744px]:w-full"
+              className="w-full min-[744px]:w-auto"
             >
               {HERO.secondary.label}
             </LandingButton>
@@ -66,11 +68,11 @@ export function Hero() {
         </div>
         <div
           data-testid="hero-art"
-          className="col-span-4 flex justify-start min-[744px]:col-[5/9] min-[744px]:justify-end min-[1180px]:col-[8/13]"
+          className="col-span-4 mx-auto flex w-full max-w-(--ln-hero-phone) justify-start min-[744px]:col-[5/9] min-[744px]:mx-0 min-[744px]:max-w-none min-[744px]:justify-end min-[1180px]:col-[8/13]"
         >
           <div
             data-hero-film=""
-            className="relative aspect-[9/16] w-[min(100%,var(--ln-hero-phone),max(240px,calc((100svh_-_var(--landing-nav-h)_-_72px)*9/16)))] overflow-hidden rounded-(--ln-radius-film) bg-ln-surface min-[744px]:w-[min(100%,max(270px,calc((100svh_-_var(--landing-nav-h)_-_96px)*9/16)))] min-[1180px]:w-[min(100%,calc((var(--ln-hero-h)_-_96px)*9/16))]"
+            className="relative aspect-[9/16] w-full overflow-hidden rounded-(--ln-radius-film) bg-ln-surface min-[744px]:w-[min(100%,max(270px,calc((100svh_-_var(--landing-nav-h)_-_96px)*9/16)))] min-[1180px]:w-[min(100%,calc((var(--ln-hero-h)_-_96px)*9/16))]"
           >
             <RunwayVideo poster={RUNWAY_POSTER} alt={FILM_ALT} />
           </div>

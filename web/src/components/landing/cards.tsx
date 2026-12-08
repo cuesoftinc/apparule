@@ -70,6 +70,7 @@ export function FeedPost({
   sizes,
   className,
   peek = false,
+  stretch = false,
   ...marks
 }: Omit<HTMLAttributes<HTMLElement>, "className" | "children"> & {
   post: FeedPostContent;
@@ -78,6 +79,8 @@ export function FeedPost({
   className?: string;
   /** Header and picture only, as the hero shows the post. */
   peek?: boolean;
+  /** From 744 to 833 the picture takes the height the post is given beyond its text (it stands beside 4:5 tiles there). */
+  stretch?: boolean;
 }) {
   return (
     <article
@@ -104,9 +107,12 @@ export function FeedPost({
         </span>
       </header>
       <div
+        data-post-photo=""
         className={clsx(
-          "w-full overflow-hidden",
+          "relative w-full overflow-hidden",
           peek ? "aspect-[320/334]" : "aspect-[393/491.25]",
+          stretch &&
+            "min-[744px]:max-[834px]:aspect-auto min-[744px]:max-[834px]:min-h-0 min-[744px]:max-[834px]:flex-1",
         )}
       >
         <LandingImage
@@ -114,7 +120,7 @@ export function FeedPost({
           alt={post.alt}
           sizes={sizes}
           eager={eager}
-          className="size-full object-cover"
+          className="absolute inset-0 size-full object-cover"
           position={post.position}
         />
       </div>
@@ -141,7 +147,9 @@ function PostFooter({ post }: { post: FeedPostContent }) {
         </span>
         <FitsYou />
       </div>
-      <p className={clsx(ty("bodyPrimary"), "px-4")}>{post.caption}</p>
+      <p className={clsx(ty("bodyPrimary"), "px-4 text-pretty")}>
+        {post.caption}
+      </p>
       {post.commentsLink ? (
         <p
           className={clsx(ty("cardCaption"), "flex min-h-11 items-center px-4")}
@@ -160,8 +168,8 @@ function PostFooter({ post }: { post: FeedPostContent }) {
  * How a card photo takes its height: "fill" takes whatever height the card
  * has beyond its text (at least `minHeight`), so cards stretched side by side
  * keep equal pictures; "portrait" is 4:5 at every width; "beside" is 4:5
- * while the cards stack (under 834) and fills from 834, where they sit
- * beside the Marketplace post and stretch to its height.
+ * under 834 and fills from 834, where the tiles beside the Marketplace post
+ * stretch to its height (from 744 to 833 the post stretches to them).
  */
 export type CardPhotoShape = "fill" | "portrait" | "beside";
 

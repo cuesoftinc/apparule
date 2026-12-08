@@ -6,16 +6,17 @@
 // - the film is not 9:16 (±0.5), or not its band's size: from 1180 96 shorter
 //   than the section, clamp(720, viewport − nav, 960); from 744 its 4-column
 //   span, at most the screen under the nav less 96 (never under 480 tall),
-//   on the container's right edge (1320 at 1440, ±1); under 744 at most 361
-//   wide and the screen under the nav less 72 tall (never under 240 wide),
-//   on the left margin, 32 under the actions;
+//   on the container's right edge (1320 at 1440, ±1); under 744 the width of
+//   the phone column the copy and actions share (the content, at most 480 and
+//   at most a film as tall as the screen under the nav, never under 240),
+//   centred, 32 under the actions, ending on See How It Works's right edge;
 // - a window tall enough for the hero does not show all of it on the first
 //   screen: the film, its Motion Cue and See How It Works;
 // - from 744 the copy's centre is more than 8 px off the film's;
 // - a sample card is left in the hero;
 // - the badges are not 143.6 and 161 by 48, on one line 12 (phones) or 16
 //   apart where 316.6 fits; See How It Works is not 52 tall (48 on phones,
-//   at most 361 wide); or the copy's gaps are off the rhythm.
+//   the phone column's width); or the copy's gaps are off the rhythm.
 // It also plays the film to its end (muted, inline, no loop, the last frame
 // held, Replay offered) and checks Reduce Motion keeps the poster and Play.
 // The largest paint (§1.10, the film's poster under C94) is G5's rule, in
@@ -98,8 +99,11 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   });
   const filmCols =
     vw >= 1180 ? span(8, 12) : vw >= 744 ? span(5, 8) : span(1, 4);
-  const copyCols =
-    vw >= 1180 ? span(1, 6) : vw >= 744 ? span(1, 4) : span(1, 4);
+  // phones: one centred column for the copy, the actions and the film
+  const column = Math.min(content, 480, Math.max(240, ((vh - nav) * 9) / 16));
+  const columnStart = left + (content - column) / 2;
+  const phoneCol = { start: columnStart, end: columnStart + column };
+  const copyCols = vw >= 1180 ? span(1, 6) : vw >= 744 ? span(1, 4) : phoneCol;
   if (fb.left < filmCols.start - 1)
     out.push(
       `the film starts at ${f(fb.left)}, before its columns at ${f(filmCols.start)}`,
@@ -111,16 +115,13 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     if (Math.abs(fb.height - tall) > 1)
       out.push(`the film is ${f(fb.height)} tall, not ${f(tall)}`);
   } else if (vw < 744) {
-    // the 393 design's film: 361 at most, and the screen under the nav less 72
-    const wide = Math.min(
-      content,
-      361,
-      Math.max(240, ((vh - nav - 72) * 9) / 16),
-    );
-    if (Math.abs(fb.width - wide) > 1)
-      out.push(`the film is ${f(fb.width)} wide, not ${f(wide)}`);
-    if (Math.abs(fb.left - left) > 1)
-      out.push(`the film starts at ${f(fb.left)}, not the margin ${f(left)}`);
+    // the film fills the phone column, so its right edge is the copy's and the button's
+    if (Math.abs(fb.width - column) > 1)
+      out.push(`the film is ${f(fb.width)} wide, not the ${f(column)} column`);
+    if (Math.abs(fb.left - columnStart) > 1)
+      out.push(
+        `the film starts at ${f(fb.left)}, not the column's ${f(columnStart)}`,
+      );
   }
   counts.copy += 1;
   if (
@@ -179,7 +180,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
         if (bottom > vh + 1)
           out.push(`${what} ends at ${f(bottom)}, below the ${vh} screen`);
     }
-  } else if (fb.height > vh - nav + 1) {
+  } else if (column > 240 && fb.height > vh - nav + 1) {
     out.push(`the film is ${f(fb.height)} tall, over the screen under the nav`);
   }
   if (vw < 744) counts.screen += 1;
@@ -245,9 +246,14 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
         out.push(
           `See How It Works is ${f(bb.top - under)} under the badges, not ${want}`,
         );
-      const wide = Math.min(cb.width, 361);
-      if (vw < 744 && Math.abs(bb.width - wide) > 0.5)
-        out.push(`See How It Works is ${f(bb.width)} wide, not ${f(wide)}`);
+      if (vw < 744 && Math.abs(bb.width - column) > 0.5)
+        out.push(
+          `See How It Works is ${f(bb.width)} wide, not the ${f(column)} column`,
+        );
+      if (vw < 744 && Math.abs(bb.right - fb.right) > 0.5)
+        out.push(
+          `See How It Works ends at ${f(bb.right)}, the film at ${f(fb.right)}`,
+        );
     }
   }
 

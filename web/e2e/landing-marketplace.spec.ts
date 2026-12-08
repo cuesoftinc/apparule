@@ -1,15 +1,16 @@
 // P3 Marketplace (spec C85): at 834 (touch), 744, 1440, 1180 and 393, Light
 // and Dark, in the edition the server was built for. The section's header is
 // pattern A (centred); the Feed Post and the four tiles share one card frame;
-// four tiles of one size sit in a 2 x 2 grid, beside the post from 834 (G3
-// holds their tops, bottoms and picture slots) and, under 834, 24 under it
-// with 4:5 pictures in one centred column at most 480 wide; and every price
+// four tiles of one size sit in a 2 x 2 grid, beside the post from 744 (G3
+// holds their tops, bottoms and picture slots; from 744 to 833 the tiles keep
+// 4:5 pictures and the post's picture fills to them) and, under 744, 24 under
+// it with 4:5 pictures in one centred column at most 480 wide; and every price
 // and count reads the same at first paint and 2 s after it has come into view
 // (no counter). A sweep from 320 to 1920 holds the same geometry between the
 // design widths: four equal tiles with portrait pictures, no frame holding
 // space below its content, no text cut short, the post at most 480 wide while
-// stacked and the tiles at least 172 wide beside it. It prints what it read
-// and fails when it reads nothing.
+// stacked, and beside it the post's picture a portrait too (0.70 to 0.86). It
+// prints what it read and fails when it reads nothing.
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
@@ -86,8 +87,9 @@ for (const width of WIDTHS)
       expect(r.frames[0].border).toMatch(/^1px solid /);
       expect(r.tiles).toHaveLength(4);
       if (width < 834) {
-        // stacked: 24 under the post, 4:5 pictures
-        expect(r.tilesTop! - r.post!.bottom).toBeCloseTo(24, 0);
+        // stacked on phones 24 under the post; from 744 beside it: 4:5 pictures either way
+        if (width < 744)
+          expect(r.tilesTop! - r.post!.bottom).toBeCloseTo(24, 0);
         for (const t of r.tiles)
           expect(Math.abs(t.photoW / t.photoH - 0.8)).toBeLessThan(0.005);
       }
@@ -186,9 +188,13 @@ function sweep(): { read: number; out: string[] } {
       out.push(
         `beside the post, the tiles run ${g.top.toFixed(1)} to ${g.bottom.toFixed(1)}, the post ${p.top.toFixed(1)} to ${p.bottom.toFixed(1)}`,
       );
-    if (tiles[0].card.width < 172 - 0.5)
+    const photo = post
+      .querySelector("[data-post-photo]")!
+      .getBoundingClientRect();
+    const ratio = photo.width / photo.height;
+    if (ratio < 0.7 || ratio > 0.86)
       out.push(
-        `beside the post, the tiles are ${tiles[0].card.width.toFixed(1)} wide, under 172`,
+        `beside the tiles, the post's picture is ${ratio.toFixed(3)} wide to tall, not a portrait 0.70 to 0.86`,
       );
   } else {
     if (p.width > 480.5)
