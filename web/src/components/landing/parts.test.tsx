@@ -172,7 +172,7 @@ describe("landing cards: accessible names and truncation", () => {
     expect(container.textContent).toContain("Abuja · Ankara and aso oke");
   });
 
-  it("the designer card carries the 44 px Follow target around the 32 px chip", () => {
+  it("the designer card's Follow is the 32 px display chip, with no tap target around it", () => {
     const { container } = render(
       <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />,
     );
@@ -180,6 +180,22 @@ describe("landing cards: accessible names and truncation", () => {
       .filter((s) => s.textContent === "Follow")
       .at(-1)!;
     expect(chip.className).toContain("h-8");
-    expect(chip.parentElement!.className).toContain("h-11");
+    expect(chip.parentElement!.className).not.toContain("h-11");
+  });
+
+  it("look and designer cards share one text block: title, caption, then the pair", () => {
+    const blocks = [
+      render(<LookCard look={LOOKS.kaftan} sizes={SIZES} />).container,
+      render(<DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />)
+        .container,
+    ].map((c) => c.querySelector("[data-fit]")!);
+    for (const block of blocks) {
+      const kids = [...block.children];
+      expect(kids.map((k) => k.tagName)).toEqual(["H3", "P", "DIV"]);
+      // the caption's two parts can each take a line on a narrow card
+      expect(kids[1].querySelectorAll("span")).toHaveLength(3);
+      expect(kids[2].children).toHaveLength(2);
+    }
+    expect(blocks[0].className).toBe(blocks[1].className);
   });
 });
