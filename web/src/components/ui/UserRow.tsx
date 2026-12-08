@@ -26,7 +26,7 @@ export interface UserRowProps {
 }
 
 const PILL =
-  "h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-pill px-4 text-micro font-semibold transition-colors duration-150 ease-standard motion-reduce:transition-none";
+  "h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-pill px-4 text-micro font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-standard motion-reduce:transition-none";
 
 export function UserRow({
   username,
@@ -85,7 +85,7 @@ export function UserRow({
           onClick={onFollowingTap}
           className={clsx(
             PILL,
-            "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+            "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
           )}
         >
           Following

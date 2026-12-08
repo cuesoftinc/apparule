@@ -327,7 +327,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             type="submit"
             aria-label="Send"
             disabled={draft.trim().length === 0}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill bg-accent text-on-accent transition-colors duration-120 ease-standard enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill bg-accent text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed enabled:active:scale-90 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <ArrowUp size={20} aria-hidden />
           </button>
