@@ -338,18 +338,22 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         ..invalidate(ownStoryGroupProvider)
         ..invalidate(storyGroupProvider);
       if (_left || !mounted) {
-        showAppToastOn(messenger, l10n.storyPostingCardTitle);
+        if (messenger.mounted) {
+          showAppToastOn(messenger, l10n.storyPostingCardTitle);
+        }
       } else {
         _close();
       }
     } on Object catch (error) {
       if (_cancelled) return;
       if (_left || !mounted) {
-        showAppToastOn(
-          messenger,
-          l10n.storyPostFailedCard,
-          kind: ToastKind.error,
-        );
+        if (messenger.mounted) {
+          showAppToastOn(
+            messenger,
+            l10n.storyPostFailedCard,
+            kind: ToastKind.error,
+          );
+        }
         return;
       }
       setState(
