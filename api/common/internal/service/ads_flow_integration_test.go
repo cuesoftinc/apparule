@@ -2,11 +2,15 @@ package service_test
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 )
 
@@ -49,6 +53,21 @@ func TestAdsReviewPathsAndWhatMayBePaid(t *testing.T) {
 	}
 	if n := a.count(t, `SELECT count(*) FROM notification WHERE account_id = $1 AND kind = 'ad_review'`, d.AccountID); n != 1 {
 		t.Fatalf("%d review notifications, want 1", n)
+	}
+	// The web is told to pay; a store build that may not sell promotion reads
+	// the same note without the prompt.
+	web := string(a.must(t, a.call(t, d, "GET", "/notifications", nil), 200).Raw)
+	if !strings.Contains(web, "was approved"+ads.PayToStart) {
+		t.Fatalf("web notifications: %s", web)
+	}
+	for _, store := range []string{"app_store", "play"} {
+		r := a.must(t, a.call(t, d, "GET", "/notifications", nil, capability.StoreHeader, store), 200)
+		if got := string(r.Raw); !strings.Contains(got, `was approved"`) || strings.Contains(got, "Pay") {
+			t.Fatalf("%s notifications: %s", store, got)
+		}
+		if v := r.Header.Values("Vary"); !slices.Contains(v, capability.StoreHeader) {
+			t.Fatalf("%s Vary = %q", store, v)
+		}
 	}
 
 	// A refused creative is rejected with one reason, is never charged, and returns to draft when edited.

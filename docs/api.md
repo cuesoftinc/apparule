@@ -105,7 +105,7 @@ The upload gate (ruling C25, [flows/upload-gate.md](flows/upload-gate.md)) sits 
 | `POST /designer-profile` | enable a designer profile |
 | `POST /designer/payout-account` (`/resolve` is the same) · `GET /designer/payout-account` | submit a bank account (`202`, `kyc_state: pending`), then poll until `verified` or a `reason` (`name_mismatch`, `account_invalid`) |
 | `GET /designer/earnings` | balance, pending escrow, payouts and fee lines |
-| `GET /notifications` · `POST /notifications/read` | activity list (90 days); mark read (`{ids}` or all) |
+| `GET /notifications` · `POST /notifications/read` | activity list (90 days); mark read (`{ids}` or all). A client whose `buy_promotion` is off (a store build sends `X-Apparule-Store`) reads an approved, unpaid ad's note without "Pay to start it" (`Vary: X-Apparule-Store`) |
 | `POST /webhooks/payments` | Paystack events; `200` once stored |
 
 ### 2.5 Realtime and the shared rules of the social set **[Contracted 2026-12-05]**

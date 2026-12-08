@@ -6,6 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -87,16 +89,22 @@ func notify(ctx context.Context, tx pgx.Tx, n note) error {
 	})
 }
 
-// Notifications is the activity sheet (C10/B-activity).
-func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging) (any, error) {
+// Notifications is the activity sheet (C10/B-activity) as the client asking
+// reads it: store is its capability.StoreHeader, and a client that may not buy
+// promotion is never told to pay for it.
+func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging, store string) (any, error) {
 	var list []model.Notification
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		list, err = repository.ListNotifications(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1)
 		return err
 	})
+	buy := s.CapabilityReportFor(store).Has(capability.BuyPromotion)
 	for i := range list {
 		list[i].ThumbURL = s.thumb(ctx, list[i].ThumbKey)
+		if !buy {
+			list[i].Text = ads.WithoutPayPrompt(list[i].Kind, list[i].Text)
+		}
 	}
 	return page(list, pg), err
 }

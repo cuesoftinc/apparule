@@ -166,7 +166,7 @@ paths:
                   live: { type: boolean, description: "Going live: a live channel provider answers" }
                   ads_media: { type: boolean, description: "Ad creatives: api/moderation checks them" }
                   realtime: { type: boolean, description: "Sockets: api/realtime is configured; apps poll without it" }
-                  buy_promotion: { type: boolean, description: "Buying a boost or campaign (new campaign, pay, add budget): ads_media, and for a store build its store listed in PROMOTION_PURCHASE_STORES; false hides every buy entry point while existing campaigns and receipts stay readable" }
+                  buy_promotion: { type: boolean, description: "Buying a boost or campaign (new campaign, pay, add budget): ads_media, and for a store build its store listed in PROMOTION_PURCHASE_STORES; false hides every buy entry point while existing campaigns show their status and results read-only" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
@@ -463,7 +463,9 @@ paths:
       tags: ["notifications"]
       summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82)"
       x-domain: "safety-feed-glue"
-      parameters: [{"$ref": "#/components/parameters/Cursor"}]
+      parameters:
+        - {"$ref": "#/components/parameters/Cursor"}
+        - { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build; where buy_promotion is off for the client, an approved, unpaid ad's ad_review text has no \"Pay to start it\". The response varies on it (Vary: X-Apparule-Store)" }
       responses:
         "200": {"description": "Page"}
   /api/v1/notifications/read:
