@@ -331,6 +331,9 @@ for (const width of WIDTHS) {
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
+        // the console's seeded campaigns, as no other suite has left them
+        if (spec.route.startsWith("/dashboard/ads"))
+          await page.request.post("/api/mock/v1/testing/reset-ads");
         await signIn(page, spec.actor);
         await holdState(page, spec, state);
         await page.goto(spec.route);

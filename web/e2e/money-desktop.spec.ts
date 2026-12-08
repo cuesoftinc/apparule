@@ -30,6 +30,12 @@ async function signIn(page: Page, actor?: string) {
   await page.waitForURL("**/dashboard");
 }
 
+// The ads console reads seeded campaigns another suite may have ended or paid.
+test.beforeEach(async ({ request }) => {
+  const res = await request.post("/api/mock/v1/testing/reset-ads");
+  expect(res.ok()).toBe(true);
+});
+
 const size = (page: Page, width: number) =>
   page.setViewportSize({ width, height: HEIGHT[width] ?? 900 });
 
