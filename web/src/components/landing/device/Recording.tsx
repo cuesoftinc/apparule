@@ -316,6 +316,9 @@ const PICTURE_CROP: CSSProperties = {
 
 const FILL = "absolute inset-0 block size-full object-cover";
 
+/** A1's posters: the first and last frames at the 704 w width (CLIPS.md). */
+const POSTER = { width: 704, height: 1530 } as const;
+
 export function Recording({
   player,
   sizes,
@@ -373,6 +376,8 @@ export function Recording({
               {/* eslint-disable @next/next/no-img-element -- the clip's own first and last frames, static files */}
               <img
                 src={clipFile(clip.id, theme, "first")}
+                width={POSTER.width}
+                height={POSTER.height}
                 alt=""
                 loading="lazy"
                 decoding="async"
@@ -382,6 +387,8 @@ export function Recording({
               />
               <img
                 src={clipFile(clip.id, theme, "last")}
+                width={POSTER.width}
+                height={POSTER.height}
                 alt=""
                 loading="lazy"
                 decoding="async"

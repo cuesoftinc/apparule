@@ -171,7 +171,9 @@ test("devices show their still screens, in the page's theme, at rest", async ({
   const shown = await devices.evaluateAll((els) =>
     els.map((el) => {
       const imgs = [
-        ...el.querySelectorAll<HTMLImageElement>("img[data-still]"),
+        ...el.querySelectorAll<HTMLImageElement>(
+          "img[data-still], img[data-poster]",
+        ),
       ].filter((img) => img.getClientRects().length > 0);
       const cs = getComputedStyle(el);
       return {

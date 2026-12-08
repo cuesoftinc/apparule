@@ -59,9 +59,10 @@ function scanStop(exempt: string[]) {
     const cs = getComputedStyle(el);
     if (cs.backdropFilter && cs.backdropFilter !== "none") backdrops += 1;
     const label = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${String(el.getAttribute("class") ?? "").slice(0, 50)}`;
-    if (cs.rotate !== "none" && cs.rotate !== "0deg")
+    // an element the engine draws no style for (a video's <source>) reads ""
+    if (cs.rotate && cs.rotate !== "none" && cs.rotate !== "0deg")
       out.push(`${label} rotate ${cs.rotate}`);
-    if (cs.scale !== "none" && cs.scale !== "1")
+    if (cs.scale && cs.scale !== "none" && cs.scale !== "1")
       out.push(`${label} scale ${cs.scale}`);
     if (/blur\(/.test(cs.filter)) out.push(`${label} filter ${cs.filter}`);
     // controls, display parts, devices and finished entrances rest in place
