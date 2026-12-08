@@ -159,6 +159,62 @@ class Sheet extends StatelessWidget {
         Material(type: MaterialType.transparency, child: builder(context)),
   );
 
+  /// The width of a picker popover on an iPad window: the designed
+  /// picker's own width (a month grid of seven 40 px days, three time chips
+  /// of 100, a currency row), never stretched across a card.
+  static const double popoverWidth = 360;
+
+  /// Opens a picker ([child] under [title]) for the field [anchor] (its
+  /// context): on an iPad window a popover of [width] beside the field, as
+  /// iPadOS shows pickers (below the field, or above it when the room below
+  /// is short; the page stays undimmed and a tap outside closes it), never a
+  /// card centred over a dimmed window (C84); on a phone the bottom sheet of
+  /// [show].
+  static Future<T?> showAnchored<T>(
+    BuildContext context, {
+    required BuildContext anchor,
+    required String title,
+    required Widget child,
+    double width = popoverWidth,
+  }) {
+    if (context.windowClass.isCompact) {
+      return show<T>(context, title: title, child: child);
+    }
+    final host = ModalHost.contextFor(context);
+    final navigator = Navigator.of(host, rootNavigator: true);
+    final field = anchor.findRenderObject();
+    final ground = navigator.context.findRenderObject();
+    var rect = Rect.zero;
+    if (field is RenderBox && ground is RenderBox && field.hasSize) {
+      rect = Rect.fromPoints(
+        ground.globalToLocal(field.localToGlobal(Offset.zero)),
+        ground.globalToLocal(
+          field.localToGlobal(field.size.bottomRight(Offset.zero)),
+        ),
+      );
+    }
+    return showGeneralDialog<T>(
+      context: host,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.transparent,
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: animation, child: child),
+      pageBuilder: (context, animation, secondaryAnimation) => Material(
+        type: MaterialType.transparency,
+        child: CustomSingleChildLayout(
+          delegate: _PopoverLayout(
+            anchor: rect,
+            width: width,
+            padding: MediaQuery.paddingOf(context),
+            keyboard: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: _Popover(title: title, child: child),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -416,6 +472,141 @@ class _SheetCardState extends State<_SheetCard> {
                     )
                   : ColoredBox(color: colors.bgSurface, child: body),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Places a picker popover beside its field: at the field's start edge,
+/// below it with an 8 px gap, or above it when the room below is short;
+/// kept 16 px inside the window's safe area and above the keyboard.
+class _PopoverLayout extends SingleChildLayoutDelegate {
+  const _PopoverLayout({
+    required this.anchor,
+    required this.width,
+    required this.padding,
+    required this.keyboard,
+  });
+
+  final Rect anchor;
+  final double width;
+  final EdgeInsets padding;
+  final double keyboard;
+
+  static const double _gap = AppSpaceTokens.s8;
+  static const double _edge = AppSpaceTokens.s16;
+
+  double _bottomLimit(Size size) =>
+      size.height - math.max(padding.bottom, keyboard) - _edge;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final size = constraints.biggest;
+    final below = _bottomLimit(size) - anchor.bottom - _gap;
+    final above = anchor.top - _gap - padding.top - _edge;
+    final room = math.max(below, above);
+    return BoxConstraints(
+      minWidth: math.min(width, size.width - 2 * _edge),
+      maxWidth: math.min(width, size.width - 2 * _edge),
+      maxHeight: math.max(room, size.height * 0.4).clamp(0.0, size.height),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final left = anchor.left.clamp(
+      _edge + padding.left,
+      math.max(_edge, size.width - padding.right - _edge - childSize.width),
+    );
+    final bottom = _bottomLimit(size);
+    final top = padding.top + _edge;
+    final under = anchor.bottom + _gap;
+    final over = anchor.top - _gap - childSize.height;
+    final double y;
+    if (under + childSize.height <= bottom) {
+      y = under;
+    } else if (over >= top) {
+      y = over;
+    } else {
+      y = (bottom - childSize.height)
+          .clamp(top, math.max(top, bottom))
+          .toDouble();
+    }
+    return Offset(left.toDouble(), y);
+  }
+
+  @override
+  bool shouldRelayout(_PopoverLayout oldDelegate) =>
+      anchor != oldDelegate.anchor ||
+      width != oldDelegate.width ||
+      padding != oldDelegate.padding ||
+      keyboard != oldDelegate.keyboard;
+}
+
+/// The popover card of [Sheet.showAnchored]: the Surface with a hairline
+/// edge and every corner 20, the title on a 38 high head, the picker under
+/// it scrolling when the room is short.
+class _Popover extends StatelessWidget {
+  const _Popover({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+    final typography = theme.extension<AppTypography>()!;
+    final radius = BorderRadius.circular(radii.xl);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.bgSurface,
+            borderRadius: radius,
+            border: Border.all(color: colors.lineHairline),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: SizedBox(
+                  height: 38,
+                  child: Center(
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: typography.heading.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: child,
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
@@ -390,11 +391,30 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                         child: message,
                       ),
                     )
+                  // Landscape (Figma 1024:40666): the phone's chrome
+                  // inside the card, never around it at the window edges.
+                  : layout.landscape
+                  ? MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        size: layout.card.size,
+                        padding: EdgeInsets.zero,
+                        viewPadding: EdgeInsets.zero,
+                      ),
+                      child: Builder(
+                        builder: (inner) => _stack(
+                          inner,
+                          layout.card.size,
+                          AppSpaceTokens.s12,
+                          bottomInset: AppSpaceTokens.s24,
+                        ),
+                      ),
+                    )
                   : _stack(context, layout.card.size, 0, window: layout),
             ),
           ),
         ),
-        Positioned.fill(child: _chrome(context, 0, window: layout)),
+        if (message != null || !layout.landscape)
+          Positioned.fill(child: _chrome(context, 0, window: layout)),
       ],
     );
   }

@@ -126,11 +126,13 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         state.error is NoAccessError &&
         (state.error! as NoAccessError).reason == 'age_band';
     final campaigns = state.value;
+    final wideWindow =
+        context.windowClass.isExpanded && !PaneBack.inPane(context);
     final panes =
-        context.windowClass.isExpanded &&
-        !PaneBack.inPane(context) &&
-        campaigns != null &&
-        campaigns.any(_opensDetail);
+        wideWindow && campaigns != null && campaigns.any(_opensDetail);
+    // Loading on a window that shows the detail beside the list: the
+    // loading drawing keeps both panes, as the loaded page has them.
+    final loadingPanes = wideWindow && state.isLoading && campaigns == null;
     final open = !panes
         ? null
         : _selected ?? widget.openId ?? campaigns.firstWhere(_opensDetail).id;
@@ -164,17 +166,20 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         AsyncData(:final value) when value.isEmpty => switch (ads) {
           CapabilityAnswer.pending => const _Skeleton(),
           CapabilityAnswer.unreachable => const CapabilityRetryBody(),
-          CapabilityAnswer.on || CapabilityAnswer.off => EmptyStateBody(
-            kind: EmptyStateKind.adsNoCampaigns,
-            title: buy ? null : 'No campaigns',
-            body: adsOn
-                ? null
-                : buy
-                ? 'Boosting posts isn’t available yet.'
-                : 'Boosting posts isn’t available.',
-            onCta: adsOn
-                ? () => const AdsCreateRoute().push<void>(context)
-                : null,
+          CapabilityAnswer.on || CapabilityAnswer.off => YouStatePicture(
+            picture: YouStatePictures.looks,
+            child: EmptyStateBody(
+              kind: EmptyStateKind.adsNoCampaigns,
+              title: buy ? null : 'No campaigns',
+              body: adsOn
+                  ? null
+                  : buy
+                  ? 'Boosting posts isn’t available yet.'
+                  : 'Boosting posts isn’t available.',
+              onCta: adsOn
+                  ? () => const AdsCreateRoute().push<void>(context)
+                  : null,
+            ),
           ),
         },
         AsyncData(:final value) => _Body(
@@ -192,6 +197,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           onCta: () => const DesignerOnboardingRoute().push<void>(context),
         ),
         AsyncError() => YouLoadFailed(
+          picture: YouStatePictures.looks,
           message: AdsText.loadFailed,
           retryLabel: AdsText.retry,
           onRetry: () => ref.invalidate(adsCampaignsProvider),
@@ -199,7 +205,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         _ => const _Skeleton(),
       },
     );
-    if (!panes) return YouInset(child: manager);
+    if (!panes && !loadingPanes) return YouInset(child: manager);
     return SplitPanes(
       // The list grows with large text so its rows keep their badge.
       primaryWidth: (width) {
@@ -209,13 +215,21 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         return (width * 0.38).clamp(floor, roof).roundToDouble();
       },
       primary: manager,
-      secondary: PaneBack(
-        onBack: () {},
-        child: KeyedSubtree(
-          key: ValueKey<String>(open!),
-          child: AdsCampaignScreen(id: open),
-        ),
-      ),
+      secondary: panes
+          ? PaneBack(
+              onBack: () {},
+              child: KeyedSubtree(
+                key: ValueKey<String>(open!),
+                child: AdsCampaignScreen(id: open),
+              ),
+            )
+          : const SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.only(top: 56),
+                child: CampaignDetailSkeleton(),
+              ),
+            ),
     );
   }
 }

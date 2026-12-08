@@ -160,17 +160,21 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
         Expanded(
-          child: UnderlineSelect(
-            label: l10n.eventCreateDate,
-            value: liveDayYear(_day ?? now),
-            onPressed: () => unawaited(_pickDay(now)),
+          child: Builder(
+            builder: (field) => UnderlineSelect(
+              label: l10n.eventCreateDate,
+              value: liveDayYear(_day ?? now),
+              onPressed: () => unawaited(_pickDay(field, now)),
+            ),
           ),
         ),
         Expanded(
-          child: UnderlineSelect(
-            label: l10n.eventCreateTime,
-            value: AppTimeSheet.formatTime(_time),
-            onPressed: () => unawaited(_pickTime()),
+          child: Builder(
+            builder: (field) => UnderlineSelect(
+              label: l10n.eventCreateTime,
+              value: AppTimeSheet.formatTime(_time),
+              onPressed: () => unawaited(_pickTime(field)),
+            ),
           ),
         ),
       ],
@@ -406,10 +410,11 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     }
   }
 
-  Future<void> _pickDay(DateTime now) async {
+  Future<void> _pickDay(BuildContext anchor, DateTime now) async {
     final l10n = context.l10n;
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.eventCreateDate,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -421,10 +426,11 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     if (picked != null && mounted) setState(() => _day = picked);
   }
 
-  Future<void> _pickTime() async {
+  Future<void> _pickTime(BuildContext anchor) async {
     final l10n = context.l10n;
-    final picked = await Sheet.show<TimeOfDay>(
+    final picked = await Sheet.showAnchored<TimeOfDay>(
       context,
+      anchor: anchor,
       title: l10n.eventCreateTime,
       child: Builder(
         builder: (sheet) => AppTimeSheet(

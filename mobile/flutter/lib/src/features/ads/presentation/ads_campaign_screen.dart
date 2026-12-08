@@ -97,10 +97,20 @@ class AdsCampaignScreen extends ConsumerWidget {
           message: AdsText.loadFailed,
           onRetry: () => ref.invalidate(adsCampaignProvider(id)),
         ),
-        _ => const _Skeleton(),
+        _ => const CampaignDetailSkeleton(),
       },
     );
-    return inPane ? screen : YouInset(child: screen);
+    if (inPane) return screen;
+    // A medium iPad window (portrait): the campaign's own picture as the
+    // page's band, as its Review, Payment, End and Add Budget pages show it
+    // (C84), the detail under it at its own height.
+    if (isYouFormWide(context) && campaign != null) {
+      return YouMediaScaffold(
+        media: YouCoverImage(image: campaignImage(campaign)),
+        child: screen,
+      );
+    }
+    return YouInset(child: screen);
   }
 
   List<Widget> _actions(BuildContext context, WidgetRef ref, Campaign c) {
@@ -156,8 +166,10 @@ class AdsCampaignScreen extends ConsumerWidget {
   }
 }
 
-class _Skeleton extends StatelessWidget {
-  const _Skeleton();
+/// Campaign Detail's loading drawing, also the detail pane's while Ads
+/// Manager loads beside it on an iPad window.
+class CampaignDetailSkeleton extends StatelessWidget {
+  const CampaignDetailSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -206,11 +218,11 @@ class _Body extends ConsumerWidget {
     }
     final day = days[selected].day;
     // A medium iPad window (portrait, not in the Ads Manager pane): the
-    // chart takes the page's spare height, the spend and totals sit beside
-    // the details above it (C84).
+    // spend and totals sit beside the details above the chart (C84); the
+    // chart keeps a readable height, never stretched to fill the page.
     final portraitPage = isYouWide(context) && !PaneBack.inPane(context);
-    return LayoutBuilder(
-      builder: (context, box) => _list(
+    return Builder(
+      builder: (context) => _list(
         context,
         c,
         report: report,
@@ -221,12 +233,7 @@ class _Body extends ConsumerWidget {
         hasData: hasData,
         selected: selected,
         day: day,
-        // The page above the chart is about 380 tall at 1x text; the chart
-        // takes the rest, and the page scrolls at large text.
-        chartHeight: portraitPage
-            ? (box.maxHeight - MediaQuery.textScalerOf(context).scale(380))
-                  .clamp(160.0, 720.0)
-            : null,
+        chartHeight: portraitPage ? 200 : null,
       ),
     );
   }

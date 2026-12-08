@@ -48,35 +48,91 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
             : const AdsManagerRoute().go(context),
         backLabel: AdsText.back,
         body: switch (state) {
-          AsyncData(:final value) when value.isEmpty => const EmptyStateBody(
-            kind: EmptyStateKind.adReceipts,
+          AsyncData(:final value) when value.isEmpty => const YouStatePicture(
+            picture: YouStatePictures.looks,
+            child: EmptyStateBody(kind: EmptyStateKind.adReceipts),
           ),
           AsyncData(:final value) => _list(context, value),
           AsyncError() => YouLoadFailed(
+            picture: YouStatePictures.looks,
             message: 'Could not load your receipts',
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsReceiptsProvider),
           ),
-          _ => ListView(
-            physics: const NeverScrollableScrollPhysics(),
-            padding: appScrollPadding(
-              context,
-              const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            ),
-            children: const <Widget>[
-              AppBone(height: 32, width: 240),
-              SizedBox(height: AppSpaceTokens.s16),
-              AppBone(height: 48),
-              SizedBox(height: AppSpaceTokens.s8),
-              AppBone(height: 48),
-              SizedBox(height: AppSpaceTokens.s8),
-              AppBone(height: 48),
-            ],
-          ),
+          _ => _loading(context),
         },
       ),
     );
   }
+
+  /// The loading drawing: the list's bones, and on an iPad window the open
+  /// receipt's beside them, as the loaded page lays them out.
+  Widget _loading(BuildContext context) {
+    final list = ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      ),
+      children: const <Widget>[
+        AppBone(height: 32, width: 240),
+        SizedBox(height: AppSpaceTokens.s16),
+        AppBone(height: 48),
+        SizedBox(height: AppSpaceTokens.s8),
+        AppBone(height: 48),
+        SizedBox(height: AppSpaceTokens.s8),
+        AppBone(height: 48),
+      ],
+    );
+    if (!isYouWide(context)) return list;
+    return _panes(
+      context,
+      list: list,
+      detail: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s24,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s24,
+        ),
+        children: const <Widget>[
+          AppBone(height: 24, width: 200),
+          SizedBox(height: AppSpaceTokens.s16),
+          AppBone(height: 20),
+          SizedBox(height: AppSpaceTokens.s12),
+          AppBone(height: 20),
+          SizedBox(height: AppSpaceTokens.s12),
+          AppBone(height: 20),
+          SizedBox(height: AppSpaceTokens.s24),
+          AppBone(height: 44),
+        ],
+      ),
+    );
+  }
+
+  /// The list beside the open receipt on an iPad window (C84).
+  Widget _panes(
+    BuildContext context, {
+    required Widget list,
+    required Widget detail,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      final listWidth = (constraints.maxWidth * 0.42).clamp(300.0, 420.0);
+      final colors = context.appColors;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(width: listWidth, child: list),
+          ColoredBox(
+            color: colors.lineHairline,
+            child: const SizedBox(width: 1),
+          ),
+          Expanded(child: detail),
+        ],
+      );
+    },
+  );
 
   Widget _list(BuildContext context, List<Receipt> all) {
     final currencies = <String>{for (final r in all) r.currency}.toList();
@@ -137,38 +193,24 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
     if (!wide) return list;
     // An iPad window (C84): the list beside the open receipt, as Ads
     // Manager sits beside Campaign Detail; the amounts stay by their names.
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final listWidth = (constraints.maxWidth * 0.42).clamp(300.0, 420.0);
-        final colors = context.appColors;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            SizedBox(width: listWidth, child: list),
-            ColoredBox(
-              color: colors.lineHairline,
-              child: const SizedBox(width: 1),
+    return _panes(
+      context,
+      list: list,
+      detail: open == null
+          ? const SizedBox.shrink()
+          : SingleChildScrollView(
+              key: ValueKey<String>(_receiptKey(open)),
+              padding: appScrollPadding(
+                context,
+                const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s24,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s24,
+                ),
+              ),
+              child: _ReceiptBody(receipt: open),
             ),
-            Expanded(
-              child: open == null
-                  ? const SizedBox.shrink()
-                  : SingleChildScrollView(
-                      key: ValueKey<String>(_receiptKey(open)),
-                      padding: appScrollPadding(
-                        context,
-                        const EdgeInsets.fromLTRB(
-                          AppSpaceTokens.s24,
-                          AppSpaceTokens.s8,
-                          AppSpaceTokens.s16,
-                          AppSpaceTokens.s24,
-                        ),
-                      ),
-                      child: _ReceiptBody(receipt: open),
-                    ),
-            ),
-          ],
-        );
-      },
     );
   }
 

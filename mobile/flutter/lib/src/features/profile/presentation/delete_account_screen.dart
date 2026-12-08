@@ -83,9 +83,6 @@ class DeleteAccountScreen extends ConsumerWidget {
       ),
       if (loading)
         for (var i = 0; i < 4; i++) const _SkeletonRow()
-      // An iPad window: the four rows in two columns where they fit.
-      else if (wide)
-        YouColumns(maxColumns: 2, runGap: AppSpaceTokens.s8, children: rows)
       else
         ...rows,
       Semantics(
@@ -168,14 +165,18 @@ class DeleteAccountScreen extends ConsumerWidget {
                     ),
                   ),
                   ...list,
+                  // An iPad window: the buttons directly under the list,
+                  // Delete My Account first (Figma 1005:15781).
+                  if (wide) youInlineActions(actions),
                 ],
               ),
             ),
-      // An iPad window: one line at the end, each at its designed size.
-      actions: youActions(context, actions),
+      actions: wide && !failed
+          ? const <Widget>[]
+          : youActions(context, actions),
     );
     // An iPad window (C84): the Figma iPad page (1005:15781), plain, on the
-    // region's margins.
+    // region's margins, the list at the readable width in one column.
     return wide ? YouInset(child: page) : page;
   }
 }

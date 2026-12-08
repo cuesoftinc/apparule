@@ -138,16 +138,110 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
   return (left: left, right: right, start: start);
 }
 
+/// The tallest run of rows across the region beside the rail (from the
+/// rail's right edge to the window's) showing only the app's grounds, with
+/// content both above and below it: the empty band between a page's parts
+/// and its pinned buttons, or above and below a block standing in the
+/// middle. The run under the page's last part is not counted (a short page
+/// ends there).
+typedef BlankRows = ({int rows, int top});
+
+bool _blankRow(
+  Uint8List rgba,
+  int width,
+  int start,
+  int y,
+  List<int> grounds,
+) {
+  var samples = 0;
+  var other = 0;
+  for (var x = start; x < width; x += 2) {
+    final i = (y * width + x) * 4;
+    samples++;
+    var ground = false;
+    for (final g in grounds) {
+      if ((rgba[i] - ((g >> 16) & 0xFF)).abs() <= 2 &&
+          (rgba[i + 1] - ((g >> 8) & 0xFF)).abs() <= 2 &&
+          (rgba[i + 2] - (g & 0xFF)).abs() <= 2) {
+        ground = true;
+        break;
+      }
+    }
+    if (!ground) other++;
+  }
+  final limit = (samples * 0.01).ceil() < 3 ? 3 : (samples * 0.01).ceil();
+  return other <= limit;
+}
+
+/// Reads the window's pixels and measures its tallest inner blank band of
+/// rows ([BlankRows]).
+Future<BlankRows> measureBlankRows(WidgetTester tester) async {
+  final colors = Theme.of(
+    tester.element(find.byType(Scaffold).first),
+  ).extension<AppColors>()!;
+  final grounds = <int>{
+    _rgb(colors.bgSurface),
+    _rgb(colors.bgGround),
+    _rgb(colors.bgImmersive),
+  }.toList();
+  var start = 0;
+  final rails = find.byType(AppSideRail);
+  if (rails.evaluate().isNotEmpty) {
+    final box = tester.renderObject<RenderBox>(rails.first);
+    start = (box.localToGlobal(Offset.zero).dx + box.size.width).ceil();
+  }
+  late Uint8List rgba;
+  late int width;
+  late int height;
+  await tester.runAsync(() async {
+    final view = tester.binding.renderViews.first;
+    final layer = view.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(Offset.zero & view.size);
+    width = image.width;
+    height = image.height;
+    rgba = (await image.toByteData())!.buffer.asUint8List();
+    image.dispose();
+  });
+  var best = 0;
+  var bestTop = 0;
+  var run = 0;
+  var seenContent = false;
+  for (var y = 0; y < height; y++) {
+    if (_blankRow(rgba, width, start, y, grounds)) {
+      if (seenContent) run++;
+      continue;
+    }
+    if (run > best) {
+      best = run;
+      bestTop = y - run;
+    }
+    run = 0;
+    seenContent = true;
+  }
+  return (rows: best, top: bestTop);
+}
+
+/// The tallest inner blank band a page that fills the window may leave: a
+/// section gap, a bar's clearance and a little; an empty band above pinned
+/// buttons or around a block is taller (C84).
+const int maxBlankRows = 200;
+
 /// Fails when the page leaves a blank band wider than its outer margin
 /// ([AdaptiveMetrics.pageMargin]) at either side of the window, or beside
-/// the rail: the phone layout lifted into a column or a centred card (C84).
+/// the rail: the phone layout lifted into a column or a centred card (C84);
+/// or an inner band of blank rows across the region taller than
+/// [maxBlankRows] between its parts ([measureBlankRows]).
 ///
 /// [right] false leaves the right band to the caller: a page whose Figma
 /// master centres its detail in the pane checks that centring instead.
+///
+/// [rows] adds the inner band check; the You pages turn it on, other
+/// families once their pages are checked against it.
 Future<void> expectWholeScreen(
   WidgetTester tester, {
   String? reason,
   bool right = true,
+  bool rows = false,
 }) async {
   final window = tester.view.physicalSize / tester.view.devicePixelRatio;
   final allowed = AdaptiveMetrics.pageMargin(window.width) + _edgeSlack;
@@ -160,6 +254,16 @@ Future<void> expectWholeScreen(
         '${where}a ${bands.left} px blank band at the left (from x '
         '${bands.start}), more than the $allowed px margin',
   );
+  if (rows) {
+    final band = await measureBlankRows(tester);
+    expect(
+      band.rows,
+      lessThanOrEqualTo(maxBlankRows),
+      reason:
+          '${where}a ${band.rows} px blank band across the region from y '
+          '${band.top}, more than $maxBlankRows px',
+    );
+  }
   if (!right) return;
   expect(
     bands.right,

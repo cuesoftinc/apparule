@@ -117,7 +117,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('scan · 17 measurements'), findsOneWidget);
+    expect(find.textContaining('scan · 18 measurements'), findsOneWidget);
     expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
 
     // Submit — the snapshot freezes into a requested order.

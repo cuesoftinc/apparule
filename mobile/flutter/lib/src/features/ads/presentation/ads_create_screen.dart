@@ -377,14 +377,15 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     }
   }
 
-  Future<void> _pickCurrency() async {
+  Future<void> _pickCurrency(BuildContext anchor) async {
     final options = adCurrencyChoices(_card);
     if (options.isEmpty) {
       // No rate card yet: ask for it again rather than offer a guess.
       return _loadCard(_currency.isEmpty ? null : _currency);
     }
-    final picked = await Sheet.show<String>(
+    final picked = await Sheet.showAnchored<String>(
       context,
+      anchor: anchor,
       title: 'Currency',
       child: CurrencyPicker(
         selected: _currency,
@@ -402,10 +403,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     await _loadCard(picked);
   }
 
-  Future<void> _pickDate({required bool start}) async {
+  Future<void> _pickDate(BuildContext anchor, {required bool start}) async {
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: start ? 'Start Date' : 'End Date',
       confirmLabel: 'Done',
       previousMonthLabel: 'Previous month',
@@ -440,9 +442,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     _scheduleEstimate();
   }
 
-  Future<void> _pickTime() async {
-    final picked = await Sheet.show<TimeOfDay>(
+  Future<void> _pickTime(BuildContext anchor) async {
+    final picked = await Sheet.showAnchored<TimeOfDay>(
       context,
+      anchor: anchor,
       title: 'Start Time',
       child: Builder(
         builder: (sheet) => AppTimeSheet(
@@ -729,7 +732,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
       );
     }
-    return Image(image: image, fit: BoxFit.cover, excludeFromSemantics: true);
+    return YouCoverImage(image: image);
   }
 
   bool get _canContinue => switch (_step) {
@@ -1040,11 +1043,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final symbol = currencySymbol(_currency);
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
-      UnderlineSelect(
-        label: 'Currency',
-        value: _currency.isEmpty ? null : '$name ($symbol)',
-        hintText: AdsText.chooseCurrency,
-        onPressed: _pickCurrency,
+      Builder(
+        builder: (field) => UnderlineSelect(
+          label: 'Currency',
+          value: _currency.isEmpty ? null : '$name ($symbol)',
+          hintText: AdsText.chooseCurrency,
+          onPressed: () => _pickCurrency(field),
+        ),
       ),
       const SizedBox(height: AppSpaceTokens.s16),
       MoneyInput(
@@ -1063,29 +1068,35 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       Row(
         children: <Widget>[
           Expanded(
-            child: UnderlineSelect(
-              label: 'Start Date',
-              value: _dateText(_start),
-              onPressed: () => _pickDate(start: true),
+            child: Builder(
+              builder: (field) => UnderlineSelect(
+                label: 'Start Date',
+                value: _dateText(_start),
+                onPressed: () => _pickDate(field, start: true),
+              ),
             ),
           ),
           const SizedBox(width: AppSpaceTokens.s16),
           Expanded(
-            child: UnderlineSelect(
-              label: 'End Date',
-              value: _dateText(_end),
-              onPressed: () => _pickDate(start: false),
+            child: Builder(
+              builder: (field) => UnderlineSelect(
+                label: 'End Date',
+                value: _dateText(_end),
+                onPressed: () => _pickDate(field, start: false),
+              ),
             ),
           ),
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      UnderlineSelect(
-        label: 'Start Time',
-        value: AppTimeSheet.formatTime(
-          TimeOfDay(hour: _start.hour, minute: _start.minute),
+      Builder(
+        builder: (field) => UnderlineSelect(
+          label: 'Start Time',
+          value: AppTimeSheet.formatTime(
+            TimeOfDay(hour: _start.hour, minute: _start.minute),
+          ),
+          onPressed: () => _pickTime(field),
         ),
-        onPressed: _pickTime,
       ),
       const SizedBox(height: AppSpaceTokens.s24),
       EstimatePanel(

@@ -451,7 +451,17 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ],
               );
             }
-            if (story != null) return _captureCard(context);
+            if (story != null) {
+              final window = CameraWindowLayout.of(
+                MediaQuery.sizeOf(context),
+                MediaQuery.paddingOf(context),
+              );
+              // Landscape (Figma 1024:40666): the camera's own chrome inside
+              // the 9:16 card, as on the phone, never around it at the far
+              // window edges.
+              if (window.landscape) return _captureCardInside(context, window);
+              return _captureCard(context);
+            }
             return _captureStack(
               context,
               MediaQuery.sizeOf(context),
@@ -510,6 +520,53 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           ),
         ),
         Positioned.fill(child: _captureChrome(context, 0, window: layout)),
+      ],
+    );
+  }
+
+  /// The camera in an iPad landscape window: the card over the blurred
+  /// scene with the phone's chrome drawn inside it.
+  Widget _captureCardInside(BuildContext context, CameraWindowLayout layout) {
+    final ready = _camera == _CameraState.ready;
+    return Stack(
+      children: <Widget>[
+        if (ready)
+          Positioned.fill(
+            child: CameraWindowBackdrop(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(context).width,
+                  child: _cameraService.buildPreview(),
+                ),
+              ),
+            ),
+          ),
+        Positioned.fromRect(
+          rect: layout.card,
+          child: ClipRRect(
+            key: CameraWindowLayout.cardKey,
+            borderRadius: BorderRadius.circular(CameraWindowLayout.radius),
+            child: ColoredBox(
+              color: context.appColors.overlayScrim,
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  size: layout.card.size,
+                  padding: EdgeInsets.zero,
+                  viewPadding: EdgeInsets.zero,
+                ),
+                child: Builder(
+                  builder: (inner) => _captureStack(
+                    inner,
+                    layout.card.size,
+                    topInset: AppSpaceTokens.s12,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1057,9 +1114,15 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                     ),
                   ),
                 ),
+                // Landscape (Figma Story Creator iPad landscape, 1024:40666):
+                // the controls sit inside the card, the close and tools at
+                // its top left and the audience and Next along its foot,
+                // never at the far window edges.
                 Positioned(
-                  left: layout.margin - CameraWindowLayout.glyphInset,
-                  top: layout.top,
+                  left: layout.landscape
+                      ? layout.card.left + AppSpaceTokens.s8
+                      : layout.margin - CameraWindowLayout.glyphInset,
+                  top: layout.landscape ? layout.card.top + top : layout.top,
                   child: Column(
                     spacing: AppSpaceTokens.s16,
                     children: <Widget>[
@@ -1073,12 +1136,19 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ),
                 if (layout.landscape)
                   Positioned(
-                    right: layout.margin,
-                    top: layout.top,
-                    bottom: layout.bottom,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: AppSpaceTokens.s24,
+                    left: layout.card.left + AppSpaceTokens.s16,
+                    right:
+                        layout.window.width -
+                        layout.card.right +
+                        AppSpaceTokens.s16,
+                    bottom:
+                        layout.window.height -
+                        layout.card.bottom +
+                        bump +
+                        AppSpaceTokens.s8,
+                    height: CameraWindowLayout.shutterRow,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[audience, next],
                     ),
                   )

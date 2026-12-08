@@ -44,12 +44,17 @@ class YourBodyScreen extends ConsumerStatefulWidget {
     this.onTryLooks,
     this.profile,
     this.showTryLooks = true,
+    this.showBack = true,
     this.platform,
     this.surfaceBuilder = modelViewerSurface,
     super.key,
   });
 
   final VoidCallback? onBack;
+
+  /// The bar's back: off where the page beside it carries the one back of
+  /// the window (the capture result's panes).
+  final bool showBack;
 
   /// "Retake": back into the capture flow.
   final VoidCallback? onRetake;
@@ -105,7 +110,7 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
       // "Built from Your 2 Photos" only over a body that was built.
       eyebrow: withEyebrow ? l10n.yourBodyEyebrow(2) : null,
       heading: l10n.yourBodyHeading,
-      onBack: _back,
+      onBack: widget.showBack ? _back : null,
       backLabel: l10n.bodyBack,
       trailing: withRetake
           ? AppHeaderAction(
@@ -130,8 +135,9 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
 
     return body.when(
       skipLoadingOnReload: true,
+      // No body is built yet: no "Built from Your 2 Photos" over bones.
       loading: () => FitScreenFrame(
-        header: _header(context, withRetake: false),
+        header: _header(context, withRetake: false, withEyebrow: false),
         bottom: const FitBone(height: 52, radius: 12),
         children: <Widget>[_YourBodyBones(drawStage: viewsServed)],
       ),

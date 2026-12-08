@@ -172,26 +172,29 @@ class _VaultLoadError extends ConsumerWidget {
       children: <Widget>[
         _inlineHeader(context),
         Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpaceTokens.s24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    l10n.vaultLoadError,
-                    textAlign: TextAlign.center,
-                    style: typography.body.copyWith(
-                      color: colors.textSecondary,
+          child: YouStatePicture(
+            picture: YouStatePictures.body,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpaceTokens.s24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      l10n.vaultLoadError,
+                      textAlign: TextAlign.center,
+                      style: typography.body.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s16),
-                  Button(
-                    label: l10n.vaultRetry,
-                    kind: ButtonKind.secondary,
-                    onPressed: () => ref.invalidate(vaultViewModelProvider),
-                  ),
-                ],
+                    const SizedBox(height: AppSpaceTokens.s16),
+                    Button(
+                      label: l10n.vaultRetry,
+                      kind: ButtonKind.secondary,
+                      onPressed: () => ref.invalidate(vaultViewModelProvider),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -390,9 +393,12 @@ class _VaultBody extends ConsumerWidget {
           _inlineHeader(context),
           const _UnsavedCapture(),
           Expanded(
-            child: EmptyStateBody(
-              kind: EmptyStateKind.vault,
-              onCta: () => unawaited(_showCaptureOptionsSheet(context, ref)),
+            child: YouStatePicture(
+              picture: YouStatePictures.body,
+              child: EmptyStateBody(
+                kind: EmptyStateKind.vault,
+                onCta: () => unawaited(_showCaptureOptionsSheet(context, ref)),
+              ),
             ),
           ),
         ],
