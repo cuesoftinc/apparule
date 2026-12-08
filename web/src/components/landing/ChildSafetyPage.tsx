@@ -20,7 +20,7 @@ import { Section, SectionHeader } from "./parts";
 const SIDE = "grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]";
 const PAIR = "grid grid-cols-1 gap-3 min-[744px]:grid-cols-2 min-[744px]:gap-4";
 // The Ages and Protections columns share their rows, so both lists start on
-// one line however their titles wrap.
+// one line however their titles wrap; each list is as tall as its rows.
 const WHO = "grid grid-cols-1 gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-4";
 const WHO_COLUMN = "row-span-2 grid min-w-0 grid-rows-subgrid gap-4";
 
@@ -90,6 +90,7 @@ export function ChildSafetyPage() {
                   facts={list.facts}
                   labelledBy={list.id}
                   mark="neutral"
+                  className="self-start"
                 />
               </div>
             ))}
