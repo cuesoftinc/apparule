@@ -21,7 +21,7 @@ import { FaqSection } from "./FaqSection";
 import { FinalCallSection } from "./FinalCallSection";
 import { OpenSourceSections } from "./OpenSourceSections";
 import { SelfHostSection } from "./SelfHostSection";
-import { FAQ, SELF_HOST } from "../open-source-content";
+import { COMMUNITY, FAQ, SELF_HOST } from "../open-source-content";
 
 let events: AnalyticsEvent[] = [];
 
@@ -345,6 +345,20 @@ describe("CommunitySection", () => {
     expect(
       screen.getByText("An open-source product by CueLABS™"),
     ).toBeInTheDocument();
+  });
+
+  it("puts Join and Roadmap inside the one card, with the note under it", () => {
+    render(<CommunitySection />);
+    const card = screen.getByTestId("community-card");
+    expect(
+      within(card).getByRole("link", { name: "Join Discord" }),
+    ).toHaveAttribute("data-variant", "primary");
+    expect(
+      within(card).getByRole("link", { name: "Roadmap →" }),
+    ).toHaveAttribute("data-variant", "ghost");
+    expect(card).toHaveClass("rounded-(--ln-radius-card)", "bg-ln-surface");
+    expect(within(card).queryByText(COMMUNITY.note)).toBeNull();
+    expect(card.nextElementSibling).toHaveTextContent(COMMUNITY.note);
   });
 });
 
