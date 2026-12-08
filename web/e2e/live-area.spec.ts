@@ -151,6 +151,7 @@ test.describe("events at 1440", () => {
     const place = page.getByRole("dialog", { name: "Location" });
     await place.getByLabel("Venue").fill("Landmark Centre");
     await place.getByLabel("City").fill("Lagos");
+    await place.getByLabel("Country").fill("Nigeria");
     await place.getByRole("button", { name: "Done" }).click();
     await page.getByRole("button", { name: "Publish Event" }).click();
     await page.waitForURL(/\/dashboard\/events\/evt-/);
