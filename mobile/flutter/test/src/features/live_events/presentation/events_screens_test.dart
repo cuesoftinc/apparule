@@ -358,6 +358,7 @@ void main() {
       );
       expect(find.text('Watch Live'), findsNothing);
       expect(find.text('Live now'), findsNothing);
+      expect(find.textContaining('Live now'), findsNothing);
       expect(find.text('Find Other Events'), findsOneWidget);
     });
 
