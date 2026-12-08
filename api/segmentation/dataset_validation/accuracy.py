@@ -541,13 +541,14 @@ def compare(args) -> dict:
         wide = standins["wide"]
         routes = tune_routes(recs["wide"], wide["truths"], wide["ids"]["tune"], base, meta)
         tuned = base | {n: r["route"] for n, r in routes.items()}
+        base_est = {k: as_estimates(v, base) for k, v in recs.items()}
         tuned_est = {k: as_estimates(v, tuned) for k, v in recs.items()}
-        gates = {mode: fit_gate(tuned_est["wide"], wide["truths"], wide["ids"]["tune"], guess[mode], mode) for mode in ("exact", "self")}
+        gates = {mode: fit_gate(base_est["wide"], wide["truths"], wide["ids"]["tune"], guess[mode], mode) for mode in ("exact", "self")}
         model_out: dict = {"truth_pose": meta.get("truth_pose", "front"), "routes": routes, "gates": gates, "standins": {}, "synthetic": {}}
         for k, sd in standins.items():
-            est = {"training routes": as_estimates(recs[k], base), "tuned routes": tuned_est[k]}
+            est = {"training routes": base_est[k], "tuned routes": tuned_est[k]}
             for mode in ("exact", "self"):
-                est[f"typed weight ({mode})"] = apply_gate(tuned_est[k], sd["truths"], gates[mode], mode)
+                est[f"typed weight ({mode})"] = apply_gate(base_est[k], sd["truths"], gates[mode], mode)
             model_out["standins"][k] = score_ansur(est, sd["truths"], tables, sd["ids"]["score"], sd["down"])
         for s, truths in synth_truths.items():
             path = args.pred / f"{tag}-{s}.jsonl"
@@ -562,13 +563,12 @@ def compare(args) -> dict:
 
 
 def write_tuning(model_dir: Path, result: dict, tag: str) -> None:
-    """Writes the routes tuned on the wide stand-ins' tune half and the typed-weight gate (reported height and weight) into a model's meta."""
+    """Writes the typed-weight gate fitted on the wide stand-ins' tune half (reported height and weight, the inputs a customer types) into a
+    model's meta. The routes stay the ones training chose on synthetic captures: tuning them on the stand-ins moved no scored MAE by more
+    than its noise (docs/measurement/real-people-accuracy.md)."""
     path = model_dir / "meta.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
     m = result["models"][tag]
-    meta["source_trained"] = meta.get("source_trained", meta["source"])
-    meta["source"] = meta["source_trained"] | {n: r["route"] for n, r in m["routes"].items()}
-    meta["source_tuning"] = "routes kept or changed on the tune half of the ANSUR II stand-ins fitted in the wide ranges (dataset_validation/accuracy.py)"
     gate = m["gates"]["self"]
     meta["weight_gate"] = {
         "sigmas": gate["sigmas"],
@@ -593,6 +593,7 @@ def standin_table(block: dict, before: dict | None, weighted: dict | None) -> st
         "With weight",
         "Height-and-weight guess",
         "Stand-in body against tape",
+        "Photo reading against stand-in",
     ]
     rows = []
     for n, m in block["measures"].items():
@@ -613,8 +614,28 @@ def standin_table(block: dict, before: dict | None, weighted: dict | None) -> st
                 wm["estimate_vs_tape"]["verdict"] if wm else "",
                 f"{m['guess_vs_tape']['mae']['value']:.2f}",
                 f"{m['standin_vs_tape']['mae']['value']:.2f}" if "standin_vs_tape" in m else "",
+                f"{m['estimate_vs_standin']['mae']['value']:.2f}" if "estimate_vs_standin" in m else "",
             ]
         )
+    return md(head, rows)
+
+
+def steps_table(res: dict, key: str, mode: str, sex: str, steps: list[tuple[str, str, str]]) -> str:
+    """One stand-in set, height and sex: the MAE [95% CI] and verdict after each step (label, model tag, variant), the before first."""
+    k = f"{mode}/{sex}"
+    before = res["before"].get(key, {}).get(k)
+    blocks = [(label, res["models"][tag]["standins"][key]["estimators"][variant].get(k)) for label, tag, variant in steps]
+    names = list(blocks[0][1]["measures"])
+    head = ["Measure", "Target (cm)", "Before"] + [label for label, _ in blocks]
+    rows = []
+    for n in names:
+        b = (before or {}).get("measures", {}).get(n)
+        row = [f"`{n}`", f"{target_of(n):.1f}", f"{cell(b['estimate_vs_tape'])} {b['estimate_vs_tape']['verdict']}" if b else "not run"]
+        for _, blk in blocks:
+            m = (blk or {}).get("measures", {}).get(n)
+            row.append(f"{cell(m['estimate_vs_tape'])} {m['estimate_vs_tape']['verdict']}" if m else "withheld")
+        rows.append(row)
+    rows.append(["**counts**", "", fmt_counts(counts(before)) if before else ""] + [fmt_counts(counts(blk)) if blk else "" for _, blk in blocks])
     return md(head, rows)
 
 
@@ -653,7 +674,7 @@ def counts_table(res: dict, tags: list[str]) -> str:
                 b = res["before"].get(key, {}).get(k)
                 row = [key, HEIGHT_LABEL[mode], sex, fmt_counts(counts(b)) if b else "not run"]
                 for t in tags:
-                    row.append(fmt_counts(counts(res["models"][t]["standins"][key]["estimators"]["tuned routes"][k])))
+                    row.append(fmt_counts(counts(res["models"][t]["standins"][key]["estimators"]["training routes"][k])))
                 wblock = res["models"][tags[-1]]["standins"][key]["estimators"][f"typed weight ({mode})"].get(k)
                 row.append(fmt_counts(counts(wblock)) + f", {len(wblock['measures'])} released" if wblock else "")
                 rows.append(row)
@@ -666,18 +687,18 @@ def fmt_counts(c: dict[str, int]) -> str:
 
 def render(res: dict, tag: str, tags: list[str]) -> str:
     """Every table of the round-2 report from a `compare` result."""
-    out = ["<!-- written by `python -m dataset_validation.accuracy tables` -->", "", "Meets / unresolved / misses (tuned routes):", "", counts_table(res, tags), ""]
+    out = ["<!-- written by `python -m dataset_validation.accuracy tables` -->", "", "Meets / unresolved / misses:", "", counts_table(res, tags), ""]
     m = res["models"][tag]
     for key in STANDINS:
         for mode in ("exact", "self"):
             for sex in TEMPLATES:
                 k = f"{mode}/{sex}"
                 est = m["standins"][key]["estimators"]
-                blk = est["tuned routes"][k]
+                blk = est["training routes"][k]
                 out += [f"#### {key} stand-ins, {HEIGHT_LABEL[mode]}, {sex} (answered {blk['answered']} of {blk['subjects']})", ""]
                 out += [standin_table(blk, res["before"].get(key, {}).get(k), est[f"typed weight ({mode})"].get(k)), ""]
     for s, block in m["synthetic"].items():
-        for k, after in block["estimators"]["tuned routes"].items():
+        for k, after in block["estimators"]["training routes"].items():
             mode, sex = k.split("/")
             bs = res.get("before_synth", {}).get(s, {})
             got, scored = within(after, None)
@@ -742,7 +763,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.stage == "tune":
         write_tuning(args.model, json.loads(args.results.read_text(encoding="utf-8")), args.tag)
-        print(f"wrote the tuned routes and the weight gate into {args.model / 'meta.json'}", file=sys.stderr)
+        print(f"wrote the weight gate into {args.model / 'meta.json'}", file=sys.stderr)
         return 0
     return 2
 

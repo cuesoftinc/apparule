@@ -247,7 +247,7 @@ body at start and stops there when the weights are missing. A measured result ca
 - **Model** (`anny_fit/regress.py`, `anny_fit/train.py`): one small MLP ensemble predicts all 24 measures directly and
   eight Anny shape parameters (age, muscle, weight, proportions, cup size, firmness, two race shares). Weights are a plain
   `net.npz` and `meta.json` in a models folder outside the repository (`ANNY_FIT_MODELS`, default
-  `~/work/apparule-ml/models/anny_fit_v1`); `make anny-fit-train` builds it. Each training capture is shown at its exact
+  `~/work/apparule-ml/models/anny_fit_v1_r2`, the model trained on the arms-down truth); `make anny-fit-train` builds it. Each training capture is shown at its exact
   stature and at two typed heights (off by up to 2 cm, rounded to a cm or an inch), so the model learns the typed height's noise.
 - **Refinement** (`anny_fit/refine.py`, `camera.py`, `observations.py`): the predicted body is held fixed and torch Adam fits,
   per photo, the four arm rotations and the camera (yaw, principal point, distance, height, pitch; one shared field of view) to the

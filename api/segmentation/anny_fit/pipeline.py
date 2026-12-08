@@ -52,7 +52,8 @@ class AnnyFitEstimator:
         self._legacy = Estimator(front, side, height_cm, cal, qc)  # only for the height check, which is the production one
 
     def supports(self, name: str) -> bool:
-        return name in self.result.measures
+        """A measure the weight gate withheld is supported but has no estimate: the pipeline logs it as not estimated and leaves it out."""
+        return name in self.result.measures or name in self.result.withheld
 
     def estimate(self, name: str) -> FitEstimate | None:
         value = self.result.measures.get(name)
