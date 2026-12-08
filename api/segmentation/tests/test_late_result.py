@@ -80,9 +80,11 @@ class FakeConsumer:
         await asyncio.sleep(min(timeout_ms, 50) / 1000)
         return {}
 
-    async def commit(self):
-        for topic in self.topics:
-            self.commits[TopicPartition(topic, 0)] = self.position[topic]
+    def seek(self, tp, offset):
+        self.position[tp.topic] = offset
+
+    async def commit(self, offsets):
+        self.commits.update(offsets)
 
 
 class FakeProducer:
