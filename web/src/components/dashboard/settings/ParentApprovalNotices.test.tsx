@@ -29,6 +29,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ParentApprovalView } from "./ParentApprovalPane";
+import { parentConsentAs } from "@/mocks/parent-consent-fixtures";
 
 function notice(
   id: string,
@@ -65,14 +66,7 @@ const like = notice(
 function heldAccount(email = "mum@example.com") {
   return baseAccount({
     age_band: "13_17",
-    parent_consent: {
-      state: "declined",
-      parent_email: email,
-      sent_at: "2026-12-07T10:00:00Z",
-      expires_at: "2026-12-14T10:00:00Z",
-      expired: false,
-      declined_by: email,
-    },
+    parent_consent: parentConsentAs("declined", { email }),
   });
 }
 
@@ -150,7 +144,9 @@ describe("Parent Approval notices", () => {
     expect(row).toContainElement(address);
     expect(address.className).not.toMatch(/\btruncate\b/);
     expect(address.className).toMatch(/overflow-wrap:anywhere/);
-    expect(screen.getByText("Expires 14 December 2026")).toBeInTheDocument();
+    // Declined: GET /me sends no expiry, so the line says when it was sent.
+    expect(screen.getByText("Sent 7 December 2026")).toBeInTheDocument();
+    expect(screen.queryByText(/^Expires /)).toBeNull();
     // Nothing sits beside the address to squeeze it.
     expect(row.children).toHaveLength(2);
   });

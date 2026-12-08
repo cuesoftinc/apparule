@@ -7,6 +7,10 @@ import userEvent from "@testing-library/user-event";
 import type { ParentConsent } from "@/models";
 import { ApiError } from "@/lib/api";
 import {
+  PARENT_CONSENT_FIXTURES,
+  parentConsentAs,
+} from "@/mocks/parent-consent-fixtures";
+import {
   baseAccount,
   push,
   settingsData,
@@ -40,14 +44,7 @@ function teen(consent: Partial<ParentConsent>) {
   return settingsData({
     account: baseAccount({
       age_band: "13_17",
-      parent_consent: {
-        state: "pending",
-        parent_email: "mum@example.com",
-        sent_at: "2026-12-07T10:00:00Z",
-        expires_at: "2026-12-14T10:00:00Z",
-        expired: false,
-        ...consent,
-      },
+      parent_consent: { ...parentConsentAs("waiting"), ...consent },
     }),
   });
 }
@@ -105,8 +102,8 @@ describe("ParentApprovalPane", () => {
   });
 
   it.each([
-    [{ state: "declined" as const }, /declined your account/],
-    [{ expired: true }, /expired\. Send them a new one/],
+    [parentConsentAs("declined"), /declined your account/],
+    [parentConsentAs("expired"), /expired\. Send them a new one/],
     [{ sent_at: null, parent_email: null }, /We have not emailed/],
   ])("each wait names its reason (%o)", (consent, text) => {
     data = teen(consent);
@@ -134,7 +131,7 @@ describe("ParentApprovalPane", () => {
   });
 
   it("after a decline only the parent who declined can be asked", async () => {
-    data = teen({ state: "declined", declined_by: "mum@example.com" });
+    data = teen(parentConsentAs("declined"));
     render(<ParentApprovalPane />);
     const field = screen.getByLabelText("Parent or Guardian Email");
     expect(field).toHaveValue("mum@example.com");
@@ -199,5 +196,37 @@ describe("ParentApprovalPane", () => {
       screen.getByText("Your parent or guardian approved your account."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send New Link" })).toBeNull();
+  });
+});
+
+// The Sent To line follows what GET /me sends: an open link shows when it
+// expires; once a parent answered (the API sends no expires_at) it shows when
+// it was sent; a forgotten address shows no line.
+describe("Sent To", () => {
+  const want: Record<string, RegExp | null> = {
+    waiting: /^Expires 14 December 2026$/,
+    declined: /^Sent 7 December 2026$/,
+    "asked-again": /^Expires 14 December 2026$/,
+    expired: /^Sent 7 December 2026$/,
+    forgotten: null,
+    approved: /^Sent 7 December 2026$/,
+  };
+  it.each(PARENT_CONSENT_FIXTURES)("%s", (kind) => {
+    data = teen(parentConsentAs(kind));
+    render(<ParentApprovalPane />);
+    const row = screen.queryByTestId("parent-consent-sent-to");
+    const line = want[kind];
+    if (line === null) {
+      expect(row).toBeNull();
+      return;
+    }
+    expect(row).not.toBeNull();
+    const notes = Array.from(row!.querySelectorAll("span")).map(
+      (s) => s.textContent ?? "",
+    );
+    expect(notes.some((t) => line.test(t))).toBe(true);
+    expect(notes.some((t) => /^Expires /.test(t))).toBe(
+      line.source.includes("Expires"),
+    );
   });
 });

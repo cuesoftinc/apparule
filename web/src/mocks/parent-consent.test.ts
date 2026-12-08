@@ -1,6 +1,10 @@
 // The TEST_MODE parent consent mirrors the API's rules.
 import { describe, expect, it } from "vitest";
 import { MockStore } from "./store";
+import {
+  PARENT_CONSENT_FIXTURES,
+  parentConsentAs,
+} from "./parent-consent-fixtures";
 
 describe("mock parent consent", () => {
   it("13 to 17 waits with the parent's address; the own address is refused", () => {
@@ -97,4 +101,39 @@ describe("mock notices for a held account", () => {
     store.accountByUsername(me.username).parent_consent!.state = "approved";
     expect(store.notificationsFor(me.username).length).toBe(before + 1);
   });
+});
+
+// GET /me (accounts.go parentConsentOf) sends expires_at only for a link no
+// parent answered; a declined or approved account has none, and a forgotten
+// address is null. The TEST_MODE hold states follow it.
+describe("parent consent fixtures", () => {
+  it.each(PARENT_CONSENT_FIXTURES)(
+    "%s is shaped as GET /me sends it",
+    (kind) => {
+      const c = parentConsentAs(kind);
+      const answered = c.state === "approved" || c.state === "declined";
+      expect(c.expires_at === null).toBe(answered);
+      if (answered) expect(c.expired).toBe(false);
+      expect(c.parent_email === null).toBe(kind === "forgotten");
+      expect(c.declined_by !== null).toBe(
+        kind === "declined" || kind === "asked-again",
+      );
+      const store = new MockStore();
+      const me = store.me("kiki.adeyemi");
+      expect(
+        store.setParentConsentAs(me.username, kind).parent_consent,
+      ).toEqual(c);
+      // The answer or the expiry comes with its notice, as the API writes it.
+      const want = {
+        approved: "parent_consent_approved",
+        declined: "parent_consent_declined",
+        expired: "parent_consent_expired",
+      }[kind as string];
+      const kinds = store
+        .notificationsFor(me.username)
+        .filter((n) => n.kind.startsWith("parent_consent_"))
+        .map((n) => n.kind);
+      expect(kinds).toEqual(want ? [want] : []);
+    },
+  );
 });

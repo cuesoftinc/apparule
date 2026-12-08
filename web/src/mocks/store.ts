@@ -33,6 +33,10 @@ import { PARENT_CONSENT_NOTICES, canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { currencyExponent } from "@/lib/format";
 import { MockApiError } from "./http";
+import {
+  parentConsentAs,
+  type ParentConsentFixture,
+} from "./parent-consent-fixtures";
 import { seedChat, type ChatState } from "./messages-store";
 import {
   seedStories,
@@ -165,6 +169,24 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
  * Notification kind → the pref that gates it (pages.md B7 Notifications). The
  * parent approval notices are about the account itself and always go.
  */
+/** The notice each parent approval state comes with, worded as the API's. */
+const PARENT_NOTICE_OF: Partial<
+  Record<ParentConsentFixture, { kind: NotificationKind; text: string }>
+> = {
+  approved: {
+    kind: "parent_consent_approved",
+    text: "Your parent or guardian approved your account. You can now post, message, measure and order.",
+  },
+  declined: {
+    kind: "parent_consent_declined",
+    text: "Your parent or guardian declined your account. You can ask them again from Parent Approval.",
+  },
+  expired: {
+    kind: "parent_consent_expired",
+    text: "The link we emailed your parent or guardian expired. Send a new one from Parent Approval.",
+  },
+};
+
 const KIND_TO_PREF: Partial<Record<NotificationKind, keyof NotificationPrefs>> =
   {
     quote: "quotes",
@@ -524,6 +546,34 @@ export class MockStore {
     account.age_band = "13_17";
     if (account.parent_consent?.state !== "approved")
       account.parent_consent = sent;
+    return deepClone(account);
+  }
+
+  /**
+   * TEST_MODE: put a 13 to 17 account in one parent approval state, shaped
+   * as GET /me sends it (parent-consent-fixtures), for pictures and journeys.
+   */
+  setParentConsentAs(
+    username: string,
+    kind: ParentConsentFixture,
+    opts: { email?: string; sentAt?: string } = {},
+  ): Account {
+    const account = this.accountByUsername(username);
+    account.age_band = "13_17";
+    account.parent_consent = parentConsentAs(kind, opts);
+    // The notice the API writes with the answer or the expiry
+    // (glue_agebands.go DecideParentConsent and the sweep).
+    const notice = PARENT_NOTICE_OF[kind];
+    if (notice) {
+      this.notify({
+        account_id: account.id,
+        kind: notice.kind,
+        payload_ref: account.username,
+        text: notice.text,
+        actor: null,
+        thumb_url: null,
+      });
+    }
     return deepClone(account);
   }
 

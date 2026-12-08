@@ -39,19 +39,12 @@ vi.mock("@/components/ui/NavRail", () => ({
 vi.mock("./PhoneChrome", () => ({ PhoneTabBar: () => null }));
 
 import { DashboardShell } from "./DashboardShell";
+import { parentConsentAs } from "@/mocks/parent-consent-fixtures";
 
 function teen(consent: Partial<ParentConsent>): Account {
   return baseAccount({
     age_band: "13_17",
-    parent_consent: {
-      state: "pending",
-      parent_email: "mum@example.com",
-      sent_at: "2026-12-07T10:00:00Z",
-      expires_at: "2026-12-14T10:00:00Z",
-      expired: false,
-      declined_by: null,
-      ...consent,
-    },
+    parent_consent: { ...parentConsentAs("waiting"), ...consent },
   });
 }
 
@@ -62,11 +55,10 @@ beforeEach(() => {
 describe("DashboardShell hold", () => {
   it.each([
     ["waiting", {}],
-    [
-      "declined",
-      { state: "declined" as const, declined_by: "mum@example.com" },
-    ],
-    ["expired", { expired: true }],
+    ["declined", parentConsentAs("declined")],
+    ["asked again", parentConsentAs("asked-again")],
+    ["expired", parentConsentAs("expired")],
+    ["forgotten", parentConsentAs("forgotten")],
   ])("a %s teen sees only Parent Approval", (_, consent) => {
     account = teen(consent);
     render(
