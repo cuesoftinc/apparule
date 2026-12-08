@@ -53,7 +53,15 @@ void main() {
         expect(find.byType(NotificationsSplit), findsOneWidget);
         expect(first.left, AdaptiveMetrics.splitStart);
         expect(first.width, NotificationsSplit.listWidth(room));
-        expect(first.width, greaterThanOrEqualTo(kPaneMin));
+        // The list gives the post its room on the narrowest iPad (C84).
+        expect(
+          first.width,
+          greaterThanOrEqualTo(NotificationsSplit.listMin),
+        );
+        expect(
+          room - first.width,
+          greaterThanOrEqualTo(NotificationsSplit.postMin),
+        );
         expect(
           tester.widget<SplitPanes>(find.byType(SplitPanes)).divider,
           isFalse,
@@ -131,7 +139,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('the post fills its pane to the window edge', (
+      testWidgets('the whole post shows on one screen, centred in its pane', (
         tester,
       ) async {
         await _open(tester, size);
@@ -144,9 +152,24 @@ void main() {
           size.height,
         );
         final post = tester.getRect(find.byType(PostDetailScreen));
-        expect(post.left, pane.left + NotificationsSplit.postInset);
-        expect(post.right, pane.right - NotificationsSplit.postInset);
+        expect(post.center.dx, closeTo(pane.center.dx, 1));
         expect(post.width, lessThanOrEqualTo(NotificationsSplit.postColumn));
+        expect(
+          post.width,
+          greaterThanOrEqualTo(NotificationsSplit.postMin),
+          reason: 'the action row stays on one line',
+        );
+        expect(
+          post.width,
+          lessThanOrEqualTo(
+            NotificationsSplit.postWidth(pane.width, size.height),
+          ),
+        );
+        // The picture, the actions and the caption stand above the fold.
+        expect(
+          tester.getRect(find.textContaining('View all').first).bottom,
+          lessThanOrEqualTo(size.height),
+        );
         final title = tester.getCenter(find.text('Post'));
         expect(title.dx, closeTo(pane.center.dx, 1));
       });

@@ -46,31 +46,62 @@ final Provider<String?> openNotificationPostProvider = Provider<String?>((ref) {
 /// Notifications on an iPad window with room for two panes (portrait too):
 /// the list, and the post a row opened beside it (the first post row is
 /// open until another is chosen). The Figma list pane is 409 of the 1006
-/// beside the rail (300 at the least) and the post fills the pane beside it
-/// (up to [postColumn]), with no line between. While the list loads both
-/// panes show their bones; with nothing in it (Empty, Error) the list's
-/// header runs across the region and the state is centred below (C84).
+/// beside the rail (300 at the least); the post stands centred in the pane
+/// beside it, sized so the whole post (picture, actions, price, caption and
+/// comments) shows on one screen (Figma 958:24964), with no line between.
+/// While the list loads both panes show their bones; with nothing in it
+/// (Empty, Error) the list's header runs across the region and the state is
+/// centred below (C84).
 class NotificationsSplit extends ConsumerWidget {
   const NotificationsSplit({super.key});
 
   /// The list pane's share of the room beside the rail (409 of 1006).
   static const double listShare = 409 / 1006;
 
-  /// The widest the post gets in its pane; the pane is never wider than
-  /// the post and its two 16 sides, so the post reaches the window's edge
-  /// (C84).
+  /// The widest the post gets.
   static const double postColumn = 640;
+
+  /// The narrowest the post gets: its likes, comments, repost and send stay
+  /// on one line beside the hanger (Figma draws it 345 wide).
+  static const double postMin = 340;
+
+  /// The narrowest the list gets when the post needs the room: a row still
+  /// shows its name, a line of its sentence and its picture.
+  static const double listMin = 260;
 
   /// The post's sides inside its pane.
   static const double postInset = AppSpaceTokens.s16;
 
+  /// The height the post draws around its 4:5 picture under the window's
+  /// top inset: the pane's header, the designer row, the actions, the price
+  /// line, two caption lines, the comments link and the time (290 of the
+  /// Figma frame's 744, under its 24 status bar).
+  static const double postChrome = 290;
+
   /// The list pane's width in a pair [width] wide: the Figma share, never
-  /// under 300, and wide enough that the post pane holds no more than the
-  /// post at its widest.
+  /// under 300, wide enough that the post pane holds no more than the post
+  /// at its widest, and narrow enough (down to [listMin]) that the post
+  /// keeps [postMin].
   static double listWidth(double width) {
     final list = listPaneWidth(width, share: listShare);
     final rest = width - postColumn - 2 * postInset;
-    return rest > list ? rest.roundToDouble() : list;
+    final want = rest > list ? rest.roundToDouble() : list;
+    final most = width - postMin;
+    if (want <= most) return want;
+    return most < listMin ? listMin : most;
+  }
+
+  /// The post's width in a pane [pane] wide and [height] high (under the
+  /// window's top inset): as wide as the pane allows, up to [postColumn],
+  /// and no wider than lets its picture and [postChrome] fit the height,
+  /// but never under [postMin] (nor over the pane).
+  static double postWidth(double pane, double height) {
+    final room = pane - 2 * postInset;
+    final fit = ((height - postChrome) * 4 / 5).floorToDouble();
+    var width = room < fit ? room : fit;
+    if (width > postColumn) width = postColumn;
+    if (width < postMin) width = postMin;
+    return width > pane ? pane : width;
   }
 
   @override
@@ -93,18 +124,30 @@ class NotificationsSplit extends ConsumerWidget {
         primary: const NotificationsScreen(inPanes: true),
         secondary: ColoredBox(
           color: colors.bgSurface,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: postInset),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: postColumn),
-              child: open == null
-                  ? const _PostSkeleton()
-                  : PostDetailScreen(
-                      key: ValueKey<String>(open),
-                      postId: open,
-                      embedded: true,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final top = MediaQuery.paddingOf(context).top;
+              final width = postWidth(box.maxWidth, box.maxHeight - top);
+              final inner = MediaQuery.of(context);
+              return Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: width,
+                  child: MediaQuery(
+                    data: inner.copyWith(
+                      size: Size(width, inner.size.height),
                     ),
-            ),
+                    child: open == null
+                        ? const _PostSkeleton()
+                        : PostDetailScreen(
+                            key: ValueKey<String>(open),
+                            postId: open,
+                            embedded: true,
+                          ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -112,8 +155,8 @@ class NotificationsSplit extends ConsumerWidget {
   }
 }
 
-/// The post pane while the list loads: the post's header, picture and
-/// lines as bones.
+/// The post pane while the list loads: under the pane header's room, the
+/// post's designer row, picture and lines as bones.
 class _PostSkeleton extends StatelessWidget {
   const _PostSkeleton();
 
@@ -121,7 +164,7 @@ class _PostSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return const SafeArea(
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s16),
+        padding: EdgeInsets.only(top: 44 + AppSpaceTokens.s8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpaceTokens.s12,
@@ -133,7 +176,10 @@ class _PostSkeleton extends StatelessWidget {
                 AppBone(width: 140, height: 10),
               ],
             ),
-            SizedBox(width: double.infinity, child: AppBone(height: 400)),
+            AspectRatio(
+              aspectRatio: 4 / 5,
+              child: AppBone(height: double.infinity),
+            ),
             AppBone(width: 220, height: 10),
             AppBone(width: 160, height: 10),
           ],
