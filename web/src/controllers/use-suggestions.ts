@@ -7,10 +7,14 @@ import { useCallback, useEffect, useState } from "react";
 import type { UserSummary } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
+import { useOnBlockChange } from "./block-events";
 
 export function useSuggestions() {
   const [rows, setRows] = useState<UserSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  // Bumped by the post-block step, so a blocked designer leaves the list.
+  const [attempt, setAttempt] = useState(0);
+  useOnBlockChange(() => setAttempt((n) => n + 1));
 
   useEffect(() => {
     let cancelled = false;
@@ -27,7 +31,7 @@ export function useSuggestions() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const toggleFollow = useCallback(async (row: UserSummary) => {
     const on = !row.viewer_follows;

@@ -9,7 +9,9 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Ban,
   Bell,
+  Flag,
   Lock,
   Package,
   Ruler,
@@ -45,6 +47,8 @@ import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
+import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
+import { ReportDialog } from "../safety/ReportDialog";
 import { copyText } from "@/lib/copy-text";
 
 export function ProfileView({ username }: { username: string }) {
@@ -72,6 +76,8 @@ export function ProfileView({ username }: { username: string }) {
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
     null,
   );
+  const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
 
   const self = profile?.viewer_is_self ?? account?.username === username;
   const isPrivate = profile?.is_private === true && !self;
@@ -134,6 +140,26 @@ export function ProfileView({ username }: { username: string }) {
     };
   }
 
+  const safetyTarget: BlockTarget | null = profile
+    ? profile.kind === "designer"
+      ? {
+          username,
+          name: profile.designer.display_name,
+          location: profile.designer.location?.city ?? null,
+          avatarUrl: profile.designer.avatar_url,
+        }
+      : {
+          username,
+          name: profile.account.display_name,
+          avatarUrl: profile.account.avatar_url,
+        }
+    : null;
+
+  // A blocked profile reads as unavailable both ways, so the page leaves.
+  const onBlocked = () => {
+    router.push("/dashboard");
+  };
+
   const menu: ProfileMenuEntry[] = self
     ? [
         {
@@ -181,6 +207,17 @@ export function ProfileView({ username }: { username: string }) {
               },
             ]
           : []),
+        {
+          label: "Report Profile",
+          icon: Flag,
+          onSelect: () => setReporting(true),
+        },
+        {
+          label: `Block @${username}`,
+          icon: Ban,
+          destructive: true,
+          onSelect: () => setBlocking(true),
+        },
       ];
 
   const shell = (children: React.ReactNode) => (
@@ -366,6 +403,23 @@ export function ProfileView({ username }: { username: string }) {
           if (!open) setRequestPost(null);
         }}
       />
+      {safetyTarget && !self ? (
+        <>
+          <ReportDialog
+            open={reporting}
+            onOpenChange={setReporting}
+            subject={{ kind: "account", id: username }}
+            blockTarget={safetyTarget}
+            onBlocked={onBlocked}
+          />
+          <BlockDialog
+            open={blocking}
+            onOpenChange={setBlocking}
+            target={safetyTarget}
+            onBlocked={onBlocked}
+          />
+        </>
+      ) : null}
       <UnfollowConfirmSheet
         target={unfollowTarget}
         onOpenChange={(open) => {

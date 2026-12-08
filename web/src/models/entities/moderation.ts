@@ -22,7 +22,9 @@ export type ReportReason =
   | "scam"
   | "minor_safety"
   | "impersonation"
-  | "misleading_ad";
+  | "misleading_ad"
+  /** Staff-only: a block files one, so staff hear of it (Apple 1.2). */
+  | "blocked";
 export type ModerationAction =
   "hide_post" | "hide_story" | "suspend_account" | "dismiss";
 
@@ -74,4 +76,17 @@ export interface ReviewStatus {
   steps: number;
   /** Why it is held, in plain words. */
   reason: string;
+}
+
+/** One row of GET /api/v1/blocks: an account the caller blocked, newest first. */
+export interface BlockedAccount {
+  account: {
+    id: string;
+    username: string;
+    display_name: string;
+    avatar_url: string | null;
+    is_designer?: boolean;
+    verified?: boolean;
+  };
+  blocked_at: string;
 }

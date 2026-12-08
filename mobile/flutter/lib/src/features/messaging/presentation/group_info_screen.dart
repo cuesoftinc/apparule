@@ -201,10 +201,15 @@ class _BodyState extends ConsumerState<_Body> {
         );
         if (done) _refresh();
       case 'report':
-        await showReportSheet(
+        // Block from Sent names the person, as every Block does; the group
+        // survives a block (flows/trust-safety.md §3).
+        final blocked = await showReportSheet(
           context,
           ReportSubject(ReportSubjectKind.account, member.username),
+          blockName: member.displayName,
+          blockImage: seedMediaImageOrNull(member.avatarAsset),
         );
+        if (blocked && mounted) _refresh();
     }
   }
 

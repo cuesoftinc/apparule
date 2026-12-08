@@ -37,7 +37,7 @@ func (p Peer) Restricted(now time.Time) bool {
 
 const peerCols = `a.id::text, a.username, coalesce(nullif(d.display_name, ''), nullif(a.display_name, ''), a.username), a.avatar_url,
 	d.id IS NOT NULL, coalesce(d.verified, false), coalesce(a.age_band, '13_17'),
-	a.suspended_at IS NOT NULL OR a.deletion_state <> 'active', a.messaging_restricted_until, d.id::text`
+	a.suspended_at IS NOT NULL OR a.parent_held IS TRUE OR a.deletion_state <> 'active', a.messaging_restricted_until, d.id::text`
 
 func scanPeer(r pgx.Row) (*Peer, error) {
 	var p Peer
@@ -602,7 +602,7 @@ func SharedAvailable(ctx context.Context, tx pgx.Tx, viewerID string, refs []mod
 	}{
 		{posts, `SELECT id::text FROM post WHERE id = ANY($1::uuid[]) AND hidden_at IS NULL AND playback_state = 'ready'`, nil},
 		{stories, `SELECT s.id::text` + storyFrom + ` WHERE s.id = ANY($1::uuid[]) AND s.deleted_at IS NULL AND NOT s.hidden_by_moderation
-			AND s.expires_at > now() AND (s.author_id = $2::uuid OR (a.suspended_at IS NULL AND NOT app_blocked($2::uuid, a.id) AND ` +
+			AND s.expires_at > now() AND (s.author_id = $2::uuid OR (a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($2::uuid, a.id) AND ` +
 			storyAudienceFor("$2::uuid") + `))`, []any{viewerID}},
 	} {
 		if len(q.ids) == 0 {
@@ -631,10 +631,10 @@ func SharedAvailable(ctx context.Context, tx pgx.Tx, viewerID string, refs []mod
 // PutMessageNotification keeps one unread row per conversation and person:
 // a new message moves it to the top with the new text.
 func PutMessageNotification(ctx context.Context, tx pgx.Tx, n NewNotification) (id string, at time.Time, err error) {
-	err = tx.QueryRow(ctx, `UPDATE notification SET text = $4, actor = $5, created_at = now()
+	err = tx.QueryRow(ctx, `UPDATE notification SET text = $4, actor = $5, actor_account_id = $6, created_at = now()
 		WHERE id = (SELECT id FROM notification WHERE account_id = $1::uuid AND kind = $2 AND payload_ref = $3 AND read_at IS NULL
 			ORDER BY created_at DESC LIMIT 1) RETURNING id::text, created_at`,
-		n.AccountID, n.Kind, n.PayloadRef, n.Text, jsonOrNil(n.Actor)).Scan(&id, &at)
+		n.AccountID, n.Kind, n.PayloadRef, n.Text, jsonOrNil(n.Actor), actorAccount(n.Actor)).Scan(&id, &at)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return InsertNotification(ctx, tx, n)
 	}

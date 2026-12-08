@@ -101,7 +101,7 @@ func commentTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*Report
 func accountTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTarget, error) {
 	t := &ReportTarget{}
 	err := tx.QueryRow(ctx, `SELECT a.id::text, a.username, a.username, a.id FROM account a
-		WHERE (a.id::text = $1 OR lower(a.username) = lower($1)) AND a.suspended_at IS NULL AND NOT app_blocked($2, a.id)`, id, viewerID).
+		WHERE (a.id::text = $1 OR lower(a.username) = lower($1)) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($2, a.id)`, id, viewerID).
 		Scan(&t.SubjectID, &t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 	return t, translate(err)
 }
@@ -115,7 +115,7 @@ func storyTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTa
 	var text *string
 	err := tx.QueryRow(ctx, `SELECT coalesce(s.text_overlay, ''), a.username, a.id, s.object_key, s.poster_object_key`+storyFrom+`
 		WHERE s.id = $2::uuid AND s.deleted_at IS NULL AND NOT s.hidden_by_moderation AND s.expires_at > now()
-			AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)
+			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
 			AND (s.author_id = $1 OR `+storyAudience+`)`, viewerID, id).
 		Scan(&text, &t.Preview.AuthorUsername, &t.OwnerID, &key, &poster)
 	if err != nil {
@@ -144,7 +144,7 @@ func liveTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTar
 		err := tx.QueryRow(ctx, `SELECT c.body, a.username, a.id
 			FROM live_comment c JOIN account a ON a.id = c.author_id JOIN live_stream l ON l.id = c.stream_id`+liveHostJoin+`
 			WHERE c.id = $2 AND NOT c.hidden_by_moderation AND l.status IN ('live', 'ended')
-				AND a.suspended_at IS NULL AND NOT app_blocked(a.id, $1)`+liveVisible, viewerID, rest).
+				AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)`+liveVisible, viewerID, rest).
 			Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 		return t, translate(err)
 	}
@@ -348,6 +348,24 @@ func DeleteEvidence(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]s
 		return err
 	})
 	return keys, err
+}
+
+// ScrubErasedReports blanks the preview of every report whose subject an
+// account deletion erased (subject_erased) once EvidenceHoldDays have passed
+// since the report, open or closed, or sooner once it is closed and no
+// evidence is held on its subject (flows/auth.md §4).
+func ScrubErasedReports(ctx context.Context, tx pgx.Tx) (int64, error) {
+	var n int64
+	err := Bypass(ctx, tx, func() error {
+		tag, err := tx.Exec(ctx, `UPDATE report r SET subject_preview = '{"text": ""}'
+			WHERE r.subject_erased AND r.subject_preview <> '{"text": ""}'::jsonb
+				AND (r.created_at <= now() - make_interval(days => $1)
+					OR r.status <> 'open' AND NOT EXISTS (SELECT 1 FROM evidence_hold h
+						WHERE h.subject_kind = r.subject_kind AND h.subject_id = r.subject_id AND h.held_until > now()))`, EvidenceHoldDays)
+		n = tag.RowsAffected()
+		return err
+	})
+	return n, err
 }
 
 // ExpireEvidence deletes the holds past held_until and returns their copies.

@@ -14,7 +14,7 @@ export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo lo
 SEED_HOST         ?= $(shell ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
 # Stripe's hosted Checkout and Paystack's payout calls emulated: every order and ad currency pays on a phone and payouts release.
 STRIPE_EMULATED = PAYSTACK_CURRENCIES=XOF STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_BASE=http://stripe-emulator:8091 COMMERCE_PAYSTACK_SECRET_KEY=sk_test_local PAYSTACK_BASE_URL=http://paystack-emulator:8092 STRIPE_EMULATOR_URL=http://$$(ipconfig getifaddr en0):8091
-SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
+export SEED_DATABASE_URL ?= postgres://apparule_app:apparule_app@localhost:5432/apparule?sslmode=disable
 SEED_DETECT       ?= 1
 # The seed photographs are about 66 MB, so they stay out of git: seed-images copies them from SEED_IMAGES_SRC.
 SEED_IMAGES_DIR   ?= $(CURDIR)/dev/seed/images
@@ -26,8 +26,8 @@ SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release caption-boxes og og-check web-glyph walker-clip ankara-print \
-        test-common-short check-dd-version verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release caption-boxes og og-check web-glyph walker-clip ankara-print \
+        test-common-short check-dd-version check-deploy-registry test-deploy-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d
 
@@ -76,7 +76,7 @@ seed-reels: ## Build the seed Reels' HLS ladders into dev/seed/reels (SEED_REELS
 seed-local: ## Fill the running local stack with the international synthetic seed: designers, shoppers, posts, orders (local only; safe to rerun)
 	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-local: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }
 	@test -n "$(SEED_HOST)" || { echo "seed-local: set SEED_HOST to this machine's LAN address" >&2; exit 2; }
-	cd api/common && SEED_TARGET=local DATABASE_URL='$(SEED_DATABASE_URL)' STORAGE_DRIVER=s3 \
+	cd api/common && SEED_TARGET=local DATABASE_URL="$$SEED_DATABASE_URL" STORAGE_DRIVER=s3 \
 		STORAGE_BUCKET=apparule-local STORAGE_PREFIX=apparule/local STORAGE_ENDPOINT=localhost:8333 \
 		STORAGE_ACCESS_KEY=minioadmin STORAGE_SECRET_KEY=minioadmin SEED_MEDIA_BASE_URL=http://$(SEED_HOST):8333 \
 		SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_REELS_DIR='$(SEED_REELS_DIR)' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
@@ -171,6 +171,13 @@ ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scen
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
 
+brand-assets: ## Redraw the app icons from the brand sources: mobile PNGs and the iOS icon bundle from assets/brand/src/mark.svg, the dark iOS icon from assets/brand/src/mark-dark.svg, web icon.svg, favicon and apple-touch icon from public/brand/mark.svg (NODE_PATH=<web/node_modules> in a worktree without one)
+	cd mobile/flutter && node tool/gen_brand_assets.mjs && node tool/build_icon_bundle.mjs
+	cd web && node scripts/generate-brand-assets.mjs
+
+store-graphics: ## Redraw the store icons and the Play feature graphic from the Figma frame and the landing HERO (NODE_PATH=<web/node_modules> in a worktree without one)
+	cd mobile/flutter && node tool/gen_store_graphics.mjs
+
 # Store releases of the prod flavor (docs/mobile-release.md); every credential comes from the environment.
 MOBILE_STORE = cd mobile/flutter && FLUTTER=$(FLUTTER) DART=$(DART)
 FLUTTER ?= flutter
@@ -202,6 +209,18 @@ verify: verify-common verify-uploads verify-moderation verify-segmentation verif
 
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
+
+check-deploy-registry: ## Fail when a Cloud Run deploy pulls from anywhere but Artifact Registry by digest, or retries a missing image
+	@scripts/check-deploy-registry.sh
+
+test-deploy-scripts: ## Run the Artifact Registry copy and deploy retry scripts against stub docker and gcloud
+	@scripts/test-deploy-scripts.sh
+
+check-secret-args: ## Fail (exit 3) when a script, Makefile, workflow or process call in JS, TS, Python or Dart passes a token, password or key as a command argument
+	@python3 scripts/check-secret-args.py
+
+test-credential-scripts: ## Run the Play upload and migration preflight against stub curl, gcloud and psql; no secret reaches an argument
+	@scripts/test-credential-scripts.sh
 
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)

@@ -148,6 +148,56 @@ void main() {
       expect(find.text('Live isn’t available yet'), findsOneWidget);
     });
 
+    testWidgets('a part that fails closed draws nothing while loading', (
+      tester,
+    ) async {
+      // A reading gate (create left off) still waits for this session's yes.
+      await _pump(
+        tester,
+        Capability.buyPromotion,
+        report: Capabilities.all,
+        confirmed: false,
+        settled: false,
+      );
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Boosting posts isn’t available'), findsNothing);
+    });
+
+    testWidgets('a cached yes to buying opens nothing', (tester) async {
+      await _pump(
+        tester,
+        Capability.buyPromotion,
+        report: Capabilities.all,
+        confirmed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
+    });
+
+    testWidgets("this session's yes to buying opens the screen", (
+      tester,
+    ) async {
+      await _pump(tester, Capability.buyPromotion, report: Capabilities.all);
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsOneWidget);
+    });
+
+    testWidgets('buying promotion off draws the quiet state', (tester) async {
+      await _pump(
+        tester,
+        Capability.buyPromotion,
+        report: const Capabilities(buyPromotion: false),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Boosting posts isn’t available'), findsOneWidget);
+      expect(
+        find.text('Your existing campaigns stay as they are.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('draws the quiet state, not the child, where the part is off', (
       tester,
     ) async {
@@ -205,7 +255,13 @@ void main() {
                 .toLowerCase();
         expect(text, isNot(contains('soon')), reason: '$capability');
         expect(text, isNot(contains('coming')), reason: '$capability');
-        expect(capability.unavailableTitle, endsWith('yet'));
+        // A part this deployment does not run yet says so; a store build
+        // that may not sell promotion is promised nothing.
+        if (capability == Capability.buyPromotion) {
+          expect(text, isNot(contains('yet')));
+        } else {
+          expect(capability.unavailableTitle, endsWith('yet'));
+        }
       }
     });
   });

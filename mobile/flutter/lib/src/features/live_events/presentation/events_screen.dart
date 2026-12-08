@@ -16,6 +16,7 @@ import 'package:apparule/src/features/live_events/presentation/fashion_week_scre
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,10 +39,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final events = ref.watch(eventsListProvider);
-    final viewer = ref.watch(liveViewerProvider).value;
+    final viewer = ref.watch(signedInViewerProvider).value;
     return LivePage(
       title: l10n.eventsTitle,
-      trailing: viewer != null && viewer.isDesigner
+      trailing: viewer != null && viewer.canHostEvents
           ? AppHeaderAction(
               label: l10n.eventsHost,
               onPressed: () =>
@@ -81,11 +82,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
           _updated[raw.id] ?? raw,
     ];
     final chips = ChipRow.filter(
-      labels: <String>[
-        l10n.eventsFilterAll,
-        l10n.eventsFilterWeek,
-        ...cities,
-      ],
+      labels: <String>[l10n.eventsFilterAll, l10n.eventsFilterWeek, ...cities],
       selected: <int>{index},
       onToggle: (i) => setState(() => _filter = i),
     );

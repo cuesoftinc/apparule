@@ -20,6 +20,11 @@ BUDGET_SECONDS = 150.0
 # next waits PROBE_BACKOFF_SECONDS[n-1] (the last value from then on).
 PROBE_TIMEOUT_SECONDS = 1.0
 PROBE_BACKOFF_SECONDS = (0.5, 1.0, 2.0, 4.0)
+# A probe that answered does not carry the next connect: a fresh connection can still lose its first packets (SYN, TLS
+# or SASL), and aiokafka would wait out its retransmits until request_timeout_ms. A real connect is abandoned after
+# CONNECT_TIMEOUT_SECONDS[n] (n = connects lost so far in this call, the last value from then on) and dialled again on
+# a fresh socket, after the backoff and without another probe, until request_timeout_ms has passed.
+CONNECT_TIMEOUT_SECONDS = (2.0, 4.0, 8.0)
 
 
 async def _dial(host: str, port: int) -> None:
@@ -35,29 +40,43 @@ def _targets(hosts: Sequence[str]) -> list[tuple[str, int]]:
     return out
 
 
+def _gave_up(host: str, port: int, h: "_Host", lost: int, ms: float) -> KafkaConnectionError:
+    if not h.reached:
+        return KafkaConnectionError(f"{host}:{port} did not answer")
+    probed = f"{host}:{port} answered a probe {time.monotonic() - h.reached_at:.0f} s ago"
+    if lost:
+        return KafkaConnectionError(f"{probed}, but {lost} connects were lost in {ms:.0f} ms")
+    return KafkaConnectionError(f"{probed}, but its backoff outlasts {ms:.0f} ms")
+
+
 class _Host:
     def __init__(self) -> None:
         self.lock = asyncio.Lock()
         self.reached = False
+        self.reached_at = 0.0
         self.failures = 0
         self.next_at = 0.0
 
 
 class BrokerGate:
-    """One probe or connect at a time per host:port, a backoff after every failed attempt (kept across calls), and
-    a TCP probe before the first real connect to a host. Ports held per host: 8 in the first 30 s of unanswered
-    attempts (at 0, 1.5, 3.5, 6.5, 11.5, 16.5, 21.5, 26.5 s), 6 in each 30 s after; a connect refused at once frees
-    its port, so it costs at most 10 attempts in 30 s."""
+    """One probe or connect at a time per host:port, a backoff after every failed attempt (kept across calls until a
+    probe answers or a connect lands), and a TCP probe before the first real connect to a host. Per host, the NAT
+    ports held (docs/deployment.md): unanswered probes start 8 in the first 30 s (at 0, 1.5, 3.5, 6.5, 11.5, 16.5,
+    21.5, 26.5 s) and 6 in each 30 s after; once a probe answered, connects that are lost start at most 5 in one
+    request_timeout_ms of 40 s (at 0, 2.5, 7.5, 17.5, 29.5 s); a connect refused at once frees its port, so it costs
+    at most 10 attempts in 30 s."""
 
     def __init__(
         self,
         dial: Callable[[str, int], Awaitable[None]] = _dial,
         timeout: float = PROBE_TIMEOUT_SECONDS,
         backoff: Sequence[float] = PROBE_BACKOFF_SECONDS,
+        connect_timeout: Sequence[float] = CONNECT_TIMEOUT_SECONDS,
     ) -> None:
         self._dial = dial
         self._timeout = timeout
         self._backoff = tuple(backoff)
+        self._connect_timeout = tuple(connect_timeout)
         self._hosts: dict[tuple[str, int], _Host] = {}
         self.attempts = 0
 
@@ -84,7 +103,8 @@ class BrokerGate:
             except (TimeoutError, OSError):
                 self._fail(h)  # a cancelled probe is not a failed one: CancelledError passes through
             else:
-                h.reached = True
+                h.reached, h.reached_at = True, time.monotonic()
+                h.failures, h.next_at = 0, 0.0  # the network answered: the probes' backoff does not hold back a connect
 
     async def reach(self, host: str, port: int, deadline: float) -> bool:
         h = self._host(host, port)
@@ -114,28 +134,39 @@ class BrokerGate:
         return reached
 
     def create_conn(self, real: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
-        """`real` behind the gate; aiokafka connects through create_conn to the bootstrap hosts and every advertised broker."""
+        """`real` behind the gate; aiokafka connects through create_conn to the bootstrap hosts and every advertised broker.
+        A connect that times out is dialled again, after the backoff, until request_timeout_ms has passed; each one is
+        cut to the time left. Giving up raises KafkaConnectionError saying whether, and how long ago, the host answered a probe."""
 
         async def gated(host, port, **kwargs):
             h = self._host(host, port)
             async with h.lock:
-                until = time.monotonic() + kwargs.get("request_timeout_ms", 40000) / 1000
-                if not await self._reach(h, host, port, until):
-                    raise KafkaConnectionError(f"{host}:{port} did not answer")
-                self.attempts += 1
-                connected = False
-                try:
-                    conn = await real(host, port, **kwargs)
-                    connected = True
-                    return conn
-                except TimeoutError:
-                    h.reached = False  # a lost SYN: the network is not ready, probe again
-                    raise
-                finally:
-                    if connected:
-                        h.failures, h.next_at = 0, 0.0
-                    else:
-                        self._fail(h)
+                began = time.monotonic()
+                ms = kwargs.get("request_timeout_ms", 40000)
+                until = began + ms / 1000
+                lost = 0
+                while True:
+                    if not await self._reach(h, host, port, until):
+                        raise _gave_up(host, port, h, lost, ms)
+                    self.attempts += 1
+                    limit = self._connect_timeout[min(lost, len(self._connect_timeout) - 1)]
+                    connected = False
+                    try:
+                        async with asyncio.timeout(min(limit, until - time.monotonic())):
+                            conn = await real(host, port, **kwargs)
+                        connected = True
+                        if lost:
+                            log.info("kafka connect redialled", extra={"broker": f"{host}:{port}", "lost": lost, "waited_s": round(time.monotonic() - began, 1)})
+                        return conn
+                    except TimeoutError as exc:
+                        lost += 1  # the probe answered, so the host stays reached: the next attempt is a real connect
+                        if time.monotonic() >= until:
+                            raise _gave_up(host, port, h, lost, ms) from exc
+                    finally:
+                        if connected:
+                            h.failures, h.next_at = 0, 0.0
+                        else:
+                            self._fail(h)
 
         return gated
 

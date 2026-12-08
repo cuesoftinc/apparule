@@ -10,6 +10,9 @@ import (
 func glueRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
 		"PUT /api/v1/me/age-band":                 h.SetAgeBand,
+		"POST /api/v1/me/parent-consent":          h.RequestParentConsent,
+		"POST /api/v1/parent-consent/open":        h.ParentConsentLink,
+		"POST /api/v1/parent-consent/decision":    h.DecideParentConsent,
 		"GET /api/v1/profiles/{username}/tagged":  h.Tagged,
 		"DELETE /api/v1/posts/{id}/tags/me":       h.UntagSelf,
 		"GET /api/v1/me/under-review":             h.UnderReview,

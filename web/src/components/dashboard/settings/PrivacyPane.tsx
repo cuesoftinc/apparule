@@ -1,16 +1,19 @@
 "use client";
 
 // Privacy and Consent (B7, data-model.md §4): the two opt-in switches, the
-// consent history and the capture-data retention note.
+// blocked accounts with Unblock, the consent history and the capture-data
+// retention note.
 import { useRouter } from "next/navigation";
 import { User } from "lucide-react";
 import type { ConsentRecord } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
+import { BlockedAccountsSection } from "./BlockedAccountsSection";
 import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 
 const DAY = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -97,6 +100,7 @@ export function PrivacyPane() {
               />
             }
           />
+          <BlockedAccountsSection />
           <SectionHead>Consent History</SectionHead>
           {history.length === 0 ? (
             <p className="px-4 py-2 text-body text-text-2">
@@ -116,8 +120,8 @@ export function PrivacyPane() {
             </ul>
           )}
           <p className="px-4 pt-3 text-caption text-text-2">
-            Capture photos are deleted after processing. Measurements stay in
-            your vault until you delete them.
+            {CAPTURE_PHOTOS_NOTE} Measurements stay in your vault until you
+            delete them.
           </p>
         </div>
       )}

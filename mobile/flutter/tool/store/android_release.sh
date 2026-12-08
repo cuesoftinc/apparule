@@ -34,14 +34,15 @@ case "$step" in
     [ -s "$AAB" ] || { echo "no bundle at $AAB: make mobile-android-bundle" >&2; exit 1; }
     if [ -z "${ACCESS_TOKEN:-}" ]; then
       require_env PLAY_SERVICE_ACCOUNT GCLOUD_ACCOUNT
-      ACCESS_TOKEN=$(curl --silent --show-error --fail \
-        --header "Authorization: Bearer $(gcloud auth print-access-token --account="$GCLOUD_ACCOUNT")" \
+      gcloud_token=$(gcloud auth print-access-token --account="$GCLOUD_ACCOUNT") \
+        || { echo "gcloud could not print an access token for $GCLOUD_ACCOUNT" >&2; exit 1; }
+      ACCESS_TOKEN=$(bearer_config "$gcloud_token" | curl --silent --show-error --fail --config - \
         --header 'Content-Type: application/json' \
         --data '{"scope":["https://www.googleapis.com/auth/androidpublisher"],"lifetime":"900s"}' \
         "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${PLAY_SERVICE_ACCOUNT}:generateAccessToken" | jq -er '.accessToken') \
         || { echo "could not mint a Play token as $PLAY_SERVICE_ACCOUNT" >&2; exit 1; }
+      unset gcloud_token
     fi
-    export ACCESS_TOKEN PACKAGE_NAME
     # shellcheck source=play_api.sh
     . tool/store/play_api.sh
     trap discard_edit EXIT

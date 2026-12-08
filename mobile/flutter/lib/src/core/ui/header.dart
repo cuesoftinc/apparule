@@ -289,7 +289,8 @@ extension on AppHeader {
     final typography = theme.extension<AppTypography>()!;
     final ios = resolved.isIos;
     final slotHeight = ios ? 44.0 : 48.0;
-    final slotWidth = trailingWidth > 80 ? trailingWidth : 80.0;
+    final fullSlot = trailingWidth > 80 ? trailingWidth : 80.0;
+    final inset = ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12;
     final titleText = Text(
       (style == AppHeaderStyle.largeTitle ? heading : null) ?? title ?? '',
       maxLines: 1,
@@ -298,24 +299,36 @@ extension on AppHeader {
       style: typography.barTitle.copyWith(color: colors.textPrimary),
     );
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12,
-        vertical: ios ? 0 : 2,
-      ),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: slotWidth,
-            height: slotHeight,
-            child: Align(alignment: Alignment.centerLeft, child: back),
-          ),
-          Expanded(child: titleText),
-          SizedBox(
-            width: slotWidth,
-            height: slotHeight,
-            child: Align(alignment: Alignment.centerRight, child: trailing),
-          ),
-        ],
+      padding: EdgeInsets.symmetric(horizontal: inset, vertical: ios ? 0 : 2),
+      // A pane mid-transition can be narrower than the two slots: they
+      // share what is there (a third each at most) and never overflow.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final room = constraints.maxWidth / 3;
+          final slotWidth = fullSlot < room ? fullSlot : room;
+          return Row(
+            children: <Widget>[
+              SizedBox(
+                width: slotWidth,
+                height: slotHeight,
+                child: ClipRect(
+                  child: Align(alignment: Alignment.centerLeft, child: back),
+                ),
+              ),
+              Expanded(child: titleText),
+              SizedBox(
+                width: slotWidth,
+                height: slotHeight,
+                child: ClipRect(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: trailing,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

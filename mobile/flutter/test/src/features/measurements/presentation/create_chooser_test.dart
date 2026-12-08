@@ -5,6 +5,7 @@ import 'package:apparule/src/features/earnings/presentation/designer_onboarding_
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/boot_app.dart';
@@ -20,6 +21,7 @@ void main() {
     WidgetTester tester, {
     String viewer = 'temi.adeyemi',
     Map<String, Object> preferences = const <String, Object>{},
+    SignedInViewer? signedInViewer,
   }) async {
     await pumpBootedApp(
       tester,
@@ -32,6 +34,7 @@ void main() {
         resolveDelay: Duration.zero,
       ),
       preferences: preferences,
+      signedInViewer: signedInViewer,
     );
     await openCreateChooser(tester);
   }
@@ -101,5 +104,21 @@ void main() {
 
     expect(find.byType(ComposerScreen), findsOneWidget);
     expect(find.byType(DesignerOnboardingScreen), findsNothing);
+  });
+
+  testWidgets('the designer gate is the signed-in account from /me, not the '
+      'payout-account status', (tester) async {
+    await bootAndOpenChooser(
+      tester,
+      signedInViewer: const SignedInViewer(
+        id: 'acct-ada',
+        username: 'ada.okafor',
+        displayName: 'Ada Okafor',
+        isDesigner: true,
+      ),
+    );
+
+    expect(find.text('Share a look with its fit data'), findsOneWidget);
+    expect(find.text('Become a designer to post'), findsNothing);
   });
 }

@@ -2,15 +2,16 @@ import 'dart:async';
 
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
-import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -151,7 +152,7 @@ void main() {
           SingleChildScrollView(
             child: PostFeedCard(post: _ownPost, ring: StoryRingKind.seen),
           ),
-          adsRepository: _Designer(_ownPost.designer.username),
+          signedInViewer: _designer(_ownPost.designer.username),
           overrides: <Override>[report],
         );
         await tester.pump();
@@ -175,7 +176,7 @@ void main() {
         await tester.pumpApp(
           const ReelsScreen(),
           reelRepository: ReelRepositoryFake(),
-          adsRepository: _Designer(first.designer),
+          signedInViewer: _designer(first.designer),
           overrides: <Override>[report],
         );
         // The Reels load, then who is signed in.
@@ -195,16 +196,20 @@ void main() {
 
     // With ads off a Reel's ⋯ is drawn only once who is signed in is known:
     // drawn earlier, the viewer's own Reel would get a ⋯ that opens nothing.
-    Future<(Completer<AdViewer>, String)> whileSignedInIsRead(
+    Future<(Completer<SignedInViewer>, String)> whileSignedInIsRead(
       WidgetTester tester,
     ) async {
       useWindow(tester);
       final first = (await ReelRepositoryFake().reels()).first;
-      final who = Completer<AdViewer>();
+      final who = Completer<SignedInViewer>();
       await tester.pumpApp(
-        const ReelsScreen(),
+        ProviderScope(
+          overrides: <Override>[
+            signedInViewerProvider.overrideWith((ref) => who.future),
+          ],
+          child: const ReelsScreen(),
+        ),
         reelRepository: ReelRepositoryFake(),
-        adsRepository: _PendingViewer(who),
         overrides: <Override>[capabilitiesAre(adsOff)],
       );
       await tester.pump(const Duration(milliseconds: 400));
@@ -217,7 +222,7 @@ void main() {
       tester,
     ) async {
       final (who, designer) = await whileSignedInIsRead(tester);
-      who.complete(AdViewer(username: designer, isDesigner: true));
+      who.complete(_designer(designer));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.bySemanticsLabel('More options'), findsNothing);
@@ -227,7 +232,7 @@ void main() {
       tester,
     ) async {
       final (who, _) = await whileSignedInIsRead(tester);
-      who.complete(const AdViewer(username: 'someone.else', isDesigner: true));
+      who.complete(_designer('someone.else'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.bySemanticsLabel('More options'));
@@ -246,7 +251,7 @@ void main() {
       await tester.pumpApp(
         const ReelsScreen(),
         reelRepository: ReelRepositoryFake(),
-        adsRepository: _Designer(first.designer),
+        signedInViewer: _designer(first.designer),
         overrides: <Override>[changingCapabilities(server)],
       );
       await tester.pump(const Duration(milliseconds: 400));
@@ -267,16 +272,6 @@ void main() {
   });
 }
 
-/// The ads fake whose signed-in account answers when the test says.
-class _PendingViewer extends AdsRepositoryFake {
-  _PendingViewer(this.who);
-
-  final Completer<AdViewer> who;
-
-  @override
-  Future<AdViewer> viewer() => who.future;
-}
-
 /// A designer with no campaigns yet.
 class _NoCampaigns extends AdsRepositoryFake {
   @override
@@ -284,16 +279,14 @@ class _NoCampaigns extends AdsRepositoryFake {
       const <Campaign>[];
 }
 
-/// The ads fake signed in as the designer [username].
-class _Designer extends AdsRepositoryFake {
-  _Designer(this.username);
-
-  final String username;
-
-  @override
-  Future<AdViewer> viewer() async =>
-      AdViewer(username: username, isDesigner: true);
-}
+/// The signed-in adult designer [username], who may advertise.
+SignedInViewer _designer(String username) => SignedInViewer(
+  id: 'acct-$username',
+  username: username,
+  displayName: username,
+  isDesigner: true,
+  isAdult: true,
+);
 
 final Post _ownPost = Post(
   id: 'post-own',
@@ -303,6 +296,7 @@ final Post _ownPost = Post(
     displayName: 'Maison Adaora',
   ),
   caption: 'Corset gown',
+  currency: 'GBP',
   styleTags: const <String>[],
   media: const <PostMedia>[PostMedia(url: '/missing.jpg', altText: 'Gown')],
   likeCount: 3,

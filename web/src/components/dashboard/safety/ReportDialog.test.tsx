@@ -160,7 +160,13 @@ describe("ReportDialog", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Block Atelier Zainab" }),
     );
-    await waitFor(() => expect(block).toHaveBeenCalledWith("atelier.zainab"));
+    // The report's subject is the block's source, for the staff signal.
+    await waitFor(() =>
+      expect(block).toHaveBeenCalledWith("atelier.zainab", {
+        kind: "post",
+        id: "post-1",
+      }),
+    );
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 });

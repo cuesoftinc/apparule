@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 
 import 'package:apparule/src/core/ui/campaign_row.dart';
+import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -9,8 +10,35 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// What the currency picker calls a currency; one it does not name reads
+/// as its symbol. A name table only: the choices are the rate card's.
+const List<({String currency, String name})> _currencyNames =
+    <({String currency, String name})>[
+      (currency: 'NGN', name: 'Naira'),
+      (currency: 'USD', name: 'Dollar'),
+      (currency: 'GBP', name: 'Pound'),
+      (currency: 'EUR', name: 'Euro'),
+      (currency: 'GHS', name: 'Cedi'),
+      (currency: 'KES', name: 'Shilling'),
+      (currency: 'ZAR', name: 'Rand'),
+    ];
+
+/// The currency's name as the picker shows it, or its symbol when unnamed.
+String adCurrencyName(String code) =>
+    _currencyNames.where((c) => c.currency == code).firstOrNull?.name ??
+    currencySymbol(code);
+
+/// The rate card's payable currencies as currency picker rows.
+List<CurrencyChoice> adCurrencyChoices(RateCard? card) => <CurrencyChoice>[
+  for (final c
+      in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
+    CurrencyChoice(currency: c.code, name: adCurrencyName(c.code)),
+];
 
 /// The campaign's creative picture as an image provider, from the engine's
 /// URL or the sample asset.
@@ -71,7 +99,7 @@ class AdListRow extends StatelessWidget {
 /// The campaign row on top of the detail screens: picture, name, status and
 /// the spend line. Tapping goes to [onPressed] (the detail from the review
 /// screens), or nothing on the detail itself.
-class CampaignHeaderRow extends StatelessWidget {
+class CampaignHeaderRow extends ConsumerWidget {
   const CampaignHeaderRow({
     required this.campaign,
     this.onPressed,
@@ -84,11 +112,16 @@ class CampaignHeaderRow extends StatelessWidget {
   final String? spendLine;
 
   @override
-  Widget build(BuildContext context) => CampaignRow(
+  Widget build(BuildContext context, WidgetRef ref) => CampaignRow(
     name: campaign.name,
     status: campaignRowStatus(campaign.status),
     statusLabel: campaignStatusLabel(campaign),
-    spendLine: spendLine ?? campaignSpendLine(campaign),
+    spendLine:
+        spendLine ??
+        campaignSpendLine(
+          campaign,
+          buy: ref.capabilityAllows(Capability.buyPromotion),
+        ),
     image: campaignImage(campaign),
     onPressed: onPressed,
   );
@@ -135,9 +168,7 @@ class AdSummaryRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: (emphasis ? type.label : type.body).copyWith(
                 color: colors.textPrimary,
-                fontFeatures: const <FontFeature>[
-                  FontFeature.tabularFigures(),
-                ],
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ),

@@ -1,7 +1,7 @@
-import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -11,8 +11,8 @@ part 'profile_view_model.g.dart';
 
 /// The own-profile view state: identity from the account repository,
 /// counts off the lists the four tabs show (one source, so a count and its
-/// grid never disagree), the designer-side flag from the earnings
-/// repository. Looks: a designer's published looks, a shopper's saved looks.
+/// grid never disagree), the designer-side flag from the signed-in
+/// account. Looks: a designer's published looks, a shopper's saved looks.
 @freezed
 abstract class OwnProfileState with _$OwnProfileState {
   const factory OwnProfileState({
@@ -33,17 +33,19 @@ class ProfileViewModel extends _$ProfileViewModel {
     final profile = await ref.watch(profileRepositoryProvider).me();
     if (profile == null) return null;
     final posts = ref.watch(postRepositoryProvider);
-    final status = await ref.watch(earningsRepositoryProvider).status();
+    final designer = (await ref.watch(
+      signedInViewerProvider.future,
+    )).isDesigner;
     final followers = await posts.followersOf(profile.username);
     final following = await posts.followingOf(profile.username);
-    final looks = status.enabled
+    final looks = designer
         ? await posts.postsBy(profile.username)
         : await posts.savedPosts();
     return OwnProfileState(
       profile: profile,
       followersCount: followers.length,
       followingCount: following.length,
-      designerEnabled: status.enabled,
+      designerEnabled: designer,
       looks: looks,
     );
   }

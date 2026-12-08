@@ -47,6 +47,15 @@ async def test_push_with_title_and_money_email():
     assert brevo.sent == [("tolu@example.com", "New quote", msg["text"])]
 
 
+async def test_push_reads_push_text_and_the_email_keeps_the_amount():
+    fcm, brevo = FakeFCM(), FakeBrevo()
+    msg = _msg(kind="ad_ended", ref={"kind": "campaign", "id": "c1"}, text="NGN 8,400 of unspent budget was refunded for Lace", push_text="Unspent budget was refunded for Lace")
+    msg["recipient"]["email"] = "tolu@example.com"
+    await Notifier(fcm, brevo).deliver(msg)
+    assert fcm.sent[0]["body"] == "Unspent budget was refunded for Lace"
+    assert brevo.sent == [("tolu@example.com", "Apparule", "NGN 8,400 of unspent budget was refunded for Lace")]
+
+
 async def test_capture_results_go_silent_and_without_email():
     fcm, brevo = FakeFCM(), FakeBrevo()
     msg = _msg(kind="capture_result", ref={"kind": "session", "id": "s1"})

@@ -6,21 +6,24 @@
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   Calendar,
   CalendarDays,
   ChevronLeft,
   CircleAlert,
+  Ellipsis,
   MapPin,
   Users,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
 import type { Load } from "@/controllers/use-live";
 import { formatCount } from "@/lib/format";
@@ -169,6 +172,8 @@ function EventBody({
   failure: string | null;
 }) {
   const { showToast } = useToasts();
+  const router = useRouter();
+  const [reporting, setReporting] = useState(false);
   const phase = eventPhase(event);
   const { when, people } = infoLines(event, phase);
   const city = event.venue?.city ?? "Online";
@@ -200,7 +205,31 @@ function EventBody({
         >
           <ChevronLeft size={24} aria-hidden />
         </Link>
+        {event.is_host ? null : (
+          <button
+            type="button"
+            aria-label="More"
+            onClick={() => setReporting(true)}
+            className="absolute right-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+          >
+            <Ellipsis size={24} aria-hidden />
+          </button>
+        )}
       </div>
+      {reporting ? (
+        <ReportDialog
+          open
+          onOpenChange={setReporting}
+          subject={{ kind: "event", id: event.id }}
+          blockTarget={{
+            username: event.host.username,
+            name: event.host.display_name,
+            avatarUrl: event.host.avatar_url,
+          }}
+          // A blocked host's event reads as unavailable, so the page leaves.
+          onBlocked={() => router.push(EVENTS_HOME)}
+        />
+      ) : null}
       <div className="flex flex-1 flex-col px-4 pt-5">
         <div className="flex items-center gap-4">
           <DateBlock

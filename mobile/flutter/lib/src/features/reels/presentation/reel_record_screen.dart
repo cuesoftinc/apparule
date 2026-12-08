@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
@@ -13,6 +12,8 @@ import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/video/clip_preview.dart';
+import 'package:apparule/src/features/earnings/domain/payout.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
@@ -57,11 +58,23 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   Duration _elapsed = Duration.zero;
   bool _recording = false;
 
+  /// The camera was asked to open (the account is a designer).
+  bool _asked = false;
+
   @override
   void initState() {
     super.initState();
     _service = ref.read(cameraServiceProvider);
-    if (ref.read(viewerPersonaProvider).isDesigner) unawaited(_start());
+    // The camera opens once `GET /me` says the account is a designer.
+    ref.listenManual<AsyncValue<DesignerStatus>>(designerStatusProvider, (
+      _,
+      next,
+    ) {
+      if (!_asked && (next.value?.enabled ?? false)) {
+        _asked = true;
+        unawaited(_start());
+      }
+    }, fireImmediately: true);
   }
 
   @override
@@ -216,7 +229,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final card = StoryCard.of(context);
-    final designer = ref.watch(viewerPersonaProvider).isDesigner;
+    final status = ref.watch(designerStatusProvider);
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.black,
@@ -224,7 +237,27 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
         child: Builder(
           builder: (context) {
             final m = StoryMetrics(context);
-            if (!designer) {
+            if (status case AsyncError() when !status.hasValue) {
+              return _takeover(
+                card,
+                m,
+                StateMessage(
+                  kind: StateMessageKind.error,
+                  icon: LucideIcons.circleAlert,
+                  title: l10n.deleteAccountLoadFailedTitle,
+                  body: l10n.homeErrorBody,
+                  actionLabel: l10n.homeTryAgain,
+                  onAction: () => ref.invalidate(designerStatusProvider),
+                ),
+                close: MediaAction(
+                  kind: MediaActionKind.close,
+                  layout: MediaActionLayout.rail,
+                  onPressed: _close,
+                  semanticLabel: l10n.storyCloseLabel,
+                ),
+              );
+            }
+            if (status.value case DesignerStatus(enabled: false)) {
               return _takeover(
                 card,
                 m,

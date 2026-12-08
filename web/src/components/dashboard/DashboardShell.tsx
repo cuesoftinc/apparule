@@ -3,7 +3,11 @@
 // Dashboard shell (pages.md Part B chrome): left NavRail (the 72px icon rail
 // from 768px that opens to 244 over the content while hovered or focused),
 // the floating phone tab bar below 768px,
-// auth guard, the Messages unread dot (MI-16 — unread order notifications,
+// auth guard, the age step for an account that has not answered it, the
+// Parent Approval screen alone for a held account (13 to 17, no parent's
+// approval yet: nothing else is mounted, so it calls only what the API
+// leaves open to it, its notices among them), the
+// Messages unread dot (MI-16 — unread order notifications,
 // clears on tab visit), the creators (the rail's Create pillar opens the
 // Create menu: Story, Look, Reel), and the single <main> landmark every
 // screen renders into.
@@ -13,15 +17,20 @@ import { useAuth } from "@/auth/AuthContext";
 import { useNotifications } from "@/controllers/use-notifications";
 import { NavRail, DEFAULT_NAV_ITEMS } from "@/components/ui/NavRail";
 import { Spinner } from "@/components/ui/Spinner";
+import { AgeStep } from "@/components/parent-consent/AgeStep";
+import { ParentHold } from "@/components/parent-consent/ParentHold";
+import { waitingForParent } from "@/components/parent-consent/parent-consent-copy";
 import { CreatorsProvider } from "@/components/create/CreatorsProvider";
 import { PhoneTabBar } from "./PhoneChrome";
 import { ToastProvider } from "./toast-context";
+import { PARENT_CONSENT_PENDING } from "@/lib/api";
 import { ShellChromeProvider } from "./shell-chrome";
 import { useCreators } from "@/components/create/CreatorsProvider";
 import {
   CapabilitiesProvider,
   useCapability,
 } from "@/controllers/use-capabilities";
+import { FxRatesProvider } from "@/controllers/use-fx-rates";
 
 /** The pressed control: an element, or the click event a plain onClick passes. */
 function anchorOf(pressed: unknown): HTMLElement | null {
@@ -85,20 +94,31 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     <CapabilitiesProvider>
       <ToastProvider>
         <CreatorsProvider>
-          <ShellFrame>{children}</ShellFrame>
+          <ShellGate>{children}</ShellGate>
         </CreatorsProvider>
       </ToastProvider>
     </CapabilitiesProvider>
   );
 }
 
-function ShellFrame({ children }: { children: ReactNode }) {
+/**
+ * A refusal for a held account (an approval the account had not read yet)
+ * reads the account again, and the gate moves it to Parent Approval.
+ */
+function useParentConsentRefusals() {
+  const { refreshAccount } = useAuth();
+  useEffect(() => {
+    const onRefused = () => void refreshAccount();
+    window.addEventListener(PARENT_CONSENT_PENDING, onRefused);
+    return () => window.removeEventListener(PARENT_CONSENT_PENDING, onRefused);
+  }, [refreshAccount]);
+}
+
+/** The auth guard, the age step and the hold, before any of the app mounts. */
+function ShellGate({ children }: { children: ReactNode }) {
   const { status, account } = useAuth();
-  const creators = useCreators();
   const router = useRouter();
-  const pathname = usePathname();
-  const { ordersBadge, unreadCount, markOrderKindsRead } = useNotifications();
-  const reelsOn = useCapability("reels");
+  useParentConsentRefusals();
 
   // Auth guard: the dashboard is the authenticated app (web-implementation
   // §4) — signed-out visitors land on /signin.
@@ -107,6 +127,45 @@ function ShellFrame({ children }: { children: ReactNode }) {
       router.replace("/signin");
     }
   }, [status, router]);
+
+  if (status === "loading" || status === "signed_out") {
+    return (
+      <main
+        aria-busy="true"
+        className="flex min-h-screen items-center justify-center"
+      >
+        <Spinner size={28} kind="gradient" />
+        <span className="sr-only">Loading…</span>
+      </main>
+    );
+  }
+
+  // The age step comes before the app, as on the phone: an account the API
+  // has no band for (null; older mocks leave the field out) answers it first.
+  if (account && account.age_band === null) {
+    return <AgeStep />;
+  }
+
+  if (
+    account?.age_band === "13_17" &&
+    waitingForParent(account.parent_consent)
+  ) {
+    return <ParentHold />;
+  }
+
+  return (
+    <FxRatesProvider>
+      <ShellFrame>{children}</ShellFrame>
+    </FxRatesProvider>
+  );
+}
+
+function ShellFrame({ children }: { children: ReactNode }) {
+  const { account } = useAuth();
+  const creators = useCreators();
+  const pathname = usePathname();
+  const { ordersBadge, unreadCount, markOrderKindsRead } = useNotifications();
+  const reelsOn = useCapability("reels");
 
   // MI-16: the Orders badge clears on tab visit. Marking flips the badge to
   // 0, so the guard prevents re-runs (no loop despite the changing callback).
@@ -151,18 +210,6 @@ function ShellFrame({ children }: { children: ReactNode }) {
   // An open chat owns the whole phone screen: no floating tab bar over the
   // composer (pages.md D-7, Chat frames at 390).
   const phoneChat = /^\/dashboard\/messages\/[^/]+/.test(pathname);
-
-  if (status === "loading" || status === "signed_out") {
-    return (
-      <main
-        aria-busy="true"
-        className="flex min-h-screen items-center justify-center"
-      >
-        <Spinner size={28} kind="gradient" />
-        <span className="sr-only">Loading…</span>
-      </main>
-    );
-  }
 
   return (
     <div className="flex min-h-screen bg-bg">

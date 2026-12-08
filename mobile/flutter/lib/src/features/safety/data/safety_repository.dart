@@ -10,11 +10,16 @@ abstract class SafetyRepository {
     String? detail,
   });
 
-  Future<void> block(String username);
+  /// Blocks [username]. [from] is the content the block was made from; the
+  /// API files it with the block's staff signal (Apple guideline 1.2).
+  Future<void> block(String username, {ReportSubject? from});
 
   Future<void> unblock(String username);
 
   Future<bool> isBlocked(String username);
+
+  /// Every account the viewer blocked, newest block first.
+  Future<List<BlockedAccount>> blocked();
 
   /// The viewer's messaging restriction, if one is active.
   Future<MessagingRestriction?> restrictionFor(String username);
@@ -36,6 +41,12 @@ final safetyRepositoryProvider = Provider<SafetyRepository>(
     'safetyRepositoryProvider is overridden by fakeRepositoryOverrides',
   ),
 );
+
+/// The Blocked Accounts list (Settings, Privacy and Consent).
+final FutureProvider<List<BlockedAccount>> blockedAccountsProvider =
+    FutureProvider.autoDispose<List<BlockedAccount>>(
+      (ref) => ref.watch(safetyRepositoryProvider).blocked(),
+    );
 
 /// The viewer's items under review; the own profile points at the first.
 final FutureProvider<List<ReviewItem>> underReviewListProvider =

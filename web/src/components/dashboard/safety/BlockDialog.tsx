@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useBlock } from "@/controllers/use-moderation";
 import { Avatar } from "@/components/ui/Avatar";
+import { useOptionalToasts } from "../toast-context";
 import { DialogAction } from "../vault/DialogAction";
 import { VaultDialog } from "../vault/VaultDialog";
 import { BannerRow } from "./BannerRow";
@@ -21,7 +22,13 @@ export interface BlockDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   target: BlockTarget;
-  /** Called once the account is blocked, before the dialog closes. */
+  /** The content the block is made from; the staff signal names it. */
+  from?: { kind: string; id: string } | null;
+  /**
+   * Called once the account is blocked, before the dialog closes: a page that
+   * is the blocked person's leaves. Every listing screen has already reloaded
+   * through the post-block step, and the "You blocked @x" toast shows.
+   */
   onBlocked?: (target: BlockTarget) => void;
 }
 
@@ -29,9 +36,11 @@ export function BlockDialog({
   open,
   onOpenChange,
   target,
+  from,
   onBlocked,
 }: BlockDialogProps) {
   const { working, block } = useBlock();
+  const toasts = useOptionalToasts();
   const [failed, setFailed] = useState(false);
 
   const change = (next: boolean) => {
@@ -43,7 +52,11 @@ export function BlockDialog({
     if (working) return;
     setFailed(false);
     try {
-      await block(target.username);
+      await block(
+        target.username,
+        from ?? { kind: "account", id: target.username },
+      );
+      toasts?.showToast({ message: `You blocked @${target.username}` });
       onBlocked?.(target);
       change(false);
     } catch {

@@ -183,14 +183,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 cover: livePicture(event.coverAsset),
                 onBack: () => leaveScreen(context),
                 backLabel: l10n.liveBack,
-                onMore: event.isHost
-                    ? null
-                    : () => unawaited(
-                        showReportSheet(
-                          context,
-                          ReportSubject(ReportSubjectKind.event, event.id),
-                        ),
-                      ),
+                onMore: event.isHost ? null : () => unawaited(_report(event)),
                 moreLabel: l10n.reportMoreLabel,
               ),
               Padding(
@@ -312,6 +305,18 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         ),
       ],
     );
+  }
+
+  // A blocked host's event reads as unavailable, so the page leaves, as after
+  // a direct block.
+  Future<void> _report(Event event) async {
+    final blocked = await showReportSheet(
+      context,
+      ReportSubject(ReportSubjectKind.event, event.id),
+      blockUsername: event.host.isEmpty ? null : event.host,
+      blockName: event.hostName,
+    );
+    if (blocked && mounted) leaveScreen(context);
   }
 
   Future<void> _answer(Event event, Rsvp value) async {

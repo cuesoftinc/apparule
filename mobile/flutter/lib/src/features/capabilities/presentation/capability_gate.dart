@@ -25,6 +25,9 @@ extension CapabilityCopy on Capability {
     Capability.live => AppIcons.radio,
     Capability.adsMedia => AppIcons.megaphone,
     Capability.realtime => AppIcons.radio,
+    Capability.buyPromotion => AppIcons.megaphone,
+    Capability.tryOnRender => AppIcons.tryOn,
+    Capability.bodyViews => AppIcons.tryOn,
   };
 
   String get unavailableTitle => switch (this) {
@@ -34,6 +37,9 @@ extension CapabilityCopy on Capability {
     Capability.live => 'Live isn’t available yet',
     Capability.adsMedia => 'Ads aren’t available yet',
     Capability.realtime => 'Live updates aren’t available yet',
+    Capability.buyPromotion => 'Boosting posts isn’t available',
+    Capability.tryOnRender => 'Try-on previews aren’t available yet',
+    Capability.bodyViews => '3D body views aren’t available yet',
   };
 
   String get unavailableBody => switch (this) {
@@ -45,6 +51,10 @@ extension CapabilityCopy on Capability {
     Capability.adsMedia =>
       'Your existing campaigns and receipts stay as they are.',
     Capability.realtime => 'New messages show up when you open them.',
+    Capability.buyPromotion => 'Your existing campaigns stay as they are.',
+    Capability.tryOnRender =>
+      'The fit read on your measurements works as usual.',
+    Capability.bodyViews => 'Your measurements work as usual.',
   };
 }
 
@@ -142,7 +152,8 @@ class CapabilityUnavailable extends StatelessWidget {
 /// makes something new, fails closed: the bare ground while the server's
 /// first answer of the session is on its way, the retry state when it could
 /// not be read, and the quiet state only once the server says the part is
-/// off ([CapabilityReport.answer]).
+/// off ([CapabilityReport.answer]). A part that [Capability.failsClosed]
+/// (buying promotion) is always gated as [create].
 class CapabilityGate extends ConsumerWidget {
   const CapabilityGate({
     required this.capability,
@@ -160,7 +171,7 @@ class CapabilityGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final report = ref.watch(capabilitiesProvider);
-    if (!create) {
+    if (!create && !capability.failsClosed) {
       return report.shows(capability)
           ? child
           : CapabilityUnavailable(capability: capability, surface: surface);

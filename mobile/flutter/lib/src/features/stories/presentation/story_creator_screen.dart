@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -33,6 +32,7 @@ import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
@@ -307,6 +307,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     final container = ProviderScope.containerOf(context);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
+    // Everyone goes out only while the account may still post there.
+    final audience =
+        ref.read(signedInViewerProvider).value?.canPostToEveryone ?? false
+        ? _audience
+        : StoryAudience.followers;
     setState(() {
       _stage = _Stage.posting;
       _post = _PostState.uploading;
@@ -319,7 +324,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         mediaAsset: path,
         caption: _text.isEmpty ? null : _text,
         lookPostId: _lookPostId,
-        audience: _audience,
+        audience: audience,
         onStage: (stage, fraction) {
           if (!mounted || _left) return;
           setState(() {
@@ -597,7 +602,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     // bottom ones 24 higher than on the phone (the Figma Edit frames).
     final top = story != null ? 10.0 : m.top;
     final bump = story != null ? 24.0 : 0.0;
-    final designer = ref.watch(viewerPersonaProvider).isDesigner;
+    // Everyone is the API's whole rule: a designer aged 18 and over.
+    final everyone =
+        ref.watch(signedInViewerProvider).value?.canPostToEveryone ?? false;
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.black,
@@ -827,10 +834,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   left: 16,
                   bottom: (m.ios ? 68 : 60) + bump,
                   child: _AudienceChip(
-                    label: _audience == StoryAudience.followers
+                    label: !everyone || _audience == StoryAudience.followers
                         ? l10n.storyAudienceFollowers
                         : l10n.storyAudienceEveryone,
-                    onPressed: designer
+                    onPressed: everyone
                         ? () => setState(
                             () =>
                                 _audience = _audience == StoryAudience.followers
@@ -1102,7 +1109,7 @@ class _NextDisc extends StatelessWidget {
   }
 }
 
-/// The accent audience pill: Followers, or Everyone for a designer.
+/// The accent audience pill: Followers, or Everyone for an adult designer.
 class _AudienceChip extends StatelessWidget {
   const _AudienceChip({required this.label, required this.onPressed});
 

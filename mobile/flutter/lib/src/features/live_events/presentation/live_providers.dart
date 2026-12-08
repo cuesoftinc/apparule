@@ -1,31 +1,11 @@
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
-import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
-import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-/// Who is reading the live and event screens: the account name and whether it
-/// can host (a designer account).
-class LiveViewer {
-  const LiveViewer({required this.username, required this.isDesigner});
-
-  final String username;
-  final bool isDesigner;
-}
-
-final FutureProvider<LiveViewer> liveViewerProvider =
-    FutureProvider.autoDispose<LiveViewer>((ref) async {
-      final me = await ref.watch(profileRepositoryProvider).me();
-      final status = await ref.watch(earningsRepositoryProvider).status();
-      return LiveViewer(
-        username: me?.username ?? '',
-        isDesigner: status.enabled,
-      );
-    });
 
 /// The streams a screen lists: where the deployment runs no live, only the
 /// replays (no Live Now, no Upcoming that could never start).
@@ -135,7 +115,7 @@ final liveRoomPollProvider = Provider<Duration>(
 /// The host's own looks a live can pin.
 final FutureProvider<List<Post>> ownLooksProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
-      final viewer = await ref.watch(liveViewerProvider.future);
+      final viewer = await ref.watch(signedInViewerProvider.future);
       final posts = await ref
           .watch(postRepositoryProvider)
           .postsBy(viewer.username);
