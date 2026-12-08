@@ -988,6 +988,8 @@ Men, typed (self-reported) height:
 
 ## What the numbers point to
 
+Round 2 ([real-people-accuracy.md](real-people-accuracy.md), 8 Dec 2026) made fixes 1, 2 and 3 and scored them on a held-out half of these stand-ins; the table below is this round's ranking as it was.
+
 Ranked by the gain expected on real people, from the corrected numbers above; each row cites what it rests on. None is made here (the estimator is edited on another branch; these numbers describe `anny-fit-v1` at 1ece498 and the 4 Dec round 3 results). No noise floor of the search per measure was measured (C1), so a fix resting on a difference under about half a centimetre is marked as such.
 
 | # | Fix | Evidence | Where |

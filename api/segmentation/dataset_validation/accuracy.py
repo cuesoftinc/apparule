@@ -559,7 +559,36 @@ def compare(args) -> dict:
                     variants = (("training routes", base), ("tuned routes", tuned))
                     model_out["synthetic"][s]["change"] = {v: paired_change(before_synth_records[s], as_estimates(r, src), truths) for v, src in variants}
         out["models"][tag] = model_out
+    if args.full_tag:
+        out["full"] = full_pipeline(args, out, standins, tables, synth_truths, before_synth_records)
     return out
+
+
+def full_pipeline(args, out: dict, standins: dict, tables: dict, synth_truths: dict, before_synth: dict) -> dict:
+    """The final model through the full service pipeline (dataset_validation.photos estimate, benchmark.run), scored like the rest; with a
+    typed weight through the gate fitted for that model (the estimator applies the same function to the same measures)."""
+    gates = out["models"][args.full_tag]["gates"]
+    res: dict = {"tag": args.full_tag, "standins": {}, "synthetic": {}}
+    for item in args.full or []:
+        key, path = item.split("=", 1)
+        sd = standins[key]
+        recs = read_jsonl(Path(path))
+        est = {"full pipeline": recs}
+        for mode in ("exact", "self"):
+            est[f"typed weight ({mode})"] = apply_gate(recs, sd["truths"], gates[mode], mode)
+        res["standins"][key] = score_ansur(est, sd["truths"], tables, sd["ids"]["score"], sd["down"])
+    for s, truths in synth_truths.items():
+        folder = args.full_synth / f"{args.full_tag}-{s}" if args.full_synth else None
+        if folder is None or not (folder / "subjects.csv").exists():
+            continue
+        recs = []
+        for mode, csv_name in (("exact", "subjects.csv"), ("typed", "subjects_typed.csv")):
+            if (folder / csv_name).exists():
+                recs += [r | {"heights": mode} for r in read_subjects_csv(folder / csv_name)]
+        res["synthetic"][s] = score_synthetic({"full pipeline": recs}, truths)
+        if s in before_synth:
+            res["synthetic"][s]["change"] = paired_change(before_synth[s], recs, truths)
+    return res
 
 
 def write_tuning(model_dir: Path, result: dict, tag: str) -> None:
@@ -660,6 +689,7 @@ def within(block: dict, field: str | None = "estimate_vs_tape") -> tuple[int, in
     return sum(v["mae"]["value"] <= v["target"] for v in vals), len(vals)
 
 
+VERDICT_MARK = {"meets": "m", "unresolved": "u", "misses": "x"}
 HEIGHT_LABEL = {"exact": "measured height", "self": "typed (reported) height", "self_corrected": "typed height less the mean over-report", "typed": "typed height"}
 
 
@@ -707,6 +737,99 @@ def render(res: dict, tag: str, tags: list[str]) -> str:
     return "\n".join(out) + "\n"
 
 
+def render_final(res: dict, steps: list[tuple[str, str]]) -> str:
+    """The round-2 report's tables: before against the final model through the full pipeline, per stand-in set, height and sex; what each
+    fix bought (`steps`: label, model tag, read from cached features); the synthetic sets with each before-to-after change."""
+    full = res["full"]
+    out = ["<!-- written by `python -m dataset_validation.accuracy tables --final` from a `compare` result -->", ""]
+    head = ["Stand-ins", "Height", "Sex", "Before", "After", "After, with typed weight (girths released)"]
+    rows = []
+    for key in STANDINS:
+        if key not in full["standins"]:
+            continue
+        est = full["standins"][key]["estimators"]
+        for mode in ("exact", "self"):
+            for sex in TEMPLATES:
+                k = f"{mode}/{sex}"
+                b = res["before"].get(key, {}).get(k)
+                a, w = est["full pipeline"].get(k), est[f"typed weight ({mode})"].get(k)
+                wg = sum(kind_of(n) == "circumference" for n in w["measures"]) if w else 0
+                tg = sum(kind_of(n) == "circumference" for n in a["measures"]) if a else 0
+                rows.append(
+                    [
+                        key,
+                        HEIGHT_LABEL[mode],
+                        sex,
+                        fmt_counts(counts(b)) if b else "not run",
+                        fmt_counts(counts(a)) if a else "",
+                        f"{fmt_counts(counts(w))} ({wg} of {tg})" if w else "",
+                    ]
+                )
+    out += ["Meets / unresolved / misses:", "", md(head, rows), ""]
+    for key in STANDINS:
+        if key not in full["standins"]:
+            continue
+        est = full["standins"][key]["estimators"]
+        for mode in ("exact", "self"):
+            for sex in TEMPLATES:
+                k = f"{mode}/{sex}"
+                blk = est["full pipeline"].get(k)
+                if not blk:
+                    continue
+                out += [f"#### {key} stand-ins, {HEIGHT_LABEL[mode]}, {sex} (answered {blk['answered']} of {blk['subjects']}; refused {blk['refused'] or 'none'})", ""]
+                out += [standin_table(blk, res["before"].get(key, {}).get(k), est[f"typed weight ({mode})"].get(k)), ""]
+    out += ["### What each fix bought", ""]
+    for key in STANDINS:
+        for mode in ("exact", "self"):
+            for sex in TEMPLATES:
+                k = f"{mode}/{sex}"
+                cols = [(label, res["models"][tag]["standins"][key]["estimators"]["training routes"].get(k)) for label, tag in steps]
+                cols.append(("final, full pipeline", full["standins"].get(key, {}).get("estimators", {}).get("full pipeline", {}).get(k)))
+                cols.append(("final, typed weight", full["standins"].get(key, {}).get("estimators", {}).get(f"typed weight ({mode})", {}).get(k)))
+                before = res["before"].get(key, {}).get(k)
+                names = list(cols[0][1]["measures"])
+                head = ["Measure", "Target (cm)", "Before"] + [c[0] for c in cols]
+                rws = []
+                for n in names:
+                    bm = (before or {}).get("measures", {}).get(n)
+                    r = [f"`{n}`", f"{target_of(n):.1f}", f"{bm['estimate_vs_tape']['mae']['value']:.2f}" if bm else "not run"]
+                    for _, blk in cols:
+                        m = (blk or {}).get("measures", {}).get(n)
+                        r.append(f"{m['estimate_vs_tape']['mae']['value']:.2f} {VERDICT_MARK[m['estimate_vs_tape']['verdict']]}" if m else "withheld")
+                    rws.append(r)
+                rws.append(["**counts**", "", fmt_counts(counts(before)) if before else ""] + [fmt_counts(counts(b)) if b else "" for _, b in cols])
+                out += [f"#### {key} stand-ins, {HEIGHT_LABEL[mode]}, {sex}: MAE (cm) and verdict (m meets, u unresolved, x misses)", "", md(head, rws), ""]
+    out += ["### Synthetic held-out sets", ""]
+    for s, block in full["synthetic"].items():
+        for k, after in block["estimators"]["full pipeline"].items():
+            mode, sex = k.split("/")
+            bs = res.get("before_synth", {}).get(s, {})
+            got, scored = within(after, None)
+            bo = bs.get("old_truth", {}).get(k)
+            bgot = within(bo, None) if bo else ("", "")
+            title = f"#### {s}, {HEIGHT_LABEL[mode]}, {sex}: answered {after['answered']} of {after['subjects']}"
+            out += [f"{title}; MAE within target on {got} of {scored} (before {bgot[0]} of {bgot[1]})", ""]
+            ch = block.get("change", {}).get(k, {})
+            head = ["Measure", "Target (cm)", "Before, its own truth", "After, arms-down truth", "After", "Change [95% CI]", "Change"]
+            rws = []
+            for n, e in after["measures"].items():
+                o = (bo or {}).get("measures", {}).get(n)
+                c = ch.get(n)
+                rws.append(
+                    [
+                        f"`{n}`",
+                        f"{e['target']:.1f}",
+                        cell(o) if o else "",
+                        cell(e),
+                        e["verdict"],
+                        f"{c['change']:+.2f} [{c['ci'][0]:+.2f}, {c['ci'][1]:+.2f}]" if c else "",
+                        c["verdict"] if c else "",
+                    ]
+                )
+            out += [md(head, rws), ""]
+    return "\n".join(out) + "\n"
+
+
 # ---- main --------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -729,12 +852,16 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--models", nargs="+", required=True, help="TAG=MODEL_DIR")
     c.add_argument("--before", nargs="*", help="STANDIN=FILE.jsonl: the full-pipeline estimates of the estimator before (dataset_validation.photos estimate)")
     c.add_argument("--before-synth", type=Path, help="the folder of the benchmark runs before, <set>-anny_fit_v1/subjects.csv")
+    c.add_argument("--full-tag", help="the model whose full-pipeline runs --full and --full-synth hold")
+    c.add_argument("--full", nargs="*", help="STANDIN=FILE.jsonl: that model's full-pipeline estimates on the held-out half")
+    c.add_argument("--full-synth", type=Path, help="the folder of its benchmark runs, <tag>-<set>/subjects.csv")
     c.add_argument("--out", type=Path, required=True)
     r = sub.add_parser("tables")
     r.add_argument("results", type=Path)
     r.add_argument("--tag", required=True, help="the model whose per-measure tables are written")
     r.add_argument("--tags", nargs="+", help="models shown side by side in the counts table (default: the one)")
     r.add_argument("--out", type=Path, required=True)
+    r.add_argument("--final", nargs="*", metavar="LABEL=TAG", help="the report's tables (needs a compare run with --full-tag): the fixes as LABEL=TAG, in order")
     t = sub.add_parser("tune")
     t.add_argument("results", type=Path)
     t.add_argument("--tag", required=True)
@@ -758,7 +885,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.stage == "tables":
         res = json.loads(args.results.read_text(encoding="utf-8"))
-        args.out.write_text(render(res, args.tag, args.tags or [args.tag]), encoding="utf-8")
+        if args.final is not None:
+            text = render_final(res, [tuple(x.split("=", 1)) for x in args.final])
+        else:
+            text = render(res, args.tag, args.tags or [args.tag])
+        args.out.write_text(text, encoding="utf-8")
         print(f"wrote {args.out}", file=sys.stderr)
         return 0
     if args.stage == "tune":
