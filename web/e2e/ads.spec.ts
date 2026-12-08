@@ -417,18 +417,20 @@ test.describe("campaign screens at 1440", () => {
   }) => {
     await openAs(page, "/dashboard/ads/camp-aso-oke/budget");
     const field = page.getByRole("textbox", { name: "Extra Budget" });
-    await expect(field).toHaveValue("12,500");
+    // a story runs on the story minimum, the one the estimate holds
+    await expect(field).toHaveValue("15,000");
+    await expect(page.getByText(/Add at least/)).toHaveCount(0);
     await field.fill("5000");
-    await expect(page.getByText("Enter at least 12,500").first()).toBeVisible();
+    await expect(page.getByText("Enter at least 15,000").first()).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Pay ₦5,375" }),
     ).toBeDisabled();
-    await field.fill("12500");
-    await page.getByRole("button", { name: "Pay ₦13,437.50" }).click();
+    await field.fill("15000");
+    await page.getByRole("button", { name: "Pay ₦16,125" }).click();
     await expect(page.getByText(/Payment received/)).toBeVisible();
     await page.getByRole("link", { name: "View Campaign" }).click();
     await expect(page.getByTestId("spend-bar")).toContainText(
-      "of ₦25,000 spent",
+      "of ₦27,500 spent",
     );
   });
 

@@ -18,16 +18,14 @@ import {
 import { useOrder } from "@/controllers/use-orders";
 import { formatCm } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
-import {
-  SectionHead,
-  SettingsRow,
-} from "@/components/dashboard/settings/SettingsRow";
+import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { DECLINE_REASONS, DISPUTE_REASONS } from "./OrderDialogs";
 import {
   OrderPane,
   OrderPaneError,
   OrderPaneLoading,
   OrderPaneNoAccess,
+  PaneSection,
 } from "./OrderPane";
 
 const SHOWN = 4;
@@ -39,7 +37,11 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
   const [all, setAll] = useState(false);
 
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
-  if (detail.loading) return <OrderPaneLoading onBack={toOrder} />;
+  if (detail.loading) {
+    return (
+      <OrderPaneLoading onBack={toOrder} drillIn backLabel="Back to order" />
+    );
+  }
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess
@@ -50,7 +52,12 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
   }
   if (detail.error || !order) {
     return (
-      <OrderPaneError onBack={toOrder} onRetry={() => void detail.reload()} />
+      <OrderPaneError
+        onBack={toOrder}
+        onRetry={() => void detail.reload()}
+        drillIn
+        backLabel="Back to order"
+      />
     );
   }
 
@@ -84,75 +91,89 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
       title={`Order ${order.order_number}`}
       onBack={toOrder}
       backLabel="Back to order"
+      drillIn
       testId="order-details"
     >
-      <SectionHead>Measurements</SectionHead>
-      {measurements.length === 0 ? (
-        <SettingsRow
-          icon={Ruler}
-          title="No measurements"
-          subtitle="This order’s measurement snapshot was deleted."
-          testId="snapshot-row"
-        />
-      ) : (
-        <>
+      {/* rows bleed their 16 px inset, so their icons sit on the edge */}
+      <div className="flex flex-col md:-mx-4">
+        <PaneSection bled>Measurements</PaneSection>
+        {measurements.length === 0 ? (
           <SettingsRow
             icon={Ruler}
-            title={`Snapshot · ${measurements.length} values`}
-            subtitle={measuredOn}
-            chevron={measurements.length > SHOWN}
-            onClick={
-              measurements.length > SHOWN ? () => setAll((v) => !v) : undefined
-            }
+            title="No measurements"
+            subtitle="This order’s measurement snapshot was deleted."
             testId="snapshot-row"
           />
-          <ul data-testid="snapshot-values">
-            {shown.map((m) => (
-              <li key={m.name}>
-                <SettingsRow
-                  icon={Ruler}
-                  title={humanizeMeasureName(m.name)}
-                  subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}`}
-                />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <SectionHead>Delivery</SectionHead>
-      <SettingsRow
-        icon={MapPin}
-        title={order.delivery.recipient_name}
-        subtitle={address}
-      />
-      {order.notes ? (
-        <>
-          <SectionHead>Notes</SectionHead>
-          <SettingsRow icon={StickyNote} title="Notes" subtitle={order.notes} />
-        </>
-      ) : null}
-      {order.tracking ? (
-        <>
-          <SectionHead>Tracking</SectionHead>
-          <SettingsRow
-            icon={Truck}
-            title="Tracking number"
-            subtitle={order.tracking}
-          />
-        </>
-      ) : null}
-      {declineLabel ? (
-        <>
-          <SectionHead>Declined</SectionHead>
-          <SettingsRow icon={Ban} title={declineLabel} />
-        </>
-      ) : null}
-      {dispute ? (
-        <>
-          <SectionHead>Dispute</SectionHead>
-          <SettingsRow icon={AlertCircle} title="Dispute" subtitle={dispute} />
-        </>
-      ) : null}
+        ) : (
+          <>
+            <SettingsRow
+              icon={Ruler}
+              title={`Snapshot · ${measurements.length} values`}
+              subtitle={measuredOn}
+              chevron={measurements.length > SHOWN}
+              onClick={
+                measurements.length > SHOWN
+                  ? () => setAll((v) => !v)
+                  : undefined
+              }
+              testId="snapshot-row"
+            />
+            <ul data-testid="snapshot-values">
+              {shown.map((m) => (
+                <li key={m.name}>
+                  <SettingsRow
+                    icon={Ruler}
+                    title={humanizeMeasureName(m.name)}
+                    subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}`}
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <PaneSection bled>Delivery</PaneSection>
+        <SettingsRow
+          icon={MapPin}
+          title={order.delivery.recipient_name}
+          subtitle={address}
+        />
+        {order.notes ? (
+          <>
+            <PaneSection bled>Notes</PaneSection>
+            <SettingsRow
+              icon={StickyNote}
+              title="Notes"
+              subtitle={order.notes}
+            />
+          </>
+        ) : null}
+        {order.tracking ? (
+          <>
+            <PaneSection bled>Tracking</PaneSection>
+            <SettingsRow
+              icon={Truck}
+              title="Tracking number"
+              subtitle={order.tracking}
+            />
+          </>
+        ) : null}
+        {declineLabel ? (
+          <>
+            <PaneSection bled>Declined</PaneSection>
+            <SettingsRow icon={Ban} title={declineLabel} />
+          </>
+        ) : null}
+        {dispute ? (
+          <>
+            <PaneSection bled>Dispute</PaneSection>
+            <SettingsRow
+              icon={AlertCircle}
+              title="Dispute"
+              subtitle={dispute}
+            />
+          </>
+        ) : null}
+      </div>
     </OrderPane>
   );
 }

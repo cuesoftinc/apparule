@@ -321,7 +321,7 @@ export function PayoutAccountPane() {
               loading={resolution.phase === "resolving"}
               className={clsx(
                 "w-full",
-                resolution.phase === "resolving" && "mt-auto",
+                resolution.phase === "resolving" && "mt-auto md:mt-0",
               )}
             >
               Continue

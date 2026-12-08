@@ -48,7 +48,7 @@ function FrameBody({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const settings = useSettingsData();
   const index = isSettingsIndex(pathname);
-  const active = paneForPath(pathname);
+  const active = paneForPath(pathname, useAuth().account?.designer.enabled);
   const placeholder = index && (settings.loading || Boolean(settings.error));
 
   return (

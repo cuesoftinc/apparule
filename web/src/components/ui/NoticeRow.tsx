@@ -21,6 +21,8 @@ export interface NoticeRowProps {
   role?: "status" | "alert";
   className?: string;
   testId?: string;
+  /** From 744 the glyph and the hairline start at the row's own edges. */
+  flush?: boolean;
 }
 
 const DEFAULT_TONE: Record<NoticeIcon, NoticeTone> = {
@@ -37,15 +39,19 @@ export function NoticeRow({
   role = "status",
   className,
   testId,
+  flush = false,
 }: NoticeRowProps) {
   const Icon = ICON[icon];
   const colour = tone ?? DEFAULT_TONE[icon];
   return (
-    <div className={clsx("px-4 py-1", className)}>
+    <div className={clsx("px-4 py-1", flush && "md:px-0", className)}>
       <div
         role={role}
         data-testid={testId}
-        className="flex items-center gap-3 border-b border-border px-4 py-2.5"
+        className={clsx(
+          "flex items-center gap-3 border-b border-border px-4 py-2.5",
+          flush && "md:px-0",
+        )}
       >
         <Icon
           size={24}

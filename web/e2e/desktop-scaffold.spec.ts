@@ -5,9 +5,11 @@
 // fails here when its content column is narrower than the scaffold's width,
 // when its content is a narrow column centred between empty bands (the phone
 // screen lifted into a wide window), when its title is not at the content
-// edge (a drill-in page's back arrow leads at the edge and the title follows
-// it on the same row, never centred as on a phone), or when an empty, error
-// or no-access state is not centred on both axes in the space left under the
+// edge (a drill-in page's back arrow leads with its visible glyph on the
+// edge and the title follows it on the same row, never centred as on a
+// phone), when a page the rail opens carries a back arrow or a drill-in page
+// (`drillIn`) lacks one, or when an empty, error or no-access state is not
+// centred on both axes in the space left under the
 // header. To add a page: put it on the scaffold, then add its route and its
 // states to PAGES.
 import { expect, test, type Page, type Route } from "@playwright/test";
@@ -23,7 +25,8 @@ const margin = (width: number) =>
 const columnWidth = (width: number) =>
   Math.min(MAX, width - RAIL - 2 * margin(width));
 
-type State = "default" | "empty" | "error";
+/** no-access: the signed-in persona cannot use the page; the page is its state. */
+type State = "default" | "empty" | "error" | "no-access";
 interface PageSpec {
   route: string;
   /** The API path the page lists from, to draw its empty and error states. */
@@ -33,9 +36,51 @@ interface PageSpec {
   /** The empty answer when the list is not `{ items, next_cursor }`. */
   emptyBody?: Record<string, unknown>;
   states: State[];
+  /** The seeded account to sign in as (a designer for the ads console). */
+  actor?: string;
+  /** Opened from another page, not the rail: it leads with a back arrow. */
+  drillIn?: boolean;
 }
 
+const DESIGNER = "amara.designs";
+const AD = "/dashboard/ads/camp-ankara-suit";
+const AD_API = "**/api/mock/v1/ads/campaigns/camp-ankara-suit";
+
+/** The money pages: the ads console (a drill-in from the profile). */
+const MONEY_PAGES: PageSpec[] = [
+  {
+    route: "/dashboard/ads",
+    api: "**/api/mock/v1/ads/campaigns",
+    states: ["default", "empty", "error"],
+    actor: DESIGNER,
+    drillIn: true,
+  },
+  // the default persona is a customer: ads are for designers
+  { route: "/dashboard/ads", states: ["no-access"], drillIn: true },
+  {
+    route: "/dashboard/ads/receipts",
+    api: "**/api/mock/v1/ads/receipts",
+    states: ["default", "empty", "error"],
+    actor: DESIGNER,
+    drillIn: true,
+  },
+  ...["review", "pay", "end", "budget"].map((step): PageSpec => ({
+    route: `${AD}/${step}`,
+    api: AD_API,
+    states: ["default", "error"],
+    actor: DESIGNER,
+    drillIn: true,
+  })),
+  ...["creative", "audience", "budget", "review"].map((step): PageSpec => ({
+    route: `/dashboard/ads/new/${step}`,
+    states: ["default"],
+    actor: DESIGNER,
+    drillIn: true,
+  })),
+];
+
 const PAGES: PageSpec[] = [
+  ...MONEY_PAGES,
   {
     route: "/dashboard/orders",
     api: "**/api/mock/v1/requests?role=*",
@@ -62,52 +107,69 @@ const PAGES: PageSpec[] = [
     emptyBody: { now: [], upcoming: [], replays: [] },
     alsoEmpty: ["**/api/mock/v1/fashion-weeks"],
     states: ["default", "empty", "error"],
+    drillIn: true,
   },
   {
     route: "/dashboard/events",
     api: "**/api/mock/v1/events**",
     states: ["default", "empty", "error"],
+    drillIn: true,
   },
   {
     route: "/dashboard/events/evt-ankara-night-market",
     states: ["default"],
+    drillIn: true,
   },
   {
     route: "/dashboard/fashion-weeks",
     api: "**/api/mock/v1/fashion-weeks",
     emptyBody: { items: [] },
     states: ["default", "empty", "error"],
+    drillIn: true,
   },
   {
     route: "/dashboard/fashion-weeks/africa-fashion-week-nigeria",
     states: ["default"],
+    drillIn: true,
   },
   // a live that has not started yet: the page is the state
-  { route: "/dashboard/live/live-zainab-runway", states: ["default"] },
+  {
+    route: "/dashboard/live/live-zainab-runway",
+    states: ["default"],
+    drillIn: true,
+  },
   {
     route: "/dashboard/live/live-zainab-fittings",
     api: "**/api/mock/v1/live/live-zainab-fittings",
     states: ["error"],
+    drillIn: true,
   },
 ];
 
-async function signIn(page: Page) {
+async function signIn(page: Page, actor?: string) {
+  if (actor) {
+    await page.addInitScript((who) => {
+      window.sessionStorage.setItem("apparule.testmode.actor", who);
+    }, actor);
+  }
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");
 }
 
 async function holdState(page: Page, spec: PageSpec, state: State) {
-  if (state === "default" || !spec.api) return;
+  if (state === "default" || state === "no-access" || !spec.api) return;
   await page.route(spec.api, (route: Route) =>
-    state === "empty"
-      ? route.fulfill({
-          json: spec.emptyBody ?? { items: [], next_cursor: null },
-        })
-      : route.fulfill({
-          status: 500,
-          json: { error: { code: "internal", message: "boom" } },
-        }),
+    route.request().method() !== "GET"
+      ? route.continue()
+      : state === "empty"
+        ? route.fulfill({
+            json: spec.emptyBody ?? { items: [], next_cursor: null },
+          })
+        : route.fulfill({
+            status: 500,
+            json: { error: { code: "internal", message: "boom" } },
+          }),
   );
   if (state !== "empty") return;
   for (const api of spec.alsoEmpty ?? []) {
@@ -126,6 +188,8 @@ interface Reading {
     arrow: { left: number; right: number; cy: number } | null;
     h1: { left: number; cy: number };
   } | null;
+  /** A back arrow on the page header: its visible glyph, its hit area. */
+  back: { glyph: number; right: number } | null;
   leaves: { left: number; right: number; count: number };
   states: {
     area: { top: number; bottom: number; left: number; right: number };
@@ -168,6 +232,21 @@ const read = (page: Page) =>
             h1: { left: text.left, cy: text.top + text.height / 2 },
           }
         : null;
+    // The back arrow's visible glyph: the chevron's path, less half its
+    // stroke (the svg box carries 8 px of empty room around the glyph).
+    const backEl = [
+      ...document.querySelectorAll<HTMLElement>(
+        "[data-page-header] > a, [data-page-header] > button",
+      ),
+    ].find(
+      (el) =>
+        el.getBoundingClientRect().width > 0 &&
+        el.querySelector("svg path, svg polyline"),
+    );
+    const path = backEl?.querySelector("svg path, svg polyline");
+    const stroke = path
+      ? parseFloat(getComputedStyle(path).strokeWidth || "0")
+      : 0;
     const content = column?.getBoundingClientRect();
     // Painted leaves: text, pictures and controls, not their wrappers.
     let left = Infinity;
@@ -237,13 +316,25 @@ const read = (page: Page) =>
       main: { left: main.left, right: main.right },
       column: content ? { left: content.left, width: content.width } : null,
       title,
+      back:
+        backEl && path
+          ? {
+              glyph: path.getBoundingClientRect().left - stroke / 2,
+              right: backEl.getBoundingClientRect().right,
+            }
+          : null,
       leaves: { left, right, count },
       states,
       strayStates,
     };
   });
 
-function faults(width: number, state: State, r: Reading): string[] {
+function faults(
+  width: number,
+  state: State,
+  r: Reading,
+  drillIn = false,
+): string[] {
   const out: string[] = [];
   const expected = columnWidth(width);
   const mainWidth = r.main.right - r.main.left;
@@ -261,9 +352,20 @@ function faults(width: number, state: State, r: Reading): string[] {
       `content column starts ${leftBand} px in, expected ${expectedBand}`,
     );
   }
+  if (r.back && !drillIn)
+    out.push("a back arrow on a page the rail opens (not a drill-in)");
+  if (!r.back && drillIn) out.push("a drill-in page with no back arrow");
   if (!r.title) out.push("no page title");
   else {
-    if (Math.abs(r.title.left - r.column.left) > 1) {
+    if (r.back) {
+      if (Math.abs(r.back.glyph - r.column.left) > 1) {
+        out.push(
+          `the back arrow's glyph starts ${Math.round(r.back.glyph - r.column.left)} px off the content edge`,
+        );
+      }
+      if (r.title.h1.left < r.back.right)
+        out.push("the title starts under the back arrow");
+    } else if (Math.abs(r.title.left - r.column.left) > 1) {
       out.push(
         `the title starts ${r.title.left - r.column.left} px off the content edge`,
       );
@@ -339,24 +441,32 @@ for (const width of WIDTHS) {
     if (TOUCH.has(width)) test.use({ hasTouch: true });
     for (const spec of PAGES) {
       for (const state of spec.states) {
-        test(`${width} ${spec.route} ${state}: designed for the width`, async ({
+        const who = spec.actor ? ` as ${spec.actor}` : "";
+        test(`${width} ${spec.route}${who} ${state}: designed for the width`, async ({
           page,
         }) => {
           await page.setViewportSize({
             width,
             height: TOUCH.has(width) ? 1133 : 900,
           });
-          await signIn(page);
+          // the console's seeded campaigns, as no other suite has left them
+          if (spec.route.startsWith("/dashboard/ads"))
+            await page.request.post("/api/mock/v1/testing/reset-ads");
+          await signIn(page, spec.actor);
           await holdState(page, spec, state);
           await page.goto(spec.route);
           await expect(
             page.locator("[data-page-header] h1").filter({ visible: true }),
           ).toBeVisible();
+          // the loaded page, not its skeleton
+          await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
           if (state !== "default") {
             await expect(page.locator("[data-page-state] > *")).toBeVisible();
           }
           await page.waitForTimeout(500);
-          expect(faults(width, state, await read(page))).toEqual([]);
+          expect(faults(width, state, await read(page), spec.drillIn)).toEqual(
+            [],
+          );
         });
       }
     }
@@ -368,7 +478,11 @@ test("the check fails a phone column centred in a wide window", async ({
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
-  await holdState(page, PAGES[0]!, "empty");
+  await holdState(
+    page,
+    PAGES.find((p) => p.route === "/dashboard/orders")!,
+    "empty",
+  );
   await page.goto("/dashboard/orders");
   await expect(page.locator("[data-page-state] > *")).toBeVisible();
   // squeeze the page into a 400 px column in the middle, as before 7 Dec
@@ -390,13 +504,13 @@ test("the check fails a drill-in page whose arrow and title leave the content ed
   await signIn(page);
   await page.goto("/dashboard/live");
   await expect(page.locator("[data-page-header] h1")).toBeVisible();
-  expect(faults(1440, "default", await read(page))).toEqual([]);
+  expect(faults(1440, "default", await read(page), true)).toEqual([]);
   // the phone header's centred title row, lifted into the wide page
   await page.addStyleTag({
     content: "[data-page-header]{padding-left:30px!important}",
   });
   await page.waitForTimeout(200);
-  const found = faults(1440, "default", await read(page));
+  const found = faults(1440, "default", await read(page), true);
   expect(found.join("\n")).toContain(
     "the title starts 30 px off the content edge",
   );
@@ -412,14 +526,53 @@ test("the check fails a phone header lifted into a drill-in page: the arrow at t
     .locator("[data-page-header] h1")
     .filter({ visible: true });
   await expect(visible).toBeVisible();
-  expect(faults(834, "default", await read(page))).toEqual([]);
+  expect(faults(834, "default", await read(page), true)).toEqual([]);
   // the phone's 1fr / auto / 1fr row: arrow at the left, title in the middle
   await page.addStyleTag({
     content:
       "[data-item-title]{display:grid!important;grid-template-columns:1fr auto 1fr!important}[data-item-title] h1{flex:none!important}",
   });
   await page.waitForTimeout(200);
-  const found = faults(834, "default", await read(page)).join("\n");
+  const found = faults(834, "default", await read(page), true).join("\n");
   expect(found).toMatch(/the title starts \d+ px after the arrow/);
   expect(found).not.toContain("off the content edge");
+});
+
+test("the check tells a drill-in from a page the rail opens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/dashboard/orders");
+  await expect(page.locator("[data-page-header] h1")).toBeVisible();
+  expect(faults(1440, "default", await read(page))).toEqual([]);
+  // the phone's arrow drawn on the wide page the rail opens
+  await page.addStyleTag({
+    content: "[data-page-header] > button{display:grid!important}",
+  });
+  await page.waitForTimeout(200);
+  expect(faults(1440, "default", await read(page)).join("\n")).toContain(
+    "a back arrow on a page the rail opens",
+  );
+});
+
+test("the check reads a drill-in arrow by its visible glyph", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // a drill-in whose arrow keeps its svg box, not its glyph, on the edge
+  await signIn(page, DESIGNER);
+  await page.goto("/dashboard/ads/receipts");
+  await expect(page.getByTestId("receipt-row").first()).toBeVisible();
+  expect(faults(1440, "default", await read(page), true)).toEqual([]);
+  expect(faults(1440, "default", await read(page), false).join("\n")).toContain(
+    "a back arrow on a page the rail opens",
+  );
+  await page.addStyleTag({
+    content: "[data-page-header] > a{margin-left:-8px!important}",
+  });
+  await page.waitForTimeout(200);
+  expect(faults(1440, "default", await read(page), true).join("\n")).toContain(
+    "the back arrow's glyph starts 8 px off the content edge",
+  );
 });

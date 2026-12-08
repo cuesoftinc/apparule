@@ -105,10 +105,12 @@ describe("OrdersFrame", () => {
 
   it("loading draws a skeleton and no list", () => {
     show([], { loading: true });
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
+    expect(screen.getByTestId("orders-list-skeleton")).toHaveAttribute(
       "aria-busy",
       "true",
     );
+    // the open order's pane loads beside it, its title held by a bone
+    expect(screen.getByTestId("order-pane-loading")).toBeInTheDocument();
     expect(screen.queryByTestId("orders-list")).toBeNull();
   });
 

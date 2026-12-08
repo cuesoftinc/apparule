@@ -58,7 +58,8 @@ describe("paneForPath", () => {
     expect(paneForPath("/dashboard/settings/designer")).toBe("designer");
     expect(paneForPath("/dashboard/settings/payout")).toBe("payout");
     expect(paneForPath("/dashboard/earnings")).toBe("earnings");
-    expect(paneForPath("/dashboard/designer/onboarding")).toBe("payout");
+    expect(paneForPath("/dashboard/designer/onboarding")).toBe("designer");
+    expect(paneForPath("/dashboard/designer/onboarding", true)).toBe("payout");
   });
 
   it("knows the index", () => {
