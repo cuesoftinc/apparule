@@ -57,6 +57,7 @@ describe("ReportDialog", () => {
       "Nudity or sexual content",
       "Hate or harassment",
       "Copied or stolen design",
+      "Child Safety",
       "Something else",
     ]);
     expect(
@@ -71,6 +72,7 @@ describe("ReportDialog", () => {
     ["Nudity or sexual content", "inappropriate", undefined],
     ["Hate or harassment", "harassment", undefined],
     ["Copied or stolen design", "intellectual_property", undefined],
+    ["Child Safety", "minor_safety", undefined],
     ["Something else", "other", undefined],
     ["Not fashion", "other", "Not fashion"],
   ])("%s sends reason %s", async (label, reason, detail) => {
@@ -137,7 +139,10 @@ describe("ReportDialog", () => {
 
   it("an ad report adds Misleading ad", () => {
     setup({ subject: { kind: "ad", id: "ad-1" } });
-    expect(screen.getAllByRole("radio")).toHaveLength(7);
+    expect(screen.getAllByRole("radio")).toHaveLength(8);
+    expect(
+      screen.getByRole("radio", { name: "Child Safety" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("radio", { name: "Misleading ad" }),
     ).toBeInTheDocument();
