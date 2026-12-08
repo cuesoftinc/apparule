@@ -55,7 +55,16 @@ void main() {
         final aspect = player.width / player.height;
         expect(player.top, closeTo(playerInset(size.size.height), 2));
         if (expanded) {
-          expect(aspect, closeTo(9 / 16, 0.003));
+          if (size.size.width > size.size.height) {
+            expect(aspect, closeTo(9 / 16, 0.003));
+          } else {
+            // A tall window: the player runs the full height beside a 380
+            // panel and the clip covers it.
+            expect(
+              player.height,
+              closeTo(size.size.height - 2 * playerInset(size.size.height), 2),
+            );
+          }
           expect(player.left, closeTo(clear + 16, 2));
           final panel = tester.getRect(find.byType(ReelCommentsSheet));
           expect(panel.height, closeTo(player.height, 1));

@@ -86,9 +86,11 @@ class ReelsScreen extends ConsumerStatefulWidget {
 class _ReelsScreenState extends ConsumerState<ReelsScreen>
     with SingleTickerProviderStateMixin {
   final PageController _pages = PageController();
+  // A Reel's clock, not a decoration: Reduce Motion keeps its length.
   late final AnimationController _play = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 24),
+    animationBehavior: AnimationBehavior.preserve,
   );
   ReelsTab _tab = ReelsTab.reels;
   int _index = 0;
@@ -377,14 +379,21 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (current == null && !loading) {
       width = math.max<double>(0, room);
       height = size.height - 2 * inset;
-    } else if (panel) {
-      // A tall portrait window gives the player all but a 380 panel, so it
-      // grows into the height; landscape splits the width as Figma does.
-      final share = AdaptiveMetrics.isLandscape(context.windowSize)
-          ? (room - _playerGap) / 2
-          : room - _playerGap - _portraitPanel;
-      width = math.max<double>(0, math.min(fromHeight, share));
+    } else if (panel && AdaptiveMetrics.isLandscape(context.windowSize)) {
+      // Landscape splits the width as Figma does.
+      width = math.max<double>(
+        0,
+        math.min(fromHeight, (room - _playerGap) / 2),
+      );
       height = width * 16 / 9;
+    } else if (panel) {
+      // A tall portrait window gives the player all but a 380 panel and the
+      // full height; the 9:16 clip covers it.
+      width = math.max<double>(
+        0,
+        math.min(fromHeight, room - _playerGap - _portraitPanel),
+      );
+      height = size.height - 2 * inset;
     } else if (!AdaptiveMetrics.isLandscape(context.windowSize)) {
       // Portrait: the player takes the width beside the rail and the full
       // height; a 9:16 clip covers it (as a phone's taller screen does).
