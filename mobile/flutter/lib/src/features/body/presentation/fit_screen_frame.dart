@@ -88,11 +88,16 @@ class FitStageBlock extends StatelessWidget {
         AppSpaceTokens.s20,
         0,
       ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: alignment,
-        child: child,
-      ),
+      // An iPad window: the canvas grows to the pane's width (up to 60% of
+      // the window's height), never the phone card in a wide pane (C84).
+      child: context.windowClass.isCompact
+          ? FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child)
+          : ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+              ),
+              child: FittedBox(alignment: alignment, child: child),
+            ),
     );
   }
 }
