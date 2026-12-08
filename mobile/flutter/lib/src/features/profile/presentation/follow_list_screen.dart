@@ -161,60 +161,89 @@ class _FollowList extends ConsumerWidget {
     // frame (`overlay[username] ?? serverValue`, D19), the reconciled
     // graph lands behind it.
     final overlay = ref.watch(followGraphControllerProvider);
-    // One list across the page on an iPad too (C84): a person's row keeps
-    // their name, line and Follow together, and a short list never leaves
-    // a column of space beside it.
-    return ListView.builder(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-      ),
-      itemCount: rows.length,
-      itemBuilder: (context, index) {
-        final row = rows[index];
-        final follows = overlay[row.username] ?? row.viewerFollows;
-        // Canvas 205:7203 meta line: display name, designers suffixed.
-        final meta = row.isDesigner
-            ? l10n.followListDesignerMeta(row.displayName)
-            : row.displayName;
-        return UserRow(
-          key: ValueKey<String>(row.username),
-          username: row.username,
-          meta: meta,
-          image: seedMediaImageOrNull(row.avatarUrl),
-          verified: row.verified,
-          trailing: !row.isDesigner
-              ? UserRowTrailing.none
-              : follows
-              ? UserRowTrailing.following
-              : UserRowTrailing.follow,
-          onTap: () =>
-              PublicProfileRoute(username: row.username).push<void>(context),
-          // Rollback + toast on failure ride runAction (CLASS 4) over
-          // the controller's own overlay rollback.
-          onFollow: () => unawaited(
-            runAction(
+    Widget person(BuildContext context, int index) {
+      final row = rows[index];
+      final follows = overlay[row.username] ?? row.viewerFollows;
+      // Canvas 205:7203 meta line: display name, designers suffixed.
+      final meta = row.isDesigner
+          ? l10n.followListDesignerMeta(row.displayName)
+          : row.displayName;
+      return UserRow(
+        key: ValueKey<String>(row.username),
+        username: row.username,
+        meta: meta,
+        image: seedMediaImageOrNull(row.avatarUrl),
+        verified: row.verified,
+        trailing: !row.isDesigner
+            ? UserRowTrailing.none
+            : follows
+            ? UserRowTrailing.following
+            : UserRowTrailing.follow,
+        onTap: () =>
+            PublicProfileRoute(username: row.username).push<void>(context),
+        // Rollback + toast on failure ride runAction (CLASS 4) over
+        // the controller's own overlay rollback.
+        onFollow: () => unawaited(
+          runAction(
+            context,
+            () => ref
+                .read(followGraphControllerProvider.notifier)
+                .setFollow(row.username, follow: true),
+          ),
+        ),
+        onFollowingTap: () async {
+          final confirmed = await showUnfollowConfirmSheet(
+            context,
+            username: row.username,
+            image: seedMediaImageOrNull(row.avatarUrl),
+          );
+          if (confirmed && context.mounted) {
+            await runAction(
               context,
               () => ref
                   .read(followGraphControllerProvider.notifier)
-                  .setFollow(row.username, follow: true),
-            ),
-          ),
-          onFollowingTap: () async {
-            final confirmed = await showUnfollowConfirmSheet(
-              context,
-              username: row.username,
-              image: seedMediaImageOrNull(row.avatarUrl),
+                  .setFollow(row.username, follow: false),
             );
-            if (confirmed && context.mounted) {
-              await runAction(
-                context,
-                () => ref
-                    .read(followGraphControllerProvider.notifier)
-                    .setFollow(row.username, follow: false),
-              );
-            }
-          },
+          }
+        },
+      );
+    }
+
+    final padding = appScrollPadding(
+      context,
+      const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+    );
+    if (!isYouWide(context)) {
+      return ListView.builder(
+        padding: padding,
+        itemCount: rows.length,
+        itemBuilder: person,
+      );
+    }
+    // An iPad window (C84): the people in columns of at least 340, so a
+    // row's Follow stays beside the name it belongs to instead of the far
+    // edge of the window; one column where only one fits.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = YouMetrics.columnsFor(
+          box.maxWidth,
+          min: YouMetrics.scaledMin(context, 340),
+        );
+        return ListView.builder(
+          padding: padding,
+          itemCount: (rows.length / columns).ceil(),
+          itemBuilder: (context, line) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s24,
+            children: <Widget>[
+              for (var k = 0; k < columns; k++)
+                Expanded(
+                  child: line * columns + k < rows.length
+                      ? person(context, line * columns + k)
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
         );
       },
     );
