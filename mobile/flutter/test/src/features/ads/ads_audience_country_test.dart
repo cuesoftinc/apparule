@@ -153,6 +153,29 @@ void main() {
       expect(find.text('Everywhere'), findsNothing);
     });
 
+    testWidgets('with no country picked, Review says Everywhere and the '
+        'campaign names no region', (tester) async {
+      final ads = _Recording();
+      await _boot(tester, ads, country: null);
+      routerOf(tester).go('/ads/new');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Image).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('· Everywhere'), findsOneWidget);
+      expect(find.textContaining('· Nigeria'), findsNothing);
+      await tester.tap(find.text('Submit for Review'));
+      await tester.pumpAndSettle();
+      expect(ads.sent.single.audience.toJson()['regions'], isEmpty);
+    });
+
     testWidgets("opens on the account's own country", (tester) async {
       await toAudience(tester, 'GH');
       expect(find.text('Ghana'), findsOneWidget);
