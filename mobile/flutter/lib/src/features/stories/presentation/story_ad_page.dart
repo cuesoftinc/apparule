@@ -38,9 +38,11 @@ class StoryAdPage extends ConsumerStatefulWidget {
 
 class _StoryAdPageState extends ConsumerState<StoryAdPage>
     with SingleTickerProviderStateMixin {
+  // A story's clock, not a decoration: Reduce Motion keeps its length.
   late final AnimationController _progress = AnimationController(
     vsync: this,
     duration: widget.length,
+    animationBehavior: AnimationBehavior.preserve,
   );
   Timer? _impression;
   bool _counted = false;
