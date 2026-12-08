@@ -149,6 +149,19 @@ Future<void> _openGroupInfo(WidgetTester tester) async {
   await _settle(tester);
 }
 
+/// A block closes the [blocked] chat and the newest other thread opens
+/// beside the list on its own Material ground, so the pane is never empty
+/// (C84).
+void _expectBlockedChatClosed(WidgetTester tester, String blocked) {
+  final chats = find.byType(ChatScreen);
+  expect(chats, findsOneWidget);
+  expect(tester.widget<ChatScreen>(chats).id, isNot(blocked));
+  expect(
+    find.descendant(of: chats, matching: find.byType(Material)),
+    findsWidgets,
+  );
+}
+
 /// The list's header and search run across the region beside the rail and
 /// the state stands centred in it, never in a phone-width column (C84).
 void _expectAcrossTheRegion(WidgetTester tester, Size size) {
@@ -505,7 +518,7 @@ void main() {
       });
 
       testWidgets(
-        'a chat closed by a block leaves a styled empty pane',
+        'a chat closed by a block gives its pane to the next thread',
         skip: !WindowClass.of(size).isExpanded,
         (tester) async {
           await _open(tester, size, '/messages/conv-obi');
@@ -526,13 +539,7 @@ void main() {
           // The toast outlives the chat pane the block closed.
           expect(find.text('You blocked @obi.nnamdi'), findsOneWidget);
           await _settle(tester);
-          final empty = find.text('Select a Message');
-          expect(empty, findsOneWidget);
-          // Text on no Material ground draws the debug underline.
-          expect(
-            find.ancestor(of: empty, matching: find.byType(Material)),
-            findsWidgets,
-          );
+          _expectBlockedChatClosed(tester, 'conv-obi');
         },
       );
 
@@ -555,7 +562,7 @@ void main() {
           );
           await _settle(tester, 3);
           expect(find.text('You blocked @obi.nnamdi'), findsOneWidget);
-          expect(find.text('Select a Message'), findsOneWidget);
+          _expectBlockedChatClosed(tester, 'conv-obi');
           final from = safety.blockSources.single.from;
           expect(from?.kind, ReportSubjectKind.conversation);
           expect(from?.id, 'conv-obi');

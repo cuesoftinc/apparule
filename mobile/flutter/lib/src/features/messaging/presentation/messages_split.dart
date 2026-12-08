@@ -29,6 +29,10 @@ class MessagesSplit extends ConsumerStatefulWidget {
 }
 
 class _MessagesSplitState extends ConsumerState<MessagesSplit> {
+  /// The thread its own chat closed (a block, a delete, leaving a group):
+  /// the pane passes to the newest other thread and never reopens it.
+  String? _closed;
+
   @override
   void initState() {
     super.initState();
@@ -74,7 +78,8 @@ class _MessagesSplitState extends ConsumerState<MessagesSplit> {
     final chosen = ref.watch(selectedConversationProvider);
     // The newest thread of the folder is open until another is chosen, so
     // the detail pane is never empty beside a list with rows.
-    final open = chosen ?? rows?.firstOrNull?.id;
+    final open =
+        chosen ?? rows?.where((row) => row.id != _closed).firstOrNull?.id;
     final ground = context.appColors.bgSurface;
     final loading = rows == null && !list.hasError;
     if (open == null && !loading) {
@@ -107,6 +112,7 @@ class _MessagesSplitState extends ConsumerState<MessagesSplit> {
                 showBack: false,
                 onBack: () {
                   ref.read(openGroupInfoProvider.notifier).open(null);
+                  setState(() => _closed = open);
                   ref.read(selectedConversationProvider.notifier).select(null);
                 },
               ),
