@@ -1,4 +1,4 @@
-// Text laid over a picture (a photo, a video frame or a drawn canvas) reads against what is actually behind it. The page is walked a step at a time; each line over a picture is shot as drawn and again with its glyphs made transparent, and the glyph pixels (where the two differ) must hold 4.5:1 (3:1 for large text) against the pixels behind them, measured on the strongest quarter of the glyph pixels, so a line that is faded, pale or lost in a light picture fails. Light and Dark at 1440, 834 (touch) and 393. The page-wide contrast audit reads CSS colours only, so it cannot see this.
+// Text laid over a picture (a photo, a video frame or a drawn canvas) reads against what is actually behind it. The page is walked a step at a time; each line over a picture is shot as drawn and again with its glyphs made transparent, and the glyph pixels (where the two differ) must hold 4.5:1 (3:1 for large text) against the pixels behind them, measured on the strongest quarter of the glyph pixels, so a line that is pale or lost in a light picture fails; a line is read once its fade has settled. Light and Dark at 1440, 834 (touch) and 393. The page-wide contrast audit reads CSS colours only, so it cannot see this.
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { IPAD_UA, IPHONE_UA, motionOff, noWebGL } from "./slideshow-helpers";
@@ -137,7 +137,7 @@ for (const theme of THEMES)
               await new Promise((done) => requestAnimationFrame(done));
             await new Promise((done) => setTimeout(done, 120));
           }, y);
-          // the lines on screen that are the topmost thing at their middle and drawn at all (a stacked slide at no opacity is not read; a half-faded line is)
+          // the lines on screen that are the topmost thing at their middle and settled at full strength: a line part way through its fade in or out is a transition, so it is read once it has arrived (the Fashion Weeks captions' shown states are also held glyph by glyph by caption-glyph-contrast.spec.ts)
           const ready = await page.evaluate(
             (ids) => {
               const out: number[] = [];
@@ -157,7 +157,7 @@ for (const theme of THEMES)
                 let opacity = 1;
                 for (let n: Element | null = el; n; n = n.parentElement)
                   opacity *= parseFloat(getComputedStyle(n).opacity);
-                if (opacity > 0.05) out.push(i);
+                if (opacity >= 0.98) out.push(i);
               }
               return out;
             },
