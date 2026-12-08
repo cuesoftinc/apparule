@@ -15,7 +15,8 @@
 // devices scrolls at desktop; every child of a `.ln-grid[data-grid]` starts and ends on a column line (±1), centred in its
 // span when `data-centred`, and an `even-3` row is three equal thirds; the
 // text of every ghost button, footer link and `[data-text-edge]` that starts
-// a line sits on its column edge (±1); and nothing overflows sideways from
+// a line sits on its column edge (±1), and a centring one across its whole
+// line has its label centred; and nothing overflows sideways from
 // 320 to 1920. It prints what each rule read and fails when a rule reads
 // nothing, unless the rule is PENDING on a later piece.
 import { expect, test } from "@playwright/test";
@@ -369,6 +370,24 @@ function measure(args: {
     const range = document.createRange();
     range.selectNodeContents(el);
     const text = range.getBoundingClientRect();
+    const pcs = getComputedStyle(el.parentElement);
+    const edgeRight =
+      el.parentElement.getBoundingClientRect().right -
+      parseFloat(pcs.borderRightWidth) -
+      parseFloat(pcs.paddingRight);
+    // a button across its whole line that centres its label (a stacked
+    // action) is read by its centre
+    if (
+      box.right >= edgeRight - 1 &&
+      getComputedStyle(el).justifyContent === "center"
+    ) {
+      const off = (text.left + text.right) / 2 - (box.left + box.right) / 2;
+      if (Math.abs(off) > 1)
+        out.push(
+          `${name(el)} "${(el.textContent ?? "").trim().slice(0, 30)}": spans its line with its label ${off.toFixed(1)} off centre`,
+        );
+      continue;
+    }
     if (Math.abs(text.left - edge) > 1)
       out.push(
         `${name(el)} "${(el.textContent ?? "").trim().slice(0, 30)}": text starts at ${text.left.toFixed(1)}, not on its column edge ${edge.toFixed(1)}`,

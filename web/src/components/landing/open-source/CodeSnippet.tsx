@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import clsx from "clsx";
 import { copyText } from "@/lib/copy-text";
 import { FOCUS, INK, MOTION, TYPE, ty } from "../landing-type";
@@ -10,6 +16,9 @@ export interface CodeSnippetTab {
   /** Newline-separated shell commands, one per line. */
   code: string;
 }
+
+/** The inset of the chapter's cards: the code card and the map beside it hold their contents 24 in. */
+export const CARD_INSET = "p-6";
 
 const CHIP = clsx(
   "inline-flex h-8 items-center rounded-full px-3 [-webkit-tap-highlight-color:transparent]",
@@ -28,19 +37,37 @@ const CHIP_ON = clsx(
 );
 
 /**
- * Code Snippet (Figma): tabs and a Copy chip on a raised card, the commands in Code below.
- * Copy puts the active tab's whole block on the clipboard; the "$ " prompts stay out of it.
+ * Code Snippet (Figma): tabs and a Copy chip on a raised card, the commands in Code below,
+ * then whatever the card holds under them (`children`). Copy puts the active tab's whole
+ * block on the clipboard; the "$ " prompts stay out of it. A command never wraps: where the
+ * card is narrower than a line, the commands scroll sideways and take the keyboard focus.
  */
 export function CodeSnippet({
   tabs,
   label = "Install method",
+  children,
+  className,
 }: {
   tabs: readonly CodeSnippetTab[];
   label?: string;
+  children?: ReactNode;
+  className?: string;
 }) {
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [scrolls, setScrolls] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const linesRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = linesRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const read = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active]);
 
   async function copy() {
     try {
@@ -71,12 +98,18 @@ export function CodeSnippet({
   }
 
   return (
-    <div className="rounded-[20px] border border-ln-line bg-ln-raised px-4 pb-5 pt-2">
-      <div className="flex items-center gap-2">
+    <div
+      className={clsx(
+        "flex min-w-0 flex-col rounded-[20px] border border-ln-line bg-ln-raised",
+        CARD_INSET,
+        className,
+      )}
+    >
+      <div className="flex items-start gap-2">
         <div
           role="tablist"
           aria-label={label}
-          className="flex flex-1 flex-wrap"
+          className="flex flex-1 flex-wrap gap-2"
         >
           {tabs.map((tab, index) => (
             <button
@@ -90,11 +123,7 @@ export function CodeSnippet({
               tabIndex={index === active ? 0 : -1}
               onClick={() => select(index)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className={clsx(
-                CHIP,
-                "my-1.5 cursor-pointer",
-                index === active ? CHIP_ON : CHIP_OFF,
-              )}
+              className={clsx(CHIP, index === active ? CHIP_ON : CHIP_OFF)}
             >
               {tab.label}
             </button>
@@ -104,29 +133,35 @@ export function CodeSnippet({
           type="button"
           aria-label={copied ? "Copied" : "Copy commands"}
           onClick={copy}
-          className={clsx(
-            CHIP,
-            "my-1.5 shrink-0 cursor-pointer",
-            copied ? CHIP_ON : CHIP_OFF,
-          )}
+          className={clsx(CHIP, "shrink-0", copied ? CHIP_ON : CHIP_OFF)}
         >
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <div className="mt-3 flex flex-col gap-1 px-1">
-        {tabs[active].code.split("\n").map((line) => (
-          <code
-            key={line}
-            className={clsx(
-              ty("code"),
-              "whitespace-pre-wrap [overflow-wrap:anywhere]",
-            )}
-          >
-            <span className="select-none text-ln-text-2">$ </span>
-            {line}
-          </code>
-        ))}
+      <div
+        ref={linesRef}
+        data-code-lines=""
+        role="region"
+        aria-label={`${tabs[active].label} commands`}
+        tabIndex={scrolls ? 0 : undefined}
+        className={clsx("mt-4 overflow-x-auto rounded-md", FOCUS)}
+      >
+        <div className="flex w-max min-w-full flex-col gap-1">
+          {tabs[active].code.split("\n").map((line) => (
+            <code
+              key={line}
+              data-code-line=""
+              className={clsx(ty("code"), "whitespace-pre")}
+            >
+              <span className="select-none text-ln-text-2">$ </span>
+              {line}
+            </code>
+          ))}
+        </div>
       </div>
+      {children ? (
+        <div className="mt-5 flex flex-col items-start gap-3">{children}</div>
+      ) : null}
     </div>
   );
 }

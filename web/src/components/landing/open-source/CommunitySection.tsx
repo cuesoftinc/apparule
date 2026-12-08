@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { DiscordMark } from "@/components/icons/DiscordMark";
 import {
   COMMUNITY,
@@ -10,52 +11,63 @@ import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Section, SectionHeader } from "../parts";
 
-// Community: the Discord card, then the roadmap link and the CueLABS note. The member line stays neutral until a real count exists.
+// Community (spec C85 P11d), header pattern A: one card across the content
+// (cols 1 to 12) in the card frame, the Discord mark in its 40 circle, the
+// title and the line, then Join and Roadmap side by side on the right (the
+// Roadmap text on the card's right edge); 16 below it the CueLABS note,
+// centred. Under 744 the card stacks and both actions are one width across
+// the card, their labels centred, as the Final call's are. The member line
+// stays neutral until a real count exists.
 export function CommunitySection() {
   const { card } = COMMUNITY;
   return (
     <Section id="community" labelledBy="community-heading">
-      <div className="flex flex-col gap-10">
-        <SectionHeader
-          eyebrow={COMMUNITY.eyebrow}
-          title={COMMUNITY.title}
-          titleId="community-heading"
-        />
-        <div className="flex flex-col items-start gap-4 lg:flex-row lg:items-center lg:gap-10">
-          <Reveal className="flex w-full items-center gap-4 rounded-[20px] border border-ln-line bg-ln-surface px-6 py-5 lg:max-w-[480px]">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ln-accent-tint text-ln-text">
-              <DiscordMark size={22} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className={ty("item")}>{card.title}</p>
-              <p data-testid="member-badge" className={ty("body")}>
-                {card.line}
-              </p>
-            </div>
-            <LandingButton
-              href={DISCORD_URL}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Join Discord"
-              className="shrink-0"
-            >
-              {card.join}
-            </LandingButton>
-          </Reveal>
-          <div className="flex flex-col items-start gap-1">
-            <LandingButton
-              variant="ghost"
-              edge
-              href={GITBOOK_ROADMAP_URL}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {COMMUNITY.roadmap}
-            </LandingButton>
-            <p className={ty("caption")}>{COMMUNITY.note}</p>
+      <SectionHeader
+        eyebrow={COMMUNITY.eyebrow}
+        title={COMMUNITY.title}
+        pattern="centred"
+        titleId="community-heading"
+      />
+      <Reveal
+        media
+        data-testid="community-card"
+        className="mt-(--ln-header-gap) flex flex-col gap-5 rounded-(--ln-radius-card) border border-ln-line bg-ln-surface p-5 min-[744px]:flex-row min-[744px]:items-center min-[744px]:gap-6 min-[744px]:p-6"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ln-accent-tint text-ln-text">
+            <DiscordMark size={22} />
+          </span>
+          <div className="min-w-0">
+            <p className={ty("item")}>{card.title}</p>
+            <p data-testid="member-badge" className={ty("body")}>
+              {card.line}
+            </p>
           </div>
         </div>
-      </div>
+        <div className="flex flex-col gap-3 min-[744px]:flex-row min-[744px]:items-center min-[744px]:gap-4">
+          <LandingButton
+            href={DISCORD_URL}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Join Discord"
+            className="shrink-0"
+          >
+            {card.join}
+          </LandingButton>
+          <LandingButton
+            variant="ghost"
+            href={GITBOOK_ROADMAP_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0 min-[744px]:-me-5"
+          >
+            {COMMUNITY.roadmap}
+          </LandingButton>
+        </div>
+      </Reveal>
+      <p className={clsx(ty("caption"), "mt-4 text-center")}>
+        {COMMUNITY.note}
+      </p>
     </Section>
   );
 }
