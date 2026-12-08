@@ -140,9 +140,10 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
 
 /// The tallest run of rows across the region beside the rail (from the
 /// rail's right edge to the window's) showing only the app's grounds, with
-/// content both above and below it: the empty band between a page's parts and its
-/// pinned buttons, or above and below a block standing in the middle. The
-/// run under the page's last part is not counted (a short page ends there).
+/// content both above and below it: the empty band between a page's parts
+/// and its pinned buttons, or above and below a block standing in the
+/// middle. The run under the page's last part is not counted (a short page
+/// ends there).
 typedef BlankRows = ({int rows, int top});
 
 bool _blankRow(
