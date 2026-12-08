@@ -57,7 +57,10 @@ export interface ParentConsent {
   declined_by?: string | null;
 }
 
-/** The parent or guardian's page (GET /parent-consent/{token}). */
+/** The parent or guardian's answer from the link. */
+export type ConsentDecision = "approve" | "decline" | "withdraw";
+
+/** The parent or guardian's page (POST /parent-consent/open). */
 export interface ParentConsentLink {
   state: "pending" | "approved" | "declined" | "expired" | "replaced";
   child: { display_name: string; username: string };

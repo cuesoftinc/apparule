@@ -3,8 +3,9 @@
 // The only screen of a held account (13 to 17, no parent's approval yet):
 // Parent Approval on its own, with Help, Log Out and Delete Account, in the
 // age step's frame. The API refuses everything else for it, so nothing of the
-// app is mounted behind it. It reads the account again whenever the tab comes
-// back to the front, so an approval lets the account in at once.
+// app is mounted behind it. It reads the account and the parent approval
+// notices again whenever the tab comes back to the front, and a new notice
+// reads the account, so an approval lets the account in at once.
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";

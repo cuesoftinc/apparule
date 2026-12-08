@@ -27,6 +27,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 vi.mock("@/models/repositories/account-repo", () => ({
   accountRepo: { sendParentConsent: (e: string) => sendParentConsent(e) },
 }));
+vi.mock("@/models/repositories/notifications-repo", () => ({
+  notificationsRepo: {
+    list: () => Promise.resolve({ items: [], next_cursor: null }),
+    markRead: () => Promise.resolve(),
+  },
+}));
 
 import { ParentApprovalPane, ParentApprovalView } from "./ParentApprovalPane";
 

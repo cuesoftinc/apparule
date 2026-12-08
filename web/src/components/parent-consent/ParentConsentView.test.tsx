@@ -17,7 +17,7 @@ vi.mock("@/models/repositories/account-repo", () => ({
   },
 }));
 
-import { ParentConsentView } from "./ParentConsentView";
+import { ParentConsentFromLink, ParentConsentView } from "./ParentConsentView";
 
 function link(state: ParentConsentLink["state"]): ParentConsentLink {
   return {
@@ -182,5 +182,45 @@ describe("ParentConsentView", () => {
       ),
     );
     expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+});
+
+describe("the emailed link", () => {
+  it("reads the token from the fragment, which no server sees", async () => {
+    parentConsentLink.mockResolvedValue(link("pending"));
+    window.history.replaceState(null, "", "/parent-consent#tok-in-fragment");
+    render(<ParentConsentFromLink />);
+    expect(
+      await screen.findByRole("heading", {
+        name: "Tobi Adeyemi asked to use Apparule",
+      }),
+    ).toBeInTheDocument();
+    expect(parentConsentLink).toHaveBeenCalledWith("tok-in-fragment");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("a link with no token is not valid", async () => {
+    window.history.replaceState(null, "", "/parent-consent");
+    render(<ParentConsentFromLink />);
+    expect(
+      await screen.findByRole("heading", { name: "This link is not valid" }),
+    ).toBeInTheDocument();
+    expect(parentConsentLink).not.toHaveBeenCalled();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("the parent who approved can withdraw it", async () => {
+    parentConsentLink.mockResolvedValue(link("approved"));
+    decideParentConsent.mockResolvedValue(link("declined"));
+    render(<ParentConsentView token="t1" />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Withdraw Approval" }),
+    );
+    expect(decideParentConsent).toHaveBeenCalledWith("t1", "withdraw");
+    expect(
+      await screen.findByRole("heading", {
+        name: "You declined Tobi Adeyemi's account",
+      }),
+    ).toBeInTheDocument();
   });
 });

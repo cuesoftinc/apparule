@@ -5,7 +5,8 @@
 // the floating phone tab bar below 768px,
 // auth guard, the age step for an account that has not answered it, the
 // Parent Approval screen alone for a held account (13 to 17, no parent's
-// approval yet: nothing else is mounted, so nothing calls the API), the
+// approval yet: nothing else is mounted, so it calls only what the API
+// leaves open to it, its notices among them), the
 // Messages unread dot (MI-16 — unread order notifications,
 // clears on tab visit), the creators (the rail's Create pillar opens the
 // Create menu: Story, Look, Reel), and the single <main> landmark every

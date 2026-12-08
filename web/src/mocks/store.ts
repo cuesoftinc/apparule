@@ -29,7 +29,7 @@ import type {
   ThreadMessage,
   UserSummary,
 } from "@/models";
-import { canTransition } from "@/models";
+import { PARENT_CONSENT_NOTICES, canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { currencyExponent } from "@/lib/format";
 import { MockApiError } from "./http";
@@ -636,10 +636,23 @@ export class MockStore {
   decideConsentLink(token: string, decision: string): ParentConsentLink {
     const link = this.consentLinks[token];
     if (!link) throw new MockApiError("not_found", "Not found", 404);
+    if (decision === "withdraw") {
+      if (link.state !== "approved") {
+        throw new MockApiError(
+          "consent_not_approved",
+          "Only an approval given from this link can be withdrawn",
+          409,
+          { state: link.state },
+        );
+      }
+      link.state = "declined";
+      link.decided_at = new Date().toISOString();
+      return deepClone(link);
+    }
     if (decision !== "approve" && decision !== "decline") {
       throw new MockApiError(
         "validation_failed",
-        "decision must be approve or decline",
+        "decision must be approve, decline or withdraw",
         422,
       );
     }
@@ -1957,6 +1970,11 @@ export class MockStore {
 
   notificationsFor(username: string): Notification[] {
     const account = this.accountByUsername(username);
+    // A held account (13 to 17, no parent's approval) lists only its parent
+    // approval notices, as the API does.
+    const held =
+      account.age_band === "13_17" &&
+      account.parent_consent?.state !== "approved";
     return deepClone(
       this.notifications
         .filter(
@@ -1964,6 +1982,7 @@ export class MockStore {
             n.account_id === account.id ||
             n.account_id === this.designerByUsername(username)?.id,
         )
+        .filter((n) => !held || PARENT_CONSENT_NOTICES.includes(n.kind))
         .sort(
           (a, b) =>
             new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),

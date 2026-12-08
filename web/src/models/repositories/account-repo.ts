@@ -5,6 +5,7 @@ import type {
   Account,
   ConsentRecord,
   NotificationPrefs,
+  ConsentDecision,
   ParentConsentLink,
   PrivacyPrefs,
   ProfileLocation,
@@ -67,16 +68,23 @@ export const accountRepo = {
       json: { parent_email: parentEmail },
     }),
 
-  /** GET /api/v1/parent-consent/{token} — the parent's page; no session. */
+  /**
+   * POST /api/v1/parent-consent/open — the parent's page; no session. The
+   * token goes in the body, never the URL, so no request log holds it.
+   */
   parentConsentLink: (token: string) =>
-    apiFetch<ParentConsentLink>(
-      `/v1/parent-consent/${encodeURIComponent(token)}`,
-    ),
+    apiFetch<ParentConsentLink>("/v1/parent-consent/open", {
+      method: "POST",
+      json: { token },
+    }),
 
-  /** POST /api/v1/parent-consent/{token} — approve or decline, once. */
-  decideParentConsent: (token: string, decision: "approve" | "decline") =>
-    apiFetch<ParentConsentLink>(
-      `/v1/parent-consent/${encodeURIComponent(token)}`,
-      { method: "POST", json: { decision } },
-    ),
+  /**
+   * POST /api/v1/parent-consent/decision — approve or decline, once; the
+   * approving link can withdraw that approval at any time.
+   */
+  decideParentConsent: (token: string, decision: ConsentDecision) =>
+    apiFetch<ParentConsentLink>("/v1/parent-consent/decision", {
+      method: "POST",
+      json: { token, decision },
+    }),
 };

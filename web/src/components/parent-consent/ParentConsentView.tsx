@@ -3,15 +3,34 @@
 // The parent or guardian's page behind the emailed link: it names Apparule and
 // Cuesoft, who asked, what approving lets them do and what they can do until
 // then, with Approve and Decline. The link answers once; a used, expired or
-// replaced link says so and offers no buttons.
+// replaced link says so and offers no buttons, except that the link that
+// approved can withdraw that approval at any time.
+import { useEffect, useState } from "react";
 import { CircleCheck, CircleX, Clock, ShieldCheck } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useParentConsentLink } from "@/controllers/use-parent-consent";
-import type { ParentConsentLink } from "@/models";
+import type { ConsentDecision, ParentConsentLink } from "@/models";
 import { consentDate as longDate } from "./parent-consent-copy";
+
+/**
+ * The page at /parent-consent#<token>: the token is read from the fragment,
+ * which a browser never sends, so no server log holds it.
+ */
+export function ParentConsentFromLink() {
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    const read = () =>
+      setToken(decodeURIComponent(window.location.hash.slice(1)) || null);
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  if (token === undefined) return null;
+  return <ParentConsentView key={token ?? ""} token={token ?? ""} />;
+}
 
 export function ParentConsentView({ token }: { token: string }) {
   const { page, deciding, error, decide, reload } = useParentConsentLink(token);
@@ -127,19 +146,36 @@ function LinkBody({
   onDecide,
 }: {
   link: ParentConsentLink;
-  deciding: "approve" | "decline" | null;
+  deciding: ConsentDecision | null;
   error: string | null;
-  onDecide: (decision: "approve" | "decline") => void;
+  onDecide: (decision: ConsentDecision) => void;
 }) {
   const name = link.child.display_name || link.child.username;
   const who = `${name} (@${link.child.username})`;
   if (link.state === "approved") {
     return (
-      <Notice
-        icon={<CircleCheck size={28} aria-hidden className="text-success" />}
-        title={`You approved ${name}'s account`}
-        body={`${name} can now post, message, measure and order on Apparule. You can close this page.`}
-      />
+      <div className="flex flex-col gap-6">
+        <Notice
+          icon={<CircleCheck size={28} aria-hidden className="text-success" />}
+          title={`You approved ${name}'s account`}
+          body={`${name} can now post, message, measure and order on Apparule. You can withdraw your approval here at any time; they then cannot use Apparule until they ask you again and you approve.`}
+        />
+        {error ? (
+          <p role="alert" className="text-caption text-error">
+            {error}
+          </p>
+        ) : null}
+        <Button
+          kind="quiet"
+          className="w-full"
+          loading={deciding === "withdraw"}
+          disabled={deciding !== null}
+          onClick={() => onDecide("withdraw")}
+          data-testid="consent-withdraw"
+        >
+          Withdraw Approval
+        </Button>
+      </div>
     );
   }
   if (link.state === "declined") {
@@ -235,8 +271,9 @@ function LinkBody({
         </Button>
       </div>
       <p className="text-caption text-text-2">
-        This link works once and expires on {longDate(link.expires_at)}. If you
-        do not know {name}, decline.
+        You can answer once, and this link expires on{" "}
+        {longDate(link.expires_at)}. If you approve, you can withdraw your
+        approval from this link at any time. If you do not know {name}, decline.
       </p>
     </>
   );

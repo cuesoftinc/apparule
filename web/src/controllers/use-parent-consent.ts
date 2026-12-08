@@ -2,10 +2,17 @@
 
 // Parent consent (api.md parent consent): the age step's answer, a new link
 // from Settings, and the parent or guardian's page behind the emailed link.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
-import type { Account, ParentConsentLink } from "@/models";
+import type {
+  Account,
+  ConsentDecision,
+  Notification,
+  ParentConsentLink,
+} from "@/models";
+import { PARENT_CONSENT_NOTICES } from "@/models/entities/notification";
 import { accountRepo } from "@/models/repositories/account-repo";
+import { notificationsRepo } from "@/models/repositories/notifications-repo";
 
 /** A refusal in the words the screen shows. */
 export function parentEmailError(error: unknown): string {
@@ -114,17 +121,19 @@ export type ConsentPageState =
 /** The parent or guardian's page: read the link, then answer it once. */
 export function useParentConsentLink(token: string) {
   const [page, setPage] = useState<ConsentPageState>({ kind: "loading" });
-  const [deciding, setDeciding] = useState<"approve" | "decline" | null>(null);
+  const [deciding, setDeciding] = useState<ConsentDecision | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const read = useCallback(
-    () =>
-      accountRepo
-        .parentConsentLink(token)
-        .then(
-          (link): ConsentPageState => ({ kind: "ready", link }),
-          stateOfFailure,
-        ),
+    (): Promise<ConsentPageState> =>
+      token
+        ? accountRepo
+            .parentConsentLink(token)
+            .then(
+              (link): ConsentPageState => ({ kind: "ready", link }),
+              stateOfFailure,
+            )
+        : Promise.resolve({ kind: "invalid" }),
     [token],
   );
 
@@ -145,7 +154,7 @@ export function useParentConsentLink(token: string) {
   }, [read]);
 
   const decide = useCallback(
-    async (decision: "approve" | "decline") => {
+    async (decision: ConsentDecision) => {
       setDeciding(decision);
       setError(null);
       try {
@@ -156,6 +165,7 @@ export function useParentConsentLink(token: string) {
           e instanceof ApiError &&
           [
             "consent_already_decided",
+            "consent_not_approved",
             "consent_link_expired",
             "consent_link_replaced",
           ].includes(e.code)
@@ -185,4 +195,60 @@ function stateOfFailure(e: unknown): ConsentPageState {
     return { kind: "self" };
   }
   return { kind: "failed" };
+}
+
+/**
+ * The parent approval notices (approved, declined, expired) for Parent
+ * Approval, held or not: read on open and whenever the tab comes back to the
+ * front. A notice newer than the ones already shown reads the account again
+ * (onNew), so the state and the hold follow the parent's answer. Shown rows
+ * are marked read, so the dot marks only what is new on this visit.
+ */
+export function useParentConsentNotices(onNew: () => void) {
+  const [notices, setNotices] = useState<Notification[]>([]);
+  const newest = useRef<string | null | undefined>(undefined);
+  const onNewRef = useRef(onNew);
+  useEffect(() => {
+    onNewRef.current = onNew;
+  }, [onNew]);
+
+  const load = useCallback(
+    () =>
+      notificationsRepo.list().then(
+        (page) => {
+          const list = page.items
+            .filter((n) => PARENT_CONSENT_NOTICES.includes(n.kind))
+            .sort((a, b) => b.created_at.localeCompare(a.created_at));
+          const top = list[0]?.id ?? null;
+          if (newest.current !== undefined && top !== newest.current) {
+            onNewRef.current();
+          }
+          newest.current = top;
+          setNotices(list);
+          const unread = list
+            .filter((n) => n.read_at === null)
+            .map((n) => n.id);
+          if (unread.length > 0) {
+            notificationsRepo.markRead(unread).catch(() => undefined);
+          }
+        },
+        () => undefined,
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    void load();
+    const onFront = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    window.addEventListener("focus", onFront);
+    document.addEventListener("visibilitychange", onFront);
+    return () => {
+      window.removeEventListener("focus", onFront);
+      document.removeEventListener("visibilitychange", onFront);
+    };
+  }, [load]);
+
+  return { notices, reload: load };
 }

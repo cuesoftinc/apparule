@@ -18,7 +18,11 @@ import {
   parentConsentBanner,
   waitingForParent,
 } from "@/components/parent-consent/parent-consent-copy";
-import { useParentConsentResend } from "@/controllers/use-parent-consent";
+import {
+  useParentConsentNotices,
+  useParentConsentResend,
+} from "@/controllers/use-parent-consent";
+import { NotificationRow } from "@/components/ui/NotificationRow";
 import type { Account } from "@/models";
 import { useToasts } from "../toast-context";
 import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
@@ -72,6 +76,7 @@ export function ParentApprovalView({
   const [email, setEmail] = useState<string | null>(null);
   const [formatError, setFormatError] = useState<string | null>(null);
   const resend = useParentConsentResend(reload);
+  const { notices } = useParentConsentNotices(reload);
   const fieldId = useId();
   const declinedBy = consent?.declined_by ?? null;
   const value = declinedBy ?? email ?? consent?.parent_email ?? "";
@@ -122,7 +127,8 @@ export function ParentApprovalView({
               icon={Mail}
               title="Sent To"
               subtitle={consent.parent_email}
-              value={
+              wrapSubtitle
+              note={
                 waitingForParent(consent) &&
                 !consent.expired &&
                 consent.expires_at
@@ -130,7 +136,18 @@ export function ParentApprovalView({
                   : `Sent ${consentDate(consent.sent_at)}`
               }
               chevron={false}
+              testId="parent-consent-sent-to"
             />
+          ) : null}
+          {notices.length > 0 ? (
+            <>
+              <SectionHead>Notices</SectionHead>
+              <div data-testid="parent-consent-notices">
+                {notices.slice(0, 5).map((n) => (
+                  <NotificationRow key={n.id} notification={n} />
+                ))}
+              </div>
+            </>
           ) : null}
           {waitingForParent(consent) ? (
             <>

@@ -68,3 +68,33 @@ describe("mock parent consent", () => {
     expect(() => store.consentLink("forged")).toThrow(/Not found/);
   });
 });
+
+describe("mock notices for a held account", () => {
+  it("lists only the parent approval notices until a parent approves", () => {
+    const store = new MockStore();
+    const me = store.me("kiki.adeyemi");
+    const before = store.notificationsFor(me.username).length;
+    expect(before).toBeGreaterThan(0);
+    store.setAgeBand(me.username, {
+      band: "13_17",
+      parent_consent: true,
+      parent_email: "mum@example.com",
+    });
+    store.notifications.push({
+      id: "pc-1",
+      account_id: store.accountByUsername(me.username).id,
+      kind: "parent_consent_declined",
+      payload_ref: me.username,
+      text: "Your parent or guardian declined your account.",
+      actor: null,
+      thumb_url: null,
+      read_at: null,
+      created_at: new Date().toISOString(),
+    } as (typeof store.notifications)[number]);
+    expect(store.notificationsFor(me.username).map((n) => n.kind)).toEqual([
+      "parent_consent_declined",
+    ]);
+    store.accountByUsername(me.username).parent_consent!.state = "approved";
+    expect(store.notificationsFor(me.username).length).toBe(before + 1);
+  });
+});

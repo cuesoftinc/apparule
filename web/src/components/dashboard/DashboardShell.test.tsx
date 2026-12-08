@@ -1,6 +1,7 @@
 // The shell's gate: a held account (13 to 17, no parent's approval yet) sees
 // only Parent Approval, and nothing of the app mounts behind it, so nothing
-// asks the API for what it would refuse.
+// asks the API for what it would refuse: the one list it reads is its
+// parent approval notices, which the API serves it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { Account, ParentConsent } from "@/models";
@@ -76,7 +77,8 @@ describe("DashboardShell hold", () => {
     expect(screen.getByTestId("parent-hold")).toBeInTheDocument();
     expect(screen.getByTestId("parent-approval-pane")).toBeInTheDocument();
     expect(screen.queryByText("the feed")).toBeNull();
-    expect(list).not.toHaveBeenCalled();
+    // Parent Approval's notices only; the app's own activity list never mounts.
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   it("an approved teen gets the app", () => {
