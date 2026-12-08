@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,20 +51,32 @@ class LiveStateView extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// The widest a state's text runs on the iPad pages, centred in all the
+  /// room under the page's header (never inside a phone-width column).
+  static const double wideMaxWidth = 480;
+
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s32),
-      child: StateMessage(
-        kind: kind,
-        icon: icon,
-        title: title,
-        body: body,
-        actionLabel: actionLabel,
-        onAction: onAction,
+  Widget build(BuildContext context) {
+    final message = StateMessage(
+      kind: kind,
+      icon: icon,
+      title: title,
+      body: body,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: AppSpaceTokens.s32),
+        child: LiveLayout.wide(context)
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: wideMaxWidth),
+                child: message,
+              )
+            : message,
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The error state of a screen that failed to load: the title, the shared
@@ -105,15 +118,28 @@ class LivePage extends StatelessWidget {
   final VoidCallback? onBack;
 
   @override
-  Widget build(BuildContext context) => AppHeaderPage(
-    background: liveGround(context),
-    heading: title,
-    backLabel: context.l10n.liveBack,
-    onBack: onBack ?? () => leaveScreen(context),
-    trailing: trailing,
-    body: body,
-    actions: actions,
-  );
+  Widget build(BuildContext context) {
+    final page = AppHeaderPage(
+      background: liveGround(context),
+      heading: title,
+      backLabel: context.l10n.liveBack,
+      onBack: onBack ?? () => leaveScreen(context),
+      trailing: trailing,
+      body: body,
+      actions: actions,
+    );
+    // The header, chips and rows keep their phone 16 px sides; on the iPad
+    // the page insets them so they meet its margin at both sides.
+    final inset = LiveLayout.inset(context);
+    if (inset <= 0) return page;
+    return ColoredBox(
+      color: liveGround(context),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: inset),
+        child: page,
+      ),
+    );
+  }
 }
 
 /// A grey block of an exact size for a loading layout.

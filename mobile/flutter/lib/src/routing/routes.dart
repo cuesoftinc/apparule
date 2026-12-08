@@ -29,13 +29,10 @@ import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
-import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
-import 'package:apparule/src/features/live_events/presentation/events_screen.dart';
-import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
-import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_summary_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -828,8 +825,7 @@ class EventsRoute extends GoRouteData with $EventsRoute {
   const EventsRoute();
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const EventsScreen();
+  Widget build(BuildContext context, GoRouterState state) => const EventsHub();
 }
 
 @TypedGoRoute<EventCreateRoute>(path: '/events/new')
@@ -849,7 +845,7 @@ class EventRoute extends GoRouteData with $EventRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      EventScreen(id: id);
+      EventsHub(openId: id);
 }
 
 @TypedGoRoute<UnderReviewRoute>(path: '/under-review/:id')
@@ -880,7 +876,7 @@ class FashionWeeksRoute extends GoRouteData with $FashionWeeksRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const FashionWeeksScreen();
+      const FashionWeeksHub();
 }
 
 @TypedGoRoute<FashionWeekRoute>(path: '/fashion-weeks/:id')
@@ -891,7 +887,7 @@ class FashionWeekRoute extends GoRouteData with $FashionWeekRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      FashionWeekScreen(id: id);
+      FashionWeeksHub(openId: id);
 }
 
 /// Ads Manager routes.

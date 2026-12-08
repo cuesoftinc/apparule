@@ -15,8 +15,10 @@ import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -199,6 +201,14 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
     final shown = _comments.length > _shown
         ? _comments.sublist(_comments.length - _shown)
         : _comments;
+    if (LiveLayout.wide(context)) {
+      return _wide(
+        context,
+        banner: banner,
+        shown: shown,
+        connecting: connecting,
+      );
+    }
     return Scaffold(
       backgroundColor: colors.bgImmersive,
       body: Stack(
@@ -331,6 +341,97 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  /// The broadcast across the iPad window: the camera as the 9:16 card the
+  /// viewers see beside the count, the whole chat and the controls in
+  /// landscape; full bleed with the chat and the controls at the readable
+  /// measure in portrait.
+  Widget _wide(
+    BuildContext context, {
+    required (StreamStatusKind, String)? banner,
+    required List<LiveComment> shown,
+    required bool connecting,
+  }) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final stream = _stream;
+    Widget comment(LiveComment c) => LiveCommentRow(
+      key: ValueKey<String>(c.id),
+      name: c.author,
+      image: livePicture(c.avatarAsset),
+      text: c.text,
+      kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
+    );
+    final empty = Text(
+      l10n.broadcastEmpty,
+      style: context.appType.body.copyWith(color: colors.textOnMedia),
+    );
+    final newest = _comments.reversed.toList();
+    return LiveStage(
+      media: !_denied && _camera
+          ? _broadcast.buildPreview()
+          : const SizedBox.shrink(),
+      top: Row(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          const LiveBadge(),
+          ViewerCountChip(count: formatCount(stream?.watching ?? 0)),
+        ],
+      ),
+      feed: _live && shown.isEmpty
+          ? empty
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[for (final c in shown) comment(c)],
+            ),
+      paneFeed: !_live
+          ? const SizedBox.shrink()
+          : newest.isEmpty
+          ? Align(alignment: Alignment.bottomLeft, child: empty)
+          : ListView.separated(
+              reverse: true,
+              padding: EdgeInsets.zero,
+              itemCount: newest.length,
+              separatorBuilder: (context, _) =>
+                  const SizedBox(height: AppSpaceTokens.s12),
+              itemBuilder: (context, i) => comment(newest[i]),
+            ),
+      banner: banner == null
+          ? null
+          : StreamStatusBanner(kind: banner.$1, label: banner.$2),
+      foot: BroadcastControlBar(
+        microphoneOn: _microphone,
+        cameraOn: _camera,
+        endLabel: l10n.broadcastEnd,
+        onFlip: () => unawaited(_broadcast.flip()),
+        onMicrophone: () {
+          setState(() => _microphone = !_microphone);
+          unawaited(_broadcast.setMicrophone(on: _microphone));
+        },
+        onCamera: () {
+          setState(() => _camera = !_camera);
+          unawaited(_broadcast.setCamera(on: _camera));
+        },
+        onEnd: _ending || connecting
+            ? null
+            : () => unawaited(runAction(context, _end).then((_) {})),
+      ),
+      reactions: _live
+          ? Column(
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                for (final kind in LiveReactionKind.values)
+                  LiveReaction(kind: kind),
+              ],
+            )
+          : null,
+      floating: <({int id, Widget child})>[
+        for (final f in _floating)
+          (id: f.id, child: LiveReaction(kind: f.kind, floating: true)),
+      ],
     );
   }
 }
