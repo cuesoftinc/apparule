@@ -243,6 +243,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       context,
       ReportSubject(ReportSubjectKind.reel, reel.id),
       blockUsername: reel.designer,
+      blockName: reel.displayName,
     );
   }
 
