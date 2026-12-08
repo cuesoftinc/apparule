@@ -411,6 +411,38 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
   }
 }
 
+/// The comments panel beside the iPad player while the Reels load: the
+/// panel's ground and title over the placeholder rows.
+class ReelCommentsPanelLoading extends StatelessWidget {
+  const ReelCommentsPanelLoading({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: ColoredBox(
+        color: colors.bgImmersive,
+        child: Column(
+          children: <Widget>[
+            SizedBox(
+              height: 38,
+              child: Center(
+                child: Text(
+                  context.l10n.reelsCommentsTitle,
+                  style: type.heading.copyWith(color: colors.textPrimary),
+                ),
+              ),
+            ),
+            const Expanded(child: _CommentsLoading()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Loading: three placeholder rows, a ring and two lines each.
 class _CommentsLoading extends StatelessWidget {
   const _CommentsLoading();

@@ -45,6 +45,12 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
   PageController? _pages;
   int _page = 0;
 
+  /// How many people the pages were last built for.
+  int _count = 0;
+
+  /// True once the viewer has moved to another person.
+  bool _moved = false;
+
   @override
   void dispose() {
     _pages?.dispose();
@@ -90,45 +96,84 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
         ..add(widget.username);
     }
     final card = StoryCard.of(context);
-    final fraction = card == null ? 1.0 : card.pitch / card.window.width;
-    if (_pages == null || (_pages!.viewportFraction - fraction).abs() > 1e-6) {
-      final initial = _pages == null
-          ? (widget.own ? 0 : people.indexOf(widget.username))
-          : _page;
+    // On a card window the pages lie in a strip twice the window's width,
+    // so the people past either edge are drawn when the row moves.
+    final fraction = card == null
+        ? 1.0
+        : card.pitch / (StoryCard.stripWidthFactor * card.window.width);
+    final target = widget.own ? 0 : people.indexOf(widget.username);
+    // The tray can arrive after the first frame: until the viewer moves,
+    // the opened person stays the current page as the people fill in.
+    final regrown = !_moved && people.length != _count;
+    if (_pages == null ||
+        regrown ||
+        (_pages!.viewportFraction - fraction).abs() > 1e-6) {
+      final initial = _pages == null || !_moved ? target : _page;
       _pages?.dispose();
       _pages = PageController(
         initialPage: initial < 0 ? 0 : initial,
         viewportFraction: fraction,
       );
+      _page = initial < 0 ? 0 : initial;
     }
-    if (_page == 0 && _pages!.initialPage != 0) _page = _pages!.initialPage;
+    _count = people.length;
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.black,
       body: StoryGround(
-        child: PageView.builder(
-          controller: _pages,
-          itemCount: people.length,
-          onPageChanged: (i) => setState(() => _page = i),
-          itemBuilder: (context, i) {
-            final person = _Person(
-              username: people[i],
-              active: i == _page,
-              onClose: _close,
-              onNext: () => _go(i + 1, people.length),
-              onPrevious: () => _go(i - 1, people.length),
-            );
-            if (card == null) return person;
-            return _CardPage(
-              card: card,
-              controller: _pages!,
-              index: i,
-              username: people[i],
-              onOpen: () => _go(i, people.length),
-              child: person,
-            );
-          },
+        child: _strip(
+          card,
+          people.length,
+          PageView.builder(
+            controller: _pages,
+            itemCount: people.length,
+            onPageChanged: (i) => setState(() {
+              _page = i;
+              _moved = true;
+            }),
+            itemBuilder: (context, i) {
+              final person = _Person(
+                username: people[i],
+                active: i == _page,
+                onClose: _close,
+                onNext: () => _go(i + 1, people.length),
+                onPrevious: () => _go(i - 1, people.length),
+              );
+              if (card == null) return person;
+              return _CardPage(
+                card: card,
+                controller: _pages!,
+                index: i,
+                username: people[i],
+                onOpen: () => _go(i, people.length),
+                child: person,
+              );
+            },
+          ),
         ),
+      ),
+    );
+  }
+
+  /// On a medium or expanded window the row of cards stops at the window's
+  /// margins at the first and the last person, so the people beside the
+  /// current card fill the width instead of the dark ground.
+  Widget _strip(StoryCard? card, int count, Widget pages) {
+    if (card == null) return pages;
+    final strip = StoryCard.stripWidthFactor * card.window.width;
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _pages!,
+        builder: (context, child) {
+          final page = _pages!.hasClients && _pages!.position.haveDimensions
+              ? (_pages!.page ?? _page.toDouble())
+              : _pages!.initialPage.toDouble();
+          return Transform.translate(
+            offset: Offset(StoryCard.stripShift(card, page, count), 0),
+            child: child,
+          );
+        },
+        child: OverflowBox(minWidth: strip, maxWidth: strip, child: pages),
       ),
     );
   }
@@ -339,11 +384,7 @@ class _Person extends ConsumerWidget {
 
   Widget _framed(StoryCard card, Widget view) => Align(
     alignment: Alignment.topCenter,
-    child: StoryCardFrame(
-      card: card,
-      scrim: view is! StoryProblemView,
-      child: view,
-    ),
+    child: StoryCardFrame(card: card, child: view),
   );
 
   Widget _gone() => Builder(

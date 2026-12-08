@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/coming_soon_screen.dart';
+import 'package:apparule/src/core/ui/creator_layouts.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/trim_bar.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -389,21 +393,30 @@ void main() {
     final centre = Offset(window.width / 2, window.height / 2);
 
     group('Reel Record at $name', () {
-      _ipadTest('is a camera card with no rail', (tester) async {
+      _ipadTest('is the 9:16 card with the controls around it, no rail', (
+        tester,
+      ) async {
         await _open(tester, window, '/create/reel');
         expect(find.byType(AppSideRail), findsNothing);
         expect(find.byType(CameraChrome), findsOneWidget);
-        final card = tester.getRect(
-          find
-              .ancestor(
-                of: find.byType(CameraChrome),
-                matching: find.byType(ClipRRect),
-              )
-              .first,
-        );
-        expect(card.height, closeTo(portrait ? 852 : window.height - 48, 1));
+        final layout = CameraWindowLayout.of(window, EdgeInsets.zero);
+        final card = tester.getRect(find.byKey(CameraWindowLayout.cardKey));
+        expect(card.left, closeTo(layout.card.left, 1));
+        expect(card.top, closeTo(layout.card.top, 1));
+        expect(card.width / card.height, closeTo(9 / 16, 0.01));
         expect(card.center.dx, closeTo(centre.dx, 1));
-        expect(card.center.dy, closeTo(centre.dy, 1));
+        // The close at the left margin; the shutter under the card in
+        // portrait, in the right column in landscape.
+        final close = tester.getRect(find.bySemanticsLabel('Close'));
+        expect(close.left, lessThanOrEqualTo(layout.margin));
+        final shutter = tester.getRect(find.bySemanticsLabel('Hold to record'));
+        if (layout.landscape) {
+          expect(shutter.left, greaterThan(card.right));
+        } else {
+          expect(shutter.top, greaterThan(card.bottom));
+          final flip = tester.getRect(find.bySemanticsLabel('Flip camera'));
+          expect(flip.right, greaterThan(window.width - layout.margin));
+        }
         expect(find.text('0:00 / 0:20'), findsOneWidget);
         expect(find.text('Hold to record · up to 20 s'), findsOneWidget);
       });
@@ -467,10 +480,14 @@ void main() {
       _ipadTest('Error is a State Card with Try Again', (tester) async {
         await _open(tester, window, '/create/reel', camera: _BrokenCamera());
         expect(find.text('Couldn’t open the camera'), findsOneWidget);
+        final layout = CameraWindowLayout.of(window, EdgeInsets.zero);
         final card = tester.getRect(find.byType(StoryStateCard));
-        expect(card.width, closeTo(409, 0.5));
-        expect(card.center.dx, closeTo(centre.dx, 1));
-        expect(card.center.dy, closeTo(centre.dy, 1));
+        expect(
+          card.width,
+          closeTo(math.min(409, layout.card.width - 32), 0.5),
+        );
+        expect(card.center.dx, closeTo(layout.card.center.dx, 1));
+        expect(card.center.dy, closeTo(layout.card.center.dy, 1));
         await tester.tap(find.text('Try Again'));
         await _settle(tester);
         expect(find.byType(StoryStateCard), findsOneWidget);
@@ -491,22 +508,30 @@ void main() {
         await tester.pump();
       });
 
-      _ipadTest('No Access is a State Card without a close', (tester) async {
+      _ipadTest('No Access is the designers page across the window', (
+        tester,
+      ) async {
         await _open(tester, window, '/create/reel', designer: false);
         expect(find.text('Reels are for designers'), findsOneWidget);
         expect(find.byType(CameraChrome), findsNothing);
         expect(find.bySemanticsLabel('Close'), findsNothing);
-        final card = tester.getRect(find.byType(StoryStateCard));
-        expect(card.center.dx, closeTo(centre.dx, 1));
-        expect(card.center.dy, closeTo(centre.dy, 1));
+        expect(find.byType(DesignerGatePage), findsOneWidget);
+        final media = tester.getRect(find.byKey(AdaptiveMediaPage.mediaKey));
+        expect(
+          portrait ? media.width : media.height,
+          closeTo(
+            portrait ? window.width : window.height,
+            1,
+          ),
+        );
         await tester.tap(find.text('Become a Designer'));
         await _settle(tester);
-        expect(find.byType(StoryStateCard), findsNothing);
+        expect(find.byType(DesignerGatePage), findsNothing);
       });
     });
 
     group('Reel Details at $name', () {
-      _ipadTest('is a centred column with every field, no rail', (
+      _ipadTest('is the poster beside or above every field, no rail', (
         tester,
       ) async {
         await _open(tester, window, '/create/reel/details');
@@ -522,14 +547,21 @@ void main() {
         ]) {
           expect(find.text(text), findsOneWidget, reason: text);
         }
-        final trim = tester.getRect(find.byType(TrimBar));
-        expect(trim.left, closeTo((window.width - trim.width) / 2, 1));
-        final column = (window.width >= 840)
-            ? 561.0
-            : (468 + (window.width - 744) * 2 / 3).roundToDouble();
-        expect(trim.width, closeTo(column - 32, 1));
-        final button = tester.getRect(find.text('Post Reel'));
-        expect(button.center.dx, closeTo(centre.dx, 1));
+        final margin = AdaptiveMetrics.pageMargin(window.width);
+        final preview = tester.getRect(find.byKey(CreatorFormPage.previewKey));
+        if (portrait) {
+          expect(preview.width, closeTo(window.width, 1));
+        } else {
+          expect(preview.left, 0);
+          expect(preview.height, closeTo(window.height, 1));
+        }
+        final button = tester.getRect(
+          find.ancestor(
+            of: find.text('Post Reel'),
+            matching: find.byType(Button),
+          ),
+        );
+        expect(button.right, closeTo(window.width - margin, 1));
       });
 
       _ipadTest('dragging the trim handles changes the kept part', (
@@ -645,7 +677,8 @@ void main() {
             ),
           ],
         );
-        expect(find.byType(Skeleton), findsNWidgets(8));
+        // The poster's placeholder and the form's eight.
+        expect(find.byType(Skeleton), findsNWidgets(9));
         expect(find.byType(TrimBar), findsNothing);
       });
 
@@ -672,7 +705,7 @@ void main() {
       _ipadTest('No Access names the designer account', (tester) async {
         await _open(tester, window, '/create/reel/details', designer: false);
         expect(find.text('Reels are for designers'), findsOneWidget);
-        expect(find.byType(StateMessage), findsOneWidget);
+        expect(find.byType(DesignerGatePage), findsOneWidget);
         await tester.tap(find.text('Become a Designer'));
         await _settle(tester);
         expect(find.text('Reels are for designers'), findsNothing);

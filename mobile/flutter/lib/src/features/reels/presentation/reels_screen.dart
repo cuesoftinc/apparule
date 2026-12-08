@@ -51,6 +51,9 @@ const double _playerGap = 24;
 /// The Header sits 12 below the card's top edge on the iPad frames.
 const double _playerHeaderTop = 12;
 
+/// The comments panel's width beside the player on a tall portrait window.
+const double _portraitPanel = 380;
+
 /// The card's top and bottom margin on the iPad frames: 24 on a 744 high
 /// window (landscape), 38 on 1133 and 40 on 1194 (portrait).
 double playerInset(double windowHeight) =>
@@ -83,9 +86,11 @@ class ReelsScreen extends ConsumerStatefulWidget {
 class _ReelsScreenState extends ConsumerState<ReelsScreen>
     with SingleTickerProviderStateMixin {
   final PageController _pages = PageController();
+  // A Reel's clock, not a decoration: Reduce Motion keeps its length.
   late final AnimationController _play = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 24),
+    animationBehavior: AnimationBehavior.preserve,
   );
   ReelsTab _tab = ReelsTab.reels;
   int _index = 0;
@@ -352,32 +357,73 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       child: ColoredBox(
         color: ground,
         child: context.windowClass.hasRail
-            ? _wide(context, dark, feed.value, stack)
+            ? _wide(context, dark, feed, stack)
             : stack,
       ),
     );
   }
 
-  /// Medium and expanded windows: a rounded 9:16 player centred beside the
-  /// rail, and on an expanded window the comments in a panel at its side.
+  /// Medium and expanded windows: a rounded 9:16 player beside the rail,
+  /// and on an expanded window the comments in a panel filling the width to
+  /// the page margin (C84). With no Reel to play (Empty, Error) the card
+  /// takes the whole region; Loading mirrors the player and the panel.
   Widget _wide(
     BuildContext context,
     ThemeData dark,
-    List<Reel>? reels,
+    AsyncValue<List<Reel>> feed,
     Widget stack,
   ) {
     final windowClass = context.windowClass;
     final size = MediaQuery.sizeOf(context);
-    final panel = windowClass.isExpanded && _commentsOpen;
-    final inset = playerInset(size.height);
-    final room = size.width - 2 * _playerMargin;
-    final fromHeight = (size.height - 2 * inset) * 9 / 16;
-    final fromWidth = panel ? (room - _playerGap) / 2 : room;
-    final width = math.max<double>(0, math.min(fromHeight, fromWidth));
-    final height = width * 16 / 9;
+    final reels = feed.value;
+    final loading = reels == null && !feed.hasError;
     final current = reels == null || reels.isEmpty
         ? null
         : reels[_index.clamp(0, reels.length - 1)];
+    final panel =
+        windowClass.isExpanded && _commentsOpen && (current != null || loading);
+    final inset = playerInset(size.height);
+    final margin = AdaptiveMetrics.pageMargin(context.windowSize.width);
+    final ios = AppPlatform.resolve(context).isIos;
+    final clear = AdaptiveMetrics.railClear(
+      ios: ios,
+      leftInset: WindowInfo.maybeOf(context)?.leftInset ?? 0,
+    );
+    // The region starts at the rail's edge: the card keeps the rail gap at
+    // its left and the page margin at the right.
+    final start = math.max<double>(AdaptiveMetrics.railGap, _playerMargin - 8);
+    final room = size.width - start - margin;
+    final fromHeight = (size.height - 2 * inset) * 9 / 16;
+    double width;
+    double height;
+    if (current == null && !loading) {
+      width = math.max<double>(0, room);
+      height = size.height - 2 * inset;
+    } else if (panel && AdaptiveMetrics.isLandscape(context.windowSize)) {
+      // Landscape splits the width as Figma does.
+      width = math.max<double>(
+        0,
+        math.min(fromHeight, (room - _playerGap) / 2),
+      );
+      height = width * 16 / 9;
+    } else if (panel) {
+      // A tall portrait window gives the player all but a 380 panel and the
+      // full height; the 9:16 clip covers it.
+      width = math.max<double>(
+        0,
+        math.min(fromHeight, room - _playerGap - _portraitPanel),
+      );
+      height = size.height - 2 * inset;
+    } else if (!AdaptiveMetrics.isLandscape(context.windowSize)) {
+      // Portrait: the player takes the width beside the rail and the full
+      // height; a 9:16 clip covers it (as a phone's taller screen does).
+      final fromWidth = size.width - 2 * _playerMargin;
+      width = math.max<double>(0, math.min(fromWidth, fromHeight * 1.12));
+      height = size.height - 2 * inset;
+    } else {
+      width = math.max<double>(0, fromHeight);
+      height = width * 16 / 9;
+    }
     final player = SizedBox(
       width: width,
       height: height,
@@ -394,43 +440,55 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ),
       ),
     );
-    // Centred on the whole window when that clears the rail, else in the
-    // space right of it.
-    final ios = AppPlatform.resolve(context).isIos;
-    final clear = AdaptiveMetrics.railClear(
-      ios: ios,
-      leftInset: WindowInfo.maybeOf(context)?.leftInset ?? 0,
-    );
+    if (panel) {
+      // The comments carry their own 16 sides, so their hearts meet the
+      // page margin.
+      return Padding(
+        padding: EdgeInsets.only(
+          left: start,
+          right: margin - AppSpaceTokens.s16,
+        ),
+        child: Row(
+          spacing: _playerGap,
+          children: <Widget>[
+            player,
+            Expanded(
+              child: SizedBox(
+                height: height,
+                child: Theme(
+                  data: dark,
+                  child: current == null
+                      ? const ReelCommentsPanelLoading()
+                      : ReelCommentsSheet(
+                          key: ValueKey<String>(current.id),
+                          reelId: current.id,
+                          now: ref.read(clockProvider)(),
+                          panel: true,
+                          onCommented: () => unawaited(_recount(current.id)),
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (current == null && !loading) {
+      return Padding(
+        padding: EdgeInsets.only(left: start, right: margin),
+        child: Center(child: player),
+      );
+    }
+    // One player: centred on the whole window when that clears the rail,
+    // else in the space right of it.
     final windowWidth = context.windowSize.width;
-    final group = panel ? 2 * width + _playerGap : width;
-    final windowLeft = (windowWidth - group) / 2;
+    final windowLeft = (windowWidth - width) / 2;
     final fits = windowLeft >= clear + AdaptiveMetrics.railGap;
     return Align(
       alignment: fits ? Alignment.centerLeft : Alignment.center,
       child: Padding(
         padding: EdgeInsets.only(left: fits ? windowLeft - clear : 0),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: _playerGap,
-          children: <Widget>[
-            player,
-            if (panel && current != null)
-              SizedBox(
-                width: width,
-                height: height,
-                child: Theme(
-                  data: dark,
-                  child: ReelCommentsSheet(
-                    key: ValueKey<String>(current.id),
-                    reelId: current.id,
-                    now: ref.read(clockProvider)(),
-                    panel: true,
-                    onCommented: () => unawaited(_recount(current.id)),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        child: player,
       ),
     );
   }
@@ -473,10 +531,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   Widget _stateOf(BuildContext context, {required bool empty}) {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context).isIos;
+    // The iPad card centres the state in all its room (C84); the phone
+    // keeps the Figma offset.
+    final wide = context.windowClass.hasRail;
     return Align(
-      alignment: Alignment.topCenter,
+      alignment: wide ? Alignment.center : Alignment.topCenter,
       child: Padding(
-        padding: EdgeInsets.only(top: ios ? 256 : 287.5),
+        padding: EdgeInsets.only(top: wide ? 0 : (ios ? 256 : 287.5)),
         child: empty
             ? StateMessage(
                 kind: StateMessageKind.empty,

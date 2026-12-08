@@ -41,7 +41,6 @@ class GuidePage extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,17 +52,57 @@ class GuidePage extends StatelessWidget {
             borderRadius: BorderRadius.circular(radii.card),
           ),
           clipBehavior: Clip.antiAlias,
-          child: AspectRatio(
-            aspectRatio: _designSize.width / _designSize.height,
-            child: FittedBox(
-              child: SizedBox.fromSize(
-                size: _designSize,
-                child: _Illustration(step: step),
-              ),
-            ),
-          ),
+          child: GuideIllustration(step: step),
         ),
         const SizedBox(height: 24),
+        GuideCopy(title: title, bullets: bullets),
+      ],
+    );
+  }
+}
+
+/// A guide step's illustration at its design shape, scaled to the width.
+class GuideIllustration extends StatelessWidget {
+  const GuideIllustration({required this.step, super.key});
+
+  final GuideStep step;
+
+  /// The design space's width over its height.
+  static double get aspectRatio =>
+      GuidePage._designSize.width / GuidePage._designSize.height;
+
+  /// The widest the illustration is drawn, so its labels keep a label's
+  /// size on a wide window.
+  static double get maxWidth => GuidePage._designSize.width * 1.6;
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: aspectRatio,
+    child: FittedBox(
+      child: SizedBox.fromSize(
+        size: GuidePage._designSize,
+        child: _Illustration(step: step),
+      ),
+    ),
+  );
+}
+
+/// A guide step's title and bullets.
+class GuideCopy extends StatelessWidget {
+  const GuideCopy({required this.title, required this.bullets, super.key});
+
+  final String title;
+  final List<String> bullets;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
         Text(
           title,
           style: typography.title20SemiBold.copyWith(color: colors.text),

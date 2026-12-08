@@ -187,7 +187,11 @@ void main() {
           if (phone) {
             expect(box.width, size.size.width);
           } else {
-            expect(box.width / box.height, closeTo(9 / 16, 0.01));
+            // A 9:16 clip covers a player up to 12% wider in portrait.
+            expect(
+              box.width / box.height,
+              inInclusiveRange(9 / 16 - 0.01, 9 / 16 * 1.12 + 0.01),
+            );
           }
           expect(
             find.byType(ReelCommentsSheet),

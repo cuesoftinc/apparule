@@ -141,6 +141,13 @@ bool _isYouPage(String path) =>
     _under(path, '/designer') ||
     _under(path, '/ads');
 
+/// The creation forms lay themselves out across the whole window (C84):
+/// the post's photos, or the Reel's poster, beside or above the fields.
+bool _isCreationForm(String path) =>
+    path == '/create/post' ||
+    path == '/create/reel/details' ||
+    path == '/create/reel/posting';
+
 AdaptiveDestination? _destinationOf(
   String path, {
   bool captureResults = false,
@@ -207,7 +214,9 @@ AdaptiveSpec adaptiveSpecFor(
       _isLiveImmersive(path)) {
     kind = AdaptiveFrameKind.region;
     immersive = true;
-  } else if (_isWholeWindow(path) || _isLiveRegion(path)) {
+  } else if (_isWholeWindow(path) ||
+      _isLiveRegion(path) ||
+      _isCreationForm(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (_isFeedRegion(path)) {
     kind = AdaptiveFrameKind.region;
