@@ -60,23 +60,26 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
             ? context.pop()
             : AdsCampaignRoute(id: widget.id).go(context),
         backLabel: AdsText.back,
-        actions: <Widget>[
-          Button(
-            label: AdsText.endCampaign,
-            kind: ButtonKind.destructive,
-            expand: true,
-            loading: _ending,
-            onPressed: c == null || _ending ? null : _end,
-          ),
-          Button(
-            label: 'Keep Running',
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => context.canPop()
-                ? context.pop()
-                : AdsCampaignRoute(id: widget.id).go(context),
-          ),
-        ],
+        actions: youActions(
+          context,
+          <Widget>[
+            Button(
+              label: AdsText.endCampaign,
+              kind: ButtonKind.destructive,
+              expand: true,
+              loading: _ending,
+              onPressed: c == null || _ending ? null : _end,
+            ),
+            Button(
+              label: 'Keep Running',
+              kind: ButtonKind.secondary,
+              expand: true,
+              onPressed: () => context.canPop()
+                  ? context.pop()
+                  : AdsCampaignRoute(id: widget.id).go(context),
+            ),
+          ],
+        ),
         body: switch (state) {
           AsyncData(:final value) => _Body(campaign: value),
           AsyncError() => AppLoadFailed(

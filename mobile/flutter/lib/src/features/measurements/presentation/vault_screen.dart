@@ -65,7 +65,9 @@ class VaultScreen extends ConsumerWidget {
     // An expanded window draws the 3D body beside the measurements; a
     // medium one (portrait) fills the region with the list alone (C84).
     if (context.windowClass.isCompact) return scaffold;
-    if (!context.windowClass.isExpanded) return YouInset(child: scaffold);
+    if (!context.windowClass.isExpanded) {
+      return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+    }
     // An empty or failed vault has no body to draw: one state across the
     // region, its bar the full width (C84), not two half states.
     final alone = switch (state) {
@@ -73,7 +75,7 @@ class VaultScreen extends ConsumerWidget {
       AsyncError() => true,
       _ => false,
     };
-    if (alone) return YouInset(child: scaffold);
+    if (alone) return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
     return SplitPanes(
       primaryWidth: (width) => 429,
       divider: false,

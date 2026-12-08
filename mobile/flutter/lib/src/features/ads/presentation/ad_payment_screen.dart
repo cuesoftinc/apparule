@@ -86,16 +86,19 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             ? context.pop()
             : CampaignReviewRoute(id: widget.id).go(context),
         backLabel: AdsText.back,
-        actions: c != null && _state == CheckoutState.paid
-            ? <Widget>[
-                Button(
-                  label: 'View Campaign',
-                  expand: true,
-                  onPressed: () =>
-                      CampaignReviewRoute(id: c.id).pushReplacement(context),
-                ),
-              ]
-            : const <Widget>[],
+        actions: youActions(
+          context,
+          c != null && _state == CheckoutState.paid
+              ? <Widget>[
+                  Button(
+                    label: 'View Campaign',
+                    expand: true,
+                    onPressed: () =>
+                        CampaignReviewRoute(id: c.id).pushReplacement(context),
+                  ),
+                ]
+              : const <Widget>[],
+        ),
         body: c == null
             ? (state.hasError
                   ? AppLoadFailed(

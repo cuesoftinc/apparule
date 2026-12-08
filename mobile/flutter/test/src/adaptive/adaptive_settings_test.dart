@@ -20,8 +20,8 @@ import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
 /// Settings on the iPad frames: one page across the region beside the rail
-/// in portrait, the two panes in landscape with no line between them, the open row tinted, and every tap,
-/// scroll, drag, fling and swipe.
+/// in portrait, the two panes in landscape with no line between them, the
+/// open row tinted, and every tap, scroll, drag, fling and swipe.
 class _FailingProfile implements ProfileRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('offline');
@@ -85,7 +85,7 @@ void main() {
           expect(find.bySemanticsLabel('Back'), findsOneWidget);
         } else {
           // C84: the page fills the region beside the rail.
-          final region = AdaptiveMetrics.railClearIos;
+          const region = AdaptiveMetrics.railClearIos;
           expect(title.dx, closeTo(region + (width - region) / 2, 2));
           expect(find.byType(AccountDataScreen), findsNothing);
         }

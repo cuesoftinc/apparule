@@ -105,9 +105,14 @@ class DeleteAccountScreen extends ConsumerWidget {
     // An iPad window: the page beside the account's own photo (C84).
     if (isYouFormWide(context)) {
       return YouFormPage(
-        media: YouCoverImage(
-          image: seedMediaImageOrNull(account.value?.avatarUrl),
-        ),
+        media: switch (account.value) {
+          final profile? => YouAccountMedia(
+            name: profile.displayName,
+            username: profile.username,
+            image: seedMediaImageOrNull(profile.avatarUrl),
+          ),
+          null => const SizedBox.expand(),
+        },
         title: l10n.deleteAccountHeading,
         backLabel: l10n.settingsBack,
         onBack: () => Navigator.of(context).pop(false),

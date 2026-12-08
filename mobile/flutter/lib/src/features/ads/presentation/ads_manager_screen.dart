@@ -135,16 +135,19 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
               label: AdsText.receipts,
               onPressed: () => const AdReceiptsRoute().push<void>(context),
             ),
-      actions: denied || !adsOn
-          ? const <Widget>[]
-          : <Widget>[
-              Button(
-                label: AdsText.newCampaign,
-                icon: AppIcons.plus,
-                expand: true,
-                onPressed: () => const AdsCreateRoute().push<void>(context),
-              ),
-            ],
+      actions: youActions(
+        context,
+        denied || !adsOn
+            ? const <Widget>[]
+            : <Widget>[
+                Button(
+                  label: AdsText.newCampaign,
+                  icon: AppIcons.plus,
+                  expand: true,
+                  onPressed: () => const AdsCreateRoute().push<void>(context),
+                ),
+              ],
+      ),
       body: switch (state) {
         AsyncData(:final value) when value.isEmpty => EmptyStateBody(
           kind: EmptyStateKind.adsNoCampaigns,

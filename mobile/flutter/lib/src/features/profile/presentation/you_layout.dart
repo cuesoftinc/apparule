@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,17 +40,25 @@ abstract final class YouMetrics {
 }
 
 /// A phone page's parts moved onto the page margins of the region: the
-/// child is inset by [YouMetrics.sideInset] on both sides and reads that
-/// narrower size. On a phone it is the child alone.
+/// child is inset by the page margin less its parts' own [partSide] on both
+/// sides and reads that narrower size. On a phone it is the child alone.
 class YouInset extends StatelessWidget {
-  const YouInset({required this.child, super.key});
+  const YouInset({
+    required this.child,
+    this.partSide = YouMetrics.partInset,
+    super.key,
+  });
 
   final Widget child;
+
+  /// The side inset the page's own parts already carry (16, or 20 on the
+  /// measurement pages).
+  final double partSide;
 
   @override
   Widget build(BuildContext context) {
     if (!isYouWide(context)) return child;
-    final inset = YouMetrics.sideInset(context);
+    final inset = YouMetrics.margin(context) - partSide;
     final media = MediaQuery.of(context);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: inset),
@@ -414,6 +423,59 @@ class YouMediaScaffold extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The account the page acts on, as the picture of an account form (Edit
+/// Profile, Delete Account): the profile photo large and round, the name and
+/// the @handle, centred on the Raised fill, so the page never blows a small
+/// avatar up into a full-bleed photo.
+class YouAccountMedia extends StatelessWidget {
+  const YouAccountMedia({
+    required this.name,
+    required this.username,
+    required this.image,
+    super.key,
+  });
+
+  final String name;
+  final String username;
+  final ImageProvider<Object>? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return ColoredBox(
+      color: colors.bgRaised,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpaceTokens.s24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              SizedBox.square(
+                dimension: 160,
+                child: FittedBox(
+                  child: Avatar(name: name, size: AvatarSize.s96, image: image),
+                ),
+              ),
+              Text(
+                name,
+                textAlign: TextAlign.center,
+                style: type.title.copyWith(color: colors.textPrimary),
+              ),
+              Text(
+                '@$username',
+                textAlign: TextAlign.center,
+                style: type.body.copyWith(color: colors.textSecondary),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

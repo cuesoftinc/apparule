@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
@@ -124,13 +125,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // account's own photo (C84).
     if (isYouFormWide(context)) {
       return YouFormPage(
-        media: YouCoverImage(image: seedMediaImageOrNull(profile?.avatarUrl)),
+        media: profile == null
+            ? const SizedBox.expand()
+            : YouAccountMedia(
+                name: profile.displayName,
+                username: profile.username,
+                image: seedMediaImageOrNull(profile.avatarUrl),
+              ),
         title: l10n.profileEditProfile,
         backLabel: l10n.settingsBack,
         onBack: back,
+        // The account card beside it names the profile; the lead is the
+        // sign-in address the edits belong to.
         lead: profile == null
             ? YouLead(heading: l10n.profileEditProfile)
-            : YouLead(heading: '@${profile.username}', line: profile.email),
+            : AppPageLead(subtitle: profile.email),
         fields: switch (state) {
           AsyncData(:final value?) => _EditForm(
             profile: value,

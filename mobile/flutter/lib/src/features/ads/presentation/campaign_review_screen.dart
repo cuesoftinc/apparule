@@ -44,7 +44,10 @@ class CampaignReviewScreen extends ConsumerWidget {
             ? context.pop()
             : const AdsManagerRoute().go(context),
         backLabel: AdsText.back,
-        actions: c == null ? const <Widget>[] : _actions(context, ref, c),
+        actions: youActions(
+          context,
+          c == null ? const <Widget>[] : _actions(context, ref, c),
+        ),
         body: switch (state) {
           AsyncData(:final value) => _Body(campaign: value),
           AsyncError() => AppLoadFailed(

@@ -589,16 +589,21 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         title: widget.editId == null ? AdsText.newCampaign : 'Edit Ad',
         onBack: _back,
         backLabel: AdsText.back,
-        actions: denied || noPosts
-            ? const <Widget>[]
-            : <Widget>[
-                Button(
-                  label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
-                  expand: true,
-                  loading: _sending,
-                  onPressed: _canContinue && !_sending ? _next : null,
-                ),
-              ],
+        actions: youActions(
+          context,
+          denied || noPosts
+              ? const <Widget>[]
+              : <Widget>[
+                  Button(
+                    label: _step == _steps - 1
+                        ? 'Submit for Review'
+                        : 'Continue',
+                    expand: true,
+                    loading: _sending,
+                    onPressed: _canContinue && !_sending ? _next : null,
+                  ),
+                ],
+        ),
         body: denied
             ? (minor
                   ? const EmptyStateBody(kind: EmptyStateKind.adsMinor)
