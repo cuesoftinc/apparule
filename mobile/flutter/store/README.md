@@ -65,13 +65,15 @@ Screenshots are taken from the store build on a device, not drawn here.
 | Google Play | 7 and 10 inch tablet | no                        | 1200 x 1920 and 1600 x 2560  | same, sides 1080 to 7680 px                                                                              |
 
 Regenerate after a change to the icon, the wordmark, the Figma frame or the
-landing hero with `make store-graphics`. The mark lives twice, as
-`assets/brand/src/mark.svg` and its web twin `web/public/brand/mark.svg`:
-change both, then run `make brand-assets` first. It redraws the brand PNGs and
-the iOS Icon Composer bundle (`ios/Runner/AppIcon.icon`) from the mobile file,
-and rewrites `web/src/app/icon.svg` and redraws the web favicon and
-apple-touch icon from the web file; each writes the manifest its test checks.
-The splash layers (`mark-ring.svg`, `mark-a.svg`), the dark mark, the
-wordmarks and the social card are drawn by hand, so edit them too:
+landing hero with `make store-graphics`. The mark and the dark mark each live
+twice, as `assets/brand/src/mark.svg` and `assets/brand/src/mark-dark.svg` with
+their web twins `web/public/brand/mark.svg` and `web/public/brand/mark-dark.svg`:
+change both copies, then run `make brand-assets` first. It redraws the brand
+PNGs and the iOS Icon Composer bundle (`ios/Runner/AppIcon.icon`) from the
+mobile `mark.svg`, the dark iOS icon (`icon_ios_dark.png`) from the mobile
+`mark-dark.svg`, and rewrites `web/src/app/icon.svg` and redraws the web favicon
+and apple-touch icon from the web `mark.svg`; each writes the manifest its test
+checks. The splash layers (`mark-ring.svg`, `mark-a.svg`), the wordmarks and
+the social card are drawn by hand, so edit them too:
 `web/src/app/brand-assets.test.ts` fails when the twins differ or when any of
 them stops carrying the mark's ring and a.

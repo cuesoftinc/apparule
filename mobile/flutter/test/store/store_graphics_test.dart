@@ -508,4 +508,34 @@ void main() {
       );
     }
   });
+
+  test('the README and make brand-assets name every source the run draws', () {
+    final sources = {
+      for (final m in [
+        'assets/brand/brand-assets.manifest.json',
+        'assets/brand/icon-bundle.manifest.json',
+      ])
+        for (final file in (_json(m)['inputs'] as Map).keys.cast<String>())
+          if (file.endsWith('.svg')) file,
+    };
+    expect(sources, contains('assets/brand/src/mark-dark.svg'));
+    final readme = File('store/README.md').readAsStringSync();
+    final run = readme.indexOf('`make brand-assets`');
+    expect(run, greaterThan(0));
+    final help = File(
+      '../../Makefile',
+    ).readAsLinesSync().singleWhere((l) => l.startsWith('brand-assets:'));
+    for (final file in sources) {
+      expect(
+        readme.substring(0, run),
+        contains('`$file`'),
+        reason: 'store/README.md must name $file before make brand-assets',
+      );
+      expect(
+        help,
+        contains(file),
+        reason: 'the make brand-assets help must name $file',
+      );
+    }
+  });
 }

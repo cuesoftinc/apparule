@@ -171,7 +171,7 @@ ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scen
 run-mobile: ## Run the Flutter app
 	cd mobile/flutter && flutter pub get && flutter run
 
-brand-assets: ## Redraw the app icons from the brand sources: mobile PNGs and the iOS icon bundle from assets/brand/src/mark.svg, web icon.svg, favicon and apple-touch icon from public/brand/mark.svg (NODE_PATH=<web/node_modules> in a worktree without one)
+brand-assets: ## Redraw the app icons from the brand sources: mobile PNGs and the iOS icon bundle from assets/brand/src/mark.svg, the dark iOS icon from assets/brand/src/mark-dark.svg, web icon.svg, favicon and apple-touch icon from public/brand/mark.svg (NODE_PATH=<web/node_modules> in a worktree without one)
 	cd mobile/flutter && node tool/gen_brand_assets.mjs && node tool/build_icon_bundle.mjs
 	cd web && node scripts/generate-brand-assets.mjs
 
