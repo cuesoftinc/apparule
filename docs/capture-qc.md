@@ -170,7 +170,9 @@ best case for the photo, not a forecast for real people. The truth is taped on t
 hanging 5 degrees from the sides (`anny_fit.body.DOWN_DEG`), the posture a tailor and ANSUR II tape in, whatever
 pose the photos show; sets drawn before 7 Dec 2026 were taped on the front-pose mesh (their sleeve reads about
 3 cm short and men's chest about 1.5 cm wide of the hanging tape) and `benchmark/synth/retape.py` re-tapes them
-from their recorded phenotype. Generated sets live under `~/work/apparule-ml/synth/`, not in the
+from their recorded phenotype. Since 8 Dec 2026 the thigh is taped at the gluteal furrow (1 cm under the
+crotch, was 5 cm) and the sleeve is ANSUR II's outseam over the shoulder (was the chord through the elbow and
+wrist joints); older sets are re-taped the same way. Generated sets live under `~/work/apparule-ml/synth/`, not in the
 repository; `tests/fixtures/benchmark/` holds three small subjects (480 by 640) that CI scores through
 the real estimator.
 
@@ -211,11 +213,11 @@ field that is the same tape as another says so, and no field is a copy of an est
 | waist | The natural waist as Anny defines it: the height of `anny.Anthropometry`'s waist ring, taped as trunk girth there; refused when it differs from the ring's own girth by more than 2 cm either way. Without a ring, the narrowest girth between the fold and the hip |
 | hip | Trunk girth at the fullest part of the buttocks: the height, between 46% and 58% of stature, where the trunk reaches furthest back |
 | neck | Narrowest girth between the neck-base joint and the skull-base joint |
-| thigh | Left thigh cut square to the leg 5 cm below the crotch |
+| thigh | Left thigh cut square to the leg at the gluteal furrow, taken 1 cm under the crotch (on Anny meshes the buttock-thigh bend lies at the crotch) |
 | knee | Left leg cut square to the leg at the knee joint |
 | biceps (men), sleeve_width (women) | The same tape: left arm cut square to the arm halfway between the shoulder and elbow joints. A template holds one of the two |
 | shoulder | Straight distance between the two shoulder tips (top of the shoulder cap, 2 cm outboard of each shoulder joint) |
-| sleeve_length | Shoulder tip, elbow joint, wrist joint; both arms averaged |
+| sleeve_length | ANSUR II's sleeve outseam: a tape from the shoulder tip to the wrist that follows the shoulder and deltoid and spans the hollows down the outside of the arm, in three planes through the shoulder tip and the wrist joint (the frontal one and 30 degrees either side), averaged; both arms averaged |
 | shin | Knee joint to ankle joint, both legs averaged |
 | bust_span | Straight distance between the most forward points of the two sides at the bust height |
 | shoulder_to_bust_point, shoulder_to_under_bust, shoulder_to_waist, half_length, top_length | Along the front, from the neck base to the bust apex, the fold, the waist, the hip and the crotch: down a vertical section through the left bust apex for women and down the centre front for men |

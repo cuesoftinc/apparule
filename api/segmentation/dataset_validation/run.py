@@ -4,7 +4,8 @@
         [--per-stratum 12 --workers 4 --seed 20261205 --runs all_matched direct_only all_matched_wide]
 
 Stages: map, coverage, prior (numpy only; coverage and prior read the navel levels once `levels` has run); levels (torch and anny: the navel girth and landmark
-heights of the synthetic bodies); fit (torch and anny); summary (the fit's numbers again, from its saved fits); all.
+heights of the synthetic bodies); fit (torch and anny); refit (a finished fit again under today's tape, from its own bodies, `--from DIR`);
+summary (the fit's numbers again, from its saved fits); all.
 Dataset files are read from the paths given and never copied.
 Run it from api/segmentation. See docs/measurement/dataset-validation.md; `make dataset-validation`.
 """
@@ -96,7 +97,7 @@ def summary(real, sample: dict, out: Path, runs: tuple[str, ...]) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("stage", choices=["map", "levels", "coverage", "prior", "fit", "summary", "all"])
+    ap.add_argument("stage", choices=["map", "levels", "coverage", "prior", "fit", "refit", "summary", "all"])
     ap.add_argument("--ansur", type=Path, required=True)
     ap.add_argument("--mendeley", type=Path)
     ap.add_argument("--synth-train", type=Path)
@@ -106,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--runs", nargs="+")
+    ap.add_argument("--from", dest="prev", type=Path, help="refit: the finished fit's folder whose subjects are fitted again under today's tape")
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     real = ansur.load(args.ansur)
@@ -141,6 +143,13 @@ def main(argv: list[str] | None = None) -> int:
         sample = json.loads((args.out / "fit_sample.json").read_text(encoding="utf-8"))
         runs = tuple(args.runs) if args.runs else tuple(fit.RUNS)
         write(args.out, "fit.json", summary(real, sample, args.out, runs))
+    if stage == "refit":
+        from dataset_validation import fit
+
+        if not args.prev:
+            sys.exit("refit needs --from (the finished fit to start from)")
+        runs = tuple(args.runs) if args.runs else tuple(fit.RUNS)
+        write(args.out, "fit_sample.json", fit.refit(real, args.prev, args.out, args.workers, runs))
     if stage in ("fit", "all"):
         from dataset_validation import fit
 

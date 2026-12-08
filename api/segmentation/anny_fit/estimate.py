@@ -30,6 +30,7 @@ from anny_fit.dataset import FITTED
 from anny_fit.envelope import ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, Envelope
 from anny_fit.features import to_cm
 from anny_fit.regress import MLPEnsemble
+from benchmark.body_truth import TRUTH_DEFINITIONS
 from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
 
 if TYPE_CHECKING:
@@ -111,6 +112,9 @@ class AnnyFit:
                 raise ModelMissing(f"{self.dir}/meta.json has no {key}: a model without its refusal limits is not used")
         if self.meta.get("truth_pose") != TRUTH_POSE:
             raise ModelMissing(f"{self.dir}: trained on truth taped {self.meta.get('truth_pose', 'on the front-pose mesh')}, not arms down; retrain on re-taped sets")
+        if self.meta.get("truth_definitions") != TRUTH_DEFINITIONS:
+            learnt = self.meta.get("truth_definitions") or "an earlier definition"
+            raise ModelMissing(f"{self.dir}: trained on truth of {learnt}, not {TRUTH_DEFINITIONS}; retrain on re-taped sets")
         self.gate = self.meta.get("weight_gate")
         envelope_path = self.dir / "envelope.npz"
         if not envelope_path.is_file():

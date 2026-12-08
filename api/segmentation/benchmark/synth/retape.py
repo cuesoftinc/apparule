@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmark.body_truth import TRUTH_DEFINITIONS
 from benchmark.fields import ALL_NAMES, TEMPLATES
 
 TRUTH_POSE = "arms hanging 5 degrees from the sides (anny_fit.body.DOWN_DEG)"
@@ -128,7 +129,7 @@ def retape_set(src: Path, dst: Path, workers: int, check: int) -> int:
         for view in ("front", "side"):
             shutil.copy2(p / f"{view}.jpg", dst / p.name / f"{view}.jpg")
         t = dict(t)
-        t["meta"] = dict(t["meta"], measures_front=t["measures"], truth_pose=TRUTH_POSE)
+        t["meta"] = dict(t["meta"], measures_front=t["meta"].get("measures_front", t["measures"]), truth_pose=TRUTH_POSE, truth_definitions=TRUTH_DEFINITIONS)
         t["measures"] = {n: round(float(r["down"][n]), 2) for n in TEMPLATES[t["sex"]]}
         t["label"] = "SYNTHETIC: an Anny mesh, taped with the arms hanging, rendered; not a real person"
         (dst / p.name / "truth.json").write_text(json.dumps(t, indent=2) + "\n", encoding="utf-8")

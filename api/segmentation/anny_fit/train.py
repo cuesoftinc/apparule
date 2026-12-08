@@ -26,6 +26,7 @@ from anny_fit.dataset import FITTED, SEXES, Arrays
 from anny_fit.envelope import Envelope
 from anny_fit.estimate import capture_agreement
 from anny_fit.regress import train_mlp
+from benchmark.body_truth import TRUTH_DEFINITIONS
 from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
 
 TRUTH_POSES = ("down", "front")  # arms hanging (anny_fit.body.DOWN_DEG), or the front photo's pose (sets taped before 7 Dec 2026)
@@ -188,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
         "method": METHOD,
         "label": "SYNTHETIC: trained on Anny captures only",
         "truth_pose": args.truth_pose,
+        "truth_definitions": TRUTH_DEFINITIONS,
         "outputs": [*ALL_NAMES, *FITTED],
         "source": sources,
         "envelope": {**envelope.limits, "heldout_refused": outside},

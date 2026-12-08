@@ -318,6 +318,8 @@ def _fitter(sex: str, space: str, pose_deg: float) -> Fitter:
 def _task(job: dict) -> dict:
     start = time.time()
     out = {"row": job["row"], "sex": job["sex"], "run": job["run"], "fit": None, "final": None, "seconds": 0.0}
+    if "previous_cost" in job:
+        out["previous_cost"] = job["previous_cost"]
     try:
         f = _fitter(job["sex"], job["space"], job["pose_deg"])
         out["fit"] = f.fit(job["targets"], job["height_cm"], [np.array(u) for u in job["starts"]])
@@ -390,4 +392,48 @@ def run(tables: dict[str, Table], bank: dict, out: Path, per_stratum: int, seed:
                 for res in sorted(done[run_name][sex], key=lambda r: r["row"]):
                     f.write(json.dumps(res) + "\n")
             (out / f"fit_{run_name}_{sex}.partial.jsonl").unlink(missing_ok=True)
+    return sample
+
+
+def refit(tables: dict[str, Table], prev: Path, out: Path, workers: int, runs: tuple[str, ...]) -> dict:
+    """Fits every subject of finished runs again under today's tape definitions, from each subject's own best body there (one start; the
+    definitions moved, the person did not), and writes <out>/fit_<run>_<sex>.jsonl with the earlier cost kept as `previous_cost`. The sample
+    is the earlier one (returned, to be written as fit_sample.json)."""
+    sample = json.loads((prev / "fit_sample.json").read_text(encoding="utf-8"))
+    out.mkdir(parents=True, exist_ok=True)
+    jobs = []
+    for run_name in runs:
+        space, which, pose_deg = RUNS[run_name]
+        for sex, t in tables.items():
+            names = fit_names(sex, which)
+            for line in (prev / f"fit_{run_name}_{sex}.jsonl").read_text(encoding="utf-8").splitlines():
+                r = json.loads(line)
+                if not r.get("fit"):
+                    continue
+                i = int(r["row"])
+                jobs.append(
+                    {
+                        "row": i,
+                        "sex": sex,
+                        "run": run_name,
+                        "space": space,
+                        "pose_deg": pose_deg,
+                        "targets": {n: float(t.cm[n][i]) for n in names},
+                        "height_cm": float(t.height_cm[i]),
+                        "starts": [r["fit"]["u"]],
+                        "previous_cost": r["fit"]["cost"],
+                    }
+                )
+    done = {name: {s: [] for s in tables} for name in runs}
+    started = time.time()
+    with mp.get_context("spawn").Pool(workers, _init, (1,)) as pool:
+        for k, res in enumerate(pool.imap_unordered(_task, jobs, chunksize=1), 1):
+            done[res["run"]][res["sex"]].append(res)
+            if k % 20 == 0 or k == len(jobs):
+                print(f"refit {k}/{len(jobs)} {time.time() - started:.0f} s", flush=True)
+    for run_name in runs:
+        for sex in tables:
+            with (out / f"fit_{run_name}_{sex}.jsonl").open("w", encoding="utf-8") as f:
+                for res in sorted(done[run_name][sex], key=lambda r: r["row"]):
+                    f.write(json.dumps(res) + "\n")
     return sample

@@ -24,7 +24,7 @@ import numpy as np
 import torch
 
 from anny_fit.body import DOWN_DEG, arm_pose_dict, hang_arms
-from benchmark.body_truth import MeasureError
+from benchmark.body_truth import TRUTH_DEFINITIONS, MeasureError
 from benchmark.fields import SLACK, out_of_range
 from benchmark.synth.anny_body import AnnyBodies, arm_pose
 from benchmark.synth.render import Look, render
@@ -203,6 +203,7 @@ def make_subject(
                 "bmi_anny": round(bmi, 1),
                 "arm_abduction_deg": {"front": round(front_deg, 1), "side": round(side_deg, 1)},
                 "truth_pose": f"arms hanging {DOWN_DEG:g} degrees from the sides (anny_fit.body.DOWN_DEG)",
+                "truth_definitions": TRUTH_DEFINITIONS,
                 "landmark_heights_cm": {k: round((v - tape.floor) * 100, 1) for k, v in truth.landmarks.items()},
                 "frame_px": list(size),
                 "camera": {"vfov_deg": round(look.vfov_deg, 1), "camera_height": round(look.camera_height, 3), "fill": round(look.fill, 3)},

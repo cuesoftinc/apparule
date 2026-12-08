@@ -35,12 +35,14 @@ MAP: dict[str, Match] = {
     "bust": Match(
         _c(("chestcircumference", 1)),
         DIRECT,
-        "horizontal girth at the fullest part of the chest, at chest point anterior, quiet breath out; the same tape as the mesh bust girth",
+        "maximum horizontal girth at the level of chest point anterior (the fullest part of the chest), arms relaxed, at the top of a quiet breath;"
+        " the mesh tapes the same level with the arms hanging and does not breathe",
     ),
     "chest": Match(
         _c(("chestcircumference", 1)),
         DIRECT,
-        "horizontal girth at the fullest part of the chest (men's landmark is also chest point anterior since ANSUR II); the same tape as the mesh chest girth",
+        "maximum horizontal girth at the level of chest point anterior (men's landmark too since ANSUR II), arms relaxed, at the top of a quiet breath;"
+        " the mesh tapes the same level with the arms hanging and does not breathe",
     ),
     "under_bust": Match((), UNMATCHED, "ANSUR II has no under-bust girth"),
     "bust_span": Match((), UNMATCHED, "ANSUR II has no apex-to-apex distance"),
@@ -103,7 +105,8 @@ MAP: dict[str, Match] = {
     "thigh": Match(
         _c(("thighcircumference", 1)),
         DIRECT,
-        "girth at the gluteal furrow, square to the thigh, standing with the legs apart; the mesh takes 5 cm below the crotch, square to the thigh",
+        "girth at the gluteal furrow (the juncture of buttock and thigh), square to the thigh, legs apart; the mesh tapes 1 cm under the crotch, square to the"
+        " thigh: on Anny meshes the buttock-thigh bend lies at the crotch (median 0.4 cm under it for women and 0.4 cm over it for men, 80 synthetic bodies)",
     ),
     "knee": Match(
         _c(("lowerthighcircumference", 1)),
@@ -114,7 +117,8 @@ MAP: dict[str, Match] = {
     "sleeve_length": Match(
         _c(("sleeveoutseam", 1)),
         DIRECT,
-        "acromion to stylion straight along the arm, arms straight, palms forward; the mesh sums acromion to elbow joint and elbow to wrist joint, a few millimetres longer",
+        "acromion to stylion, arms straight at the sides, palms forward, a tape that follows the shoulder and deltoid and spans the hollows (handbook 6.4.74);"
+        " the mesh lays the same tape from its acromion point to the wrist joint (stylion's level, on the thumb side) in three planes about that line, averaged",
         "ArmLength",
     ),
     "sleeve_width": Match(

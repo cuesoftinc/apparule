@@ -12,6 +12,7 @@ from benchmark.fields import ADVISORY_CM, out_of_range
 from benchmark.synth.anny_body import AnnyBodies, arm_pose
 
 AVERAGE = dict(age=0.5, muscle=0.5, weight=0.5, height=0.5, proportions=0.5)
+HANG_DEG = 5.0  # the tape's posture (anny_fit.body.DOWN_DEG): arms straight and hanging; the rest pose bends the elbows, and ANSUR's sleeve needs a straight arm
 APEX_ARCS = ("shoulder_to_bust_point", "shoulder_to_under_bust", "shoulder_to_waist", "half_length", "gown_length")
 
 
@@ -22,7 +23,7 @@ def bodies() -> AnnyBodies:
 
 def taped(bodies: AnnyBodies, gender: float, stature_cm: float, **kw) -> tuple[BodyTape, dict[str, float]]:
     params = bodies.fit_height({**AVERAGE, **kw, "gender": gender}, stature_cm)
-    body = bodies.build(params)
+    body = bodies.build(params, arm_pose(bodies, params, HANG_DEG))
     tape = bodies.tape(body)
     return tape, tape.measure("women" if gender > 0.5 else "men").cm
 
@@ -57,10 +58,10 @@ def ring_of(bodies: AnnyBodies, body) -> tuple[float, float]:
 
 
 @pytest.mark.parametrize("gender, stature, kw", BODIES)
-@pytest.mark.parametrize("abduction", [None, 15.0, 45.0])
+@pytest.mark.parametrize("abduction", [HANG_DEG, 15.0, 45.0])
 def test_the_taped_waist_is_annys_waist_ring_within_the_tolerance_either_way(bodies, gender, stature, kw, abduction):
     params = bodies.fit_height({**AVERAGE, **kw, "gender": gender}, stature)
-    body = bodies.build(params, None if abduction is None else arm_pose(bodies, params, abduction))
+    body = bodies.build(params, arm_pose(bodies, params, abduction))
     ring_z, ring_girth = ring_of(bodies, body)
     tape = bodies.tape(body)
     truth = tape.measure("women" if gender > 0.5 else "men")
@@ -118,7 +119,7 @@ def test_a_skirt_hangs_plumb_and_a_gown_from_the_bust_so_neither_copies_the_trou
 def test_the_truth_is_the_same_whichever_way_the_arms_are_posed(bodies):
     """The tape must not move the trunk's numbers with the arms, whatever pose a mesh is taped in (the truth is taped with the arms hanging)."""
     params = bodies.fit_height({**AVERAGE, "gender": 1.0}, 165.0)
-    rest = bodies.tape(bodies.build(params)).measure("women").cm
+    rest = bodies.tape(bodies.build(params, arm_pose(bodies, params, HANG_DEG))).measure("women").cm
     for deg in (15.0, 45.0):
         posed = bodies.tape(bodies.build(params, arm_pose(bodies, params, deg))).measure("women").cm
         for name in ("bust", "under_bust", "waist", "hip", "thigh", "knee", "trouser_length", "shoulder_to_waist"):

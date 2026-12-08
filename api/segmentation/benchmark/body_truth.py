@@ -17,6 +17,8 @@ import numpy as np
 from benchmark.fields import TEMPLATES
 from benchmark.slicing import Loop, Mesh, arc_down, hull_perimeter, loop_around, polyline_length
 
+# The definitions' version: a model learns the truth of one version and is refused with another (anny_fit.estimate).
+TRUTH_DEFINITIONS = "2026-12-08: arms hanging, thigh at the gluteal furrow, sleeve outseam"
 UP = np.array([0.0, 0.0, 1.0])
 FRONT_AXIS, FRONT_SIGN = 1, -1.0  # the front faces -y
 GRID = 0.004  # metres between scan sections
@@ -24,6 +26,8 @@ ACROMION_OFFSET = 0.02  # the shoulder tip lies this far outboard of the shoulde
 RING_TOLERANCE_CM = 2.0  # the taped waist may differ from the body model's own waist ring by this much, either way
 FOLD_MIN_DROP = 0.01  # metres: the inframammary fold lies at least this far below the bust apex
 FOLD_MAX_DROP = 0.14  # as a fraction of stature: and no further than this
+FURROW_BELOW_CROTCH = 0.01  # metres: ANSUR's gluteal furrow; on Anny meshes the buttock-thigh bend lies at the crotch, the leg section is clean 1 cm under it
+SLEEVE_PLANES_DEG = (-30.0, 0.0, 30.0)  # the outseam tape's plane turned about the acromion-wrist line; 0 is the frontal plane, the outside of the arm
 
 JOINTS = (
     "pelvis",
@@ -210,6 +214,42 @@ class BodyTape:
             raise MeasureError("the buttocks' fullest height is at the edge of the search band")
         return float(zs[best])
 
+    def sleeve_outseam(self, side: str, acromion: np.ndarray | None = None, planes_deg: tuple[float, ...] = SLEEVE_PLANES_DEG) -> float:
+        """ANSUR II's sleeve outseam on one arm, metres (handbook 6.4.74): from the acromion to the wrist, a tape that follows the surface of
+        the shoulder and deltoid and spans the hollows down the outside of the arm. Taken in planes through the acromion and the wrist joint,
+        turned by `planes_deg` about that line from the frontal plane, as the upper convex chain of each section, and averaged."""
+        ac = self.acromion(side) if acromion is None else acromion
+        wrist = self.j[f"wrist_{side}"]
+        chord = wrist - ac
+        reach = float(np.linalg.norm(chord))
+        along = chord / reach
+        # the outside of the arm: away from the body and up, square to the arm (the side outward when it hangs, the top when it is raised)
+        out = np.array([1.0 if side == "l" else -1.0, 0.0, 1.0])
+        lateral = out - (out @ along) * along
+        lateral /= np.linalg.norm(lateral)
+        depth = np.cross(along, lateral)
+        lengths = []
+        for deg in planes_deg:
+            a = np.radians(deg)
+            lat = np.cos(a) * lateral + np.sin(a) * depth
+            loops = self.mesh.section(ac, np.cross(along, lat))
+            best = None
+            for lp in loops:
+                d = np.linalg.norm(lp.points - ac, axis=1)
+                k = int(np.argmin(d))
+                if d[k] < 0.01 and (best is None or d[k] < best[0]):
+                    best = (d[k], lp.points, k)
+            if best is None:
+                raise MeasureError("no section through the acromion")
+            _, pts, k = best
+            paths = [p for p in (_walk(pts, k, step, along, reach, 1.6 * reach) for step in (1, -1)) if p is not None]
+            if not paths:
+                raise MeasureError("the section never reaches the wrist level")
+            path = max(paths, key=lambda p: float(((p - pts[k]) @ lat).max()))  # the way down the outside swings further out
+            st = np.stack([(path - pts[k]) @ along, (path - pts[k]) @ lat], axis=1)
+            lengths.append(polyline_length(_upper_chain(st[st[:, 0] >= 0.0])))
+        return float(np.mean(lengths))
+
     # -- the measures -------------------------------------------------------
 
     def measure(self, template: str) -> Truth:
@@ -284,10 +324,10 @@ class BodyTape:
         cm["hip"] = self.trunk_girth(hip_z) * 100
         cm["neck"] = self.trunk_girth(neck_z) * 100
 
-        # Limbs, cut square to the limb: the left thigh just under the crotch, the knee, the arm halfway to the elbow.
+        # Limbs, cut square to the limb: the left thigh at the gluteal furrow, the knee, the arm halfway to the elbow.
         hip_l, knee_l = j["hip_l"], j["knee_l"]
         leg = knee_l - hip_l
-        t = np.clip((crotch - 0.05 - hip_l[2]) / leg[2], 0.0, 1.0)
+        t = np.clip((crotch - FURROW_BELOW_CROTCH - hip_l[2]) / leg[2], 0.0, 1.0)
         cm["thigh"] = self.limb_girth(hip_l + t * leg, leg) * 100
         cm["knee"] = self.limb_girth(knee_l, leg) * 100
         sh_l, el_l = j["shoulder_l"], j["elbow_l"]
@@ -297,11 +337,8 @@ class BodyTape:
         ac_l, ac_r = self.acromion("l"), self.acromion("r")
         cm["shoulder"] = float(np.linalg.norm(ac_l - ac_r)) * 100
 
-        # Sleeve: shoulder point, elbow, wrist; both arms averaged.
-        sleeves = []
-        for s, ac in (("l", ac_l), ("r", ac_r)):
-            sleeves.append(np.linalg.norm(ac - j[f"elbow_{s}"]) + np.linalg.norm(j[f"elbow_{s}"] - j[f"wrist_{s}"]))
-        cm["sleeve_length"] = float(np.mean(sleeves)) * 100
+        # Sleeve: ANSUR's outseam, a tape from the shoulder tip over the shoulder and deltoid to the wrist; both arms averaged.
+        cm["sleeve_length"] = float(np.mean([self.sleeve_outseam(s, ac) for s, ac in (("l", ac_l), ("r", ac_r))])) * 100
 
         # Shin: knee joint to ankle joint, both legs averaged.
         cm["shin"] = float(np.mean([np.linalg.norm(j[f"knee_{s}"] - j[f"ankle_{s}"]) for s in "lr"])) * 100
@@ -330,3 +367,37 @@ class BodyTape:
 
         wanted = TEMPLATES[template]
         return Truth({n: round(float(cm[n]), 2) for n in wanted}, lm)
+
+
+def _upper_chain(pts: np.ndarray) -> np.ndarray:
+    """The upper convex chain (largest t for each s) of 2-D points (s, t) from the smallest s to the largest: a tape pulled taut over the outside."""
+    pts = pts[np.lexsort((pts[:, 1], pts[:, 0]))]
+    chain: list[np.ndarray] = []
+    for p in pts:
+        while len(chain) >= 2 and (chain[-1][0] - chain[-2][0]) * (p[1] - chain[-2][1]) - (chain[-1][1] - chain[-2][1]) * (p[0] - chain[-2][0]) >= 0:
+            chain.pop()
+        chain.append(p)
+    return np.array(chain)
+
+
+def _walk(points: np.ndarray, start: int, step: int, along: np.ndarray, s_end: float, limit: float) -> np.ndarray | None:
+    """Points of a closed section walked from `start` in one direction until their position along the line reaches s_end (the last one
+    interpolated); None when that never happens within `limit` of path length."""
+    n = len(points)
+    path = [points[start]]
+    length = 0.0
+    i = start
+    for _ in range(n):
+        k = (i + step) % n
+        a, b = points[i], points[k]
+        sa, sb = float((a - points[start]) @ along), float((b - points[start]) @ along)
+        length += float(np.linalg.norm(b - a))
+        if length > limit:
+            return None
+        if sa < s_end <= sb or (sb >= s_end and sa >= s_end):
+            t = (s_end - sa) / (sb - sa) if sb != sa else 0.0
+            path.append(a + np.clip(t, 0.0, 1.0) * (b - a))
+            return np.array(path)
+        path.append(b)
+        i = k
+    return None

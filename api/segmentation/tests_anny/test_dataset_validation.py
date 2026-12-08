@@ -147,10 +147,13 @@ def test_group_effect_vanishes_when_weight_explains_it():
 
 
 def test_the_taut_tape_spans_a_hollow_and_follows_a_bulge():
+    from benchmark.body_truth import _upper_chain
+    from benchmark.slicing import polyline_length
+
     hollow = np.array([[0.0, 0.0], [0.1, -0.05], [0.2, 0.0]])
-    assert landmarks.polyline_length(landmarks._upper_chain(hollow)) == pytest.approx(0.2)  # straight across
+    assert polyline_length(_upper_chain(hollow)) == pytest.approx(0.2)  # straight across
     bulge = np.array([[0.0, 0.0], [0.1, 0.05], [0.2, 0.0]])
-    assert landmarks.polyline_length(landmarks._upper_chain(bulge)) == pytest.approx(2 * np.hypot(0.1, 0.05))
+    assert polyline_length(_upper_chain(bulge)) == pytest.approx(2 * np.hypot(0.1, 0.05))
 
 
 def _arm_tube(radius=0.04, length=0.6, rings=48, around=32):
@@ -172,6 +175,7 @@ def _arm_tube(radius=0.04, length=0.6, rings=48, around=32):
 def test_sleeve_outseam_follows_the_outside_of_the_arm_from_the_acromion_to_the_wrist():
     from types import SimpleNamespace
 
+    from benchmark.body_truth import BodyTape
     from benchmark.slicing import Mesh
 
     radius, length = 0.04, 0.6
@@ -179,6 +183,7 @@ def test_sleeve_outseam_follows_the_outside_of_the_arm_from_the_acromion_to_the_
     acromion = np.array([0.0, 0.0, length + radius])
     wrist = np.array([0.0, 0.0, 0.05])  # above the tube's closed end
     tape = SimpleNamespace(mesh=Mesh(v, f), acromion=lambda side: acromion, j={"wrist_l": wrist, "wrist_r": wrist})
+    tape.sleeve_outseam = lambda side, ac=None: BodyTape.sleeve_outseam(tape, side, ac)
     chord = float(np.linalg.norm(acromion - wrist)) * 100
     surface = landmarks.sleeve_outseam_side(tape, "l")
     quarter_arc_excess = (np.pi / 2 - 1.0) * radius * 100  # the shoulder's dome: a quarter circle of the radius against its straight drop

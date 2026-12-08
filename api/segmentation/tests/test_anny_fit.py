@@ -17,6 +17,7 @@ from anny_fit.envelope import ARM_CEILING_DEG, ARMS_OUT_OF_RANGE, UNFAMILIAR_VIE
 from anny_fit.estimate import LOW_CONFIDENCE, AnnyFit, ModelMissing, capture_agreement, gated, reliability
 from anny_fit.pipeline import NO_SILHOUETTE, NOT_MEASURABLE, AnnyFitPipeline, sex_of
 from anny_fit.regress import MLPEnsemble
+from benchmark.body_truth import TRUTH_DEFINITIONS
 from benchmark.fields import ALL_NAMES, MEN, TEMPLATES, WOMEN
 from estimators import METHODS, build_pipeline
 from measurement.estimate import View
@@ -37,7 +38,7 @@ def stub_envelope(arm_deg=None) -> Envelope:
     return envelope
 
 
-def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None, truth_pose="down", gate=None) -> AnnyFit:
+def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None, truth_pose="down", gate=None, definitions=TRUTH_DEFINITIONS) -> AnnyFit:
     """A trained-model folder whose network ignores its input and returns STUB_VALUE (and mid-range shape parameters); its two members
     differ by `spread` cm on every measure. Its envelope accepts the example capture."""
     inputs = F.FEATURE_DIM + 1
@@ -52,6 +53,7 @@ def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_
         "outputs": OUTPUTS,
         "source": source or {},
         "truth_pose": truth_pose,
+        "truth_definitions": definitions,
         **({"confidence_floor": 0.5, "residual_ceiling": 3.0, "envelope": env.limits} if limits else {}),
         **({"weight_gate": gate} if gate else {}),
     }
@@ -177,6 +179,14 @@ def test_a_model_trained_on_truth_taped_in_the_photo_pose_is_not_loaded(tmp_path
         stub_model(tmp_path, truth_pose="front")
     with pytest.raises(ModelMissing, match="arms down"):
         stub_model(tmp_path, truth_pose=None)
+
+
+def test_a_model_trained_on_an_earlier_definition_of_the_truth_is_not_loaded(tmp_path):
+    """Its direct thigh is the girth 5 cm under the crotch and its sleeve the chord, while the tape reads the furrow and the outseam."""
+    with pytest.raises(ModelMissing, match="earlier definition"):
+        stub_model(tmp_path, definitions=None)
+    with pytest.raises(ModelMissing, match="retrain"):
+        stub_model(tmp_path, definitions="2026-12-07: arms hanging")
 
 
 def gate_for(name: str, release: bool = True, share: float = 0.5, sd: float = 2.0) -> dict:
