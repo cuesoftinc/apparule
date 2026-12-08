@@ -62,7 +62,7 @@ final class HomeFeedListProvider
   }
 }
 
-String _$homeFeedListHash() => r'b09f4651230f9f3d587b0a677f4820a316205262';
+String _$homeFeedListHash() => r'06870a0e23ea03d3531dad24f64ca7b4014a0134';
 
 /// The Home list of one tab (Following or For You): pages of cards from the
 /// [FeedRepository], each page appended as the list nears its end. Engagement
@@ -126,13 +126,15 @@ abstract class _$HomeFeedList extends $AsyncNotifier<HomeFeedPages> {
 }
 
 /// The story tray above the Home list: Live first, then Your Story, then the
-/// designers the viewer follows.
+/// designers the viewer follows. No LIVE ring where the deployment runs no
+/// live, and no Your Story where no story can be made and none is up.
 
 @ProviderFor(homeStoryTray)
 final homeStoryTrayProvider = HomeStoryTrayProvider._();
 
 /// The story tray above the Home list: Live first, then Your Story, then the
-/// designers the viewer follows.
+/// designers the viewer follows. No LIVE ring where the deployment runs no
+/// live, and no Your Story where no story can be made and none is up.
 
 final class HomeStoryTrayProvider
     extends
@@ -145,7 +147,8 @@ final class HomeStoryTrayProvider
         $FutureModifier<List<StoryTrayEntry>>,
         $FutureProvider<List<StoryTrayEntry>> {
   /// The story tray above the Home list: Live first, then Your Story, then the
-  /// designers the viewer follows.
+  /// designers the viewer follows. No LIVE ring where the deployment runs no
+  /// live, and no Your Story where no story can be made and none is up.
   HomeStoryTrayProvider._()
     : super(
         from: null,
@@ -172,7 +175,7 @@ final class HomeStoryTrayProvider
   }
 }
 
-String _$homeStoryTrayHash() => r'2074b1bcb5ef3acf3625e5f5a759e1988eb6ff74';
+String _$homeStoryTrayHash() => r'166e9d1fdb74a6ac083b9b677e10434013a221fc';
 
 /// The campaign behind a sponsored card.
 
@@ -253,17 +256,20 @@ final class FeedAdCampaignFamily extends $Family
   String toString() => r'feedAdCampaignProvider';
 }
 
-/// Whether any notification is unread: the bell's dot.
+/// Whether any notification is unread: the bell's dot. A kind the
+/// deployment does not run never dots it.
 
 @ProviderFor(homeUnreadNotifications)
 final homeUnreadNotificationsProvider = HomeUnreadNotificationsProvider._();
 
-/// Whether any notification is unread: the bell's dot.
+/// Whether any notification is unread: the bell's dot. A kind the
+/// deployment does not run never dots it.
 
 final class HomeUnreadNotificationsProvider
     extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
     with $FutureModifier<bool>, $FutureProvider<bool> {
-  /// Whether any notification is unread: the bell's dot.
+  /// Whether any notification is unread: the bell's dot. A kind the
+  /// deployment does not run never dots it.
   HomeUnreadNotificationsProvider._()
     : super(
         from: null,
@@ -290,4 +296,4 @@ final class HomeUnreadNotificationsProvider
 }
 
 String _$homeUnreadNotificationsHash() =>
-    r'07693af3d2b3a1651eaaf4bfe28578b1c8a1e5a8';
+    r'a540c8dfa8b77607b7eadce0fad9bc87b1e41516';

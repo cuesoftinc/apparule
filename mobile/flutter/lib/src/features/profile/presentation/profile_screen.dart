@@ -23,6 +23,7 @@ import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,13 +184,7 @@ class _OwnBody extends ConsumerWidget {
               ),
             ),
           ),
-        SliverToBoxAdapter(
-          child: _ownHeader(
-            context,
-            state,
-            addStory: ref.capabilityAllows(Capability.uploadsImages),
-          ),
-        ),
+        SliverToBoxAdapter(child: _ownHeader(context, ref, state)),
         SliverToBoxAdapter(
           child: ProfileTabs(
             selected: tab,
@@ -240,15 +235,7 @@ class _OwnPanes extends ConsumerWidget {
             Expanded(
               child: own == null
                   ? const ProfileHeaderBlockSkeleton()
-                  : SingleChildScrollView(
-                      child: _ownHeader(
-                        context,
-                        own,
-                        addStory: ref.capabilityAllows(
-                          Capability.uploadsImages,
-                        ),
-                      ),
-                    ),
+                  : SingleChildScrollView(child: _ownHeader(context, ref, own)),
             ),
           ],
         ),
@@ -286,12 +273,12 @@ class _OwnPanes extends ConsumerWidget {
   }
 }
 
-Widget _ownHeader(
-  BuildContext context,
-  OwnProfileState state, {
-  required bool addStory,
-}) {
+Widget _ownHeader(BuildContext context, WidgetRef ref, OwnProfileState state) {
   final profile = state.profile;
+  // The avatar's plus agrees with Home's Your Story: only where a story can
+  // be made; otherwise it opens the story that is up, if one is.
+  final addStory = ref.capabilityAllows(Capability.uploadsImages);
+  final storyUp = !addStory && (ref.watch(ownStoryUpProvider).value ?? false);
   return ProfileHeader(
     kind: ProfileHeaderKind.own,
     name: profile.displayName,
@@ -315,6 +302,8 @@ Widget _ownHeader(
     addStory: addStory,
     onAvatar: addStory
         ? () => const StoryCreatorRoute().push<void>(context)
+        : storyUp
+        ? () => const OwnStoryRoute().push<void>(context)
         : null,
     primaryLabel: context.l10n.profileEditProfile,
     onPrimary: () => const EditProfileRoute().push<void>(context),

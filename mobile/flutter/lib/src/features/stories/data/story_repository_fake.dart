@@ -86,6 +86,7 @@ class StoryRepositoryFake implements StoryRepository {
         avatarAsset: person.avatarAsset,
         kind: kind,
         liveStreamId: stream,
+        hasStory: kind == StoryTrayKind.own && byAuthor.containsKey(user),
       );
     }
 

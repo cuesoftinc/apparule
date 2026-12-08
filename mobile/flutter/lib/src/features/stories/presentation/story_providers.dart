@@ -26,3 +26,11 @@ final ownStoryGroupProvider = FutureProvider.autoDispose<StoryGroup>((
   final own = tray.firstWhere((e) => e.kind == StoryTrayKind.own);
   return repo.group(own.username);
 });
+
+/// Whether a story of the signed-in account's is up: where no story can be
+/// made, the own ring opens it, and with none up there is nothing to open.
+final FutureProvider<bool> ownStoryUpProvider =
+    FutureProvider.autoDispose<bool>((ref) async {
+      final tray = await ref.watch(storyRepositoryProvider).tray();
+      return tray.any((e) => e.kind == StoryTrayKind.own && e.hasStory);
+    });

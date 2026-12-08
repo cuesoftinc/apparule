@@ -77,15 +77,17 @@ class HomeFeedList extends _$HomeFeedList {
 
 /// The story tray above the Home list: Live first, then Your Story, then the
 /// designers the viewer follows. No LIVE ring where the deployment runs no
-/// live.
+/// live, and no Your Story where no story can be made and none is up.
 @riverpod
 Future<List<StoryTrayEntry>> homeStoryTray(Ref ref) async {
   final live = ref.watch(capabilityShownProvider(Capability.live));
+  final add = ref.watch(capabilityAllowedProvider(Capability.uploadsImages));
   final tray = await ref.watch(storyRepositoryProvider).tray();
-  if (live) return tray;
   return <StoryTrayEntry>[
     for (final entry in tray)
-      if (entry.kind != StoryTrayKind.live) entry,
+      if ((live || entry.kind != StoryTrayKind.live) &&
+          (add || entry.kind != StoryTrayKind.own || entry.hasStory))
+        entry,
   ];
 }
 

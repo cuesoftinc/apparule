@@ -10,9 +10,9 @@ import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The quiet line of a part this deployment does not run: a plain fact, no
 /// promise of a date, in the shared [StateMessage].
@@ -172,28 +172,38 @@ class CapabilityGate extends ConsumerWidget {
   }
 }
 
+/// The server could not be reached to say which parts are on: one Try Again
+/// that reads the report once more. A create screen, the Create menu and the
+/// splash with no answer kept from an earlier run all draw it.
+class CapabilityRetryMessage extends ConsumerWidget {
+  const CapabilityRetryMessage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => StateMessage(
+    kind: StateMessageKind.error,
+    icon: AppIcons.alertCircle,
+    title: 'Couldn’t reach Apparule',
+    body: 'Check your connection and try again.',
+    actionLabel: 'Try Again',
+    onAction: () =>
+        unawaited(ref.read(capabilitiesProvider.notifier).refresh()),
+  );
+}
+
 /// A create screen opened before the server could say whether its part is
-/// on: one Try Again that reads the report once more.
-class _Unreachable extends ConsumerWidget {
+/// on: the [CapabilityRetryMessage] on the screen's ground.
+class _Unreachable extends StatelessWidget {
   const _Unreachable({required this.surface});
 
   final CapabilitySurface surface;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final body = Center(
+  Widget build(BuildContext context) {
+    const body = Center(
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: StateMessage(
-            kind: StateMessageKind.error,
-            icon: AppIcons.alertCircle,
-            title: 'Couldn’t reach Apparule',
-            body: 'Check your connection and try again.',
-            actionLabel: 'Try Again',
-            onAction: () =>
-                unawaited(ref.read(capabilitiesProvider.notifier).refresh()),
-          ),
+          padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: CapabilityRetryMessage(),
         ),
       ),
     );
@@ -207,4 +217,33 @@ class _Unreachable extends ConsumerWidget {
       body: body,
     );
   }
+}
+
+/// What a menu of things to make draws while the server has not answered
+/// this session: a quiet spinner while the read runs, then the
+/// [CapabilityRetryMessage]; null once the server has answered, so the
+/// menu draws its rows. A menu never says a part is off before the server
+/// says so.
+Widget? capabilityMenuPending(CapabilityReport report) {
+  if (report.confirmed) return null;
+  if (!report.settled) return const _MenuSpinner();
+  return const CapabilityRetryMessage();
+}
+
+class _MenuSpinner extends StatelessWidget {
+  const _MenuSpinner();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 160,
+    child: Center(
+      child: SizedBox.square(
+        dimension: 20,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: context.appColors.textSecondary,
+        ),
+      ),
+    ),
+  );
 }

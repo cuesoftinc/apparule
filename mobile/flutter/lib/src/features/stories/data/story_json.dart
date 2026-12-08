@@ -67,6 +67,8 @@ StoryTrayEntry trayEntryFromJson(
     avatarAsset: account.avatar,
     kind: kind,
     liveStreamId: liveStreamId,
+    // The tray lists only accounts with a story up, the viewer's included.
+    hasStory: json['own'] == true,
   );
 }
 

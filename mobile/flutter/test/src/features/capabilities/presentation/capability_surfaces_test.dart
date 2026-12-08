@@ -218,7 +218,11 @@ void main() {
   });
 
   group('the Create menu offers only what the server takes', () {
-    Future<void> open(WidgetTester tester, Override report) async {
+    Future<void> open(
+      WidgetTester tester,
+      Override report, {
+      bool settle = true,
+    }) async {
       await tester.pumpApp(
         Builder(
           builder: (context) => TextButton(
@@ -235,7 +239,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      if (settle) {
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
     }
 
     testWidgets('a designer gets Reel and Go Live where both are on', (
@@ -255,13 +264,45 @@ void main() {
       expect(find.text('Go Live'), findsNothing);
     });
 
-    testWidgets('nothing new before the server answers', (tester) async {
+    testWidgets('while the read runs it offers nothing and says nothing', (
+      tester,
+    ) async {
       await open(
         tester,
         capabilitiesAre(Capabilities.all, confirmed: false, settled: false),
+        settle: false,
       );
       expect(find.text('Story'), findsNothing);
       expect(find.text('Go Live'), findsNothing);
+      expect(find.text('Photo uploads aren’t available yet'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    });
+
+    for (final (name, known) in <(String, Capabilities?)>[
+      ('the answer kept from the last run', Capabilities.all),
+      ('nothing kept', null),
+    ]) {
+      testWidgets('a failed read with $name offers Try Again, never a false '
+          'off', (tester) async {
+        await open(tester, capabilitiesAre(known, confirmed: false));
+        expect(find.text('Story'), findsNothing);
+        expect(find.text('Photo uploads aren’t available yet'), findsNothing);
+        expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
+        expect(find.text('Try Again'), findsOneWidget);
+      });
+    }
+
+    testWidgets('says photo uploads are off only when the server says so', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        capabilitiesAre(
+          const Capabilities(uploadsImages: false, reels: false, live: false),
+        ),
+      );
+      expect(find.text('Photo uploads aren’t available yet'), findsOneWidget);
+      expect(find.text('Couldn’t reach Apparule'), findsNothing);
     });
   });
 }

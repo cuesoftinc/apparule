@@ -29,6 +29,9 @@ Future<void> showCreateMenu(BuildContext context) {
   Widget rows(BuildContext sheet, WidgetRef ref) {
     final designer =
         ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
+    // Until the server answers this session, the menu says only that.
+    final pending = capabilityMenuPending(ref.watch(capabilitiesProvider));
+    if (pending != null) return pending;
     // A row is drawn only where the deployment can take what it makes.
     final photos = ref.capabilityAllows(Capability.uploadsImages);
     final reels = ref.capabilityAllows(Capability.reels);
