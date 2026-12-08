@@ -7,12 +7,17 @@ import {
   POSTER_BANDS,
   POSTER_FRAMES,
   POSTER_THEMES,
+  SCENES_BLOCK_CLASS,
   SCENE_CANVAS_CLASS,
   SCENE_CANVAS_COLS,
   SCENE_GRID_CLASS,
+  SCENE_LEAD_CLASS,
+  SCENE_NEXT_CLASS,
+  SCENE_SPAN_CLASS,
   SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
   SCENE_TEXT_COLS,
+  SCENE_TITLE_CLASS,
   SCENE_TRACK_CLASS,
   posterFile,
   type PosterBand,
@@ -225,24 +230,38 @@ describe("LandingPage", () => {
     );
   });
 
-  it("lays each scene on the grid: canvas in cols 1 to 7 and text in 9 to 12 at 1440, cols 1 to 5 and 6 to 8 at 834, text under the canvas at 393, Scene 2 mirrored", () => {
+  it("lays each scene on the grid: canvas in cols 1 to 7 and text in 9 to 12 from 1180, 1 to 5 and 6 to 8 from 834, 1 to 4 and 5 to 8 from 744, text under the canvas on phones, Scene 2 mirrored", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
+    const block = container.querySelector<HTMLElement>("[data-scenes]")!;
+    expect(block.className).toBe(SCENES_BLOCK_CLASS);
     const tracks = container.querySelectorAll("section[data-scene]");
     tracks.forEach((track, index) => {
       const side = index === 1 ? "flip" : "start";
-      expect(track.className).toBe(SCENE_TRACK_CLASS);
+      expect(track.parentElement).toBe(block);
+      expect(track.className).toBe(
+        index === 0
+          ? SCENE_TRACK_CLASS
+          : `${SCENE_TRACK_CLASS} ${SCENE_NEXT_CLASS}`,
+      );
       const stage = track.querySelector<HTMLElement>("[data-stage]")!;
       expect(stage.className).toBe(SCENE_STAGE_CLASS);
       const grid = stage.firstElementChild as HTMLElement;
       expect(grid.className).toBe(SCENE_GRID_CLASS);
       const box = grid.querySelector<HTMLElement>("[data-scene-canvas]")!;
-      expect(box.className).toBe(
-        `${SCENE_CANVAS_CLASS} ${SCENE_CANVAS_COLS[side]}`,
+      expect(box.className).toBe(SCENE_CANVAS_CLASS);
+      expect(box.dataset.poster).toBe("end");
+      const span = box.parentElement!;
+      expect(span.parentElement).toBe(grid);
+      expect(span.hasAttribute("data-centred")).toBe(true);
+      expect(span.className).toBe(
+        `${SCENE_SPAN_CLASS} ${SCENE_CANVAS_COLS[side]}`,
       );
       const text = grid.querySelector<HTMLElement>("[data-scene-text]")!;
       expect(text.className).toBe(
         `${SCENE_TEXT_CLASS} ${SCENE_TEXT_COLS[side]}`,
       );
+      expect(text.querySelector("h3")!.className).toContain(SCENE_TITLE_CLASS);
+      expect(text.querySelector("p")!.className).toContain(SCENE_LEAD_CLASS);
     });
     expect(SCENE_TRACK_CLASS).toBe(
       "relative motion-safe:h-[120svh] motion-safe:min-[744px]:h-[130svh]",
@@ -251,28 +270,36 @@ describe("LandingPage", () => {
       "sticky top-(--landing-nav-h) h-[calc(100svh-var(--landing-nav-h))] motion-reduce:static",
     );
     expect(SCENE_GRID_CLASS).toContain("ln-grid");
-    expect(SCENE_CANVAS_CLASS).toContain(
-      "h-[clamp(240px,calc(100svh-var(--landing-nav-h)-280px),451px)]",
-    );
-    expect(SCENE_CANVAS_CLASS).toContain(
-      "min-[744px]:h-[min(580px,calc(100svh-var(--landing-nav-h)-96px))]",
-    );
-    expect(SCENE_CANVAS_CLASS).toContain(
-      "min-[1180px]:h-[calc(100svh-var(--landing-nav-h)-96px)]",
-    );
+    // the box keeps its band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480
+    expect(SCENES_BLOCK_CLASS).toContain("[--sc-aspect:0.800443]");
+    expect(SCENES_BLOCK_CLASS).toContain("min-[744px]:[--sc-aspect:0.8]");
+    expect(SCENES_BLOCK_CLASS).toContain("min-[1180px]:[--sc-aspect:0.932432]");
+    expect(722 / 902).toBeCloseTo(0.800443, 5);
+    expect(928 / 1160).toBeCloseTo(0.8, 5);
+    expect(1380 / 1480).toBeCloseTo(0.932432, 5);
+    expect(SCENE_CANVAS_CLASS).toContain("aspect-(--sc-aspect)");
+    // its edges fade into the ground
+    expect(SCENE_CANVAS_CLASS).toContain("[mask-image:linear-gradient(");
     expect(SCENE_CANVAS_COLS).toEqual({
-      start: "min-[744px]:col-[1/6] min-[1180px]:col-[1/8]",
-      flip: "min-[744px]:col-[4/9] min-[1180px]:col-[6/13]",
+      start:
+        "min-[744px]:col-[1/5] min-[834px]:col-[1/6] min-[1180px]:col-[1/8]",
+      flip: "min-[744px]:col-[5/9] min-[834px]:col-[4/9] min-[1180px]:col-[6/13]",
     });
     expect(SCENE_TEXT_COLS).toEqual({
-      start: "min-[744px]:col-[6/9] min-[1180px]:col-[9/13]",
-      flip: "min-[744px]:col-[1/4] min-[1180px]:col-[1/5]",
+      start:
+        "min-[744px]:col-[5/9] min-[834px]:col-[6/9] min-[1180px]:col-[9/13]",
+      flip: "min-[744px]:col-[1/5] min-[834px]:col-[1/4] min-[1180px]:col-[1/5]",
     });
+    expect(SCENE_TITLE_CLASS).toContain("text-balance");
+    expect(SCENE_LEAD_CLASS).toContain("text-pretty");
     // no box: nothing on the stage carries a border, a fill or a radius
     for (const cls of [
+      SCENES_BLOCK_CLASS,
       SCENE_TRACK_CLASS,
+      SCENE_NEXT_CLASS,
       SCENE_STAGE_CLASS,
       SCENE_GRID_CLASS,
+      SCENE_SPAN_CLASS,
       SCENE_CANVAS_CLASS,
     ])
       expect(cls).not.toMatch(/\b(border|bg-|rounded|shadow|ring)/);
@@ -293,7 +320,7 @@ describe("See It First posters", () => {
   const SCENES_DIR = join(PUBLIC, "scenes");
   const bands = Object.keys(POSTER_BANDS) as PosterBand[];
 
-  it("every scene has a start and a finished poster per theme and band, AVIF of 150 KB or less", () => {
+  it("every scene has a start and a finished poster per theme and band, AVIF of 150 KB or less at twice its band's canvas box", () => {
     let read = 0;
     for (const scene of SCENES)
       for (const frame of POSTER_FRAMES)
@@ -312,6 +339,13 @@ describe("See It First posters", () => {
               "ftypavif",
             );
             expect(bytes.length, file).toBeLessThanOrEqual(150 * 1024);
+            // twice the band's canvas box, in its shape
+            const ispe = bytes.indexOf("ispe", 0, "latin1");
+            expect(ispe, file).toBeGreaterThan(0);
+            expect(
+              [bytes.readUInt32BE(ispe + 8), bytes.readUInt32BE(ispe + 12)],
+              file,
+            ).toEqual([POSTER_BANDS[band].width, POSTER_BANDS[band].height]);
             read += 1;
           }
     expect(read).toBe(36);
