@@ -204,9 +204,17 @@ class YouFormPage extends StatelessWidget {
 /// person's face stays in a wide portrait band, [FocusPhoto.head]), or the
 /// Raised fill while it is missing (the box under it draws the fill).
 class YouCoverImage extends StatelessWidget {
-  const YouCoverImage({required this.image, super.key});
+  const YouCoverImage({
+    required this.image,
+    this.alignment = FocusPhoto.head,
+    super.key,
+  });
 
   final ImageProvider<Object>? image;
+
+  /// Where the crop keeps the subject: the head of a standing person by
+  /// default; a photo whose subject sits lower names its own.
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +223,7 @@ class YouCoverImage extends StatelessWidget {
     return Image(
       image: image,
       fit: BoxFit.cover,
-      alignment: FocusPhoto.head,
+      alignment: alignment,
       width: double.infinity,
       height: double.infinity,
       excludeFromSemantics: true,
@@ -227,6 +235,10 @@ class YouCoverImage extends StatelessWidget {
 /// The designer photo of the first-run Sell Made to Measure page, the
 /// picture of the designer forms.
 const String youDesignerPhoto = 'assets/onboarding/designers.jpg';
+
+/// The designer photo's crop: she sits at her machine, her face a third of
+/// the way down (the onboarding page's own alignment).
+const Alignment youDesignerPhotoAlignment = Alignment(0, -0.4);
 
 /// A page's pinned buttons on an iPad window: one line at the end of the
 /// page, primary last (on the right), each at most [maxWidth], instead of

@@ -253,7 +253,7 @@ class _EventsSkeleton extends StatelessWidget {
       AppSelectedPlate(
         selected: LiveLayout.inListPane(context),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             LayoutBuilder(
               builder: (context, box) =>
