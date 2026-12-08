@@ -88,7 +88,7 @@ export function RequestCard({
       data-role={role}
       data-status={order.status}
       data-selected={selected || undefined}
-      aria-current={selected ? "page" : undefined}
+      aria-current={selected ? "true" : undefined}
       aria-label={`Order ${order.order_number}, ${order.post.caption}`}
       className={classes}
     >

@@ -59,7 +59,7 @@ export function CampaignRow({
   return (
     <Link
       href={href}
-      aria-current={selected ? "page" : undefined}
+      aria-current={selected ? "true" : undefined}
       data-testid="campaign-row"
       data-selected={selected || undefined}
       className={clsx(
