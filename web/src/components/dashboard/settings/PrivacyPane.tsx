@@ -116,8 +116,8 @@ export function PrivacyPane() {
             </ul>
           )}
           <p className="px-4 pt-3 text-caption text-text-2">
-            Capture photos are deleted after processing. Measurements stay in
-            your vault until you delete them.
+            Capture photos are deleted automatically 30 days after a session is
+            saved. Measurements stay in your vault until you delete them.
           </p>
         </div>
       )}

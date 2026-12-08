@@ -253,7 +253,8 @@ export function MeasurementsPanel({
 
       <p className="text-caption text-text-2">
         Your measurements are private. Only a designer you send a request to
-        sees a snapshot, and capture photos are deleted after processing.
+        sees a snapshot, and capture photos are deleted 30 days after a session
+        is saved.
       </p>
       <div className="flex flex-wrap items-center gap-4">
         <Link
