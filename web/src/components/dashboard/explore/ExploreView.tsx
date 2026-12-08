@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useExplore } from "@/controllers/use-explore";
@@ -60,8 +60,9 @@ function SectionHead({
   title: string;
   seeAll?: { label?: string; href?: string; onClick?: () => void };
 }) {
+  // From 744 the link's padding bleeds, so it ends on the content edge.
   const link =
-    "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
+    "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 md:-mr-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
     <div
       className={`flex h-12 items-center justify-between md:mt-4 md:h-auto md:min-h-10 md:pb-2 ${PAD}`}
@@ -204,7 +205,6 @@ export function ExploreView() {
         <PageState>
           <ErrorState
             master
-            icon={Bell}
             title={offline ? "You are offline" : "Couldn't load Discover"}
             body={
               offline
@@ -240,7 +240,12 @@ export function ExploreView() {
                     No designers match “{explore.submitted}”.
                   </p>
                 ) : (
-                  <ul>
+                  // From 744 the designers are a grid of rows (two across,
+                  // three from 1280), so Follow sits beside each name.
+                  <ul
+                    data-testid="designer-results"
+                    className="md:grid md:grid-cols-2 md:gap-x-8 xl:grid-cols-3"
+                  >
                     {designers.map((row) => (
                       <li key={row.username}>
                         <UserRow
@@ -346,15 +351,19 @@ export function ExploreView() {
             </div>
           ) : explore.posts.length === 0 ? (
             searching ? (
-              <p className={`text-body text-text-2 ${PAD}`}>
-                No looks match “{explore.submitted}”. Try a style, a fabric or a
-                city.
-              </p>
+              <PageState>
+                <EmptyState
+                  context="explore"
+                  line={`No looks match “${explore.submitted}”. Try a style, a fabric or a city.`}
+                  ctaLabel="Clear Search"
+                  onCta={explore.clearSearch}
+                />
+              </PageState>
             ) : (
               <PageState>
                 <EmptyState
                   context="explore"
-                  line="No looks match these filters."
+                  line="No looks match these filters"
                   ctaLabel="Reset Filters"
                   onCta={() => explore.setFilters(DEFAULT_FILTERS)}
                 />

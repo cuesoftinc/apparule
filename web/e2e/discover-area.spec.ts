@@ -163,7 +163,16 @@ test.describe("desktop 1440", () => {
         "No looks match “zebra lace”. Try a style, a fabric or a city.",
       ),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Clear search" }).click();
+    // no looks: one state, centred in the room under the Looks heading
+    await expect(
+      page.locator("[data-page-state]").getByRole("button", {
+        name: "Clear Search",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Clear search", exact: true })
+      .click();
     await expect(page.getByTestId("looks-grid")).toBeVisible();
   });
 
