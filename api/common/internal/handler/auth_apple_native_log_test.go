@@ -18,6 +18,20 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 )
 
+// takeWatch records whether a Take handed a state over.
+type takeWatch struct {
+	ratelimit.SSOStore
+	taken *bool
+}
+
+func (w takeWatch) Take(ctx context.Context, key string, dst any) error {
+	err := w.SSOStore.Take(ctx, key, dst)
+	if err == nil {
+		*w.taken = true
+	}
+	return err
+}
+
 // faultStore fails the one store call a case names.
 type faultStore struct {
 	ratelimit.SSOStore
@@ -104,6 +118,7 @@ var nativeLogCases = []nativeLogCase{
 			return e.finish(strings.Repeat("a", 43), "x.y.z", "code")
 		}},
 	{name: "a web state", bundle: true, status: http.StatusUnauthorized, code: "invalid_state",
+		logged: "apple native: state from another flow",
 		run: func(t *testing.T, e *nativeEnv) *httptest.ResponseRecorder {
 			state, nonce, _ := startApple(t, e.h, "cv="+strings.Repeat("a", 43))
 			idToken, code := e.sheet(t, appletest.Code{Nonce: nonce})
@@ -183,11 +198,16 @@ func TestAppleNativeLogsWhatTheDocSays(t *testing.T) {
 			slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 			t.Cleanup(func() { slog.SetDefault(prev) })
 
+			var taken bool
+			e.h.store = takeWatch{SSOStore: e.h.store, taken: &taken}
 			rec := c.run(t, e)
 			if rec.Code != c.status || errorCode(rec) != c.code {
 				t.Fatalf("status = %d code = %q, want %d %q: %s", rec.Code, errorCode(rec), c.status, c.code, rec.Body)
 			}
 			out := logged.String()
+			if taken && out == "" {
+				t.Fatalf("%s was refused after the finish took its state and wrote no log line; the doc says each such failure is logged", c.code)
+			}
 			if c.logged == "" {
 				if out != "" {
 					t.Fatalf("%s wrote a log line the doc says it does not: %s", c.code, out)

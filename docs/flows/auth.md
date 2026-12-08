@@ -115,17 +115,18 @@ authorization_code, given_name, family_name}` takes the state (a second use
   in too are shown: a closed sheet, no network, `429 rate_limited` (both
   starts share one meter), `403 account_disabled` and `409 account_conflict`.
   Once the native finish has taken its state, each failure is logged by
-  `common` under its step: `apple native: verify identity token`,
-  `apple native: exchange code`,
+  `common` under its step: `apple native: state from another flow`
+  (`invalid_state`, a state the web or Google flow issued),
+  `apple native: verify identity token`, `apple native: exchange code`,
   `apple native: exchanged token does not match`, `apple native: sign in` and
   `apple native: issue session`. So is a state store that fails
   (`apple native: load state`) or a start that fails on the server
   (`apple native start: ...`). A key set up wrongly shows as
   `apple native: exchange code`. A request refused before that is answered
   without a log line: `csrf_rejected`, `invalid_body`,
-  `apple_native_unavailable`, `rate_limited`, `invalid_request`,
-  `expired_state` and `invalid_state`. The Apple account steps are in the
-  deploy runbook, section 2.1.
+  `apple_native_unavailable`, `rate_limited`, `invalid_request` and
+  `expired_state` (no state there to take). The Apple account steps are in
+  the deploy runbook, section 2.1.
 - Local proof without Apple keys: `make apple-issuer` runs a test-only Apple
   (not part of the production image); it prints the `APPLE_*` settings.
 - `GET /api/v1/auth/providers` (public, no session, cacheable for a minute)

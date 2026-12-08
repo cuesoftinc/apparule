@@ -124,6 +124,7 @@ func (h *AuthHandler) AppleNativeFinish(w http.ResponseWriter, r *http.Request) 
 	}
 	h.release(r.Context(), rec.SourceHash, req.State)
 	if rec.Provider != providerAppleNative || rec.Nonce == "" {
+		slog.WarnContext(r.Context(), "apple native: state from another flow", "provider", rec.Provider)
 		writeError(w, http.StatusUnauthorized, "invalid_state", descAppleNativeExpired, nil)
 		return
 	}
