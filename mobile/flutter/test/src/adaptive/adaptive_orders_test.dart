@@ -195,7 +195,7 @@ void main() {
           '/orders/${orderIds['delivered']}',
           orders: ErasedSnapshotOrders(),
         );
-        await tester.tap(find.byType(PadOrderSummary));
+        await tester.tap(find.byType(PadOrderLook));
         await settle(tester);
         expect(find.text('Measurements'), findsOneWidget);
         expect(find.text('No measurements'), findsOneWidget);

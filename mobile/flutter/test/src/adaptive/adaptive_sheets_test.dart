@@ -10,8 +10,8 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
-import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
@@ -46,6 +46,16 @@ class _RepostFails extends PostRepositoryFake {
   @override
   Future<Post> toggleRepost(String id) =>
       Future<Post>.error(StateError('offline'));
+}
+
+/// A post repository whose comments answer with [_comments].
+class _CommentsState extends PostRepositoryFake {
+  _CommentsState(this._comments);
+
+  final Future<List<PostComment>> Function() _comments;
+
+  @override
+  Future<List<PostComment>> comments(String postId) => _comments();
 }
 
 /// A post detail that answers when the test says.
@@ -368,23 +378,21 @@ void main() {
         testWidgets('$state keeps the composer and a centred message', (
           tester,
         ) async {
-          final completer = Completer<List<CommentLine>>();
+          final completer = Completer<List<PostComment>>();
           addTearDown(() {
-            if (!completer.isCompleted) completer.complete(<CommentLine>[]);
+            if (!completer.isCompleted) completer.complete(<PostComment>[]);
           });
           await _open(
             tester,
             window,
             '/reels',
-            overrides: <Override>[
-              commentsForProvider.overrideWith(
-                (ref, subject) => switch (state) {
-                  'loading' => completer.future,
-                  'empty' => Future<List<CommentLine>>.value(<CommentLine>[]),
-                  _ => Future<List<CommentLine>>.error(StateError('offline')),
-                },
-              ),
-            ],
+            posts: _CommentsState(
+              () => switch (state) {
+                'loading' => completer.future,
+                'empty' => Future<List<PostComment>>.value(<PostComment>[]),
+                _ => Future<List<PostComment>>.error(StateError('offline')),
+              },
+            ),
           );
           final panel = window.width >= 840;
           if (!panel) {
