@@ -459,10 +459,9 @@ export function ReportSkeleton() {
     </div>
   );
   return (
+    // the queue's skeleton announces the load; this one only draws it
     <div
-      role="status"
-      aria-busy="true"
-      aria-label="Loading"
+      aria-hidden
       data-testid="report-skeleton"
       className="flex w-full flex-col"
     >
