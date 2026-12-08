@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
@@ -63,30 +63,28 @@ function Action({ glyph, count }: { glyph: GlyphName; count?: string }) {
   );
 }
 
-/** A feed post of the app, shown as a sample: display only, nothing to tap. */
+/** A feed post of the app, shown as a sample in the one card frame: display only, nothing to tap. Other attributes (the geometry guard's marks) go on the frame. */
 export function FeedPost({
   post,
   eager = false,
   sizes,
   className,
   peek = false,
-  span = false,
-}: {
+  ...marks
+}: Omit<HTMLAttributes<HTMLElement>, "className" | "children"> & {
   post: FeedPostContent;
   eager?: boolean;
   sizes: string;
   className?: string;
   /** Header and picture only, as the hero shows the post. */
   peek?: boolean;
-  /** Spans more than one grid row (checked by the grid test). */
-  span?: boolean;
 }) {
   return (
     <article
+      {...marks}
       data-display=""
-      data-span={span || undefined}
       aria-label={`Sample post by ${post.designer}`}
-      className={clsx("flex min-w-0 flex-col bg-ln-surface", className)}
+      className={clsx(CARD, "flex min-w-0 flex-col", className)}
     >
       <header className="flex items-center gap-2 py-0.5 pr-1 pl-3">
         <span className="grid size-11 shrink-0 place-items-center">
@@ -158,21 +156,66 @@ function PostFooter({ post }: { post: FeedPostContent }) {
   );
 }
 
-/** The text block under a card photo: one height on every card type, so photos side by side are equally tall. */
-const CARD_BODY = "flex min-h-[8.5rem] flex-col items-start gap-1 p-3";
+/**
+ * How a card photo takes its height: "fill" takes whatever height the card
+ * has beyond its text (at least `minHeight`), so cards stretched side by side
+ * keep equal pictures; "portrait" is 4:5 at every width; "beside" is 4:5
+ * while the cards stack (under 834) and fills from 834, where they sit
+ * beside the Marketplace post and stretch to its height.
+ */
+export type CardPhotoShape = "fill" | "portrait" | "beside";
 
-/** The photo of a look or designer card: at least `minHeight`, and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
+const PHOTO_SHAPE: Record<CardPhotoShape, string> = {
+  fill: "flex-1",
+  portrait: "aspect-[4/5] flex-none",
+  beside: "aspect-[4/5] flex-none min-[834px]:aspect-auto min-[834px]:flex-1",
+};
+
+/** The photo of a look or designer card, its text always at the bottom. */
 function CardPhoto({
   minHeight,
+  shape,
   children,
 }: {
   minHeight: number;
+  shape: CardPhotoShape;
   children: ReactNode;
 }) {
   return (
-    <div data-photo="" className="relative w-full flex-1" style={{ minHeight }}>
+    <div
+      data-photo=""
+      className={clsx("relative w-full", PHOTO_SHAPE[shape])}
+      style={shape === "portrait" ? undefined : { minHeight }}
+    >
       {children}
     </div>
+  );
+}
+
+/**
+ * The text block under the photo of a look or designer card. Both kinds
+ * share one structure, so cards side by side are equally tall and hold no
+ * space under their content: the title, the caption, then a pair 50 tall
+ * (the price over Fits You, or the followers over Follow), with one padding
+ * all round. The card's own width sets the rest (a container query): from
+ * 175 the caption is one line, under it its two parts take a line each;
+ * under 162 the padding is 8, not 12; under 153 a title may take two lines
+ * and every title keeps room for two. Nothing is cut short.
+ */
+const CARD_BODY = "flex w-full flex-col items-start gap-1 p-3 @max-[162px]:p-2";
+
+const CARD_TITLE =
+  "w-full truncate @max-[153px]:min-h-10 @max-[153px]:whitespace-normal @max-[153px]:text-balance";
+
+/** The caption: its two parts on one line, or on a line each where the card is narrow. */
+function CardCaption({ parts }: { parts: readonly [string, string] }) {
+  const part = "@max-[174px]:block @max-[174px]:truncate";
+  return (
+    <p className={clsx(ty("cardCaption"), "w-full truncate")}>
+      <span className={part}>{parts[0]}</span>
+      <span className="@max-[174px]:hidden"> &middot; </span>
+      <span className={part}>{parts[1]}</span>
+    </p>
   );
 }
 
@@ -181,19 +224,21 @@ export function LookCard({
   look,
   sponsored = false,
   imageHeight = 124,
+  photo = "fill",
   sizes,
 }: {
   look: LookContent;
   sponsored?: boolean;
   imageHeight?: number;
+  photo?: CardPhotoShape;
   sizes: string;
 }) {
   return (
     <article
       data-display=""
-      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+      className={clsx(CARD, "@container flex h-full min-w-0 flex-col")}
     >
-      <CardPhoto minHeight={imageHeight}>
+      <CardPhoto minHeight={imageHeight} shape={photo}>
         <LandingImage
           picture={look.picture}
           alt={look.alt}
@@ -207,15 +252,13 @@ export function LookCard({
           </Pill>
         ) : null}
       </CardPhoto>
-      <div className={CARD_BODY}>
-        <h3 className={clsx(ty("bodyStrong"), "w-full truncate")}>
-          {look.name}
-        </h3>
-        <p className={clsx(ty("cardCaption"), "w-full truncate")}>
-          {look.designer} &middot; {look.city}
-        </p>
-        <p className={ty("money")}>{look.price}</p>
-        <FitsYou />
+      <div data-fit="" className={CARD_BODY}>
+        <h3 className={clsx(ty("bodyStrong"), CARD_TITLE)}>{look.name}</h3>
+        <CardCaption parts={[look.designer, look.city]} />
+        <div className="flex flex-col items-start gap-1">
+          <p className={ty("money")}>{look.price}</p>
+          <FitsYou />
+        </div>
       </div>
     </article>
   );
@@ -225,18 +268,20 @@ export function LookCard({
 export function DesignerCard({
   designer,
   imageHeight = 124,
+  photo = "fill",
   sizes,
 }: {
   designer: DesignerContent;
   imageHeight?: number;
+  photo?: CardPhotoShape;
   sizes: string;
 }) {
   return (
     <article
       data-display=""
-      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+      className={clsx(CARD, "@container flex h-full min-w-0 flex-col")}
     >
-      <CardPhoto minHeight={imageHeight}>
+      <CardPhoto minHeight={imageHeight} shape={photo}>
         <LandingImage
           picture={designer.picture}
           alt={designer.alt}
@@ -245,19 +290,13 @@ export function DesignerCard({
           position={designer.position}
         />
       </CardPhoto>
-      <div className={CARD_BODY}>
-        <div className="flex w-full min-w-0 flex-col gap-0.5">
-          <h3 className={clsx(ty("name"), "w-full truncate")}>
-            {designer.name}
-          </h3>
-          <p className={clsx(ty("cardCaption"), "w-full truncate")}>
-            {designer.city} &middot; {designer.speciality}
+      <div data-fit="" className={CARD_BODY}>
+        <h3 className={clsx(ty("name"), CARD_TITLE)}>{designer.name}</h3>
+        <CardCaption parts={[designer.city, designer.speciality]} />
+        <div className="flex w-full flex-col items-start gap-0.5">
+          <p className={clsx(ty("captionPrimary"), "w-full truncate")}>
+            {designer.followers}
           </p>
-        </div>
-        <p className={clsx(ty("captionPrimary"), "w-full truncate")}>
-          {designer.followers}
-        </p>
-        <span className="flex h-11 items-center">
           <span
             data-display=""
             className={clsx(
@@ -267,7 +306,7 @@ export function DesignerCard({
           >
             Follow
           </span>
-        </span>
+        </div>
       </div>
     </article>
   );

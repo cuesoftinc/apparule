@@ -55,9 +55,6 @@ export const PENDING: Record<string, string> = {
   // G2: the Fashion Weeks slideshow's mirror, meter bar and floor shadows
   // scale and blur by design until the 3D runway replaces it.
   "g2.transforms.fashion-weeks": "P7",
-  // G3: no row of like cards with pictures (`[data-row]` items holding a
-  // `[data-photo]`) is marked yet: the Marketplace tiles are the first.
-  "g3.photoRows": "P3",
   // G4: stage posters of the scenes and the Fashion Weeks still.
   "g4.stage.scenes": "P5a",
   "g4.stage.fashion-weeks": "P7",
