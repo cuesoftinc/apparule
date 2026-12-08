@@ -18,6 +18,13 @@ describe("mock upload gate", () => {
     expect(() => enforceGate("ankara-gown.jpg")).not.toThrow();
   });
 
+  it("a starting safety check answers 503 once, then lets the photo through", () => {
+    const first = refusal("safety-starting-look.jpg");
+    expect(first.status).toBe(503);
+    expect(first.details).toMatchObject({ reason: "moderation_unavailable" });
+    expect(() => enforceGate("safety-starting-look.jpg")).not.toThrow();
+  });
+
   it("refuses by marker with a plain message and a 422", () => {
     for (const [name, code] of [
       ["not-fashion-cat.jpg", "refused_not_fashion"],

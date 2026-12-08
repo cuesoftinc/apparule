@@ -4,7 +4,9 @@ import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Where a Reel being posted is: the file going up, then the rules check.
-enum ReelPostStage { uploading, checking }
+/// Where a posting is: the file going up, waiting for the safety check to
+/// start after a quiet spell, or the gate judging it.
+enum ReelPostStage { uploading, safetyStarting, checking }
 
 /// Reels: the viewer lists, like, repost and save toggles, share counts,
 /// posting and the view counts a profile shows.

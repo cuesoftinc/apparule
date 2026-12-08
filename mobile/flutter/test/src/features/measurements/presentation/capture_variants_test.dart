@@ -160,6 +160,79 @@ void main() {
         expect(find.text('One Small Fix Needed'), findsNothing);
       });
 
+      testWidgets('photo check, the safety check refused the side photo', (
+        tester,
+      ) async {
+        // The gateway's own sentence, worded apart from the chip's copy so
+        // the test sees which one is shown.
+        const sentence =
+            'This photo can’t be used. It may show nudity. Retake it in '
+            'fitted clothes.';
+        await pumpVariant(
+          tester,
+          Scaffold(
+            body: SafeArea(
+              child: PhotoCheckView(
+                code: QcFailCode.refusedUnsafe,
+                pose: CapturePose.side,
+                message: sentence,
+                onBack: () {},
+                onHelp: () {},
+                onRetake: () {},
+                onEnterManually: () {},
+              ),
+            ),
+          ),
+          brightness,
+          platform,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('It didn’t pass the safety check'), findsOneWidget);
+        expect(find.text(sentence), findsOneWidget);
+        // The gateway refused before the quality check: nothing passed it.
+        expect(find.text('All Checks Passed'), findsNothing);
+        expect(find.textContaining('perfect'), findsNothing);
+        expect(find.text('Whole body in frame'), findsNothing);
+        expect(find.text('Even light, no harsh shadows'), findsNothing);
+        expect(find.text('Plain background'), findsNothing);
+        expect(find.text('Not Checked Yet'), findsOneWidget);
+        expect(
+          find.text(
+            'Retake the side photo. We check both photos for quality once it '
+            'can be used.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Retake Side Photo'), findsOneWidget);
+        expect(find.text('Enter Manually Instead'), findsOneWidget);
+      });
+
+      testWidgets('photo check, an unreadable side photo claims no pass', (
+        tester,
+      ) async {
+        await pumpVariant(
+          tester,
+          Scaffold(
+            body: SafeArea(
+              child: PhotoCheckView(
+                code: QcFailCode.undecodableImage,
+                pose: CapturePose.side,
+                onBack: () {},
+                onHelp: () {},
+                onRetake: () {},
+                onEnterManually: () {},
+              ),
+            ),
+          ),
+          brightness,
+          platform,
+        );
+        expect(find.text('All Checks Passed'), findsNothing);
+        expect(find.text('Whole body in frame'), findsNothing);
+        expect(find.textContaining('perfect'), findsNothing);
+      });
+
       testWidgets('measurements list with a Verify row and a chevron per row', (
         tester,
       ) async {

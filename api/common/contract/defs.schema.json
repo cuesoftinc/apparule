@@ -77,8 +77,8 @@
       }
     },
     "gate_kind": {
-      "enum": ["post", "video", "show", "product", "avatar", "attachment"],
-      "description": "What an upload is for; it decides which checks run (docs/flows/upload-gate.md). The two measurement photos never reach the gate."
+      "enum": ["post", "video", "show", "product", "avatar", "attachment", "capture"],
+      "description": "What an upload is for; it decides which checks run (docs/flows/upload-gate.md). capture is the two measurement photos, judged for safety only."
     },
     "gate_outcome": { "enum": ["allowed", "refused_not_fashion", "refused_unsure", "refused_unsafe"] },
     "gate_reason": {

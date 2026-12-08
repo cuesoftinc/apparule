@@ -79,6 +79,8 @@ class ReelRepositoryApi implements ReelRepository {
       choices: choices,
       onProgress: (fraction) =>
           onStage?.call(ReelPostStage.uploading, fraction),
+      onSafetyCheckStarting: () =>
+          onStage?.call(ReelPostStage.safetyStarting, null),
       onChecking: () => onStage?.call(ReelPostStage.checking, null),
     );
     final response = await mapApiErrors(

@@ -38,6 +38,15 @@ abstract class MeasurementRepository {
     /// A-10b: a scan maps the customer's FULL tailor template — the fake
     /// speaks the recalibrated-pipeline contract ahead of the backend.
     required MeasurementTemplate template,
+
+    /// Called each time the safety check is found starting (it scales to
+    /// zero) and the photos are about to be sent again.
+    void Function()? onSafetyCheckStarting,
+
+    /// The capture attempt's key (flows/vault.md §1): the same photos sent
+    /// again carry it, so the API answers the same session. A fresh one is
+    /// made when null.
+    String? idempotencyKey,
   });
 
   /// Waits again on the session a submit stopped waiting for (its

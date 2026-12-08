@@ -32,6 +32,8 @@ export interface PoseDropzoneProps {
   previewUrl: string | null;
   /** The tile reads as failed (a QC retake or a rejected file). */
   failed: boolean;
+  /** The failure is the file itself (type or size), so the tile names the rule; a retake asked for by the check does not. */
+  fileRejected?: boolean;
   disabled?: boolean;
   onFile: (file: File) => void;
   onRemove: () => void;
@@ -43,6 +45,7 @@ export function PoseDropzone({
   pose,
   previewUrl,
   failed,
+  fileRejected = failed,
   disabled = false,
   onFile,
   onRemove,
@@ -135,7 +138,7 @@ export function PoseDropzone({
         <span className="text-caption text-text-2">Drop to upload</span>
       ) : (
         <>
-          {failed ? (
+          {failed && fileRejected ? (
             <span role="alert" className="text-caption text-error">
               {IMAGE_RULE}
             </span>

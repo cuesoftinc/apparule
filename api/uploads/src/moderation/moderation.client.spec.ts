@@ -71,6 +71,8 @@ describe("ModerationClient", () => {
           timeoutMs,
           videoTimeoutMs,
           reviewRetentionHours: 168,
+          refusalsPerHour: 5,
+          refusalPauseMinutes: 60,
         },
         onCloudRun,
       } as Pick<Config, "moderation" | "onCloudRun">,
@@ -198,6 +200,17 @@ describe("ModerationClient", () => {
   it("still fails closed on a video once its own timeout has passed", async () => {
     answer = { ...answer, delayMs: 400 };
     await rejects(client(base, 50, false, 100).check("video", files, "video"));
+  });
+
+  it("never waits longer than the budget it is given", async () => {
+    answer = { ...answer, delayMs: 300 };
+    await expect(client(base, 1000).check("post", files)).resolves.toEqual(
+      example("moderation.verdict"),
+    );
+    await rejects(client(base, 1000).check("post", files, "image", 50));
+    await rejects(
+      client(base, 1000, false, 2000).check("video", files, "video", 50),
+    );
   });
 
   it("signs the call with the service's ID token on Cloud Run", async () => {
