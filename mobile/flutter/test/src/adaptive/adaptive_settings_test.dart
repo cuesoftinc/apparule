@@ -11,6 +11,7 @@ import 'package:apparule/src/features/profile/presentation/delete_account_screen
 import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_split.dart';
+import 'package:apparule/src/features/safety/presentation/blocked_accounts_screen.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -226,6 +227,19 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Back').last);
         await tester.pumpAndSettle();
         expect(find.byType(DeleteAccountScreen), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Blocked Accounts keeps the Settings shell: beside the list '
+          'in the panes, its own page on narrower windows', (tester) async {
+        await _open(tester, frame.window, path: '/settings/privacy');
+        await tester.tap(find.text('Blocked Accounts'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BlockedAccountsScreen), findsOneWidget);
+        expect(
+          find.byType(SettingsSplit),
+          frame.panes ? findsOneWidget : findsNothing,
+        );
         expect(tester.takeException(), isNull);
       });
 

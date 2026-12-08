@@ -20,6 +20,10 @@ vi.mock("@/models/repositories/live-repo", () => ({
   followRepo: { follow: (...a: unknown[]) => follow(...a), unfollow: vi.fn() },
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+}));
+
 import { EventsScreen } from "./EventsScreen";
 
 const page = (items = eventList()) => ({ items, next_cursor: null });

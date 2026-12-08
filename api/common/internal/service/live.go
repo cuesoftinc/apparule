@@ -526,7 +526,7 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 	if err != nil {
 		return err
 	}
-	actor := &model.Actor{Username: host.Username, AvatarURL: host.AvatarURL}
+	actor := &model.Actor{Username: host.Username, AvatarURL: host.AvatarURL, AccountID: row.HostAccountID}
 	text := host.DisplayName + " is live: " + row.Title
 	if ok, err := repository.LiveClaimFollowerPush(ctx, tx, row.ID, row.HostDesignerID); err != nil {
 		return err

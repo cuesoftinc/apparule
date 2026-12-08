@@ -32,12 +32,8 @@ export async function register(): Promise<void> {
   }
 }
 
-// On Cloud Run the web app refuses to start without the settings that let
-// common tell its callers apart, or when common does not accept its secret:
-// with either wrong, every web caller shares this server's one sign-in source
-// and the per-source limits become one limit for the whole site. Common not
-// answering is not a reason to stop (the two release on their own), so a check
-// that cannot be made is a warning.
+// On Cloud Run: refuse to start without the address settings or when common
+// rejects the secret; a check that cannot be made is only a warning.
 async function requireAddressSigning(): Promise<void> {
   if (env.testMode) return;
   const problems = addressSigningProblems();
@@ -47,7 +43,7 @@ async function requireAddressSigning(): Promise<void> {
   const { apiUrl, clientAddressSecret, originProofSecret } = serverEnv();
   if (!originProofSecret)
     console.warn(
-      "ORIGIN_PROOF_SECRET is unset: no request is proven to come through Cloudflare, so every web caller is counted by the address the platform saw (Cloudflare's edge), not the visitor's",
+      "ORIGIN_PROOF_SECRET is unset: no request is proven to come through Cloudflare, so every web caller from a Cloudflare edge is not attributed and shares this server's one sign-in source (a warning a minute says how many)",
     );
   const { checkSigningWithCommon } = await import("./lib/client-address");
   switch (await checkSigningWithCommon(apiUrl, clientAddressSecret)) {

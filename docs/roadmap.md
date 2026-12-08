@@ -153,5 +153,4 @@ New dependencies:
 | R2 | Google Transcoder API, Live Stream API and a Cloud CDN signed-URL key in `cuesoft-iac` (applied only on the owner's go, C17) | engineering | Phases 6 and 9 in the cloud (compose runs ffmpeg and MediaMTX meanwhile) |
 | R3 | Stripe keys (C37) | the owner | Phase 10 for Stripe-only currencies |
 | R4 | The fashion-weeks research | research | filling `FASHION_WEEK`; nothing else |
-| R5 | An age and parent-consent API behind the existing screen | the auth lane | exact minors rules; until then every account is held to them |
 | R6 | L22, multi-currency prices | commerce lane | the money fields of Phase 10 |

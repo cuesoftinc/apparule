@@ -18,13 +18,32 @@ vi.mock("@/controllers/use-reel-comments", async () => {
 });
 const authMock = vi.fn();
 vi.mock("@/auth/AuthContext", () => ({ useAuth: () => authMock() }));
+const fileReport = vi.fn();
+vi.mock("@/models/repositories/moderation-repo", () => ({
+  moderationRepo: {
+    fileReport: (...a: unknown[]) => fileReport(...a),
+    block: vi.fn(),
+  },
+}));
 const wideMock = vi.fn();
 vi.mock("@/components/reels/use-media-query", () => ({
   useMediaQuery: () => wideMock(),
 }));
 
+const viewerCurrency = vi.hoisted(() => ({ code: "NGN" as string | null }));
+vi.mock("@/controllers/use-viewer-currency", () => ({
+  useViewerCurrency: () => viewerCurrency.code,
+}));
+const fx = vi.hoisted(() => ({
+  table: null as import("@/models/entities/fx").FxTable | null,
+}));
+vi.mock("@/controllers/use-fx-rates", () => ({ useFxRates: () => fx.table }));
 import { PostDetailView } from "./PostDetailView";
+import { readFxTable } from "@/models/entities/fx";
+import { MOCK_FX_RATES } from "@/mocks/fx-rates";
 import { ToastProvider } from "../toast-context";
+
+fx.table = readFxTable(MOCK_FX_RATES);
 
 const post: Post = {
   id: "post-1",
@@ -180,6 +199,30 @@ describe("loaded (tablet and desktop)", () => {
     expect(rows[2].className).toContain("pl-14");
     expect(rows[0].className).toContain("pl-3");
     expect(within(rows[0]).getByText("24")).toBeInTheDocument();
+  });
+
+  it("Report on someone's comment files a comment report and offers Block", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r1" });
+    show();
+    const rows = screen.getAllByTestId("post-comment");
+    await userEvent.click(
+      within(rows[0]).getByRole("button", {
+        name: "Report chidi.okafor's comment",
+      }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    expect(fileReport).toHaveBeenCalledWith(
+      "comment",
+      expect.any(String),
+      "spam",
+      undefined,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Block chidi.okafor" }),
+    ).toBeInTheDocument();
   });
 
   it("like, repost and save run their optimistic toggles", async () => {

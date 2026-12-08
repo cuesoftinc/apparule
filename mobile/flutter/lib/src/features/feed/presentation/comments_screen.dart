@@ -323,26 +323,6 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
     );
   }
 
-  /// Top-level rows oldest first, each followed by its replies.
-  List<PostComment> _threaded(List<PostComment> comments) {
-    final topLevel = <PostComment>[
-      for (final comment in comments)
-        if (comment.parentId == null) comment,
-    ];
-    final byParent = <String, List<PostComment>>{};
-    for (final comment in comments) {
-      if (comment.parentId case final parent?) {
-        byParent.putIfAbsent(parent, () => <PostComment>[]).add(comment);
-      }
-    }
-    return <PostComment>[
-      for (final parent in topLevel) ...<PostComment>[
-        parent,
-        ...byParent[parent.id] ?? const <PostComment>[],
-      ],
-    ];
-  }
-
   Widget _content(
     BuildContext context,
     AsyncValue<List<PostComment>> state,
@@ -436,7 +416,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
     final colors = context.appColors;
     final type = context.appType;
     final state = ref.watch(commentsViewModelProvider(widget.postId));
-    final comments = _threaded(state.value ?? const <PostComment>[]);
+    final comments = threadComments(state.value ?? const <PostComment>[]);
     final authorUsername = ref
         .watch(postDetailViewModelProvider(widget.postId))
         .value

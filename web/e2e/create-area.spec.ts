@@ -52,6 +52,18 @@ async function openCreate(page: Page, item: "Story" | "Look" | "Reel") {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+// The posting dialog is on screen only while the post is on its way, and the
+// mock answers at once: each write is held a moment so the dialog can be seen
+// on a machine of any speed.
+async function holdWrites(page: Page) {
+  await page.route("**/api/mock/v1/**", async (route) => {
+    if (route.request().method() === "POST") {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    await route.continue();
+  });
+}
+
 async function cameraReady(page: Page) {
   await expect(page.getByTestId("creator-capture")).toHaveAttribute(
     "data-state-name",
@@ -190,6 +202,7 @@ test("Story creator: capture, edit, post, and the live toast", async ({
   await text.fill("New grey agbada, ready in five days.");
   await page.keyboard.press("Enter");
 
+  await holdWrites(page);
   await page.getByTestId("story-post").click();
   await expect(page.getByTestId("posting-dialog")).toBeVisible();
   await expect(page.getByText("Your story is live")).toBeVisible();
@@ -266,6 +279,7 @@ test("Reel creator: record, trim and caption, then post", async ({ page }) => {
   await details.getByLabel("Caption").fill("Walking the Ankara look.");
   await expect(details.getByText("24 of 300 characters")).toBeVisible();
 
+  await holdWrites(page);
   await page.getByTestId("reel-post").click();
   await expect(page.getByTestId("posting-dialog")).toBeVisible();
   await expect(page.getByText("Your Reel is live")).toBeVisible();

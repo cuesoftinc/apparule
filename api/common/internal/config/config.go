@@ -134,6 +134,12 @@ type Auth struct {
 	// TrustedProxyHopsSet is whether TRUSTED_PROXY_HOPS was set at all, so a
 	// deployment that never decided can be warned.
 	TrustedProxyHopsSet bool
+	// ReviewSignInEmail and ReviewSignInCode are the one address a store
+	// reviewer signs in with and the fixed code it takes in place of an emailed
+	// one (REVIEW_SIGNIN_EMAIL, REVIEW_SIGNIN_CODE; flows/auth.md "Store review
+	// sign-in"). Both set, or both empty, which leaves the feature off.
+	ReviewSignInEmail string
+	ReviewSignInCode  string
 }
 
 // MinClientAddressSecret is the shortest CLIENT_ADDRESS_SECRET accepted on Cloud Run.
@@ -225,12 +231,14 @@ type Ads struct {
 // Capabilities are the deployment switches behind the capability report beyond
 // MODERATION_URL and REALTIME_URL: VIDEO_UPLOADS_ENABLED (on unless false; set
 // the same on api/uploads), TRANSCODER (the api/media adapter; empty means
-// api/media is not deployed) and LIVE_PROVIDER (empty means no live channel
-// provider answers).
+// api/media is not deployed), LIVE_PROVIDER (empty means no live channel
+// provider answers) and PROMOTION_PURCHASE_STORES (the app stores whose builds
+// may buy promotion, app_store and play; empty means only the web sells it).
 type Capabilities struct {
-	VideoUploads bool
-	Transcoder   string
-	LiveProvider string
+	VideoUploads    bool
+	Transcoder      string
+	LiveProvider    string
+	PromotionStores []string
 }
 
 // Stripe is the Stripe account behind ad payments in the currencies Paystack
@@ -341,9 +349,10 @@ func Load() (*Config, error) {
 			EventsPerMin:    600,
 		},
 		Capabilities: Capabilities{
-			VideoUploads: !strings.EqualFold(strings.TrimSpace(os.Getenv("VIDEO_UPLOADS_ENABLED")), "false"),
-			Transcoder:   strings.TrimSpace(os.Getenv("TRANSCODER")),
-			LiveProvider: strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
+			VideoUploads:    !strings.EqualFold(strings.TrimSpace(os.Getenv("VIDEO_UPLOADS_ENABLED")), "false"),
+			Transcoder:      strings.TrimSpace(os.Getenv("TRANSCODER")),
+			LiveProvider:    strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
+			PromotionStores: split(os.Getenv("PROMOTION_PURCHASE_STORES")),
 		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5
@@ -409,6 +418,8 @@ func Load() (*Config, error) {
 		EmailVerifySourceHour:     atoi(os.Getenv("EMAIL_VERIFY_SOURCE_HOURLY_LIMIT"), 60),
 		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 30000),
 		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),
+		ReviewSignInEmail:         strings.ToLower(strings.TrimSpace(os.Getenv("REVIEW_SIGNIN_EMAIL"))),
+		ReviewSignInCode:          strings.TrimSpace(os.Getenv("REVIEW_SIGNIN_CODE")),
 	}
 	cfg.HumanProof = loadHumanProof(cfg.WebURL)
 	cfg.HumanProof.settle(cfg.OnCloudRun)
@@ -525,6 +536,7 @@ func (c *Config) RequireAuth() error {
 		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
 	}
 	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
+	missing = append(missing, c.Auth.validateReviewSignIn()...)
 	if len(missing) > 0 {
 		return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}

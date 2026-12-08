@@ -14,9 +14,11 @@ import (
 const (
 	// flushTimeout bounds publishing and settling before a response.
 	flushTimeout = 30 * time.Second
-	// settleBudget is one settle's time: the captures job runs its sweep first and
-	// must answer inside Cloud Scheduler's 60 s attempt deadline.
+	// settleBudget is one settle's longest time; inside a job it is also cut to what is left of jobDeadline.
 	settleBudget = 40 * time.Second
+	// jobDeadline is one scheduled job's whole time, its sweep and its settle: it answers inside Cloud
+	// Scheduler's 60 s attempt deadline (attemptDeadlineSeconds in the IaC stack) with time to spare.
+	jobDeadline = 50 * time.Second
 	// settleRounds caps the drain-then-publish rounds of one settle.
 	settleRounds = 4
 	// recheckReserve is the end of a settle's budget the drain-and-publish rounds may not use: the recheck and
@@ -123,14 +125,21 @@ func newSettler(drain func(context.Context, time.Duration) bool, flush func(cont
 // caught up and published nothing.
 func (s settler) run(ctx context.Context) bool {
 	started := time.Now()
-	reserve := min(recheckReserve, s.budget/4)
-	rounds, stop := context.WithTimeout(ctx, s.budget-reserve)
+	budget := s.budget
+	if deadline, ok := ctx.Deadline(); ok {
+		budget = min(budget, time.Until(deadline))
+	}
+	if budget <= 0 {
+		return false
+	}
+	reserve := min(recheckReserve, budget/4)
+	rounds, stop := context.WithTimeout(ctx, budget-reserve)
 	caughtUp := s.rounds(rounds)
 	stop()
 	// Every pass ends here, however much the rounds used, so a settle that was only dispatched is confirmed or
 	// repeated and a row nobody handled is reported.
 	if ctx.Err() == nil {
-		recheck, cancel := context.WithDeadline(ctx, started.Add(s.budget))
+		recheck, cancel := context.WithDeadline(ctx, started.Add(budget))
 		defer cancel()
 		s.recheck(recheck)
 	}

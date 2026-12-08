@@ -45,7 +45,7 @@
   ],
   "req.btn": [
     "#6f5be8",
-    "#a197f2"
+    "#a298f4"
   ],
   "des.n0": [
     "#ffffff",
@@ -60,11 +60,11 @@
     "#252b3b"
   ],
   "des.follow": [
-    "#6e5ce6",
-    "#a396f3"
+    "#6e5be7",
+    "#a296f3"
   ],
   "ord.chip0": [
-    "#ffffff",
+    "#fffffe",
     "#252c3a"
   ],
   "ord.chip4": [
@@ -72,11 +72,11 @@
     "#252b3b"
   ],
   "ord.pillIn": [
-    "#eceafd",
-    "#332f64"
+    "#eceafc",
+    "#332f66"
   ],
   "ord.pillOk": [
-    "#e6f6ee",
+    "#e5f5ee",
     "#1f3b34"
   ],
   "age.btn": [
@@ -92,19 +92,19 @@
     "#1a2231"
   ],
   "chk.t0": [
-    "#eff1f6",
+    "#edf2f7",
     "#1b2232"
   ],
   "chk.t1": [
-    "#eff1f6",
+    "#edf2f7",
     "#1a2131"
   ],
   "chk.t2": [
-    "#eff1f6",
+    "#edf2f7",
     "#1a2131"
   ],
   "reels.count": [
     "#4c505d",
-    "#3f424c"
+    "#3f424d"
   ]
 }

@@ -1,7 +1,7 @@
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
@@ -46,8 +46,9 @@ Future<List<UserSummary>> followList(
 ///   · [profileViewModelProvider] (C9 own counts),
 ///   · [exploreViewModelProvider] (C3 sections),
 ///   · [viewerFollowingSetProvider] (C10 rows),
-///   · [homeFeedViewModelProvider] (D02: the mounted Home branch must
-///     re-derive — new follows' posts/rings appear without a restart).
+///   · [homeFeedListProvider] and [homeStoryTrayProvider] (D02: the
+///     mounted Home branch must re-derive — new follows' posts and rings
+///     appear without a restart).
 /// The two-surface contract test pins this list; extending the fan-out
 /// means extending the test.
 ///
@@ -79,6 +80,7 @@ class FollowGraphController extends _$FollowGraphController {
       ..invalidate(profileViewModelProvider)
       ..invalidate(exploreViewModelProvider)
       ..invalidate(viewerFollowingSetProvider)
-      ..invalidate(homeFeedViewModelProvider);
+      ..invalidate(homeFeedListProvider)
+      ..invalidate(homeStoryTrayProvider);
   }
 }

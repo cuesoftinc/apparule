@@ -31,8 +31,10 @@ Success: MI-10 confetti + "View order". Failure taxonomy:
   sends a session id, never raw values.
 - Designer sees values only from `requested` on, only for this order
   (order-lifecycle.md §2 matrix).
-- Withdrawing (`cancelled`) or `declined` requests: snapshot hard-deleted
-  after 30 days terminal-state retention.
+- Withdrawing (`cancelled`) or `declined` requests: the snapshot's
+  measurements are erased 30 days after the request closes (the daily
+  retention sweep, `repository.PruneWithdrawnSnapshots`); the method and
+  date stay.
 
 ## 3. Quote & payment (customer side)
 

@@ -112,12 +112,18 @@ class _NoThread extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Center(
-      child: StateMessage(
-        kind: StateMessageKind.empty,
-        icon: AppIcons.messages,
-        title: l10n.messagesSelectTitle,
-        body: l10n.messagesSelectBody,
+    // Its own clear scaffold: after a chat on a pushed thread route closes (a
+    // block from the chat), this pane stands in a page with no other one, and
+    // the "You blocked" toast the chat showed needs a scaffold to stay on.
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Center(
+        child: StateMessage(
+          kind: StateMessageKind.empty,
+          icon: AppIcons.messages,
+          title: l10n.messagesSelectTitle,
+          body: l10n.messagesSelectBody,
+        ),
       ),
     );
   }

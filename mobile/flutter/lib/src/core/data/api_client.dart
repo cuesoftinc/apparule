@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/parent_consent_refusals.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -9,7 +10,9 @@ part 'api_client.g.dart';
 ///
 /// `API_URL` is the origin serving `/api/v1`, injected through
 /// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
-/// `Authorization: Bearer <token>` while a session token is at rest.
+/// `Authorization: Bearer <token>` while a session token is at rest. A 403
+/// for an account that waits for its parent's approval is counted in
+/// [parentConsentRefusalsProvider], so the app can say why.
 @Riverpod(keepAlive: true)
 Dio apiClient(Ref ref) {
   final persistence = ref.watch(persistenceServiceProvider);
@@ -29,6 +32,13 @@ Dio apiClient(Ref ref) {
           options.headers['Authorization'] = 'Bearer $token';
         }
         handler.next(options);
+      },
+      onError: (error, handler) {
+        final response = error.response;
+        if (isParentConsentRefusal(response?.statusCode, response?.data)) {
+          ref.read(parentConsentRefusalsProvider.notifier).refused();
+        }
+        handler.next(error);
       },
     ),
   );

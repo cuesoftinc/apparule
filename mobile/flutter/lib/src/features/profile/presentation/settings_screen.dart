@@ -13,8 +13,12 @@ import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
+import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -27,7 +31,9 @@ import 'package:material_ui/material_ui.dart';
 /// Account, App and Designers section heads. Edit Profile, Account and Data,
 /// Notifications, Appearance (theme, language and measurement set), Help and
 /// Support, Become a Designer (or the designer and payout status rows) and
-/// Log Out. The Settings frames sit on the Surface fill with the tab bar.
+/// Log Out. A 13 to 17 account also has Parent Approval (a held one never
+/// reaches Settings: the router keeps it on its Parent Approval screen). The
+/// Settings frames sit on the Surface fill with the tab bar.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({this.inPanes = false, super.key});
 
@@ -82,6 +88,18 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+/// Whether Settings lists Ads: for an advertiser (an adult designer), and in
+/// a store build that may
+/// not sell promotion only once the designer has a campaign to look at (the
+/// list there leaves drafts out, so a draft alone does not count).
+bool _showsAds(WidgetRef ref) {
+  if (!(ref.watch(signedInViewerProvider).value?.canAdvertise ?? false)) {
+    return false;
+  }
+  if (ref.capabilityAllows(Capability.buyPromotion)) return true;
+  return ref.watch(adsCampaignsProvider).value?.isNotEmpty ?? false;
+}
+
 class _SettingsBody extends ConsumerWidget {
   const _SettingsBody({required this.profile, required this.inPanes});
 
@@ -91,8 +109,11 @@ class _SettingsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final designer = ref.watch(designerStatusProvider).value;
+    final designer =
+        ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
+    final status = ref.watch(designerStatusProvider).value;
     final themeMode = ref.watch(themeModeControllerProvider);
+    final parent = ref.watch(parentConsentStatusProvider).value;
     final shown = inPanes
         ? ref.watch(selectedSettingsPageProvider) ?? SettingsPage.accountData
         : null;
@@ -122,6 +143,15 @@ class _SettingsBody extends ConsumerWidget {
             ),
           ),
         AppSectionHead(l10n.settingsAccountSection),
+        if (parent != null)
+          AppFlatRow(
+            icon: AppIcons.shieldCheck,
+            title: l10n.parentConsentRow,
+            value: parentConsentLabel(context, parent),
+            open: shown == SettingsPage.parentApproval,
+            onPressed: () =>
+                open(SettingsPage.parentApproval, const ParentApprovalRoute()),
+          ),
         AppFlatRow(
           icon: AppIcons.user,
           title: l10n.settingsEditProfileRow,
@@ -179,7 +209,7 @@ class _SettingsBody extends ConsumerWidget {
           onPressed: () => open(SettingsPage.help, const HelpSupportRoute()),
         ),
         AppSectionHead(l10n.settingsCreatorSection),
-        if (designer == null || !designer.enabled)
+        if (!designer)
           AppFlatRow(
             icon: AppIcons.sparkles,
             title: l10n.settingsBecomeDesigner,
@@ -188,16 +218,24 @@ class _SettingsBody extends ConsumerWidget {
                 const DesignerOnboardingRoute().push<void>(context),
           )
         else ...<Widget>[
-          AppFlatRow(
-            icon: AppIcons.sparkles,
-            title: l10n.settingsDesignerActive,
-            detail: switch (designer.payoutAccount?.kycState) {
-              KycState.verified => l10n.settingsPayoutVerifiedMeta,
-              KycState.lapsed => l10n.settingsPayoutLapsedMeta,
-              _ => l10n.settingsPayoutPendingMeta,
-            },
-            onPressed: () => const PayoutAccountRoute().push<void>(context),
-          ),
+          if (status?.payoutsAvailable ?? true)
+            AppFlatRow(
+              icon: AppIcons.sparkles,
+              title: l10n.settingsDesignerActive,
+              detail: switch (status?.payoutAccount?.kycState) {
+                KycState.verified => l10n.settingsPayoutVerifiedMeta,
+                KycState.lapsed => l10n.settingsPayoutLapsedMeta,
+                _ => l10n.settingsPayoutPendingMeta,
+              },
+              onPressed: () => const PayoutAccountRoute().push<void>(context),
+            )
+          else
+            AppFlatRow(
+              icon: AppIcons.sparkles,
+              title: l10n.settingsDesignerActive,
+              detail: l10n.settingsPayoutsUnavailableMeta,
+              chevron: false,
+            ),
           AppFlatRow(
             icon: AppIcons.wallet,
             title: l10n.earningsTitle,
@@ -205,11 +243,13 @@ class _SettingsBody extends ConsumerWidget {
             onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
-        if (ref.watch(adsViewerProvider).value?.isDesigner ?? false)
+        if (_showsAds(ref))
           AppFlatRow(
             icon: AppIcons.megaphone,
             title: 'Ads',
-            detail: 'Campaigns, budgets and receipts',
+            detail: ref.capabilityAllows(Capability.buyPromotion)
+                ? 'Campaigns, budgets and receipts'
+                : 'Your campaigns and their results',
             onPressed: () => const AdsManagerRoute().push<void>(context),
           ),
         AppFlatRow(

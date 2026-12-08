@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -226,8 +227,8 @@ class _LegalLine extends StatefulWidget {
 }
 
 class _LegalLineState extends State<_LegalLine> {
-  static final Uri _termsUri = Uri.parse('https://terms.cuesoft.io');
-  static final Uri _privacyUri = Uri.parse('https://privacy.cuesoft.io');
+  static final Uri _termsUri = Uri.parse(kTermsUrl);
+  static final Uri _privacyUri = Uri.parse(kPrivacyUrl);
 
   late final TapGestureRecognizer _terms = TapGestureRecognizer()
     ..onTap = () => _open(_termsUri);

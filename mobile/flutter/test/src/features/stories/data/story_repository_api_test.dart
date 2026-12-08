@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:apparule/src/features/stories/data/story_json.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -172,6 +173,25 @@ void main() {
     expect(group.items.first.caption, 'Fitting day');
     expect(group.items.first.lookPostId, 'post-9');
     expect(group.items.first.isOwn, isFalse);
+  });
+
+  test('a tagged look shows its price only in its own currency', () {
+    String? label(Map<String, Object?> price) => storyFromJson(
+      <String, dynamic>{
+        ..._story('s9', 'kente'),
+        'look': <String, Object?>{
+          'post_id': 'post-9',
+          'caption': 'Teal Kaftan',
+          'price': price,
+        },
+      },
+      viewer: 'viewer',
+    ).lookLabel;
+    expect(
+      label({'amount_minor': 7200, 'currency': 'GBP'}),
+      'Teal Kaftan · £72',
+    );
+    expect(label({'amount_minor': 7200}), 'Teal Kaftan');
   });
 
   test('a group with no allowed stories is a not-found', () async {

@@ -1,4 +1,4 @@
-import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:flutter_test/flutter_test.dart';
 

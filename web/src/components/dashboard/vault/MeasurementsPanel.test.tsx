@@ -162,7 +162,7 @@ describe("MeasurementsPanel", () => {
     );
     expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
       "href",
-      "https://clients.cuesoft.io",
+      "/support",
     );
   });
 });

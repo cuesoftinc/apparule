@@ -25,6 +25,7 @@ case "$step" in
   archive)
     tool/store/preflight.sh
     "$FLUTTER" build ios --config-only "${BUILD_ARGS[@]}"
+    "$DART" tool/store/strip_ios_dev_plugins.dart
     rm -rf "$ARCHIVE"
     xcodebuild -workspace ios/Runner.xcworkspace -scheme prod -configuration Release-prod \
       -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
@@ -38,6 +39,7 @@ case "$step" in
     for dev in NSLocalNetworkUsageDescription NSAllowsLocalNetworking; do
       if grep -q "$dev" <<<"$plist"; then echo "the archive still carries $dev" >&2; exit 1; fi
     done
+    tool/store/check_ios_app.sh "$app"
     echo "archived $BUILD_NAME ($BUILD_NUMBER) at $ARCHIVE"
     ;;
   upload)

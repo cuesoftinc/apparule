@@ -22,6 +22,8 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/ads/presentation/campaign_review_screen.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,9 +32,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// Campaign Detail: the campaign row, the spend bar, reached, clicks and
 /// impressions, reach per day, the placement, and the actions for its status
-/// (Add Budget and Pause, Resume, or nothing once ended). States: Loading,
+/// (Add Budget and Pause, Resume, or nothing once ended or in a store build
+/// that may not sell promotion). States: Loading,
 /// Error, Offline, No Access, Empty (nothing has run yet), Paused, Budget
-/// Used and Ended.
+/// Used and Ended. A campaign still at review ([campaignAtReview]: a draft,
+/// in review, rejected, or approved and not paid) shows Campaign Review
+/// instead, so a notification or link that names it lands on its review.
 class AdsCampaignScreen extends ConsumerWidget {
   const AdsCampaignScreen({required this.id, super.key});
 
@@ -42,7 +47,14 @@ class AdsCampaignScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(adsCampaignProvider(id));
     final campaign = state.value;
+    if (campaign != null && campaignAtReview(campaign)) {
+      return CampaignReviewScreen(id: id);
+    }
+    // A store build that may not sell promotion shows status and results
+    // only: no End, Pause, Resume or Add Budget.
+    final buy = ref.capabilityAllows(Capability.buyPromotion);
     final live =
+        buy &&
         campaign != null &&
         campaign.paid &&
         campaign.status != CampaignStatus.ended &&
@@ -63,7 +75,7 @@ class AdsCampaignScreen extends ConsumerWidget {
           ? const <Widget>[]
           : _actions(context, ref, campaign),
       body: switch (state) {
-        AsyncData(:final value) => _Body(campaign: value),
+        AsyncData(:final value) => _Body(campaign: value, buy: buy),
         AsyncError(:final error)
             when isNoAccess(error) || error is NotFoundError =>
           const EmptyStateBody(kind: EmptyStateKind.adsDesignerOnly),
@@ -95,6 +107,7 @@ class AdsCampaignScreen extends ConsumerWidget {
         c.status == CampaignStatus.ended ||
         c.status == CampaignStatus.cancelled;
     if (ended || !c.paid) return const <Widget>[];
+    if (!ref.capabilityAllows(Capability.buyPromotion)) return const <Widget>[];
     final repo = ref.read(adsRepositoryProvider);
     final addBudget = Button(
       label: AdsText.addBudget,
@@ -154,9 +167,13 @@ class _Skeleton extends StatelessWidget {
 }
 
 class _Body extends ConsumerWidget {
-  const _Body({required this.campaign});
+  const _Body({required this.campaign, required this.buy});
 
   final Campaign campaign;
+
+  /// Whether this build may sell promotion; without it a paused ad is not
+  /// told to resume, which it cannot do here.
+  final bool buy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -169,6 +186,11 @@ class _Body extends ConsumerWidget {
     final days = _lastSeven(report);
     final values = <int>[for (final d in days) d.reach];
     final hasData = values.any((v) => v > 0);
+    // Only an ad that runs, or one this build can resume, gets numbers later.
+    final runs =
+        c.status == CampaignStatus.scheduled ||
+        c.status == CampaignStatus.active ||
+        (buy && c.status == CampaignStatus.paused);
     var selected = values.length - 1;
     var best = -1;
     for (var i = 0; i < values.length; i++) {
@@ -181,10 +203,7 @@ class _Body extends ConsumerWidget {
     return ListView(
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
-        CampaignHeaderRow(
-          campaign: c,
-          onPressed: campaignRowTap(context, c),
-        ),
+        CampaignHeaderRow(campaign: c, onPressed: campaignRowTap(context, c)),
         if (c.status == CampaignStatus.paused)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -198,9 +217,12 @@ class _Body extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: SpendBar(
-            spentLabel:
-                '${formatMoney(c.spentMinor, currency: c.currency)} of '
-                '${formatMoney(c.budgetMinor, currency: c.currency)} spent',
+            // A store build names no amount, only how much has run.
+            spentLabel: buy
+                ? '${formatMoney(c.spentMinor, currency: c.currency)} of '
+                      '${formatMoney(c.budgetMinor, currency: c.currency)} '
+                      'spent'
+                : 'Budget spent',
             percentLabel: percent,
             fraction: fraction,
             state: switch (c.status) {
@@ -250,13 +272,15 @@ class _Body extends ConsumerWidget {
             caption: hasData
                 ? '${_weekday(day)} ${formatDayMonth(day)} · '
                       '${formatCount(values[selected])} people'
-                : 'Data appears once the ad runs',
+                : runs
+                ? 'Data appears once the ad runs'
+                : 'No reach in the last seven days',
             values: values,
             labels: <String>[for (final d in days) _initial(d.day)],
             selected: hasData ? selected : -1,
           ),
         ),
-        if (!hasData)
+        if (!hasData && runs)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Text(
@@ -299,6 +323,7 @@ class _Body extends ConsumerWidget {
     'reports' ||
     'staff' ||
     'dispute' => 'We paused it while we look into it. People cannot see it.',
+    _ when !buy => 'People cannot see it while it is paused.',
     _ => 'People cannot see it until you resume.',
   };
 }

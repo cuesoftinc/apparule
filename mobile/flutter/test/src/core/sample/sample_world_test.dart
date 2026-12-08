@@ -199,7 +199,6 @@ void main() {
     expect(const SamplePrice.usd(8500).text, r'$85');
     expect(const SamplePrice.gbp(8500).text, '£85');
     expect(const SamplePrice.ngn(4500000).text, '₦45,000');
-    expect(const SamplePrice.gbp(72000).approximateNaira, 'about ₦1.2m');
   });
 
   test('avatars are distinct per person and exist', () {

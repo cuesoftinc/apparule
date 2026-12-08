@@ -12,7 +12,7 @@ import (
 // visiblePost is the one rule every feed, tab and repost list applies to a post
 // (data-model.md §7.1, §7.9): not held, a Reel ready, its author live and not
 // blocked either way. p is the post, a its author's account, $1 the viewer.
-const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)`
+const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)`
 
 // FollowingIDs ranks the Following tab: posts and Reels by followed designers,
 // plus those followed accounts reposted, each once, newest first. A repost of a
@@ -31,7 +31,7 @@ func FollowingIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]s
 			JOIN followed f ON f.account_id = r.account_id
 			JOIN account ra ON ra.id = r.account_id
 			JOIN post p ON p.id = r.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-			WHERE `+visiblePost+` AND r.account_id <> a.id AND ra.suspended_at IS NULL AND NOT app_blocked($1, r.account_id)
+			WHERE `+visiblePost+` AND r.account_id <> a.id AND ra.suspended_at IS NULL AND ra.parent_held IS NOT TRUE AND NOT app_blocked($1, r.account_id)
 				AND r.post_id NOT IN (SELECT id FROM own)
 			GROUP BY r.post_id
 		)
@@ -88,7 +88,7 @@ func RepostedByFollowed(ctx context.Context, tx pgx.Tx, viewerID string, ids []s
 		FROM repost r JOIN designer_profile d ON d.account_id = r.account_id JOIN account a ON a.id = r.account_id
 		JOIN follow f ON f.designer_id = d.id AND f.follower_id = $1
 		JOIN post p ON p.id = r.post_id JOIN designer_profile pd ON pd.id = p.designer_id
-		WHERE r.post_id::text = ANY($2) AND r.account_id <> pd.account_id AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)
+		WHERE r.post_id::text = ANY($2) AND r.account_id <> pd.account_id AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
 		ORDER BY r.post_id, r.created_at DESC, a.id`, viewerID, ids)
 	if err != nil {
 		return nil, err

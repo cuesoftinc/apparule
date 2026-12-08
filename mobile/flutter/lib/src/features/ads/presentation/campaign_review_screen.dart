@@ -17,15 +17,19 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Campaign Review: what happened to a submitted ad. In Review (being
-/// checked), Approved (pay it, or "scheduled to run" once paid) and Rejected
-/// (the reasons and Edit Ad). Loading and Error draw the same layout.
+/// Campaign Review: what happened to a submitted ad. Draft (not sent yet, and
+/// Edit Ad), In Review (being checked), Approved (pay it, or "scheduled to
+/// run" once paid) and Rejected (the reasons and Edit Ad). A store build that
+/// may not sell promotion shows the status only: a rejected ad's reason and
+/// Ask for Another Look, and no What Happens Next for an ad it cannot pay for.
+/// Loading and Error draw the same layout.
 class CampaignReviewScreen extends ConsumerWidget {
   const CampaignReviewScreen({required this.id, super.key});
 
@@ -43,7 +47,10 @@ class CampaignReviewScreen extends ConsumerWidget {
       backLabel: AdsText.back,
       actions: c == null ? const <Widget>[] : _actions(context, ref, c),
       body: switch (state) {
-        AsyncData(:final value) => _Body(campaign: value),
+        AsyncData(:final value) => _Body(
+          campaign: value,
+          buy: ref.capabilityAllows(Capability.buyPromotion),
+        ),
         AsyncError() => AppLoadFailed(
           message: 'Could not load this campaign',
           retryLabel: AdsText.retry,
@@ -84,11 +91,16 @@ class CampaignReviewScreen extends ConsumerWidget {
       }
     } on Object catch (error) {
       if (!context.mounted) return;
+      final buy = ref
+          .read(capabilitiesProvider)
+          .allows(Capability.buyPromotion);
       showTopToast(
         context,
-        message: apiErrorCode(error) == 'campaign_not_editable'
+        message: apiErrorCode(error) != 'campaign_not_editable'
+            ? 'We could not send this ad for another look. Try again.'
+            : buy
             ? 'A person already looked at this ad. Edit it and send it again.'
-            : 'We could not send this ad for another look. Try again.',
+            : 'A person already looked at this ad, so its answer stands.',
         kind: ToastKind.error,
       );
     }
@@ -99,7 +111,13 @@ class CampaignReviewScreen extends ConsumerWidget {
       c.budgetMinor + c.vat.amountMinor,
       currency: c.currency,
     );
+    // A store build that may not sell promotion shows the review only: no
+    // Pay, and no Edit Ad (editing leads back to paying).
+    final buy = ref.capabilityAllows(Capability.buyPromotion);
+    // A rejected ad is edited only where the deployment checks ad creatives.
+    final edit = buy && ref.capabilityAllows(Capability.adsMedia);
     return switch (c.status) {
+      CampaignStatus.approved when !c.paid && !buy => const <Widget>[],
       CampaignStatus.approved when !c.paid => <Widget>[
         Button(
           label: 'Pay $total',
@@ -107,15 +125,24 @@ class CampaignReviewScreen extends ConsumerWidget {
           onPressed: () => AdPaymentRoute(id: c.id).push<void>(context),
         ),
       ],
+      CampaignStatus.draft => <Widget>[
+        if (buy)
+          Button(
+            label: 'Edit Ad',
+            expand: true,
+            onPressed: () => AdEditRoute(id: c.id).push<void>(context),
+          ),
+      ],
       CampaignStatus.rejected => <Widget>[
-        Button(
-          label: 'Edit Ad',
-          expand: true,
-          onPressed: () => AdEditRoute(id: c.id).push<void>(context),
-        ),
+        if (edit)
+          Button(
+            label: 'Edit Ad',
+            expand: true,
+            onPressed: () => AdEditRoute(id: c.id).push<void>(context),
+          ),
         Button(
           label: 'Ask for Another Look',
-          kind: ButtonKind.secondary,
+          kind: edit ? ButtonKind.secondary : ButtonKind.primary,
           expand: true,
           onPressed: () => unawaited(_appeal(context, ref, c)),
         ),
@@ -140,9 +167,13 @@ class CampaignReviewScreen extends ConsumerWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.campaign});
+  const _Body({required this.campaign, required this.buy});
 
   final Campaign campaign;
+
+  /// Whether this build may sell promotion; without it an approved ad is not
+  /// told to pay.
+  final bool buy;
 
   @override
   Widget build(BuildContext context) {
@@ -151,20 +182,35 @@ class _Body extends StatelessWidget {
     final type = context.appType;
     final start = c.startsAt?.toLocal();
     final (ReviewResult result, String title, String body) = switch (c.status) {
-      CampaignStatus.inReview || CampaignStatus.draft => (
+      CampaignStatus.draft => (
+        ReviewResult.inReview,
+        'Draft',
+        buy
+            ? 'This ad has not been sent for review. Edit it to send it.'
+            : 'This ad has not been sent for review.',
+      ),
+      CampaignStatus.inReview => (
         ReviewResult.inReview,
         'In Review',
         'We are checking your ad. This takes up to a day.',
       ),
+      CampaignStatus.rejected when !buy => (
+        ReviewResult.rejected,
+        'Not Approved',
+        'Something in this ad breaks our rules. If you think we got it wrong, '
+            'ask for another look.',
+      ),
       CampaignStatus.rejected => (
         ReviewResult.rejected,
-        'Needs changes',
+        'Needs Changes',
         'Something in this ad breaks our rules. Fix it and send it again.',
       ),
       CampaignStatus.approved when !c.paid => (
         ReviewResult.approved,
         'Approved',
-        'Your ad passed our check. Pay to schedule it.',
+        buy
+            ? 'Your ad passed our check. Pay to schedule it.'
+            : 'Your ad passed our check.',
       ),
       _ => (
         ReviewResult.approved,
@@ -194,9 +240,9 @@ class _Body extends StatelessWidget {
       children: <Widget>[
         CampaignHeaderRow(
           campaign: c,
-          onPressed: c.paid
-              ? () => AdsCampaignRoute(id: c.id).push<void>(context)
-              : campaignRowTap(context, c),
+          onPressed: campaignAtReview(c)
+              ? campaignRowTap(context, c)
+              : () => AdsCampaignRoute(id: c.id).push<void>(context),
         ),
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
@@ -208,18 +254,24 @@ class _Body extends StatelessWidget {
             reasons: c.rejectionReasons,
           ),
         ),
-        const SizedBox(height: AppSpaceTokens.s24),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            c.status == CampaignStatus.rejected
-                ? 'How to Fix It'
-                : 'What Happens Next',
-            style: type.label.copyWith(color: colors.textPrimary),
+        // A draft has not been sent, so nothing happens next. In a store
+        // build an ad still at review cannot be paid for or sent again here,
+        // so it neither goes live nor gets fixed from this build.
+        if (c.status != CampaignStatus.draft &&
+            (buy || !campaignAtReview(c))) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              c.status == CampaignStatus.rejected
+                  ? 'How to Fix It'
+                  : 'What Happens Next',
+              style: type.label.copyWith(color: colors.textPrimary),
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s8),
-        for (final (icon, text) in next) AdListRow(icon: icon, text: text),
+          const SizedBox(height: AppSpaceTokens.s8),
+          for (final (icon, text) in next) AdListRow(icon: icon, text: text),
+        ],
       ],
     );
   }
