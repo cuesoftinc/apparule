@@ -34,13 +34,13 @@
 			<true/>
 		</dict>
 		<key>NSCameraUsageDescription</key>
-		<string>Apparule uses the camera to take the full-body photos that become your measurements, and to record Reels and stories and go live when you choose to. Measurement photos stay private and are deleted after 30 days; measurements are shared only inside an order you place.</string>
+		<string>Apparule uses the camera to take the full-body photos that become your measurements, and the photos and videos you choose to post. Measurement photos stay private and are deleted after 30 days; measurements are shared only inside an order you place.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>Apparule uses the microphone so viewers hear you when you go live and in the Reels and stories you record. Nothing is recorded unless you post it.</string>
+		<string>Apparule uses the microphone to record sound with the videos you take to post. Sound is recorded only while you are recording a video.</string>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Apparule connects to the development server on your local network to load your account and looks.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Apparule opens your photo library so you can pick photos and videos for posts, Reels and stories. Only the items you select are attached.</string>
+		<string>Apparule opens your photo library so you can pick photos and videos to post. Only the items you select are attached.</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>
