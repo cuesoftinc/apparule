@@ -14,7 +14,7 @@ from pathlib import Path
 # The release asset folder the image build reads the weights from (anny_fit_v1 trained 4 Dec 2026, SYNTHETIC: Anny captures only).
 BASE_URL = "https://github.com/cuesoftinc/apparule/releases/download/anny-fit-v1"
 FILES = {
-    "meta.json": "5b6528e0f90b4bd7c92d68822fbdc71212ad89019368d19e915337faf0681ddf",
+    "meta.json": "1b36d6b948a7ed64fd4dd89e5b30fe4cd1aff4553f405d7ec8243de369f9ed90",
     "net.npz": "caa6b6ec00ceab70b95cfa165a8f358da119f31f0c706af1d12706970cc63468",
     "envelope.npz": "f8f8ca218765cf614d25b2dd1ae156ca1bc9580acc3547f69fe49675e4f52489",
 }
