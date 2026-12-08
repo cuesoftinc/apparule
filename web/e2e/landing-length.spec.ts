@@ -125,8 +125,10 @@ for (const width of [1440, 834, 393] as const)
           setTimeout(() => resolve({ shift, largest }), 500);
         }),
     );
-    if (!pending("g5.lcp-h1") && paint.largest !== "h1#hero-heading")
-      out.push(`the largest paint is ${paint.largest}, not the hero headline`);
+    if (paint.largest !== "h1#hero-heading")
+      out.push(
+        `the largest paint is ${paint.largest || "nothing"}, not the hero headline`,
+      );
 
     // one video and one WebGL context at a time
     let walked = 0;

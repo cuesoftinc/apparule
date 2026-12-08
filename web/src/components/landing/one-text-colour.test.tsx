@@ -22,8 +22,6 @@ import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
 import {
   DESIGNER_FEATURES,
-  HERO_DESIGNER,
-  HERO_POST,
   LOOKS,
   MARKET_DESIGNER,
   MARKET_POST,
@@ -198,7 +196,7 @@ const PARTS: Record<string, ReactElement> = {
   ),
   FeedPost: (
     <>
-      <FeedPost post={HERO_POST} sizes={SIZES} peek />
+      <FeedPost post={MARKET_POST} sizes={SIZES} peek />
       <FeedPost post={MARKET_POST} sizes={SIZES} />
     </>
   ),
@@ -210,7 +208,6 @@ const PARTS: Record<string, ReactElement> = {
   ),
   DesignerCard: (
     <>
-      <DesignerCard designer={HERO_DESIGNER} sizes={SIZES} />
       <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />
     </>
   ),
@@ -281,7 +278,10 @@ const PARTS: Record<string, ReactElement> = {
   ),
   RunwayVideo: (
     <div style={{ width: 361 }}>
-      <RunwayVideo poster="/landing/look-red-carpet.w960.webp" />
+      <RunwayVideo
+        poster="/landing/runway/runway-first.avif"
+        alt="A model walking"
+      />
     </div>
   ),
   Reveal: (

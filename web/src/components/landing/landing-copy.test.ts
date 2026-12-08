@@ -50,7 +50,7 @@ export function copyStrings(): Record<string, string> {
 // In-app content and links: sample posts, cards, prices, picture and clip
 // descriptions, file names, ids and URLs. Everything else is a brand line.
 const IN_APP =
-  /^landing-content\.(HERO_POST|MARKET_POST|LOOKS|SPONSORED|HERO_DESIGNER|MARKET_DESIGNER|PROMOTED\.looks)|^landing-clips\.|\.(href|alt|picture|position|icon|id|code|url)$|_URL$|\.links\[\d+\]\.href$|\.tabs\[\d+\]\.code$/;
+  /^landing-content\.(MARKET_POST|LOOKS|SPONSORED|MARKET_DESIGNER|PROMOTED\.looks)|^landing-clips\.|\.(href|alt|picture|position|icon|id|code|url)$|_URL$|\.links\[\d+\]\.href$|\.tabs\[\d+\]\.code$/;
 
 function brandLines(all: Record<string, string>): [string, string][] {
   return Object.entries(all).filter(
