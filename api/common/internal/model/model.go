@@ -125,7 +125,8 @@ type Account struct {
 // until it is approved the account is held.
 type ParentConsent struct {
 	State string `json:"state"`
-	// ParentEmail and SentAt are the newest request's; null when none was sent.
+	// ParentEmail and SentAt are the newest request's; null when none was sent
+	// (ParentEmail also once a replaced or expired address is forgotten).
 	ParentEmail *string    `json:"parent_email"`
 	SentAt      *time.Time `json:"sent_at"`
 	// ExpiresAt is the newest link's expiry; Expired is true once it no longer

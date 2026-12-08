@@ -209,14 +209,13 @@ func UnmarkConsentReminded(ctx context.Context, tx pgx.Tx, id string) error {
 	return err
 }
 
-// ForgetConsentAddresses blanks the parent's address on requests that were
-// replaced or ran out before cutoff and are not the account's newest. The
+// ForgetConsentAddresses blanks the parent's address on every request that
+// was replaced or ran out before cutoff, the account's newest included. The
 // declined address stays (only that parent may be asked again), and so does
 // the one that approved (the record of who agreed).
 func ForgetConsentAddresses(ctx context.Context, tx pgx.Tx, cutoff time.Time) (int64, error) {
-	tag, err := tx.Exec(ctx, `UPDATE parent_consent_request r SET parent_email = ''
-		WHERE r.decision IN ('replaced', 'expired') AND r.decided_at < $1 AND r.parent_email <> ''
-		  AND EXISTS (SELECT 1 FROM parent_consent_request n WHERE n.account_id = r.account_id AND n.created_at > r.created_at)`, cutoff)
+	tag, err := tx.Exec(ctx, `UPDATE parent_consent_request SET parent_email = ''
+		WHERE decision IN ('replaced', 'expired') AND decided_at < $1 AND parent_email <> ''`, cutoff)
 	return tag.RowsAffected(), err
 }
 

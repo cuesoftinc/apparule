@@ -278,7 +278,11 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 	case err != nil:
 		return nil, err
 	}
-	out.ParentEmail, out.SentAt = &req.ParentEmail, req.SentAt
+	out.SentAt = req.SentAt
+	if req.ParentEmail != "" {
+		// Blank once forgotten (ForgetConsentAddresses): nothing to show.
+		out.ParentEmail = &req.ParentEmail
+	}
 	if declined, err := DeclinedConsentEmail(ctx, tx, accountID); err != nil {
 		return nil, err
 	} else if declined != "" {

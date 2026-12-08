@@ -159,10 +159,10 @@ func TestAnUnsentLinkAnswers404(t *testing.T) {
 	}
 }
 
-// After 30 days the address of a replaced or expired link that is not the
-// account's newest is forgotten. The declining address stays, so the decline
-// still binds; the newest request's address stays, so Parent Approval still
-// shows where the link went; the approving address stays.
+// After 30 days the address of every replaced or expired link is forgotten,
+// the account's newest included, as the privacy forms say. The declining
+// address stays, so the decline still binds; the approving address stays.
+// GET /me then shows no address for the forgotten link.
 func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	g := glueSetup(t)
 	ctx := context.Background()
@@ -211,6 +211,13 @@ func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	}
 	// Expired: the account's only, newest link ran out.
 	exp := g.teen(t, "wale", "wale-mum@example.com")
+	// Moved to 18_plus by support's reset of the band: the open link is
+	// replaced (CloseOpenConsentRequests) and is the account's newest.
+	adult := g.teen(t, "bisi", "bisi-mum@example.com")
+	g.exec(t, `UPDATE account SET age_band = NULL WHERE id = $1`, adult.AccountID)
+	if st, body := g.call(t, adult, "PUT", "/me/age-band", map[string]any{"band": "18_plus"}); st != 200 {
+		t.Fatalf("18_plus: %d %v", st, body)
+	}
 	// Approved after an earlier link was replaced.
 	app := g.teen(t, "yemi", "yemi-old@example.com")
 	g.clock.advance(11 * time.Minute)
@@ -248,11 +255,18 @@ func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	if st, body := g.call(t, dec, "POST", "/me/parent-consent", map[string]any{"parent_email": "tayo-other@example.com"}); st != 409 || glueErrCode(body) != "parent_consent_declined" {
 		t.Fatalf("the decline lock outlives the forget sweep: %d %v", st, body)
 	}
-	if !kept(exp.AccountID, "wale-mum@example.com") {
-		t.Fatalf("the newest request's address was forgotten: %v", addresses(exp.AccountID))
+	if kept(exp.AccountID, "wale-mum@example.com") {
+		t.Fatalf("the newest expired address is kept after 30 days: %v", addresses(exp.AccountID))
 	}
-	if _, me := g.call(t, exp, "GET", "/me", nil); consentOf(t, me)["parent_email"] != "wale-mum@example.com" {
-		t.Fatalf("Parent Approval still shows where the link went: %v", me["parent_consent"])
+	if kept(adult.AccountID, "bisi-mum@example.com") {
+		t.Fatalf("the newest replaced address of an 18_plus account is kept after 30 days: %v", addresses(adult.AccountID))
+	}
+	if kept(app.AccountID, "yemi-later@example.com") {
+		t.Fatalf("a newest replaced address is kept after 30 days: %v", addresses(app.AccountID))
+	}
+	_, me := g.call(t, exp, "GET", "/me", nil)
+	if pc := consentOf(t, me); pc["parent_email"] != nil || pc["expired"] != true || pc["state"] != "pending" {
+		t.Fatalf("a forgotten address shows on Parent Approval: %v", pc)
 	}
 	if !kept(app.AccountID, "yemi-dad@example.com") {
 		t.Fatalf("the approving address was forgotten: %v", addresses(app.AccountID))
