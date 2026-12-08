@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { payoutsAvailable } from "@/models";
 import { useUnits } from "@/controllers/use-units";
 import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
@@ -143,7 +144,19 @@ export function SettingsList({
           external
         />
         <SectionHead>{DESIGNER_SECTION.title}</SectionHead>
-        {DESIGNER_SECTION.items.map(row)}
+        {payoutsAvailable(auth.account)
+          ? DESIGNER_SECTION.items.map(row)
+          : DESIGNER_SECTION.items
+              .filter((item) => item.pane !== "payout")
+              .map((item) =>
+                item.pane === "designer" && auth.account?.designer.enabled
+                  ? row({
+                      ...item,
+                      title: "Designer profile active",
+                      subtitle: "Payouts aren't available on this account",
+                    })
+                  : row(item),
+              )}
         <SettingsRow
           icon={ArrowLeft}
           title="Log Out"

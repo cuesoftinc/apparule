@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -12,6 +11,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -434,9 +434,7 @@ Future<void> reportComment(
   required String id,
   required String author,
 }) async {
-  final viewer = ProviderScope.containerOf(
-    context,
-  ).read(viewerPersonaProvider).username;
-  if (author == viewer) return;
+  final own = await viewerOwns(ProviderScope.containerOf(context), author);
+  if (own || !context.mounted) return;
   await showReportSheet(context, ReportSubject(ReportSubjectKind.comment, id));
 }

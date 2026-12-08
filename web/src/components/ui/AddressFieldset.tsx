@@ -9,6 +9,8 @@ import type { DeliveryAddress } from "@/models";
 import { FormRow } from "./FormRow";
 import { Input } from "./Input";
 import { Select } from "./Select";
+import { useCountries } from "@/controllers/use-countries";
+import { countryOptions } from "@/models/entities/reference";
 
 export const NG_STATES = [
   "Abia",
@@ -76,6 +78,7 @@ export function AddressFieldset({
   // Programmatic label→control association (semantic-forms rule).
   const idBase = useId();
   const fieldId = (name: string) => `${idBase}-${name}`;
+  const countries = useCountries();
 
   return (
     <fieldset
@@ -144,15 +147,25 @@ export function AddressFieldset({
         required={context === "delivery"}
         error={errors.state}
       >
-        <Select
-          aria-label="State"
-          options={STATE_OPTIONS}
-          value={value.state || undefined}
-          onValueChange={(state) => set({ state })}
-          placeholder="Lagos"
-          error={errors.state}
-          disabled={disabled}
-        />
+        {/* The state list is Nigeria's; anywhere else the state is typed. */}
+        {value.country === "NG" ? (
+          <Select
+            aria-label="State"
+            options={STATE_OPTIONS}
+            value={value.state || undefined}
+            onValueChange={(state) => set({ state })}
+            placeholder="Lagos"
+            error={errors.state}
+            disabled={disabled}
+          />
+        ) : (
+          <Input
+            aria-label="State"
+            value={value.state ?? ""}
+            onChange={(e) => set({ state: e.target.value })}
+            error={errors.state}
+          />
+        )}
       </FormRow>
       <FormRow
         label="Country"
@@ -161,9 +174,10 @@ export function AddressFieldset({
       >
         <Select
           aria-label="Country"
-          options={[{ value: "NG", label: "Nigeria" }]}
-          value={value.country ?? "NG"}
+          options={countryOptions(countries, value.country)}
+          value={value.country || undefined}
           onValueChange={(country) => set({ country })}
+          placeholder="Select your country"
           error={errors.country}
           disabled={disabled}
         />

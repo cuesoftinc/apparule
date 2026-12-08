@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MockApiError } from "./http";
 import { AdsStore, REVIEW_DELAY_MS } from "./ads-store";
+import { getStore, resetStore } from "./store";
 import type { AdCampaignInput } from "@/models/entities/ads";
 
 let clock = Date.UTC(2026, 11, 6, 9, 0, 0);
@@ -204,6 +205,36 @@ describe("ads mock store", () => {
     expect(r.rows).toHaveLength(7);
     expect(r.totals.reach).toBe(680);
     expect(r.totals.saves).toBe(14);
+  });
+
+  it("a rate card with no currency asked is in the profile country's, like the API", () => {
+    resetStore();
+    try {
+      // amara.designs' profile is in Nigeria.
+      expect(store.rateCard("amara.designs").currency).toBe("NGN");
+      expect(store.rateCard("amara.designs", undefined, "GB").currency).toBe(
+        "NGN",
+      );
+      expect(store.rateCard("amara.designs", "usd").currency).toBe("USD");
+      const account = getStore().accountByUsername("amara.designs");
+      // No profile country: the region's priced currency, else none.
+      account.profile_location = null;
+      expect(store.rateCard("amara.designs", undefined, "GB").currency).toBe(
+        "GBP",
+      );
+      const none = store.rateCard("amara.designs", undefined, "JP");
+      expect(none.currency).toBe("");
+      expect(none.placements).toEqual([]);
+      expect(none.supported_currencies.length).toBeGreaterThan(0);
+      expect(store.rateCard("amara.designs").currency).toBe("");
+      // A profile country ads are not priced in falls through to the region.
+      account.profile_location = { city: "Tokyo", state: "", country: "JP" };
+      expect(store.rateCard("amara.designs", undefined, "US").currency).toBe(
+        "USD",
+      );
+    } finally {
+      resetStore();
+    }
   });
 
   it("an unknown campaign is 404", () => {

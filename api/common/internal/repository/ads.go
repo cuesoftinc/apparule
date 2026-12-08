@@ -268,8 +268,9 @@ func AdLastReviewBy(ctx context.Context, tx pgx.Tx, creativeID string) (string, 
 // OpenAdReport files the system report of an unsure ad (staff queue, 24 h).
 func OpenAdReport(ctx context.Context, tx pgx.Tx, creativeID string, preview map[string]any) error {
 	raw, _ := json.Marshal(preview)
-	_, err := tx.Exec(ctx, `INSERT INTO report (reporter_id, source, subject_kind, subject_id, subject_preview, reason, due_at)
-		SELECT NULL, 'system', 'ad', $1, $2, 'misleading_ad', now() + interval '24 hours'
+	_, err := tx.Exec(ctx, `INSERT INTO report (reporter_id, source, subject_kind, subject_id, subject_preview, reason, due_at, subject_account_id)
+		SELECT NULL, 'system', 'ad', $1, $2, 'misleading_ad', now() + interval '24 hours',
+			(SELECT c.account_id FROM ad_creative k JOIN ad_campaign c ON c.id = k.campaign_id WHERE k.id::text = $1)
 		WHERE NOT EXISTS (SELECT 1 FROM report WHERE subject_kind = 'ad' AND subject_id = $1 AND status = 'open' AND source = 'system')`,
 		creativeID, raw)
 	return err

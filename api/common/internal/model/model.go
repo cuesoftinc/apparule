@@ -22,8 +22,9 @@ type Consent struct {
 	AcceptedAt time.Time `json:"accepted_at"`
 }
 
-// NotificationPrefs are the Settings notification switches. A key missing from
-// the stored row reads as its default, so an older row keeps what it had.
+// NotificationPrefs are the Settings notification switches of both clients:
+// the phone's set and the web's (likes through ads_and_offers). A key missing
+// from the stored row reads as its default, so an older row keeps what it had.
 type NotificationPrefs struct {
 	Quotes             bool `json:"quotes"`
 	OrderStatus        bool `json:"order_status"`
@@ -34,12 +35,19 @@ type NotificationPrefs struct {
 	FreshOutfits       bool `json:"fresh_outfits"`
 	FreshnessReminders bool `json:"freshness_reminders"`
 	EmailDigest        bool `json:"email_digest"`
+	Likes              bool `json:"likes"`
+	Comments           bool `json:"comments"`
+	Messages           bool `json:"messages"`
+	LiveStarted        bool `json:"live_started"`
+	EventReminders     bool `json:"event_reminders"`
+	AdsAndOffers       bool `json:"ads_and_offers"`
 }
 
 // DefaultNotificationPrefs is the state of an account that never opened Settings.
 func DefaultNotificationPrefs() NotificationPrefs {
 	return NotificationPrefs{Quotes: true, OrderStatus: true, Social: true, Payouts: true,
-		NewRequests: true, NewFollowers: true, FreshOutfits: true, FreshnessReminders: true}
+		NewRequests: true, NewFollowers: true, FreshOutfits: true, FreshnessReminders: true,
+		Likes: true, Comments: true, Messages: true, LiveStarted: true, EventReminders: true}
 }
 
 func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
@@ -52,10 +60,13 @@ func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// PrivacyPrefs are the Privacy & Data switches of Settings.
+// PrivacyPrefs are the Privacy switches of both clients. Model training and
+// share links are opt-in: off until the person turns them on.
 type PrivacyPrefs struct {
 	AIProcessing          bool `json:"ai_processing"`
 	NearbyRecommendations bool `json:"nearby_recommendations"`
+	ModelTraining         bool `json:"model_training"`
+	ShareLinks            bool `json:"share_links"`
 }
 
 func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
@@ -71,6 +82,8 @@ func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
 type DesignerFlags struct {
 	Enabled     bool `json:"enabled"`
 	KYCComplete bool `json:"kyc_complete"`
+	// PayoutsAvailable is false for an account the API never pays (the store review account).
+	PayoutsAvailable bool `json:"payouts_available"`
 }
 
 // Sign-in methods an account is keyed on.
@@ -287,7 +300,10 @@ type Comment struct {
 }
 
 type PayoutAccount struct {
-	ProviderRef  *string `json:"provider_ref"`
+	ProviderRef *string `json:"provider_ref"`
+	// BankCode is the provider's code of the bank as submitted; BankName
+	// its name in the provider's list.
+	BankCode     *string `json:"bank_code"`
 	BankName     *string `json:"bank_name"`
 	AccountLast4 *string `json:"account_last4"`
 	// none | pending | verified | lapsed
@@ -365,9 +381,10 @@ type SnapshotValue struct {
 	ValueCM float64 `json:"value_cm"`
 }
 
+// SnapshotValues is an order's measurement copy; an erased copy has no method or date.
 type SnapshotValues struct {
-	Method       string          `json:"method"`
-	MeasuredAt   time.Time       `json:"measured_at"`
+	Method       string          `json:"method,omitempty"`
+	MeasuredAt   time.Time       `json:"measured_at,omitzero"`
 	Measurements []SnapshotValue `json:"measurements"`
 }
 
@@ -466,6 +483,8 @@ type ThreadMessage struct {
 type Actor struct {
 	Username  string  `json:"username"`
 	AvatarURL *string `json:"avatar_url"`
+	// AccountID is the account that acted, stored beside the row and never sent.
+	AccountID string `json:"-"`
 }
 
 type Notification struct {

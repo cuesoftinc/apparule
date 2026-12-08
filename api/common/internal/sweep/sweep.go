@@ -270,6 +270,10 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 			"outbox":        func() (int64, error) { return repository.PruneOutbox(ctx, tx, 7*24*time.Hour) },
 			"idempotency":   func() (int64, error) { return repository.PruneIdempotency(ctx, tx, 7*24*time.Hour) },
 			"snapshots":     func() (int64, error) { return repository.PruneSnapshots(ctx, tx) },
+			// A withdrawn or declined order's measurement copy goes 30 days after it closes.
+			"order_snapshots": func() (int64, error) { return repository.PruneWithdrawnSnapshots(ctx, tx, 30*24*time.Hour) },
+			// Provider events keep only the money fields (repository.ProviderEventFields).
+			"provider_events": func() (int64, error) { return repository.ScrubProviderEvents(ctx, tx) },
 			"tickets": func() (int64, error) {
 				tag, err := tx.Exec(ctx, `DELETE FROM upload_ticket WHERE expires_at < now() - interval '1 day'`)
 				return tag.RowsAffected(), err
@@ -281,65 +285,25 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 			}
 			counts[name] = n
 		}
-		// Accounts in deletion_pending past their grace, with nothing in flight
-		// and Apple already told, are purged (flows/auth.md §4). Without order
-		// history the account and its vault go entirely; with it, the vault and
-		// social data go and the account row is anonymized, because the other
-		// party's orders still reference it.
-		settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
-		hasOrders := `EXISTS (SELECT 1 FROM request r WHERE r.customer_account_id = a.id OR r.designer_account_id = a.id)`
-		// A host whose account goes airs nothing: their open and scheduled streams end first.
-		leaving, err := idList(ctx, tx, `SELECT a.id::text FROM account a WHERE `+settled)
-		if err != nil {
-			return err
-		}
-		for _, id := range leaving {
-			if err := s.Services.EndHostStreams(ctx, tx, id); err != nil {
-				return fmt.Errorf("end streams of %s: %w", id, err)
-			}
-		}
-		k, err = idList(ctx, tx, `SELECT ca.object_key FROM capture_asset ca JOIN measurement_session s ON s.id = ca.session_id
-			JOIN customer c ON c.id = s.customer_id JOIN account a ON a.id = c.account_id WHERE `+settled)
-		if err != nil {
-			return err
-		}
-		keys = append(keys, k...)
-		tag, err = tx.Exec(ctx, `DELETE FROM account a WHERE `+settled+` AND NOT `+hasOrders)
-		if err != nil {
-			return err
-		}
-		counts["accounts_deleted"] = tag.RowsAffected()
-		if _, err := tx.Exec(ctx, `DELETE FROM measurement_session s USING customer c, account a
-			WHERE c.id = s.customer_id AND a.id = c.account_id AND `+settled); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM post p USING designer_profile d, account a
-			WHERE d.id = p.designer_id AND a.id = d.account_id AND `+settled); err != nil {
-			return err
-		}
-		tag, err = tx.Exec(ctx, `UPDATE account a SET email = 'deleted+' || a.id || '@invalid', google_sub = 'deleted:' || a.id,
-				apple_sub = NULL, apple_refresh_ciphertext = NULL,
-				username = 'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12), display_name = 'Deleted user',
-				avatar_url = NULL, profile_location = NULL, deletion_state = 'active', suspended_at = coalesce(suspended_at, now())
-			WHERE `+settled+` AND `+hasOrders)
-		if err != nil {
-			return err
-		}
-		counts["accounts_anonymized"] = tag.RowsAffected()
 		return nil
 	})
 	if err != nil {
 		return err
 	}
+	// Accounts in deletion_pending past their grace, with nothing in flight
+	// and Apple already told, are purged or anonymised (flows/auth.md §4).
+	purged, purgeErr := s.purgeDueAccounts(ctx, counts)
+	keys = append(keys, purged...)
 	storeErr := s.sweepStore(ctx, keys, counts)
 	if appleHeld > 0 {
-		return errors.Join(storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on Apple revocation", appleHeld))
+		return errors.Join(purgeErr, storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on Apple revocation", appleHeld))
 	}
-	return storeErr
+	return errors.Join(purgeErr, storeErr)
 }
 
 // settledDeletion matches accounts whose deletion is due: flagged longer ago
-// than the grace and with no order or payout in flight.
+// than the grace and with no order or payout in flight. A report about the
+// account never holds it back (purgeAccount).
 var settledDeletion = `a.deletion_state = 'deletion_pending'
 	AND a.deletion_requested_at <= now() - make_interval(secs => ` + fmt.Sprint(int64(service.DeletionGrace/time.Second)) + `)
 	AND NOT EXISTS (SELECT 1 FROM request r

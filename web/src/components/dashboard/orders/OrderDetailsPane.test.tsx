@@ -59,6 +59,22 @@ describe("OrderDetailsPane", () => {
     expect(values.querySelectorAll("li")).toHaveLength(6);
   });
 
+  it("shows the empty row, never a date or a method, once the copy is erased", () => {
+    const order = orderAt("delivered");
+    order.snapshot = { ...order.snapshot, values: { measurements: [] } };
+    useOrderMock.mockReturnValue(orderApi(order));
+    render(<OrderDetailsPane orderId="req-1" />);
+    const row = screen.getByTestId("snapshot-row");
+    expect(row).toHaveTextContent(
+      "No measurementsThis order’s measurement snapshot was deleted.",
+    );
+    expect(screen.queryByTestId("snapshot-values")).toBeNull();
+    expect(screen.queryByText(/Snapshot ·/)).toBeNull();
+    expect(screen.getByTestId("order-details")).not.toHaveTextContent(
+      /0001|Invalid Date|values/,
+    );
+  });
+
   it("leaves out the notes, tracking and dispute rows an order does not have", () => {
     show({ notes: "" });
     expect(screen.queryByText("Notes")).toBeNull();

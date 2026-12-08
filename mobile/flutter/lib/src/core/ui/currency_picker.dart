@@ -14,19 +14,15 @@ class CurrencyChoice {
   final String name;
 }
 
-/// CurrencyPicker — the Figma `Currency Picker` (285:3238): the four
-/// currencies the ad flow draws (Naira, Dollar, Pound, Euro) as radio rows
-/// showing the symbol and the name. Others wait for the C37 rate table.
+/// CurrencyPicker — the Figma `Currency Picker` (285:3238): the currencies
+/// a flow offers as radio rows showing the symbol and the name. The caller
+/// passes the [options] its source serves (the ads rate card's); the picker
+/// assumes none.
 class CurrencyPicker extends StatelessWidget {
   const CurrencyPicker({
     required this.selected,
     required this.onChanged,
-    this.options = const <CurrencyChoice>[
-      CurrencyChoice(currency: 'NGN', name: 'Naira'),
-      CurrencyChoice(currency: 'USD', name: 'Dollar'),
-      CurrencyChoice(currency: 'GBP', name: 'Pound'),
-      CurrencyChoice(currency: 'EUR', name: 'Euro'),
-    ],
+    required this.options,
     super.key,
   });
 

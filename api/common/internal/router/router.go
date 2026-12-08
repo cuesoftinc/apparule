@@ -153,6 +153,15 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/media/batches/{id}":            h.MediaBatch,
 		"POST /api/v1/media/appeals":                h.AskForReview,
 
+		// Try On (docs/api.md §2.12).
+		"GET /api/v1/posts/{id}/try-on":        h.TryOn,
+		"PUT /api/v1/posts/{id}/try-on":        h.SetTryOnGarment,
+		"PUT /api/v1/posts/{id}/try-on/choice": h.SaveTryOnChoice,
+
+		// Reference data (docs/api.md §2.12).
+		"GET /api/v1/countries": h.Countries,
+		"GET /api/v1/fx-rates":  h.FxRates,
+
 		// Stories and Reels (docs/api.md §2.6, §2.7).
 		"POST /api/v1/stories":                    h.CreateStory,
 		"GET /api/v1/stories/tray":                h.StoryTray,
@@ -188,6 +197,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/designer/payout-account":          h.PayoutAccount,
 		"POST /api/v1/designer/payout-account":         h.SubmitPayoutAccount,
 		"POST /api/v1/designer/payout-account/resolve": h.SubmitPayoutAccount,
+		"GET /api/v1/designer/banks":                   h.PayoutBanks,
 
 		// Notifications, trust and safety.
 		"GET /api/v1/notifications":                     h.Notifications,

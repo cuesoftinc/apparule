@@ -44,23 +44,6 @@ class AdsRepositoryApi implements AdsRepository {
     return response.data ?? const <String, dynamic>{};
   }
 
-  AdViewer? _viewer;
-
-  @override
-  Future<AdViewer> viewer() async {
-    final cached = _viewer;
-    if (cached != null) return cached;
-    final me = await mapApiErrors(
-      () => _dio.get<Map<String, dynamic>>('/api/v1/me'),
-    );
-    final json = me.data!;
-    final designer = mapOf(json['designer']);
-    return _viewer = AdViewer(
-      username: json['username'] as String,
-      isDesigner: designer['enabled'] as bool? ?? false,
-    );
-  }
-
   @override
   Future<List<Campaign>> campaigns({CampaignStatus? status}) =>
       mapApiErrors(() async {
@@ -81,35 +64,39 @@ class AdsRepositoryApi implements AdsRepository {
   });
 
   @override
-  Future<RateCard> rateCard({String? currency}) => mapApiErrors(() async {
-    final response = await _dio.get<Map<String, dynamic>>(
-      '$_ads/rate-card',
-      queryParameters: <String, Object?>{'currency': ?currency},
-    );
-    final json = response.data!;
-    final placements = listOf(json['placements']);
-    int cpm(String placement) =>
-        (placements
-                    .where((p) => p['placement'] == placement)
-                    .firstOrNull?['cpm_minor']
-                as num?)
-            ?.toInt() ??
-        0;
-    return RateCard(
-      currency: json['currency'] as String,
-      currencies: <AdCurrency>[
-        for (final c in listOf(json['supported_currencies']))
-          AdCurrency(
-            code: c['currency'] as String,
-            provider: c['provider'] as String? ?? '',
-            available: c['available'] as bool? ?? false,
-          ),
-      ],
-      minimumMinor: (json['min_budget_minor'] as num).toInt(),
-      feedCpmMinor: cpm('feed'),
-      storyCpmMinor: cpm('story'),
-    );
-  });
+  Future<RateCard> rateCard({String? currency, String? region}) =>
+      mapApiErrors(() async {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '$_ads/rate-card',
+          queryParameters: <String, Object?>{
+            'currency': ?currency,
+            if (currency == null) 'region': ?region,
+          },
+        );
+        final json = response.data!;
+        final placements = listOf(json['placements']);
+        int cpm(String placement) =>
+            (placements
+                        .where((p) => p['placement'] == placement)
+                        .firstOrNull?['cpm_minor']
+                    as num?)
+                ?.toInt() ??
+            0;
+        return RateCard(
+          currency: json['currency'] as String? ?? '',
+          currencies: <AdCurrency>[
+            for (final c in listOf(json['supported_currencies']))
+              AdCurrency(
+                code: c['currency'] as String,
+                provider: c['provider'] as String? ?? '',
+                available: c['available'] as bool? ?? false,
+              ),
+          ],
+          minimumMinor: (json['min_budget_minor'] as num?)?.toInt() ?? 0,
+          feedCpmMinor: cpm('feed'),
+          storyCpmMinor: cpm('story'),
+        );
+      });
 
   @override
   Future<AudienceSize> audienceSize(AudienceDraft audience) =>

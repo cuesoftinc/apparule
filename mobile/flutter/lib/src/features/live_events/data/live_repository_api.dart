@@ -210,6 +210,7 @@ class EventRepositoryApi implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool online = false,
   }) => mapApiErrors(() async {
     final created = await _dio.post<Map<String, dynamic>>(
       '/api/v1/events',
@@ -222,11 +223,14 @@ class EventRepositoryApi implements EventRepository {
             .toUtc()
             .toIso8601String(),
         'timezone': timezone,
-        'venue': <String, Object?>{
-          'name': venue,
-          'city': city,
-          'country': country,
-        },
+        if (online)
+          'online': true
+        else
+          'venue': <String, Object?>{
+            'name': venue,
+            'city': city,
+            'country': country,
+          },
         'fashion_week': ?fashionWeekId,
       },
     );

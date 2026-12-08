@@ -590,7 +590,7 @@ func (s *Services) notifyCancelled(ctx context.Context, tx pgx.Tx, e *model.Even
 	}
 	var actor *model.Actor
 	if e.Host != nil {
-		actor = &model.Actor{Username: e.Host.Username, AvatarURL: e.Host.AvatarURL}
+		actor = &model.Actor{Username: e.Host.Username, AvatarURL: e.Host.AvatarURL, AccountID: e.Host.ID}
 	}
 	for _, a := range accounts {
 		if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Text: e.Title + " was cancelled", Actor: actor}); err != nil {
@@ -748,7 +748,7 @@ func (s *Services) remind(ctx context.Context, tx pgx.Tx, e *model.Event, moment
 	}
 	var actor *model.Actor
 	if e.Host != nil {
-		actor = &model.Actor{Username: e.Host.Username, AvatarURL: e.Host.AvatarURL}
+		actor = &model.Actor{Username: e.Host.Username, AvatarURL: e.Host.AvatarURL, AccountID: e.Host.ID}
 	}
 	for _, a := range accounts {
 		first, err := repository.EventReminderClaim(ctx, tx, e.ID, a, moment)

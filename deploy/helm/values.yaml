@@ -60,6 +60,8 @@ services:
       # mode per platform: off, monitor or enforce (docs/setup.md). Off by default
       # for a self-hosted chart. TURNSTILE_SECRET_KEY, PLAY_INTEGRITY_SERVICE_ACCOUNT
       # and APP_ATTEST_APP_ID go in the apparule-common secret when a mode is on.
+      # The store review sign-in is off unless REVIEW_SIGNIN_EMAIL and
+      # REVIEW_SIGNIN_CODE are both in that secret (flows/auth.md).
       TURNSTILE_MODE: "off"
       PLAY_INTEGRITY_MODE: "off"
       APP_ATTEST_MODE: "off"

@@ -73,6 +73,9 @@ type Config struct {
 	// DetectAccounts also follows, orders and notifies for every account that
 	// is not a seeded one (the account a phone signed in with).
 	DetectAccounts bool
+	// ReviewEmail is REVIEW_SIGNIN_EMAIL, normalized; empty leaves the store
+	// review account out (review.go).
+	ReviewEmail string
 }
 
 // FromEnv builds the Config and fails closed: every value must be present and
@@ -119,6 +122,10 @@ func FromEnv(getenv func(string) string) (*Config, error) {
 	}
 	if cfg.MediaBaseURL == "" {
 		cfg.MediaBaseURL = "http://" + cfg.StorageEndpoint
+	}
+	var err error
+	if cfg.ReviewEmail, err = reviewAddress(getenv("REVIEW_SIGNIN_EMAIL")); err != nil {
+		return nil, err
 	}
 	return cfg, nil
 }
@@ -237,6 +244,10 @@ func sandboxFromEnv(getenv func(string) string) (*Config, error) {
 	}
 	if cfg.Action == ActionLoad && cfg.ImagesDir == "" {
 		return nil, errors.New("SEED_IMAGES_DIR is required")
+	}
+	var err error
+	if cfg.ReviewEmail, err = reviewAddress(getenv("REVIEW_SIGNIN_EMAIL")); err != nil {
+		return nil, err
 	}
 	return cfg, nil
 }

@@ -80,7 +80,7 @@ export const seedAccounts: Account[] = [
     avatar_url: null,
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: false, kyc_complete: false },
+    designer: { enabled: false, kyc_complete: false, payouts_available: true },
     // The TEST_MODE user doubles as staff so the B7a moderation queue is
     // walkable from the seeded session (A-6).
     is_staff: true,
@@ -104,7 +104,7 @@ export const seedAccounts: Account[] = [
     avatar_url: null,
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: true, kyc_complete: true },
+    designer: { enabled: true, kyc_complete: true, payouts_available: true },
     is_staff: false,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
@@ -127,7 +127,7 @@ export const seedAccounts: Account[] = [
     avatar_url: "/demo/outfit-w15.jpg",
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: true, kyc_complete: true },
+    designer: { enabled: true, kyc_complete: true, payouts_available: true },
     is_staff: false,
     measurement_template: "men",
     notification_prefs: defaultPrefs(),
@@ -147,7 +147,7 @@ export const seedAccounts: Account[] = [
     avatar_url: null,
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: true, kyc_complete: true },
+    designer: { enabled: true, kyc_complete: true, payouts_available: true },
     is_staff: false,
     measurement_template: null, // A-10 chooser state stays reachable in TEST_MODE
     notification_prefs: defaultPrefs(),
@@ -169,7 +169,7 @@ export const seedAccounts: Account[] = [
     // explore "near me" proximity ordering — the visible contrast case.
     profile_location: { city: "Abuja", state: "FCT", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: true, kyc_complete: true },
+    designer: { enabled: true, kyc_complete: true, payouts_available: true },
     is_staff: false,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
@@ -191,7 +191,7 @@ export const seedAccounts: Account[] = [
     avatar_url: null,
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: false, kyc_complete: false },
+    designer: { enabled: false, kyc_complete: false, payouts_available: true },
     is_staff: true,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
@@ -224,7 +224,7 @@ function makeCommunityAccount(input: {
     avatar_url: null,
     profile_location: { city: input.city, state: input.state, country: "NG" },
     deletion_state: "active",
-    designer: { enabled: false, kyc_complete: false },
+    designer: { enabled: false, kyc_complete: false, payouts_available: true },
     is_staff: false,
     measurement_template: null, // A-10: one-time chooser on first manual entry
     notification_prefs: defaultPrefs(),

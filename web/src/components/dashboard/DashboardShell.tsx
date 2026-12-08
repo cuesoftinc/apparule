@@ -30,6 +30,7 @@ import {
   CapabilitiesProvider,
   useCapability,
 } from "@/controllers/use-capabilities";
+import { FxRatesProvider } from "@/controllers/use-fx-rates";
 
 /** The pressed control: an element, or the click event a plain onClick passes. */
 function anchorOf(pressed: unknown): HTMLElement | null {
@@ -152,7 +153,11 @@ function ShellGate({ children }: { children: ReactNode }) {
     return <ParentHold />;
   }
 
-  return <ShellFrame>{children}</ShellFrame>;
+  return (
+    <FxRatesProvider>
+      <ShellFrame>{children}</ShellFrame>
+    </FxRatesProvider>
+  );
 }
 
 function ShellFrame({ children }: { children: ReactNode }) {

@@ -49,7 +49,7 @@ func insertPaymentOrder(t *testing.T, e *env, customer, designer *service.Princi
 		id, err := repository.InsertOrder(ctx, tx, repository.NewOrder{
 			PostID: postID, PostCaption: "Payment verification test", CustomerAccountID: customer.AccountID,
 			DesignerID: *designer.DesignerID, DesignerAccountID: designer.AccountID,
-			Delivery: model.Delivery{}, Snapshot: model.SnapshotValues{},
+			Delivery: model.Delivery{}, Snapshot: model.SnapshotValues{}, Currency: "NGN",
 		})
 		if err != nil {
 			return err

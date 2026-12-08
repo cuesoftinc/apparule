@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/routing/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,6 +81,9 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
 
   @override
   Widget build(BuildContext context) {
+    // The capabilities read starts under the splash, so the shell opens on
+    // the server's answer (or the cached one) rather than a guess.
+    ref.listen(capabilitiesProvider, (_, _) {});
     final session = ref.watch(authSessionProvider);
     final onboardingSeen = ref.watch(onboardingSeenProvider);
     final themeMode = ref.watch(themeModeControllerProvider);

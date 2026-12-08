@@ -2,6 +2,7 @@
 # androidpublisher v3 helpers (the Cueprise mobile scripts' pattern), sourced by android_release.sh. Needs ACCESS_TOKEN and PACKAGE_NAME.
 set +x
 : "${ACCESS_TOKEN:?}" "${PACKAGE_NAME:?}"
+bearer_config "$ACCESS_TOKEN" >/dev/null || exit 1
 
 api="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}"
 # shellcheck disable=SC2034
@@ -14,8 +15,8 @@ redact() { sed -E 's/(ya29|eyJ)[A-Za-z0-9._-]*/[redacted]/g'; }
 call() {
   local body http detail
   body=$(mktemp)
-  if ! http=$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
-    --header "Authorization: Bearer ${ACCESS_TOKEN}" "$@" 2>"${body}.err"); then
+  if ! http=$(bearer_config "$ACCESS_TOKEN" | curl --silent --show-error --config - \
+    --output "$body" --write-out '%{http_code}' "$@" 2>"${body}.err"); then
     redact <"${body}.err" >&2
     rm -f "$body" "${body}.err"
     echo "Play API request failed before a response: ${*: -1}" >&2

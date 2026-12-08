@@ -246,6 +246,9 @@ func TestTheSettleIsWiredFromTheConfig(t *testing.T) {
 		if b.settle.budget != settleBudget {
 			t.Fatalf("settle budget = %s; want %s", b.settle.budget, settleBudget)
 		}
+		if b.jobs.Deadline != jobDeadline {
+			t.Fatalf("job deadline = %s; want %s", b.jobs.Deadline, jobDeadline)
+		}
 		if b.publisher != publisher(b.pub) || b.settleWiring.db != pinger(b.db) || len(b.settleWiring.lanes) != len(b.lanes) {
 			t.Fatal("the wiring dropped the publisher, the database or the consumers it was given")
 		}

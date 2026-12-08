@@ -631,10 +631,10 @@ func SharedAvailable(ctx context.Context, tx pgx.Tx, viewerID string, refs []mod
 // PutMessageNotification keeps one unread row per conversation and person:
 // a new message moves it to the top with the new text.
 func PutMessageNotification(ctx context.Context, tx pgx.Tx, n NewNotification) (id string, at time.Time, err error) {
-	err = tx.QueryRow(ctx, `UPDATE notification SET text = $4, actor = $5, created_at = now()
+	err = tx.QueryRow(ctx, `UPDATE notification SET text = $4, actor = $5, actor_account_id = $6, created_at = now()
 		WHERE id = (SELECT id FROM notification WHERE account_id = $1::uuid AND kind = $2 AND payload_ref = $3 AND read_at IS NULL
 			ORDER BY created_at DESC LIMIT 1) RETURNING id::text, created_at`,
-		n.AccountID, n.Kind, n.PayloadRef, n.Text, jsonOrNil(n.Actor)).Scan(&id, &at)
+		n.AccountID, n.Kind, n.PayloadRef, n.Text, jsonOrNil(n.Actor), actorAccount(n.Actor)).Scan(&id, &at)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return InsertNotification(ctx, tx, n)
 	}

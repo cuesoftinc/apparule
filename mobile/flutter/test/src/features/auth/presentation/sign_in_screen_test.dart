@@ -111,8 +111,8 @@ void main() {
           await tester.pump();
 
           expect(launched, <String>[
-            'https://terms.cuesoft.io',
-            'https://privacy.cuesoft.io',
+            'https://terms.cuesoft.io/apparule/',
+            'https://privacy.cuesoft.io/apparule/',
           ]);
         });
       });

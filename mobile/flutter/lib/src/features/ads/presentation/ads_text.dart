@@ -16,7 +16,9 @@ abstract final class AdsText {
   static const String pauseCampaign = 'Pause Campaign';
   static const String resumeCampaign = 'Resume Campaign';
   static const String loadFailed = 'Could not load your campaigns';
+  static const String countriesFailed = 'Could not load countries. Try again.';
   static const String retry = 'Retry';
+  static const String chooseCurrency = 'Choose the currency to pay in';
   static const String back = 'Back';
   static const String last30Days = 'Last 30 Days';
   static const String filterAll = 'All';

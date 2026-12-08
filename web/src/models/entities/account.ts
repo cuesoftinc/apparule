@@ -97,6 +97,8 @@ export interface Account {
   designer: {
     enabled: boolean;
     kyc_complete: boolean;
+    /** False for an account the API never pays (the store review account), which is offered no payout setup; absent on older mocks. */
+    payouts_available?: boolean;
   };
   /** Staff flag gates the B7a moderation queue (A-6). W3 mock-ahead addition. */
   is_staff: boolean;
@@ -111,4 +113,11 @@ export interface Account {
   privacy_prefs: PrivacyPrefs;
   consent: ConsentRecord[];
   created_at: string;
+}
+
+/** Whether the API pays this account out: false means no payout setup is offered anywhere. */
+export function payoutsAvailable(
+  account: Pick<Account, "designer"> | null | undefined,
+): boolean {
+  return account?.designer.payouts_available !== false;
 }
