@@ -74,9 +74,8 @@ function readPaint(page: Page): Promise<Paint> {
           );
           const file = performance
             .getEntriesByType("resource")
-            .find(
-              (r) => new URL(r.name).pathname === poster,
-            ) as PerformanceResourceTiming | undefined;
+            .find((r) => new URL(r.name).pathname === poster) as
+            PerformanceResourceTiming | undefined;
           resolve({
             shift,
             ...paint,
