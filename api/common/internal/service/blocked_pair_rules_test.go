@@ -506,3 +506,59 @@ func TestABlockRowNeverStandsForAReport(t *testing.T) {
 		t.Fatalf("the report's decision leaves the block row for staff: %v", rows)
 	}
 }
+
+// TestNoOneFilesABlockedReport: `blocked` is the reason only a block's staff
+// signal carries (flows/trust-safety.md §3). The database accepts it since
+// migration 0078, so the reasons a person may file are the only guard.
+func TestNoOneFilesABlockedReport(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.person(t, "ada")
+	bola := g.maker(t, "bola")
+	st, b := g.call(t, ada, "POST", "/reports", map[string]any{"subject_kind": "account", "subject_id": bola.Username, "reason": "blocked"})
+	if st != 400 && st != 422 {
+		t.Fatalf("a person cannot file a blocked report: %d %v", st, b)
+	}
+	if n := g.count(t, `SELECT count(*) FROM report WHERE reporter_id = $1`, ada.AccountID); n != 0 {
+		t.Fatalf("no row is filed, got %d", n)
+	}
+	// The same call with a reason a person may file goes through.
+	if st, b := g.call(t, ada, "POST", "/reports", map[string]any{"subject_kind": "account", "subject_id": bola.Username, "reason": "spam"}); st != 201 {
+		t.Fatalf("a spam report is filed: %d %v", st, b)
+	}
+}
+
+// TestARepeatedBlockFilesNoNewSignal: POST /blocks for an account already
+// blocked changes nothing, so it files no staff row even once staff have
+// closed the row the block filed; only a new block (after an unblock) does.
+func TestARepeatedBlockFilesNoNewSignal(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.person(t, "ada")
+	bola := g.maker(t, "bola")
+	staff := g.staff(t)
+	signals := func() int {
+		return g.count(t, `SELECT count(*) FROM report WHERE reason = 'blocked' AND reporter_id = $1`, ada.AccountID)
+	}
+	if st, b := g.call(t, ada, "POST", "/blocks/"+bola.Username, nil); st != 204 {
+		t.Fatalf("block: %d %v", st, b)
+	}
+	rows := blockRows(t, g, staff, bola.AccountID)
+	if len(rows) != 1 {
+		t.Fatalf("one block files one row, got %v", rows)
+	}
+	if st, b := g.call(t, staff, "POST", "/moderation/reports/"+rows[0]["id"].(string)+"/action", map[string]any{"action": "dismiss"}); st != 200 {
+		t.Fatalf("dismiss: %d %v", st, b)
+	}
+	if st, b := g.call(t, ada, "POST", "/blocks/"+bola.Username, nil); st != 204 {
+		t.Fatalf("the repeated block still answers: %d %v", st, b)
+	}
+	if n := signals(); n != 1 {
+		t.Fatalf("a block that changed nothing files nothing, got %d rows", n)
+	}
+	g.call(t, ada, "DELETE", "/blocks/"+bola.Username, nil)
+	if st, b := g.call(t, ada, "POST", "/blocks/"+bola.Username, nil); st != 204 {
+		t.Fatalf("block again: %d %v", st, b)
+	}
+	if n := signals(); n != 2 {
+		t.Fatalf("a new block after an unblock files its own row, got %d rows", n)
+	}
+}
