@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -796,24 +797,48 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     );
   }
 
-  Widget _storyPicker(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: UploadSlot(
-      label: _uploadProgress == null
-          ? 'Add Photo'
-          : _safetyStarting
-          ? 'Starting Safety Check'
-          : 'Uploading',
-      image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
-      onPressed: _uploadProgress == null ? _pickPhoto : null,
-      onRemove: _mediaId == null
-          ? null
-          : () => setState(() {
-              _mediaId = null;
-              _mediaPath = null;
-            }),
-    ),
-  );
+  /// The creative slot; while the photo uploads, the line beside it says how
+  /// far it is, or that the safety check is starting after a quiet spell
+  /// (the slot itself shows only the photo).
+  Widget _storyPicker(BuildContext context) {
+    final progress = _uploadProgress;
+    final l10n = context.l10n;
+    return Row(
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        UploadSlot(
+          label: progress == null
+              ? 'Add Photo'
+              : _safetyStarting
+              ? 'Starting Safety Check'
+              : 'Uploading',
+          image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
+          onPressed: progress == null ? _pickPhoto : null,
+          onRemove: _mediaId == null
+              ? null
+              : () => setState(() {
+                  _mediaId = null;
+                  _mediaPath = null;
+                }),
+        ),
+        if (progress != null)
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                _safetyStarting
+                    ? l10n.uploadSafetyStarting
+                    : l10n.storyUploading((progress * 100).round()),
+                key: const ValueKey<String>('ad-creative-status'),
+                style: context.appType.caption.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   List<Widget> _audienceStep(BuildContext context) {
     final colors = context.appColors;

@@ -48,8 +48,9 @@ class StoryRepositoryFake implements StoryRepository {
   /// Phone pictures of the states, from the `SAMPLE_STORIES` define: `loading`
   /// never answers a group, `error` fails it, `noaccess` is a story that is
   /// gone; `viewers-loading`, `viewers-empty` and `viewers-error` do the same
-  /// for the viewers sheet; `post-uploading`, `post-checking`, `post-error`,
-  /// `post-noaccess` and `post-limit` hold or refuse a posting story.
+  /// for the viewers sheet; `post-uploading`, `post-safety-starting`,
+  /// `post-checking`, `post-error`, `post-noaccess` and `post-limit` hold or
+  /// refuse a posting story.
   final String states;
 
   /// Reads the state on each call instead of [states] (the phone proof seam).
@@ -178,6 +179,10 @@ class StoryRepositoryFake implements StoryRepository {
         return Completer<StoryItem>().future;
       case 'post-checking':
         onStage?.call(StoryPostStage.checking, null);
+        return Completer<StoryItem>().future;
+      case 'post-safety-starting':
+        onStage?.call(StoryPostStage.uploading, 1);
+        onStage?.call(StoryPostStage.safetyStarting, null);
         return Completer<StoryItem>().future;
       case 'post-error':
         onStage?.call(StoryPostStage.checking, null);

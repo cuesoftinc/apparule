@@ -62,8 +62,9 @@ class ReelRepositoryFake implements ReelRepository {
   /// answers, Following fails once and then answers empty.
   final bool states;
 
-  /// Phone pictures of a Reel being posted: `post-uploading` and
-  /// `post-checking` hold the post, `post-error` and `post-noaccess` refuse it.
+  /// Phone pictures of a Reel being posted: `post-uploading`,
+  /// `post-safety-starting` and `post-checking` hold the post, `post-error`
+  /// and `post-noaccess` refuse it.
   final String postStates;
 
   /// Reads the post state on each call instead of [postStates].
@@ -141,6 +142,10 @@ class ReelRepositoryFake implements ReelRepository {
         return Completer<Reel>().future;
       case 'post-checking':
         onStage?.call(ReelPostStage.checking, null);
+        return Completer<Reel>().future;
+      case 'post-safety-starting':
+        onStage?.call(ReelPostStage.uploading, 1);
+        onStage?.call(ReelPostStage.safetyStarting, null);
         return Completer<Reel>().future;
       case 'post-error':
         onStage?.call(ReelPostStage.checking, null);
