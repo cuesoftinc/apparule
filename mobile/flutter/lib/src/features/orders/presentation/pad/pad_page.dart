@@ -9,6 +9,10 @@ import 'package:material_ui/material_ui.dart';
 /// The side inset every iPad order page keeps inside its column or pane.
 const double kPadInset = AppSpaceTokens.s16;
 
+/// The widest an iPad order or request button gets: a phone's full-width
+/// button, never stretched across a pane (C84).
+const double kPadButtonMax = 400;
+
 /// An iPad order page: the Ground, the inline header (back, centred title)
 /// and a body that fills the rest. Footers sit under the body.
 class PadPage extends StatelessWidget {

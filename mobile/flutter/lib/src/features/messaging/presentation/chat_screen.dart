@@ -50,6 +50,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({
     required this.id,
     this.onBack,
+    this.showBack = true,
     this.ground,
     this.topCard,
     super.key,
@@ -65,6 +66,10 @@ class ChatScreen extends ConsumerStatefulWidget {
 
   /// Replaces leaving the route: the iPad panes close the open thread.
   final VoidCallback? onBack;
+
+  /// Whether the header draws its Back button; a thread beside its list in
+  /// the iPad panes draws none (C84).
+  final bool showBack;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -330,7 +335,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     };
     return AppHeader(
       style: group ? AppHeaderStyle.chatGroup : AppHeaderStyle.chat,
-      onBack: _leave,
+      onBack: widget.showBack ? _leave : null,
       backLabel: l10n.chatBackLabel,
       center: ChatHeaderIdentity(
         name: (summary?.title.isEmpty ?? true)
@@ -579,6 +584,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       'd MMM',
       Localizations.localeOf(context).toString(),
     ).format(_restriction!.until);
+    final ask = Button(
+      label: l10n.safetyRestrictedAsk,
+      kind: ButtonKind.secondary,
+      expand: true,
+      onPressed: _reviewAsked ? null : () => unawaited(_askForReview()),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -595,12 +606,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             AppSpaceTokens.s16,
             AppSpaceTokens.s8,
           ),
-          child: Button(
-            label: l10n.safetyRestrictedAsk,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: _reviewAsked ? null : () => unawaited(_askForReview()),
-          ),
+          child: context.windowClass.isCompact
+              ? ask
+              // On an iPad the button keeps a phone's width (C84).
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: kChatButtonMax,
+                    ),
+                    child: ask,
+                  ),
+                ),
         ),
       ],
     );
@@ -814,3 +830,7 @@ class _OrderEmpty extends StatelessWidget {
     );
   }
 }
+
+/// The widest a chat's own button gets on an iPad: a phone's full-width
+/// button.
+const double kChatButtonMax = 400;

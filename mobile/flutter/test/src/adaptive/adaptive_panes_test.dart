@@ -56,23 +56,34 @@ void main() {
 
     for (final scale in <double>[1, 2]) {
       group('$name at ${scale}x text', () {
-        testWidgets('messages: panes only when expanded', (tester) async {
+        testWidgets('messages: panes on every iPad, the newest thread open', (
+          tester,
+        ) async {
           await _open(tester, size.size, '/messages', scale: scale);
           expect(
             find.byType(SplitPanes),
-            expanded ? findsOneWidget : findsNothing,
+            phone ? findsNothing : findsOneWidget,
           );
-          expect(find.byType(ChatScreen), findsNothing);
-          await tester.tap(find.byType(ConversationRow).first);
+          // The newest thread is open beside the list, so the detail pane is
+          // never empty (C84).
+          expect(
+            find.byType(ChatScreen),
+            phone ? findsNothing : findsOneWidget,
+          );
+          await tester.tap(find.byType(ConversationRow).at(1));
           await tester.pumpAndSettle();
           expect(find.byType(ChatScreen), findsOneWidget);
           expect(tester.takeException(), isNull);
-          if (expanded) {
+          if (phone) {
+            expect(find.byType(ConversationRow), findsNothing);
+          } else {
             expect(find.byType(ConversationRow), findsWidgets);
             final list = tester.getSize(find.byType(ConversationRow).first);
-            expect(list.width, greaterThan(300), reason: 'list pane width');
-          } else {
-            expect(find.byType(ConversationRow), findsNothing);
+            expect(
+              list.width,
+              greaterThanOrEqualTo(kPaneMin - 1),
+              reason: 'list pane width',
+            );
           }
         });
 
@@ -81,11 +92,11 @@ void main() {
           expect(find.byType(ChatScreen), findsOneWidget);
           expect(
             find.byType(MessagesSplit),
-            expanded ? findsOneWidget : findsNothing,
+            phone ? findsNothing : findsOneWidget,
           );
           expect(
             find.byType(ConversationRow),
-            expanded ? findsWidgets : findsNothing,
+            phone ? findsNothing : findsWidgets,
           );
         });
 
@@ -147,7 +158,7 @@ void main() {
           await _open(tester, size.size, '/notifications', scale: scale);
           expect(
             find.byType(NotificationsSplit),
-            expanded ? findsOneWidget : findsNothing,
+            phone ? findsNothing : findsOneWidget,
           );
         });
 

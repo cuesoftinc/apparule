@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart' show kHomeIndicatorZone;
 import 'package:apparule/src/core/ui/header.dart';
@@ -16,7 +17,9 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,6 +35,40 @@ class NewMessageScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<NewMessageScreen> createState() => _NewMessageScreenState();
+}
+
+/// The New Message route on an iPad (C84): Messages across the region with
+/// the New Message card open over it, as the compose button opens it; once
+/// the card closes without opening a chat, the route returns to Messages.
+class NewMessageOverMessages extends StatefulWidget {
+  const NewMessageOverMessages({super.key});
+
+  @override
+  State<NewMessageOverMessages> createState() => _NewMessageOverMessagesState();
+}
+
+class _NewMessageOverMessagesState extends State<NewMessageOverMessages> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_open()));
+  }
+
+  Future<void> _open() async {
+    if (!mounted) return;
+    await openNewMessage(context);
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final at = GoRouter.of(context).routerDelegate.state.uri.path;
+      if (at == const NewMessageRoute().location) {
+        const MessagesRoute().go(context);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const MessagesScreen();
 }
 
 class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
@@ -75,6 +112,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.windowClass.isCompact) return const NewMessageOverMessages();
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;

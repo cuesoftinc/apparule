@@ -24,6 +24,14 @@ enum OnboardingPage {
 
   bool get isLast => this == OnboardingPage.designers;
 
+  /// The plain studio backdrop of a picture that shows whole in a wide
+  /// media box (the 3D body), so it is never cut at the waist; null for a
+  /// scene, which fills the box.
+  Color? get wideBackdrop => switch (this) {
+    OnboardingPage.body => const Color(0xFFBEBDBB),
+    _ => null,
+  };
+
   /// The page's own copy.
   OnboardingCopy copy(AppLocalizations l10n) => switch (this) {
     OnboardingPage.runway => OnboardingCopy(

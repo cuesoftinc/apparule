@@ -2,6 +2,7 @@ import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_split.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,33 +42,30 @@ Finder _selected() => find.byWidgetPredicate(
 
 void main() {
   for (final size in _windows) {
-    final expanded = size.width >= 840;
     final name = '${size.width.toInt()}x${size.height.toInt()}';
     group('iPad notifications at $name', () {
-      testWidgets('the list sits in the Figma column or pane', (tester) async {
+      testWidgets('the list sits in its pane beside the post', (tester) async {
         await _open(tester, size);
         final first = tester.getRect(find.byType(NotificationRow).first);
-        if (expanded) {
-          final room =
-              size.width -
-              AdaptiveMetrics.splitStart -
-              AdaptiveMetrics.splitEndGap;
-          expect(find.byType(NotificationsSplit), findsOneWidget);
-          expect(first.left, AdaptiveMetrics.splitStart);
-          expect(first.width, (room * NotificationsSplit.listShare).round());
-          expect(
-            tester.widget<SplitPanes>(find.byType(SplitPanes)).divider,
-            isFalse,
-          );
-        } else {
-          final column = AdaptiveMetrics.columnWidth(
-            size.width,
-            AdaptiveMetrics.railClearIos,
-          );
-          expect(find.byType(SplitPanes), findsNothing);
-          expect(first.width, column);
-          expect(first.center.dx, closeTo(size.width / 2, 0.5));
-        }
+        // Android's docked rail in tests: the panes start at the split start
+        // on every iPad width, portrait included (C84).
+        final room = panesWidth(size.width);
+        expect(find.byType(NotificationsSplit), findsOneWidget);
+        expect(first.left, AdaptiveMetrics.splitStart);
+        expect(first.width, NotificationsSplit.listWidth(room));
+        // The list gives the post its room on the narrowest iPad (C84).
+        expect(
+          first.width,
+          greaterThanOrEqualTo(NotificationsSplit.listMin),
+        );
+        expect(
+          room - first.width,
+          greaterThanOrEqualTo(NotificationsSplit.postMin),
+        );
+        expect(
+          tester.widget<SplitPanes>(find.byType(SplitPanes)).divider,
+          isFalse,
+        );
       });
 
       testWidgets('dragging, flinging and scrolling to the end and back', (
@@ -106,60 +104,75 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      if (expanded) {
-        testWidgets('the first post row is open, another tap switches it', (
-          tester,
-        ) async {
-          await _open(tester, size);
-          expect(_selected(), findsOneWidget);
-          final first = tester.getRect(_selected());
-          expect(first.top, lessThan(size.height / 2));
-          expect(find.text('Post'), findsOneWidget);
-          expect(find.bySemanticsLabel('Back').evaluate().length, 1);
-          final posts = <Finder>[
-            for (final text in <String>[
-              'replied to your comment on Ankara bomber',
-              'liked your comment on Night set',
-            ])
-              find.ancestor(
-                of: find.textContaining(text),
-                matching: find.byType(NotificationRow),
-              ),
-          ];
-          final other = tester.widget<NotificationRow>(posts[0]).selected
-              ? posts[1]
-              : posts[0];
-          await tester.ensureVisible(other);
-          await tester.pumpAndSettle();
-          expect(tester.widget<NotificationRow>(other).selected, isFalse);
-          await tester.tap(other);
-          await tester.pumpAndSettle();
-          expect(tester.widget<NotificationRow>(other).selected, isTrue);
-          expect(_selected(), findsOneWidget);
-          expect(tester.getRect(_selected()).top, tester.getRect(other).top);
-          expect(tester.takeException(), isNull);
-        });
+      testWidgets('the first post row is open, another tap switches it', (
+        tester,
+      ) async {
+        await _open(tester, size);
+        expect(_selected(), findsOneWidget);
+        final first = tester.getRect(_selected());
+        expect(first.top, lessThan(size.height / 2));
+        expect(find.text('Post'), findsOneWidget);
+        // Notifications is a rail tab on an iPad: no Back on its list, and
+        // the post beside it draws none either.
+        expect(find.bySemanticsLabel('Back'), findsNothing);
+        final posts = <Finder>[
+          for (final text in <String>[
+            'replied to your comment on Ankara bomber',
+            'liked your comment on Night set',
+          ])
+            find.ancestor(
+              of: find.textContaining(text),
+              matching: find.byType(NotificationRow),
+            ),
+        ];
+        final other = tester.widget<NotificationRow>(posts[0]).selected
+            ? posts[1]
+            : posts[0];
+        await tester.ensureVisible(other);
+        await tester.pumpAndSettle();
+        expect(tester.widget<NotificationRow>(other).selected, isFalse);
+        await tester.tap(other);
+        await tester.pumpAndSettle();
+        expect(tester.widget<NotificationRow>(other).selected, isTrue);
+        expect(_selected(), findsOneWidget);
+        expect(tester.getRect(_selected()).top, tester.getRect(other).top);
+        expect(tester.takeException(), isNull);
+      });
 
-        testWidgets('the post column is 344 wide, centred in its pane', (
-          tester,
-        ) async {
-          await _open(tester, size);
-          final room =
-              size.width -
-              AdaptiveMetrics.splitStart -
-              AdaptiveMetrics.splitEndGap;
-          final listWidth = (room * NotificationsSplit.listShare)
-              .roundToDouble();
-          final pane = Rect.fromLTWH(
-            AdaptiveMetrics.splitStart + listWidth,
-            0,
-            room - listWidth,
-            size.height,
-          );
-          final title = tester.getCenter(find.text('Post'));
-          expect(title.dx, closeTo(pane.center.dx, 1));
-        });
-      }
+      testWidgets('the whole post shows on one screen, centred in its pane', (
+        tester,
+      ) async {
+        await _open(tester, size);
+        final room = panesWidth(size.width);
+        final listWidth = NotificationsSplit.listWidth(room);
+        final pane = Rect.fromLTWH(
+          AdaptiveMetrics.splitStart + listWidth,
+          0,
+          room - listWidth,
+          size.height,
+        );
+        final post = tester.getRect(find.byType(PostDetailScreen));
+        expect(post.center.dx, closeTo(pane.center.dx, 1));
+        expect(post.width, lessThanOrEqualTo(NotificationsSplit.postColumn));
+        expect(
+          post.width,
+          greaterThanOrEqualTo(NotificationsSplit.postMin),
+          reason: 'the action row stays on one line',
+        );
+        expect(
+          post.width,
+          lessThanOrEqualTo(
+            NotificationsSplit.postWidth(pane.width, size.height),
+          ),
+        );
+        // The picture, the actions and the caption stand above the fold.
+        expect(
+          tester.getRect(find.textContaining('View all').first).bottom,
+          lessThanOrEqualTo(size.height),
+        );
+        final title = tester.getCenter(find.text('Post'));
+        expect(title.dx, closeTo(pane.center.dx, 1));
+      });
     });
   }
 }
