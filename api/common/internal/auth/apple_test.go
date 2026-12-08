@@ -213,6 +213,12 @@ func TestNativeCodeIsRedeemedAndRevokedAsTheBundleID(t *testing.T) {
 	if id, err := e.apple.VerifyExchangedIDToken(ctx, tokens.IDToken, "io.cuesoft.apparule"); err != nil || id.Sub != user().Sub {
 		t.Fatalf("exchanged token: id = %+v err = %v", id, err)
 	}
+	// Apple signs tokens for every app; one for a bundle id this deployment
+	// does not list is refused even when the caller names that bundle id.
+	foreign := e.token(t, appletest.Code{Audience: "com.someone.else"})
+	if id, err := e.apple.VerifyExchangedIDToken(ctx, foreign, "com.someone.else"); !errors.Is(err, auth.ErrAppleToken) {
+		t.Fatalf("a token for an unconfigured bundle id verified: id = %+v err = %v", id, err)
+	}
 	if err := e.apple.Revoke(ctx, tokens.RefreshToken); err != nil {
 		t.Fatal(err)
 	}
