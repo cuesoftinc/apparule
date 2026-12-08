@@ -416,7 +416,9 @@ export function sponsoredPostId(
   const candidate = store.posts.find(
     (p) =>
       p.designer.username !== viewerUsername &&
-      !store.follows.has(`${viewer.id}:${p.designer.username}`),
+      !store.follows.has(`${viewer.id}:${p.designer.username}`) &&
+      // A blocked pair is never served the other's ad (flows/ads.md §6).
+      !store.blockedEither(viewerUsername, p.designer.username),
   );
   return candidate?.id ?? null;
 }

@@ -36,7 +36,14 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 let toastSeq = 0;
 
+/**
+ * The toast host. The root layout mounts one for the whole app, so a toast
+ * shown just before a route change (Block on a post permalink, then leave)
+ * outlives the page that showed it; a provider inside another one defers to
+ * the outer host and adds none of its own.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const outer = useContext(ToastContext);
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
 
   const dismiss = useCallback((id: number) => {
@@ -49,6 +56,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(() => ({ showToast }), [showToast]);
+
+  if (outer) return <>{children}</>;
 
   return (
     <ToastContext.Provider value={value}>

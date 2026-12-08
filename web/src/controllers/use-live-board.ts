@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { LiveHome, LiveReplay, LiveStream } from "@/models";
 import { liveRepo } from "@/models/repositories/live-repo";
+import { useOnBlockChange } from "./block-events";
 
 export type LiveTileItem =
   | { kind: "live"; stream: LiveStream }
@@ -43,6 +44,9 @@ export function useLiveBoard() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The post-block step: the blocked host's live, upcoming and replay tiles leave.
+  useOnBlockChange(() => void load());
 
   return { tiles, loading };
 }

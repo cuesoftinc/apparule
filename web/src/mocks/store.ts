@@ -162,14 +162,43 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
 ];
 
 /** Notification kind → the pref that gates it (pages.md B7 Notifications). */
-const KIND_TO_PREF: Record<NotificationKind, keyof NotificationPrefs> = {
-  quote: "quotes",
-  status_change: "order_status",
-  like: "likes",
-  follow: "new_followers",
-  comment: "comments",
-  payout: "payouts",
+// A kind with no toggle (report_update) always goes out, as in the API.
+const KIND_TO_PREF: Partial<Record<NotificationKind, keyof NotificationPrefs>> =
+  {
+    quote: "quotes",
+    status_change: "order_status",
+    like: "likes",
+    follow: "new_followers",
+    comment: "comments",
+    payout: "payouts",
+  };
+
+const REPORT_NOUNS: Record<string, string> = {
+  post: "post",
+  comment: "comment",
+  reel: "Reel",
+  story: "story",
+  account: "profile",
+  message: "message",
+  live: "live stream",
+  event: "event",
+  conversation: "conversation",
+  ad: "ad",
 };
+
+/** What a reporter is told once staff decide, worded as the API words it. */
+export function reportDecisionText(
+  kind: string,
+  action: string,
+  subjectId = "",
+): string {
+  const noun = subjectId.startsWith("live_comment:")
+    ? "comment"
+    : (REPORT_NOUNS[kind] ?? "content");
+  return action === "dismiss"
+    ? `The ${noun} you reported broke no rules`
+    : `We acted on the ${noun} you reported`;
+}
 
 let nextId = 1;
 function id(prefix: string): string {
@@ -275,14 +304,23 @@ const BLOCK_SOURCE_KINDS = new Set([
 ]);
 
 /** Where a block was made, as the API words it for the staff queue. */
+/**
+ * The staff row's "from which content", as the API names it: only a source
+ * that is the blocked account's own reads by name. [owns] answers for the
+ * content this store keeps (looks, comments, stories, the profile) and is
+ * undefined for content another mock store keeps (Reels and their comments,
+ * live, events, chats), which is named as given.
+ */
 function blockDetail(
-  from?: { from_kind?: string; from_id?: string } | null,
+  from: { from_kind?: string; from_id?: string } | null | undefined,
+  owns: (kind: string, id: string) => boolean | undefined,
 ): string {
   const kind = from?.from_kind?.trim() ?? "";
   const subject = from?.from_id?.trim() ?? "";
   if (!BLOCK_SOURCE_KINDS.has(kind) || !subject || subject.length > 200) {
     return "Blocked";
   }
+  if (owns(kind, subject) === false) return "Blocked";
   if (kind === "account") return "Blocked from the profile";
   if (kind === "live" && subject.startsWith("live_comment:")) {
     return `Blocked from live comment ${subject.slice("live_comment:".length)}`;
@@ -299,6 +337,8 @@ export class MockStore {
   orders: CommissionRequest[] = deepClone(seedOrders);
   messages: ThreadMessage[] = deepClone(seedThreadMessages);
   notifications: Notification[] = deepClone(seedNotifications);
+  /** Report id → every account whose report joined that open row. */
+  private reporters = new Map<string, Set<string>>();
   reports: Report[] = deepClone(seedReports);
   reviews = deepClone(seedReviews);
   /** viewer engagement: `${accountId}:${postId}` */
@@ -383,7 +423,8 @@ export class MockStore {
     const account = this.accounts.find(
       (a) => a.id === (designer?.account_id ?? input.account_id),
     );
-    if (account && !account.notification_prefs[KIND_TO_PREF[input.kind]]) {
+    const pref = KIND_TO_PREF[input.kind];
+    if (account && pref && !account.notification_prefs[pref]) {
       return;
     }
     this.notifications.unshift({
@@ -1078,7 +1119,8 @@ export class MockStore {
       .filter(
         (d) =>
           d.username !== viewer.username &&
-          !this.follows.has(`${viewer.id}:${d.username}`),
+          !this.follows.has(`${viewer.id}:${d.username}`) &&
+          !this.blockedEither(viewer.username, d.username),
       )
       .map((d) => this.summaryOf(this.accountByUsername(d.username), viewer));
   }
@@ -1089,10 +1131,11 @@ export class MockStore {
     return this.designers
       .filter(
         (d) =>
-          d.username.includes(needle) ||
-          d.display_name.toLowerCase().includes(needle) ||
-          (d.location?.city ?? "").toLowerCase().includes(needle) ||
-          d.bio.toLowerCase().includes(needle),
+          !this.blockedEither(viewer.username, d.username) &&
+          (d.username.includes(needle) ||
+            d.display_name.toLowerCase().includes(needle) ||
+            (d.location?.city ?? "").toLowerCase().includes(needle) ||
+            d.bio.toLowerCase().includes(needle)),
       )
       .map((d) => this.summaryOf(this.accountByUsername(d.username), viewer));
   }
@@ -2060,6 +2103,7 @@ export class MockStore {
       if (open.reporter.id !== reporter.id) {
         open.report_count = (open.report_count ?? 1) + 1;
       }
+      this.joinedReporters(open).add(reporter.id);
       return deepClone(open);
     }
     const post = this.posts.find((p) => p.id === subjectId);
@@ -2131,6 +2175,9 @@ export class MockStore {
       if (!this.blockedAt.has(key)) {
         this.blockedAt.set(key, new Date().toISOString());
       }
+      // A block drops follows both ways, as the API does.
+      this.follows.delete(`${blocker.id}:${blocked.username}`);
+      this.follows.delete(`${blocked.id}:${blocker.username}`);
       if (fresh) this.blockSignal(blocker, blocked, from);
     } else {
       this.blocks.delete(key);
@@ -2193,7 +2240,25 @@ export class MockStore {
         author_prior_actions: 0,
       },
       reason: "blocked",
-      detail: blockDetail(from),
+      detail: blockDetail(from, (kind, subject) => {
+        switch (kind) {
+          case "account":
+            return subject === blocked.username || subject === blocked.id;
+          case "post": {
+            const look = this.posts.find((p) => p.id === subject);
+            return look && look.designer.username === blocked.username;
+          }
+          case "comment": {
+            const line = this.comments.find((c) => c.id === subject);
+            return line && line.author.username === blocked.username;
+          }
+          case "story": {
+            const story = this.stories.find((st) => st.id === subject);
+            return story && story.author === blocked.username;
+          }
+        }
+        return undefined;
+      }),
       status: "open",
       report_count: 1,
       action: null,
@@ -2283,7 +2348,36 @@ export class MockStore {
     report.action = action;
     report.actioned_by = { id: moderator.id, username: moderator.username };
     report.actioned_at = new Date().toISOString();
+    // Report Sent promised to let the reporter know what staff decided; a
+    // block's staff signal was never a report (flows/trust-safety.md §1).
+    if (report.reason !== "blocked") {
+      for (const reporterId of this.joinedReporters(report)) {
+        this.notify({
+          account_id: reporterId,
+          kind: "report_update",
+          payload_ref: report.id,
+          text: reportDecisionText(
+            report.subject_kind,
+            action,
+            report.subject_id,
+          ),
+          actor: null,
+          thumb_url: null,
+        });
+      }
+      this.reporters.delete(report.id);
+    }
     return deepClone(report);
+  }
+
+  /** Every account whose report an open row stands for (its first included). */
+  private joinedReporters(report: Report): Set<string> {
+    let set = this.reporters.get(report.id);
+    if (!set) {
+      set = new Set([report.reporter.id]);
+      this.reporters.set(report.id, set);
+    }
+    return set;
   }
 
   // -- media (composer uploads — stands in for object storage) --------------
