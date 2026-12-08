@@ -27,9 +27,14 @@ function imageFile(name: string, type = "image/jpeg", size = 1024): File {
 }
 
 const onPublished = vi.fn();
-const setup = () =>
+const setup = (currency: string | null = "NGN") =>
   renderHook(() =>
-    useComposer({ username: "amara", designerName: "Amara", onPublished }),
+    useComposer({
+      username: "amara",
+      designerName: "Amara",
+      currency,
+      onPublished,
+    }),
   );
 
 async function ready(result: ReturnType<typeof setup>["result"]) {
@@ -151,6 +156,33 @@ describe("useComposer", () => {
     );
     expect(onPublished).toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("prices a look in the designer's own currency, never an assumed one", async () => {
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/u" });
+    create.mockResolvedValue({ id: "p" });
+    const { result } = setup("JPY");
+    await ready(result);
+    act(() => result.current.update({ price: "8,000" }));
+    await act(() => result.current.publish());
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        base_price_cents: 8_000,
+        price: { amount_minor: 8_000, currency: "JPY" },
+      }),
+    );
+  });
+
+  it("with no currency of the designer's own, the look is quoted on request", async () => {
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/u" });
+    create.mockResolvedValue({ id: "p" });
+    const { result } = setup(null);
+    await ready(result);
+    act(() => result.current.update({ price: "85,000" }));
+    await act(() => result.current.publish());
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ base_price_cents: null, price: null }),
+    );
   });
 
   it("Quote on Request sends no price", async () => {
