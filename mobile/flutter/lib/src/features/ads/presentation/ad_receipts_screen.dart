@@ -48,11 +48,13 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
             : const AdsManagerRoute().go(context),
         backLabel: AdsText.back,
         body: switch (state) {
-          AsyncData(:final value) when value.isEmpty => const EmptyStateBody(
-            kind: EmptyStateKind.adReceipts,
+          AsyncData(:final value) when value.isEmpty => const YouStatePicture(
+            picture: YouStatePictures.looks,
+            child: EmptyStateBody(kind: EmptyStateKind.adReceipts),
           ),
           AsyncData(:final value) => _list(context, value),
           AsyncError() => YouLoadFailed(
+            picture: YouStatePictures.looks,
             message: 'Could not load your receipts',
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsReceiptsProvider),

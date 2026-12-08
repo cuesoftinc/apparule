@@ -164,17 +164,20 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         AsyncData(:final value) when value.isEmpty => switch (ads) {
           CapabilityAnswer.pending => const _Skeleton(),
           CapabilityAnswer.unreachable => const CapabilityRetryBody(),
-          CapabilityAnswer.on || CapabilityAnswer.off => EmptyStateBody(
-            kind: EmptyStateKind.adsNoCampaigns,
-            title: buy ? null : 'No campaigns',
-            body: adsOn
-                ? null
-                : buy
-                ? 'Boosting posts isn’t available yet.'
-                : 'Boosting posts isn’t available.',
-            onCta: adsOn
-                ? () => const AdsCreateRoute().push<void>(context)
-                : null,
+          CapabilityAnswer.on || CapabilityAnswer.off => YouStatePicture(
+            picture: YouStatePictures.looks,
+            child: EmptyStateBody(
+              kind: EmptyStateKind.adsNoCampaigns,
+              title: buy ? null : 'No campaigns',
+              body: adsOn
+                  ? null
+                  : buy
+                  ? 'Boosting posts isn’t available yet.'
+                  : 'Boosting posts isn’t available.',
+              onCta: adsOn
+                  ? () => const AdsCreateRoute().push<void>(context)
+                  : null,
+            ),
           ),
         },
         AsyncData(:final value) => _Body(
@@ -192,6 +195,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           onCta: () => const DesignerOnboardingRoute().push<void>(context),
         ),
         AsyncError() => YouLoadFailed(
+          picture: YouStatePictures.looks,
           message: AdsText.loadFailed,
           retryLabel: AdsText.retry,
           onRetry: () => ref.invalidate(adsCampaignsProvider),

@@ -342,6 +342,97 @@ class YouMediaScaffold extends StatelessWidget {
   }
 }
 
+/// The pictures a You page's empty and error states stand beside on an iPad
+/// window ([YouStatePicture]): the page's own subject, from the onboarding
+/// set (the sample body of the vault, the feed of looks a campaign or a
+/// profile fills).
+abstract final class YouStatePictures {
+  static const AssetImage body = AssetImage('assets/onboarding/body.jpg');
+  static const AssetImage looks = AssetImage('assets/onboarding/feed.jpg');
+}
+
+/// A You page's Empty or Error state on an iPad window (C84), the family's
+/// media recipe instead of a phone-size message alone in the region: the
+/// page's [picture] fills the start of the region from edge to edge with the
+/// state ([child]) centred in the pane beside it in landscape, or a band
+/// across the top of the region with the state centred under it in
+/// portrait. On a phone, and in the Settings detail pane, the state alone.
+class YouStatePicture extends StatelessWidget {
+  const YouStatePicture({
+    required this.picture,
+    required this.child,
+    this.portraitShare = 0.5,
+    super.key,
+  });
+
+  final ImageProvider<Object> picture;
+  final Widget child;
+
+  /// The share of the region's height the picture takes in portrait.
+  final double portraitShare;
+
+  /// The picture's box, for layout tests.
+  @visibleForTesting
+  static const Key pictureKey = ValueKey<String>('you-state-picture');
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isYouFormWide(context)) return child;
+    final window = context.windowSize;
+    final media = ClipRRect(
+      key: pictureKey,
+      borderRadius: BorderRadius.circular(context.appRadii.xl),
+      child: FocusPhoto(image: picture),
+    );
+    final state = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: child,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (AdaptiveMetrics.isLandscape(window)) {
+          final pane = AdaptiveMetrics.sidePaneWidth(
+            window.width,
+          ).clamp(0.0, box.maxWidth / 2);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              0,
+              AppSpaceTokens.s24,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(child: media),
+                SizedBox(width: pane, child: state),
+              ],
+            ),
+          );
+        }
+        final band = (box.maxHeight * portraitShare).roundToDouble();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SizedBox(height: band, child: media),
+              Expanded(child: state),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// [AppLoadFailed] on a You page: on an iPad window the message and its
 /// Retry keep their designed width in the middle of the page (C84) instead
 /// of a Retry stretched across the region.
@@ -350,12 +441,17 @@ class YouLoadFailed extends StatelessWidget {
     required this.message,
     required this.retryLabel,
     required this.onRetry,
+    this.picture,
     super.key,
   });
 
   final String message;
   final String retryLabel;
   final VoidCallback onRetry;
+
+  /// The page's picture the failure stands beside on an iPad window
+  /// ([YouStatePicture]).
+  final ImageProvider<Object>? picture;
 
   @override
   Widget build(BuildContext context) {
@@ -365,12 +461,15 @@ class YouLoadFailed extends StatelessWidget {
       onRetry: onRetry,
     );
     if (!isYouWide(context)) return failed;
-    return Center(
+    final centred = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
         child: failed,
       ),
     );
+    final picture = this.picture;
+    if (picture == null) return centred;
+    return YouStatePicture(picture: picture, child: centred);
   }
 }
 
