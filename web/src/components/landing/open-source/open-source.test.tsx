@@ -214,7 +214,7 @@ describe("SelfHostSection", () => {
     expect(screen.getByTestId("architecture-diagram")).toBeInTheDocument();
   });
 
-  it("holds the note, the ships chips and the guide link inside the code card, beside the map", () => {
+  it("holds the note, the ships chips and the guide link inside the code card, above the map", () => {
     render(<SelfHostSection />);
     const card = screen.getByTestId("selfhost-snippet");
     expect(within(card).getByText(SELF_HOST.note)).toBeInTheDocument();
@@ -227,10 +227,11 @@ describe("SelfHostSection", () => {
     ).toBeInTheDocument();
     const grid = card.closest("[data-grid]")!;
     expect(grid).toHaveClass("ln-grid");
-    expect(card.className).toMatch(/min-\[1180px\]:col-\[1\/8\]/);
-    expect(screen.getByTestId("selfhost-map").className).toMatch(
-      /min-\[1180px\]:col-\[8\/13\]/,
-    );
+    // both across the content at every width: the map has the room for its wide layout on a desktop
+    for (const cell of [card, screen.getByTestId("selfhost-map")]) {
+      expect(cell).toHaveClass("col-span-full");
+      expect(cell.className).not.toMatch(/col-\[/);
+    }
   });
 
   it("the code card holds its contents at the card inset, the map is its own one card, the tab chips apart", () => {
