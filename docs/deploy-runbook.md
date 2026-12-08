@@ -129,7 +129,7 @@ ID. These steps are done by a person in the Apple Developer account of team
    so sign-in keeps working, but through the browser. A key's primary App ID
    cannot be changed: make a new key under the right App ID and replace
    `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`.
-4. **Settings on `common`** (§6, through the IaC that owns them):
+4. **Settings on `common`** (§6, in your secrets manager):
    `APPLE_CLIENT_ID`, `APPLE_TEAM_ID` (`NRV8VYHXC8`), `APPLE_KEY_ID`,
    `APPLE_PRIVATE_KEY`, `APPLE_REDIRECT_URI`, and
    `APPLE_BUNDLE_IDS=io.cuesoft.apparule`, which turns the native flow on.
@@ -276,6 +276,8 @@ make ticketkey KEY_ID=2026-10
 | `GOOGLE_CLOUD_PROJECT`                                                                                                                                                                                                |                        |         |              | ✓ (push)      |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` 🔒                                                                                                                                                                         | ✓                      |         |              |               |
 | `GOOGLE_REDIRECT_URI` (the web origin plus `/api/v1/auth/sso/google/callback`)                                                                                                                                        | ✓                      |         |              |               |
+| `APPLE_CLIENT_ID` (the Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` 🔒, `APPLE_REDIRECT_URI` (the web origin plus `/api/v1/auth/sso/apple/callback`): all five or none, §2.1                    | ✓                      |         |              |               |
+| `APPLE_BUNDLE_IDS` (`io.cuesoft.apparule`; empty turns the iPhone and iPad sheet off, §2.1)                                                                                                                           | ✓                      |         |              |               |
 | `WEB_URL` (the website origin)                                                                                                                                                                                        | ✓                      |         |              |               |
 | `JWT_SECRET` 🔒, `SESSION_SECRET` 🔒 (each 32+ characters and different from each other; common refuses to start on Cloud Run otherwise)                                                                              | ✓                      |         |              |               |
 | `JWT_ACCESS_TTL`, `SESSION_COOKIE_NAME`, `OAUTH_STATE_COOKIE` (optional)                                                                                                                                              | ✓                      |         |              |               |
@@ -426,13 +428,13 @@ the money flow has run end to end on the sandbox.
 
 **Website (App Hosting, `web/`):**
 
-| Variable                | Available at | Value                                                             |
-| ----------------------- | ------------ | ----------------------------------------------------------------- |
-| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                      |
-| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com |
+| Variable                | Available at | Value                                                                |
+| ----------------------- | ------------ | -------------------------------------------------------------------- |
+| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                         |
+| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com    |
 | `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own |
-| `API_URL`               | runtime      | the common URL (`https://…run.app`)                               |
-| `UPLOADS_URL`           | runtime      | the uploads URL                                                   |
+| `API_URL`               | runtime      | the common URL (`https://…run.app`)                                  |
+| `UPLOADS_URL`           | runtime      | the uploads URL                                                      |
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
