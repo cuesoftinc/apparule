@@ -590,6 +590,8 @@ for kind in ("OPTIX", "CUDA", "METAL"):
         break
 print("cycles device", GPU_KIND or "CPU")
 c.device = "GPU" if GPU_KIND else "CPU"
+# denoise on the GPU too: a CPU denoise of the full plate spikes the RAM a shared machine has left
+c.denoising_use_gpu = bool(GPU_KIND)
 c.use_auto_tile = True
 c.tile_size = 256
 scene.view_settings.view_transform = "AgX"
