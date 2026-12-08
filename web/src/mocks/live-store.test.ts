@@ -221,4 +221,15 @@ describe("live store: fashion weeks", () => {
       "404 not_found",
     );
   });
+
+  it("each week card's counts are what its page shows", () => {
+    for (const week of store.fashionWeeks()) {
+      const page = store.fashionWeek("kiki.adeyemi", week.slug);
+      expect([week.slug, week.runway_count, week.event_count]).toEqual([
+        week.slug,
+        page.runways?.length,
+        page.events?.length,
+      ]);
+    }
+  });
 });
