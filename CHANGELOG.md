@@ -543,6 +543,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Web Campaign Review result titles use Title Case like the app.
 - Ad refund notices in USD, GBP or EUR now reach push and email.
+- Landing hero fills the first screen with the nav floating over it.
+- Landing nav keeps its links and Get the App on screen at large text.
 - Deleting a designer who bought a boost now finishes.
 - Sign-in refuses a return path that leads to another site.
 - Messages switch in Settings silences direct, group and request messages.
