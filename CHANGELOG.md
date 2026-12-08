@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Teen accounts wait on Parent Approval until a parent approves by email.
 - Parents approve, decline or later withdraw consent from an emailed link.
 - Parent approval answers show in activity and on Parent Approval.
+- App Store and Google Play icons and the Play feature graphic.
 - Public Child Safety Standards page at `/child-safety`.
 - Posts publish and ask for review through the API in store builds.
 - A post sends its measurement snapshot only where the server accepts one.
