@@ -31,6 +31,8 @@ class Settings(BaseSettings):
 
     # The estimator behind capture.ready (estimators.METHODS): mediapipe_2d_v2, or anny_fit_v1 (needs the ML image and ANNY_FIT_MODELS).
     measure_method: str = Field(default="mediapipe_2d_v2", validation_alias=AliasChoices("MEASURE_METHOD"))
+    # torch threads for the Anny fit: the vCPUs the service has (Cloud Run's quota is not what torch counts). 0 leaves torch's default.
+    model_threads: int = Field(default=0, ge=0, validation_alias=AliasChoices("MODEL_THREADS"))
 
     kafka_brokers: str = Field(min_length=1)
     kafka_username: str = ""
@@ -46,6 +48,9 @@ class Settings(BaseSettings):
     # (api/common's). Unset refuses every call.
     internal_audience: str = ""
     internal_invokers: str = ""
+    # api/common's URL: after it publishes a capture result the service settles common (POST /internal/settle, wake.py), so the result is
+    # read while the app still waits. Unset in compose and Helm, where common runs all the time.
+    wake_common_url: str = ""
 
     # Object storage. gcs in cloud (ADC); s3 for MinIO in compose/self-host.
     storage_driver: Literal["gcs", "s3"] = "gcs"

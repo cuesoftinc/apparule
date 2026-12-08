@@ -38,3 +38,19 @@ def test_measure_method_defaults_to_production_and_reads_the_environment(monkeyp
     assert Settings().measure_method == "mediapipe_2d_v2"
     monkeypatch.setenv("MEASURE_METHOD", "anny_fit_v1")
     assert Settings().measure_method == "anny_fit_v1"
+
+
+def test_model_threads_defaults_to_torchs_own_and_refuses_a_negative(monkeypatch):
+    import pydantic
+    import pytest
+
+    monkeypatch.setenv("KAFKA_BROKERS", "b:9093")
+    monkeypatch.setenv("STORAGE_BUCKET", "b")
+    monkeypatch.setenv("STORAGE_PREFIX", "p")
+    monkeypatch.delenv("MODEL_THREADS", raising=False)
+    assert Settings().model_threads == 0
+    monkeypatch.setenv("MODEL_THREADS", "1")
+    assert Settings().model_threads == 1
+    monkeypatch.setenv("MODEL_THREADS", "-1")
+    with pytest.raises(pydantic.ValidationError):
+        Settings()

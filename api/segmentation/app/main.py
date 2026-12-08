@@ -4,7 +4,9 @@ No public ingress. HTTP serves only /health and /ready; the work arrives over
 Kafka as capture.ready and leaves as capture.measured. In cloud the service
 scales to zero on request-based CPU (S-14): common settles it after publishing
 for it and at the end of every captures pass, and it handles what is waiting
-inside POST /internal/settle (shared-messaging.md, "Scale to zero").
+inside POST /internal/settle (shared-messaging.md, "Scale to zero") and, on a
+cold start, before it opens its port; after each result it settles common in
+turn (WAKE_COMMON_URL, wake.py).
 """
 
 import asyncio
@@ -26,8 +28,12 @@ from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from pose.detector import PoseAnalyzer
 from storage import from_settings
 from telemetry import configure as configure_logging
+from wake import CommonWaker
 
 log = logging.getLogger("segmentation")
+
+# What a cold start handles before it opens its port: the captures waiting for it, a few fits at 1 vCPU, inside the start-up probe's 600 s.
+START_DRAIN_SECONDS = 60.0
 
 
 @asynccontextmanager
@@ -43,7 +49,8 @@ async def lifespan(app: FastAPI):
     store = from_settings(settings)
     producer = Producer(settings, contract, store)
     analyzer = PoseAnalyzer(settings.pose_model_path, settings.segmentation_model_path)
-    pipeline = build_pipeline(settings.measure_method, store, analyzer)
+    pipeline = build_pipeline(settings.measure_method, store, analyzer, threads=settings.model_threads)
+    waker = CommonWaker(settings.wake_common_url, settings.on_cloud_run)
     await asyncio.to_thread(pipeline.warm)  # a missing model or body asset stops the start, not the first capture
 
     def request_of(msg: dict, request_id: str | None) -> str:
@@ -55,6 +62,7 @@ async def lifespan(app: FastAPI):
         log.info("capture received", extra={"step": "capture.ready", "session_id": msg["session_id"], "attempt": msg["attempt"], "template": msg["template"]})
         result = await pipeline.run(msg)
         await producer.send(topics.CAPTURE_MEASURED, msg["session_id"], result, request_of(msg, request_id))
+        await waker.settle(topics.CAPTURE_MEASURED)
         log.info(
             "capture measured; result sent",
             extra={
@@ -70,6 +78,7 @@ async def lifespan(app: FastAPI):
 
     async def on_failure(event: str, msg: dict, request_id: str | None) -> None:
         await producer.send(topics.CAPTURE_MEASURED, msg["session_id"], pipeline.failed(msg), request_of(msg, request_id))
+        await waker.settle(topics.CAPTURE_MEASURED)
         log.info("capture failed; result sent", extra={"step": "capture.measured", "session_id": msg["session_id"], "status": "failed", "error_code": "pipeline_error"})
 
     consumer = Consumer("capture", {topics.CAPTURE_READY: on_capture_ready}, settings, contract, store, on_failure, background=not settings.on_cloud_run)
@@ -90,6 +99,11 @@ async def lifespan(app: FastAPI):
         await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
         await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
         app.state.consumers = [consumer]
+        if settings.on_cloud_run:
+            # A cold start has CPU until the port opens; the settle that started it may already have been given up by common.
+            started = time.monotonic()
+            caught_up = await consumer.drain(START_DRAIN_SECONDS)
+            log.info("drained at start", extra={"step": "settle", "caught_up": caught_up, "ms": round((time.monotonic() - started) * 1000)})
         try:
             yield
         finally:

@@ -804,7 +804,11 @@ class _HeightStep extends StatelessWidget {
           style: AppHeaderStyle.largeTitle,
           title: l10n.captureHeaderTitle,
           heading: l10n.captureHeightTitle,
-          subtitle: l10n.captureHeightBody,
+          subtitle: switch (state.notice) {
+            CaptureNotice.stillMeasuring => l10n.captureStillMeasuring,
+            CaptureNotice.notMeasured => l10n.captureNotMeasured,
+            null => l10n.captureHeightBody,
+          },
           onBack: onBack,
           backLabel: l10n.captureBack,
         ),

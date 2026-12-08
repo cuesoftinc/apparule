@@ -49,7 +49,9 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   final Dio _uploadDio;
 
   /// How often a processing session is read; common re-sends a stuck one
-  /// after 60 s and fails it after 180 s, so [processingTimeout] sits above.
+  /// after 60 s and calls it `pipeline_busy` after 180 s, so
+  /// [processingTimeout] sits above. A wait that runs out keeps the session:
+  /// a result that lands later is read by [resumeCapture].
   final Duration pollInterval;
   final Duration processingTimeout;
 
@@ -270,7 +272,13 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     return CaptureUnavailableException(code ?? error.type.name);
   }
 
-  Future<MeasurementSession> _awaitResult(String id) async {
+  /// Polls the session until its result lands. A first wait reports
+  /// `pipeline_busy` at once; a resumed one ([resumed]) keeps polling it,
+  /// since common still stores a result that lands after it.
+  Future<MeasurementSession> _awaitResult(
+    String id, {
+    bool resumed = false,
+  }) async {
     final deadline = DateTime.now().add(processingTimeout);
     var failures = 0;
     while (DateTime.now().isBefore(deadline)) {
@@ -282,7 +290,9 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         json = response.data!;
         failures = 0;
       } on DioException catch (error) {
-        if (++failures >= 5) throw CaptureUnavailableException(error.type.name);
+        if (++failures >= 5) {
+          throw CaptureUnavailableException(error.type.name, id);
+        }
         await Future<void>.delayed(pollInterval);
         continue;
       }
@@ -299,14 +309,38 @@ class MeasurementRepositoryApi implements MeasurementRepository {
                 : QcFailCode.notMeasurable.wireName,
             pose: CapturePose.fromWireName(qc?['pose'] as String? ?? 'front'),
           );
+        case 'failed' when json['error_code'] == 'pipeline_busy':
+          // Late, not failed: common still stores a result that lands now.
+          if (!resumed) throw CaptureUnavailableException('pipeline_busy', id);
         case 'failed':
           unawaited(_discardQuietly(id));
           throw CaptureUnavailableException(json['error_code'] as String?);
       }
       await Future<void>.delayed(pollInterval);
     }
-    unawaited(_discardQuietly(id));
-    throw const CaptureUnavailableException('timeout');
+    throw CaptureUnavailableException('timeout', id);
+  }
+
+  @override
+  Future<MeasurementSession> resumeCapture(String sessionId) async {
+    final Map<String, dynamic> json;
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '$_sessionPath/$sessionId',
+      );
+      json = response.data!;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) {
+        throw const CaptureUnavailableException('gone');
+      }
+      throw CaptureUnavailableException(error.type.name, sessionId);
+    }
+    final errorCode = json['error_code'] as String?;
+    if (json['status'] == 'failed' && errorCode != 'pipeline_busy') {
+      unawaited(_discardQuietly(sessionId));
+      throw CaptureUnavailableException(errorCode);
+    }
+    return _awaitResult(sessionId, resumed: true);
   }
 
   Future<void> _discardQuietly(String id) async {

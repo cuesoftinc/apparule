@@ -6,6 +6,9 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
+import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
@@ -274,6 +277,48 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.byType(MeasurementsView), findsOneWidget);
+    });
+
+    testWidgets('a wait that ran out says so, and Continue reads the same '
+        'session, whose result landed late', (tester) async {
+      final repository = _LateResultRepository();
+      await bootToCapture(tester, measurementRepository: repository);
+      await shootBothPosesThroughProcessing(tester);
+
+      expect(find.text('Your Height'), findsOneWidget);
+      expect(
+        find.text(
+          'Your photos are still being measured. Continue to check again.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(MeasurementsView), findsOneWidget);
+      expect(repository.submits, 1);
+      expect(repository.resumed, <String>['s-late']);
+    });
+
+    testWidgets('a fit that failed says so, and Continue sends both photos '
+        'again', (tester) async {
+      final repository = _FailedFitRepository();
+      await bootToCapture(tester, measurementRepository: repository);
+      await shootBothPosesThroughProcessing(tester);
+
+      expect(
+        find.text(
+          'We couldn’t measure your photos. Continue to send them again.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(MeasurementsView), findsOneWidget);
+      expect(repository.submits, 2);
     });
 
     testWidgets('a centimetre region starts on one cm box and submits', (
@@ -763,6 +808,64 @@ void main() {
 /// Serves every dev seed EXCEPT the vault sessions — the no-height-on-file
 /// user (first capture ever): the catalog still resolves so QC scenarios
 /// evaluate by rule.
+/// The phone stopped waiting before the fit ended (the session is kept), and
+/// the result was there when the capture read the session again.
+class _LateResultRepository extends MeasurementRepositoryFake {
+  _LateResultRepository() : super(processingDelay: Duration.zero);
+
+  int submits = 0;
+  final List<String> resumed = <String>[];
+  late Future<MeasurementSession> Function() _result;
+
+  @override
+  Future<MeasurementSession> submitCapture({
+    required CapturePhoto front,
+    required CapturePhoto side,
+    required double userHeightCm,
+    required MeasurementTemplate template,
+  }) async {
+    submits++;
+    _result = () => super.submitCapture(
+      front: front,
+      side: side,
+      userHeightCm: userHeightCm,
+      template: template,
+    );
+    throw const CaptureUnavailableException('timeout', 's-late');
+  }
+
+  @override
+  Future<MeasurementSession> resumeCapture(String sessionId) {
+    resumed.add(sessionId);
+    return _result();
+  }
+}
+
+/// The first fit failed (`pipeline_error`); the photos sent again measure.
+class _FailedFitRepository extends MeasurementRepositoryFake {
+  _FailedFitRepository() : super(processingDelay: Duration.zero);
+
+  int submits = 0;
+
+  @override
+  Future<MeasurementSession> submitCapture({
+    required CapturePhoto front,
+    required CapturePhoto side,
+    required double userHeightCm,
+    required MeasurementTemplate template,
+  }) {
+    if (submits++ == 0) {
+      throw const CaptureUnavailableException('pipeline_error');
+    }
+    return super.submitCapture(
+      front: front,
+      side: side,
+      userHeightCm: userHeightCm,
+      template: template,
+    );
+  }
+}
+
 class _NoVaultSeedBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) {

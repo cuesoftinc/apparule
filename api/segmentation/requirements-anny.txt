@@ -1,6 +1,6 @@
 # The Anny fit (MEASURE_METHOD=anny_fit_v1): the service image adds these with SEGMENTATION_WITH_ANNY=true, after torch from the CPU wheel index.
 # Anny (NAVER Labs, code Apache 2.0, assets CC0) ships its default-topology assets inside the package; the smpl and smplx topologies are
-# non-commercial and are never loaded (ruling C5). The trained weights are not here: ANNY_FIT_MODELS points at a mounted folder.
+# non-commercial and are never loaded (ruling C5). The trained weights are not here: the image fetches the files pinned in anny_fit/weights.py.
 roma==1.8.0
 warp-lang==1.20.0
 safetensors==0.8.0
