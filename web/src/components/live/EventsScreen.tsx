@@ -2,19 +2,17 @@
 
 // Events (LV11 with LV6, pages.md D-7 `/app/events`): the list on the left,
 // the chosen event on the right. On the desktop scaffold the two sit side by
-// side from 880 (the split-page threshold); under it one shows at a time, the
-// event on its own route. A list that is loading, empty or failed takes the
-// whole body, its state centred in the space left.
+// side from 880 (the split-page threshold), loading included; under it one
+// shows at a time, the event on its own route with its own title row. A list
+// that is empty or failed takes the whole body, its state centred in the
+// space left. Under 744 the phone layout is kept as drawn.
 import clsx from "clsx";
 import { Calendar } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import {
   AppPage,
-  PageBody,
-  PageHeader,
   PageState,
   PageToolbar,
 } from "@/components/dashboard/page-scaffold";
@@ -28,9 +26,9 @@ import {
   type EventFilter,
 } from "@/controllers/use-events";
 import type { EventItem } from "@/models/entities/live";
-import { EventDetail, RsvpChips } from "./EventDetail";
+import { EventDetail, EventDetailSkeleton, RsvpChips } from "./EventDetail";
 import { EventCard, EventRow } from "./live-parts";
-import { HeaderAction, SPLIT_LIST } from "./live-page";
+import { ItemTitleRow, LivePageHeader, SPLIT_LIST } from "./live-page";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -61,7 +59,7 @@ function Chips({
     <div
       role="group"
       aria-label="Filter events"
-      className="mt-[3px] flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
+      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {[
         ...(filter.kind === "fashionWeek"
@@ -88,20 +86,27 @@ const HOST = (
 );
 
 function ListSkeleton() {
+  // Mirrors the list: the next event's card, then the rows (two across
+  // from 744 to 879, where the list has the width to itself).
   return (
     <div aria-hidden data-testid="events-skeleton" className="mt-4 md:mt-0">
-      <Skeleton kind="media" className="h-[189px] rounded-2xl" />
+      <Skeleton
+        kind="media"
+        className="h-[189px] rounded-2xl md:max-[879px]:h-[240px]"
+      />
       <SkeletonBlock className="mt-4 h-2.5 w-[120px] rounded-pill" />
       <SkeletonBlock className="mt-3 h-2 w-[80px] rounded-pill" />
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="mt-5 flex items-center gap-3">
-          <SkeletonBlock className="size-8 rounded-xl" />
-          <div className="flex flex-1 flex-col gap-2">
-            <SkeletonBlock className="h-2.5 rounded-pill" />
-            <SkeletonBlock className="h-2 w-[60px] rounded-pill" />
+      <div className="md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:block">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="mt-5 flex items-center gap-3">
+            <SkeletonBlock className="size-8 rounded-xl" />
+            <div className="flex flex-1 flex-col gap-2">
+              <SkeletonBlock className="h-2.5 rounded-pill" />
+              <SkeletonBlock className="h-2 w-[60px] rounded-pill" />
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -133,48 +138,49 @@ export function EventsScreen({
   );
   const actions = useEventActions(apply);
 
-  const ready = list.state.status === "ready" ? list.state.data : null;
-  const single = !ready || ready.length === 0;
-  const listless = single && !selectedId;
-  const router = useRouter();
+  const status = list.state.status;
+  const ready = status === "ready" ? list.state.data : null;
+  const none = ready !== null && ready.length === 0;
+  // The page is one state (no list, no pane) when the list failed or came
+  // back empty and no event is in the address; loading draws the split.
+  const listless = !selectedId && (status === "error" || none);
+  const filtered = filter.kind !== "all";
+  // The chips show with the list and while it loads (off), and with an
+  // empty filtered list so another can be picked; a failed or empty
+  // unfiltered list drops them, as Runways and Fashion Weeks do.
+  const chips = status === "loading" || (ready !== null && (!none || filtered));
 
   const [featured, ...rest] = ready ?? [];
   return (
     <AppPage fill={!listless}>
       <div
         data-testid="events"
-        data-state={ready ? (listless ? "empty" : "ready") : list.state.status}
+        data-state={ready ? (none ? "empty" : "ready") : status}
         className="flex min-h-0 flex-1 flex-col"
       >
         {/* On an event's own route under 880 the event is the page. */}
         <div
           className={clsx(
-            "relative flex shrink-0 flex-col",
+            "flex shrink-0 flex-col",
             selectedId && "hidden min-[880px]:flex",
           )}
         >
-          <PageHeader
+          <LivePageHeader
             title="Events"
-            back={{
-              label: "Back to runways",
-              onBack: () => router.push("/dashboard/live"),
-            }}
+            back={{ label: "Back to runways", href: "/dashboard/live" }}
+            action={HOST}
           />
-          <HeaderAction>{HOST}</HeaderAction>
-          <PageToolbar>
-            <Chips
-              filter={filter}
-              onChange={setFilter}
-              disabled={list.state.status === "loading"}
-            />
-          </PageToolbar>
+          {chips ? (
+            <PageToolbar className="max-md:px-4">
+              <Chips
+                filter={filter}
+                onChange={setFilter}
+                disabled={status === "loading"}
+              />
+            </PageToolbar>
+          ) : null}
         </div>
-        {listless && list.state.status === "loading" ? (
-          <PageBody className="px-4 md:px-0">
-            <ListSkeleton />
-          </PageBody>
-        ) : null}
-        {listless && list.state.status === "error" ? (
+        {listless && status === "error" ? (
           <PageState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -186,7 +192,7 @@ export function EventsScreen({
             />
           </PageState>
         ) : null}
-        {listless && ready && filter.kind !== "all" ? (
+        {listless && none && filtered ? (
           <PageState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -199,7 +205,7 @@ export function EventsScreen({
             />
           </PageState>
         ) : null}
-        {listless && ready && filter.kind === "all" ? (
+        {listless && none && !filtered ? (
           <PageState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -214,6 +220,7 @@ export function EventsScreen({
         ) : null}
         {listless ? null : (
           <div
+            data-testid="events-split"
             className={clsx(
               "flex min-h-0 w-full flex-1 min-[880px]:gap-8",
               // on an item's own route under 880 the header is hidden
@@ -229,8 +236,8 @@ export function EventsScreen({
                 selectedId && "hidden min-[880px]:block",
               )}
             >
-              {list.state.status === "loading" ? <ListSkeleton /> : null}
-              {list.state.status === "error" ? (
+              {status === "loading" ? <ListSkeleton /> : null}
+              {status === "error" ? (
                 <AdsStateMessage
                   bodyClassName="max-w-[280px]"
                   kind={list.state.offline ? "offline" : "error"}
@@ -241,12 +248,12 @@ export function EventsScreen({
                   onAction={list.reload}
                 />
               ) : null}
-              {ready && single ? (
+              {none ? (
                 <p className="px-2 py-16 text-center text-body text-text-2">
                   No events match this filter
                 </p>
               ) : null}
-              {ready && !single ? (
+              {ready && !none ? (
                 <>
                   <div className="mt-4 md:mt-0">
                     <EventCard
@@ -261,12 +268,13 @@ export function EventsScreen({
                       }
                     />
                   </div>
+                  {/* Two rows across while the list has the width to itself. */}
                   <ul
-                    className="mt-5 flex flex-col"
+                    className="mt-5 flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex"
                     aria-label="Upcoming events"
                   >
                     {rest.map((event) => (
-                      <li key={event.id}>
+                      <li key={event.id} className="min-w-0">
                         <EventRow
                           event={event}
                           href={`${EVENTS_HOME}/${event.id}`}
@@ -288,13 +296,24 @@ export function EventsScreen({
                   : "hidden min-[880px]:flex min-[880px]:flex-col",
               )}
             >
-              <EventDetail
-                state={detail.state}
-                onRetry={detail.reload}
-                onRsvp={(e, next) => void actions.rsvp(e, next)}
-                onFollow={(e, on) => void actions.follow(e, on)}
-                failure={actions.failed}
-              />
+              {selectedId ? (
+                <ItemTitleRow
+                  title="Event"
+                  back={{ label: "Back to events", href: EVENTS_HOME }}
+                  phone="hidden"
+                />
+              ) : null}
+              {status === "loading" && !selectedId ? (
+                <EventDetailSkeleton />
+              ) : (
+                <EventDetail
+                  state={detail.state}
+                  onRetry={detail.reload}
+                  onRsvp={(e, next) => void actions.rsvp(e, next)}
+                  onFollow={(e, on) => void actions.follow(e, on)}
+                  failure={actions.failed}
+                />
+              )}
             </section>
           </div>
         )}

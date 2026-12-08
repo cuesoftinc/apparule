@@ -3,18 +3,16 @@
 // Fashion Weeks (LV9 with LV10, pages.md D-7 `/app/fashion-weeks`): the weeks
 // on the left, the chosen week with its runways and events on the right. On
 // the desktop scaffold the two sit side by side from 880 (the split-page
-// threshold); under it one shows at a time, the week on its own route. A
-// list that is loading, empty or failed takes the whole body, its state
-// centred in the space left.
+// threshold), loading included; under it one shows at a time, the week on
+// its own route with its own title row. A list that is empty or failed takes
+// the whole body, its state centred in the space left. Under 744 the phone
+// layout is kept as drawn.
 import clsx from "clsx";
 import { Calendar } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import {
   AppPage,
-  PageBody,
-  PageHeader,
   PageState,
   PageToolbar,
 } from "@/components/dashboard/page-scaffold";
@@ -30,7 +28,7 @@ import {
   SectionHead,
   TileGrid,
 } from "./live-parts";
-import { PaneTitleRow, SPLIT_LIST } from "./live-page";
+import { ItemTitleRow, LivePageHeader, SPLIT_LIST } from "./live-page";
 
 const HOME = "/dashboard/fashion-weeks";
 
@@ -63,7 +61,7 @@ function Chips({
     <div
       role="group"
       aria-label="Filter fashion weeks"
-      className="mt-[3px] flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
+      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {FILTERS.map((f) => (
         <ChoiceChip
@@ -81,30 +79,22 @@ function Chips({
 }
 
 function ListSkeleton() {
+  // Mirrors the cards: cover, name, line and counts, one gap apart (two
+  // across from 744 to 879, where the list has the width to itself).
   return (
     <div
       aria-hidden
       data-testid="fashion-weeks-skeleton"
-      className="mt-4 md:mt-0"
+      className="mt-4 md:mt-0 md:grid md:grid-cols-2 md:gap-4 min-[880px]:flex min-[880px]:flex-col"
     >
       {[0, 1].map((i) => (
-        <div key={i} className={i ? "mt-6" : undefined}>
+        <div key={i} className={i ? "mt-6 md:mt-0" : undefined}>
           <Skeleton kind="media" className="h-[140px] rounded-2xl" />
           <SkeletonBlock className="mt-3 h-2.5 w-[120px] rounded-pill" />
           <SkeletonBlock className="mt-3 h-2 w-[86px] rounded-pill" />
+          <SkeletonBlock className="mt-3 hidden h-2 w-[110px] rounded-pill md:block" />
         </div>
       ))}
-    </div>
-  );
-}
-
-function PaneHeader({ title }: { title: string }) {
-  return (
-    <div className="-mx-4 md:mx-0">
-      <PaneTitleRow
-        title={title}
-        back={{ label: "Back to fashion weeks", href: HOME }}
-      />
     </div>
   );
 }
@@ -114,7 +104,7 @@ function PaneSkeleton() {
     <div
       aria-hidden
       data-testid="fashion-week-skeleton"
-      className="mt-2 min-[880px]:mt-0"
+      className="mt-2 md:mt-0"
     >
       <Skeleton kind="media" className="h-[140px] rounded-2xl md:h-[240px]" />
       <SkeletonBlock className="mt-3 h-2.5 w-[120px] rounded-pill" />
@@ -138,9 +128,12 @@ function PaneSkeleton() {
 function WeekPane({
   state,
   onRetry,
+  own,
 }: {
   state: Load<FashionWeek | null>;
   onRetry: () => void;
+  /** The week's own route: its title row is the page's under 880. */
+  own: boolean;
 }) {
   const [tab, setTab] = useState<"runways" | "events">("runways");
   const runwaysRef = useRef<HTMLElement>(null);
@@ -158,13 +151,19 @@ function WeekPane({
   };
 
   const week = state.status === "ready" ? state.data : null;
+  const shows = (week?.runways?.length ?? 0) + (week?.events?.length ?? 0);
   return (
     <div
       data-testid="fashion-week"
       data-state={state.status === "ready" && !week ? "denied" : state.status}
-      className="flex min-h-screen flex-col px-4 min-[880px]:min-h-0 min-[880px]:shrink-0 min-[880px]:grow md:px-0"
+      className="flex min-h-screen flex-col px-4 md:min-h-0 md:flex-1 md:px-0 min-[880px]:shrink-0 min-[880px]:grow"
     >
-      <PaneHeader title="Fashion Week" />
+      {own ? (
+        <ItemTitleRow
+          title="Fashion Week"
+          back={{ label: "Back to fashion weeks", href: HOME }}
+        />
+      ) : null}
       {state.status === "loading" ? <PaneSkeleton /> : null}
       {state.status === "error" ? (
         <AdsStateMessage
@@ -194,18 +193,19 @@ function WeekPane({
           <FashionWeekCard
             week={week}
             tall
-            onShowRunways={() => go("runways")}
+            // View Shows only where there are shows to jump to
+            onShowRunways={shows > 0 ? () => go("runways") : undefined}
           />
-          {(week.runways?.length ?? 0) + (week.events?.length ?? 0) === 0 ? (
+          {shows === 0 ? (
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Calendar}
-              className="mt-16"
+              className="mt-16 md:my-auto"
               title="No runways or events yet"
               body="Designers add their shows here as the dates get closer."
-              actionLabel="Browse Fashion Weeks"
-              actionHref={HOME}
+              actionLabel="Browse Events"
+              actionHref="/dashboard/events"
             />
           ) : (
             <>
@@ -282,22 +282,28 @@ export function FashionWeeksScreen({
 }) {
   const list = useFashionWeeks();
   const [filter, setFilter] = useState<WeekFilter>("all");
-  const weeks = list.state.status === "ready" ? list.state.data : null;
+  const status = list.state.status;
+  const weeks = status === "ready" ? list.state.data : null;
   const shown = weeks?.filter((w) => matches(w, filter)) ?? [];
   const slug = selectedSlug ?? shown[0]?.slug ?? null;
   const detail = useFashionWeek(slug);
 
-  const listless = list.state.status !== "ready" || weeks?.length === 0;
-  const alone = listless && !selectedSlug;
-  const router = useRouter();
+  const none = weeks !== null && weeks.length === 0;
+  const unmatched = weeks !== null && !none && shown.length === 0;
+  // The page is one state (no list, no pane) when the list failed, is
+  // empty or the filter matches nothing, and no week is in the address;
+  // loading draws the split.
+  const listless = !selectedSlug && (status === "error" || none || unmatched);
+  // The chips show with the list and while it loads (off), and with a
+  // filter that matches nothing so another can be picked; a failed or
+  // empty list drops them, as Runways and Events do.
+  const chips = status === "loading" || (weeks !== null && !none);
 
   return (
-    <AppPage fill={!alone}>
+    <AppPage fill={!listless}>
       <div
         data-testid="fashion-weeks"
-        data-state={
-          weeks ? (weeks.length === 0 ? "empty" : "ready") : list.state.status
-        }
+        data-state={weeks ? (none ? "empty" : "ready") : status}
         className="flex min-h-0 flex-1 flex-col"
       >
         {/* On a week's own route under 880 the week is the page. */}
@@ -307,29 +313,21 @@ export function FashionWeeksScreen({
             selectedSlug && "hidden min-[880px]:flex",
           )}
         >
-          <PageHeader
+          <LivePageHeader
             title="Fashion Weeks"
-            back={{
-              label: "Back to runways",
-              onBack: () => router.push("/dashboard/live"),
-            }}
+            back={{ label: "Back to runways", href: "/dashboard/live" }}
           />
-          {weeks?.length === 0 && !selectedSlug ? null : (
-            <PageToolbar>
+          {chips ? (
+            <PageToolbar className="max-md:px-4">
               <Chips
-                filter={list.state.status === "ready" ? filter : "all"}
+                filter={weeks ? filter : "all"}
                 onChange={setFilter}
-                disabled={list.state.status !== "ready"}
+                disabled={!weeks}
               />
             </PageToolbar>
-          )}
+          ) : null}
         </div>
-        {alone && list.state.status === "loading" ? (
-          <PageBody className="px-4 md:px-0">
-            <ListSkeleton />
-          </PageBody>
-        ) : null}
-        {alone && list.state.status === "error" ? (
+        {listless && status === "error" ? (
           <PageState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -341,7 +339,7 @@ export function FashionWeeksScreen({
             />
           </PageState>
         ) : null}
-        {alone && weeks?.length === 0 ? (
+        {listless && none ? (
           <PageState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -354,8 +352,22 @@ export function FashionWeeksScreen({
             />
           </PageState>
         ) : null}
-        {alone ? null : (
+        {listless && unmatched ? (
+          <PageState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind="empty"
+              icon={Calendar}
+              title="No fashion weeks match this filter"
+              body="Try another country, or see every week."
+              actionLabel="Show All Fashion Weeks"
+              onAction={() => setFilter("all")}
+            />
+          </PageState>
+        ) : null}
+        {listless ? null : (
           <div
+            data-testid="fashion-weeks-split"
             className={clsx(
               "flex min-h-0 w-full flex-1 min-[880px]:gap-8",
               // on an item's own route under 880 the header is hidden
@@ -371,8 +383,8 @@ export function FashionWeeksScreen({
                 selectedSlug && "hidden min-[880px]:block",
               )}
             >
-              {list.state.status === "loading" ? <ListSkeleton /> : null}
-              {list.state.status === "error" ? (
+              {status === "loading" ? <ListSkeleton /> : null}
+              {status === "error" ? (
                 <AdsStateMessage
                   bodyClassName="max-w-[280px]"
                   kind={list.state.offline ? "offline" : "error"}
@@ -394,7 +406,8 @@ export function FashionWeeksScreen({
                         <FashionWeekCard
                           week={week}
                           href={`${HOME}/${week.slug}`}
-                          selected={week.slug === slug}
+                          selected={week.slug === selectedSlug}
+                          paneSelected={!selectedSlug && week.slug === slug}
                         />
                       </li>
                     ))}
@@ -404,7 +417,7 @@ export function FashionWeeksScreen({
                       No fashion weeks match this filter
                     </p>
                   ) : null}
-                  <p className="mt-6 px-1 pb-6 text-micro text-text-2">
+                  <p className="mt-6 px-1 text-micro text-text-2 min-[880px]:pb-6">
                     Dates come from each organiser&rsquo;s public calendar.
                   </p>
                 </>
@@ -420,7 +433,15 @@ export function FashionWeeksScreen({
                   : "hidden min-[880px]:flex min-[880px]:flex-col",
               )}
             >
-              <WeekPane state={detail.state} onRetry={detail.reload} />
+              <WeekPane
+                state={
+                  status === "loading" && !selectedSlug
+                    ? { status: "loading" }
+                    : detail.state
+                }
+                onRetry={detail.reload}
+                own={Boolean(selectedSlug)}
+              />
             </section>
           </div>
         )}

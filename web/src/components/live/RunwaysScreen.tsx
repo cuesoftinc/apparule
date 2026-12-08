@@ -4,10 +4,10 @@
 // Replays as tiles, then the Fashion Weeks. Loading, empty and error replace
 // the page below the header. From 744 it is a desktop page on the scaffold:
 // the title at the content edge, the tiles a grid across the column and the
-// fashion weeks side by side; states centre in the space left.
+// fashion weeks side by side; states centre in the space left. Under 744
+// the phone layout is kept as drawn.
 import clsx from "clsx";
 import { Radio } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
@@ -18,11 +18,11 @@ import { useRunways, type RunwaysData } from "@/controllers/use-live";
 import {
   AppPage,
   PageBody,
-  PageHeader,
   PageState,
   PageToolbar,
 } from "@/components/dashboard/page-scaffold";
 import { FashionWeekCard, LiveTile, SectionHead, TileGrid } from "./live-parts";
+import { LivePageHeader } from "./live-page";
 
 type Filter = "all" | "live" | "upcoming" | "replays";
 
@@ -58,7 +58,7 @@ function Chips({
     <div
       role="group"
       aria-label="Filter runways"
-      className="mt-[3px] flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mt-0 md:px-0"
+      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map((f) => (
         <ChoiceChip
@@ -103,17 +103,21 @@ function RunwaysSkeleton() {
       <div className={clsx(head, "mt-6 md:mt-8")}>
         <SkeletonBlock className="h-2.5 w-[86px] rounded-pill" />
       </div>
+      {/* The week cards: cover, name, line and counts, one gap apart. */}
       <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <Skeleton
+          <div
             key={i}
-            kind="media"
             className={clsx(
-              "h-[140px] rounded-2xl",
               i === 1 && "max-md:hidden",
               i === 2 && "max-lg:hidden",
             )}
-          />
+          >
+            <Skeleton kind="media" className="h-[140px] rounded-2xl" />
+            <SkeletonBlock className="mt-3 hidden h-2.5 w-[120px] rounded-pill md:block" />
+            <SkeletonBlock className="mt-3 hidden h-2 w-[86px] rounded-pill md:block" />
+            <SkeletonBlock className="mt-3 hidden h-2 w-[110px] rounded-pill md:block" />
+          </div>
         ))}
       </div>
     </div>
@@ -172,7 +176,7 @@ function Loaded({
   ];
   return (
     <>
-      <PageToolbar label="Runways filters">
+      <PageToolbar label="Runways filters" className="max-md:px-4">
         <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
       </PageToolbar>
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0 md:[&>section:first-of-type>div:first-child]:mt-0">
@@ -236,7 +240,6 @@ const initialFilter = (show: string | undefined): Filter =>
   show === "live" || show === "upcoming" || show === "replays" ? show : "all";
 
 export function RunwaysScreen({ initial }: { initial?: string }) {
-  const router = useRouter();
   const { state, reload } = useRunways();
   const liveOn = useCapability("live");
   const [picked, setFilter] = useState<Filter>(initialFilter(initial));
@@ -258,16 +261,13 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
         data-state={noRunways ? "empty" : state.status}
         className="flex flex-1 flex-col"
       >
-        <PageHeader
+        <LivePageHeader
           title="Runways"
-          back={{
-            label: "Back to Explore",
-            onBack: () => router.push("/dashboard/explore"),
-          }}
+          back={{ label: "Back to Explore", href: "/dashboard/explore" }}
         />
         {state.status === "loading" ? (
           <>
-            <PageToolbar label="Runways filters">
+            <PageToolbar label="Runways filters" className="max-md:px-4">
               <Chips filter="all" onChange={() => undefined} disabled />
             </PageToolbar>
             <PageBody>
