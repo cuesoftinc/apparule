@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/features/profile/presentation/delete_confirm_screen
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Settings · Delete Account (Figma 68:870 iOS, 69:912 Android): the 30-day
 /// grace copy, the "What Gets Deleted" label over four flat info rows and the
@@ -36,6 +38,9 @@ class DeleteAccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+
+    Future<bool> open(String url) =>
+        launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
@@ -111,10 +116,28 @@ class DeleteAccountScreen extends ConsumerWidget {
                       detail: l10n.deleteAccountMessagesDetail,
                     ),
                   ],
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.deleteAccountKeptLabel,
+                      style: typography.label.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
                   Text(
                     l10n.deleteAccountRetentionNote,
                     style: typography.caption.copyWith(
                       color: colors.textSecondary,
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Button(
+                      label: l10n.deleteAccountKeptLink,
+                      kind: ButtonKind.ghost,
+                      size: ButtonSize.sm,
+                      onPressed: () => open(kDeleteAccountKeptUrl),
                     ),
                   ),
                 ],

@@ -145,6 +145,11 @@ describe("Delete Your Apparule Account", () => {
       /status NOT IN \('delivered', 'refunded', 'declined', 'cancelled'\)\)\s+OR EXISTS \(SELECT 1 FROM payout p[^`]*p\.state = 'pending'/,
     ],
     [
+      "While a report about your account or what you posted is under review, or a report’s evidence is still held, the deletion waits",
+      "api/common/internal/sweep/sweep.go",
+      /var settledDeletion = dueDeletion \+ ` AND NOT ` \+ underReview/,
+    ],
+    [
       "we also end Apparule’s access to your Apple ID",
       "api/common/internal/sweep/sweep.go",
       /s\.Services\.RevokeAppleOnPurge\(ctx, d\.id, d\.sealed\)/,

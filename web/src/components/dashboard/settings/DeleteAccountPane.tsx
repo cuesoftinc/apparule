@@ -3,10 +3,12 @@
 // Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
 // The account is removed after 30 days; signing in before then cancels it.
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Heart, Image as ImageIcon, Send, User } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import { DELETED, KEPT_NOTE } from "@/lib/account-deletion";
+import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
+import { DELETE_ACCOUNT_PATH } from "@/lib/support";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -119,7 +121,16 @@ export function DeleteAccountPane() {
               ))}
             </ul>
           )}
+          <h2 className="pt-1 text-caption font-semibold text-text-2">
+            What Is Kept
+          </h2>
           <p className="text-caption text-text-2">{KEPT_NOTE}</p>
+          <Link
+            href={`${DELETE_ACCOUNT_PATH}#${KEPT_ANCHOR}`}
+            className="cursor-pointer self-start text-caption font-semibold text-link hover:underline"
+          >
+            Read the Account Deletion Page
+          </Link>
           <div className="mt-auto flex flex-col gap-3 pt-10">
             <Button
               kind="destructive"

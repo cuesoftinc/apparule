@@ -8,9 +8,11 @@ import {
   DELETED,
   DELETION_GRACE_DAYS,
   KEPT,
+  KEPT_ANCHOR,
   KEPT_NOTE,
   WITHDRAW_NOTE,
 } from "./account-deletion";
+import { APP_DELETE_ACCOUNT_URL } from "./support";
 
 const REPO = resolve(__dirname, "../../..");
 const read = (path: string) => readFileSync(join(REPO, path), "utf8");
@@ -70,7 +72,7 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
     [DELETION_TESTS, /func TestDeletingADesignerRemovesTheEventsTheyHost/],
     [
       PURGE,
-      /\{"events", `DELETE FROM event WHERE created_by = \$1::uuid OR host_id = \$2::uuid`/,
+      /\{"events", `DELETE FROM event x WHERE \(x\.created_by = \$1::uuid OR x\.host_id = \$2::uuid\) AND NOT ` \+ heldSubject\("event"\)/,
     ],
   ],
   messages: [
@@ -140,8 +142,14 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
   reports: [
     [
       PURGE,
-      /UPDATE report SET subject_preview = '\{"text": ""\}' WHERE subject_account_id = \$1::uuid/,
+      /UPDATE report r SET subject_preview = '\{"text": ""\}' WHERE \(r\.subject_account_id = \$1::uuid/,
     ],
+    // A report under review, or evidence held, makes the purge wait.
+    [
+      "api/common/internal/sweep/sweep.go",
+      /var settledDeletion = dueDeletion \+ ` AND NOT ` \+ underReview/,
+    ],
+    [DELETION_TESTS, /func TestAReportedAccountsDeletionWaitsForTheReview/],
     [
       "api/common/internal/repository/report_subjects.go",
       /const EvidenceHoldDays = 30/,
@@ -192,6 +200,22 @@ const WORDS: Record<string, string[]> = {
     "deleted within 30 days of the report",
   ],
   copies: ["no more than 30 days", "up to 7 more days"],
+};
+
+// The words each kept fact's short line, which both screens show, must keep.
+const SHORT_WORDS: Record<string, string[]> = {
+  records: [
+    "Orders, payments, payouts and sponsored post charges",
+    "for as long as the law requires",
+    "without your address or measurements",
+  ],
+  anonymous: ["anonymous Deleted user"],
+  threads: ["stay until 30 days after it closes"],
+  reports: [
+    "stay as safety records without your name",
+    "evidence copies are deleted within 30 days",
+  ],
+  copies: ["up to 30 days", "up to 7 more days"],
 };
 
 const ARB_ROWS = {
@@ -252,6 +276,40 @@ describe("what deletion removes and keeps", () => {
 
   it("keeps the address and measurements off the kept records", () => {
     expect(KEPT_NOTE).toContain("without your address or measurements");
+  });
+
+  it("gives every kept fact on both screens", () => {
+    const keys = Object.keys(KEPT);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const [key, fact] of Object.entries(KEPT)) {
+      expect(fact.short.length, key).toBeGreaterThan(0);
+      expect(KEPT_NOTE, key).toContain(fact.short);
+      for (const words of SHORT_WORDS[key] ?? [])
+        expect(fact.short).toContain(words);
+      expect(
+        SHORT_WORDS[key]?.length,
+        `short words for ${key}`,
+      ).toBeGreaterThan(0);
+    }
+    expect(Object.keys(SHORT_WORDS).sort()).toEqual([...keys].sort());
+  });
+
+  it("links the screens to the kept list of the public page", () => {
+    expect(read("web/src/components/landing/DeleteAccountPage.tsx")).toMatch(
+      /\{ id: KEPT_ANCHOR, mark: "neutral" as const, \.\.\.page\.kept \}/,
+    );
+    expect(KEPT_ANCHOR).toBe("kept-heading");
+    const screen = read(
+      "mobile/flutter/lib/src/features/profile/presentation/delete_account_screen.dart",
+    );
+    expect(screen).toContain("l10n.deleteAccountKeptLabel");
+    expect(screen).toContain("l10n.deleteAccountRetentionNote");
+    expect(screen).toContain("open(kDeleteAccountKeptUrl)");
+    expect(read("mobile/flutter/lib/src/core/support_link.dart")).toContain(
+      `const String kDeleteAccountKeptUrl =\n    '${APP_DELETE_ACCOUNT_URL}#${KEPT_ANCHOR}';`,
+    );
+    expect(arb("deleteAccountKeptLabel")).toBe("What Is Kept");
+    expect(arb("deleteAccountKeptLink")).toBe("Read the Account Deletion Page");
   });
 });
 

@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { KEPT_ANCHOR } from "@/lib/account-deletion";
 import { ty } from "./landing-type";
 import { DELETE_PAGE } from "./public-pages-content";
 import { PublicPage } from "./PublicPage";
@@ -66,7 +67,7 @@ export function DeleteAccountPage() {
         <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-4">
           {[
             { id: "deleted-heading", mark: "check" as const, ...page.deleted },
-            { id: "kept-heading", mark: "neutral" as const, ...page.kept },
+            { id: KEPT_ANCHOR, mark: "neutral" as const, ...page.kept },
           ].map((group) => (
             <div key={group.id} className="flex min-w-0 flex-col gap-4">
               <h2 id={group.id} className={ty("heading")}>

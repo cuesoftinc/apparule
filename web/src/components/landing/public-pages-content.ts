@@ -109,6 +109,10 @@ export const DELETE_PAGE = {
         body: "You can’t delete your account while an order is open or a payout is pending. Finish or cancel it first.",
       },
       {
+        title: "Safety reviews come first",
+        body: "While a report about your account or what you posted is under review, or a report’s evidence is still held, the deletion waits and goes ahead once that ends.",
+      },
+      {
         title: "Apple sign-in is ended",
         body: "If you signed in with Apple, we also end Apparule’s access to your Apple ID.",
       },

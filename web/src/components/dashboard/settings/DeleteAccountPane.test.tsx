@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DELETED, KEPT_NOTE } from "@/lib/account-deletion";
+import { DELETED, KEPT, KEPT_NOTE } from "@/lib/account-deletion";
 import { push, replace, settingsData } from "./settings-test-utils";
 
 let data = settingsData();
@@ -24,6 +24,28 @@ beforeEach(() => {
 });
 
 describe("DeleteAccountPane", () => {
+  it("says everything that is kept and links the full list", () => {
+    render(<DeleteAccountPane />);
+    expect(
+      screen.getByRole("heading", { name: "What Is Kept" }),
+    ).toBeInTheDocument();
+    const note = screen.getByText(KEPT_NOTE).textContent ?? "";
+    for (const [key, fact] of Object.entries(KEPT))
+      expect(note, key).toContain(fact.short);
+    for (const words of [
+      "Orders, payments, payouts and sponsored post charges",
+      "anonymous Deleted user",
+      "messages stay until 30 days after it closes",
+      "Reports others made about you stay as safety records",
+      "evidence copies are deleted within 30 days",
+      "Server logs last up to 30 days",
+    ])
+      expect(note).toContain(words);
+    expect(
+      screen.getByRole("link", { name: "Read the Account Deletion Page" }),
+    ).toHaveAttribute("href", "/delete-account#kept-heading");
+  });
+
   it("lists what gets deleted with both buttons", () => {
     render(<DeleteAccountPane />);
     expect(screen.getByText("What Gets Deleted")).toBeInTheDocument();

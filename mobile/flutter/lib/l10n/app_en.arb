@@ -1346,7 +1346,12 @@
   "deleteAccountActivityDetail": "Posts, stories, likes, saves, comments and who you follow.",
   "deleteAccountMessagesTitle": "Messages you sent",
   "deleteAccountMessagesDetail": "Their words and photos are erased from every chat.",
-  "deleteAccountRetentionNote": "Orders, payments, payouts and sponsored post charges stay as records under the name Deleted user, without your address or measurements, for as long as the law requires.",
+  "deleteAccountKeptLabel": "What Is Kept",
+  "deleteAccountRetentionNote": "Orders, payments, payouts and sponsored post charges stay as records for as long as the law requires, without your address or measurements. On those records your account is an anonymous Deleted user. An order’s messages stay until 30 days after it closes. Reports others made about you stay as safety records without your name, and their evidence copies are deleted within 30 days. Server logs last up to 30 days, and deleted files stay in a recovery copy for up to 7 more days.",
+  "deleteAccountKeptLink": "Read the Account Deletion Page",
+  "@deleteAccountKeptLink": {
+    "description": "Delete Account: opens the public deletion page at its What Is Kept list (kDeleteAccountKeptUrl)."
+  },
   "deleteAccountDelete": "Delete My Account",
   "deleteAccountKeep": "Keep My Account",
   "deleteAccountLoadFailedTitle": "Couldn’t load your account",
