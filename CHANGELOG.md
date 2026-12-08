@@ -542,6 +542,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Web Campaign Review result titles use Title Case like the app.
+- Ad refund notices in USD, GBP or EUR now reach push and email.
 - Deleting a designer who bought a boost now finishes.
 - Sign-in refuses a return path that leads to another site.
 - Messages switch in Settings silences direct, group and request messages.

@@ -32,6 +32,6 @@
         "display_name": { "type": "string" }
       }
     },
-    "money": { "$ref": "defs.schema.json#/$defs/money" }
+    "money": { "$ref": "defs.schema.json#/$defs/money_any", "description": "The amount of a money event, in its own currency (an ad charged or refunded in USD, GBP or EUR, an order in its request's currency)." }
   }
 }
