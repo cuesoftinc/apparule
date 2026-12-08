@@ -121,7 +121,11 @@ export function deviceMin(
 ): number {
   if (width < 744) return 260;
   if (width < 1180) return size === "single" ? 300 : 280;
-  return size === "single" ? Math.min(340, (height - 112) / 2.1) : 300;
+  // single: 340, or what the viewport under the 64 px nav holds with the
+  // frame's 56 px control row and 16 px above and below (frame 411 by 869)
+  return size === "single"
+    ? Math.min(340, ((height - 64 - 56 - 32) * 411) / 869)
+    : 300;
 }
 
 /**
