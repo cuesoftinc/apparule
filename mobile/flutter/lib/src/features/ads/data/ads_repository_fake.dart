@@ -105,18 +105,19 @@ class AdsRepositoryFake implements AdsRepository {
   );
 
   @override
-  Future<RateCard> rateCard({String? currency}) async => const RateCard(
-    currency: 'NGN',
-    currencies: <AdCurrency>[
-      AdCurrency(code: 'NGN', provider: 'paystack', available: true),
-      AdCurrency(code: 'USD', provider: 'stripe', available: true),
-      AdCurrency(code: 'GBP', provider: 'stripe', available: true),
-      AdCurrency(code: 'EUR', provider: 'stripe', available: true),
-    ],
-    minimumMinor: minimumMinor,
-    feedCpmMinor: _cpmMinor,
-    storyCpmMinor: 300000,
-  );
+  Future<RateCard> rateCard({String? currency, String? region}) async =>
+      const RateCard(
+        currency: 'NGN',
+        currencies: <AdCurrency>[
+          AdCurrency(code: 'NGN', provider: 'paystack', available: true),
+          AdCurrency(code: 'USD', provider: 'stripe', available: true),
+          AdCurrency(code: 'GBP', provider: 'stripe', available: true),
+          AdCurrency(code: 'EUR', provider: 'stripe', available: true),
+        ],
+        minimumMinor: minimumMinor,
+        feedCpmMinor: _cpmMinor,
+        storyCpmMinor: 300000,
+      );
 
   Campaign _swap(String id, Campaign Function(Campaign c) change) {
     final i = _all.indexWhere((c) => c.id == id);

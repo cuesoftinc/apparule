@@ -9,6 +9,9 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
+import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -149,7 +152,29 @@ Future<void> _frames(WidgetTester tester) async {
   }
 }
 
-Future<void> _openOnPhone(WidgetTester tester, _Engine engine) async {
+/// A look the designer has said nothing about yet and the server has no
+/// render for: nothing to try.
+class _NothingToTry extends TryOnRepositoryFake {
+  @override
+  Future<TryOnLook> look(String postId) async => TryOnLook(
+    id: postId,
+    designer: 'Awa Sarr Couture',
+    city: '',
+    title: 'Last look',
+    fabrics: const <TryOnFabric>[],
+    colours: const <TryOnColour>[],
+    fitPoints: const <TryOnFitPoint>[],
+    sizeLabel: '',
+    sizeNote: '',
+    leadDays: 14,
+  );
+}
+
+Future<void> _openOnPhone(
+  WidgetTester tester,
+  _Engine engine, {
+  TryOnRepository? tryOn,
+}) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -157,6 +182,7 @@ Future<void> _openOnPhone(WidgetTester tester, _Engine engine) async {
     const ReelsScreen(),
     reelRepository: engine.reels,
     postRepository: engine.posts,
+    tryOnRepository: tryOn,
     reducedMotion: true,
   );
   await _frames(tester);
@@ -185,6 +211,17 @@ void main() {
           engine.rig.requests.map((r) => r.options.path),
           contains('/api/v1/posts/$_reelId'),
         );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a look with nothing to try offers no Try On; Request '
+          'This Look stands alone', (tester) async {
+        await _openOnPhone(tester, _Engine(), tryOn: _NothingToTry());
+        await tester.tap(find.byType(LookTagChip).first);
+        await _frames(tester);
+
+        expect(find.text('Request This Look'), findsOneWidget);
+        expect(find.text('Try On'), findsNothing);
         expect(tester.takeException(), isNull);
       });
 

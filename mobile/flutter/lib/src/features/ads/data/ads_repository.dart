@@ -16,7 +16,9 @@ abstract class AdsRepository {
   Future<AdViewer> viewer();
 
   /// The prices, the minimum budget and the currencies the ads can be paid in.
-  Future<RateCard> rateCard({String? currency});
+  /// With no [currency] the card is in the account's own currency, else that
+  /// of [region] (the viewer's own region); none is ever assumed.
+  Future<RateCard> rateCard({String? currency, String? region});
 
   /// The reach for a budget over [days]; below the rate card minimum it
   /// says so. [startsAt] and [placements] refine what the engine prices.

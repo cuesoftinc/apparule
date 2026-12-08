@@ -19,6 +19,7 @@ import type {
   NotificationPrefs,
   PrivacyPrefs,
   OrderStatus,
+  PayoutBanks,
   Post,
   PublicProfile,
   Report,
@@ -274,6 +275,15 @@ const BANK_NAMES: Record<string, string> = {
   "011": "First Bank",
   "033": "UBA",
 };
+
+// The bank list as the payments provider names it, in the order the Select shows.
+const PAYOUT_BANKS = [
+  { code: "058", name: "Guaranty Trust Bank" },
+  { code: "044", name: "Access Bank" },
+  { code: "057", name: "Zenith Bank" },
+  { code: "011", name: "First Bank" },
+  { code: "033", name: "United Bank for Africa" },
+];
 
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
@@ -1974,6 +1984,31 @@ export class MockStore {
       account_name: account.display_name.toUpperCase(),
       bank_code: bankCode,
       account_number: accountNumber,
+    };
+  }
+
+  /**
+   * GET /designer/banks: payouts follow the profile's own country and reach
+   * Nigeria only today (the API's rule); anywhere else, or with no country,
+   * there is no bank list to submit.
+   */
+  payoutBanks(username: string): PayoutBanks {
+    const account = this.accountByUsername(username);
+    if (!this.designerByUsername(username)) {
+      throw new MockApiError(
+        "designer_profile_required",
+        "Enable a designer profile first",
+        403,
+      );
+    }
+    const country = (account.profile_location?.country ?? "").toUpperCase();
+    const available = country === "NG";
+    return {
+      country,
+      available,
+      items: available
+        ? PAYOUT_BANKS.map(({ code, name }) => ({ code, name, country }))
+        : [],
     };
   }
 

@@ -61,6 +61,48 @@ Map<String, Object?> error(String code) => {
 };
 
 void main() {
+  test("a rate card with no currency asks in the viewer's region, never "
+      'an assumed one; a named currency sends no region', () async {
+    final rec = RecordingDio(
+      (o, body) => jsonReply(200, {
+        'currency': o.queryParameters['currency'] ?? 'GHS',
+        'placements': [
+          {'placement': 'feed', 'cpm_minor': 1800, 'min_budget_minor': 9000},
+        ],
+        'min_budget_minor': 9000,
+        'supported_currencies': <Object?>[],
+      }),
+    );
+    final repo = AdsRepositoryApi(dio: rec.dio);
+    final card = await repo.rateCard(region: 'GH');
+    expect(card.currency, 'GHS');
+    expect(rec.requests.last.options.queryParameters, {'region': 'GH'});
+    await repo.rateCard(currency: 'GBP', region: 'GH');
+    expect(rec.requests.last.options.queryParameters, {'currency': 'GBP'});
+    await repo.rateCard();
+    expect(rec.requests.last.options.queryParameters, isEmpty);
+  });
+
+  test("a rate card with no currency of the advertiser's own reads as no "
+      'currency and no prices, with the currencies to choose', () async {
+    final rec = RecordingDio(
+      (o, body) => jsonReply(200, {
+        'currency': '',
+        'placements': <Object?>[],
+        'min_budget_minor': 0,
+        'supported_currencies': [
+          {'currency': 'NGN', 'provider': 'paystack', 'available': true},
+          {'currency': 'USD', 'provider': 'stripe', 'available': true},
+        ],
+      }),
+    );
+    final card = await AdsRepositoryApi(dio: rec.dio).rateCard(region: 'CH');
+    expect(card.currency, isEmpty);
+    expect(card.minimumMinor, 0);
+    expect(card.feedCpmMinor, 0);
+    expect(card.currencies.map((c) => c.code), ['NGN', 'USD']);
+  });
+
   test('a campaign reads with its dates, status, VAT and picture', () async {
     final rec = RecordingDio((o, body) {
       if (o.path == '/api/v1/ads/campaigns') {
@@ -298,6 +340,7 @@ void main() {
       'id': 'post-1',
       'kind': 'image',
       'caption': 'Agbada',
+      'currency': 'GBP',
       'style_tags': <String>[],
       'media': [
         {'id': 'm1', 'url': 'https://cdn.example.com/a.jpg', 'alt_text': 'a'},

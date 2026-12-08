@@ -7,12 +7,22 @@ import { baseAccount, push, showToast } from "./settings-test-utils";
 
 const resolveBank = vi.fn();
 const attachPayoutAccount = vi.fn();
+const banks = vi.fn();
+const NIGERIA = {
+  country: "NG",
+  available: true,
+  items: [
+    { code: "058", name: "Guaranty Trust Bank", country: "NG" },
+    { code: "044", name: "Access Bank", country: "NG" },
+  ],
+};
 const refreshAccount = vi.fn();
 let account = baseAccount({ designer: { enabled: true, kyc_complete: false } });
 vi.mock("@/models/repositories/designer-repo", () => ({
   designerRepo: {
     resolveBank: (...a: unknown[]) => resolveBank(...a),
     attachPayoutAccount: (...a: unknown[]) => attachPayoutAccount(...a),
+    banks: () => banks(),
   },
 }));
 vi.mock("@/auth/AuthContext", () => ({
@@ -32,12 +42,14 @@ const resolved = {
 };
 
 async function fill(number = "0123456789") {
-  await userEvent.type(screen.getByLabelText("Account Number"), number);
+  await userEvent.type(await screen.findByLabelText("Account Number"), number);
 }
 
 beforeEach(() => {
   resolveBank.mockReset();
   attachPayoutAccount.mockReset();
+  banks.mockReset();
+  banks.mockResolvedValue(NIGERIA);
   refreshAccount.mockReset();
   push.mockReset();
   showToast.mockReset();
@@ -45,9 +57,9 @@ beforeEach(() => {
 });
 
 describe("PayoutAccountPane", () => {
-  it("starts with Continue off and a 10 digits hint", () => {
+  it("starts with Continue off and a 10 digits hint", async () => {
     render(<PayoutAccountPane />);
-    expect(screen.getByText("10 digits")).toBeInTheDocument();
+    expect(await screen.findByText("10 digits")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     expect(screen.getByLabelText("Bank")).toHaveTextContent(
       "Guaranty Trust Bank",
@@ -139,6 +151,51 @@ describe("PayoutAccountPane", () => {
     expect(
       screen.getByRole("link", { name: "Contact Support" }),
     ).toHaveAttribute("href", "https://clients.cuesoft.io");
+  });
+
+  it("offers the API's banks for the profile's country", async () => {
+    render(<PayoutAccountPane />);
+    expect(await screen.findByLabelText("Bank")).toHaveTextContent(
+      "Guaranty Trust Bank",
+    );
+    expect(banks).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the country when the profile names none, with no bank list", async () => {
+    banks.mockResolvedValue({ country: "", available: false, items: [] });
+    render(<PayoutAccountPane />);
+    expect(
+      await screen.findByText("Add your country to set up payouts"),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Bank")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Account Number")).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Edit Location" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/settings/location");
+  });
+
+  it("says payouts don't reach a country yet instead of a form that can't submit", async () => {
+    banks.mockResolvedValue({ country: "GH", available: false, items: [] });
+    render(<PayoutAccountPane />);
+    expect(
+      await screen.findByText("Payouts aren’t available in Ghana yet"),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Bank")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers Try Again when the banks fail to load, which reads them again", async () => {
+    banks.mockRejectedValueOnce(new Error("down"));
+    render(<PayoutAccountPane />);
+    expect(
+      await screen.findByText("Your banks couldn’t be loaded"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByLabelText("Bank")).toBeInTheDocument();
+    expect(banks).toHaveBeenCalledTimes(2);
   });
 
   it("sends a customer to Become a Designer", async () => {

@@ -27,6 +27,16 @@ vi.mock("@/models/repositories/ads-repo", () => ({
 vi.mock("@/models/repositories/profiles-repo", () => ({
   profilesRepo: { posts: (...a: unknown[]) => posts(...a) },
 }));
+vi.mock("@/models/repositories/reference-repo", () => ({
+  referenceRepo: {
+    countries: () =>
+      Promise.resolve([
+        { code: "GH", name: "Ghana", currency: "GHS" },
+        { code: "JP", name: "Japan", currency: "JPY" },
+        { code: "NG", name: "Nigeria", currency: "NGN" },
+      ]),
+  },
+}));
 
 const account = {
   username: "amara.designs",
@@ -306,6 +316,49 @@ describe("AudienceStep (AD8)", () => {
     ).toBeInTheDocument();
   });
 
+  it("a new draft runs in the account's own country, by its name from the API", async () => {
+    authState.account = {
+      username: "amara.designs",
+      profile_location: { city: "", state: "", country: "JP" },
+    };
+    mount(<AudienceStep />);
+    expect(await screen.findByLabelText("Location")).toHaveTextContent("Japan");
+    await waitFor(() => expect(estimate).toHaveBeenCalled());
+    expect(estimate.mock.calls.at(-1)![0].audience.regions).toEqual([
+      { country: "JP" },
+    ]);
+  });
+
+  it("with no country on the account it runs in the viewer's region, else everywhere", async () => {
+    const language = vi.spyOn(navigator, "language", "get");
+    try {
+      authState.account = {
+        username: "amara.designs",
+        profile_location: null,
+      } as unknown as typeof account;
+      language.mockReturnValue("en-GH");
+      const view = mount(<AudienceStep />);
+      expect(await screen.findByLabelText("Location")).toHaveTextContent(
+        "Ghana",
+      );
+      // No currency is assumed: the card is asked for the viewer's region's.
+      expect(rateCard).toHaveBeenCalledWith(undefined, "GH");
+      view.unmount();
+      window.sessionStorage.clear();
+      estimate.mockClear();
+      language.mockReturnValue("en");
+      mount(<AudienceStep />);
+      expect(await screen.findByLabelText("Location")).toHaveTextContent(
+        "Everywhere",
+      );
+      await waitFor(() => expect(estimate).toHaveBeenCalled());
+      expect(estimate.mock.calls.at(-1)![0].audience.regions).toEqual([]);
+      expect(rateCard).toHaveBeenLastCalledWith(undefined, null);
+    } finally {
+      language.mockRestore();
+    }
+  });
+
   it("shows the bones of the audience size while it is worked out", async () => {
     estimate.mockReturnValue(new Promise(() => undefined));
     mount(<AudienceStep />);
@@ -379,7 +432,7 @@ describe("BudgetStep (AD9)", () => {
     expect(
       await screen.findByRole("button", { name: "Currency, US Dollar ($)" }),
     ).toBeInTheDocument();
-    expect(rateCard).toHaveBeenCalledWith("USD");
+    expect(rateCard).toHaveBeenLastCalledWith("USD");
     expect(await screen.findByText("Minimum 10")).toBeInTheDocument();
   });
 

@@ -16,9 +16,10 @@ import {
 import type { EstimateState } from "@/controllers/use-ad-draft";
 import { ApiError } from "@/lib/api";
 import { formatCount, formatMoney } from "@/lib/format";
+import { browserRegion } from "@/lib/region";
 import { adsRepo } from "@/models/repositories/ads-repo";
 import type { Post } from "@/models/entities/post";
-import type { AdRateCard } from "@/models/entities/ads";
+import type { AdAudience, AdRateCard } from "@/models/entities/ads";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { Bone } from "./AdsSkeleton";
 import { ChoiceChip } from "./ChoiceChip";
@@ -34,6 +35,9 @@ const MAX_FACTOR = 4;
 function startsAt(now: number): number {
   return Math.ceil((now + 2 * HOUR) / HOUR) * HOUR;
 }
+
+/** A boost is shown to everyone, everywhere: no country is assumed. */
+const BOOST_AUDIENCE: AdAudience = { kind: "everyone", regions: [] };
 
 function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
   const router = useRouter();
@@ -51,8 +55,6 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
   const start = startsAt(now);
   const startIso = new Date(start).toISOString();
   const endIso = new Date(start + days * DAY).toISOString();
-  const { account } = useAuth();
-  const country = account?.profile_location?.country ?? "NG";
 
   useEffect(() => {
     let live = true;
@@ -60,7 +62,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       adsRepo
         .estimate({
           placements: ["feed"],
-          audience: { kind: "everyone", regions: [{ country }] },
+          audience: BOOST_AUDIENCE,
           budget_minor: budget,
           currency: rate.currency,
           starts_at: startIso,
@@ -79,7 +81,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [budget, days, country, rate.currency, startIso, endIso]);
+  }, [budget, days, rate.currency, startIso, endIso]);
 
   const percent = max > min ? ((budget - min) / (max - min)) * 100 : 0;
 
@@ -96,7 +98,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
           media_url: media?.url,
         },
         placements: ["feed"],
-        audience: { kind: "everyone", regions: [{ country }] },
+        audience: BOOST_AUDIENCE,
         currency: rate.currency,
         budget_minor: budget,
         starts_at: startIso,
@@ -247,11 +249,11 @@ export function BoostDialog({
   const own = useAdPromotable(account?.username ?? "");
   const [rate, setRate] = useState<AdsLoad<AdRateCard>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const currency = account?.profile_location?.country === "NG" ? "NGN" : "USD";
 
   useEffect(() => {
     let live = true;
-    adsRepo.rateCard(currency).then(
+    // The account's own currency, else the viewer's region's: never assumed.
+    adsRepo.rateCard(undefined, browserRegion()).then(
       (data) => {
         if (live) setRate({ status: "ready", data });
       },
@@ -262,7 +264,7 @@ export function BoostDialog({
     return () => {
       live = false;
     };
-  }, [currency, attempt]);
+  }, [attempt]);
 
   const retry = () => {
     setRate({ status: "loading" });
