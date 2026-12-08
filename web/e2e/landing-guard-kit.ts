@@ -59,8 +59,7 @@ export const PENDING: Record<string, string> = {
   "g4.stage.fashion-weeks": "P7",
   "g4.fashion-weeks.still": "P7",
   "g4.fashion-weeks.gallery-without-motion": "P7",
-  // G5: the sticky and pinned tracks, and the locked length (P10 measures it).
-  "g5.track.fashion-weeks": "P7",
+  // G5: the locked length (P10 measures it).
   "g5.length.locked": "P10",
   // See It First: the runway scene draws its own venue until candidate B's
   // walk replaces it on the page ground.

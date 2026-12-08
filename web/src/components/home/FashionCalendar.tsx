@@ -53,6 +53,7 @@ import {
   type Rect,
 } from "@/data/walker-clearance";
 import { WALKER_SOLE_Y } from "@/data/walker-feet";
+import { Container, SectionHeader } from "@/components/landing/parts";
 import { clipHasAlpha } from "@/lib/clip-alpha";
 import {
   CONTACT_FLOOR,
@@ -99,6 +100,9 @@ const PICTURE_WINDOW = 2;
 // Stage height and the sticky offset leave the landing nav (--landing-nav-h,
 // 84 px, set by design/landing-tokens.css) in view.
 const STAGE_HEIGHT = "calc(100svh - var(--landing-nav-h))";
+// The track (spec C85 P7, decision 2): 30svh of scroll per event, plus 60svh.
+const PER_EVENT = "30svh";
+const TRACK_EXTRA = "60svh";
 const NAV_FALLBACK_PX = 84;
 const LG_PX = 1024;
 // A caption is fully shown within 0.34 of a slide of its own and gone from
@@ -283,7 +287,7 @@ function Caption({
       className={`${card ? CARD_CAPTION : CAPTION_BOX}${shown ? "" : " opacity-0"}`}
     >
       <h3
-        className={`${grotesk.className} font-bold ${
+        className={`${grotesk.className} font-bold text-balance ${
           card
             ? "text-[26px]/8 lg:text-[36px]/[42px]"
             : "caption-halo text-[26px]/8 min-[744px]:max-w-[520px] min-[744px]:text-[36px]/[42px] lg:max-w-none"
@@ -296,7 +300,7 @@ function Caption({
         className={`flex flex-wrap items-baseline gap-x-5 overflow-x-clip ${
           card
             ? "text-[14px]/[21px] text-white/90 lg:text-[18px]/7"
-            : "caption-halo text-[14px]/[21px] text-white/[.88] max-[743px]:pr-11 min-[744px]:max-w-[520px] min-[744px]:text-[18px]/7 lg:max-w-none"
+            : "caption-halo text-[14px]/[21px] text-white/[.88] max-[744px]:pr-11 min-[744px]:max-w-[520px] min-[744px]:text-[18px]/7 lg:max-w-none"
         }`}
       >
         <span>{eventLocation(event)}</span>
@@ -836,7 +840,8 @@ function Pinned({
     <div
       ref={trackRef}
       data-testid="fashion-track"
-      style={{ height: `calc(${total} * ${STAGE_HEIGHT})` }}
+      data-track="fashion-weeks"
+      style={{ height: `calc(${total} * ${PER_EVENT} + ${TRACK_EXTRA})` }}
       className="motion-reduce:hidden"
     >
       <div
@@ -856,6 +861,7 @@ function Pinned({
             <li
               key={event.name}
               data-testid="fashion-slide"
+              data-fw-event=""
               className="absolute inset-0"
             >
               <div
@@ -1015,11 +1021,18 @@ export function FashionCalendar({ today }: { today: string }) {
     <section
       id="fashion-weeks"
       aria-labelledby="fashion-weeks-heading"
-      className="relative w-full scroll-mt-(--landing-nav-h)"
+      data-section=""
+      className="relative w-full scroll-mt-(--landing-nav-h) bg-ln-ground pt-(--ln-section-y)"
     >
-      <h2 id="fashion-weeks-heading" className="sr-only">
-        Fashion Weeks and Runways
-      </h2>
+      {/* spec C85 P7: the heading is visible, pattern A with no eyebrow, the
+          section padding above it and the header gap down to the stage */}
+      <Container className="mb-(--ln-header-gap)">
+        <SectionHeader
+          title="Fashion Weeks and Runways"
+          titleId="fashion-weeks-heading"
+          pattern="centred"
+        />
+      </Container>
       <Pinned events={events} today={today} motion={motion} />
       <Gallery events={events} today={today} />
     </section>
