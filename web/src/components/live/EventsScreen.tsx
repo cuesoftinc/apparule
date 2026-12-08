@@ -301,9 +301,14 @@ export function EventsScreen({
                       }
                     />
                   </div>
-                  {/* Two rows across while the list has the width to itself. */}
+                  {/* Two rows across while the list has the width to itself,
+                      and only with two or more: one row keeps the width. */}
                   <ul
-                    className="mt-5 flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex"
+                    className={clsx(
+                      "mt-5 flex flex-col",
+                      rest.length > 1 &&
+                        "md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex",
+                    )}
                     aria-label="Upcoming events"
                   >
                     {rest.map((event) => (

@@ -267,8 +267,13 @@ function WeekPane({
                 />
                 {week.events && week.events.length > 0 ? (
                   <ul
-                    // two rows across where the pane is wide enough
-                    className="mt-2 flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex xl:grid"
+                    // two rows across where the pane is wide enough, and
+                    // only with two or more: one row keeps the whole width
+                    className={clsx(
+                      "mt-2 flex flex-col",
+                      week.events.length > 1 &&
+                        "md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex xl:grid",
+                    )}
                     aria-label="Events"
                   >
                     {week.events.map((event) => (
