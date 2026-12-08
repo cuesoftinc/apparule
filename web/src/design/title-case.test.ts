@@ -6,7 +6,8 @@
 // not scanned. Until 7 Dec 2026 only StatusPill and the Orders copy had a
 // case test, so a label written straight into a prop ("Get measured" on the
 // Vault empty state) or between <Button> tags passed; this scan reads every
-// such label in src.
+// such label in src. A sheet's or dialog's title is chrome too: "Post
+// options" and "Share this outfit" passed until the scan read them.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -26,8 +27,6 @@ const MINOR = new Set(
 /** Props and keys whose string value is a control's visible label. */
 const LABEL_PROPS =
   "ctaLabel|retryLabel|confirmLabel|submitLabel|actionLabel|primaryLabel|secondaryLabel|buttonLabel|cancelLabel|cta|cta2";
-/** A sheet or dialog title is chrome ("Post Options", "Report Post"). */
-const SHEET_TITLE = /<Sheet\b(?:=>|[^>])*?\btitle=(["'])([^"'{}]+)\1/g;
 /** A menu item's label is chrome too. */
 const MENU_LABEL = /<MenuItem\b[^>]*?\blabel="([^"{}]+)"/g;
 const PROP_VALUE = new RegExp(
@@ -87,6 +86,34 @@ function controlTexts(text: string): { label: string; index: number }[] {
   return out;
 }
 
+/** The opening tag that starts at `index`, read brace by brace. */
+function openingTag(text: string, index: number): string {
+  let depth = 0;
+  let quote = "";
+  let i = index;
+  for (; i < text.length; i++) {
+    const c = text[i]!;
+    if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (c === ">" && depth === 0) break;
+  }
+  return text.slice(index, i);
+}
+
+/** The plain `title="…"` of every <Sheet> and <Dialog> (their header): chrome, as "Post Options" and "Report Post" are. */
+function sheetTitles(text: string): { label: string; index: number }[] {
+  const out: { label: string; index: number }[] = [];
+  const open = /<(Sheet|Dialog)\b/g;
+  for (let m = open.exec(text); m; m = open.exec(text)) {
+    const title = openingTag(text, m.index).match(/\btitle=(["'])([^"'{}]+)\1/);
+    if (title) out.push({ label: title[2]!.trim(), index: m.index });
+  }
+  return out;
+}
+
 /** The words of a label that break Title Case. */
 function caseFaults(label: string): string[] {
   const words = label
@@ -129,9 +156,6 @@ function labelsIn(text: string): { label: string; line: number }[] {
   for (const m of text.matchAll(PROP_VALUE)) {
     found.push({ label: m[2]!.trim(), line: lineOf(m.index!) });
   }
-  for (const m of text.matchAll(SHEET_TITLE)) {
-    found.push({ label: m[2]!.trim(), line: lineOf(m.index!) });
-  }
   for (const m of text.matchAll(STATE_LABEL)) {
     found.push({ label: m[2]!.trim(), line: lineOf(m.index!) });
   }
@@ -140,6 +164,9 @@ function labelsIn(text: string): { label: string; line: number }[] {
   }
   for (const c of controlTexts(text)) {
     found.push({ label: c.label, line: lineOf(c.index) });
+  }
+  for (const t of sheetTitles(text)) {
+    found.push({ label: t.label, line: lineOf(t.index) });
   }
   return found.filter(
     (l) => !SENTENCES.has(l.label) && !/^[a-z]+(?:_[a-z]+)+$/.test(l.label),
@@ -186,7 +213,6 @@ describe("control labels are Title Case", () => {
     expect(found).toEqual([
       "Get measured",
       "Back to feed",
-      "Post options",
       "Start sign-in again",
       "Retry completion",
       "Copy link",
@@ -194,6 +220,7 @@ describe("control labels are Title Case", () => {
       "Try again",
       "Save to vault",
       "Back home",
+      "Post options",
     ]);
     expect(found.every((l) => caseFaults(l).length > 0)).toBe(true);
     for (const good of [

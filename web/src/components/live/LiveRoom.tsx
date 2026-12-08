@@ -2,7 +2,9 @@
 
 // The dark room of a live (LV2 and LV4): a card centred on the immersive
 // ground (the whole screen on a phone) with the host's still or video, the
-// header, the chat and a bottom bar. Both themes draw the same.
+// header, the chat and a bottom bar. Both themes draw the same. From 744 the
+// picture fills the card under the header and chat fades, and the chat and
+// bar sit on the card's foot, as on a phone.
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
@@ -91,7 +93,7 @@ export function RoomMedia({
   const native = useNativeHls();
   return (
     <>
-      <div className="absolute inset-x-0 top-[72px] bottom-[210px]">
+      <div className="absolute inset-x-0 top-[72px] bottom-[210px] md:inset-y-0">
         {manifest && native ? (
           <video
             src={manifest}
@@ -119,7 +121,7 @@ export function RoomMedia({
       />
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[330px] bg-gradient-to-t from-immersive-card from-35% via-immersive-card/70 to-transparent"
+        className="absolute inset-x-0 bottom-0 h-[330px] bg-gradient-to-t from-immersive-card from-35% via-immersive-card/70 to-transparent md:h-[460px] md:from-0% md:via-immersive-card/85 md:via-45%"
       />
       {dim ? (
         <div aria-hidden className="absolute inset-0 bg-immersive/60" />
@@ -166,7 +168,7 @@ export function RoomComments({
       aria-live="polite"
       data-testid="live-comments"
       className={clsx(
-        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto md:right-auto md:w-[284px] [scrollbar-width:none]",
+        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto md:right-auto md:w-[284px] md:[text-shadow:0_1px_2px_rgb(0_0_0/0.45)] [scrollbar-width:none]",
         className,
       )}
     >

@@ -66,7 +66,7 @@ export function CreatorDialog({
             if (opener?.isConnected) opener.focus();
           }}
           className={clsx(
-            "fixed left-1/2 top-1/2 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[20px] bg-bg-elev shadow-lg outline-none",
+            "fixed left-[calc(50%+var(--rail-half))] top-1/2 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[20px] bg-bg-elev shadow-lg outline-none",
             width === "md" ? "md:w-[544px]" : "md:w-[480px]",
             raised ? "z-[50]" : "z-40",
             className,

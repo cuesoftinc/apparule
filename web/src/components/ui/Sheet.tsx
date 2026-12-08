@@ -3,7 +3,8 @@
 // Sheet — design.md §3/§8.2: bottom sheet mobile / centered modal desktop ·
 // with/without stepper header. All secondary flows live in sheets. Radix
 // dialog supplies focus trap/ARIA; visuals are token-built. On <md screens
-// the panel docks to the bottom; ≥md it centers (desktop modal).
+// the panel docks to the bottom; ≥md it centers (desktop modal) in the
+// dimmed room beside the nav rail (--rail-half, globals.css).
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ChevronLeft, X } from "lucide-react";
@@ -101,7 +102,7 @@ export function Sheet({
             "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
             card
               ? [
-                  "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",
+                  "left-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 -translate-y-1/2",
                   compact
                     ? "w-[calc(100vw-32px)] rounded-[16px] shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
                     : size === "filters"
@@ -113,7 +114,7 @@ export function Sheet({
                 ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
-                  "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                  "md:inset-x-auto md:bottom-auto md:left-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
                   SIZE_CLASSES[size],
                 ],
             className,

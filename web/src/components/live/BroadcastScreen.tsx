@@ -135,7 +135,7 @@ export function BroadcastScreen({ id }: { id: string }) {
             {state.comments.length === 0 ? (
               <p
                 data-testid="broadcast-empty"
-                className="absolute inset-x-4 bottom-[100px] z-10 text-caption text-on-media md:bottom-[198px]"
+                className="absolute inset-x-4 bottom-[100px] z-10 text-caption text-on-media"
               >
                 Comments from viewers appear here. Share your live to get people
                 watching.
@@ -144,13 +144,13 @@ export function BroadcastScreen({ id }: { id: string }) {
               <RoomComments
                 comments={state.comments}
                 hostUsername={stream.host.username}
-                className="bottom-[96px] md:bottom-[194px]"
+                className="bottom-[96px]"
               />
             )}
             <div
               role="toolbar"
               aria-label="Broadcast controls"
-              className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:bottom-[134px] md:gap-[27px]"
+              className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:gap-[27px]"
             >
               <button
                 type="button"

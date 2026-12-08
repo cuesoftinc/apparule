@@ -55,9 +55,9 @@ const BEFORE = "2000-01-01T00:00:00Z";
 describe("EventDetail", () => {
   it("draws the upcoming event with its lines, the answer chips and Add to Calendar", () => {
     setup(ready(event({ starts_at: "2099-12-05T18:00:00Z" })));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Ankara Night Market",
-    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Ankara Night Market" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Hosted by Kola Studio")).toBeInTheDocument();
     expect(screen.getByText(/Sat 5 Dec 2099 · 7:00 PM/)).toBeInTheDocument();
     expect(screen.getByText("Landmark Centre, Lagos")).toBeInTheDocument();

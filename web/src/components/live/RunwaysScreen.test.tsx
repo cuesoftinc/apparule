@@ -13,6 +13,11 @@ vi.mock("@/models/repositories/live-repo", () => ({
   fashionWeeksRepo: { list: (...a: unknown[]) => weeks(...a) },
 }));
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+}));
+
 import { RunwaysScreen } from "./RunwaysScreen";
 
 beforeEach(() => {

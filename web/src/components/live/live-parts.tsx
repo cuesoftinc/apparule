@@ -68,11 +68,14 @@ export function SectionHead({
       <ChevronRight size={14} aria-hidden />
     </span>
   ) : null;
+  // From 744 the link's padding bleeds, so its label ends on the content edge.
   const classes =
-    "cursor-pointer rounded-card px-1 py-0.5 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
+    "cursor-pointer rounded-card px-1 py-0.5 md:-mr-1 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
-    <div className="mt-5 flex items-center justify-between">
-      <h2 className="text-body font-medium text-text">{title}</h2>
+    <div className="mt-5 flex items-center justify-between md:mt-8 md:min-h-10">
+      <h2 className="text-body font-medium text-text md:font-display md:text-title md:font-semibold">
+        {title}
+      </h2>
       {href && action ? (
         <Link href={href} className={classes}>
           {action}
@@ -151,14 +154,14 @@ export function LiveTile({ source }: { source: TileSource }) {
       data-testid="live-tile"
       data-kind={source.kind}
       aria-label={`${host.display_name}, ${title}`}
-      className="group relative isolate block h-[260px] min-w-0 cursor-pointer overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+      className="group relative isolate block h-[260px] min-w-0 cursor-pointer md:aspect-[4/5] md:h-auto overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
     >
       {image ? (
         <Image
           src={image}
           alt=""
           fill
-          sizes="(max-width: 743px) 50vw, 320px"
+          sizes="(max-width: 743px) 50vw, 300px"
           className="object-cover transition-transform duration-200 ease-standard group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
       ) : null}
@@ -219,7 +222,9 @@ export function TileGrid({
     <div
       role="list"
       aria-label={label}
-      className="mt-3 grid grid-cols-2 gap-3 [&>*]:min-w-0"
+      // Phones keep two columns; from 744 the tiles stay one size and the
+      // column count follows the width (2 at 744, 3 at 834 and 1024, 4 at 1280, 5 at 1440).
+      className="mt-3 grid grid-cols-2 gap-3 md:mt-4 md:grid-cols-[repeat(auto-fill,minmax(212px,1fr))] md:gap-4 [&>*]:min-w-0"
     >
       {children}
     </div>
@@ -277,7 +282,7 @@ export function EventCard({
     >
       <Link
         href={href}
-        className="group relative block h-[189px] overflow-hidden rounded-2xl bg-raised"
+        className="group relative block h-[189px] cursor-pointer overflow-hidden md:max-[879px]:h-[240px] rounded-2xl bg-raised transition-opacity duration-120 ease-standard active:opacity-90 motion-reduce:transition-none"
         aria-label={`${event.title}, ${eventCardLine(event)}`}
       >
         {event.cover_url ? (
@@ -296,7 +301,10 @@ export function EventCard({
           className="absolute left-3 top-3"
         />
       </Link>
-      <Link href={href} className="mt-3 px-1">
+      <Link
+        href={href}
+        className="-mb-1 mt-2 block cursor-pointer rounded-card px-1 py-1 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+      >
         <h3 className="font-display text-body-lg font-medium text-text">
           {event.title}
         </h3>
@@ -330,7 +338,7 @@ export function EventRow({
       data-testid="event-row"
       aria-current={selected ? "true" : undefined}
       className={clsx(
-        "flex cursor-pointer items-center gap-3 rounded-card px-1 py-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+        "flex cursor-pointer items-center gap-3 rounded-card px-1 py-2 md:-mx-1 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
         selected && "bg-raised",
       )}
     >
@@ -370,14 +378,20 @@ export function FashionWeekCard({
   week,
   href,
   selected,
+  paneSelected,
   onShowRunways,
+  tall = false,
   className,
 }: {
   week: FashionWeek;
   href?: string;
   selected?: boolean;
+  /** The week the pane beside the list shows by default: lit from 880 only, where that pane is. */
+  paneSelected?: boolean;
   /** Without a link, View Shows is a button that runs this. */
   onShowRunways?: () => void;
+  /** The open week's own card: a taller cover from 744. */
+  tall?: boolean;
   className?: string;
 }) {
   const viewShows = (
@@ -388,13 +402,18 @@ export function FashionWeekCard({
   );
   const body = (
     <>
-      <span className="relative block h-[140px] overflow-hidden rounded-2xl bg-raised">
+      <span
+        className={clsx(
+          "relative block h-[140px] overflow-hidden rounded-2xl bg-raised",
+          tall && "md:h-[240px]",
+        )}
+      >
         {week.cover_url ? (
           <Image
             src={week.cover_url}
             alt=""
             fill
-            sizes="(max-width: 743px) 100vw, 640px"
+            sizes="(max-width: 743px) 100vw, 800px"
             className="object-cover"
           />
         ) : null}
@@ -425,10 +444,13 @@ export function FashionWeekCard({
       </span>
     </>
   );
+  // From 744 the card's 4 px padding bleeds, so its cover sits on the
+  // content edge and covers are one gap apart, as the tiles are.
   const classes = clsx(
-    "block rounded-2xl px-1 py-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
+    "block rounded-2xl px-1 py-1 transition-colors duration-120 ease-standard motion-reduce:transition-none md:-mx-1 md:-my-1",
     href && "cursor-pointer hover:bg-hover active:bg-pressed",
     selected && "bg-raised",
+    paneSelected && !selected && "min-[880px]:bg-raised",
     className,
   );
   return href ? (
@@ -436,6 +458,7 @@ export function FashionWeekCard({
       href={href}
       data-testid="fashion-week-card"
       aria-current={selected ? "true" : undefined}
+      data-pane-selected={paneSelected || undefined}
       className={classes}
     >
       {body}

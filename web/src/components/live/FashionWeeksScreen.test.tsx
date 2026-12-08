@@ -13,6 +13,11 @@ vi.mock("@/models/repositories/live-repo", () => ({
   },
 }));
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+}));
+
 import { FashionWeeksScreen } from "./FashionWeeksScreen";
 
 const weeks = () => [

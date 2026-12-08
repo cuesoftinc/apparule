@@ -1,18 +1,24 @@
 // Every page is designed for the screen it is on [7 Dec 2026]: "it's like you
-// didn't take time to really design the platform for each screen size". At
-// 1024 and wider, a dashboard page on the scaffold (components/dashboard/
-// page-scaffold.tsx) fails here when its content column is narrower than the
-// scaffold's width, when its content is a narrow column centred between empty
-// bands (the phone screen lifted into a wide window), when its title is not
-// at the content edge, or when an empty, error or no-access state is not
-// centred on both axes in the space left under the header. To add a page:
-// put it on the scaffold, then add its route and its states to PAGES.
+// didn't take time to really design the platform for each screen size". From
+// 744 (iPad portrait, touch, where the owner looks first) to 1440, a
+// dashboard page on the scaffold (components/dashboard/page-scaffold.tsx)
+// fails here when its content column is narrower than the scaffold's width,
+// when its content is a narrow column centred between empty bands (the phone
+// screen lifted into a wide window), when its title is not at the content
+// edge (a drill-in page's back arrow leads at the edge and the title follows
+// it on the same row, never centred as on a phone), or when an empty, error
+// or no-access state is not centred on both axes in the space left under the
+// header. To add a page: put it on the scaffold, then add its route and its
+// states to PAGES.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-const WIDTHS = [1024, 1280, 1440] as const;
+const WIDTHS = [744, 834, 1024, 1280, 1440] as const;
+/** iPad portrait: touch, as the owner's iPad. */
+const TOUCH = new Set<number>([744, 834]);
 const RAIL = 72;
 const MAX = 1200;
-const margin = (width: number) => (width >= 1280 ? 48 : 40);
+const margin = (width: number) =>
+  width >= 1280 ? 48 : width >= 1024 ? 40 : 32;
 /** The content column the scaffold promises beside the rail. */
 const columnWidth = (width: number) =>
   Math.min(MAX, width - RAIL - 2 * margin(width));
@@ -22,6 +28,10 @@ interface PageSpec {
   route: string;
   /** The API path the page lists from, to draw its empty and error states. */
   api?: string;
+  /** More paths answered empty with it (the error state fails `api` only). */
+  alsoEmpty?: string[];
+  /** The empty answer when the list is not `{ items, next_cursor }`. */
+  emptyBody?: Record<string, unknown>;
   states: State[];
 }
 
@@ -41,6 +51,44 @@ const PAGES: PageSpec[] = [
     api: "**/api/mock/v1/notifications",
     states: ["default", "empty", "error"],
   },
+  {
+    route: "/dashboard/explore",
+    api: "**/api/mock/v1/explore**",
+    states: ["default", "empty", "error"],
+  },
+  {
+    route: "/dashboard/live",
+    api: "**/api/mock/v1/live",
+    emptyBody: { now: [], upcoming: [], replays: [] },
+    alsoEmpty: ["**/api/mock/v1/fashion-weeks"],
+    states: ["default", "empty", "error"],
+  },
+  {
+    route: "/dashboard/events",
+    api: "**/api/mock/v1/events**",
+    states: ["default", "empty", "error"],
+  },
+  {
+    route: "/dashboard/events/evt-ankara-night-market",
+    states: ["default"],
+  },
+  {
+    route: "/dashboard/fashion-weeks",
+    api: "**/api/mock/v1/fashion-weeks",
+    emptyBody: { items: [] },
+    states: ["default", "empty", "error"],
+  },
+  {
+    route: "/dashboard/fashion-weeks/africa-fashion-week-nigeria",
+    states: ["default"],
+  },
+  // a live that has not started yet: the page is the state
+  { route: "/dashboard/live/live-zainab-runway", states: ["default"] },
+  {
+    route: "/dashboard/live/live-zainab-fittings",
+    api: "**/api/mock/v1/live/live-zainab-fittings",
+    states: ["error"],
+  },
 ];
 
 async function signIn(page: Page) {
@@ -53,18 +101,31 @@ async function holdState(page: Page, spec: PageSpec, state: State) {
   if (state === "default" || !spec.api) return;
   await page.route(spec.api, (route: Route) =>
     state === "empty"
-      ? route.fulfill({ json: { items: [], next_cursor: null } })
+      ? route.fulfill({
+          json: spec.emptyBody ?? { items: [], next_cursor: null },
+        })
       : route.fulfill({
           status: 500,
           json: { error: { code: "internal", message: "boom" } },
         }),
   );
+  if (state !== "empty") return;
+  for (const api of spec.alsoEmpty ?? []) {
+    await page.route(api, (route: Route) =>
+      route.fulfill({ json: { items: [], next_cursor: null } }),
+    );
+  }
 }
 
 interface Reading {
   main: { left: number; right: number };
   column: { left: number; width: number } | null;
-  title: { left: number } | null;
+  title: {
+    left: number;
+    /** The drill-in arrow before the title, when there is one. */
+    arrow: { left: number; right: number; cy: number } | null;
+    h1: { left: number; cy: number };
+  } | null;
   leaves: { left: number; right: number; count: number };
   states: {
     area: { top: number; bottom: number; left: number; right: number };
@@ -79,7 +140,34 @@ const read = (page: Page) =>
   page.evaluate((): Reading => {
     const main = document.querySelector("main")!.getBoundingClientRect();
     const column = document.querySelector("[data-page-content]");
-    const title = document.querySelector("[data-page-header] h1");
+    // The header in view (an item's own route draws its own title row).
+    const header = [...document.querySelectorAll("[data-page-header]")].find(
+      (el) => el.getBoundingClientRect().height > 1,
+    );
+    // A drill-in page leads with its back arrow: the arrow's icon sits at
+    // the content edge and the title follows; otherwise the title does.
+    const arrowEl = [
+      ...(header?.querySelectorAll("button svg, a svg") ?? []),
+    ].find((el) => el.getBoundingClientRect().width > 0);
+    const h1El = header?.querySelector("h1");
+    const box = (el: Element) => el.getBoundingClientRect();
+    const range = document.createRange();
+    if (h1El) range.selectNodeContents(h1El);
+    const text = h1El ? range.getBoundingClientRect() : null;
+    const title =
+      h1El && text
+        ? {
+            left: arrowEl ? box(arrowEl).left : text.left,
+            arrow: arrowEl
+              ? {
+                  left: box(arrowEl).left,
+                  right: box(arrowEl).right,
+                  cy: box(arrowEl).top + box(arrowEl).height / 2,
+                }
+              : null,
+            h1: { left: text.left, cy: text.top + text.height / 2 },
+          }
+        : null;
     const content = column?.getBoundingClientRect();
     // Painted leaves: text, pictures and controls, not their wrappers.
     let left = Infinity;
@@ -148,7 +236,7 @@ const read = (page: Page) =>
     return {
       main: { left: main.left, right: main.right },
       column: content ? { left: content.left, width: content.width } : null,
-      title: title ? { left: title.getBoundingClientRect().left } : null,
+      title,
       leaves: { left, right, count },
       states,
       strayStates,
@@ -174,10 +262,26 @@ function faults(width: number, state: State, r: Reading): string[] {
     );
   }
   if (!r.title) out.push("no page title");
-  else if (Math.abs(r.title.left - r.column.left) > 1) {
-    out.push(
-      `the title starts ${r.title.left - r.column.left} px off the content edge`,
-    );
+  else {
+    if (Math.abs(r.title.left - r.column.left) > 1) {
+      out.push(
+        `the title starts ${r.title.left - r.column.left} px off the content edge`,
+      );
+    }
+    // The arrow leads the title on one row: a phone header (the arrow at
+    // the edge, the title centred) fails.
+    const a = r.title.arrow;
+    if (a) {
+      const after = r.title.h1.left - a.right;
+      if (after < 0 || after > 20) {
+        out.push(
+          `the title starts ${Math.round(after)} px after the arrow, not beside it`,
+        );
+      }
+      if (Math.abs(r.title.h1.cy - a.cy) > 3) {
+        out.push("the title is not on the arrow's row");
+      }
+    }
   }
   if (r.leaves.count < 3) out.push(`only ${r.leaves.count} painted parts read`);
   // A narrow island with empty bands both sides: the phone screen lifted.
@@ -231,24 +335,32 @@ function faults(width: number, state: State, r: Reading): string[] {
 }
 
 for (const width of WIDTHS) {
-  for (const spec of PAGES) {
-    for (const state of spec.states) {
-      test(`${width} ${spec.route} ${state}: designed for the width`, async ({
-        page,
-      }) => {
-        await page.setViewportSize({ width, height: 900 });
-        await signIn(page);
-        await holdState(page, spec, state);
-        await page.goto(spec.route);
-        await expect(page.locator("[data-page-header] h1")).toBeVisible();
-        if (state !== "default") {
-          await expect(page.locator("[data-page-state] > *")).toBeVisible();
-        }
-        await page.waitForTimeout(500);
-        expect(faults(width, state, await read(page))).toEqual([]);
-      });
+  test.describe(`${width}`, () => {
+    if (TOUCH.has(width)) test.use({ hasTouch: true });
+    for (const spec of PAGES) {
+      for (const state of spec.states) {
+        test(`${width} ${spec.route} ${state}: designed for the width`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({
+            width,
+            height: TOUCH.has(width) ? 1133 : 900,
+          });
+          await signIn(page);
+          await holdState(page, spec, state);
+          await page.goto(spec.route);
+          await expect(
+            page.locator("[data-page-header] h1").filter({ visible: true }),
+          ).toBeVisible();
+          if (state !== "default") {
+            await expect(page.locator("[data-page-state] > *")).toBeVisible();
+          }
+          await page.waitForTimeout(500);
+          expect(faults(width, state, await read(page))).toEqual([]);
+        });
+      }
     }
-  }
+  });
 }
 
 test("the check fails a phone column centred in a wide window", async ({
@@ -269,4 +381,45 @@ test("the check fails a phone column centred in a wide window", async ({
   expect(found.join("\n")).toContain("content column 400 wide");
   expect(found.join("\n")).toContain("centred between empty bands");
   expect(found.join("\n")).toContain("off the centre of the space left");
+});
+
+test("the check fails a drill-in page whose arrow and title leave the content edge", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/dashboard/live");
+  await expect(page.locator("[data-page-header] h1")).toBeVisible();
+  expect(faults(1440, "default", await read(page))).toEqual([]);
+  // the phone header's centred title row, lifted into the wide page
+  await page.addStyleTag({
+    content: "[data-page-header]{padding-left:30px!important}",
+  });
+  await page.waitForTimeout(200);
+  const found = faults(1440, "default", await read(page));
+  expect(found.join("\n")).toContain(
+    "the title starts 30 px off the content edge",
+  );
+});
+
+test("the check fails a phone header lifted into a drill-in page: the arrow at the edge, the title centred", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 834, height: 1133 });
+  await signIn(page);
+  await page.goto("/dashboard/events/evt-ankara-night-market");
+  const visible = page
+    .locator("[data-page-header] h1")
+    .filter({ visible: true });
+  await expect(visible).toBeVisible();
+  expect(faults(834, "default", await read(page))).toEqual([]);
+  // the phone's 1fr / auto / 1fr row: arrow at the left, title in the middle
+  await page.addStyleTag({
+    content:
+      "[data-item-title]{display:grid!important;grid-template-columns:1fr auto 1fr!important}[data-item-title] h1{flex:none!important}",
+  });
+  await page.waitForTimeout(200);
+  const found = faults(834, "default", await read(page)).join("\n");
+  expect(found).toMatch(/the title starts \d+ px after the arrow/);
+  expect(found).not.toContain("off the content edge");
 });

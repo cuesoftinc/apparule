@@ -20,7 +20,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
@@ -32,7 +31,8 @@ import { formatMoney } from "@/lib/format";
 import type { LiveComment, LiveStream } from "@/models/entities/live";
 import styles from "./live.module.css";
 import { formatClock, formatDay } from "./live-format";
-import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
+import { LiveBadge, ViewerCount } from "./live-parts";
+import { StatePage } from "./live-page";
 import {
   REACTIONS,
   RoomBanner,
@@ -44,6 +44,7 @@ import {
 } from "./LiveRoom";
 
 const RUNWAYS = "/dashboard/live";
+const BACK = { label: "Back to runways", href: RUNWAYS };
 
 function useLeave() {
   const router = useRouter();
@@ -145,7 +146,7 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
           </div>
           <RoomBanner>Connecting to the live…</RoomBanner>
           <div
-            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3 md:bottom-[190px]"
+            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3"
             aria-hidden
           >
             <SkeletonBlock onMedia className="h-7 w-[136px] rounded-pill" />
@@ -166,7 +167,7 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <div
-            className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7 md:bottom-[132px]"
+            className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7"
             aria-hidden
           >
             <SkeletonBlock onMedia className="h-10 flex-1 rounded-pill" />
@@ -307,7 +308,7 @@ function LiveRoom({
           <Link
             href={`/p/${look.post_id}`}
             data-testid="live-look"
-            className="absolute bottom-[258px] left-4 z-20 md:bottom-[360px] inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
+            className="absolute bottom-[258px] left-4 z-20 inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
           >
             <Shirt size={16} aria-hidden />
             <span className="truncate">
@@ -322,7 +323,7 @@ function LiveRoom({
         {comments.length === 0 ? (
           <p
             data-testid="live-empty"
-            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media md:bottom-[208px]"
+            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media"
           >
             Be the first to say hi
           </p>
@@ -335,11 +336,11 @@ function LiveRoom({
                 ? () => setReporting({ kind: "comment", comment: c })
                 : undefined
             }
-            className="bottom-[96px] md:bottom-[196px]"
+            className="bottom-[96px]"
           />
         )}
         <form
-          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7 md:bottom-[132px]"
+          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
@@ -448,13 +449,11 @@ function Upcoming({ stream }: { stream: LiveStream }) {
     ? `${formatDay(stream.scheduled_at)} at ${formatClock(stream.scheduled_at)}`
     : null;
   return (
-    <LiveColumn testId="live-upcoming" state="upcoming">
-      <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
+    <StatePage title="Live" back={BACK} testId="live-upcoming" state="upcoming">
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind="empty"
         icon={Radio}
-        className="my-auto"
         title={`${stream.host.display_name} is not live yet`}
         body={
           when
@@ -481,7 +480,7 @@ function Upcoming({ stream }: { stream: LiveStream }) {
           });
         }}
       />
-    </LiveColumn>
+    </StatePage>
   );
 }
 
@@ -512,58 +511,54 @@ export function LiveViewerScreen({ id }: { id: string }) {
   if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;
   if (state.phase === "ended") {
     return (
-      <LiveColumn testId="live-ended-page" state="ended">
-        <AdsHeader
-          title="Live"
-          backHref={RUNWAYS}
-          backLabel="Back to runways"
-        />
+      <StatePage
+        title="Live"
+        back={BACK}
+        testId="live-ended-page"
+        state="ended"
+      >
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="empty"
           icon={Check}
-          className="my-auto"
           title="This live has ended"
           body="You can watch the replay once the host posts it."
           actionLabel="Back to Runways"
           actionHref={RUNWAYS}
         />
-      </LiveColumn>
+      </StatePage>
     );
   }
   if (state.phase === "unavailable") {
     return (
-      <LiveColumn testId="live-unavailable" state="denied">
-        <AdsHeader
-          title="Live"
-          backHref={RUNWAYS}
-          backLabel="Back to runways"
-        />
+      <StatePage
+        title="Live"
+        back={BACK}
+        testId="live-unavailable"
+        state="denied"
+      >
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="my-auto"
           title="This stream isn't available"
           body="It may have ended, or the host has stopped sharing it with you."
           actionLabel="Browse Runways"
           actionHref={RUNWAYS}
         />
-      </LiveColumn>
+      </StatePage>
     );
   }
   return (
-    <LiveColumn testId="live-error" state="error">
-      <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
+    <StatePage title="Live" back={BACK} testId="live-error" state="error">
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind={state.offline ? "offline" : "error"}
-        className="my-auto"
         title="Couldn't load this live"
         body="Check your connection and try again."
         actionLabel="Try Again"
         onAction={retry}
       />
-    </LiveColumn>
+    </StatePage>
   );
 }
