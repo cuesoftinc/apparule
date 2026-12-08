@@ -437,16 +437,47 @@ void main() {
         'front.jpg',
         'back.png',
       ]);
-      // Field by field what api/common's PostInput reads; the API has no
-      // snapshot field, so none is sent.
+      // Field by field: the composer passed a snapshot (D95), so it goes out.
       expect(jsonDecode(adapter.requests.last.body), {
         'caption': 'Fresh agbada drop',
+        'snapshot_session_id': 'ms-latest',
         'media': [
           {'media_id': 'm-front', 'alt_text': 'Outfit by Maison Adaora'},
           {'media_id': 'm-back', 'alt_text': 'Outfit by Maison Adaora'},
         ],
       });
       expect(post.id, 'post-new');
+    });
+
+    test('a post without a snapshot sends no snapshot_session_id', () async {
+      arrange((options, _) {
+        switch (options.path) {
+          case '/api/v1/media/tickets':
+            return ticket();
+          case uploadUrl:
+            return _json(202, {'batch_id': 'batch-1', 'status': 'stored'});
+          case '/api/v1/media/batches/batch-1':
+            return _json(200, {
+              'id': 'batch-1',
+              'status': 'ready',
+              'items': [
+                {'id': 'm-front', 'url': 'https://cdn/x', 'width': 1},
+                {'id': 'm-back', 'url': 'https://cdn/y', 'width': 1},
+              ],
+            });
+          case '/api/v1/posts':
+            return _json(201, {..._post(), 'id': 'post-new'});
+        }
+        return _json(404, {'error': 'not_found'});
+      });
+
+      await repository.createPost(caption: 'No fit data', media: media);
+
+      final body =
+          jsonDecode(adapter.requests.last.body) as Map<String, dynamic>;
+      expect(adapter.requests.last.options.path, '/api/v1/posts');
+      expect(body.containsKey('snapshot_session_id'), isFalse);
+      expect(body['caption'], 'No fit data');
     });
 
     test(

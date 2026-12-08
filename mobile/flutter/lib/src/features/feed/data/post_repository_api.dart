@@ -275,9 +275,9 @@ class PostRepositoryApi implements PostRepository {
   /// Uploads every photo in one composer batch (the gate judges them on the
   /// way in), then `POST /posts` with the ready media ids in order. A refused
   /// photo throws `MediaRefusedException` before anything is published.
-  /// The API has no field for [snapshotSessionId] and its capabilities
-  /// report does not offer `posts_snapshot`, so the composer never passes
-  /// one and nothing is sent.
+  /// [snapshotSessionId] goes out as `snapshot_session_id`; the composer
+  /// passes one only while the capabilities report says `posts_snapshot`
+  /// (D95), which no server says today.
   @override
   Future<Post> createPost({
     required String caption,
@@ -295,6 +295,7 @@ class PostRepositoryApi implements PostRepository {
         '/api/v1/posts',
         data: <String, Object?>{
           'caption': caption,
+          'snapshot_session_id': ?snapshotSessionId,
           'media': <Map<String, Object?>>[
             for (final (index, item) in media.indexed)
               <String, Object?>{
