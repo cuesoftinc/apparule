@@ -191,3 +191,29 @@ describe("landing cards: accessible names and truncation", () => {
     expect(blocks[0].className).toBe(blocks[1].className);
   });
 });
+
+// A section header takes the page's own lead measure (900 px, LEAD_MEASURE):
+// no section wraps it in a narrower box, which leaves a short title and lead
+// beside half a row of empty space (the Developers and Self-Host headers did).
+describe("section headers", () => {
+  it("are never wrapped in a fixed-width box", () => {
+    const files = [
+      "ForDesigners.tsx",
+      "GetTheApp.tsx",
+      "HowItWorks.tsx",
+      "Marketplace.tsx",
+      "ScrollScenes.tsx",
+      "Trust.tsx",
+      "open-source/CommunitySection.tsx",
+      "open-source/DevelopersSection.tsx",
+      "open-source/FaqSection.tsx",
+      "open-source/SelfHostSection.tsx",
+    ];
+    const capped = files.filter((file) =>
+      /className="[^"]*max-w-\[\d+px\][^"]*"[^<>]*>\s*<SectionHeader/.test(
+        readFileSync(join(__dirname, file), "utf8"),
+      ),
+    );
+    expect(capped).toEqual([]);
+  });
+});
