@@ -709,8 +709,9 @@ Future<void> maybeShowFirstSaveToast(
 /// never rides a share by default). Each option goes through the
 /// platform share sheet; environments without one (widget tests,
 /// desktop hosts) degrade to the clipboard-copy idiom with its
-/// confirmation snack.
-Future<void> sharePostLink(
+/// confirmation snack. True when the viewer blocked the author from the
+/// card's Report, so the caller ends it the way a direct Block ends.
+Future<bool> sharePostLink(
   BuildContext context,
   WidgetRef ref,
   String postId, {
@@ -718,14 +719,13 @@ Future<void> sharePostLink(
   String? authorName,
 }) async {
   if (!context.windowClass.isCompact) {
-    await _shareCard(
+    return _shareCard(
       context,
       ref,
       postId,
       authorUsername: authorUsername,
       authorName: authorName,
     );
-    return;
   }
   final l10n = context.l10n;
   final theme = Theme.of(context);
@@ -809,6 +809,7 @@ Future<void> sharePostLink(
       ),
     ),
   );
+  return false;
 }
 
 enum _ShareChoice { message, copyLink, measurements, report }
@@ -818,7 +819,7 @@ enum _ShareChoice { message, copyLink, measurements, report }
 /// Measurements keeps the capability the phone sheet has. Send in Message
 /// goes through the platform share sheet, whose Messages target sends the
 /// link.
-Future<void> _shareCard(
+Future<bool> _shareCard(
   BuildContext context,
   WidgetRef ref,
   String postId, {
@@ -830,7 +831,7 @@ Future<void> _shareCard(
     ProviderScope.containerOf(context),
     authorUsername,
   );
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   final choice = await Sheet.show<_ShareChoice>(
     context,
     title: l10n.shareLookTitle,
@@ -873,7 +874,7 @@ Future<void> _shareCard(
       },
     ),
   );
-  if (choice == null || !context.mounted) return;
+  if (choice == null || !context.mounted) return false;
   switch (choice) {
     case _ShareChoice.message:
       unawaited(
@@ -888,13 +889,14 @@ Future<void> _shareCard(
       );
       await _shareWithMeasurements(context, ref, postId);
     case _ShareChoice.report:
-      await showReportSheet(
+      return showReportSheet(
         context,
         ReportSubject(ReportSubjectKind.post, postId),
         blockUsername: authorUsername,
         blockName: authorName,
       );
   }
+  return false;
 }
 
 Future<void> _share(

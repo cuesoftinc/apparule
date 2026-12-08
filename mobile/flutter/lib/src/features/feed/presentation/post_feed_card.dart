@@ -257,7 +257,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           post.id,
           authorUsername: post.designer.username,
           authorName: post.designer.displayName,
-        ),
+        ).then((blocked) {
+          if (blocked) widget.onAuthorBlocked?.call();
+        }),
       ),
     );
     return ad == null
