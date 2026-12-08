@@ -1,18 +1,26 @@
-// P2, the hero (spec C85 P2, decision 1): at 834 (touch), 744, 1440, 1180
-// and 393, Light and Dark, in the edition the server was built for, the hero
-// is the headline beside the runway film alone. It fails when: the headline
-// is not exactly 3 lines; the film is not 9:16 (±0.5) or its right edge is
-// off the container's (1320 at 1440, ±1); at desktop the section is not
-// clamp(720, viewport − nav, 960) tall or the film not 96 shorter than it
-// (unless its column is narrower); from 744 up the copy's centre is more
-// than 8 px off the film's, or the film is off its columns (5 to 8, or 8 to
-// 12); under 744 the film does not run full width 32 under the actions; a
-// sample card is left in the hero; the badges are not 143.6 and 161 by 48 on
-// one line, 12 apart on phones and 16 from 744; or the copy's gaps are off
-// the rhythm. It also plays the film to its end (muted, inline, no loop, the
-// last frame held, Replay offered), checks Reduce Motion keeps the poster and
-// Play, and that the largest paint is the headline. It prints what it read
-// and fails when a rule reads nothing.
+// P2, the hero (spec C85 P2, decision 1): the headline beside the runway film
+// alone, in the edition the server was built for. The design views (834
+// touch, 744, 1440, 1180 and 393, Light and Dark) and a sweep of every width
+// from 320 to 1920 at short, landscape and tall window heights fail when:
+// - the headline is not exactly 3 lines, or the copy is off its columns;
+// - the film is not 9:16 (±0.5), or not its band's size: from 1180 96 shorter
+//   than the section, clamp(720, viewport − nav, 960); from 744 its 4-column
+//   span, at most the screen under the nav less 96 (never under 480 tall),
+//   on the container's right edge (1320 at 1440, ±1); under 744 at most 361
+//   wide and the screen under the nav less 72 tall (never under 240 wide),
+//   on the left margin, 32 under the actions;
+// - a window tall enough for the hero does not show all of it on the first
+//   screen: the film, its Motion Cue and See How It Works;
+// - from 744 the copy's centre is more than 8 px off the film's;
+// - a sample card is left in the hero;
+// - the badges are not 143.6 and 161 by 48, on one line 12 (phones) or 16
+//   apart where 316.6 fits; See How It Works is not 52 tall (48 on phones,
+//   at most 361 wide); or the copy's gaps are off the rhythm.
+// It also plays the film to its end (muted, inline, no loop, the last frame
+// held, Replay offered) and checks Reduce Motion keeps the poster and Play.
+// The largest paint (§1.10, the headline) is G5's rule, in
+// landing-length.spec.ts. It prints what it read and fails when a rule reads
+// nothing.
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
@@ -29,7 +37,14 @@ const WIDTHS = [834, 744, 1440, 1180, 393] as const;
 /** In the page: every hero rule at this view, with what each read. */
 function measure(args: { cols: number; gutter: number; margin: number }) {
   const out: string[] = [];
-  const counts = { headline: 0, film: 0, copy: 0, badges: 0, gaps: 0 };
+  const counts = {
+    headline: 0,
+    film: 0,
+    copy: 0,
+    badges: 0,
+    gaps: 0,
+    screen: 0,
+  };
   const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
   const q = <T extends Element = HTMLElement>(sel: string) =>
@@ -72,7 +87,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   const content = Math.min(1200, vw - 2 * args.margin);
   const left = (vw - content) / 2;
   const right = left + content;
-  if (Math.abs(fb.right - right) > 1)
+  if (vw >= 744 && Math.abs(fb.right - right) > 1)
     out.push(`the film ends at ${f(fb.right)}, not the container's ${right}`);
   if (vw === 1440 && Math.abs(fb.right - 1320) > 1)
     out.push(`at 1440 the film ends at ${f(fb.right)}, not 1320`);
@@ -89,10 +104,24 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     out.push(
       `the film starts at ${f(fb.left)}, before its columns at ${f(filmCols.start)}`,
     );
-  if (vw < 1180 && Math.abs(fb.width - (filmCols.end - filmCols.start)) > 1)
-    out.push(
-      `the film is ${f(fb.width)} wide, not its span ${f(filmCols.end - filmCols.start)}`,
+  const spanW = filmCols.end - filmCols.start;
+  if (vw >= 744 && vw < 1180) {
+    // its span, at most the screen under the nav less the section's 48 + 48
+    const tall = Math.min((spanW * 16) / 9, Math.max(480, vh - nav - 96));
+    if (Math.abs(fb.height - tall) > 1)
+      out.push(`the film is ${f(fb.height)} tall, not ${f(tall)}`);
+  } else if (vw < 744) {
+    // the 393 design's film: 361 at most, and the screen under the nav less 72
+    const wide = Math.min(
+      content,
+      361,
+      Math.max(240, ((vh - nav - 72) * 9) / 16),
     );
+    if (Math.abs(fb.width - wide) > 1)
+      out.push(`the film is ${f(fb.width)} wide, not ${f(wide)}`);
+    if (Math.abs(fb.left - left) > 1)
+      out.push(`the film starts at ${f(fb.left)}, not the margin ${f(left)}`);
+  }
   counts.copy += 1;
   if (
     Math.abs(cb.left - copyCols.start) > 1 ||
@@ -116,13 +145,10 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     if (Math.abs(fb.top - sec.top - (sec.height - fb.height) / 2) > 1)
       out.push(`the film is not centred in the section`);
   } else if (vw >= 744) {
-    if (
-      Math.abs(fb.top - sec.top - 48) > 1 ||
-      Math.abs(sec.bottom - fb.bottom - 48) > 1
-    )
-      out.push(
-        `the film sits ${f(fb.top - sec.top)} and ${f(sec.bottom - fb.bottom)} from the section's edges, not 48`,
-      );
+    // 48 above and below the taller of the film and the copy
+    const row = Math.max(fb.height, cb.height);
+    if (Math.abs(sec.height - row - 96) > 1)
+      out.push(`the section is ${f(sec.height)} tall, not ${f(row)} + 48 + 48`);
   } else {
     const ab = actions.getBoundingClientRect();
     if (Math.abs(fb.top - ab.bottom - 32) > 1)
@@ -138,6 +164,25 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
         `the film ends ${f(sec.bottom - fb.bottom)} above the section's end, not 40`,
       );
   }
+  if (vw >= 744) {
+    // a window tall enough for the hero shows all of it on the first screen
+    const fits = vw >= 1180 ? nav + 720 : nav + 96 + Math.max(480, cb.height);
+    if (vh >= fits) {
+      counts.screen += 1;
+      const cta = actions.querySelector("a[data-variant='secondary']");
+      const low = [
+        ["the section", sec.bottom],
+        ["the film", fb.bottom],
+        ["See How It Works", cta?.getBoundingClientRect().bottom ?? 0],
+      ] as const;
+      for (const [what, bottom] of low)
+        if (bottom > vh + 1)
+          out.push(`${what} ends at ${f(bottom)}, below the ${vh} screen`);
+    }
+  } else if (fb.height > vh - nav + 1) {
+    out.push(`the film is ${f(fb.height)} tall, over the screen under the nav`);
+  }
+  if (vw < 744) counts.screen += 1;
   if (vw >= 744) {
     // the copy's own lines, eyebrow to actions, not its grid cell
     const top = copy.firstElementChild!.getBoundingClientRect().top;
@@ -165,7 +210,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
         `badge ${i + 1} is ${f(b.width)} × ${f(b.height)}, not ${sizes[i]} × 48`,
       );
   });
-  if (badges.length === 2) {
+  if (badges.length === 2 && cb.width >= 316.6) {
     const gap = badges[1].left - badges[0].right;
     const want = vw >= 744 ? 16 : 12;
     if (
@@ -195,14 +240,14 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
         out.push(`the badges are not centred on See How It Works`);
     } else {
       const want = vw >= 744 ? 16 : 12;
-      if (Math.abs(bb.top - badges[0].bottom - want) > 0.5)
+      const under = Math.max(badges[0].bottom, badges[1].bottom);
+      if (Math.abs(bb.top - under - want) > 0.5)
         out.push(
-          `See How It Works is ${f(bb.top - badges[0].bottom)} under the badges, not ${want}`,
+          `See How It Works is ${f(bb.top - under)} under the badges, not ${want}`,
         );
-      if (vw < 744 && Math.abs(bb.width - cb.width) > 0.5)
-        out.push(
-          `See How It Works is ${f(bb.width)} wide, not the column's ${f(cb.width)}`,
-        );
+      const wide = Math.min(cb.width, 361);
+      if (vw < 744 && Math.abs(bb.width - wide) > 0.5)
+        out.push(`See How It Works is ${f(bb.width)} wide, not ${f(wide)}`);
     }
   }
 
@@ -252,6 +297,57 @@ for (const width of WIDTHS)
       expect(result.out).toEqual([]);
       await context.close();
     });
+
+/** Every width from 320 to 1920, and the band edges, at these window heights. */
+const SWEEP_WIDTHS = [
+  ...new Set([
+    ...Array.from({ length: 81 }, (_, i) => 320 + i * 20),
+    393,
+    743,
+    744,
+    834,
+    1133,
+    1179,
+    1180,
+  ]),
+].sort((a, b) => a - b);
+const SWEEP_HEIGHTS = [568, 700, 744, 768, 800, 900, 1112, 1366] as const;
+
+for (const theme of THEMES)
+  test(`P2 ${EDITION} ${theme}: every width and window height keeps the hero designed for its band`, async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const { context, page } = await newView(browser, VIEWS[1440], theme, {
+      motionOff: true,
+    });
+    await noWebGL(page);
+    await openLanding(page);
+    const findings: string[] = [];
+    const counts: Record<string, number> = {};
+    let views = 0;
+    for (const height of SWEEP_HEIGHTS)
+      for (const width of SWEEP_WIDTHS) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const result = await page.evaluate(measure, band(width));
+        views += 1;
+        for (const [rule, n] of Object.entries(result.counts))
+          counts[rule] = (counts[rule] ?? 0) + n;
+        for (const line of result.out)
+          findings.push(`${width}x${height}: ${line}`);
+      }
+    console.info(
+      `P2 ${EDITION} sweep ${theme}: ${views} views, read ${JSON.stringify(counts)}; ${findings.length} findings`,
+    );
+    expect(views).toBe(SWEEP_WIDTHS.length * SWEEP_HEIGHTS.length);
+    expect(
+      Object.entries(counts).filter(([, n]) => n === 0),
+      "every rule read something",
+    ).toEqual([]);
+    expect(findings).toEqual([]);
+    await context.close();
+  });
 
 test(`P2 ${EDITION}: the film plays once, muted and inline, holds its last frame and offers Replay`, async ({
   browser,
