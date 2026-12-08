@@ -21,6 +21,7 @@ import 'package:apparule/src/features/messaging/data/conversation_repository.dar
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
@@ -73,6 +74,7 @@ Future<void> pumpBootedApp(
   EventRepository? eventRepository,
   BroadcastService? broadcastService,
   ViewerPersona? viewerPersona,
+  SignedInViewer? signedInViewer,
   AdsRepository? adsRepository,
   ReferenceRepository? referenceRepository,
   List<Override> overrides = const <Override>[],
@@ -110,6 +112,7 @@ Future<void> pumpBootedApp(
           eventRepository: eventRepository,
           broadcastService: broadcastService,
           viewerPersona: viewerPersona,
+          signedInViewer: signedInViewer,
           adsRepository: adsRepository,
           referenceRepository: referenceRepository,
         ),

@@ -5,7 +5,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
-import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -32,10 +32,10 @@ class _CreateChooserBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // The designer state flips the Post-an-outfit subtitle (M-11);
-    // profileViewModel derives it from the earnings repository.
+    // The designer state flips the Post-an-outfit subtitle (M-11), read
+    // from the signed-in account.
     final designer =
-        ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
+        ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(

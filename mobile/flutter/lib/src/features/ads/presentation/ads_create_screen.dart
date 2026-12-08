@@ -37,6 +37,7 @@ import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -45,8 +46,8 @@ import 'package:material_ui/material_ui.dart';
 /// The own posts a campaign can promote.
 final FutureProvider<List<Post>> adsOwnPostsProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
-      final viewer = await ref.watch(adsViewerProvider.future);
-      if (!viewer.isDesigner) return const <Post>[];
+      final viewer = await ref.watch(signedInViewerProvider.future);
+      if (!viewer.canAdvertise) return const <Post>[];
       return ref.watch(postRepositoryProvider).postsBy(viewer.username);
     });
 

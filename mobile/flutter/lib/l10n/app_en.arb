@@ -3145,6 +3145,8 @@
   "eventCreateTime": "Time",
   "eventCreateLocation": "Location",
   "eventCreateLocationHint": "Venue, City",
+  "eventCreateLocationMissing": "Add the venue and city, as Venue, City.",
+  "eventCreateOnlineOnly": "Events by accounts under 18 are held online, with no venue.",
   "eventCreateWeek": "Fashion Week (Optional)",
   "eventCreateWeekHint": "Choose",
   "eventCreateWeekNone": "None",

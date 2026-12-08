@@ -10,11 +10,6 @@ abstract class AdsRepository {
 
   Future<Campaign> campaign(String id);
 
-  /// The signed-in account as ads see it: its username and whether it has a
-  /// designer profile. Read from the account itself, never from the earnings
-  /// side, so Boost and New Campaign follow the real account.
-  Future<AdViewer> viewer();
-
   /// The prices, the minimum budget and the currencies the ads can be paid in.
   /// With no [currency] the card is in the account's own currency, else that
   /// of [region] (the viewer's own region); none is ever assumed.

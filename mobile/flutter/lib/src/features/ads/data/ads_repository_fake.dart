@@ -43,12 +43,6 @@ class AdsRepositoryFake implements AdsRepository {
   Iterable<Campaign> get _mine => _all.where((c) => c.owner == _viewerName);
 
   @override
-  Future<AdViewer> viewer() async => AdViewer(
-    username: _viewerName,
-    isDesigner: _viewerName == 'maisonadaora' || _mine.isNotEmpty,
-  );
-
-  @override
   Future<List<Campaign>> campaigns({CampaignStatus? status}) async =>
       <Campaign>[
         for (final c in _mine)
@@ -208,10 +202,8 @@ class AdsRepositoryFake implements AdsRepository {
       _swap(id, (c) => c.copyWith(status: CampaignStatus.inReview));
 
   @override
-  Future<Campaign> submit(String id) async => _swap(
-    id,
-    (c) => c.copyWith(status: CampaignStatus.inReview),
-  );
+  Future<Campaign> submit(String id) async =>
+      _swap(id, (c) => c.copyWith(status: CampaignStatus.inReview));
 
   @override
   Future<AdCheckout> pay(String id) async {

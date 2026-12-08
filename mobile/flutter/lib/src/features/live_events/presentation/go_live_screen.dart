@@ -19,6 +19,7 @@ import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,9 +81,10 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final viewer = ref.watch(liveViewerProvider);
-    final notDesigner = viewer.value != null && !viewer.value!.isDesigner;
-    if (notDesigner || _denied == _Denied.designer) {
+    final viewer = ref.watch(signedInViewerProvider);
+    // The API's whole rule: a designer account aged 18 and over.
+    final cannotHost = viewer.value != null && !viewer.value!.canHostLive;
+    if (cannotHost || _denied == _Denied.designer) {
       return LivePage(
         title: l10n.goLiveTitle,
         body: LiveStateView.noAccess(

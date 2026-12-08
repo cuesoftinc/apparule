@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/sample/sample_media.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/presentation/ad_add_budget_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ad_end_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ad_payment_screen.dart';
@@ -51,6 +50,7 @@ import 'package:apparule/src/features/orders/presentation/order_detail_screen.da
 import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -138,12 +138,12 @@ class AppShellRoute extends StatefulShellRouteData {
             unawaited(sync.markVisited());
           });
         }
-        final persona = ref.watch(viewerPersonaProvider);
+        final viewer = ref.watch(signedInViewerProvider).value;
         return AppShell(
           navigationShell: navigationShell,
           messagesUnread: ordersBadge > 0 || unreadChats > 0,
-          youImage: sampleAvatar(persona.username),
-          youName: persona.person.displayName,
+          youImage: seedMediaImageOrNull(viewer?.avatarUrl),
+          youName: viewer?.displayName ?? 'You',
         );
       },
     );
