@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Measurement photos pass a safety check before anything is stored.
+- Capture names paused uploads, limits and a starting safety check.
+- Uploads wait up to two minutes while the safety check starts.
 - Teen accounts wait on Parent Approval until a parent approves by email.
 - Parents approve, decline or later withdraw consent from an emailed link.
 - Parent approval answers show in activity and on Parent Approval.
@@ -545,6 +548,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Story posting, Reel posting and the ad form fill the iPad screen.
+- An ad photo that did not upload says why, not "pick another".
 - Web Campaign Review result titles use Title Case like the app.
 - Ad refund notices in USD, GBP or EUR now reach push and email.
 - Landing hero fills the first screen with the nav floating over it.
@@ -1315,6 +1320,7 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- An upload ticket from before an upload pause never reaches the gate.
 - Emailed code requests and verifies are limited per address, source and overall.
 - Logout from an ended session no longer signs out a newer session.
 - Cloud Run refuses short or equal `JWT_SECRET` and `SESSION_SECRET` values.
