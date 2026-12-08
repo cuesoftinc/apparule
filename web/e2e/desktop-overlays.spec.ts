@@ -4,7 +4,10 @@
 // 744 (iPad portrait, touch) to 1440 every dialog opened from the feed and
 // Discover fails here when its centre is off the room's centre or it runs
 // into the rail; on a tablet (744 to 1023) the post dialog is one column the
-// content column's width, its picture the dialog's width.
+// content column's width, its picture the dialog's width. The Reels comments
+// sheet (744 to 959) is the one layer tied to a piece of the page: it covers
+// the reel it belongs to, edge to edge, and fails here when it centres on
+// the window instead (it sat 4 px left of the reel and 36 px off the room).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const WIDTHS = [744, 834, 1024, 1280, 1440] as const;
@@ -109,3 +112,27 @@ test("the check fails a dialog centred on the window", async ({ page }) => {
   const box = (await el.boundingBox())!;
   expect(Math.round(box.x + box.width / 2 - (RAIL + 1280) / 2)).toBe(-36);
 });
+
+for (const width of [744, 834, 900] as const) {
+  test.describe(`${width} reels`, () => {
+    test.use({ hasTouch: true });
+    test(`${width} Reels comments: the sheet covers the reel`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1133 });
+      await signIn(page);
+      await page.goto("/dashboard/reels");
+      const reel = page.getByTestId("reel-player");
+      await expect(reel).toBeVisible();
+      await page.getByRole("button", { name: "Comment", exact: true }).click();
+      const sheet = page.getByTestId("reel-comments-sheet");
+      await expect(sheet).toBeVisible();
+      await page.waitForTimeout(400);
+      const r = (await reel.boundingBox())!;
+      const b = (await sheet.boundingBox())!;
+      expect(Math.abs(b.x - r.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(b.x + b.width - (r.x + r.width))).toBeLessThanOrEqual(1);
+      expect(b.x).toBeGreaterThanOrEqual(RAIL);
+    });
+  });
+}
