@@ -3,7 +3,7 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
+import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -121,7 +121,9 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
       _mine.add(
         CommentLine(
           id: 'mine-${_mine.length}',
-          username: ref.read(viewerPersonaProvider).username,
+          // The signed-in account, never the sample persona: the line is
+          // the person's own, so it offers no Report.
+          username: ref.read(signedInUsernameProvider).value ?? '',
           name: 'You',
           avatar: null,
           text: body,
@@ -292,9 +294,12 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
           text: row.text,
           age: formatAgo(row.at, now: widget.now),
           surface: CommentSurface.reels,
-          onLongPress: () => unawaited(
-            reportComment(context, id: row.id, author: row.username),
-          ),
+          // A line the person just sent is their own: no Report on it.
+          onLongPress: _mine.contains(row)
+              ? null
+              : () => unawaited(
+                  reportComment(context, id: row.id, author: row.username),
+                ),
           kind: row.isAuthor
               ? CommentKind.author
               : row.parentId == null

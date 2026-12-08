@@ -32,4 +32,7 @@ GoRouteData notificationRoute(AppNotification notification) =>
       NotificationKind.adReview ||
       NotificationKind.adBudgetUsed ||
       NotificationKind.adEnded => AdsCampaignRoute(id: notification.payloadRef),
+      // A report decision opens Help and Support: the rules it was read
+      // against and where to follow up.
+      NotificationKind.reportUpdate => const HelpSupportRoute(),
     };

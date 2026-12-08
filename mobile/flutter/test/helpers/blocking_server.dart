@@ -1,0 +1,167 @@
+import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/sample/sample_conversations.dart';
+import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/comment.dart';
+import 'package:apparule/src/features/feed/domain/explore_results.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/domain/public_profile.dart';
+import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
+import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
+import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
+import 'package:apparule/src/features/stories/domain/story.dart';
+
+/// The accounts the server hides from this viewer: what the API does once a
+/// block lands (flows/trust-safety.md §3). The stand-ins below read it the way
+/// the API's lists do, so a surface that is not re-read keeps the stale row.
+class BlockingServer {
+  final Set<String> blocked = <String>{};
+  bool hides(String username) => blocked.contains(username);
+}
+
+class BlockingSafety extends SafetyRepositoryFake {
+  BlockingSafety(this.server);
+
+  final BlockingServer server;
+
+  @override
+  Future<void> block(String username, {ReportSubject? from}) async {
+    await super.block(username, from: from);
+    server.blocked.add(username);
+  }
+
+  @override
+  Future<void> unblock(String username) async {
+    await super.unblock(username);
+    server.blocked.remove(username);
+  }
+}
+
+/// Posts, comments, profiles and the follow graph as the API answers them:
+/// a hidden account's looks, comments, profile and follow edges are gone.
+class BlockingPosts extends PostRepositoryFake {
+  BlockingPosts(this.server) : super(now: () => DateTime.utc(2026, 7, 22, 12));
+
+  final BlockingServer server;
+
+  bool _shown(Post p) => !server.hides(p.designer.username);
+
+  @override
+  Future<List<Post>> homeFeed() async =>
+      (await super.homeFeed()).where(_shown).toList();
+
+  @override
+  Future<List<StoryRailEntry>> storyRail() async => (await super.storyRail())
+      .where((e) => !server.hides(e.username))
+      .toList();
+
+  @override
+  Future<ExploreResults> explore({
+    String query = '',
+    String? tag,
+    bool nearMe = false,
+  }) async {
+    final all = await super.explore(query: query, tag: tag, nearMe: nearMe);
+    return all.copyWith(posts: all.posts.where(_shown).toList());
+  }
+
+  @override
+  Future<List<PostComment>> comments(String postId) async =>
+      (await super.comments(
+        postId,
+      )).where((c) => !server.hides(c.author.username)).toList();
+
+  @override
+  Future<PublicProfile> publicProfile(String username) async {
+    if (server.hides(username)) {
+      throw NotFoundError('Profile not found: $username');
+    }
+    return super.publicProfile(username);
+  }
+
+  @override
+  Future<List<UserSummary>> followingOf(String username) async =>
+      (await super.followingOf(
+        username,
+      )).where((u) => !server.hides(u.username)).toList();
+
+  @override
+  Future<List<UserSummary>> followersOf(String username) async =>
+      (await super.followersOf(
+        username,
+      )).where((u) => !server.hides(u.username)).toList();
+}
+
+class BlockingReels extends ReelRepositoryFake {
+  BlockingReels(this.server);
+
+  final BlockingServer server;
+
+  @override
+  Future<List<Reel>> reels({bool following = false}) async =>
+      (await super.reels(
+        following: following,
+      )).where((r) => !server.hides(r.designer)).toList();
+}
+
+class BlockingStories extends StoryRepositoryFake {
+  BlockingStories(this.server);
+
+  final BlockingServer server;
+
+  @override
+  Future<List<StoryTrayEntry>> tray() async =>
+      (await super.tray()).where((e) => !server.hides(e.username)).toList();
+}
+
+/// The inbox as the API answers it: a direct chat with a blocked person
+/// disappears for the blocker (flows/trust-safety.md §3).
+class BlockingConversations extends ConversationRepositoryFake {
+  BlockingConversations(this.server);
+
+  final BlockingServer server;
+
+  bool _shown(ConversationSummary c) {
+    final sample = sampleConversations.where((s) => s.id == c.id).firstOrNull;
+    return sample == null ||
+        sample.kind != SampleConversationKind.direct ||
+        !sample.members.any(server.hides);
+  }
+
+  @override
+  Future<List<ConversationSummary>> inbox() async =>
+      (await super.inbox()).where(_shown).toList();
+}
+
+/// The fake set wired to one [BlockingServer]: what the block tests and the
+/// pictures of a block read, so both answer the way the API does.
+class BlockingWorld {
+  BlockingWorld() {
+    safety = BlockingSafety(server);
+    posts = BlockingPosts(server);
+    reels = BlockingReels(server);
+    stories = BlockingStories(server);
+    conversations = BlockingConversations(server);
+    feed = FeedRepositoryFake(
+      posts: posts,
+      reels: reels,
+      ads: AdsRepositoryFake(),
+      hidden: server.hides,
+    );
+  }
+
+  final BlockingServer server = BlockingServer();
+  late final BlockingSafety safety;
+  late final BlockingPosts posts;
+  late final BlockingReels reels;
+  late final BlockingStories stories;
+  late final BlockingConversations conversations;
+  late final FeedRepositoryFake feed;
+}

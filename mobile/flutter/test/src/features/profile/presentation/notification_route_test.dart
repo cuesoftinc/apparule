@@ -76,6 +76,10 @@ void main() {
           route as AdsCampaignRoute;
           expect(route.id, 'post-ytc-ankara-bomber');
         },
+      // A report decision opens Help and Support.
+      NotificationKind.reportUpdate: (route) {
+        expect(route, isA<HelpSupportRoute>());
+      },
     };
 
     expect(

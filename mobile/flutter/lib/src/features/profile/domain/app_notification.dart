@@ -17,7 +17,11 @@ enum NotificationKind {
   messageRequest('message_request'),
   adReview('ad_review'),
   adBudgetUsed('ad_budget_used'),
-  adEnded('ad_ended');
+  adEnded('ad_ended'),
+
+  /// What staff decided on a report the person filed (Report Sent's "let
+  /// you know what we decide").
+  reportUpdate('report_update');
 
   const NotificationKind(this.wireName);
 
@@ -42,7 +46,8 @@ enum NotificationKind {
     NotificationKind.messageRequest ||
     NotificationKind.adReview ||
     NotificationKind.adBudgetUsed ||
-    NotificationKind.adEnded => false,
+    NotificationKind.adEnded ||
+    NotificationKind.reportUpdate => false,
   };
 }
 
