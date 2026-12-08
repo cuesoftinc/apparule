@@ -149,3 +149,37 @@ func TestACaptureReplayPastAwaitingUploadGetsNoTicket(t *testing.T) {
 		t.Fatalf("awaiting_upload replay = %v %+v, want a fresh ticket", err, again)
 	}
 }
+
+func TestARetakeTicketMeetsTheUploadPause(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	base := time.Now()
+	e.s.Now = func() time.Time { return base }
+	p := measuringCustomer(t, e)
+	started, err := e.s.CreateCapture(ctx, p, 168, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.db.AsSystem(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE measurement_session SET status = 'failed_qc' WHERE id = $1`, started.ID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	jti := claimsOf(t, started.Upload.Ticket).JTI
+	for i := 0; i < 5; i++ {
+		e.deliver(t, kafka.EventModerationDecided,
+			captureDecision(p, jti, started.ID, "refused_unsafe", uuid.NewString(), base.Add(-time.Duration(30-i)*time.Minute)), e.s.OnModerationDecided)
+	}
+	before := tickets(t, e, started.ID)
+	_, err = e.s.RetakeTicket(ctx, p, started.ID, "side")
+	wantStatus(t, err, http.StatusTooManyRequests, "uploads_paused")
+	wantWaitNamed(t, err)
+	if n := tickets(t, e, started.ID); n != before {
+		t.Fatalf("a paused retake issued %d ticket(s)", n-before)
+	}
+	e.s.Now = func() time.Time { return base.Add(2 * time.Hour) }
+	if _, err := e.s.RetakeTicket(ctx, p, started.ID, "side"); err != nil {
+		t.Fatalf("RetakeTicket after the pause = %v", err)
+	}
+}
