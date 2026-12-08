@@ -145,7 +145,8 @@ test.describe("desktop", () => {
     await page.getByTestId("capture-file-side").setInputFiles(jpeg("side.jpg"));
     await page.getByTestId("measure-me").click();
 
-    let failures = 1;
+    // The first send and its three retries (1, 2 and 4 s apart) all fail.
+    let failures = 4;
     await page.route("**/api/mock/v1/me/sessions", async (route) => {
       if (route.request().method() === "POST" && failures-- > 0) {
         await route.abort("connectionfailed");
@@ -157,8 +158,9 @@ test.describe("desktop", () => {
 
     const card = page.getByTestId("upload-error-dialog");
     await expect(card).toContainText("Couldn’t upload your photos", {
-      timeout: 8_000,
+      timeout: 15_000,
     });
+    await expect(card).toContainText("Try Again sends the same two photos.");
     await card.getByRole("button", { name: "Try Again" }).click();
     await expect(page.getByTestId("save-to-vault")).toBeEnabled({
       timeout: 8_000,

@@ -17,7 +17,7 @@ import { getStore } from "@/mocks/store";
 
 /**
  * Designated fixture names for what the gateway and api/common answer before
- * QC: an upload pause (429), a safety check that is starting (503 on the
+ * QC: a capture limit and an upload pause (429), a safety check that is starting (503 on the
  * first send of a key, then measured) and one that stays down (503).
  */
 const startedOnce = new Set<string>();
@@ -27,6 +27,13 @@ const SAFETY_DOWN = {
 };
 
 function gatewayFixture(names: string, key: string | null) {
+  if (names.includes("rate_limited")) {
+    throw new MockApiError(
+      "rate_limited",
+      "Daily upload limit reached. Try again in 5 hours.",
+      429,
+    );
+  }
   if (names.includes("uploads_paused")) {
     throw new MockApiError(
       "uploads_paused",

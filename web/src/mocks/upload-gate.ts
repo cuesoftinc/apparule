@@ -2,6 +2,8 @@
 // file name picks the outcome, so QA can walk every refusal without a model.
 // "not-fashion", "unsure" and "unsafe" anywhere in the name; any other name
 // is allowed. Messages match api/moderation's copy for a photo.
+// "safety-starting" answers the first send of that name as a safety check
+// that is still starting (503 moderation_unavailable), then lets it through.
 import { MockApiError } from "./http";
 import { uuid } from "@/lib/uuid";
 
@@ -26,8 +28,22 @@ function refusalFor(fileName: string): Refusal | null {
   return null;
 }
 
+const startedOnce = new Set<string>();
+
 /** Throws the 422 the gateway answers with when the upload is refused. */
 export function enforceGate(fileName: string): void {
+  if (fileName.toLowerCase().includes("safety-starting")) {
+    if (!startedOnce.has(fileName)) {
+      startedOnce.add(fileName);
+      throw new MockApiError(
+        "service_unavailable",
+        "Uploads are temporarily unavailable; try again shortly",
+        503,
+        { reason: "moderation_unavailable", retry_after: 30 },
+      );
+    }
+    return;
+  }
   const outcome = refusalFor(fileName);
   if (!outcome) return;
   const details: Record<string, unknown> = {

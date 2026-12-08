@@ -6,7 +6,7 @@
 import {
   CircleAlert,
   CirclePause,
-  Hourglass,
+  Clock,
   ImageOff,
   ShieldAlert,
 } from "lucide-react";
@@ -112,7 +112,7 @@ const PROBLEM_COPY: Record<
     retry: false,
   },
   limited: {
-    icon: Hourglass,
+    icon: Clock,
     title: "You’ve reached the photo limit",
     body: "",
     retry: false,
