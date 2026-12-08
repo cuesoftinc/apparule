@@ -1073,7 +1073,7 @@ as double,
 /// @nodoc
 mixin _$OrderSnapshot {
 
- String get method; DateTime get measuredAt; List<SnapshotMeasurement> get measurements;
+ String get method; List<SnapshotMeasurement> get measurements; DateTime? get measuredAt;
 /// Create a copy of OrderSnapshot
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1084,16 +1084,16 @@ $OrderSnapshotCopyWith<OrderSnapshot> get copyWith => _$OrderSnapshotCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OrderSnapshot&&(identical(other.method, method) || other.method == method)&&(identical(other.measuredAt, measuredAt) || other.measuredAt == measuredAt)&&const DeepCollectionEquality().equals(other.measurements, measurements));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OrderSnapshot&&(identical(other.method, method) || other.method == method)&&const DeepCollectionEquality().equals(other.measurements, measurements)&&(identical(other.measuredAt, measuredAt) || other.measuredAt == measuredAt));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,method,measuredAt,const DeepCollectionEquality().hash(measurements));
+int get hashCode => Object.hash(runtimeType,method,const DeepCollectionEquality().hash(measurements),measuredAt);
 
 @override
 String toString() {
-  return 'OrderSnapshot(method: $method, measuredAt: $measuredAt, measurements: $measurements)';
+  return 'OrderSnapshot(method: $method, measurements: $measurements, measuredAt: $measuredAt)';
 }
 
 
@@ -1104,7 +1104,7 @@ abstract mixin class $OrderSnapshotCopyWith<$Res>  {
   factory $OrderSnapshotCopyWith(OrderSnapshot value, $Res Function(OrderSnapshot) _then) = _$OrderSnapshotCopyWithImpl;
 @useResult
 $Res call({
- String method, DateTime measuredAt, List<SnapshotMeasurement> measurements
+ String method, List<SnapshotMeasurement> measurements, DateTime? measuredAt
 });
 
 
@@ -1121,12 +1121,12 @@ class _$OrderSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of OrderSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? method = null,Object? measuredAt = null,Object? measurements = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? method = null,Object? measurements = null,Object? measuredAt = freezed,}) {
   return _then(OrderSnapshot(
 method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as String,measuredAt: null == measuredAt ? _self.measuredAt : measuredAt // ignore: cast_nullable_to_non_nullable
-as DateTime,measurements: null == measurements ? _self.measurements : measurements // ignore: cast_nullable_to_non_nullable
-as List<SnapshotMeasurement>,
+as String,measurements: null == measurements ? _self.measurements : measurements // ignore: cast_nullable_to_non_nullable
+as List<SnapshotMeasurement>,measuredAt: freezed == measuredAt ? _self.measuredAt : measuredAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 
@@ -1211,10 +1211,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String method,  DateTime measuredAt,  List<SnapshotMeasurement> measurements)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String method,  List<SnapshotMeasurement> measurements,  DateTime? measuredAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OrderSnapshot() when $default != null:
-return $default(_that.method,_that.measuredAt,_that.measurements);case _:
+return $default(_that.method,_that.measurements,_that.measuredAt);case _:
   return orElse();
 
 }
@@ -1232,10 +1232,10 @@ return $default(_that.method,_that.measuredAt,_that.measurements);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String method,  DateTime measuredAt,  List<SnapshotMeasurement> measurements)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String method,  List<SnapshotMeasurement> measurements,  DateTime? measuredAt)  $default,) {final _that = this;
 switch (_that) {
 case _OrderSnapshot():
-return $default(_that.method,_that.measuredAt,_that.measurements);case _:
+return $default(_that.method,_that.measurements,_that.measuredAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1252,10 +1252,10 @@ return $default(_that.method,_that.measuredAt,_that.measurements);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String method,  DateTime measuredAt,  List<SnapshotMeasurement> measurements)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String method,  List<SnapshotMeasurement> measurements,  DateTime? measuredAt)?  $default,) {final _that = this;
 switch (_that) {
 case _OrderSnapshot() when $default != null:
-return $default(_that.method,_that.measuredAt,_that.measurements);case _:
+return $default(_that.method,_that.measurements,_that.measuredAt);case _:
   return null;
 
 }
@@ -1267,11 +1267,10 @@ return $default(_that.method,_that.measuredAt,_that.measurements);case _:
 
 
 class _OrderSnapshot implements OrderSnapshot {
-  const _OrderSnapshot({required this.method, required this.measuredAt, required  List<SnapshotMeasurement> measurements}): _measurements = measurements;
+  const _OrderSnapshot({required this.method, required  List<SnapshotMeasurement> measurements, this.measuredAt}): _measurements = measurements;
   
 
 @override final  String method;
-@override final  DateTime measuredAt;
  final  List<SnapshotMeasurement> _measurements;
 @override List<SnapshotMeasurement> get measurements {
   if (_measurements is EqualUnmodifiableListView) return _measurements;
@@ -1279,6 +1278,7 @@ class _OrderSnapshot implements OrderSnapshot {
   return EqualUnmodifiableListView(_measurements);
 }
 
+@override final  DateTime? measuredAt;
 
 /// Create a copy of OrderSnapshot
 /// with the given fields replaced by the non-null parameter values.
@@ -1290,16 +1290,16 @@ _$OrderSnapshotCopyWith<_OrderSnapshot> get copyWith => __$OrderSnapshotCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OrderSnapshot&&(identical(other.method, method) || other.method == method)&&(identical(other.measuredAt, measuredAt) || other.measuredAt == measuredAt)&&const DeepCollectionEquality().equals(other._measurements, _measurements));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OrderSnapshot&&(identical(other.method, method) || other.method == method)&&const DeepCollectionEquality().equals(other._measurements, _measurements)&&(identical(other.measuredAt, measuredAt) || other.measuredAt == measuredAt));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,method,measuredAt,const DeepCollectionEquality().hash(_measurements));
+int get hashCode => Object.hash(runtimeType,method,const DeepCollectionEquality().hash(_measurements),measuredAt);
 
 @override
 String toString() {
-  return 'OrderSnapshot(method: $method, measuredAt: $measuredAt, measurements: $measurements)';
+  return 'OrderSnapshot(method: $method, measurements: $measurements, measuredAt: $measuredAt)';
 }
 
 
@@ -1310,7 +1310,7 @@ abstract mixin class _$OrderSnapshotCopyWith<$Res> implements $OrderSnapshotCopy
   factory _$OrderSnapshotCopyWith(_OrderSnapshot value, $Res Function(_OrderSnapshot) _then) = __$OrderSnapshotCopyWithImpl;
 @override @useResult
 $Res call({
- String method, DateTime measuredAt, List<SnapshotMeasurement> measurements
+ String method, List<SnapshotMeasurement> measurements, DateTime? measuredAt
 });
 
 
@@ -1327,12 +1327,12 @@ class __$OrderSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of OrderSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? method = null,Object? measuredAt = null,Object? measurements = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? method = null,Object? measurements = null,Object? measuredAt = freezed,}) {
   return _then(_OrderSnapshot(
 method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as String,measuredAt: null == measuredAt ? _self.measuredAt : measuredAt // ignore: cast_nullable_to_non_nullable
-as DateTime,measurements: null == measurements ? _self._measurements : measurements // ignore: cast_nullable_to_non_nullable
-as List<SnapshotMeasurement>,
+as String,measurements: null == measurements ? _self._measurements : measurements // ignore: cast_nullable_to_non_nullable
+as List<SnapshotMeasurement>,measuredAt: freezed == measuredAt ? _self.measuredAt : measuredAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 

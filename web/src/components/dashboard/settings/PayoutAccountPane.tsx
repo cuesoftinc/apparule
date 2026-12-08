@@ -10,6 +10,7 @@ import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { payoutsAvailable } from "@/models";
 import {
   SUPPORT_URL,
   usePayoutAccount,
@@ -105,8 +106,11 @@ export function PayoutAccountPane() {
   const digits = accountNumber.replace(/\D/g, "").slice(0, 10);
   const ready = digits.length === 10;
   const { resolution } = payout;
-  const busy = resolution.phase === "resolving" || payout.attaching;
+  const unavailable = resolution.phase === "unavailable";
+  const busy =
+    resolution.phase === "resolving" || payout.attaching || unavailable;
   const designer = account?.designer.enabled ?? false;
+  const neverPaid = !payoutsAvailable(account);
   const banks =
     where.phase === "ready" && where.banks.available ? where.banks.items : [];
   const options = banks.map((b) => ({ value: b.code, label: b.name }));
@@ -121,8 +125,8 @@ export function PayoutAccountPane() {
     [],
   );
   useEffect(() => {
-    if (designer) void fetchBanks();
-  }, [designer, fetchBanks]);
+    if (designer && !neverPaid) void fetchBanks();
+  }, [designer, neverPaid, fetchBanks]);
   const retryBanks = () => {
     setWhere({ phase: "loading" });
     void fetchBanks();
@@ -142,11 +146,13 @@ export function PayoutAccountPane() {
   };
 
   const failedMessage =
-    resolution.phase === "failed"
-      ? payout.exhausted
-        ? "We couldn't verify this account after 3 tries."
-        : resolution.message
-      : null;
+    resolution.phase === "unavailable"
+      ? resolution.message
+      : resolution.phase === "failed"
+        ? payout.exhausted
+          ? "We couldn't verify this account after 3 tries."
+          : resolution.message
+        : null;
 
   return (
     <section
@@ -171,6 +177,19 @@ export function PayoutAccountPane() {
           >
             Become a Designer
           </Button>
+        </div>
+      ) : neverPaid ? (
+        <div
+          role="status"
+          data-testid="payouts-unavailable"
+          className="flex items-start gap-3 border-b border-border px-4 py-3 text-body-lg text-text"
+        >
+          <AlertCircle
+            size={20}
+            aria-hidden
+            className="mt-0.5 shrink-0 text-text-2"
+          />
+          Payout details can&apos;t be added to this account.
         </div>
       ) : where.phase === "loading" ? (
         <FormSkeleton fields={2} />
@@ -273,7 +292,7 @@ export function PayoutAccountPane() {
               ) : null}
             </>
           )}
-          {resolution.phase === "failed" ? (
+          {unavailable ? null : resolution.phase === "failed" ? (
             <Button
               key="try-again"
               type="button"

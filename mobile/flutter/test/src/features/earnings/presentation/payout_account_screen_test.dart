@@ -2,6 +2,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/domain/earnings_exception.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -172,6 +173,55 @@ void main() {
     expect(buttonEnabled(tester, 'Save Payout Account'), isFalse);
   });
 
+  void expectOnlyUnavailable(WidgetTester tester) {
+    expect(
+      find.text('Payout details can’t be added to this account.'),
+      findsOneWidget,
+    );
+    expect(find.text('Payout Account'), findsWidgets);
+    expect(
+      find.textContaining('Requests pay out to this account'),
+      findsNothing,
+    );
+    expect(find.byType(AppSelectField), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Paystack'), findsNothing);
+    expect(find.text('Checking with your bank…'), findsNothing);
+    expect(find.text('Retry Verification'), findsNothing);
+    expect(find.text('Save Payout Account'), findsNothing);
+  }
+
+  testWidgets('opened by its address, an account the API never pays sees '
+      'only the unavailable sentence', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const PayoutAccountScreen(),
+      earningsRepository: _NeverPaidStatus(),
+    );
+    await tester.pumpAndSettle();
+
+    expectOnlyUnavailable(tester);
+  });
+
+  testWidgets('a refused submit leaves only the unavailable sentence, with '
+      'no inputs, Retry or Save', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const PayoutAccountScreen(),
+      earningsRepository: _NeverPaid(),
+    );
+    await tester.pumpAndSettle();
+    await pickGtBank(tester);
+    await tester.enterText(find.byType(TextField), '0123456789');
+    await tester.pumpAndSettle();
+
+    expectOnlyUnavailable(tester);
+  });
+
   for (final variant in screenVariants) {
     testWidgets('draws the ${variant.name} frame', (tester) async {
       await pump(tester, variant: variant);
@@ -186,4 +236,28 @@ void main() {
       expectCleanFrame(tester);
     });
   }
+}
+
+/// The store review account's payout form: the API refuses every payout
+/// detail (403 payouts_unavailable), which the repository maps to this.
+class _NeverPaid extends EarningsRepositoryFake {
+  _NeverPaid() : super(viewer: 'maisonadaora', resolveDelay: Duration.zero);
+
+  @override
+  Future<BankResolution> resolveBank(String bankCode, String accountNumber) =>
+      Future<BankResolution>.error(
+        const EarningsException(EarningsErrorCode.payoutsUnavailable),
+      );
+}
+
+/// The store review account as `GET /me` reads it: designer, never paid.
+class _NeverPaidStatus extends EarningsRepositoryFake {
+  _NeverPaidStatus()
+    : super(viewer: 'maisonadaora', resolveDelay: Duration.zero);
+
+  @override
+  Future<DesignerStatus> status() async => (await super.status()).copyWith(
+    payoutAccount: null,
+    payoutsAvailable: false,
+  );
 }

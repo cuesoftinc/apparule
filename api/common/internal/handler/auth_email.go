@@ -13,6 +13,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
 // verifyWindow is the span the verify call limits count over.
@@ -82,6 +83,9 @@ func (h *AuthHandler) EmailCodeRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.checkProof(w, r, req.Proof, req.Binding) {
+		if h.cfg.Auth.IsReviewSignInEmail(auth.NormalizeEmail(req.Email)) {
+			service.AuditReviewRequestRefused(r.Context(), service.ReviewRefusalHumanProof, h.sourceHash(r))
+		}
 		return
 	}
 	if err := h.svc.RequestEmailCode(r.Context(), req.Email, req.Binding, h.sourceHash(r)); err != nil {
@@ -117,6 +121,9 @@ func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !allowed {
+		if a.IsReviewSignInEmail(auth.NormalizeEmail(req.Email)) {
+			service.AuditReviewFailed(r.Context(), service.ReviewFailedVerifyLimit)
+		}
 		wait := verifyWindow - time.Duration(now.UnixNano())%verifyWindow
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
 		writeError(w, http.StatusTooManyRequests, "rate_limited", descRateLimited, nil)

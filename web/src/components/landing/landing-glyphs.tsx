@@ -95,6 +95,14 @@ export const GLYPHS = {
     },
   ],
   "chevron-down": [{ x: 6, y: 9, d: "M0 0L6 6L12 0" }],
+  // Lucide's phone, the drawing the app's and the dashboard's icon sets carry.
+  phone: [
+    {
+      x: 0,
+      y: 0,
+      d: "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384",
+    },
+  ],
 } as const satisfies Record<string, readonly Part[]>;
 
 export type GlyphName = keyof typeof GLYPHS;
