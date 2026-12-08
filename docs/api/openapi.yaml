@@ -1264,7 +1264,7 @@ paths:
         "200": {"description": "Account with age_band", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Account"}}}}
         "409": {"description": "age_band_locked (13_17 cannot be raised to 18_plus by the account itself) | parent_consent_declined (a parent declined; a new link goes only to that address, details.declined_by)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "422": {"description": "parent_consent_required | parent_email_required | parent_email_own | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
-        "429": {"description": "rate_limited (a new link every 10 minutes; 5 a day per account and 3 a day to one address, details.reason parent_consent_daily_limit)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (a new link every 10 minutes; 5 a day per account and 3 a day from one account to one address, details.reason parent_consent_daily_limit)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "503": {"description": "email_unavailable (the link could not be sent; nothing is stored, every earlier link keeps working, and the call can be retried)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/me/parent-consent:
     post:
