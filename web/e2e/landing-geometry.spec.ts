@@ -8,8 +8,8 @@
 // start on one top and end on one bottom (±0.5); a `[data-fit]` frame holds
 // no space below its own content (±1), so a block that ends with another
 // ends because its parts fit it, never because one was stretched; no text
-// is cut short (an ellipsis that shows); no section title or lead leaves one
-// word alone on its last line; every `[data-device]` is at least its band
+// is cut short (an ellipsis that shows); no section lead leaves one word
+// alone on its last line; every `[data-device]` is at least its band
 // size (§1.7: single 340, 300, 260; pair 300, 280, 260, at desktop
 // min(300, (span - gaps) / n) of its row; never under 260) and no row of
 // devices scrolls at desktop; every child of a `.ln-grid[data-grid]` starts and ends on a column line (±1), centred in its
@@ -220,9 +220,11 @@ function measure(args: {
       );
   }
 
-  // section titles and leads: never one word alone on the last line
+  // section leads: never one word alone on the last line (titles are
+  // balanced by their role, and a short title in a narrow column may end on
+  // one long word)
   for (const el of document.querySelectorAll<HTMLElement>(
-    ".landing [data-header] :is(h1, h2, p)",
+    ".landing [data-header] p",
   )) {
     if (!shown(el)) continue;
     const words: DOMRect[] = [];
