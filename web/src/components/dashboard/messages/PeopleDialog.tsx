@@ -27,6 +27,7 @@ import {
   useCreateConversation,
 } from "@/controllers/use-create-conversation";
 import { Face, RoundButton } from "./parts";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
 
 export type PeopleMode = "message" | "group" | "add";
 
@@ -347,15 +348,20 @@ export function PeopleDialog({
                   className="shrink-0 text-text-2"
                 />
                 <input
-                  type="search"
+                  type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={
                     group ? "Add people you follow" : "Search people"
                   }
                   aria-label="Search people"
-                  className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
                 />
+                {query.length > 0 ? (
+                  <SearchClearButton onClear={() => setQuery("")} />
+                ) : null}
                 <button
                   type="button"
                   aria-label="Show designers only"

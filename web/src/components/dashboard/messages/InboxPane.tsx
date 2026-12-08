@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import type { InboxItem } from "@/models";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { Button } from "@/components/ui/Button";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { ConversationRow, ConversationRowSkeleton } from "./ConversationRow";
 import { MESSAGES_FRAME } from "./messages-frame";
 import { RoundButton, UnreadDot } from "./parts";
@@ -169,13 +170,18 @@ export function InboxPane({
             <div className="flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
               <Search size={20} aria-hidden className="shrink-0 text-text-2" />
               <input
-                type="search"
+                type="text"
                 value={query}
                 onChange={(e) => onQuery(e.target.value)}
                 placeholder={unreadOnly ? "Search unread messages" : "Search"}
                 aria-label="Search messages"
-                className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
+                autoComplete="off"
+                enterKeyHint="search"
+                className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
               />
+              {query.length > 0 ? (
+                <SearchClearButton onClear={() => onQuery("")} />
+              ) : null}
               <button
                 type="button"
                 aria-label="Show unread only"

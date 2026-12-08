@@ -16,6 +16,7 @@ import { formatCount } from "@/lib/format";
 import type { Attendee, RsvpState } from "@/models/entities/live";
 import { LiveColumn } from "./live-parts";
 import { copyText } from "@/lib/copy-text";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
 
 type Role = "all" | "designers" | "shoppers";
 
@@ -146,13 +147,18 @@ export function AttendeesScreen({ id }: { id: string }) {
             <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1">
               <Search size={18} className="shrink-0 text-text-2" aria-hidden />
               <input
-                type="search"
+                type="text"
                 aria-label="Search attendees"
                 placeholder="Search attendees"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-body-lg text-text outline-none placeholder:text-text-2"
+                autoComplete="off"
+                enterKeyHint="search"
+                className="h-full min-w-0 flex-1 bg-transparent text-body-lg text-text outline-none placeholder:text-text-2"
               />
+              {query.length > 0 ? (
+                <SearchClearButton size={18} onClear={() => setQuery("")} />
+              ) : null}
               <button
                 type="button"
                 aria-label="Filter attendees"
