@@ -170,6 +170,15 @@ void main() {
     expect(order.viewerRole, OrderRole.designer);
   });
 
+  test('an order names no currency the server did not name', () {
+    final order = orderFromJson(
+      {..._order()}..remove('currency'),
+      OrderRole.designer,
+    );
+
+    expect(order.currency, isEmpty);
+  });
+
   test('an erased measurement copy reads with no method, date or values', () {
     final order = orderFromJson({
       ..._order(),

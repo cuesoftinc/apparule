@@ -31,10 +31,10 @@ Future<void> showCreateMenu(BuildContext context) {
     final designer = viewer?.isDesigner ?? false;
     // A row is drawn only where the deployment can take what it makes, and
     // Go Live only for an account the API lets host (an adult designer).
-    final photos = ref.capabilityOn(Capability.uploadsImages);
-    final reels = ref.capabilityOn(Capability.reels);
+    final photos = ref.capabilityAllows(Capability.uploadsImages);
+    final reels = ref.capabilityAllows(Capability.reels);
     final live =
-        ref.capabilityOn(Capability.live) && (viewer?.canHostLive ?? false);
+        ref.capabilityAllows(Capability.live) && (viewer?.canHostLive ?? false);
     void go(GoRouteData route) {
       Navigator.of(sheet).pop();
       if (context.mounted) unawaited(route.push<void>(context));

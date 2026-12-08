@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -49,6 +50,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A tab the deployment does not run falls back to Looks.
+    final tab = ref.watch(profileTabsProvider).contains(_tab)
+        ? _tab
+        : ProfileTab.looks;
     final l10n = context.l10n;
     final state = ref.watch(publicProfileViewModelProvider(widget.username));
     final viewer = ref.watch(signedInViewerProvider).value;
@@ -111,7 +116,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
               child: switch (state) {
                 AsyncValue(:final value?) => _PublicBody(
                   state: value,
-                  tab: _tab,
+                  tab: tab,
                   onTab: (tab) => setState(() => _tab = tab),
                 ),
                 AsyncError(:final error)
@@ -249,7 +254,11 @@ class _PublicBody extends ConsumerWidget {
           ),
         ),
         SliverToBoxAdapter(
-          child: ProfileTabs(selected: tab, onSelect: onTab),
+          child: ProfileTabs(
+            selected: tab,
+            onSelect: onTab,
+            tabs: ref.watch(profileTabsProvider),
+          ),
         ),
         ProfileTabSliver(
           username: profile.username,

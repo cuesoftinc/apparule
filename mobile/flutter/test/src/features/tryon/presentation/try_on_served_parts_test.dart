@@ -12,6 +12,7 @@ import 'package:apparule/src/features/tryon/presentation/try_on_stage_android.da
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/pump_fit_screen.dart';
 
 /// A look as the API serves it for a real post: no draped render, and only
@@ -62,12 +63,13 @@ Future<void> _pump(
     overrides: [
       tryOnRepositoryProvider.overrideWithValue(tryOn),
       bodyRepositoryProvider.overrideWithValue(const BodyRepositoryFake()),
-      capabilitiesProvider.overrideWith(
-        (ref) async => Capabilities(tryOnRender: rendersServed),
-      ),
+      capabilitiesAre(Capabilities(tryOnRender: rendersServed)),
     ],
   );
-  await tester.pumpAndSettle();
+  // A served render shimmers while it loads: pump frames, not settle.
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 void _expectNoStage() {

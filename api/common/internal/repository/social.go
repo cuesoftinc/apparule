@@ -301,6 +301,9 @@ type NewPostMedia struct {
 }
 
 func InsertPost(ctx context.Context, tx pgx.Tx, p NewPost, media []NewPostMedia) (string, error) {
+	if p.BasePriceCents != nil && p.Currency == "" {
+		return "", ErrPriceWithoutCurrency
+	}
 	var id string
 	if p.StyleTags == nil {
 		p.StyleTags = []string{}

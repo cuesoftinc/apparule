@@ -20,7 +20,7 @@ final RegExp _rateRow = RegExp(
 );
 final RegExp _localId = RegExp(r"\bid:\s*'([a-z]+)-\$");
 final RegExp _codeDefault = RegExp(
-  r"(?:\?\?\s*|@Default\(\s*|(?:[cC]urrency|[cC]ountry|[rR]egion)\s*=\s*|"
+  r'(?:\?\?\s*|@Default\(\s*|(?:[cC]urrency|[cC]ountry|[rR]egion)\s*=\s*|'
   r"\b(?:country|region):\s*|CurrencyChoice\(\s*currency:\s*)'([A-Z]{2,3})'",
 );
 final RegExp _countryList = RegExp(r"\(\s*'[A-Z]{2}',\s*'[A-Z][a-z]");

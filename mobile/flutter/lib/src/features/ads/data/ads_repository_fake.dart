@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -98,20 +99,34 @@ class AdsRepositoryFake implements AdsRepository {
     reason: 'VAT at 7.5% for advertisers in Nigeria',
   );
 
+  static const List<AdCurrency> _currencies = <AdCurrency>[
+    AdCurrency(code: 'NGN', provider: 'paystack', available: true),
+    AdCurrency(code: 'USD', provider: 'stripe', available: true),
+    AdCurrency(code: 'GBP', provider: 'stripe', available: true),
+    AdCurrency(code: 'EUR', provider: 'stripe', available: true),
+  ];
+
+  /// Like `GET /ads/rate-card`: the card in the currency asked for, a
+  /// `currency_unsupported` refusal for one ads are not sold in.
   @override
-  Future<RateCard> rateCard({String? currency, String? region}) async =>
-      const RateCard(
-        currency: 'NGN',
-        currencies: <AdCurrency>[
-          AdCurrency(code: 'NGN', provider: 'paystack', available: true),
-          AdCurrency(code: 'USD', provider: 'stripe', available: true),
-          AdCurrency(code: 'GBP', provider: 'stripe', available: true),
-          AdCurrency(code: 'EUR', provider: 'stripe', available: true),
-        ],
-        minimumMinor: minimumMinor,
-        feedCpmMinor: _cpmMinor,
-        storyCpmMinor: 300000,
+  Future<RateCard> rateCard({String? currency, String? region}) async {
+    final code = currency?.trim().toUpperCase() ?? '';
+    if (code.isNotEmpty && !_currencies.any((c) => c.code == code)) {
+      throw ApiFailure(
+        'That currency isn’t available for ads',
+        status: 422,
+        code: 'currency_unsupported',
       );
+    }
+    // With no currency named, the sample advertiser's own (the first listed).
+    return RateCard(
+      currency: code.isEmpty ? _currencies.first.code : code,
+      currencies: _currencies,
+      minimumMinor: minimumMinor,
+      feedCpmMinor: _cpmMinor,
+      storyCpmMinor: 300000,
+    );
+  }
 
   Campaign _swap(String id, Campaign Function(Campaign c) change) {
     final i = _all.indexWhere((c) => c.id == id);

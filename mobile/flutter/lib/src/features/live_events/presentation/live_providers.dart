@@ -1,10 +1,21 @@
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// The streams a screen lists: where the deployment runs no live, only the
+/// replays (no Live Now, no Upcoming that could never start).
+List<LiveStream> shownStreams(List<LiveStream> all, {required bool live}) =>
+    live
+    ? all
+    : <LiveStream>[
+        for (final s in all)
+          if (s.state != LiveState.live && s.state != LiveState.upcoming) s,
+      ];
 
 /// What the Runways page lists: every stream and the fashion weeks.
 class RunwaysData {
@@ -23,9 +34,10 @@ class RunwaysData {
 
 final FutureProvider<RunwaysData> runwaysProvider =
     FutureProvider.autoDispose<RunwaysData>((ref) async {
+      final liveOn = ref.watch(capabilityShownProvider(Capability.live));
       final live = ref.watch(liveRepositoryProvider);
       final events = ref.watch(eventRepositoryProvider);
-      final streams = await live.liveNow();
+      final streams = shownStreams(await live.liveNow(), live: liveOn);
       final weeks = await events.fashionWeeks();
       return RunwaysData(streams: streams, weeks: weeks);
     });
@@ -56,12 +68,13 @@ class FashionWeekDetail {
 // ignore: specify_nonobvious_property_types
 final fashionWeekDetailProvider = FutureProvider.autoDispose
     .family<FashionWeekDetail, String>((ref, id) async {
+      final liveOn = ref.watch(capabilityShownProvider(Capability.live));
       final events = ref.watch(eventRepositoryProvider);
       final live = ref.watch(liveRepositoryProvider);
       final week = await events.fashionWeek(id);
       final inWeek = await events.events(fashionWeekId: id);
       final ids = <String>{for (final e in inWeek) e.id};
-      final streams = await live.liveNow();
+      final streams = shownStreams(await live.liveNow(), live: liveOn);
       return FashionWeekDetail(
         week: week,
         events: inWeek,

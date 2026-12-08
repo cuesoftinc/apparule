@@ -23,6 +23,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -193,7 +194,10 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
             AdDraft(
               name: _name(post),
               placements: const <AdPlacement>[AdPlacement.feed],
-              audience: const AudienceDraft(),
+              // The account's own country, or everywhere when it has none.
+              audience: AudienceDraft(
+                country: ref.read(accountCountryProvider),
+              ),
               currency: card.currency,
               budgetMinor: budget.round(),
               startsAt: start,
