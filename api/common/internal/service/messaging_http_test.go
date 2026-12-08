@@ -188,7 +188,7 @@ func (c *chat) order(t *testing.T, customer, designer *chatUser, status string) 
 		id, err = repository.InsertOrder(ctx, tx, repository.NewOrder{PostID: post, PostCaption: "Ankara wrap gown", PostThumbKey: "apparule/test/media/p/0.jpg",
 			CustomerAccountID: customer.AccountID, DesignerID: *designer.DesignerID, DesignerAccountID: designer.AccountID,
 			BudgetCents: &price, Delivery: model.Delivery{RecipientName: "R", Line1: "1 Road", City: "Lagos", State: "Lagos", Country: "NG"},
-			Snapshot: model.SnapshotValues{Method: "manual", MeasuredAt: time.Now()}})
+			Snapshot: model.SnapshotValues{Method: "manual", MeasuredAt: time.Now()}, Currency: "NGN"})
 		if err != nil {
 			return err
 		}

@@ -950,12 +950,12 @@ func (r *run) createOrder(tx pgx.Tx, customer string, plan orderPlan, st *postSt
 	target := r.now.AddDate(0, 0, 30).Format("2006-01-02")
 	id, err := repository.InsertOrder(r.ctx, tx, repository.NewOrder{PostID: st.id, PostCaption: p.Caption, PostThumbKey: st.thumb,
 		CustomerAccountID: customer, DesignerID: r.design[*p.Designer], DesignerAccountID: designerAccount, Notes: plan.Notes,
-		BudgetCents: p.PriceMinor, TargetDate: &target, Delivery: plan.Delivery, Snapshot: values})
+		BudgetCents: p.PriceMinor, TargetDate: &target, Delivery: plan.Delivery, Snapshot: values, Currency: *p.Currency})
 	if err != nil {
 		return "", err
 	}
-	// The marker makes the order findable on the next run; currency follows the post (C37).
-	if _, err := tx.Exec(r.ctx, `UPDATE request SET snapshot_id = $2, currency = $3 WHERE id = $1`, id, marker, *p.Currency); err != nil {
+	// The marker makes the order findable on the next run.
+	if _, err := tx.Exec(r.ctx, `UPDATE request SET snapshot_id = $2 WHERE id = $1`, id, marker); err != nil {
 		return "", err
 	}
 	status := ""

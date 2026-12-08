@@ -131,6 +131,10 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if open >= s.Config.Limits.OpenRequests || today >= s.Config.Limits.RequestsPerDay {
 			return rateLimited(time.Hour, "You have too many open requests")
 		}
+		cur, err := s.orderCurrency(ctx, tx, postID)
+		if err != nil {
+			return err
+		}
 		// Frozen copy: later vault changes never mutate an order (§5).
 		values := model.SnapshotValues{Method: session.Method, MeasuredAt: session.CreatedAt, Measurements: latestValues(session.Measurements)}
 		thumb := ""
@@ -140,7 +144,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		id, err := repository.InsertOrder(ctx, tx, repository.NewOrder{
 			PostID: postID, PostCaption: author.Caption, PostThumbKey: thumb, CustomerAccountID: p.AccountID,
 			DesignerID: designer.ID, DesignerAccountID: designer.AccountID, Notes: in.Notes, BudgetCents: in.BudgetCents,
-			TargetDate: in.TargetDate, Delivery: *d, Snapshot: values,
+			TargetDate: in.TargetDate, Delivery: *d, Snapshot: values, Currency: cur,
 		})
 		if err != nil {
 			return err
@@ -168,6 +172,27 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		return nil, err
 	}
 	return s.orderOut(ctx, row), nil
+}
+
+// errOrderCurrency refuses a request when neither the post nor its designer
+// names the currency the quote would be in.
+var errOrderCurrency = conflict("post_unavailable", "This designer can't take requests until they add their country")
+
+// orderCurrency is the currency a request on postID is quoted and paid in:
+// the post's own, else that of its designer's profile country, never an
+// assumed one.
+func (s *Services) orderCurrency(ctx context.Context, tx pgx.Tx, postID string) (string, error) {
+	own, place, err := repository.PostPricing(ctx, tx, postID)
+	if err != nil {
+		return "", err
+	}
+	if currency.Known(own) {
+		return own, nil
+	}
+	if c, ok := country(place); ok && currency.Known(c.Currency) {
+		return c.Currency, nil
+	}
+	return "", errOrderCurrency
 }
 
 // latestValues collapses corrections onto their measure: the snapshot
