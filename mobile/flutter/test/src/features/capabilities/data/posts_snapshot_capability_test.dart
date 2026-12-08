@@ -80,12 +80,21 @@ void main() {
       }
     });
 
-    test('the other parts still read a missing key as on', () {
+    test('the other parts still read a missing key as they did', () {
       final report = Capabilities.fromJson(const <String, dynamic>{
         'posts_snapshot': true,
       });
+      // The renders are on only where the server says so; the rest stay on.
+      const renders = <Capability>{
+        Capability.tryOnRender,
+        Capability.bodyViews,
+      };
       for (final capability in Capability.values) {
-        expect(report.has(capability), isTrue, reason: capability.wire);
+        expect(
+          report.has(capability),
+          !renders.contains(capability),
+          reason: capability.wire,
+        );
       }
       expect(Capabilities.all.postsSnapshot, isFalse);
     });

@@ -21,21 +21,22 @@ final RegExp _literal = RegExp(_code);
 
 /// The files that may name currencies, with how many lines do and why.
 const Map<String, int> _tables = <String, int>{
-  // The money table and the countries that price in each currency,
-  // generated from api/common/contract/currency.
+  // The money table, generated from api/common/contract/currency.
   'lib/src/core/utils/currencies.g.dart': -1,
-  // The sample rates behind "about ₦…" until C37's daily rate lands.
-  'lib/src/core/utils/price_conversion.dart': 11,
-  // Explore's price band edges, one row per currency.
-  'lib/src/features/feed/presentation/explore_filters.dart': 5,
-  // The names the currency picker shows.
-  'lib/src/core/ui/currency_picker.dart': 7,
+  // The currency the API's price_band contract is defined in.
+  'lib/src/features/feed/presentation/explore_filters.dart': 1,
+  // The names the ads currency picker shows.
+  'lib/src/features/ads/presentation/ads_parts.dart': 7,
   // Sample content: prices that name their own currency.
   'lib/src/core/sample/sample_prices.dart': 5,
+  // The reference fake's sample rates and countries (dev flavor).
+  'lib/src/core/data/reference_repository_fake.dart': 23,
   // The ads fake's currencies (dev flavor).
   'lib/src/features/ads/data/ads_repository_fake.dart': 4,
   // TryOnRepositoryFake's sample look (dev flavor).
-  'lib/src/features/tryon/data/try_on_repository.dart': 1,
+  'lib/src/features/tryon/data/try_on_repository_fake.dart': 1,
+  // The orders fake's new request, in the dev set's currency (dev flavor).
+  'lib/src/features/orders/data/order_repository_fake.dart': 1,
 };
 
 /// A currency code as a whole quoted literal, for the shapes below.

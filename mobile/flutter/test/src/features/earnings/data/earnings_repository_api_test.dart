@@ -380,8 +380,12 @@ void main() {
   test('earnings read only the currency the server names', () async {
     final earnings = await build().earnings();
     expect(earnings.currency, 'NGN');
-    // The entries name none, and none is assumed for them.
-    expect(earnings.transactions.map((t) => t.currency), ['', '', '']);
+    // Each entry keeps the currency the server names for it.
+    expect(earnings.transactions.map((t) => t.currency), [
+      'NGN',
+      'NGN',
+      'NGN',
+    ]);
 
     dio.httpClientAdapter = StubAdapter(
       (options, body) => stubJson(200, {
