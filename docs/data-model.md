@@ -282,7 +282,8 @@ city/state/country seed from `ACCOUNT.profile_location`, §2); a saved
 ### 6.4 Notifications
 
 `NOTIFICATION { id, account_id, kind, payload_ref (order/post id), read_at,
-created_at }` — retention 90 days; unread badge counts derive from
+created_at }` — retention 90 days; `kind` `report_update` (payload the report
+id) tells a reporter what staff decided (flows/trust-safety.md §1); unread badge counts derive from
 `read_at IS NULL`; push delivery via FCM is fire-and-forget (the in-app row
 is the source of truth).
 
@@ -480,7 +481,9 @@ in Redis only; an ad is never stored per impression (D80).
 `REPORT` also gains `source` (`user \| system`; a system report has no `reporter_id`, for a fan-out flag, an unsure ad text check or a live frame), `due_at` (the D86 review target, set when filed) and `action_days` (7 or 30 for `restrict_messaging`). `REPORT.subject_kind` gains `story`, `reel` (a post of kind `reel`), `live`, `event`,
 `message`, `conversation`, `ad` (the existing `post`, `comment`, `account`, `upload`
 stay) and `REPORT.reason` gains `minor_safety`, `scam`, `impersonation`,
-`misleading_ad`, `intellectual_property`. `EVIDENCE_HOLD` is `{id, report_id,
+`misleading_ad`, `intellectual_property`, and `blocked` (migration 0068: filed
+only by a block, as the staff signal of flows/trust-safety.md §3; a person
+cannot file it). `EVIDENCE_HOLD` is `{id, report_id,
 subject_kind, subject_id, object_key (copied media), messages (the reported
 message and the 20 around it, as JSON), held_until (30 days), created_at}`;
 the hold is the only place staff read message text, and it is deleted at
