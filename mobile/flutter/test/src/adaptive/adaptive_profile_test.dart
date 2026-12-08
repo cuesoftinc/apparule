@@ -40,6 +40,7 @@ List<Post> _posts() => <Post>[
       likeCount: 0,
       commentCount: 0,
       createdAt: DateTime.utc(2026, 7, 22),
+      currency: 'EUR',
     ),
 ];
 

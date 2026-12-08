@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Try On reads each look's fabrics, colours and fit points from the API.
+- Advertisers choose a priced currency when their country has none.
+- Store release scripts for iPhone, iPad and Android, with a check that no secret is passed on a command line.
 - Link cards use Apparule violet, the wordmark and a look photo.
 - Landing page adds a fashion weeks calendar linking to event pages.
 - Upload gate refuses non-fashion and unsafe photos and videos before storing them.
@@ -193,6 +196,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Reel creation and Reel comments use the real API in store builds.
+- Your Body and the events avatar read the signed-in account from the API.
+- Payout banks come from the API for the country on the profile.
+- Prices show in the look's own currency, never an assumed one.
 - Picture grids share one tile shape and a 2 px gap on web and app.
 - Landing card pictures are equal height in every grid.
 - Buttons stay still; cards holding controls fade in plainly.

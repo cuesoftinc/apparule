@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -162,15 +163,26 @@ type NewOrder struct {
 	TargetDate        *string
 	Delivery          model.Delivery
 	Snapshot          model.SnapshotValues
+	// Currency is ISO 4217: the quote, the budget and the payment are in it.
+	Currency string
+}
+
+// PostPricing is a post's own currency ("" when it has no price) and its
+// designer's profile country ("" when none is named).
+func PostPricing(ctx context.Context, tx pgx.Tx, postID string) (postCurrency, designerCountry string, err error) {
+	err = tx.QueryRow(ctx, `SELECT coalesce(p.currency, ''), coalesce(a.profile_location->>'country', '')
+		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+		WHERE p.id = $1`, postID).Scan(&postCurrency, &designerCountry)
+	return strings.TrimSpace(postCurrency), designerCountry, translate(err)
 }
 
 func InsertOrder(ctx context.Context, tx pgx.Tx, o NewOrder) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO request (post_id, post_caption, post_thumb_key, customer_account_id, designer_id,
-			designer_account_id, notes, budget_cents, target_date, delivery, snapshot)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11) RETURNING id`,
+			designer_account_id, notes, budget_cents, target_date, delivery, snapshot, currency)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12) RETURNING id`,
 		o.PostID, o.PostCaption, o.PostThumbKey, o.CustomerAccountID, o.DesignerID, o.DesignerAccountID,
-		o.Notes, o.BudgetCents, o.TargetDate, mustJSON(o.Delivery), mustJSON(o.Snapshot)).Scan(&id)
+		o.Notes, o.BudgetCents, o.TargetDate, mustJSON(o.Delivery), mustJSON(o.Snapshot), o.Currency).Scan(&id)
 	return id, err
 }
 

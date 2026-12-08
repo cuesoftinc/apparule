@@ -10,6 +10,7 @@
 import clsx from "clsx";
 import { useRef } from "react";
 import { CircleAlert, User } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { AppBar } from "@/components/ui/AppBar";
@@ -29,11 +30,12 @@ import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
   CAPTION_MAX,
   FABRIC_MAX,
-  POST_CURRENCY,
   STYLE_TAGS,
   useComposer,
 } from "@/controllers/use-composer";
+import { useCountries } from "@/controllers/use-countries";
 import { currencySymbol } from "@/lib/format";
+import { currencyOfCountry } from "@/models/entities/reference";
 import { useToasts } from "../toast-context";
 
 function PageHeader() {
@@ -66,9 +68,14 @@ export function ComposerView() {
   const { account, status } = useAuth();
   const router = useRouter();
   const { showToast } = useToasts();
+  const countries = useCountries();
+  const ownCountry = account?.profile_location?.country;
+  // A look is priced in its designer's own currency, never an assumed one.
+  const currency = currencyOfCountry(countries, ownCountry);
   const composer = useComposer({
     username: account?.username ?? "",
     designerName: account?.display_name ?? "designer",
+    currency,
     onPublished: () =>
       showToast({ kind: "success", message: "Outfit published" }),
   });
@@ -212,13 +219,29 @@ export function ComposerView() {
 
             <LineInput
               label="Base Price"
-              prefix={currencySymbol(POST_CURRENCY)}
+              prefix={currency ? currencySymbol(currency) : undefined}
               inputMode="decimal"
               placeholder="0"
-              value={details.quote ? "" : details.price}
-              disabled={details.quote}
+              value={details.quote || !currency ? "" : details.price}
+              disabled={details.quote || !currency}
               onChange={(event) => update({ price: event.target.value })}
-              helper="Customers see this as the starting price."
+              helper={
+                currency || (ownCountry && countries === null) ? (
+                  "Customers see this as the starting price."
+                ) : (
+                  <span data-testid="price-needs-country">
+                    Add your country in{" "}
+                    <Link
+                      href="/dashboard/settings/location"
+                      className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"
+                    >
+                      Profile Location
+                    </Link>{" "}
+                    to price a look in your own currency. Until then, each
+                    request is quoted.
+                  </span>
+                )
+              }
             />
 
             <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">

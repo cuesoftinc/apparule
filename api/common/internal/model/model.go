@@ -277,7 +277,10 @@ type Comment struct {
 }
 
 type PayoutAccount struct {
-	ProviderRef  *string `json:"provider_ref"`
+	ProviderRef *string `json:"provider_ref"`
+	// BankCode is the provider's code of the bank as submitted; BankName
+	// its name in the provider's list.
+	BankCode     *string `json:"bank_code"`
 	BankName     *string `json:"bank_name"`
 	AccountLast4 *string `json:"account_last4"`
 	// none | pending | verified | lapsed

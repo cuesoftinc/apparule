@@ -1225,6 +1225,15 @@
   "editProfileBioHelper": "Appears under your name on your profile",
   "editProfileCity": "City",
   "editProfileState": "State",
+  "editProfileCountry": "Country",
+  "editProfileCountryNone": "Not set",
+  "@editProfileCountryNone": {
+    "description": "Edit profile country select: the first option, no country; with no city or state either, saving removes the location."
+  },
+  "editProfileCountryHint": "Select your country",
+  "@editProfileCountryHint": {
+    "description": "Edit profile: the country select's empty value; the list is GET /countries. A city or state needs a country before Save."
+  },
   "editProfileLocationHelper": "Optional — used to recommend nearby designers.",
   "@editProfileLocationHelper": {
     "description": "X-10 tier-1 explainer, pages.md B7 verbatim."
@@ -1371,6 +1380,25 @@
   "payoutIntro": "Requests pay out to this account. We confirm it with your bank through Paystack.",
   "payoutBankLabel": "Bank",
   "payoutBankHint": "Select your bank",
+  "payoutNoCountryTitle": "Add your country to set up payouts",
+  "@payoutNoCountryTitle": {
+    "description": "Payout Account, when the designer's profile names no country: payouts go to a bank in the profile's own country."
+  },
+  "payoutNoCountryBody": "Payouts go to a bank in the country on your profile.",
+  "payoutNoCountryCta": "Edit Profile",
+  "payoutUnavailableTitle": "Payouts aren’t available in {country} yet",
+  "@payoutUnavailableTitle": {
+    "description": "Payout Account, where a payout account cannot be completed in the profile's country today.",
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutUnavailableBody": "Your looks and requests work as usual.",
+  "payoutBanksErrorTitle": "Your banks couldn’t be loaded",
+  "payoutBanksErrorBody": "Check your connection and try again.",
+  "payoutBanksErrorCta": "Try Again",
   "payoutAccountNumberLabel": "Account Number",
   "payoutAccountNumberHint": "0123456789",
   "payoutResolving": "Checking with your bank…",
@@ -1559,6 +1587,14 @@
     }
   },
   "tryOnOrder": "Order Made to Measure",
+  "tryOnNoFitTitle": "No fit read for this look yet",
+  "@tryOnNoFitTitle": {
+    "description": "Try On, where the look has no draped render and no fit point read against the person's body."
+  },
+  "tryOnNoFitBody": "The designer hasn’t said where it fits. It’s still made to your measurements.",
+  "@tryOnNoFitBody": {
+    "description": "Try On's no-fit state body, under tryOnNoFitTitle."
+  },
   "tryOnErrorLine": "This look could not be loaded.",
   "@tryOnErrorLine": {
     "description": "Design-silent: Figma file A draws no error state for Try On."
