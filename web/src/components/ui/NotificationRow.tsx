@@ -2,7 +2,8 @@
 
 // NotificationRow — design.md §8.2b: kind like / follow / comment / quote /
 // status-change / payout / the parent approval notices · state unread / read
-// · trailing: post thumb / Follow button / the notice's icon / none.
+// / selected (the post open in the pane beside the list) · trailing: post
+// thumb / Follow button / the notice's icon / none.
 import clsx from "clsx";
 import Image from "next/image";
 import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";
@@ -24,6 +25,8 @@ export interface NotificationRowProps {
   onOpen?: () => void;
   /** follow-kind rows render the Follow trailing action (MI-7). */
   onFollowBack?: () => void;
+  /** The row whose post is open beside the list. */
+  selected?: boolean;
   className?: string;
 }
 
@@ -31,6 +34,7 @@ export function NotificationRow({
   notification,
   onOpen,
   onFollowBack,
+  selected = false,
   className,
 }: NotificationRowProps) {
   const unread = notification.read_at === null;
@@ -43,14 +47,22 @@ export function NotificationRow({
     <div
       data-kind={notification.kind}
       data-unread={unread || undefined}
+      data-selected={selected || undefined}
       className={clsx(
         "flex w-full items-center gap-3 px-4 py-3",
-        unread && "bg-accent-start/5",
+        selected ? "bg-accent-tint" : unread && "bg-accent-start/5",
+        onOpen &&
+          "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
         className,
       )}
     >
       {onOpen ? (
-        <button type="button" onClick={onOpen} className={bodyClass}>
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-current={selected ? "true" : undefined}
+          className={bodyClass}
+        >
           <RowBody notification={notification} unread={unread} />
         </button>
       ) : (
