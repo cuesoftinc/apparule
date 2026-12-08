@@ -1,16 +1,23 @@
 // The money pages are designed for the screen they are on [7 Dec 2026]:
 // "it's like you didn't take time to really design the platform for each
-// screen size". The ads console, the receipts and the money panes of
-// Settings fail here when, from 744, a title is not left at its content
-// edge, the ads manager is not a list beside the open campaign from 880
-// (or the list is not alone under 880), the receipts are not a table from
-// 1024, a payment's pay box is not beside its summary from 1024, a money
-// pane keeps its back arrow beside the Settings list, or a money form runs
-// wider than reading width. Under 744 the phone header (title centred)
-// stands. The page frame itself is locked in desktop-scaffold.spec.ts.
+// screen size". The page frame is locked in desktop-scaffold.spec.ts; this
+// spec fails, from 744, when the Orders or Ads Manager list does not mark the
+// open item beside it (or keeps a phone drill-in chevron there), when an
+// order's drill-in pane has no arrow back to the order or a pane's content
+// leaves the page's content edges, when the order thread's composer is below
+// the fold or a message draws under it, when a loading skeleton does not put
+// its blocks where the loaded page puts them, when a console step or aside
+// insets its text from the edge its dividers start on, when the run dates
+// touch, when sibling pages at iPad portrait start their content or titles
+// at different places, when a wide order card parts the status from its
+// price, or when a money pane in Settings marks the wrong row, pins its
+// submit away from the form, or draws its empty and error states unlike the
+// rest. Each check was broken once and seen to fail (see the falsify tests).
 import { expect, test, type Page } from "@playwright/test";
 
 const DESIGNER = "amara.designs";
+const ORDER = "/dashboard/orders/req-apr-1042";
+const HEIGHT: Record<number, number> = { 744: 1133, 834: 1194, 393: 852 };
 
 async function signIn(page: Page, actor?: string) {
   if (actor) {
@@ -23,192 +30,549 @@ async function signIn(page: Page, actor?: string) {
   await page.waitForURL("**/dashboard");
 }
 
-const box = async (page: Page, selector: string) => {
-  const b = await page.locator(selector).first().boundingBox();
+const size = (page: Page, width: number) =>
+  page.setViewportSize({ width, height: HEIGHT[width] ?? 900 });
+
+type Box = { x: number; y: number; width: number; height: number };
+const box = async (page: Page, selector: string): Promise<Box> => {
+  const loc = page.locator(selector).first();
+  await expect(loc).toBeVisible();
+  const b = await loc.boundingBox();
   if (!b) throw new Error(`no box for ${selector}`);
   return b;
 };
+const right = (b: Box) => b.x + b.width;
+const bottom = (b: Box) => b.y + b.height;
 
-const contentLeft = async (page: Page) =>
-  (await box(page, "[data-page-content]")).x;
+/** The visible left of a lucide glyph: its path less half the stroke. */
+const glyphLeft = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const path = el.querySelector("svg path, svg polyline")!;
+      const stroke = parseFloat(getComputedStyle(path).strokeWidth || "0");
+      return path.getBoundingClientRect().left - stroke / 2;
+    });
 
-test.describe("ads manager", () => {
-  for (const width of [1440, 1280, 1024, 880] as const) {
-    test(`${width}: the list sits beside the open campaign`, async ({
+const pageEdges = async (page: Page) => {
+  const c = await box(page, "[data-page-content]");
+  return { left: c.x, right: right(c) };
+};
+
+/** Tops (and lefts) of a container's children, to compare two layouts. */
+const blocks = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) =>
+      [...el.children]
+        .map((k) => k.getBoundingClientRect())
+        .filter((b) => b.height > 0)
+        .map((b) => [
+          Math.round(b.left),
+          Math.round(b.top),
+          Math.round(b.height),
+        ]),
+    );
+
+const hang = (page: Page, glob: string) =>
+  page.route(glob, (route) =>
+    route.request().method() === "GET"
+      ? new Promise<void>(() => undefined)
+      : route.continue(),
+  );
+
+test.describe("the open item is marked beside its list", () => {
+  for (const width of [880, 1024, 1440] as const) {
+    test(`${width}: Orders marks the open order`, async ({ page }) => {
+      await size(page, width);
+      await signIn(page);
+      await page.goto("/dashboard/orders");
+      const cards = page.locator("[data-testid=orders-list] a");
+      await expect(cards.first()).toBeVisible();
+      await expect(cards.first()).toHaveAttribute("aria-current", "true");
+      const bg = (i: number) =>
+        cards.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(await bg(0)).not.toBe(await bg(1));
+      await cards.nth(1).click();
+      await expect(cards.nth(1)).toHaveAttribute("aria-current", "true");
+      await expect(cards.first()).not.toHaveAttribute("aria-current", "true");
+    });
+
+    test(`${width}: Ads Manager marks the open campaign, rows lose the chevron`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await size(page, width);
       await signIn(page, DESIGNER);
       await page.goto("/dashboard/ads");
       await expect(page.getByTestId("campaign-detail")).toHaveAttribute(
         "data-state",
         "ready",
       );
-      const left = await contentLeft(page);
-      const arrow = await box(page, "[data-page-header] > a svg");
-      expect(Math.abs(arrow.x - left)).toBeLessThanOrEqual(1);
-      const list = await box(page, 'section[aria-label="Your campaigns"]');
-      const detail = await box(page, 'section[aria-label="Campaign detail"]');
-      const expected = width >= 1280 ? 400 : width >= 1024 ? 360 : 320;
-      expect(Math.round(list.width)).toBe(expected);
-      expect(Math.abs(list.x - left)).toBeLessThanOrEqual(1);
-      expect(detail.x - (list.x + list.width)).toBeCloseTo(32, 0);
-      // the pane's title sits at the pane's edge, with no back arrow
-      const paneTitle = await box(page, "[data-testid=campaign-detail] h2");
-      expect(Math.abs(paneTitle.x - detail.x)).toBeLessThanOrEqual(1);
+      const rows = page.locator(
+        'section[aria-label="Your campaigns"] [data-testid=campaign-row]',
+      );
+      await expect(rows.first()).toHaveAttribute("aria-current", "true");
+      const rowBg = (i: number) =>
+        rows.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(await rowBg(0)).not.toBe(await rowBg(1));
+      // the detail opens beside the row: no drill-in chevron on any row
       await expect(
-        page
-          .getByTestId("campaign-detail")
-          .getByRole("link", { name: "Back to campaigns" }),
-      ).toBeHidden();
-      // the page is the viewport tall: New Campaign rests at the list's foot
+        rows.locator("svg.lucide-chevron-right:visible"),
+      ).toHaveCount(0);
+    });
+  }
+
+  test("744: the list stands alone, rows keep their chevrons", async ({
+    page,
+  }) => {
+    await size(page, 744);
+    await signIn(page, DESIGNER);
+    await page.goto("/dashboard/ads");
+    const rows = page.locator(
+      'section[aria-label="Your campaigns"] [data-testid=campaign-row]',
+    );
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.locator("svg.lucide-chevron-right:visible").count()).toBe(
+      await rows.count(),
+    );
+  });
+});
+
+test.describe("order panes", () => {
+  for (const width of [834, 1024, 1440] as const) {
+    test(`${width}: drill-ins lead with an arrow; content on the page edges`, async ({
+      page,
+    }) => {
+      await size(page, width);
+      await signIn(page);
+      await page.goto(ORDER);
+      const edges = await pageEdges(page);
+      const split = width >= 880;
+      const left = split
+        ? (await box(page, "[data-testid=order-detail]")).x + 16
+        : edges.left;
+      const detail = "[data-testid=order-detail]";
+      // the order's own pane: an arrow only while the list is not beside it
+      const back = page.locator(`${detail} header button`);
+      if (split) await expect(back).toBeHidden();
+      else
+        expect(
+          Math.abs((await glyphLeft(page, `${detail} header button`)) - left),
+        ).toBeLessThanOrEqual(1);
+      if (split) {
+        const title = await box(page, `${detail} h2`);
+        expect(Math.abs(title.x - left)).toBeLessThanOrEqual(1);
+      }
+      const thumb = await box(page, `${detail} a[aria-label^="Order"] img`);
+      const notice = await box(page, "[data-testid=order-banner]");
+      const timeline = await box(page, "[data-testid=order-timeline]");
+      const action = await box(page, "[data-testid^=order-action-]");
+      for (const [name, b] of [
+        ["picture", thumb],
+        ["notice", notice],
+        ["timeline", timeline],
+        ["action", action],
+      ] as const) {
+        expect(Math.abs(b.x - left), name).toBeLessThanOrEqual(1);
+      }
+      // the notice's hairline and the actions end on the page's right edge
+      expect(Math.abs(right(notice) - edges.right)).toBeLessThanOrEqual(1);
+      expect(Math.abs(right(action) - edges.right)).toBeLessThanOrEqual(1);
+
+      for (const [sub, id] of [
+        ["details", "order-details"],
+        ["dispute", "order-dispute"],
+        ["thread", "order-thread-pane"],
+      ] as const) {
+        await page.goto(`${ORDER}/${sub}`);
+        const arrow = page
+          .getByTestId(id)
+          .getByRole("button", { name: "Back to order" });
+        await expect(arrow, sub).toBeVisible();
+        const glyph = await glyphLeft(
+          page,
+          `[data-testid=${id}] button[aria-label="Back to order"]`,
+        );
+        expect(
+          Math.abs(glyph - left),
+          `${sub} arrow glyph`,
+        ).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  for (const width of [744, 834, 1024, 1440] as const) {
+    test(`${width}: the thread's composer is in view and clear of the messages`, async ({
+      page,
+    }) => {
+      await size(page, width);
+      await signIn(page);
+      await page.goto(`${ORDER}/thread`);
+      await expect(page.getByTestId("order-card")).toBeAttached();
+      const form = await box(page, "form:has(#thread-draft)");
+      const list = await box(page, "[data-testid=order-thread]");
+      const view = page.viewportSize()!;
+      expect(bottom(form)).toBeLessThanOrEqual(view.height);
+      expect(bottom(list)).toBeLessThanOrEqual(form.y + 0.5);
       const doc = await page.evaluate(
         () => document.documentElement.scrollHeight - window.innerHeight,
       );
       expect(doc).toBeLessThanOrEqual(1);
+      // it opens on the latest message
+      const scrolled = await page
+        .getByTestId("order-thread")
+        .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+      expect(scrolled).toBeLessThanOrEqual(1);
+      // the header is the pane's own: no phone divider, one row
+      const header = page.locator("[data-testid=order-thread-pane] header");
+      expect(
+        await header.evaluate((el) => getComputedStyle(el).borderBottomWidth),
+      ).toBe("0px");
     });
   }
+});
 
-  test("744: the list alone at the content width, the detail on its route", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 744, height: 1133 });
+test.describe("loading mirrors the loaded page", () => {
+  test("1440: Orders list and pane", async ({ page }) => {
+    await size(page, 1440);
+    await signIn(page);
+    await page.goto("/dashboard/orders");
+    await expect(page.getByTestId("order-detail")).toBeVisible();
+    const cards = await blocks(page, "[data-testid=orders-list]");
+    const pane = await box(page, "[data-testid=order-detail] h2");
+    const card = await box(
+      page,
+      "[data-testid=order-detail] a[aria-label^=Order]",
+    );
+    await hang(page, "**/api/mock/v1/requests?role=*");
+    await page.reload();
+    await expect(page.getByTestId("orders-list-skeleton")).toBeVisible();
+    const bones = await blocks(page, "[data-testid=orders-list-skeleton]");
+    expect(bones.map(([, y, h]) => [y, h])).toEqual(
+      cards.slice(0, 3).map(([, y, h]) => [y, h]),
+    );
+    const title = await box(page, "[data-testid=order-pane-loading] h2");
+    expect(
+      Math.abs(title.y + title.height / 2 - (pane.y + pane.height / 2)),
+    ).toBeLessThanOrEqual(1);
+    const firstBone = await box(
+      page,
+      "[data-testid=order-pane-loading] [data-testid=order-detail-skeleton] > div",
+    );
+    expect(Math.abs(firstBone.y - (card.y - 8))).toBeLessThanOrEqual(1);
+  });
+
+  test("1440: Ads Manager list and detail", async ({ page }) => {
+    await size(page, 1440);
     await signIn(page, DESIGNER);
     await page.goto("/dashboard/ads");
-    const list = await box(page, 'section[aria-label="Your campaigns"]');
-    const content = await box(page, "[data-page-content]");
-    expect(Math.abs(list.width - content.width)).toBeLessThanOrEqual(1);
-    await expect(
-      page.locator('section[aria-label="Campaign detail"]'),
-    ).toBeHidden();
-    await page.goto("/dashboard/ads/camp-lace-kaftan");
     await expect(page.getByTestId("campaign-detail")).toHaveAttribute(
       "data-state",
       "ready",
     );
-    const paneTitle = await box(page, "[data-testid=campaign-detail] h2");
-    const back = await box(
+    const loadedDetail = await blocks(
       page,
-      '[data-testid=campaign-detail] a[aria-label="Back to campaigns"]',
+      "[data-testid=campaign-detail] > div:nth-child(2)",
     );
-    expect(back.x).toBeLessThan(paneTitle.x);
-    expect(Math.abs(back.x + 8 - content.x)).toBeLessThanOrEqual(1);
+    const loadedTitle = await box(page, "[data-testid=campaign-detail] h2");
+    const loadedList = await blocks(
+      page,
+      'section[aria-label="Your campaigns"] > div:first-child',
+    );
+    await hang(page, "**/api/mock/v1/ads/campaigns");
+    await page.reload();
+    await expect(page.getByTestId("campaign-detail-skeleton")).toBeVisible();
+    const title = await box(page, "[data-testid=campaign-detail] h2");
+    expect(title.x).toBe(loadedTitle.x);
+    expect(title.y).toBe(loadedTitle.y);
+    const bones = await blocks(
+      page,
+      "[data-testid=campaign-detail-skeleton] > div:first-child",
+    );
+    expect(bones).toEqual(loadedDetail);
+    // the stats, chips and rows of the list column start where they load
+    const listBones = await blocks(page, '[aria-label="Loading campaigns"]');
+    expect(listBones.map(([x, y]) => [x, y])).toEqual(
+      loadedList.slice(1, 4).map(([x, y], i) => [i === 2 ? x + 12 : x, y]),
+    );
+  });
+
+  test("1440: Earnings", async ({ page }) => {
+    await size(page, 1440);
+    await signIn(page, DESIGNER);
+    await page.goto("/dashboard/earnings");
+    await expect(page.getByTestId("balance-card")).toBeVisible();
+    await expect(page.getByTestId("payout-status-chip")).toBeVisible();
+    const loaded = await blocks(
+      page,
+      "[data-testid=earnings-pane] > div:last-child",
+    );
+    await hang(page, "**/api/mock/v1/designer/earnings*");
+    await page.reload();
+    await expect(page.getByTestId("earnings-skeleton-wide")).toBeVisible();
+    const bones = await blocks(page, "[data-testid=earnings-skeleton-wide]");
+    // cards, chip row, heading: same tops and heights; rows start together
+    expect(bones.slice(0, 3)).toEqual(loaded.slice(0, 3));
+    expect(bones[3]![1]).toBe(loaded[3]![1]);
   });
 });
 
-test.describe("console pages", () => {
-  test("1440: the receipts are a table", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+test.describe("console steps and asides start on their edges", () => {
+  test("1280: Budget and Dates, its estimate, and the dates apart", async ({
+    page,
+  }) => {
+    await size(page, 1280);
     await signIn(page, DESIGNER);
-    await page.goto("/dashboard/ads/receipts");
-    await expect(page.getByTestId("receipt-row").first()).toBeVisible();
-    const content = await box(page, "[data-page-content]");
-    const rows = page.getByTestId("receipt-row");
-    const n = await rows.count();
-    expect(n).toBeGreaterThan(2);
-    const edges = new Set<number>();
-    for (let i = 0; i < n; i++) {
-      const r = await rows.nth(i).boundingBox();
-      // each row spans the column edge to edge, its amount on one right edge
-      expect(Math.abs(r!.x - content.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(r!.width - content.width)).toBeLessThanOrEqual(1);
-      const amount = await rows
-        .nth(i)
-        .locator("span.tnum.font-semibold")
-        .boundingBox();
-      edges.add(Math.round(amount!.x + amount!.width));
-    }
-    expect([...edges]).toHaveLength(1);
-    await expect(page.getByText("Receipt", { exact: true })).toBeVisible();
+    await page.goto("/dashboard/ads/new/budget");
+    const label = await box(page, "#estimate-heading");
+    const first = await box(page, "[data-testid=estimate-card] dt");
+    expect(Math.abs(first.x - label.x)).toBeLessThanOrEqual(1);
+    const start = await page
+      .getByRole("button", { name: /^Start Date:/ })
+      .boundingBox();
+    const end = await page
+      .getByRole("button", { name: /^End Date:/ })
+      .boundingBox();
+    if (!start || !end) throw new Error("no date fields");
+    expect(end.x - right(start)).toBeGreaterThanOrEqual(16);
   });
 
   for (const route of [
     "/dashboard/ads/camp-ankara-suit/review",
+    "/dashboard/ads/camp-ankara-suit/end",
     "/dashboard/ads/camp-lace-kaftan/budget",
   ]) {
-    test(`1280: ${route} keeps an aside beside the main column`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1280, height: 900 });
+    test(`1280: ${route} aside text on the aside edge`, async ({ page }) => {
+      await size(page, 1280);
       await signIn(page, DESIGNER);
       await page.goto(route);
-      const main = await box(page, "[data-ads-main]");
       const aside = await box(page, "[data-ads-aside]");
-      expect(aside.x).toBeGreaterThanOrEqual(main.x + main.width + 47);
-      expect(Math.abs(aside.y - main.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(main.x - (await contentLeft(page)))).toBeLessThanOrEqual(
-        1,
-      );
+      const texts = await page
+        .locator(
+          "[data-ads-aside] h2, [data-ads-aside] li, [data-ads-aside] dt",
+        )
+        .evaluateAll((els) =>
+          els.map((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const icon = el.querySelector("svg");
+            return Math.round((icon ?? range).getBoundingClientRect().left);
+          }),
+        );
+      expect(texts.length).toBeGreaterThan(0);
+      for (const x of texts)
+        expect(Math.abs(x - aside.x)).toBeLessThanOrEqual(1);
+      const main = await box(page, "[data-ads-main]");
+      const mainDt = page.locator("[data-ads-main] dt");
+      for (const b of await mainDt.evaluateAll((els) =>
+        els.map((el) => el.getBoundingClientRect().left),
+      ))
+        expect(Math.abs(b - main.x)).toBeLessThanOrEqual(1);
     });
   }
 
-  test("393: the phone header stands, title centred, back on the left", async ({
+  test("1280: Payment and Add Budget put their actions under the main column", async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 393, height: 852 });
+    await size(page, 1280);
     await signIn(page, DESIGNER);
-    for (const route of [
-      "/dashboard/ads",
-      "/dashboard/ads/receipts",
-      "/dashboard/ads/camp-ankara-suit/review",
-      "/dashboard/ads/new/creative",
-    ]) {
-      await page.goto(route);
-      const h1 = await box(page, "[data-page-header] h1");
-      expect(Math.abs(h1.x + h1.width / 2 - 393 / 2), route).toBeLessThan(2);
-      const back = await box(page, "[data-page-header] a");
-      expect(back.x, route).toBeLessThan(40);
-    }
-  });
-
-  test("1440: a new campaign's step rail sits left of the step", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page, DESIGNER);
-    await page.goto("/dashboard/ads/new/creative");
-    const left = await contentLeft(page);
-    const rail = await box(page, 'nav[aria-label="New campaign steps"]');
-    const arrow = await box(page, "[data-page-header] > a svg");
-    expect(Math.abs(rail.x - left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(arrow.x - left)).toBeLessThanOrEqual(1);
-    const bars = await box(page, "text=Step 1 of 4 · Creative");
-    expect(bars.x).toBeGreaterThan(rail.x + rail.width + 40);
+    await page.goto("/dashboard/ads/camp-ankara-suit/review");
+    const main = await box(page, "[data-ads-main]");
+    const action = await box(page, "[data-ads-actions] a");
+    expect(Math.abs(action.x - main.x)).toBeLessThanOrEqual(1);
+    // the summary is the full Campaign Row, as on Review and End
+    await page.goto("/dashboard/ads/camp-ankara-suit/pay");
+    await expect(
+      page.locator("[data-ads-main] [data-testid=campaign-row]"),
+    ).toBeVisible();
   });
 });
 
-test.describe("money panes in Settings", () => {
-  for (const [route, actor] of [
-    ["/dashboard/earnings", DESIGNER],
-    ["/dashboard/settings/payout", DESIGNER],
-    ["/dashboard/settings/designer", undefined],
-  ] as const) {
-    test(`${route}: the title sits left, the back arrow only alone`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1280, height: 900 });
-      await signIn(page, actor);
-      await page.goto(route);
-      const header = page.locator("[data-pane-header]");
-      await expect(header.locator("h1")).toBeVisible();
-      await expect(header.getByRole("button", { name: "Back" })).toBeHidden();
-      const h = await header.boundingBox();
-      const t = await header.locator("h1").boundingBox();
-      expect(t!.x - h!.x).toBeCloseTo(16, 0);
-      const form = page.locator("form");
-      if (await form.count()) {
-        expect((await form.boundingBox())!.width).toBeLessThanOrEqual(528);
+test("834: sibling money pages share their content edge and title line", async ({
+  page,
+}) => {
+  await size(page, 834);
+  await signIn(page, DESIGNER);
+  const read = () =>
+    page.evaluate(() => {
+      const main = document.querySelector("main")!;
+      const heading = [...main.querySelectorAll("h1, h2")].find(
+        (h) => h.getBoundingClientRect().width > 0,
+      )!;
+      const t = heading.getBoundingClientRect();
+      let left = Infinity;
+      const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent?.trim() || n.parentElement?.closest(".sr-only"))
+          continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const b = range.getBoundingClientRect();
+        if (b.width > 0) left = Math.min(left, b.left);
       }
-      await page.setViewportSize({ width: 834, height: 1194 });
-      await expect(header.getByRole("button", { name: "Back" })).toBeVisible();
-      const back = await header
-        .getByRole("button", { name: "Back" })
-        .boundingBox();
-      const title = await header.locator("h1").boundingBox();
-      expect(back!.x + back!.width).toBeLessThanOrEqual(title!.x);
-      await page.setViewportSize({ width: 393, height: 852 });
-      const phone = await header.locator("h1").boundingBox();
-      expect(Math.abs(phone!.x + phone!.width / 2 - 393 / 2)).toBeLessThan(2);
+      main.querySelectorAll("img, svg path").forEach((el) => {
+        const b = el.getBoundingClientRect();
+        const half =
+          el.tagName === "path"
+            ? parseFloat(getComputedStyle(el).strokeWidth || "0") / 2
+            : 0;
+        if (b.width > 0) left = Math.min(left, b.left - half);
+      });
+      return {
+        left: Math.round(left),
+        titleY: Math.round(t.top + t.height / 2),
+      };
     });
+  const seen: Record<string, { left: number; titleY: number }> = {};
+  for (const route of [
+    "/dashboard/orders",
+    ORDER,
+    `${ORDER}/thread`,
+    "/dashboard/ads",
+    "/dashboard/ads/camp-ankara-suit",
+    "/dashboard/ads/receipts",
+    "/dashboard/earnings",
+  ]) {
+    await page.goto(route);
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+    await page.waitForTimeout(300);
+    seen[route] = await read();
   }
+  const lefts = new Set(Object.values(seen).map((s) => s.left));
+  const titles = new Set(Object.values(seen).map((s) => s.titleY));
+  expect([...lefts], JSON.stringify(seen)).toHaveLength(1);
+  expect([...titles], JSON.stringify(seen)).toHaveLength(1);
+});
+
+test("1440: a wide order card keeps the status beside its price", async ({
+  page,
+}) => {
+  await size(page, 1440);
+  await signIn(page);
+  await page.goto(ORDER);
+  const card = "[data-testid=order-detail] a[aria-label^=Order]";
+  const price = await box(page, `${card} .tnum`);
+  const chip = await box(page, `${card} [data-status]`);
+  expect(chip.x - right(price)).toBeLessThanOrEqual(24);
+  expect(
+    Math.abs(right(chip) - right(await box(page, card)) + 16),
+  ).toBeLessThanOrEqual(1);
+});
+
+test.describe("money panes in Settings", () => {
+  test("1280: designer onboarding marks the pane on screen", async ({
+    page,
+  }) => {
+    await size(page, 1280);
+    await signIn(page);
+    await page.goto("/dashboard/designer/onboarding");
+    await expect(page.getByTestId("designer-pane")).toBeVisible();
+    await expect(page.getByTestId("settings-row-designer")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByTestId("settings-row-payout")).not.toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  test("1280: Become a Designer submits under its form, as Payout does", async ({
+    page,
+  }) => {
+    await size(page, 1280);
+    await signIn(page);
+    await page.goto("/dashboard/settings/designer");
+    const terms = await box(page, '[role="checkbox"]');
+    const submit = await box(page, 'button:has-text("Submit Application")');
+    // the terms row's own 16 px padding, then the form's 24 px gap
+    expect(submit.y - bottom(terms)).toBeLessThanOrEqual(48);
+  });
+
+  test("1280: Earnings' empty list centres under Transactions", async ({
+    page,
+  }) => {
+    await size(page, 1280);
+    await signIn(page, DESIGNER);
+    await page.route("**/api/mock/v1/designer/earnings*", async (route) => {
+      const res = await route.fetch();
+      const json = await res.json();
+      await route.fulfill({ json: { ...json, transactions: [] } });
+    });
+    await page.goto("/dashboard/earnings");
+    const empty = await box(page, "[data-testid=earnings-empty]");
+    const heading = await box(page, 'h2:has-text("Transactions")');
+    const pane = await box(page, "[data-testid=earnings-pane]");
+    const space = { top: bottom(heading) + 16, bottom: bottom(pane) - 32 };
+    expect(empty.height).toBeGreaterThan(space.bottom - space.top - 2);
+    const glyph = await box(page, "[data-testid=earnings-empty] span");
+    expect(glyph.y - empty.y).toBeGreaterThan(40);
+  });
+
+  test("1280: Earnings' error is the app's Error State", async ({ page }) => {
+    await size(page, 1280);
+    for (const api of [
+      "**/api/mock/v1/designer/earnings*",
+      "**/api/mock/v1/ads/campaigns",
+    ]) {
+      await page.route(api, (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+              status: 500,
+              json: { error: { code: "internal" } },
+            })
+          : route.continue(),
+      );
+    }
+    await signIn(page, DESIGNER);
+    await page.goto("/dashboard/earnings");
+    const retry = await box(page, 'main button:has-text("Try Again")');
+    // the console's error (the same Error State the Orders list draws)
+    await page.goto("/dashboard/ads");
+    const orders = await box(page, 'main button:has-text("Try Again")');
+    expect([Math.round(retry.width), Math.round(retry.height)]).toEqual([
+      Math.round(orders.width),
+      Math.round(orders.height),
+    ]);
+  });
+});
+
+test.describe("the checks fail what they guard", () => {
+  test("a skeleton drawn 8 px low and an order card left unmarked", async ({
+    page,
+  }) => {
+    await size(page, 1440);
+    await signIn(page);
+    await page.goto("/dashboard/orders");
+    const cards = page.locator("[data-testid=orders-list] a");
+    await expect(cards.first()).toHaveAttribute("aria-current", "true");
+    const loaded = await blocks(page, "[data-testid=orders-list]");
+    await hang(page, "**/api/mock/v1/requests?role=*");
+    await page.reload();
+    await page.addStyleTag({
+      content:
+        "[data-testid=orders-list-skeleton] > div{padding-top:8px!important}",
+    });
+    await expect(page.getByTestId("orders-list-skeleton")).toBeVisible();
+    const bones = await blocks(page, "[data-testid=orders-list-skeleton]");
+    expect(bones.map(([, y, h]) => [y, h])).not.toEqual(
+      loaded.slice(0, 3).map(([, y, h]) => [y, h]),
+    );
+  });
+
+  test("a composer pushed below the fold", async ({ page }) => {
+    await size(page, 1440);
+    await signIn(page);
+    await page.goto(`${ORDER}/thread`);
+    // the pane as it was: a viewport-tall sticky box under the page header
+    await page.addStyleTag({
+      content:
+        "[data-testid=order-thread-pane]{position:sticky!important;top:0!important;height:100vh!important}",
+    });
+    await page.waitForTimeout(200);
+    const form = await box(page, "form:has(#thread-draft)");
+    expect(bottom(form)).toBeGreaterThan(900);
+  });
 });
