@@ -55,17 +55,19 @@ export const PENDING: Record<string, string> = {
   // G2: the Fashion Weeks slideshow's mirror, meter bar and floor shadows
   // scale and blur by design until the 3D runway replaces it.
   "g2.transforms.fashion-weeks": "P7",
-  // G4: stage posters of the scenes and the Fashion Weeks still.
-  "g4.stage.scenes": "P5a",
+  // G4: the Fashion Weeks stage and its still.
   "g4.stage.fashion-weeks": "P7",
   "g4.fashion-weeks.still": "P7",
   "g4.fashion-weeks.gallery-without-motion": "P7",
   // G5: the sticky and pinned tracks, and the locked length (P10 measures it).
-  "g5.track.scene-garment": "P5a",
-  "g5.track.scene-body": "P5a",
-  "g5.track.scene-runway": "P5a",
   "g5.track.fashion-weeks": "P7",
   "g5.length.locked": "P10",
+  // See It First: the runway scene draws its own venue until candidate B's
+  // walk replaces it on the page ground.
+  "scenes.clear.runway": "P5b",
+  // See It First D4: the finished body scene's figure boxes come from A3's
+  // bounding-box file, rendered with candidate B's scene.
+  "scenes.d4": "P5b",
 };
 
 export function pending(id: string): boolean {
