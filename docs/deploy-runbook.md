@@ -575,9 +575,10 @@ registry or cloud sign-in comes before the gate:
    (`cuesoft/apparule-api-<svc>:<sha12>`) now resolves to another digest (`confirm-staging-digests.sh`).
 3. **Web check.** The deployer holds every project permission the web rollout and its read-back use (the rollouts, builds
    and traffic reads, `serviceusage.services.get`, and Developer Connect's `gitRepositoryLinks.get` and `fetchReadToken`
-   for the backend's repository link), each tested through `projects.testIamPermissions`, and the backend exists
-   (`app-hosting-release.sh preflight`), so a release that could not roll the web out stops before the first service.
-   Acting as the backend's runtime account is a grant on that account, which that test cannot see.
+   for the backend's repository link), each tested through `projects.testIamPermissions`, the backend exists, and the
+   deployer may act as the account the backend runs as (`iam.serviceAccounts.actAs`, tested on that account through
+   `serviceAccounts.testIamPermissions`) (`app-hosting-release.sh preflight`), so a release that could not roll the web
+   out stops before the first service.
 4. **Copy.** Copies the five digests into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
    `vX.Y.Z-<digest12>` and proves the registry serves them. The registry keeps every `v` tag, so each release stays
    restorable.
