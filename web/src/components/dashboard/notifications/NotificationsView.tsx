@@ -7,7 +7,9 @@
 // marked until the next visit (the mobile read model). From 880 the list
 // sits beside a pane that shows the post a row opened, the first post row
 // until another is chosen (the mobile expanded window); under 880 a post
-// row opens the post dialog. Order rows open the order, payouts the
+// row opens the post dialog. The split fills the content column edge to
+// edge: the pane is the post's own width (at most 470) on the content's
+// right edge, 32 px from the list, and the list takes the rest. Order rows open the order, payouts the
 // earnings, follows the follower's profile.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -50,7 +52,7 @@ function PostPane({ postId }: { postId: string }) {
     );
   }
   return (
-    <div className="mx-auto w-full max-w-[470px]">
+    <div className="w-full">
       <PostCard
         post={detail.post ?? undefined}
         skeleton={detail.loading || !detail.post}
@@ -170,12 +172,12 @@ export function NotificationsView() {
       ) : (
         <div
           data-testid="notifications-frame"
-          className="flex min-h-0 w-full flex-1 pb-28 md:mt-6 md:pb-0 min-[880px]:gap-8"
+          className="flex min-h-0 w-full flex-1 pb-28 md:mt-6 md:pb-0 min-[880px]:grid min-[880px]:grid-cols-[minmax(320px,1fr)_minmax(0,470px)] min-[880px]:grid-rows-[minmax(0,1fr)] min-[880px]:gap-8"
         >
           <section
             aria-label="Notifications"
             data-testid="notifications-list"
-            className="w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:w-[336px] min-[880px]:overflow-y-auto lg:w-[376px] xl:w-[416px]"
+            className="w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:min-h-0 min-[880px]:w-[calc(100%+1rem)] min-[880px]:overflow-y-auto"
           >
             {loading ? (
               <ListSkeleton rows={8} />
@@ -198,12 +200,10 @@ export function NotificationsView() {
           </section>
           <div
             data-testid="notifications-pane"
-            className="hidden min-w-0 flex-1 overflow-y-auto min-[880px]:block"
+            className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:block"
           >
             {loading ? (
-              <div className="mx-auto w-full max-w-[470px]">
-                <PostCard skeleton />
-              </div>
+              <PostCard skeleton />
             ) : openPost ? (
               <PostPane key={openPost} postId={openPost} />
             ) : (
