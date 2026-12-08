@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -254,6 +255,31 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     );
     // Three-up on one gap on a phone; a wider pane takes more columns,
     // never a bigger gutter.
+    List<Widget> tiles(double tileSize, {double? height}) => <Widget>[
+      for (final (index, item) in _media.indexed)
+        _MediaTile(
+          size: tileSize,
+          height: height,
+          image: seedMediaImage(item.url),
+          stripLabel: _posting
+              ? l10n.composerUploading
+              : (_refusals.containsKey(item) ? l10n.composerNotAccepted : null),
+          removeLabel: l10n.composerRemovePhoto(index + 1),
+          onRemove: _posting
+              ? null
+              : () => setState(() {
+                  _refusals.remove(item);
+                  _media.removeAt(index);
+                }),
+        ),
+      if (_media.length < ComposerScreen.maxPhotos)
+        _AddTile(
+          size: tileSize,
+          height: height,
+          label: l10n.composerAddPhotos,
+          onTap: _posting ? null : _addPhotos,
+        ),
+    ];
     Widget grid({int columns = 3}) => LayoutBuilder(
       builder: (context, constraints) {
         final tileSize =
@@ -262,33 +288,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         return Wrap(
           spacing: _tileGap,
           runSpacing: _tileGap,
-          children: <Widget>[
-            for (final (index, item) in _media.indexed)
-              _MediaTile(
-                size: tileSize,
-                image: seedMediaImage(item.url),
-                stripLabel: _posting
-                    ? l10n.composerUploading
-                    : (_refusals.containsKey(item)
-                          ? l10n.composerNotAccepted
-                          : null),
-                removeLabel: l10n.composerRemovePhoto(index + 1),
-                // Null handler while the publish is in flight — the dot
-                // stays painted (frame parity), taps are ignored.
-                onRemove: _posting
-                    ? null
-                    : () => setState(() {
-                        _refusals.remove(item);
-                        _media.removeAt(index);
-                      }),
-              ),
-            if (_media.length < ComposerScreen.maxPhotos)
-              _AddTile(
-                size: tileSize,
-                label: l10n.composerAddPhotos,
-                onTap: _posting ? null : _addPhotos,
-              ),
-          ],
+          children: tiles(tileSize),
         );
       },
     );
@@ -375,7 +375,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               if (_media.isEmpty) ...<Widget>[
                 _AddZone(
                   label: l10n.composerAddPhotos,
-                  height: (box.maxHeight - 140).clamp(120.0, 520.0),
+                  height: math.max(120, box.maxHeight - 140),
+                  fill: colors.bgRaised,
                   onTap: _posting ? null : _addPhotos,
                 ),
                 const SizedBox(height: AppSpaceTokens.s12),
@@ -387,13 +388,57 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           );
         },
       );
+      // A portrait band: the photos as one row of tall tiles that fill the
+      // band's height and scroll sideways.
+      final band = LayoutBuilder(
+        builder: (context, box) {
+          if (_media.isEmpty ||
+              _refusals.isNotEmpty ||
+              box.maxWidth <= box.maxHeight) {
+            return photos;
+          }
+          final margin = AdaptiveMetrics.pageMargin(context.windowSize.width);
+          const labelRoom = 28.0;
+          final height = (box.maxHeight - 2 * AppSpaceTokens.s24 - labelRoom)
+              .floorToDouble();
+          final width = (height * 3 / 4).floorToDouble();
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: margin),
+                  child: photosLabel,
+                ),
+                const SizedBox(height: AppSpaceTokens.s8),
+                Expanded(
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.symmetric(horizontal: margin),
+                    children: <Widget>[
+                      for (final (i, tile) in tiles(
+                        width,
+                        height: height,
+                      ).indexed) ...<Widget>[
+                        if (i > 0) const SizedBox(width: _tileGap),
+                        tile,
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
       return CreatorFormPage(
         header: AppHeader(
           title: l10n.composerTitle,
           backLabel: l10n.storyBackLabel,
           onBack: back,
         ),
-        preview: photos,
+        preview: band,
         previewGround: colors.bgGround,
         primary: <Widget>[
           Column(
@@ -469,12 +514,20 @@ const Color _onMediaScrim = Color(0xCC111111);
 /// The empty-state dashed add-zone: full width, 120 tall, centred plus and
 /// label, with the pressed, hover and focus states of every control.
 class _AddZone extends StatelessWidget {
-  const _AddZone({required this.label, required this.onTap, this.height = 120});
+  const _AddZone({
+    required this.label,
+    required this.onTap,
+    this.height = 120,
+    this.fill,
+  });
 
   final String label;
 
   /// 120 on a phone; the wide photos pane makes it the pane's drop area.
   final double height;
+
+  /// The drop area's fill on the wide photos pane; none on a phone.
+  final Color? fill;
 
   /// Null while the publish is in flight: painted the same, taps ignored.
   final VoidCallback? onTap;
@@ -498,9 +551,15 @@ class _AddZone extends StatelessWidget {
               color: colors.lineStrong,
               radius: radii.md,
             ),
-            child: SizedBox(
+            child: Container(
               height: height,
               width: double.infinity,
+              decoration: fill == null
+                  ? null
+                  : BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(radii.md),
+                    ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
@@ -531,9 +590,13 @@ class _AddTile extends StatelessWidget {
     required this.size,
     required this.label,
     required this.onTap,
+    this.height,
   });
 
   final double size;
+
+  /// The tile's height; [size] (a square) when null.
+  final double? height;
   final String label;
 
   /// Null while the publish is in flight.
@@ -559,7 +622,7 @@ class _AddTile extends StatelessWidget {
             ),
             child: SizedBox(
               width: size,
-              height: size,
+              height: height ?? size,
               child: Icon(
                 LucideIcons.plus,
                 size: 24,
@@ -587,9 +650,13 @@ class _MediaTile extends StatelessWidget {
     required this.stripLabel,
     required this.removeLabel,
     required this.onRemove,
+    this.height,
   });
 
   final double size;
+
+  /// The tile's height; [size] (a square) when null.
+  final double? height;
   final ImageProvider<Object> image;
 
   /// "Uploading…" while the publish is in flight, "Not accepted" on a photo
@@ -611,7 +678,7 @@ class _MediaTile extends StatelessWidget {
 
     return SizedBox(
       width: size,
-      height: size,
+      height: height ?? size,
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
