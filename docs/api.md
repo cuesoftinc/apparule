@@ -67,7 +67,7 @@ account-scoped with row-level security behind it; cross-account access is
 
 ### 2.3 Social
 
-**D72 discovery rule.** An account aged 13 to 17, or with no `age_band`, comes up in designer search, Explore, For You, Reels, the reposts in Following, event lists and fashion week pages, another account's Reposts and Tagged tabs and another account's follower and following lists only for a viewer who has not answered 18 or older, follows them or shares an order with them; a signed-out visitor finds adults only. A link to their profile, post or event still opens, and an owner's own lists are whole (`repository.discoverableFor`).
+**D72 discovery rule.** An account aged 13 to 17, or with no `age_band`, comes up in designer search, Explore, For You, Reels, the reposts in Following, event lists and fashion week pages, another account's Reposts and Tagged tabs, the look card on someone else's story and another account's follower and following lists only for a viewer who answered 13 to 17, follows them or shares an order with them; a viewer who has not answered, and a signed-out visitor, find adults only. A link to their profile, post or event still opens, and an owner's own lists are whole (`repository.discoverableFor`).
 
 | Method & path | Purpose |
 | --- | --- |
@@ -164,7 +164,7 @@ New error codes of the social set (each is added to the catalog in the flow doc 
 | `POST /media/tickets` (extended) | `{kind: post \| story \| reel \| ad_creative, count}`; a story takes 1 item, a Reel 1 video; the gate runs on upload exactly as for posts |
 | `POST /stories` | `{media_id, audience: followers \| everyone, text_overlay?, look_post_id?}` → `201` story with `expires_at`; `Idempotency-Key` honored; `429 rate_limited` past 30 in 24 h; `403 forbidden` (`age_band`) for `everyone` on a minor or a non-designer; `422 video_too_long` past 15 s |
 | `GET /stories/tray?cursor` | the ring row: followed accounts with an unexpired story, unseen first, then newest (an `everyone` story of an account the caller does not follow shows on that profile, not in the tray); each item `{account, unseen, latest_at, has_live}`; own entry first |
-| `GET /profiles/{username}/stories` | that account's unexpired stories in order, each with `seen`, `media` (signed URL), `look` (the tagged post, price in its own currency), `expires_at`; `404 not_found` when none or not allowed (blocked, followers only and not following, minor rules) |
+| `GET /profiles/{username}/stories` | that account's unexpired stories in order, each with `seen`, `media` (signed URL), `look` (the tagged post, price in its own currency; left off when the viewer may not see the post or the D72 discovery rule does not let them find its designer, §2.3), `expires_at`; `404 not_found` when none or not allowed (blocked, followers only and not following, minor rules) |
 | `POST /stories/views` | `{ids: [...]}` (at most 50): marks seen; idempotent; counted for the author only once per viewer |
 | `GET /stories/{id}/viewers?cursor` | author only: `{items: [{account, viewed_at, reaction?, replied}], next_cursor}`, newest view first; `reaction` is the quick reaction the viewer sent and `replied` is true when they sent a reply (read from the story-reply messages, which open from the row); `404` for anyone else, and for an expired story |
 | `DELETE /stories/{id}` | author; removes it at once and starts the purge |
@@ -190,7 +190,7 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 | --- | --- |
 | `GET /inbox?folder=primary\|requests&cursor` | `{items, next_cursor}`: conversations and order threads together, newest first; each `{kind: direct \| group \| order, id, title, participants, last_message {preview, at}, unread, muted}`; `requests` lists `requested` conversations; an order thread's `id` is the request id and opens the order; a row of kind `order` carries `order {request_id, order_number, thumb_url, status, status_label, price {amount_minor, currency}}`, the order card (garment thumbnail, status badge, price, View Order), which exists only on order rows and in the order thread and never in a direct conversation (D71) |
 | `GET /inbox/unread` | `{primary, requests}` counts, for the badge |
-| `GET /inbox/recipients?q&cursor` | people the caller may message (New Message, New Group): `q` empty lists people they follow; a blocked account, and for a minor an account the rules of D72 refuse, is never listed |
+| `GET /inbox/recipients?q&cursor` | people the caller may message (New Message, New Group): `q` empty lists people they follow; a blocked account, and for a minor an account the rules of D72 refuse, is never listed; only an account that answered 13 to 17 finds a 13 to 17 account, or one with no age band, by name |
 | `POST /conversations` | `{members: [account_id,...], title?, message?}`: one other member is direct (idempotent by pair: the existing conversation is returned with `200`), two to thirty-one others is a group (`201`); `409 messaging_unavailable`; `409 conversation_full`; `429 rate_limited` |
 | `GET /conversations/{id}` | members, title, mute state, `request {from, state}` when the caller is the recipient of a request |
 | `PATCH /conversations/{id}` | `{title?, muted_until?}` (title: group owner) |
