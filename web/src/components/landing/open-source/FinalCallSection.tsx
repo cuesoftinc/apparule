@@ -7,18 +7,21 @@ import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Section } from "../parts";
 
-// Final call to action: a tinted card with the close, Try Cloud and Self Host (one column on phones), and the MIT line.
+// Final call (spec C85 P11e): the page's second ending, a full-bleed band on
+// the accent tint like Get the App, centred: the title in the section role
+// (balanced, two lines at 1440), 32, Try Cloud and Self Host 16 apart (one
+// column on phones), 24, then the MIT line.
 export function FinalCallSection() {
   return (
-    <Section labelledBy="final-call-heading">
-      <Reveal className="flex flex-col items-center gap-6 rounded-[20px] bg-ln-accent-tint px-5 py-10 text-center min-[744px]:px-10 min-[744px]:py-16">
-        <h2
-          id="final-call-heading"
-          className={clsx(ty("section"), "max-w-[820px]")}
-        >
+    <Section tint labelledBy="final-call-heading">
+      <Reveal
+        data-testid="final-call"
+        className="flex flex-col items-center text-center"
+      >
+        <h2 id="final-call-heading" className={ty("section")}>
           {FINAL_CALL.title}
         </h2>
-        <div className="flex w-full flex-col gap-4 min-[744px]:w-auto min-[744px]:flex-row">
+        <div className="mt-8 flex w-full flex-col gap-4 min-[744px]:w-auto min-[744px]:flex-row">
           <LandingButton
             href="/signin"
             onClick={() => track("try_cloud_click", { section: "final-cta" })}
@@ -33,7 +36,7 @@ export function FinalCallSection() {
             {FINAL_CALL.selfHost}
           </LandingButton>
         </div>
-        <p className={ty("caption")}>{FINAL_CALL.note}</p>
+        <p className={clsx(ty("caption"), "mt-6")}>{FINAL_CALL.note}</p>
       </Reveal>
     </Section>
   );

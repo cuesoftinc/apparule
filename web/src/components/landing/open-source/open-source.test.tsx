@@ -49,9 +49,12 @@ describe("OpenSourceSections", () => {
       "community",
       "",
     ]);
-    // one ground under every section: the surface stripes are gone (C85 §1.4)
-    for (const section of sections)
+    // one ground under every section, and the Final call is the closing
+    // tint band (C85 §1.4, P11e): the surface stripes are gone
+    for (const section of sections.slice(0, 4))
       expect(section.className).toMatch(/\bbg-ln-ground\b/);
+    expect(sections[4].className).toMatch(/\bbg-ln-accent-tint\b/);
+    expect(sections[4]).toHaveAttribute("data-band", "tint");
     for (const section of sections)
       expect(section).toHaveAttribute("data-section");
     expect(container.querySelectorAll("h2")).toHaveLength(5);
@@ -363,6 +366,13 @@ describe("CommunitySection", () => {
 });
 
 describe("FinalCallSection", () => {
+  it("is a tint band with no box inside it", () => {
+    render(<FinalCallSection />);
+    const block = screen.getByTestId("final-call");
+    expect(block.closest("section")).toHaveClass("bg-ln-accent-tint");
+    expect(block.className).not.toMatch(/\b(bg-|rounded|border)/);
+  });
+
   it("repeats the pair with the MIT line, and the links fire their events", async () => {
     render(<FinalCallSection />);
     const section = screen
