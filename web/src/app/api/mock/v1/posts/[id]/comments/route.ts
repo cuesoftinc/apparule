@@ -14,9 +14,13 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(request: Request, { params }: Params) {
   return handle(async () => {
     const { id } = await params;
+    const actor = actorUsername(request);
+    // A blocked pair never sees each other's comments (flows/trust-safety.md §3).
     const comments = isReelId(id)
-      ? getReelsStore().commentsFor(id)
-      : getStore().commentsFor(id, actorUsername(request));
+      ? getReelsStore()
+          .commentsFor(id)
+          .filter((c) => !getStore().blockedEither(actor, c.author.username))
+      : getStore().commentsFor(id, actor);
     return jsonResponse(paginate(comments, new URL(request.url)));
   });
 }

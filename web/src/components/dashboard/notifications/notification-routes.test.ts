@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Notification, NotificationKind } from "@/models";
 import { fixtureNotification } from "@/components/ui/fixtures";
 import { PARENT_CONSENT_NOTICES } from "@/models/entities/notification";
+import { SUPPORT_HREF } from "../settings/settings-nav";
 import { postOf, routeOf } from "./notification-routes";
 
 const of = (kind: NotificationKind, payload_ref = "ref-1"): Notification => ({
@@ -37,5 +38,13 @@ describe("parent approval notices", () => {
       );
     }
     expect(PARENT_CONSENT_NOTICES).toHaveLength(3);
+  });
+});
+
+describe("report decisions", () => {
+  it("open the support page, never a post", () => {
+    const decision = of("report_update", "rep-1");
+    expect(postOf(decision)).toBeNull();
+    expect(routeOf(decision)).toBe(SUPPORT_HREF);
   });
 });

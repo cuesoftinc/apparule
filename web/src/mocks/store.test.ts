@@ -1,6 +1,7 @@
 // Mock store — seed narrative integrity + lifecycle/engagement semantics.
 import { beforeEach, describe, expect, it } from "vitest";
 import { MANUAL_TEMPLATES } from "@/models/entities/measurement";
+import { sponsoredPostId } from "./stories";
 import { actorUsername, MockApiError } from "./http";
 import { resetStore } from "./store";
 import type { MockStore } from "./store";
@@ -1175,6 +1176,30 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     expect(after.filter((r) => r.status === "open").length).toBe(1);
   });
 
+  it("a staff decision tells the reporter, as Report Sent promised", () => {
+    const filed = store.fileReport(
+      "kiki.adeyemi",
+      "post",
+      "post-ankara-gown",
+      "spam",
+    );
+    const before = store
+      .notificationsFor("kiki.adeyemi")
+      .filter((n) => n.kind === "report_update");
+    expect(before).toHaveLength(0);
+    // A second reporter joins the same open row; both hear the decision.
+    store.fileReport("ada.eze", "post", "post-ankara-gown", "spam");
+    store.actOnReport(filed.id, "mod.sarah", "dismiss");
+    for (const who of ["kiki.adeyemi", "ada.eze"]) {
+      const told = store
+        .notificationsFor(who)
+        .filter((n) => n.kind === "report_update");
+      expect(told).toHaveLength(1);
+      expect(told[0].text).toBe("The post you reported broke no rules");
+      expect(told[0].actor).toBeNull();
+    }
+  });
+
   it("acting twice on one report is already_actioned", () => {
     store.actOnReport("rep-4", "kiki.adeyemi", "dismiss");
     expect(() => store.actOnReport("rep-4", "kiki.adeyemi", "dismiss")).toThrow(
@@ -1236,6 +1261,252 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     expect(store.requestDeletion("kiki.adeyemi").deletion_state).toBe(
       "deletion_pending",
     );
+  });
+});
+
+describe("blocked accounts (GET /blocks)", () => {
+  it("lists the caller's blocks newest first and drops an unblock", () => {
+    const [me, a, b] = store.accounts;
+    store.setBlock(me.username, a.username, true);
+    store.setBlock(me.username, b.username, true);
+    store.setBlock(b.username, me.username, true);
+    const rows = store.blockedBy(me.username);
+    expect(rows.map((r) => r.account.username).sort()).toEqual(
+      [a.username, b.username].sort(),
+    );
+    expect(rows[0].blocked_at >= rows[1].blocked_at).toBe(true);
+    store.setBlock(me.username, a.username, false);
+    expect(store.blockedBy(me.username).map((r) => r.account.username)).toEqual(
+      [b.username],
+    );
+    expect(store.blockedBy(b.username).map((r) => r.account.username)).toEqual([
+      me.username,
+    ]);
+  });
+});
+
+describe("a block, as the API answers it", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+
+  it("hides the pair from each other's feeds, Explore, looks, comments and profile, and an unblock restores them", () => {
+    const viewer = store.accounts.find((a) => a.is_staff)!.username;
+    const look = store.forYou(viewer)[0]!;
+    const author = look.designer.username;
+    const commented = store.posts.find((p) =>
+      store.commentsFor(p.id).some((c) => c.author.username !== viewer),
+    )!;
+    const commenter = store
+      .commentsFor(commented.id)
+      .find((c) => c.author.username !== viewer)!.author.username;
+    // Read before the block, so an absence later is the block.
+    expect(
+      store.forYou(viewer).some((p) => p.designer.username === author),
+    ).toBe(true);
+    expect(
+      store.explore(viewer).some((p) => p.designer.username === author),
+    ).toBe(true);
+
+    store.setBlock(viewer, author, true);
+    store.setBlock(viewer, commenter, true);
+    expect(
+      store.forYou(viewer).some((p) => p.designer.username === author),
+    ).toBe(false);
+    expect(store.feed(viewer).some((p) => p.designer.username === author)).toBe(
+      false,
+    );
+    expect(
+      store.explore(viewer).some((p) => p.designer.username === author),
+    ).toBe(false);
+    expect(() => store.post(look.id, viewer)).toThrow(MockApiError);
+    expect(() => store.profileFor(author, viewer)).toThrow(MockApiError);
+    expect(() => store.postsBy(author, viewer)).toThrow(MockApiError);
+    expect(
+      store
+        .commentsFor(commented.id, viewer)
+        .some((c) => c.author.username === commenter),
+    ).toBe(false);
+    // Both ways: the blocked account no longer sees the blocker either.
+    expect(store.blockedEither(author, viewer)).toBe(true);
+
+    store.setBlock(viewer, author, false);
+    expect(
+      store.forYou(viewer).some((p) => p.designer.username === author),
+    ).toBe(true);
+    expect(store.profileFor(author, viewer).viewer_is_self).toBe(false);
+  });
+
+  it("files one staff row naming who blocked whom and from where; the blocked account is told nothing", () => {
+    const me = staff();
+    const look = store.posts[0]!;
+    const other = store.accounts.find(
+      (a) => a.username === look.designer.username,
+    )!;
+    const before = store.notificationsFor(other.username).length;
+    store.setBlock(me, other.username, true, {
+      from_kind: "post",
+      from_id: look.id,
+    });
+    // The same block again, or a re-block while the row is open, adds nothing.
+    store.setBlock(me, other.username, true, {
+      from_kind: "post",
+      from_id: look.id,
+    });
+    store.setBlock(me, other.username, false);
+    store.setBlock(me, other.username, true);
+    const rows = store
+      .moderationQueue(me)
+      .filter((r) => r.reason === "blocked" && r.subject_id === other.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      subject_kind: "account",
+      reporter: { username: me },
+      detail: `Blocked from post ${look.id}`,
+      status: "open",
+    });
+    expect(store.notificationsFor(other.username)).toHaveLength(before);
+  });
+
+  it("a blocked designer leaves the suggestions, the designer search and the sponsored slot, as the API answers", () => {
+    const viewer = "kiki.adeyemi";
+    const sponsored = () =>
+      store.forYou(viewer).find((p) => p.id === sponsoredPostId(store, viewer));
+    const ad = sponsored();
+    expect(ad).toBeDefined();
+    const target = ad!.designer.username;
+    const designer = store.designerByUsername(target)!;
+    expect(store.suggestedDesigners(viewer).map((u) => u.username)).toContain(
+      target,
+    );
+    expect(
+      store
+        .searchDesigners(designer.display_name, viewer)
+        .map((u) => u.username),
+    ).toContain(target);
+
+    store.setBlock(viewer, target, true);
+    expect(
+      store.suggestedDesigners(viewer).map((u) => u.username),
+    ).not.toContain(target);
+    expect(
+      store
+        .searchDesigners(designer.display_name, viewer)
+        .map((u) => u.username),
+    ).not.toContain(target);
+    expect(store.forYou(viewer).map((p) => p.designer.username)).not.toContain(
+      target,
+    );
+
+    store.setBlock(viewer, target, false);
+    expect(store.suggestedDesigners(viewer).map((u) => u.username)).toContain(
+      target,
+    );
+  });
+
+  it("a block drops the follow both ways, as the API does", () => {
+    const viewer = "kiki.adeyemi";
+    const followed = store.designers.find((d) =>
+      store.follows.has(`${store.accountByUsername(viewer).id}:${d.username}`),
+    )!;
+    expect(followed).toBeDefined();
+    store.setBlock(viewer, followed.username, true);
+    store.setBlock(viewer, followed.username, false);
+    expect(
+      store.follows.has(
+        `${store.accountByUsername(viewer).id}:${followed.username}`,
+      ),
+    ).toBe(false);
+  });
+
+  it("a source that is not the blocked account's own content says only Blocked", () => {
+    const me = staff();
+    const look = store.posts[0]!;
+    const someoneElse = store.accounts.find(
+      (a) => !a.is_staff && a.username !== look.designer.username,
+    )!;
+    store.setBlock(me, someoneElse.username, true, {
+      from_kind: "post",
+      from_id: look.id,
+    });
+    const row = store
+      .moderationQueue(me)
+      .find((r) => r.reason === "blocked" && r.subject_id === someoneElse.id);
+    expect(row?.detail).toBe("Blocked");
+  });
+
+  it("a report never joins a block's staff row, so dismissing the block leaves the report open", () => {
+    const me = staff();
+    const [other, reporter] = store.accounts.filter(
+      (x) => !x.is_staff && x.username !== me,
+    );
+    store.setBlock(me, other!.username, true, null);
+    store.fileReport(reporter!.username, "account", other!.id, "harassment");
+    const rows = store
+      .moderationQueue(me)
+      .filter((r) => r.status === "open" && r.subject_id === other!.id);
+    expect(rows.map((r) => r.reason).sort()).toEqual(["blocked", "harassment"]);
+    const before = store
+      .notificationsFor(reporter!.username)
+      .filter((n) => n.kind === "report_update").length;
+    store.actOnReport(
+      rows.find((r) => r.reason === "blocked")!.id,
+      me,
+      "dismiss",
+    );
+    expect(
+      store
+        .moderationQueue(me)
+        .filter((r) => r.status === "open" && r.subject_id === other!.id)
+        .map((r) => r.reason),
+    ).toEqual(["harassment"]);
+    expect(
+      store
+        .notificationsFor(reporter!.username)
+        .filter((n) => n.kind === "report_update"),
+    ).toHaveLength(before);
+  });
+
+  it("a block with no source the queue can name says only Blocked", () => {
+    const me = staff();
+    const [a, b] = store.accounts.filter((x) => !x.is_staff);
+    store.setBlock(me, a!.username, true, {
+      from_kind: "nonsense",
+      from_id: "x",
+    });
+    store.setBlock(me, b!.username, true, null);
+    const details = store
+      .moderationQueue(me)
+      .filter((r) => r.reason === "blocked")
+      .map((r) => r.detail);
+    expect(details).toEqual(["Blocked", "Blocked"]);
+  });
+});
+
+describe("a block on someone another mock store seeds", () => {
+  it("stands, lists in Blocked Accounts and lifts, though the main store has no account for them", () => {
+    const me = store.accounts.find((a) => a.is_staff)!.username;
+    const host = {
+      id: "acc-atelier.zainab",
+      username: "atelier.zainab",
+      display_name: "atelier.zainab",
+      avatar_url: null,
+    };
+    expect(() => store.setBlock(me, host.username, true)).toThrow(MockApiError);
+    store.setBlock(
+      me,
+      host.username,
+      true,
+      { from_kind: "live", from_id: "live-1" },
+      host,
+    );
+    expect(store.blockedEither(me, host.username)).toBe(true);
+    expect(store.blockedBy(me).map((r) => r.account.username)).toContain(
+      host.username,
+    );
+    expect(
+      store.moderationQueue(me).find((r) => r.subject_id === host.id)?.detail,
+    ).toBe("Blocked from live live-1");
+    store.setBlock(me, host.username, false);
+    expect(store.blockedEither(me, host.username)).toBe(false);
   });
 });
 

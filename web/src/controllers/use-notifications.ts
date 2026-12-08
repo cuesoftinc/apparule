@@ -11,6 +11,7 @@ import type { Notification, NotificationKind } from "@/models";
 import { PARENT_CONSENT_NOTICES } from "@/models/entities/notification";
 import { notificationsRepo } from "@/models/repositories/notifications-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
+import { onBlockChange } from "./block-events";
 
 /** Window event: the Notifications page marked everything read. */
 const READ_EVENT = "apparule:notifications-read";
@@ -83,6 +84,27 @@ export function useNotifications() {
     setError(null);
     return load();
   }, [load]);
+
+  // The post-block step: the blocked person's activity leaves at once, and
+  // the rows still listed keep this visit's read state.
+  useEffect(
+    () =>
+      onBlockChange(() => {
+        notificationsRepo.list().then(
+          (page) =>
+            setNotifications((prev) => {
+              const seen = new Map(prev.map((n) => [n.id, n.read_at]));
+              return page.items.map((n) =>
+                seen.has(n.id) ? { ...n, read_at: seen.get(n.id) ?? null } : n,
+              );
+            }),
+          () => {
+            // keep the list; the next load converges it
+          },
+        );
+      }),
+    [],
+  );
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.read_at === null).length,

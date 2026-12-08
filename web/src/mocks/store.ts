@@ -5,6 +5,7 @@
 import type {
   Account,
   BankResolution,
+  BlockedAccount,
   Comment,
   CommissionRequest,
   DeclineReason,
@@ -201,10 +202,6 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
   ],
 ];
 
-/**
- * Notification kind → the pref that gates it (pages.md B7 Notifications). The
- * parent approval notices are about the account itself and always go.
- */
 /** The notice each parent approval state comes with, worded as the API's. */
 const PARENT_NOTICE_OF: Partial<
   Record<ParentConsentFixture, { kind: NotificationKind; text: string }>
@@ -223,6 +220,11 @@ const PARENT_NOTICE_OF: Partial<
   },
 };
 
+/**
+ * Notification kind → the pref that gates it (pages.md B7 Notifications). The
+ * parent approval notices and report decisions (report_update) are about the
+ * account itself and always go, as in the API.
+ */
 const KIND_TO_PREF: Partial<Record<NotificationKind, keyof NotificationPrefs>> =
   {
     quote: "quotes",
@@ -232,6 +234,33 @@ const KIND_TO_PREF: Partial<Record<NotificationKind, keyof NotificationPrefs>> =
     comment: "comments",
     payout: "payouts",
   };
+
+const REPORT_NOUNS: Record<string, string> = {
+  post: "post",
+  comment: "comment",
+  reel: "Reel",
+  story: "story",
+  account: "profile",
+  message: "message",
+  live: "live stream",
+  event: "event",
+  conversation: "conversation",
+  ad: "ad",
+};
+
+/** What a reporter is told once staff decide, worded as the API words it. */
+export function reportDecisionText(
+  kind: string,
+  action: string,
+  subjectId = "",
+): string {
+  const noun = subjectId.startsWith("live_comment:")
+    ? "comment"
+    : (REPORT_NOUNS[kind] ?? "content");
+  return action === "dismiss"
+    ? `The ${noun} you reported broke no rules`
+    : `We acted on the ${noun} you reported`;
+}
 
 let nextId = 1;
 function id(prefix: string): string {
@@ -311,6 +340,54 @@ const BANK_NAMES: Record<string, string> = {
   "033": "UBA",
 };
 
+/** Who a block names: an account here, or a person another store seeds. */
+export interface BlockRef {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+function isAccount(ref: BlockRef | Account): ref is Account {
+  return "designer" in ref;
+}
+
+const BLOCK_SOURCE_KINDS = new Set([
+  "post",
+  "comment",
+  "account",
+  "story",
+  "reel",
+  "live",
+  "event",
+  "message",
+  "conversation",
+  "ad",
+]);
+
+/**
+ * The staff row's "from which content", as the API names it: only a source
+ * that is the blocked account's own reads by name. [owns] answers for the
+ * content this store keeps (looks, comments, stories, the profile) and is
+ * undefined for content another mock store keeps (Reels and their comments,
+ * live, events, chats), which is named as given.
+ */
+function blockDetail(
+  from: { from_kind?: string; from_id?: string } | null | undefined,
+  owns: (kind: string, id: string) => boolean | undefined,
+): string {
+  const kind = from?.from_kind?.trim() ?? "";
+  const subject = from?.from_id?.trim() ?? "";
+  if (!BLOCK_SOURCE_KINDS.has(kind) || !subject || subject.length > 200) {
+    return "Blocked";
+  }
+  if (owns(kind, subject) === false) return "Blocked";
+  if (kind === "account") return "Blocked from the profile";
+  if (kind === "live" && subject.startsWith("live_comment:")) {
+    return `Blocked from live comment ${subject.slice("live_comment:".length)}`;
+  }
+  return `Blocked from ${kind} ${subject}`;
+}
 // The bank list as the payments provider names it, in the order the Select shows.
 const PAYOUT_BANKS = [
   { code: "058", name: "Guaranty Trust Bank" },
@@ -329,6 +406,8 @@ export class MockStore {
   orders: CommissionRequest[] = deepClone(seedOrders);
   messages: ThreadMessage[] = deepClone(seedThreadMessages);
   notifications: Notification[] = deepClone(seedNotifications);
+  /** Report id → every account whose report joined that open row. */
+  private reporters = new Map<string, Set<string>>();
   reports: Report[] = deepClone(seedReports);
   reviews = deepClone(seedReviews);
   /** viewer engagement: `${accountId}:${postId}` */
@@ -339,6 +418,13 @@ export class MockStore {
   /** When each account last changed its username (once in 30 days). */
   usernameChangedAt = new Map<string, number>();
   blocks = new Set<string>();
+  /** When each block was made, by the same key, for GET /blocks. */
+  private blockedAt = new Map<string, string>();
+  /**
+   * People the Reels and live stores seed but this store has no account for
+   * (designers, hosts, commenters), by username, so they can be blocked.
+   */
+  private blockRefs = new Map<string, BlockRef>();
   /** Stories (D67): rows, per-viewer seen keys `${accountId}:${storyId}`, views. */
   stories: StoryRow[] = seedStories();
   storySeen = new Set<string>();
@@ -943,6 +1029,7 @@ export class MockStore {
     );
     return this.posts
       .filter((p) => followed.has(p.designer.username))
+      .filter((p) => !this.blockedEither(viewerUsername, p.designer.username))
       .sort(
         (a, b) =>
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
@@ -958,7 +1045,10 @@ export class MockStore {
     const sponsoredId = sponsoredPostId(this, viewerUsername);
     const ranked = this.posts
       .filter(
-        (p) => p.designer.username !== viewerUsername && p.id !== sponsoredId,
+        (p) =>
+          p.designer.username !== viewerUsername &&
+          p.id !== sponsoredId &&
+          !this.blockedEither(viewerUsername, p.designer.username),
       )
       .sort(
         (a, b) =>
@@ -1001,7 +1091,9 @@ export class MockStore {
     nearMe?: boolean,
   ): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
-    let posts = [...this.posts];
+    let posts = this.posts.filter(
+      (p) => !this.blockedEither(viewerUsername, p.designer.username),
+    );
     if (q) {
       const needle = q.toLowerCase();
       posts = posts.filter(
@@ -1060,7 +1152,9 @@ export class MockStore {
 
   post(idOrPermalink: string, viewerUsername: string): Post {
     const post = this.posts.find((p) => p.id === idOrPermalink);
-    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    if (!post || this.blockedEither(viewerUsername, post.designer.username)) {
+      throw new MockApiError("not_found", "Post not found", 404);
+    }
     const viewer = this.accountByUsername(viewerUsername);
     return this.viewPost(post, viewer.id);
   }
@@ -1198,6 +1292,11 @@ export class MockStore {
     return deepClone(
       this.comments
         .filter((c) => c.post_id === postId && !c.hidden_by_moderation)
+        .filter(
+          (c) =>
+            !viewerUsername ||
+            !this.blockedEither(viewerUsername, c.author.username),
+        )
         .sort(
           (a, b) =>
             new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
@@ -1341,6 +1440,9 @@ export class MockStore {
 
   profileFor(username: string, viewerUsername: string): PublicProfile {
     const viewer = this.accountByUsername(viewerUsername);
+    if (this.blockedEither(viewerUsername, username)) {
+      throw new MockApiError("not_found", "Account not found", 404);
+    }
     const designer = this.designerByUsername(username);
     if (designer) {
       return {
@@ -1368,6 +1470,9 @@ export class MockStore {
 
   postsBy(username: string, viewerUsername: string): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
+    if (this.blockedEither(viewerUsername, username)) {
+      throw new MockApiError("not_found", "Account not found", 404);
+    }
     return this.posts
       .filter((p) => p.designer.username === username)
       .sort(
@@ -1417,7 +1522,8 @@ export class MockStore {
       .filter(
         (d) =>
           d.username !== viewer.username &&
-          !this.follows.has(`${viewer.id}:${d.username}`),
+          !this.follows.has(`${viewer.id}:${d.username}`) &&
+          !this.blockedEither(viewer.username, d.username),
       )
       .map((d) => this.summaryOf(this.accountByUsername(d.username), viewer));
   }
@@ -1428,10 +1534,11 @@ export class MockStore {
     return this.designers
       .filter(
         (d) =>
-          d.username.includes(needle) ||
-          d.display_name.toLowerCase().includes(needle) ||
-          (d.location?.city ?? "").toLowerCase().includes(needle) ||
-          d.bio.toLowerCase().includes(needle),
+          !this.blockedEither(viewer.username, d.username) &&
+          (d.username.includes(needle) ||
+            d.display_name.toLowerCase().includes(needle) ||
+            (d.location?.city ?? "").toLowerCase().includes(needle) ||
+            d.bio.toLowerCase().includes(needle)),
       )
       .map((d) => this.summaryOf(this.accountByUsername(d.username), viewer));
   }
@@ -2419,10 +2526,12 @@ export class MockStore {
   ): Report {
     const reporter = this.accountByUsername(reporterUsername);
     // One open row per subject: a second report joins it, and the same
-    // account reporting again is the same report (api.md §5).
+    // account reporting again is the same report (api.md §5). A block's
+    // staff row is its own and never takes a report in.
     const open = this.reports.find(
       (r) =>
         r.status === "open" &&
+        r.reason !== "blocked" &&
         r.subject_kind === subjectKind &&
         r.subject_id === subjectId,
     );
@@ -2430,6 +2539,7 @@ export class MockStore {
       if (open.reporter.id !== reporter.id) {
         open.report_count = (open.report_count ?? 1) + 1;
       }
+      this.joinedReporters(open).add(reporter.id);
       return deepClone(open);
     }
     const post = this.posts.find((p) => p.id === subjectId);
@@ -2473,16 +2583,151 @@ export class MockStore {
     return deepClone(report);
   }
 
+  /**
+   * POST/DELETE /blocks/{account}. A new block also files a `blocked` row in
+   * the staff queue (Apple 1.2: who blocked whom, from which content), as the
+   * API does; the blocked account is told nothing.
+   */
   setBlock(
     blockerUsername: string,
     blockedUsername: string,
     on: boolean,
+    from?: { from_kind?: string; from_id?: string } | null,
+    known?: BlockRef,
   ): void {
     const blocker = this.accountByUsername(blockerUsername);
-    const blocked = this.accountByUsername(blockedUsername);
+    const blocked = this.blockTarget(blockedUsername, known);
+    if (blocker.id === blocked.id) {
+      throw new MockApiError(
+        "validation_failed",
+        "You can't block yourself",
+        422,
+      );
+    }
     const key = `${blocker.id}:${blocked.id}`;
-    if (on) this.blocks.add(key);
-    else this.blocks.delete(key);
+    if (on) {
+      const fresh = !this.blocks.has(key);
+      this.blocks.add(key);
+      if (!this.blockedAt.has(key)) {
+        this.blockedAt.set(key, new Date().toISOString());
+      }
+      // A block drops follows both ways, as the API does.
+      this.follows.delete(`${blocker.id}:${blocked.username}`);
+      this.follows.delete(`${blocked.id}:${blocker.username}`);
+      if (fresh) this.blockSignal(blocker, blocked, from);
+    } else {
+      this.blocks.delete(key);
+      this.blockedAt.delete(key);
+    }
+  }
+
+  /** An account, or a person another mock store seeds, to block by username. */
+  private blockTarget(username: string, known?: BlockRef): BlockRef {
+    const account = this.accounts.find((a) => a.username === username);
+    if (account) return account;
+    if (known) {
+      this.blockRefs.set(username, known);
+      return known;
+    }
+    const ref = this.blockRefs.get(username);
+    return ref ?? this.accountByUsername(username);
+  }
+
+  private refByUsername(username: string): BlockRef | undefined {
+    return (
+      this.accounts.find((x) => x.username === username) ??
+      this.blockRefs.get(username)
+    );
+  }
+
+  /** Whether a block stands between the two accounts, either way. */
+  blockedEither(aUsername: string, bUsername: string): boolean {
+    const a = this.refByUsername(aUsername);
+    const b = this.refByUsername(bUsername);
+    if (!a || !b) return false;
+    return (
+      this.blocks.has(`${a.id}:${b.id}`) || this.blocks.has(`${b.id}:${a.id}`)
+    );
+  }
+
+  private blockSignal(
+    blocker: Account,
+    blocked: BlockRef,
+    from?: { from_kind?: string; from_id?: string } | null,
+  ): void {
+    const open = this.reports.some(
+      (r) =>
+        r.status === "open" &&
+        r.reason === "blocked" &&
+        r.reporter.id === blocker.id &&
+        r.subject_id === blocked.id,
+    );
+    if (open) return;
+    this.reports.unshift({
+      id: id("rep"),
+      reporter: { id: blocker.id, username: blocker.username },
+      subject_kind: "account",
+      subject_id: blocked.id,
+      subject_preview: {
+        text: blocked.username,
+        thumb_url: null,
+        author_username: blocked.username,
+        author_display_name: blocked.display_name,
+        author_prior_actions: 0,
+      },
+      reason: "blocked",
+      detail: blockDetail(from, (kind, subject) => {
+        switch (kind) {
+          case "account":
+            return subject === blocked.username || subject === blocked.id;
+          case "post": {
+            const look = this.posts.find((p) => p.id === subject);
+            return look && look.designer.username === blocked.username;
+          }
+          case "comment": {
+            const line = this.comments.find((c) => c.id === subject);
+            return line && line.author.username === blocked.username;
+          }
+          case "story": {
+            const story = this.stories.find((st) => st.id === subject);
+            return story && story.author === blocked.username;
+          }
+        }
+        return undefined;
+      }),
+      status: "open",
+      report_count: 1,
+      action: null,
+      actioned_by: null,
+      actioned_at: null,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  /** GET /blocks — the accounts [username] blocked, newest block first. */
+  blockedBy(username: string): BlockedAccount[] {
+    const blocker = this.accountByUsername(username);
+    const rows: BlockedAccount[] = [];
+    for (const key of this.blocks) {
+      const [from, to] = key.split(":");
+      if (from !== blocker.id) continue;
+      const account =
+        this.accounts.find((a) => a.id === to) ??
+        [...this.blockRefs.values()].find((r) => r.id === to);
+      if (!account) continue;
+      rows.push({
+        account: {
+          id: account.id,
+          username: account.username,
+          display_name: account.display_name,
+          avatar_url: account.avatar_url,
+          is_designer: isAccount(account) ? account.designer.enabled : true,
+          verified: false,
+        },
+        blocked_at: this.blockedAt.get(key) ?? new Date(0).toISOString(),
+      });
+    }
+    return rows.sort((a, b) => b.blocked_at.localeCompare(a.blocked_at));
   }
 
   /** B7a is staff-only (pages.md) — non-staff read as forbidden. */
@@ -2539,7 +2784,36 @@ export class MockStore {
     report.action = action;
     report.actioned_by = { id: moderator.id, username: moderator.username };
     report.actioned_at = new Date().toISOString();
+    // Report Sent promised to let the reporter know what staff decided; a
+    // block's staff signal was never a report (flows/trust-safety.md §1).
+    if (report.reason !== "blocked") {
+      for (const reporterId of this.joinedReporters(report)) {
+        this.notify({
+          account_id: reporterId,
+          kind: "report_update",
+          payload_ref: report.id,
+          text: reportDecisionText(
+            report.subject_kind,
+            action,
+            report.subject_id,
+          ),
+          actor: null,
+          thumb_url: null,
+        });
+      }
+      this.reporters.delete(report.id);
+    }
     return deepClone(report);
+  }
+
+  /** Every account whose report an open row stands for (its first included). */
+  private joinedReporters(report: Report): Set<string> {
+    let set = this.reporters.get(report.id);
+    if (!set) {
+      set = new Set([report.reporter.id]);
+      this.reporters.set(report.id, set);
+    }
+    return set;
   }
 
   // -- media (composer uploads — stands in for object storage) --------------

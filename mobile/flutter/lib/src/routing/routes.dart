@@ -563,6 +563,16 @@ class PrivacySettingsRoute extends GoRouteData with $PrivacySettingsRoute {
       const SettingsEntry(page: SettingsPage.privacy);
 }
 
+/// B7 sub-screen of Privacy and Consent — Blocked Accounts with Unblock.
+@TypedGoRoute<BlockedAccountsRoute>(path: '/settings/privacy/blocked')
+class BlockedAccountsRoute extends GoRouteData with $BlockedAccountsRoute {
+  const BlockedAccountsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SettingsEntry(page: SettingsPage.blockedAccounts);
+}
+
 /// B7 sub-screen — account & data (the danger ladder lives here).
 @TypedGoRoute<AccountDataRoute>(path: '/settings/account')
 class AccountDataRoute extends GoRouteData with $AccountDataRoute {

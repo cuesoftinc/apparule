@@ -26,11 +26,12 @@ Every card, viewer and screen of the social set has a ⋯ menu with **Report**; 
 | `comment` (existing) | a comment | unchanged |
 
 Reasons: `spam`, `inappropriate`, `counterfeit`, `harassment`, `other` (existing) plus `minor_safety`, `scam`, `impersonation`,
-`misleading_ad` (ads only) and `intellectual_property`.
+`misleading_ad` (ads only) and `intellectual_property`; `blocked` is filed only by a block (§3), never by a person.
 
 - Five distinct reporters hide a story, a live chat message or an ad **pending review** (D81); the owner of the item sees it as "Under review".
 - The staff queue (`GET /moderation/queue`) sorts by the targets of D86 (`minor_safety` within 1 hour, `scam`, `impersonation` and unsafe within 4, the rest within 24) and then by report count.
 - Staff actions: `hide_post`, `hide_story`, `cut_live`, `pause_ad`, `restrict_messaging` (7 or 30 days), `suspend_account`, `dismiss`, `approve_upload`; each stores `actioned_by` and the time.
+- **The reporter hears the decision** (Report Sent says "We will review this … and let you know what we decide"): when staff act on a report, every person whose open report on that subject the action answers gets one `report_update` notification in their activity list (Notifications in the app, `/dashboard/notifications` on the web) and as a push, "We acted on the {post} you reported" or, for `dismiss`, "The {post} you reported broke no rules". It never names the other account, what was done to it, or who reported; `blocked` and `appeal` rows tell no one. Walked in `TestAStaffDecisionTellsEveryReporter`.
 
 ## 2. The evidence hold
 
@@ -45,6 +46,23 @@ there is no staff browse of conversations. It is deleted after 30 days or when t
 (the ads side is the serving rule in flows/ads.md §6), cannot follow, comment, request, join live, react, or message the blocker, and gets `messaging_unavailable`
 for every messaging attempt so a block is never revealed. A direct conversation between the pair disappears for the blocker and is locked for the other; a group
 survives (the blocker may leave and the blocked account cannot be added). **Existing orders survive a block** and their threads lock to order-essential messages, as before.
+
+What a block means, both ways, in one list (enforced in `api/common` and walked call by call in `TestABlockedPairCanDoNothingToEachOther`):
+
+| Either side of a block | Answer |
+| --- | --- |
+| reads the other's profile, looks, followers, reposts, a look or its comments | `404 not_found`, as for an account that does not exist |
+| follows, likes, saves, shares, reposts, comments on or requests from the other | `404 not_found` |
+| reports the other or their content | `404 not_found` (report before blocking; the Report Sheet's Sent state offers Block) |
+| messages the other, starts a chat, adds them to a group, replies to a story | `409 messaging_unavailable` |
+| sees the other in a feed, the story tray, Reels, live, events, search, suggestions or recipients | never listed |
+| existing orders | kept; their thread locks to order-essential messages |
+
+**A block tells staff** (Apple guideline 1.2: blocking also notifies the developer): every new block files one `blocked` row in the staff queue (`GET /moderation/queue`, subject `account`), with the blocker as reporter, the blocked account as subject, and as its detail the content the block was made from (`POST /blocks/{account}` takes an optional `{from_kind, from_id}`, the Report Sheet's subject: "Blocked from post …", "Blocked from the profile"). The source is named only when it resolves, as a report subject would, to the blocked account's own content that the blocker can see (or a conversation they share); any other source reads "Blocked". It has the 24 hour review target, one open row per pair, never notifies the blocked account and changes nothing the blocker reads; `blocked` is not a reason a person can file. In the queue a subject's block signals share one row and people's reports on it share another, so neither ever stands for the other: whichever came first, staff see the report with its reporters counted and the block's who, whom and from; dismissing the block settles only block signals and tells no reporter, and a decision on the reports leaves the block row open. Walked in `TestABlockRowNeverStandsForAReport`. The row has its own allowance, 20 an hour per account like reports, and an account being deleted files none: past either, the block still lands and no row is filed. Walked in `TestABlockTellsStaffAndNotTheBlockedAccount`, `TestABlockNamesOnlyContentTheBlockedAccountOwns` and `TestBlockSignalsAreBoundedAndSkipDepartingAccounts`.
+
+**Every screen drops a block at once.** The apps run one post-block step on every block and unblock (mobile `BlockActions`, web `block-events`), and every list of other people's content re-reads from the server, which already leaves the blocked pair out. On mobile that is Home and its list tabs, the story tray, the curated feeds, Explore and Discover Reels, Reels, post details, comment lists and sheets, story groups and an own story's viewers, profiles with their Reels, Reposts and Tagged tabs, an ad's advertiser line, follow lists and the following set, notifications, the inbox, requests, the unread count, the people list, Group Info and a look shared in a chat, runways, the runway rail, events, event pages, guest lists, fashion weeks and live looks, and Blocked Accounts; `block_actions_test.dart` re-reads each one and fails while one is left stale, and `block_fan_out_coverage_test.dart` fails on any provider that reads other people's content and is neither in the step, derived from one in it, nor named as holding only the viewer's own things. On web it is the feed and its tabs, the Explore grid, Explore's Runways rail, Explore's Designers results, the feed's Suggested Designers, the story tray, Reels, post and Reel comments, profiles, notifications, the inbox, the people list, live and events (`block-lists.test.ts` and the controller tests). A blocked reposter's "Reposted by" row leaves with them while the post stays, as the server attributes reposts only to accounts the viewer may see. A screen that is the blocked person's (their profile, chat, story, live room, event or post) closes, with the "You blocked @x" toast, which the web shows from one app-wide host so it survives the page leaving. Report then Block ends the same way as a direct Block.
+
+The blocker sees everyone they blocked in **Settings, Privacy and Consent, Blocked Accounts** (`GET /blocks`, newest first) and unblocks there (`DELETE /blocks/{account}`); an unblock restores reads at once and restores no follow. Block is reachable from a profile's more menu, a chat's menu, Group Info, and the Sent state of every report on something with an account behind it (post, Reel, story, comment, live stream, live comment, event, message).
 
 **Minors** (D72; an account of 13 to 17, or one with no `age_band` yet, is held to these rules; the band comes from the Age and Parent Consent screen and parent consent is not re-asked per feature):
 

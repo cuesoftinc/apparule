@@ -13,10 +13,12 @@ import (
 // VisibleKinds are the activity-sheet rows (design.md §8.2b). Other kinds
 // (capture results) exist only to drive a push.
 // The social set adds message, message_request, story_reply, event_reminder,
-// live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13 to 17
-// account gets its parent approval notices (ParentConsentKinds).
+// live_started, ad_review, ad_budget_used and ad_ended (D82); report_update
+// tells a reporter what staff decided (flows/trust-safety.md §2); and a 13 to
+// 17 account gets its parent approval notices (ParentConsentKinds).
 var VisibleKinds = append([]string{"like", "follow", "comment", "quote", "status_change", "payout",
-	"message", "message_request", "story_reply", "event_reminder", "live_started", "ad_review", "ad_budget_used", "ad_ended"},
+	"message", "message_request", "story_reply", "event_reminder", "live_started", "ad_review", "ad_budget_used", "ad_ended",
+	"report_update"},
 	ParentConsentKinds...)
 
 // ParentConsentKinds are the notices a parent's answer or an expired link

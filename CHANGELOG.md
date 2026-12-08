@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Report and Block on profiles, posts, Reels, comments, stories, live and events.
+- Blocked Accounts in Privacy settings lists blocked people with Unblock.
+- A block takes the person's content off every screen at once.
+- Each block tells the trust and safety team, never the blocked person.
+- Reporters get a notification once staff decide on their report.
 - Measurement photos pass a safety check before anything is stored.
 - Capture names paused uploads, limits and a starting safety check.
 - Uploads wait up to two minutes while the safety check starts.

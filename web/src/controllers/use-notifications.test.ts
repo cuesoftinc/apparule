@@ -1,7 +1,7 @@
 // Notifications controller: a new parent approval notice reads the account
 // again, so Settings and the hold show the parent's answer at once.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Notification, NotificationKind } from "@/models";
 
 const list = vi.fn();
@@ -17,6 +17,7 @@ vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({ refreshAccount }),
 }));
 
+import { announceBlockChange } from "./block-events";
 import { useNotifications } from "./use-notifications";
 
 function notice(
@@ -71,5 +72,37 @@ describe("useNotifications parent approval notices", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.notifications).toHaveLength(2);
     expect(refreshAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe("useNotifications on a block", () => {
+  it("drops the blocked person's activity and keeps this visit's new rows", async () => {
+    const actor = (username: string) => ({
+      id: `acc-${username}`,
+      username,
+      display_name: username,
+      avatar_url: null,
+    });
+    const theirs = {
+      ...notice("n1", "like", null),
+      actor: actor("kente.house"),
+    } as Notification;
+    const decision = notice("n2", "report_update", null);
+    list.mockResolvedValueOnce({ items: [theirs, decision] });
+    const { result } = renderHook(() => useNotifications());
+    await waitFor(() => expect(result.current.notifications).toHaveLength(2));
+    await act(() => result.current.markVisited());
+
+    // The server now hides the blocked account and has every row read.
+    list.mockResolvedValueOnce({
+      items: [{ ...decision, read_at: "2026-12-08T12:00:00Z" }],
+    });
+    await act(async () =>
+      announceBlockChange({ username: "kente.house", blocked: true }),
+    );
+    await waitFor(() =>
+      expect(result.current.notifications.map((n) => n.id)).toEqual(["n2"]),
+    );
+    expect(result.current.notifications[0]!.read_at).toBeNull();
   });
 });

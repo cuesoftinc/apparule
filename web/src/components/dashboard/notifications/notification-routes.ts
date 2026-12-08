@@ -1,9 +1,11 @@
 // The one kind-to-destination map of the Notifications page (the mobile
 // app's notificationRoute): likes and comments open the post, quotes and
-// status changes the order, payouts the earnings, follows the follower, and
-// a parent or guardian's answer (or an expired link) Parent Approval.
+// status changes the order, payouts the earnings, follows the follower, a
+// parent or guardian's answer (or an expired link) Parent Approval, and a
+// report decision the support page (the rules it was read against and where
+// to follow up).
 import type { Notification } from "@/models";
-import { PARENT_APPROVAL_HREF } from "../settings/settings-nav";
+import { PARENT_APPROVAL_HREF, SUPPORT_HREF } from "../settings/settings-nav";
 
 /** The post a row opens, or null for order, payout and follow rows. */
 export function postOf(n: Notification): string | null {
@@ -18,6 +20,7 @@ export function postOf(n: Notification): string | null {
     case "parent_consent_approved":
     case "parent_consent_declined":
     case "parent_consent_expired":
+    case "report_update":
       return null;
   }
 }
@@ -39,5 +42,7 @@ export function routeOf(n: Notification): string {
     case "parent_consent_declined":
     case "parent_consent_expired":
       return PARENT_APPROVAL_HREF;
+    case "report_update":
+      return SUPPORT_HREF;
   }
 }

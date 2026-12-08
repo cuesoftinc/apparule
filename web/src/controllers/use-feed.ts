@@ -11,6 +11,7 @@ import {
   type FeedTab,
 } from "@/models/repositories/feed-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
+import { useOnBlockChange } from "./block-events";
 
 export interface FeedState {
   posts: Post[];
@@ -99,6 +100,11 @@ export function useFeed(
     setState((s) => ({ ...s, loading: true, error: null }));
     return load();
   }, [load]);
+
+  // The post-block step: the blocked person's looks leave at once.
+  useOnBlockChange(() => {
+    if (enabled) void load();
+  });
 
   const loadMore = useCallback(async () => {
     const cursor = cursorRef.current;

@@ -1,9 +1,9 @@
 "use client";
 
 // NotificationRow — design.md §8.2b: kind like / follow / comment / quote /
-// status-change / payout / the parent approval notices · state unread / read
-// / selected (the post open in the pane beside the list) · trailing: post
-// thumb / Follow button / the notice's icon / none.
+// status-change / payout / the parent approval notices / report decision ·
+// state unread / read / selected (the post open in the pane beside the list) ·
+// trailing: post thumb / Follow button / the notice's icon / none.
 import clsx from "clsx";
 import Image from "next/image";
 import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";

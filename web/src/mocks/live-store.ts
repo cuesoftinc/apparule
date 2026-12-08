@@ -508,8 +508,15 @@ export class LiveStore {
     } as LiveStream;
   }
 
+  /** A blocked pair never sees each other's live or events (D81). */
+  private hidden(viewer: string, host: string): boolean {
+    return getStore().blockedEither(viewer, host);
+  }
+
   home(viewer: string): LiveHome {
-    const open = this.streams.filter((s) => s.listed);
+    const open = this.streams.filter(
+      (s) => s.listed && !this.hidden(viewer, s.stream.host.username),
+    );
     const now = open
       .filter((s) => s.stream.status === "live")
       .map((s) => this.view(viewer, s))
@@ -518,7 +525,12 @@ export class LiveStore {
       .filter((s) => s.stream.status === "scheduled")
       .map((s) => this.view(viewer, s));
     const replays = this.streams
-      .filter((s) => s.replay.state === "published" && s.listed)
+      .filter(
+        (s) =>
+          s.replay.state === "published" &&
+          s.listed &&
+          !this.hidden(viewer, s.stream.host.username),
+      )
       .map((s) => ({
         id: s.replay.post_id ?? s.stream.id,
         caption: s.stream.title,
@@ -532,6 +544,9 @@ export class LiveStore {
 
   stream(viewer: string, id: string): LiveStream {
     const s = this.find(id);
+    if (this.hidden(viewer, s.stream.host.username)) {
+      throw new MockApiError("not_found", "Live not found", 404);
+    }
     if (s.stream.status === "cut") {
       throw new MockApiError("live_ended", "This live has ended", 410);
     }
@@ -798,7 +813,8 @@ export class LiveStore {
   ): Page<EventItem> {
     let rows = this.events
       .map((e) => e.event)
-      .filter((e) => e.status === "published" || e.host.username === viewer);
+      .filter((e) => e.status === "published" || e.host.username === viewer)
+      .filter((e) => !this.hidden(viewer, e.host.username));
     if (q.city) rows = rows.filter((e) => e.venue?.city === q.city);
     if (q.week) rows = rows.filter((e) => e.fashion_week?.slug === q.week);
     if (q.from) rows = rows.filter((e) => e.starts_at >= q.from!);
@@ -814,7 +830,10 @@ export class LiveStore {
 
   event(viewer: string, id: string): EventItem {
     const e = this.findEvent(id);
-    if (e.event.status === "draft" && e.event.host.username !== viewer) {
+    if (
+      (e.event.status === "draft" && e.event.host.username !== viewer) ||
+      this.hidden(viewer, e.event.host.username)
+    ) {
       throw new MockApiError("not_found", "Event not found", 404);
     }
     return this.eventView(viewer, e);
