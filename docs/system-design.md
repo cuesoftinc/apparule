@@ -729,7 +729,7 @@ volume is negligible (pointers and small JSON).
 
 ## 10. Deployment topology
 
-### 10.1 Cloud (X-3, X-6: deploys on merge to main, `stg` only)
+### 10.1 Cloud (X-3, X-6: `stg` deploys on merge to main, `prd` on a published `vX.Y.Z` release)
 
 | Unit                      | Cloud Run kind                                                                                            | Scaling |
 | ------------------------- | --------------------------------------------------------------------------------------------------------- | ------- |

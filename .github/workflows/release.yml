@@ -264,6 +264,21 @@ jobs:
           url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
           curl -fsS "$url/ready" && echo
 
+      # Production promotes only the digests recorded here (release-production.yml); written once every revision runs them.
+      - name: Record the digests staging runs
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/record-staging-digests.sh "$GCP_PROJECT_ID" "$REGION" "$GITHUB_SHA" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE" > staging-digests.txt
+
+      - name: Upload the digests staging runs
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-digests
+          path: staging-digests.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
       - name: Write the release version to Datadog
         env:
           DATADOG_RELEASE_LOOKUP_API_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_API_KEY }}
