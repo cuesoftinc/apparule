@@ -62,7 +62,7 @@ describe("overlay strengths in the component", () => {
       SOURCE.match(new RegExp(`bg-scrim/${META_PILL_PERCENT} px`, "g")),
     ).toHaveLength(2);
     expect(SOURCE).toContain(
-      `text-white/[.${String(SUBLINE_WHITE_ALPHA).slice(2)}] max-[743px]:pr-11 min-[744px]`,
+      `text-white/[.${String(SUBLINE_WHITE_ALPHA).slice(2)}] max-[744px]:pr-11 min-[744px]`,
     );
   });
 });

@@ -19,7 +19,7 @@ const EXTERNAL = { target: "_blank", rel: "noreferrer" } as const;
 // stacked on phones. No cards.
 const TOPIC = clsx(
   "col-span-full flex min-w-0 flex-col items-start",
-  "min-[744px]:max-[1179px]:grid min-[744px]:max-[1179px]:grid-cols-subgrid min-[744px]:max-[1179px]:items-start",
+  "min-[744px]:max-[1180px]:grid min-[744px]:max-[1180px]:grid-cols-subgrid min-[744px]:max-[1180px]:items-start",
 );
 const TOPIC_SPAN = [
   "min-[1180px]:col-[1/5]",
@@ -68,13 +68,13 @@ export function DevelopersSection() {
           >
             <span
               data-topic-icon=""
-              className="min-[744px]:max-[1179px]:col-[1/2]"
+              className="min-[744px]:max-[1180px]:col-[1/2]"
             >
               <IconWrap name={topic.icon} />
             </span>
             <div
               data-topic-text=""
-              className="mt-4 min-w-0 min-[744px]:max-[1179px]:col-[2/8] min-[744px]:max-[1179px]:mt-0"
+              className="mt-4 min-w-0 min-[744px]:max-[1180px]:col-[2/8] min-[744px]:max-[1180px]:mt-0"
             >
               <h3 className={ty("item")}>{topic.title}</h3>
               <p className={clsx(ty("body"), MEASURE.body, "mt-2")}>

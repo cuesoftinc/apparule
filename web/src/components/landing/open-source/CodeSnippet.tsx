@@ -17,8 +17,8 @@ export interface CodeSnippetTab {
   code: string;
 }
 
-/** The inset of the chapter's cards: the code card and the map beside it hold their contents 24 in. */
-export const CARD_INSET = "p-6";
+/** The inset of the chapter's cards: the code card and the map beside it hold their contents 24 in (16 under 360, so the tabs and Copy keep one line). */
+export const CARD_INSET = "p-4 min-[360px]:p-6";
 
 const CHIP = clsx(
   "inline-flex h-8 items-center rounded-full px-3 [-webkit-tap-highlight-color:transparent]",
@@ -109,7 +109,7 @@ export function CodeSnippet({
         <div
           role="tablist"
           aria-label={label}
-          className="flex flex-1 flex-wrap gap-2"
+          className="flex min-w-0 flex-1 gap-2"
         >
           {tabs.map((tab, index) => (
             <button
@@ -123,7 +123,11 @@ export function CodeSnippet({
               tabIndex={index === active ? 0 : -1}
               onClick={() => select(index)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className={clsx(CHIP, index === active ? CHIP_ON : CHIP_OFF)}
+              className={clsx(
+                CHIP,
+                "shrink-0 whitespace-nowrap",
+                index === active ? CHIP_ON : CHIP_OFF,
+              )}
             >
               {tab.label}
             </button>

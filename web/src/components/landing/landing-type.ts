@@ -13,11 +13,11 @@ export const TYPE = {
   section:
     "font-ln-display font-bold tracking-[-0.015em] text-balance text-[34px] leading-10 min-[744px]:text-[48px] min-[744px]:leading-[52px] min-[1180px]:text-[length:clamp(56px,4.444vw,64px)] min-[1180px]:leading-[1.0625]",
   chapter:
-    "font-ln-display font-bold tracking-[-0.01em] text-[28px] leading-8 min-[744px]:text-[40px] min-[744px]:leading-[44px] min-[1180px]:text-[length:clamp(48px,3.889vw,56px)] min-[1180px]:leading-[1.0714]",
+    "font-ln-display font-bold tracking-[-0.01em] text-balance text-[28px] leading-8 min-[744px]:text-[40px] min-[744px]:leading-[44px] min-[1180px]:text-[length:clamp(48px,3.889vw,56px)] min-[1180px]:leading-[1.0714]",
   event:
     "font-ln-display font-bold text-[28px] leading-8 min-[744px]:text-[36px] min-[744px]:leading-10 min-[1180px]:text-[48px] min-[1180px]:leading-[52px]",
-  step: "font-ln-display font-bold text-[26px] leading-[30px] min-[744px]:text-[32px] min-[744px]:leading-9 min-[1180px]:text-[40px] min-[1180px]:leading-[44px]",
-  item: "font-ln-display font-medium text-[18px] leading-6 min-[744px]:text-[20px] min-[744px]:leading-[26px] min-[1180px]:text-[22px] min-[1180px]:leading-7",
+  step: "font-ln-display font-bold text-balance text-[26px] leading-[30px] min-[744px]:text-[32px] min-[744px]:leading-9 min-[1180px]:text-[40px] min-[1180px]:leading-[44px]",
+  item: "font-ln-display font-medium text-balance text-[18px] leading-6 min-[744px]:text-[20px] min-[744px]:leading-[26px] min-[1180px]:text-[22px] min-[1180px]:leading-7",
   lead: "font-ln-body font-normal text-pretty text-[18px] leading-[27px] min-[744px]:text-[21px] min-[744px]:leading-[31px] min-[1180px]:text-[24px] min-[1180px]:leading-[34px]",
   body: "font-ln-body font-normal text-pretty text-base leading-6 min-[744px]:text-[17px] min-[744px]:leading-[26px]",
   eyebrow:
@@ -139,7 +139,7 @@ export const STATE = {
  */
 export const EDGE = {
   button: "-ms-4 min-[744px]:-ms-5",
-  buttonStacked: "max-[743px]:-ms-4 min-[744px]:max-[1179px]:-ms-5",
+  buttonStacked: "max-[744px]:-ms-4 min-[744px]:max-[1180px]:-ms-5",
   link: "-mx-2",
 } as const;
 

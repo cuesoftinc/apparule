@@ -21,7 +21,7 @@ export interface NavMenuLink {
 const OUT_MS = 150;
 
 /** The bar's Get the App: under 360 the bar has no room for it beside Menu, and it stays in the sheet. */
-export const BAR_CTA = "max-[359px]:hidden";
+export const BAR_CTA = "max-[360px]:hidden";
 
 /**
  * Menu and Close (§1.6): drawn 40 tall with the button's 12 px corners, so
@@ -105,10 +105,16 @@ function inertOutside(sheet: HTMLElement): () => void {
  * The nav's Menu sheet (spec C85 P1, C84, C87), under 834, and in the
  * open-source edition up to 1279: a modal dialog named "Menu" over the whole
  * viewport on the solid ground. Its top row is the wordmark and Close, where
- * Menu was; then the nav links as 56 px rows in the item role, text on the
- * page margin, a hairline between rows; rows and hairlines run the sheet's
- * full width, so the hover and focus fill end where the hairlines do; then
- * Get the App across the content width, 48 tall. Focus goes to the first
+ * Menu was; then the nav links in the chapter role (28, 40, then 48 to 56),
+ * so the sheet reads as large type, not small type in an empty box. On
+ * phones they are 64 px rows, text on the page margin, a hairline between
+ * rows; rows and hairlines run the sheet's full width, so the hover and focus
+ * fill end where the hairlines do; then Get the App across the content width.
+ * From 744 the links are 80 px rows in two columns on the grid (cols 1 to 4
+ * and 5 to 8, at desktop 1 to 6 and 7 to 12), read down the first column
+ * then the second, text on the column edge and the fill and hairline 8 px
+ * past it; Get the App keeps its own width on the margin. It is 48 tall,
+ * 24 (32 from 744) under the links. Focus goes to the first
  * link and stays in the sheet, and the page behind is inert;
  * Escape (wherever focus is), Close or a link closes it and returns focus to
  * Menu; a link closes the sheet, then the page jumps at once. The page does
@@ -276,37 +282,51 @@ export function NavMenu({
         </Container>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {/* rows and hairlines run the sheet's full width; the text sits on the page margin */}
-        <ul className="m-0 list-none p-0">
-          {links.map((link) => (
-            <li
-              key={link.label}
-              className="border-t border-ln-line first:border-t-0"
-            >
-              <a
-                href={`${homeHref}${link.href}`}
-                data-menu-link=""
-                data-text-edge=""
-                onClick={close}
+        {/* phones: rows and hairlines run the sheet's full width, the text on
+            the page margin; from 744: two columns on the grid, read down */}
+        <div className="min-[744px]:mx-auto min-[744px]:w-full min-[744px]:max-w-[calc(1200px+2*var(--ln-margin))] min-[744px]:px-(--ln-margin)">
+          <ul
+            data-menu-links=""
+            className="m-0 grid list-none p-0 min-[744px]:grid-flow-col min-[744px]:grid-cols-2 min-[744px]:gap-x-(--ln-gutter) min-[744px]:pt-4"
+            style={{
+              gridTemplateRows: `repeat(${Math.ceil(links.length / 2)}, auto)`,
+            }}
+          >
+            {links.map((link, index) => (
+              <li
+                key={link.label}
                 className={clsx(
-                  ty("item"),
-                  "flex h-14 items-center px-(--ln-margin)",
-                  CONTROL,
-                  // the ring inside the row, between its hairlines
-                  "focus-visible:-outline-offset-2!",
-                  STATE.link,
+                  "border-t border-ln-line min-[744px]:-mx-2",
+                  index === 0 && "border-t-0",
+                  index === Math.ceil(links.length / 2) &&
+                    "min-[744px]:border-t-0",
                 )}
               >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
+                <a
+                  href={`${homeHref}${link.href}`}
+                  data-menu-link=""
+                  data-text-edge=""
+                  onClick={close}
+                  className={clsx(
+                    ty("chapter"),
+                    "flex h-16 items-center px-(--ln-margin) min-[744px]:h-20 min-[744px]:px-2",
+                    CONTROL,
+                    // the ring inside the row, between its hairlines
+                    "focus-visible:-outline-offset-2!",
+                    STATE.link,
+                  )}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
         <Container className="pb-[max(24px,env(safe-area-inset-bottom))]">
           <LandingButton
             href={`${homeHref}#get-the-app`}
             onClick={close}
-            className="mt-6 h-12! w-full"
+            className="mt-6 h-12! w-full min-[744px]:mt-8 min-[744px]:w-auto"
           >
             Get the App
           </LandingButton>

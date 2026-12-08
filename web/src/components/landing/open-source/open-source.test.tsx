@@ -172,8 +172,8 @@ describe("DevelopersSection", () => {
       .filter((a) => a.dataset.variant === "ghost");
     expect(first).toHaveTextContent("Good First Issues");
     expect(first.className).toMatch(/-ms-4/);
-    expect(contributing.className).toMatch(/max-\[743px\]:-ms-4/);
-    expect(discord.className).toMatch(/max-\[1179px\]:-ms-5/);
+    expect(contributing.className).toMatch(/max-\[744px\]:-ms-4/);
+    expect(discord.className).toMatch(/max-\[1180px\]:-ms-5/);
     // tablets: two rows of two on the column lines; desktop: the star
     // button's fill takes the ghost padding as its start margin
     const row = screen.getByTestId("dev-links");
@@ -239,7 +239,7 @@ describe("SelfHostSection", () => {
     const code = screen.getByTestId("selfhost-snippet")
       .firstElementChild as HTMLElement;
     const map = screen.getByTestId("selfhost-map");
-    expect(CARD_INSET).toBe("p-6");
+    expect(CARD_INSET).toBe("p-4 min-[360px]:p-6");
     expect(code).toHaveClass(CARD_INSET);
     expect(map).toHaveClass(CARD_INSET);
     expect(code.className).not.toMatch(/\b(px|pt|pb)-\d/);
@@ -421,7 +421,7 @@ describe("CommunitySection", () => {
     expect(card).toHaveClass("rounded-(--ln-radius-card)", "bg-ln-surface");
     // phones: both actions one box across the card, labels centred
     const roadmap = within(card).getByRole("link", { name: "Roadmap →" });
-    expect(roadmap.className).not.toMatch(/max-\[743px\]/);
+    expect(roadmap.className).not.toMatch(/max-\[744px\]/);
     expect(roadmap.className).not.toMatch(/justify-start/);
     expect(within(card).queryByText(COMMUNITY.note)).toBeNull();
     expect(card.nextElementSibling).toHaveTextContent(COMMUNITY.note);

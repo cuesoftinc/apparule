@@ -50,7 +50,9 @@ function FaqRow({
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ln-accent",
         )}
       >
-        <span className={ty("item")}>{keepDash(question)}</span>
+        <span data-faq-question="" className={ty("item")}>
+          {keepDash(question)}
+        </span>
         <Glyph
           name={open ? "chevron-up" : "chevron-down"}
           data-testid="faq-chevron"

@@ -600,6 +600,58 @@ if (EDITION === "open-source") {
     ).toBe(0);
     await context.close();
   });
+
+  // the Self-Host tabs and Copy keep one line on the smallest phones (a tab
+  // dropping under Docker Compose while Copy stayed up read as broken)
+  test("P11: the Self-Host tabs and Copy share one line from 320", async ({
+    browser,
+  }) => {
+    const out: string[] = [];
+    let read = 0;
+    for (const width of [320, 336, 360, 375]) {
+      const { context, page } = await newView(
+        browser,
+        { ...VIEWS[393], name: `phone ${width}`, width, height: 740 },
+        "light",
+      );
+      await openLanding(page);
+      await page
+        .locator("#self-host [role='tablist']")
+        .scrollIntoViewIfNeeded();
+      const r = await page.evaluate(() => {
+        const list = document.querySelector("#self-host [role='tablist']")!;
+        const chips = [
+          ...list.querySelectorAll<HTMLElement>("[role='tab']"),
+          list.nextElementSibling as HTMLElement,
+        ].map((el) => el.getBoundingClientRect());
+        const card = list.closest<HTMLElement>("[class*='rounded-[20px]']")!;
+        const c = card.getBoundingClientRect();
+        return {
+          tops: chips.map((b) => Math.round(b.top)),
+          heights: chips.map((b) => Math.round(b.height)),
+          right: Math.max(...chips.map((b) => b.right)),
+          inner: c.right - parseFloat(getComputedStyle(card).paddingRight),
+        };
+      });
+      read += r.tops.length;
+      if (new Set(r.tops).size !== 1)
+        out.push(
+          `${width}: the tabs and Copy sit on ${new Set(r.tops).size} lines (tops ${r.tops.join(", ")})`,
+        );
+      if (r.heights.some((h) => h !== 32))
+        out.push(`${width}: a chip wraps (heights ${r.heights.join(", ")})`);
+      if (r.right > r.inner + 0.5)
+        out.push(
+          `${width}: Copy ends at ${r.right.toFixed(1)}, past the card's inset ${r.inner.toFixed(1)}`,
+        );
+      await context.close();
+    }
+    console.info(
+      `P11 tab row: read ${read} chips at 4 widths; ${out.length} findings`,
+    );
+    expect(read).toBe(12);
+    expect(out).toEqual([]);
+  });
 } else {
   test("P11: the commercial edition has no open-source chapter", async ({
     browser,

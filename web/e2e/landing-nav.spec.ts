@@ -347,7 +347,8 @@ for (const width of SHEET_WIDTHS)
       const sheet = await openMenu(page);
       await expect(sheet).toHaveAttribute("aria-modal", "true");
 
-      // Close sits where Menu was; rows are 56 tall in the item role, text on the margin
+      // Close sits where Menu was; rows in the chapter role, 64 tall on phones with
+      // the text on the margin, 80 tall from 744 in two columns, text on the column edges
       const closeBox = await sheet
         .getByRole("button", { name: "Close" })
         .boundingBox();
@@ -381,6 +382,7 @@ for (const width of SHEET_WIDTHS)
             height: r.height,
             text: range.getBoundingClientRect().left,
             font: getComputedStyle(el).fontFamily,
+            size: parseFloat(getComputedStyle(el).fontSize),
             fill: {
               left: r.left,
               right: r.right,
@@ -397,16 +399,30 @@ for (const width of SHEET_WIDTHS)
           };
         }),
       );
-      const { margin } = band(width);
+      const { margin, gutter } = band(width);
+      const wide = width >= 744;
+      const content = Math.min(1200, view.width - 2 * margin);
+      const left = (view.width - content) / 2;
+      const half = Math.ceil(rows.length / 2);
+      const edge = (i: number) =>
+        !wide || i < half ? left : left + (content + gutter) / 2;
       console.info(
-        `P1 sheet rows ${width} ${theme}: ${rows.length} rows, text at ${rows.map((r) => r.text.toFixed(1)).join(", ")}`,
+        `P1 sheet rows ${width} ${theme}: ${rows.length} rows, text at ${rows.map((r) => r.text.toFixed(1)).join(", ")}, ${rows.map((r) => r.size).join("/")} px`,
       );
       expect(rows.length).toBe(LINKS.length);
       rows.forEach((r, i) => {
-        expect(r.height).toBeCloseTo(56, 0);
-        expect(Math.abs(r.text - margin)).toBeLessThanOrEqual(1);
+        expect(r.height).toBeCloseTo(wide ? 80 : 64, 0);
+        expect(
+          Math.abs(r.text - edge(i)),
+          `row ${i + 1}'s text on its edge`,
+        ).toBeLessThanOrEqual(1);
         expect(r.font).toMatch(/Space Grotesk|ln-display|space/i);
-        expect(r.line.border, "a hairline between rows").toBe(i === 0 ? 0 : 1);
+        expect(r.size, "the chapter role").toBeGreaterThanOrEqual(
+          wide ? 40 : 28,
+        );
+        expect(r.line.border, "a hairline between rows").toBe(
+          i === 0 || (wide && i === half) ? 0 : 1,
+        );
         expect(
           Math.abs(r.fill.left - r.line.left) +
             Math.abs(r.fill.right - r.line.right),
@@ -420,10 +436,13 @@ for (const width of SHEET_WIDTHS)
       });
       const cta = sheet.getByRole("link", { name: "Get the App" });
       const ctaBox = await cta.boundingBox();
-      expect(Math.abs(ctaBox!.x - margin)).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(ctaBox!.width - (view.width - 2 * margin)),
-      ).toBeLessThanOrEqual(1);
+      expect(Math.abs(ctaBox!.x - left)).toBeLessThanOrEqual(1);
+      if (wide)
+        expect(
+          ctaBox!.width,
+          "from 744 Get the App keeps its own width",
+        ).toBeLessThan(content / 2);
+      else expect(Math.abs(ctaBox!.width - content)).toBeLessThanOrEqual(1);
       expect(ctaBox!.height, "the sheet's Get the App is 48 tall").toBeCloseTo(
         48,
         0,
