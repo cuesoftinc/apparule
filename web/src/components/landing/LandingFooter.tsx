@@ -14,21 +14,32 @@ import { Container } from "./parts";
 // column edge and their hover fill 8 px past it (EDGE.link). Nothing in the
 // footer moves; its links change colour only.
 
-// Column spans per band, in column order: halves of 4 under 744, quarters of
-// 8 from 834, pairs of 12 from 1180. From 744 to 833 a quarter (151 at 744)
-// is narrower than the longest link, so the columns take the phone's halves.
-const COLUMN_SPANS = {
-  commercial: [
-    "col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[1/3] min-[1180px]:col-[7/9]",
-    "col-[3/5] min-[744px]:col-[5/9] min-[834px]:col-[3/5] min-[1180px]:col-[9/11]",
-    "col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[5/7] min-[1180px]:col-[11/13]",
-  ],
-  openSource: [
-    "col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[1/3] min-[1180px]:col-[5/7]",
-    "col-[3/5] min-[744px]:col-[5/9] min-[834px]:col-[3/5] min-[1180px]:col-[7/9]",
-    "col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[5/7] min-[1180px]:col-[9/11]",
-    "col-[3/5] min-[744px]:col-[5/9] min-[834px]:col-[7/9] min-[1180px]:col-[11/13]",
-  ],
+// The link columns sit in their own subgrid of the landing grid: under 744
+// two to a line on the phone's 4 columns; from 834 two columns each, from the
+// first (cols 1 to 2, 3 to 4, 5 to 6 and 7 to 8), at desktop in cols 7 to 12
+// (open source 5 to 12). From 744 to 833 a two-column span (151 at 744) is
+// narrower than "Age and parent consent", so the columns leave the subgrid
+// for one row across the content: three equal thirds (even-3, 208 at 744),
+// or in open source four columns, each at least its longest link wide.
+const COLUMNS = {
+  commercial: {
+    group: "min-[744px]:max-[833px]:grid-cols-3 min-[1180px]:col-[7/13]",
+    spans: [
+      "col-[1/3] min-[744px]:col-auto min-[834px]:col-[1/3]",
+      "col-[3/5] min-[744px]:col-auto min-[834px]:col-[3/5]",
+      "col-[1/3] min-[744px]:col-auto min-[834px]:col-[5/7]",
+    ],
+  },
+  openSource: {
+    group:
+      "min-[744px]:max-[833px]:grid-cols-[repeat(4,minmax(max-content,1fr))] min-[1180px]:col-[5/13]",
+    spans: [
+      "col-[1/3] min-[744px]:col-auto min-[834px]:col-[1/3]",
+      "col-[3/5] min-[744px]:col-auto min-[834px]:col-[3/5]",
+      "col-[1/3] min-[744px]:col-auto min-[834px]:col-[5/7]",
+      "col-[3/5] min-[744px]:col-auto min-[834px]:col-[7/9]",
+    ],
+  },
 } as const;
 
 export function LandingFooter() {
@@ -37,7 +48,7 @@ export function LandingFooter() {
   const columns = openSource
     ? [...FOOTER.columns, OPEN_SOURCE_FOOTER_COLUMN]
     : FOOTER.columns;
-  const spans = openSource ? COLUMN_SPANS.openSource : COLUMN_SPANS.commercial;
+  const layout = openSource ? COLUMNS.openSource : COLUMNS.commercial;
   return (
     <footer className="bg-ln-ground pt-16 pb-12">
       <Container>
@@ -57,34 +68,42 @@ export function LandingFooter() {
               {FOOTER.tagline}
             </p>
           </div>
-          {columns.map((column, i) => (
-            <nav
-              key={column.heading}
-              aria-label={column.heading}
-              data-footer-column={column.heading}
-              className={clsx("flex flex-col gap-1", spans[i])}
-            >
-              <p className={clsx(ty("label"), "py-1")}>{column.heading}</p>
-              <ul className="m-0 flex list-none flex-col p-0">
-                {column.links.map((link) => (
-                  <li key={link.label}>
-                    <a
-                      href={link.href}
-                      className={clsx(
-                        ty("footerLink"),
-                        "block rounded-lg px-2 py-3",
-                        EDGE.link,
-                        CONTROL,
-                        STATE.link,
-                      )}
-                    >
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ))}
+          <div
+            data-footer-columns=""
+            className={clsx(
+              "col-[1/-1] grid grid-cols-subgrid gap-y-8 min-[744px]:max-[833px]:gap-x-5",
+              layout.group,
+            )}
+          >
+            {columns.map((column, i) => (
+              <nav
+                key={column.heading}
+                aria-label={column.heading}
+                data-footer-column={column.heading}
+                className={clsx("flex flex-col gap-1", layout.spans[i])}
+              >
+                <p className={clsx(ty("label"), "py-1")}>{column.heading}</p>
+                <ul className="m-0 flex list-none flex-col p-0">
+                  {column.links.map((link) => (
+                    <li key={link.label}>
+                      <a
+                        href={link.href}
+                        className={clsx(
+                          ty("footerLink"),
+                          "block rounded-lg px-2 py-3",
+                          EDGE.link,
+                          CONTROL,
+                          STATE.link,
+                        )}
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
         </div>
         <hr className="m-0 mt-10 h-px border-0 bg-ln-line" />
         <p data-footer-legal="" className={clsx(ty("caption"), "m-0 mt-6")}>
@@ -93,7 +112,11 @@ export function LandingFooter() {
             href={legal.href}
             target="_blank"
             rel="noreferrer"
-            className={clsx("rounded-sm", CONTROL, STATE.ghost)}
+            className={clsx(
+              "rounded-sm whitespace-nowrap",
+              CONTROL,
+              STATE.ghost,
+            )}
           >
             {legal.company}
           </a>
@@ -102,7 +125,11 @@ export function LandingFooter() {
             href={legal.href}
             target="_blank"
             rel="noreferrer"
-            className={clsx("rounded-sm", CONTROL, STATE.ghost)}
+            className={clsx(
+              "rounded-sm whitespace-nowrap",
+              CONTROL,
+              STATE.ghost,
+            )}
           >
             {legal.company}
           </a>
