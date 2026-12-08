@@ -8,6 +8,7 @@ import 'package:apparule/src/features/profile/data/notification_repository_fake.
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -221,24 +222,37 @@ final List<_Page> _pages = <_Page>[
 ];
 
 void main() {
-  for (final size in _sizes) {
-    group(size.name, () {
-      for (final page in _pages) {
-        testWidgets('${page.name} uses the whole window', (tester) async {
-          await page.open(tester, size.size);
-          expect(tester.takeException(), isNull);
-          if (page.state) {
-            expectRegionState(
-              tester,
-              state: find.byType(StateMessage),
-              reason: page.name,
-            );
-          } else {
-            await expectWholeScreen(tester, reason: page.name);
-          }
-        });
-      }
-    });
+  // The owner's iPad first (the floating iOS rail), then Android tablets'
+  // docked rail at the iPad mini sizes.
+  for (final platform in <TargetPlatform>[
+    TargetPlatform.iOS,
+    TargetPlatform.android,
+  ]) {
+    final sizes = platform == TargetPlatform.iOS ? _sizes : _sizes.take(2);
+    for (final size in sizes) {
+      group('${platform.name} ${size.name}', () {
+        for (final page in _pages) {
+          testWidgets('${page.name} uses the whole window', (tester) async {
+            debugDefaultTargetPlatformOverride = platform;
+            try {
+              await page.open(tester, size.size);
+              expect(tester.takeException(), isNull);
+              if (page.state) {
+                expectRegionState(
+                  tester,
+                  state: find.byType(StateMessage),
+                  reason: page.name,
+                );
+              } else {
+                await expectWholeScreen(tester, reason: page.name);
+              }
+            } finally {
+              debugDefaultTargetPlatformOverride = null;
+            }
+          });
+        }
+      });
+    }
   }
   for (final size in <Size>[_sizes[0].size, _sizes[1].size]) {
     group('${size.width.toInt()}x${size.height.toInt()} at 2x text', () {
