@@ -485,7 +485,7 @@ in Redis only; an ad is never stored per impression (D80).
 
 ### 7.8 Reports and the evidence hold
 
-`REPORT` also gains `source` (`user \| system`; a system report has no `reporter_id`, for a fan-out flag, an unsure ad text check or a live frame), `due_at` (the D86 review target, set when filed) and `action_days` (7 or 30 for `restrict_messaging`); migration 0080 adds the actions `remove_message` and `remove_member` (flows/trust-safety.md §1). `REPORT.subject_kind` gains `story`, `reel` (a post of kind `reel`), `live`, `event`,
+`REPORT` also gains `source` (`user \| system`; a system report has no `reporter_id`, for a fan-out flag, an unsure ad text check or a live frame), `due_at` (the D86 review target, set when filed) and `action_days` (7 or 30 for `restrict_messaging`); migration 0081 adds the actions `remove_message` and `remove_member` (flows/trust-safety.md §1). `REPORT.subject_kind` gains `story`, `reel` (a post of kind `reel`), `live`, `event`,
 `message`, `conversation`, `ad` (the existing `post`, `comment`, `account`, `upload`
 stay) and `REPORT.reason` gains `minor_safety`, `scam`, `impersonation`,
 `misleading_ad`, `intellectual_property`, and `blocked` (migration 0079: filed
