@@ -497,12 +497,12 @@ test.describe("Landing — pictures and performance budget", () => {
     expect(bad).toEqual([]);
   });
 
-  test("only the hero pictures load eagerly; the rest wait for the scroll", async ({
+  test("only the hero film's poster loads eagerly; every picture waits for the scroll", async ({
     page,
   }) => {
     await open(page, 1440, 900);
-    const tags = await page.evaluate(() =>
-      [
+    const { tags, poster, preloads } = await page.evaluate(() => ({
+      tags: [
         ...document.querySelectorAll<HTMLImageElement>(
           ".landing img[src^='/landing/']:not([src*='fashion-weeks'])",
         ),
@@ -511,15 +511,26 @@ test.describe("Landing — pictures and performance budget", () => {
         loading: img.loading,
         priority: img.fetchPriority,
       })),
-    );
-    const eager = tags
-      .filter((tag) => tag.loading === "eager")
-      .map((tag) => tag.src);
-    expect(eager.sort()).toEqual([
-      "/landing/feed-ankara-dress.w960.webp",
-      "/landing/look-red-carpet.w960.webp",
+      poster: document
+        .querySelector("#top video[data-testid='runway-video']")
+        ?.getAttribute("poster"),
+      preloads: [
+        ...document.querySelectorAll<HTMLLinkElement>(
+          "link[rel='preload'][as='image']",
+        ),
+      ].map((link) => ({
+        href: link.getAttribute("href"),
+        priority: link.fetchPriority,
+      })),
+    }));
+    expect(tags.length, "pictures read").toBeGreaterThan(5);
+    expect(tags.filter((tag) => tag.loading === "eager")).toEqual([]);
+    expect(tags.filter((tag) => tag.priority === "high")).toEqual([]);
+    expect(poster).toBe("/landing/runway/runway-first.avif");
+    // the poster is the one picture fetched first (the badges' artwork is preloaded at the normal priority)
+    expect(preloads.filter((link) => link.priority === "high")).toEqual([
+      { href: "/landing/runway/runway-first.avif", priority: "high" },
     ]);
-    expect(tags.filter((tag) => tag.priority === "high").length).toBe(2);
   });
 
   test("first load at 1440 and at 393 stays within the picture budget before any scroll", async ({
@@ -532,7 +543,7 @@ test.describe("Landing — pictures and performance budget", () => {
       const bytes: number[] = [];
       page.removeAllListeners("response");
       page.on("response", async (response) => {
-        if (/\.(webp|png|svg)(\?|$)/.test(response.url())) {
+        if (/\.(webp|avif|png|svg)(\?|$)/.test(response.url())) {
           const body = await response.body().catch(() => null);
           if (body) bytes.push(body.length);
         }

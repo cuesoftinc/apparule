@@ -70,8 +70,6 @@ export const PENDING: Record<string, string> = {
   "g5.track.scene-runway": "P5a",
   "g5.track.fashion-weeks": "P7",
   "g5.length.locked": "P10",
-  // G5: the hero headline is the largest paint once the hero drops its cards.
-  "g5.lcp-h1": "P2",
 };
 
 export function pending(id: string): boolean {

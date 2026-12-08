@@ -120,13 +120,20 @@ for (const width of [1440, 834, 393] as const)
               (PerformanceEntry & { element?: Element | null }) | undefined;
             const el = last?.element;
             if (el)
-              largest = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}`;
+              largest =
+                el.matches("#top [data-hero-film] video")
+                  ? "the hero film"
+                  : `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}`;
           }).observe({ type: "largest-contentful-paint", buffered: true });
           setTimeout(() => resolve({ shift, largest }), 500);
         }),
     );
-    if (!pending("g5.lcp-h1") && paint.largest !== "h1#hero-heading")
-      out.push(`the largest paint is ${paint.largest}, not the hero headline`);
+    // the hero's headline, or its film's poster (the clip's first frame,
+    // preloaded first), which is larger than the headline at every width
+    if (!["h1#hero-heading", "the hero film"].includes(paint.largest))
+      out.push(
+        `the largest paint is ${paint.largest || "nothing"}, not the hero headline or film`,
+      );
 
     // one video and one WebGL context at a time
     let walked = 0;
