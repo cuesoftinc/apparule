@@ -60,13 +60,7 @@ function describe(node: ArchNode): string {
 }
 
 /** The component's illustration, in the theme the page shows (both are in the page; CSS shows one). */
-export function ArchIcon({
-  node,
-  className,
-}: {
-  node: ArchNode;
-  className?: string;
-}) {
+function ArchIcon({ node, className }: { node: ArchNode; className?: string }) {
   return (
     <>
       {(["light", "dark"] as const).map((theme) => (
@@ -431,7 +425,7 @@ export function ArchitectureDiagram() {
         if (disposed) return;
         readTheme = mod.readMapTheme;
         scene = mod.createMapScene(canvas, {
-          lite: window.matchMedia("(max-width: 743px)").matches,
+          lite: window.matchMedia("(width < 744px)").matches,
           motion,
           onChange: () => invalidate.current(),
         });
@@ -654,7 +648,7 @@ export function ArchitectureDiagram() {
                       TYPE.label,
                       FOCUS,
                       MOTION,
-                      "pointer-events-auto absolute left-0 top-0 h-7 -translate-x-1/2 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:scale-[0.97] active:bg-ln-pressed",
+                      "pointer-events-auto absolute left-0 top-0 h-7 -translate-x-1/2 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
                       pinned === node.id && "bg-ln-accent-tint",
                       status !== "ready" && "opacity-0",
                     )}

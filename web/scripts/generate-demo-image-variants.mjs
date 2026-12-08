@@ -25,9 +25,10 @@ const WIDTHS = [128, 384, 640, 960];
 const QUALITY = 72;
 
 const demoDir = fileURLToPath(new URL("../public/demo/", import.meta.url));
-// The CC pool is outfit-*.jpg; the body renders are fixtures shown by <img>.
+// The CC pool is outfit-*.jpg plus the sign-in welcome photograph; the body
+// renders are fixtures shown by <img>.
 const jpgs = (await readdir(demoDir))
-  .filter((f) => /^outfit-[\w-]+\.jpg$/.test(f))
+  .filter((f) => /^(outfit-[\w-]+|welcome-hero)\.jpg$/.test(f))
   .sort();
 
 let files = 0;

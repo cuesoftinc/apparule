@@ -1,6 +1,6 @@
 {
   "inputs": {
-    "scripts/generate-demo-image-variants.mjs": "785625c36a3a42157e8f7acb343d7ceb794822989fa914b5ce76b2e31b5d1e00",
+    "scripts/generate-demo-image-variants.mjs": "839e6e10f8828d554843f4e286ff48bd9f0366c24f1bc2da15bea4c42be3781a",
     "public/demo/outfit-w00.jpg": "b7f71fcf606f08a1395d5b0f95dca536862417a29f0d76ec931a2c82ad39009d",
     "public/demo/outfit-w01.jpg": "713750af40e9beddc3b452cb17c38958e40e1e722446ff902564aa8d48fbc17e",
     "public/demo/outfit-w05.jpg": "b68adf8372660d9f617c22176fe286f53c76de6cb959dcf65b30b6298a2fea2c",
@@ -12,7 +12,8 @@
     "public/demo/outfit-w16.jpg": "6f3e5241c5a801617ae7db5deae6170f74db2ab6277da4eb50e7e0744cf98198",
     "public/demo/outfit-w17.jpg": "50a47e4ce419880395506590f0e0dd595350fc63e30e6f45df7e2dc10b3a1924",
     "public/demo/outfit-w18.jpg": "5f948e2803fe402afe7a14d384fe33ef1de7a6a5d4fa51ae5d84c5e7a3424b1f",
-    "public/demo/outfit-w19.jpg": "3b0489ae48c6216d370fd1ba0e27c76aebe15ae103364ee1be84f89a71dad5b0"
+    "public/demo/outfit-w19.jpg": "3b0489ae48c6216d370fd1ba0e27c76aebe15ae103364ee1be84f89a71dad5b0",
+    "public/demo/welcome-hero.jpg": "0aaa0fb3f0aac9804ea3f0bd3edbe9cd7fa0c901cc662112154f2f1bbc4c0293"
   },
   "outputs": {
     "public/demo/outfit-w00.w128.webp": "05a28a9633d7e760a95a865b68026c6d6dcd993f0c3b49cce80335377e5292ce",
@@ -62,6 +63,10 @@
     "public/demo/outfit-w19.w128.webp": "e9d08e02626585ecbd18745cabc684f29c331e649e8a8ac21d822d4e8b70578d",
     "public/demo/outfit-w19.w384.webp": "107d09d05cd0a90d9f5a71b3b8383c6162d43c5dc0e01909a3585447d00d974f",
     "public/demo/outfit-w19.w640.webp": "0f9f8f652c97a04053218236314c5f42b877c88ad2475d4f5643a4606e578634",
-    "public/demo/outfit-w19.w960.webp": "0f9f8f652c97a04053218236314c5f42b877c88ad2475d4f5643a4606e578634"
+    "public/demo/outfit-w19.w960.webp": "0f9f8f652c97a04053218236314c5f42b877c88ad2475d4f5643a4606e578634",
+    "public/demo/welcome-hero.w128.webp": "379eb8d8d213f48b06550ace66ea861b0b4b12d0dfd6e280a8ebbe61fa0c2d43",
+    "public/demo/welcome-hero.w384.webp": "96e3e239d06ba3d75624a0f4e5fcd938ad17e53bfcde1786a3655192145c22fb",
+    "public/demo/welcome-hero.w640.webp": "29b442915fe0e8a439ace86224225b9a1fa2999e0d83f15d80e698b915bc9e81",
+    "public/demo/welcome-hero.w960.webp": "2a805c464849bacf7dfdcbf52d90efd42dcc7437f009a4005eb51cc835ba662a"
   }
 }
