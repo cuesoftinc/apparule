@@ -1,13 +1,14 @@
 """Round 2 of the real-people validation: the estimator scored on a fixed held-out half of the ANSUR II stand-ins, tuned only on the other half.
 
-The stand-ins are the photos of section E (docs/measurement/dataset-validation.md): Anny bodies fitted to real soldiers' own tape and rendered,
-from the fit in the trained ranges (`all_matched`) and from the fit in the wider ranges (`all_matched_wide`, closer to the people). Each
-stratum of the fit's sample (height tercile by BMI band, 12 subjects) is split in two by a fixed seed: `score` is never used to choose or
-tune anything, `tune` is where anything fitted to real people is fitted. The synthetic held-out sets are scored against their arms-down truth.
+The stand-ins are Anny bodies fitted to real soldiers' own tape and rendered (docs/measurement/dataset-validation.md, section E), refitted
+under today's tape (`dataset_validation.run refit`). Each stratum of the fit's sample (height tercile by BMI band, 12 subjects) is split in
+two by a fixed seed: `score` decides nothing, `tune` is where anything fitted to real people is fitted, and it is kept only when it gains
+there and costs nothing measurable on synthetic held-out captures. The synthetic held-out sets are scored against their arms-down truth.
 
     predict  --model DIR --features NPZ --set SET_DIR --heights exact self --out FILE.jsonl [--workers 4]
-    ansur    --records LABEL=FILE.jsonl ... --set SET_DIR --fits FIT_DIR --run all_matched --ansur DIR --out RESULTS.json [--split score]
-    synth    --records LABEL=FILE.jsonl ... --set SET_DIR --out RESULTS.json
+    compare  --ansur DIR --fits FIT_DIR --sets DIR --pred DIR --models TAG=DIR ... [--before FILE --before-synth DIR --full-tag TAG ...] --out RESULTS.json
+    tune     RESULTS.json --tag TAG --model DIR          the kept routes and the typed weight's gate into the model's meta
+    tables   RESULTS.json --steps LABEL=TAG:VARIANT ... --out FILE.md
 
 `predict` reads cached photo features (anny_fit.dataset on the set) and runs the learned part and the arms-down tape of the fitted body for
 every capture: no detection and no refinement, so its refusals are the envelope and the ensemble agreement only (the full pipeline also
@@ -27,7 +28,7 @@ from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
 from dataset_validation.analysis import interval, verdict
 from dataset_validation.ansur import Table, load
 from dataset_validation.fit import STRATA_BMI, STRATA_HEIGHT
-from dataset_validation.measure_map import MAP, kind_of, scored_names, target_of
+from dataset_validation.measure_map import DIRECT, MAP, kind_of, scored_names, target_of
 from dataset_validation.photos import BOOT, SEED, matched, prior_guess
 
 SPLIT_SEED = 20261208
@@ -98,7 +99,7 @@ def _tape(job: dict) -> dict:
 
 def heights_of(truth: dict, subject_id: str, mode: str, offset: dict[str, float] | None = None) -> float:
     """The height an estimator is given: the stature (`exact`), the height the soldier reported (`self`), that height less the sex's mean
-    over-report (`self_corrected`, `offset` per sex), or the benchmark's typed height."""
+    over-report (`self_corrected`, `offset` per sex), the benchmark's typed height (`typed`) or that less the same offset (`typed_corrected`)."""
     if mode == "exact":
         return float(truth["height_cm"])
     if mode == "self":
@@ -107,7 +108,8 @@ def heights_of(truth: dict, subject_id: str, mode: str, offset: dict[str, float]
         return float(truth["meta"]["height_self_cm"]) - (offset or {})[truth["sex"]]
     from benchmark.run import typed_height
 
-    return typed_height(subject_id, float(truth["height_cm"]))
+    typed = typed_height(subject_id, float(truth["height_cm"]))
+    return typed - (offset or {})[truth["sex"]] if mode == "typed_corrected" else typed
 
 
 def predict(model_dir: Path, features: Path, set_dir: Path, heights: tuple[str, ...], workers: int, offset: dict[str, float] | None = None) -> list[dict]:
@@ -199,13 +201,19 @@ def as_estimates(records: list[dict], source: dict[str, str]) -> list[dict]:
 
 
 # ---- the typed weight ------------------------------------------------------------------------------------------------------------------
-# With a typed weight, each girth's photo estimate p is moved towards the height-and-weight guess g by a share a fitted on the tune
-# half (p + a (g - p), least squares, a in [0, 1]); a girth is released only where the photo reading alone beats the guess on the tune half, and a
-# person's girth is withheld ("could not be measured well") when p lies more than GATE_SIGMAS of the guess's own spread from g. Lengths
-# are left as the photos read them.
+# A typed weight never changes a number. It decides which girths are given: a girth whose ANSUR tape is taped the way the mesh tapes it
+# (measure_map tier `direct`) is released only where, on the tune half, the photo reading beats the height-and-weight guess by MARGIN_CM;
+# and a person's girth is withheld ("could not be measured well") when the reading lies more than GATE_SIGMAS of the guess's own spread
+# from the guess. A proxy girth is never gated: the guess is fitted to ANSUR's definition, not the mesh's, so it would win by definition.
+# One gate is fitted, on the reported height and weight (what a customer types), and the same gate is used whatever height is given.
 
 GATE_SIGMAS = 3.0
-MARGIN_CM = 0.05  # the blend must beat the guess by at least this on the tune half to be released
+MARGIN_CM = 0.05  # a change bought on the tune half must gain at least this there
+
+
+def gated_names(sex: str) -> tuple[str, ...]:
+    """The girths the gate decides: matched, direct-definition circumferences of the template."""
+    return tuple(n for n in matched(sex) if MAP[n].tier == DIRECT and kind_of(n) == "circumference")
 
 
 def guess_model(tables: dict[str, Table], exclude: dict[str, set[int]], mode: str) -> dict:
@@ -240,38 +248,29 @@ def inputs_of(truth: dict, mode: str) -> tuple[float, float]:
     return (float(truth["height_cm"]), float(m["weight_kg"])) if mode == "exact" else (float(m["height_self_cm"]), float(m["weight_self_kg"]))
 
 
-def fit_gate(estimates: list[dict], truths: dict[str, dict], ids: set[str], model: dict, mode: str) -> dict:
-    """On the tune half: per sex and measure the share of the move towards the guess, the tune MAE of the blend and of the guess, and
-    whether the measure is released. The gate's format is the one anny_fit.estimate.gated reads from a model's meta (`weight_gate`)."""
+def fit_gate(estimates: list[dict], truths: dict[str, dict], ids: set[str], model: dict, mode: str = "self") -> dict:
+    """On the tune half, at the height and weight of `mode` (reported: what a customer types): per sex and gated girth the tune MAE of the
+    photo reading and of the guess, and whether the girth is released. The format is the one anny_fit.estimate.gated reads (`weight_gate`)."""
     rules: dict = {}
     for sex in TEMPLATES:
         rules[sex] = {}
         recs = [r for r in estimates if r["heights"] == mode and r["sex"] == sex and r["id"] in ids and r["status"] == "measured"]
-        for n in matched(sex):
+        for n in gated_names(sex):
             rows = [r for r in recs if n in r["cm"]]
-            if len(rows) < 10 or kind_of(n) != "circumference":  # the gate is on girths: a weight says little about a length
+            if len(rows) < 10:
                 continue
             w = np.array([truths[r["id"]]["meta"]["sample_weight"] for r in rows])
             p = np.array([r["cm"][n] for r in rows])
             t = np.array([truths[r["id"]]["meta"]["ansur_cm"][n] for r in rows])
             g = np.array([guess_value(model, sex, n, *inputs_of(truths[r["id"]], mode)) for r in rows])
-            d = g - p
-            a = float(np.clip((w * d * (t - p)).sum() / max((w * d * d).sum(), 1e-9), 0.0, 1.0))
-            mae_p, mae_b, mae_g = (float((w * np.abs(x - t)).sum() / w.sum()) for x in (p, p + a * d, g))
-            # released only where the photo reading on its own beats the guess: a blend that leans on the guess is the guess, not a measurement
-            release = bool(mae_p <= mae_g - MARGIN_CM)
-            rules[sex][n] = model[sex][n] | {
-                "share": round(a, 4),
-                "release": release,
-                "tune_mae_photo": round(mae_p, 3),
-                "tune_mae_blend": round(mae_b, 3),
-                "tune_mae_guess": round(mae_g, 3),
-            }
+            mae_p, mae_g = (float((w * np.abs(x - t)).sum() / w.sum()) for x in (p, g))
+            rules[sex][n] = model[sex][n] | {"release": bool(mae_p <= mae_g - MARGIN_CM), "tune_mae_photo": round(mae_p, 3), "tune_mae_guess": round(mae_g, 3)}
     return {"sigmas": GATE_SIGMAS, "inputs": "reported height and weight" if mode == "self" else "measured stature and weight", "rules": rules}
 
 
 def apply_gate(estimates: list[dict], truths: dict[str, dict], gate: dict, mode: str) -> list[dict]:
-    """The estimates of one height mode with a typed weight, through the estimator's own gate (anny_fit.estimate.gated)."""
+    """The estimates of one height mode with the typed weight of that mode (measured with the measured height, reported with the
+    reported one), through the estimator's own gate (anny_fit.estimate.gated)."""
     from anny_fit.estimate import gated
 
     out = []
@@ -432,10 +431,24 @@ def score_synthetic(estimates: dict[str, list[dict]], truths: dict[str, dict], t
     return out
 
 
+def changed_truth(truths: dict[str, dict], threshold: float = 0.1) -> set[str]:
+    """The measures whose truth this set re-taped by more than `threshold` cm on average (meta.measures_front against measures): their
+    definition changed, so an estimator built for the old truth and one built for the new are not scored on one truth."""
+    diff: dict[str, list[float]] = {}
+    for t in truths.values():
+        old = t["meta"].get("measures_front", {})
+        for n, v in t["measures"].items():
+            if n in old:
+                diff.setdefault(n, []).append(abs(v - old[n]))
+    return {n for n, d in diff.items() if np.mean(d) > threshold}
+
+
 def paired_change(before: list[dict], after: list[dict], truths: dict[str, dict]) -> dict:
-    """Per height, sex and measure, on the subjects both answered: the change in MAE from `before` (scored on the truth it was built for,
-    `meta.measures_front`) to `after` (on the arms-down truth), with a 95% interval from a paired bootstrap over subjects; `worse` when the
-    whole interval lies above zero, `better` when below."""
+    """Per height, sex and measure, on the subjects both answered, both scored against the set's truth (taped arms down, today's
+    definitions): the change in MAE from `before` to `after`, with a 95% interval from a paired bootstrap over subjects; `worse` when the whole
+    interval lies above zero, `better` when below. A measure whose definition changed (`changed_truth`) gets no verdict: `before` was built
+    for its old truth, so it also carries the MAE of each estimator against its own truth."""
+    changed = changed_truth(truths)
     out: dict = {}
     by_before = {(r.get("heights", "exact"), r["id"]): r for r in before if r["status"] == "measured" and r["cm"]}
     for r in after:
@@ -448,18 +461,52 @@ def paired_change(before: list[dict], after: list[dict], truths: dict[str, dict]
         key = f"{r.get('heights', 'exact')}/{r['sex']}"
         for n in TEMPLATES[r["sex"]]:
             if n in r["cm"] and n in b["cm"]:
-                old = abs(b["cm"][n] - t["meta"]["measures_front"][n])
-                new = abs(r["cm"][n] - t["measures"][n])
-                out.setdefault(key, {}).setdefault(n, []).append(new - old)
+                old_t, new_t = t["meta"]["measures_front"][n], t["measures"][n]
+                out.setdefault(key, {}).setdefault(n, []).append((abs(r["cm"][n] - new_t) - abs(b["cm"][n] - new_t), abs(b["cm"][n] - old_t), abs(r["cm"][n] - new_t)))
     res: dict = {}
     for key, by_name in out.items():
         res[key] = {}
-        for n, d in by_name.items():
-            d = np.array(d)
+        for n, rows in by_name.items():
+            d = np.array([x[0] for x in rows])
             idx = np.random.default_rng(SEED).integers(0, len(d), (BOOT, len(d)))
             ci = interval(d[idx].mean(axis=1))
-            res[key][n] = {"n": len(d), "change": float(d.mean()), "ci": ci, "verdict": "worse" if ci[0] > 0 else "better" if ci[1] < 0 else "no clear change"}
+            verdict = "definition changed" if n in changed else "worse" if ci[0] > 0 else "better" if ci[1] < 0 else "no clear change"
+            res[key][n] = {
+                "n": len(d),
+                "change": float(d.mean()),
+                "ci": ci,
+                "verdict": verdict,
+                "before_own_truth": float(np.mean([x[1] for x in rows])),
+                "after_own_truth": float(np.mean([x[2] for x in rows])),
+            }
     return res
+
+
+# ---- the stand-ins' own biases, learnt and taken off (measured, not shipped) ---------------------------------------------------------------
+
+
+def fit_offsets(estimates: list[dict], truths: dict[str, dict], ids: set[str]) -> dict[str, dict[str, float]]:
+    """Per height mode and sex ("exact/women"), per matched measure: the weighted mean error of the estimate against the tape on `ids`."""
+    out: dict[str, dict[str, float]] = {}
+    for r in estimates:
+        if r["id"] not in ids or r["status"] != "measured":
+            continue
+        key = f"{r['heights']}/{r['sex']}"
+        t = truths[r["id"]]
+        for n, v in r["cm"].items():
+            if n in t["meta"]["ansur_cm"]:
+                out.setdefault(key, {}).setdefault(n, []).append((v - t["meta"]["ansur_cm"][n], t["meta"]["sample_weight"]))
+    return {k: {n: float(sum(e * w for e, w in rows) / sum(w for _, w in rows)) for n, rows in by.items()} for k, by in out.items()}
+
+
+def take_off(estimates: list[dict], offsets: dict[str, dict[str, float]], mode_map: dict[str, str] | None = None) -> list[dict]:
+    """The estimates less the offset of their height mode and sex (`mode_map` maps a set's height modes onto the offsets' own)."""
+    out = []
+    for r in estimates:
+        mode = r.get("heights", "exact")
+        off = offsets.get(f"{(mode_map or {}).get(mode, mode)}/{r['sex']}", {})
+        out.append(r | {"cm": {n: v - off.get(n, 0.0) for n, v in r["cm"].items()}} if r.get("cm") else r)
+    return out
 
 
 def counts(block: dict, field: str = "estimate_vs_tape") -> dict[str, int]:
@@ -480,9 +527,11 @@ def read_jsonl(path: Path) -> list[dict]:
 
 
 # ---- the comparison and its tables --------------------------------------------------------------------------------------------------------
+# The rule for anything fitted on the stand-ins' tune half (routes, the typed weight's gate, a correction): it is kept only when it gains
+# on the tune half by MARGIN_CM and costs nothing measurable on synthetic held-out captures. The scored half decides nothing.
 
 POSE_MEASURES = ("sleeve_length", "chest", "bust", "sleeve_width", "biceps")  # whose front-pose truth differs from the arms-down one
-STANDINS = {"wide": ("ansur432-wide", "all_matched_wide"), "trained": ("ansur432", "all_matched")}
+STANDIN = ("ansur432-r3", "all_matched_wide")  # the stand-in set's folder under --sets, and the fit run its bodies come from
 SYNTHETIC = ("v2-heldout", "arms_low", "arms_high", "arms_t")
 
 
@@ -498,117 +547,161 @@ def read_truths(folder: Path) -> dict[str, dict]:
     return {p.name: json.loads((p / "truth.json").read_text(encoding="utf-8")) for p in sorted(folder.iterdir()) if (p / "truth.json").exists()}
 
 
+def mean_mae(block: dict | None, field: str = "estimate_vs_tape") -> float:
+    """The unweighted mean over a block's measures of their MAE: one number for a change that moves every measure."""
+    vals = [(m[field] if field in m else m)["mae"]["value"] for m in (block or {}).get("measures", {}).values()]
+    return float(np.mean(vals)) if vals else float("nan")
+
+
+def benchmark_records(folder: Path) -> list[dict]:
+    recs = []
+    for mode, csv_name in (("exact", "subjects.csv"), ("typed", "subjects_typed.csv")):
+        if (folder / csv_name).exists():
+            recs += [r | {"heights": mode} for r in read_subjects_csv(folder / csv_name)]
+    return recs
+
+
+def height_correction(model_out: dict, sets_out: dict) -> dict:
+    """The typed-height correction (the soldiers' mean over-report taken off a reported height): kept only when it lowers each sex's mean
+    MAE on the tune half by MARGIN_CM. The synthetic sets' rows are reported beside it and decide nothing (nothing is tuned on them)."""
+    tune = model_out["tune"]["estimators"]["training routes"]
+    rows = {}
+    for sex in TEMPLATES:
+        a, b = tune.get(f"self/{sex}"), tune.get(f"self_corrected/{sex}")
+        if a and b:
+            rows[f"tune half, {sex}"] = {"typed": mean_mae(a), "corrected": mean_mae(b), "decides": True}
+    for s, block in sets_out.items():
+        est = block["estimators"]["training routes"]
+        for sex in TEMPLATES:
+            a, b = est.get(f"typed/{sex}"), est.get(f"typed_corrected/{sex}")
+            if a and b:
+                rows[f"{s}, {sex}"] = {"typed": mean_mae(a, None), "corrected": mean_mae(b, None), "decides": False}
+    deciding = [v for v in rows.values() if v["decides"]]
+    if not deciding:
+        return {}
+    return {"rows": rows, "kept": all(v["corrected"] <= v["typed"] - MARGIN_CM for v in deciding)}
+
+
 def compare(args) -> dict:
-    """Every model against the held-out half of both stand-in sets and the synthetic sets: its training routes, the routes tuned on the wide
-    stand-ins' tune half, and with a typed weight (gate fitted on that half); beside the full-pipeline results of the estimator before."""
+    """Every model against the held-out half of the stand-ins and the synthetic sets: its training routes, the routes tuned on the tune half
+    and kept by the rule, with the typed weight's gate (fitted on the tune half); beside the full-pipeline results of the estimator before."""
     tables = load(args.ansur)
     sample = json.loads((args.fits / "fit_sample.json").read_text(encoding="utf-8"))
     halves = split(tables, sample)
-    standins = {}
-    for key, (name, run) in STANDINS.items():
-        truths = read_truths(args.sets / name)
-        ids = {h: {i for i in truths if row_of(i) in halves[h][truths[i]["sex"]]} for h in SPLITS}
-        standins[key] = {"name": name, "truths": truths, "ids": ids, "down": standin_down(args.fits, run)}
+    truths = read_truths(args.sets / STANDIN[0])
+    ids = {h: {i for i in truths if row_of(i) in halves[h][truths[i]["sex"]]} for h in SPLITS}
+    down = standin_down(args.fits, STANDIN[1])
     exclude = {sex: set(sample[sex]["rows"]) for sex in TEMPLATES}
-    guess = {mode: guess_model(tables, exclude, mode) for mode in ("exact", "self")}
-    out: dict = {"split": {h: {sex: len(halves[h][sex]) for sex in TEMPLATES} for h in SPLITS}, "models": {}, "before": {}}
-    for item in args.before or []:
-        key, path = item.split("=", 1)
-        if not Path(path).is_file():
-            print(f"no estimates before for {key}: {path}", file=sys.stderr)
-            continue
-        sd = standins[key]
-        out["before"][key] = score_ansur({"before": read_jsonl(Path(path))}, sd["truths"], tables, sd["ids"]["score"], sd["down"])["estimators"]["before"]
-    synth_truths = {s: read_truths(args.sets / "synth-down" / s) for s in SYNTHETIC if (args.sets / "synth-down" / s).is_dir()}
-    before_synth_records: dict[str, list[dict]] = {}
+    guess = guess_model(tables, exclude, "self")
+    out: dict = {"split": {h: {sex: len(halves[h][sex]) for sex in TEMPLATES} for h in SPLITS}, "models": {}, "standin": STANDIN[0]}
+    if args.before:
+        out["before"] = score_ansur({"before": read_jsonl(args.before)}, truths, tables, ids["score"], down)["estimators"]["before"]
+    synth_truths = {s: read_truths(args.sets / args.synth_dir / s) for s in SYNTHETIC if (args.sets / args.synth_dir / s).is_dir()}
+    before_synth: dict[str, list[dict]] = {}
     if args.before_synth:
         out["before_synth"] = {}
-        for s, truths in synth_truths.items():
-            folder = args.before_synth / f"{s}-anny_fit_v1"
-            recs = []
-            for mode, csv_name in (("exact", "subjects.csv"), ("typed", "subjects_typed.csv")):
-                recs += [r | {"heights": mode} for r in read_subjects_csv(folder / csv_name)] if (folder / csv_name).exists() else []
-            before_synth_records[s] = recs
+        for s, st in synth_truths.items():
+            before_synth[s] = benchmark_records(args.before_synth / f"{s}-anny_fit_v1")
             out["before_synth"][s] = {
-                "old_truth": score_synthetic({"b": recs}, truths, "measures_front")["estimators"]["b"],
-                "new_truth": score_synthetic({"b": recs}, truths)["estimators"]["b"],
+                "old_truth": score_synthetic({"b": before_synth[s]}, st, "measures_front")["estimators"]["b"],
+                "new_truth": score_synthetic({"b": before_synth[s]}, st)["estimators"]["b"],
+                "changed": sorted(changed_truth(st)),
             }
     for item in args.models:
         tag, model_dir = item.split("=", 1)
         meta = json.loads((Path(model_dir) / "meta.json").read_text(encoding="utf-8"))
         base = base_routes(meta)
-        recs = {k: read_jsonl(args.pred / f"{tag}-{sd['name']}.jsonl") for k, sd in standins.items()}
-        wide = standins["wide"]
-        routes = tune_routes(recs["wide"], wide["truths"], wide["ids"]["tune"], base, meta)
-        tuned = base | {n: r["route"] for n, r in routes.items()}
-        base_est = {k: as_estimates(v, base) for k, v in recs.items()}
-        tuned_est = {k: as_estimates(v, tuned) for k, v in recs.items()}
-        gates = {mode: fit_gate(base_est["wide"], wide["truths"], wide["ids"]["tune"], guess[mode], mode) for mode in ("exact", "self")}
-        model_out: dict = {"truth_pose": meta.get("truth_pose", "front"), "routes": routes, "gates": gates, "standins": {}, "synthetic": {}}
-        for k, sd in standins.items():
-            est = {"training routes": base_est[k], "tuned routes": tuned_est[k]}
-            for mode in ("exact", "self"):
-                est[f"typed weight ({mode})"] = apply_gate(base_est[k], sd["truths"], gates[mode], mode)
-            model_out["standins"][k] = score_ansur(est, sd["truths"], tables, sd["ids"]["score"], sd["down"])
-        for s, truths in synth_truths.items():
+        recs = read_jsonl(args.pred / f"{tag}-{STANDIN[0]}.jsonl")
+        routes = tune_routes([r for r in recs if r["heights"] in ("exact", "self")], truths, ids["tune"], base, meta)
+        kept = base | {n: r["route"] for n, r in routes.items()}
+        base_est, kept_est = as_estimates(recs, base), as_estimates(recs, kept)
+        gate = fit_gate(kept_est, truths, ids["tune"], guess, "self")
+        est = {"training routes": base_est, "tuned routes": kept_est}
+        for mode in ("exact", "self"):
+            est[f"typed weight ({mode})"] = apply_gate(kept_est, truths, gate, mode)
+        m: dict = {"truth_pose": meta.get("truth_pose", "front"), "truth_definitions": meta.get("truth_definitions"), "routes": routes, "kept": kept, "gate": gate}
+        m["standins"] = score_ansur(est, truths, tables, ids["score"], down)
+        m["tune"] = score_ansur({"training routes": base_est, "tuned routes": kept_est}, truths, tables, ids["tune"], down)
+        m["synthetic"] = {}
+        for s, st in synth_truths.items():
             path = args.pred / f"{tag}-{s}.jsonl"
             if path.exists():
                 r = read_jsonl(path)
-                model_out["synthetic"][s] = score_synthetic({"training routes": as_estimates(r, base), "tuned routes": as_estimates(r, tuned)}, truths)
-                if s in before_synth_records:
-                    variants = (("training routes", base), ("tuned routes", tuned))
-                    model_out["synthetic"][s]["change"] = {v: paired_change(before_synth_records[s], as_estimates(r, src), truths) for v, src in variants}
-        out["models"][tag] = model_out
+                m["synthetic"][s] = score_synthetic({"training routes": as_estimates(r, base), "tuned routes": as_estimates(r, kept)}, st)
+                if s in before_synth:
+                    m["synthetic"][s]["change"] = paired_change(before_synth[s], [x for x in as_estimates(r, kept) if x["heights"] in ("exact", "typed")], st)
+        m["height_correction"] = height_correction(m, m["synthetic"])
+        out["models"][tag] = m
     if args.full_tag:
-        out["full"] = full_pipeline(args, out, standins, tables, synth_truths, before_synth_records)
+        out["full"] = full_pipeline(args, out, truths, ids, down, tables, synth_truths, before_synth)
     return out
 
 
-def full_pipeline(args, out: dict, standins: dict, tables: dict, synth_truths: dict, before_synth: dict) -> dict:
-    """The final model through the full service pipeline (dataset_validation.photos estimate, benchmark.run), scored like the rest; with a
-    typed weight through the gate fitted for that model (the estimator applies the same function to the same measures)."""
-    gates = out["models"][args.full_tag]["gates"]
-    res: dict = {"tag": args.full_tag, "standins": {}, "synthetic": {}}
-    for item in args.full or []:
-        key, path = item.split("=", 1)
-        sd = standins[key]
-        recs = read_jsonl(Path(path))
-        est = {"full pipeline": recs}
-        for mode in ("exact", "self"):
-            est[f"typed weight ({mode})"] = apply_gate(recs, sd["truths"], gates[mode], mode)
-        res["standins"][key] = score_ansur(est, sd["truths"], tables, sd["ids"]["score"], sd["down"])
-    for s, truths in synth_truths.items():
+def full_pipeline(args, out: dict, truths: dict, ids: dict, down: dict, tables: dict, synth_truths: dict, before_synth: dict) -> dict:
+    """The final model through the full service pipeline (dataset_validation.photos estimate, benchmark.run), scored like the rest, with the
+    typed weight through the gate fitted for it; and, measured and not shipped, the stand-ins' own biases learnt on the tune half and taken off."""
+    m = out["models"][args.full_tag]
+    gate = m["gate"]
+    recs = read_jsonl(args.full)
+    est = {"full pipeline": recs}
+    for mode in ("exact", "self"):
+        est[f"typed weight ({mode})"] = apply_gate(recs, truths, gate, mode)
+    tune_est = as_estimates(read_jsonl(args.pred / f"{args.full_tag}-{STANDIN[0]}.jsonl"), m["kept"])
+    offsets = fit_offsets([r for r in tune_est if r["heights"] in ("exact", "self")], truths, ids["tune"])
+    est["offsets taken off"] = take_off(recs, offsets)
+    res: dict = {"tag": args.full_tag, "offsets": offsets, "standins": score_ansur(est, truths, tables, ids["score"], down), "synthetic": {}}
+    for s, st in synth_truths.items():
         folder = args.full_synth / f"{args.full_tag}-{s}" if args.full_synth else None
         if folder is None or not (folder / "subjects.csv").exists():
             continue
-        recs = []
-        for mode, csv_name in (("exact", "subjects.csv"), ("typed", "subjects_typed.csv")):
-            if (folder / csv_name).exists():
-                recs += [r | {"heights": mode} for r in read_subjects_csv(folder / csv_name)]
-        res["synthetic"][s] = score_synthetic({"full pipeline": recs}, truths)
+        srecs = benchmark_records(folder)
+        off = take_off(srecs, offsets, {"exact": "exact", "typed": "self"})
+        res["synthetic"][s] = score_synthetic({"full pipeline": srecs, "offsets taken off": off}, st)
+        res["synthetic"][s]["offset_change"] = paired_change(srecs, off, st | {k: v | {"meta": v["meta"] | {"measures_front": v["measures"]}} for k, v in st.items()})
         if s in before_synth:
-            res["synthetic"][s]["change"] = paired_change(before_synth[s], recs, truths)
+            res["synthetic"][s]["change"] = paired_change(before_synth[s], srecs, st)
     return res
 
 
 def write_tuning(model_dir: Path, result: dict, tag: str) -> None:
-    """Writes the typed-weight gate fitted on the wide stand-ins' tune half (reported height and weight, the inputs a customer types) into a
-    model's meta. The routes stay the ones training chose on synthetic captures: tuning them on the stand-ins moved no scored MAE by more
-    than its noise (docs/measurement/real-people-accuracy.md)."""
+    """Writes into a model's meta what the tune half bought under the rule: the routes kept (`source`, with `routes_tuned` naming each
+    change) and the typed weight's gate (reported height and weight, the inputs a customer types)."""
     path = model_dir / "meta.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
     m = result["models"][tag]
-    gate = m["gates"]["self"]
+    changed = {n: {"from": r["base"], "to": r["route"], "tune_mae": r["tune_mae"]} for n, r in m["routes"].items() if r["route"] != r["base"]}
+    meta["source"] = dict(meta["source"]) | {n: c["to"] for n, c in changed.items()}
+    meta["routes_tuned"] = changed
+    gate = m["gate"]
     meta["weight_gate"] = {
         "sigmas": gate["sigmas"],
         "inputs": gate["inputs"],
-        "rules": {sex: {n: {k: r[k] for k in ("beta", "sd", "share", "release")} for n, r in rules.items()} for sex, rules in gate["rules"].items()},
+        "rules": {sex: {n: {k: r[k] for k in ("beta", "sd", "release")} for n, r in rules.items()} for sex, rules in gate["rules"].items()},
     }
     path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
 
+def md(head: list[str], rows: list[list[str]]) -> str:
+    align = ["---" if i == 0 else "---:" for i in range(len(head))]
+    return "\n".join("| " + " | ".join(r) + " |" for r in [head, align, *rows])
+
+
+def within(block: dict, field: str | None = "estimate_vs_tape") -> tuple[int, int]:
+    """How many measures' MAE is at or under the target (the point estimate), of how many scored."""
+    vals = [(m[field] if field else m) for m in block["measures"].values()]
+    return sum(v["mae"]["value"] <= v["target"] for v in vals), len(vals)
+
+
+def fmt_counts(c: dict[str, int]) -> str:
+    return f"{c['meets']} / {c['unresolved']} / {c['misses']}"
+
+
+VERDICT_MARK = {"meets": "m", "unresolved": "u", "misses": "x"}
+HEIGHT_LABEL = {"exact": "measured height", "self": "typed (reported) height", "self_corrected": "typed height less the mean over-report", "typed": "typed height"}
+
+
 def standin_table(block: dict, before: dict | None, weighted: dict | None) -> str:
-    """One stand-in set, height and sex: before, after (tuned routes), after with a typed weight, the guess and the stand-in's own gap."""
+    """One height and sex: before, after, after with a typed weight, the guess and the stand-in's own gap."""
     head = [
         "Measure",
         "Match",
@@ -618,8 +711,7 @@ def standin_table(block: dict, before: dict | None, weighted: dict | None) -> st
         "After: MAE [95% CI]",
         "After",
         "Bias after",
-        "With typed weight: MAE [95% CI] (released)",
-        "With weight",
+        "With typed weight",
         "Height-and-weight guess",
         "Stand-in body against tape",
         "Photo reading against stand-in",
@@ -639,166 +731,147 @@ def standin_table(block: dict, before: dict | None, weighted: dict | None) -> st
                 cell(e),
                 e["verdict"],
                 f"{e['bias']['value']:+.2f}",
-                f"{cell(wm['estimate_vs_tape'])} ({wm['estimate_vs_tape']['n']} of {weighted['answered']})" if wm else ("withheld" if weighted else ""),
-                wm["estimate_vs_tape"]["verdict"] if wm else "",
+                f"{cell(wm['estimate_vs_tape'])} ({wm['estimate_vs_tape']['n']} given)" if wm else "withheld",
                 f"{m['guess_vs_tape']['mae']['value']:.2f}",
-                f"{m['standin_vs_tape']['mae']['value']:.2f}" if "standin_vs_tape" in m else "",
-                f"{m['estimate_vs_standin']['mae']['value']:.2f}" if "estimate_vs_standin" in m else "",
+                f"{m['standin_vs_tape']['mae']['value']:.2f} ({m['standin_vs_tape']['bias']['value']:+.2f})" if "standin_vs_tape" in m else "",
+                f"{m['estimate_vs_standin']['mae']['value']:.2f} ({m['estimate_vs_standin']['bias']['value']:+.2f})" if "estimate_vs_standin" in m else "",
             ]
         )
     return md(head, rows)
 
 
-def steps_table(res: dict, key: str, mode: str, sex: str, steps: list[tuple[str, str, str]]) -> str:
-    """One stand-in set, height and sex: the MAE [95% CI] and verdict after each step (label, model tag, variant), the before first."""
-    k = f"{mode}/{sex}"
-    before = res["before"].get(key, {}).get(k)
-    blocks = [(label, res["models"][tag]["standins"][key]["estimators"][variant].get(k)) for label, tag, variant in steps]
-    names = list(blocks[0][1]["measures"])
-    head = ["Measure", "Target (cm)", "Before"] + [label for label, _ in blocks]
-    rows = []
-    for n in names:
-        b = (before or {}).get("measures", {}).get(n)
-        row = [f"`{n}`", f"{target_of(n):.1f}", f"{cell(b['estimate_vs_tape'])} {b['estimate_vs_tape']['verdict']}" if b else "not run"]
-        for _, blk in blocks:
-            m = (blk or {}).get("measures", {}).get(n)
-            row.append(f"{cell(m['estimate_vs_tape'])} {m['estimate_vs_tape']['verdict']}" if m else "withheld")
-        rows.append(row)
-    rows.append(["**counts**", "", fmt_counts(counts(before)) if before else ""] + [fmt_counts(counts(blk)) if blk else "" for _, blk in blocks])
-    return md(head, rows)
-
-
-def synthetic_table(after: dict, before_old: dict | None, before_new: dict | None) -> str:
-    head = ["Measure", "Target (cm)", "Before, old truth: MAE [95% CI]", "Before, arms-down truth", "After, arms-down truth", "After"]
-    rows = []
-    for n, e in after["measures"].items():
-        bo = (before_old or {}).get("measures", {}).get(n)
-        bn = (before_new or {}).get("measures", {}).get(n)
-        rows.append([f"`{n}`", f"{e['target']:.1f}", cell(bo) if bo else "", cell(bn) if bn else "", cell(e), e["verdict"]])
-    return md(head, rows)
-
-
-def md(head: list[str], rows: list[list[str]]) -> str:
-    align = ["---" if i == 0 else "---:" for i in range(len(head))]
-    return "\n".join("| " + " | ".join(r) + " |" for r in [head, align, *rows])
-
-
-def within(block: dict, field: str | None = "estimate_vs_tape") -> tuple[int, int]:
-    """How many measures' MAE is at or under the target (the point estimate), of how many scored."""
-    vals = [(m[field] if field else m) for m in block["measures"].values()]
-    return sum(v["mae"]["value"] <= v["target"] for v in vals), len(vals)
-
-
-VERDICT_MARK = {"meets": "m", "unresolved": "u", "misses": "x"}
-HEIGHT_LABEL = {"exact": "measured height", "self": "typed (reported) height", "self_corrected": "typed height less the mean over-report", "typed": "typed height"}
-
-
-def counts_table(res: dict, tags: list[str]) -> str:
-    """Meets / unresolved / misses per stand-in set, height and sex: before, then each model's tuned routes and with a typed weight."""
-    head = ["Stand-ins", "Height", "Sex", "Before"] + [f"{t}" for t in tags] + [f"{tags[-1]} with typed weight"]
-    rows = []
-    for key in STANDINS:
-        for mode in ("exact", "self"):
-            for sex in TEMPLATES:
-                k = f"{mode}/{sex}"
-                b = res["before"].get(key, {}).get(k)
-                row = [key, HEIGHT_LABEL[mode], sex, fmt_counts(counts(b)) if b else "not run"]
-                for t in tags:
-                    row.append(fmt_counts(counts(res["models"][t]["standins"][key]["estimators"]["training routes"][k])))
-                wblock = res["models"][tags[-1]]["standins"][key]["estimators"][f"typed weight ({mode})"].get(k)
-                row.append(fmt_counts(counts(wblock)) + f", {len(wblock['measures'])} released" if wblock else "")
-                rows.append(row)
-    return md(head, rows)
-
-
-def fmt_counts(c: dict[str, int]) -> str:
-    return f"{c['meets']} / {c['unresolved']} / {c['misses']}"
-
-
-def render(res: dict, tag: str, tags: list[str]) -> str:
-    """Every table of the round-2 report from a `compare` result."""
-    out = ["<!-- written by `python -m dataset_validation.accuracy tables` -->", "", "Meets / unresolved / misses:", "", counts_table(res, tags), ""]
-    m = res["models"][tag]
-    for key in STANDINS:
-        for mode in ("exact", "self"):
-            for sex in TEMPLATES:
-                k = f"{mode}/{sex}"
-                est = m["standins"][key]["estimators"]
-                blk = est["training routes"][k]
-                out += [f"#### {key} stand-ins, {HEIGHT_LABEL[mode]}, {sex} (answered {blk['answered']} of {blk['subjects']})", ""]
-                out += [standin_table(blk, res["before"].get(key, {}).get(k), est[f"typed weight ({mode})"].get(k)), ""]
-    for s, block in m["synthetic"].items():
-        for k, after in block["estimators"]["training routes"].items():
-            mode, sex = k.split("/")
-            bs = res.get("before_synth", {}).get(s, {})
-            got, scored = within(after, None)
-            out += [f"#### {s}, {HEIGHT_LABEL[mode]}, {sex} (answered {after['answered']} of {after['subjects']}; {got} of {scored} measures' MAE within target)", ""]
-            out += [synthetic_table(after, bs.get("old_truth", {}).get(k), bs.get("new_truth", {}).get(k)), ""]
-    return "\n".join(out) + "\n"
-
-
-def render_final(res: dict, steps: list[tuple[str, str]]) -> str:
-    """The round-2 report's tables: before against the final model through the full pipeline, per stand-in set, height and sex; what each
-    fix bought (`steps`: label, model tag, read from cached features); the synthetic sets with each before-to-after change."""
+def render_final(res: dict, steps: list[tuple[str, str, str]]) -> str:
+    """The round-2 report's tables from a `compare` result with a full-pipeline run: counts, each height and sex before and after, what each
+    fix bought (`steps`: label, model tag, variant), the decisions the tune half made, the offsets measured and not shipped, the synthetic sets."""
     full = res["full"]
+    est = full["standins"]["estimators"]
     out = ["<!-- written by `python -m dataset_validation.accuracy tables --final` from a `compare` result -->", ""]
-    head = ["Stand-ins", "Height", "Sex", "Before", "After", "After, with typed weight (girths released)"]
+    head = ["Height", "Sex", "Before", "After", "After, with typed weight (girths given)"]
     rows = []
-    for key in STANDINS:
-        if key not in full["standins"]:
-            continue
-        est = full["standins"][key]["estimators"]
-        for mode in ("exact", "self"):
-            for sex in TEMPLATES:
-                k = f"{mode}/{sex}"
-                b = res["before"].get(key, {}).get(k)
-                a, w = est["full pipeline"].get(k), est[f"typed weight ({mode})"].get(k)
-                wg = sum(kind_of(n) == "circumference" for n in w["measures"]) if w else 0
-                tg = sum(kind_of(n) == "circumference" for n in a["measures"]) if a else 0
-                rows.append(
+    for mode in ("exact", "self"):
+        for sex in TEMPLATES:
+            k = f"{mode}/{sex}"
+            b, a, w = res.get("before", {}).get(k), est["full pipeline"].get(k), est[f"typed weight ({mode})"].get(k)
+            given = sum(kind_of(n) == "circumference" for n in w["measures"]) if w else 0
+            girths = sum(kind_of(n) == "circumference" for n in a["measures"]) if a else 0
+            rows.append(
+                [
+                    HEIGHT_LABEL[mode],
+                    sex,
+                    fmt_counts(counts(b)) if b else "not run",
+                    fmt_counts(counts(a)) if a else "",
+                    f"{fmt_counts(counts(w))} ({given} of {girths})" if w else "",
+                ]
+            )
+    out += ["Meets / unresolved / misses:", "", md(head, rows), ""]
+    for mode in ("exact", "self"):
+        for sex in TEMPLATES:
+            k = f"{mode}/{sex}"
+            blk = est["full pipeline"].get(k)
+            if not blk:
+                continue
+            out += [f"#### {HEIGHT_LABEL[mode]}, {sex} (answered {blk['answered']} of {blk['subjects']}; refused {blk['refused'] or 'none'})", ""]
+            out += [standin_table(blk, res.get("before", {}).get(k), est[f"typed weight ({mode})"].get(k)), ""]
+    out += ["### What each fix bought", "", "Each column adds one change to the column before it; all on the same scored half and the same tape.", ""]
+    for mode in ("exact", "self"):
+        for sex in TEMPLATES:
+            k = f"{mode}/{sex}"
+            cols = [(label, res["models"][tag]["standins"]["estimators"][variant].get(k)) for label, tag, variant in steps]
+            cols += [("final, full pipeline", est["full pipeline"].get(k)), ("final, typed weight", est[f"typed weight ({mode})"].get(k))]
+            before = res.get("before", {}).get(k)
+            names = list((before or cols[0][1])["measures"])
+            rws = []
+            for n in names:
+                bm = (before or {}).get("measures", {}).get(n)
+                r = [f"`{n}`", f"{target_of(n):.1f}", f"{bm['estimate_vs_tape']['mae']['value']:.2f} {VERDICT_MARK[bm['estimate_vs_tape']['verdict']]}" if bm else "not run"]
+                for _, blk in cols:
+                    mm = (blk or {}).get("measures", {}).get(n)
+                    r.append(f"{mm['estimate_vs_tape']['mae']['value']:.2f} {VERDICT_MARK[mm['estimate_vs_tape']['verdict']]}" if mm else "withheld")
+                rws.append(r)
+            rws.append(["**counts**", "", fmt_counts(counts(before)) if before else ""] + [fmt_counts(counts(b)) if b else "" for _, b in cols])
+            out += [
+                f"#### {HEIGHT_LABEL[mode]}, {sex}: MAE (cm) and verdict (m meets, u unresolved, x misses)",
+                "",
+                md(["Measure", "Target (cm)", "Before"] + [c[0] for c in cols], rws),
+                "",
+            ]
+    m = res["models"][full["tag"]]
+    out += [
+        "### Decided on the tune half",
+        "",
+        "Routes (weighted MAE against the tape on the tune half, both heights and sexes pooled; synthetic: the model's own held-out captures):",
+        "",
+    ]
+    rws = []
+    for n, r in m["routes"].items():
+        rws.append([f"`{n}`", r["base"], r["route"], *(f"{r['tune_mae'][x]:.2f}" for x in SOURCES), *(f"{r['synthetic_mae'][x]:.2f}" for x in SOURCES)])
+    out += [md(["Measure", "Trained route", "Kept route", "Tune: direct", "Tune: mesh", "Tune: mean", "Synthetic: direct", "Synthetic: mesh", "Synthetic: mean"], rws), ""]
+    rws = []
+    for sex, rules in m["gate"]["rules"].items():
+        for n, r in rules.items():
+            rws.append([sex, f"`{n}`", f"{r['tune_mae_photo']:.2f}", f"{r['tune_mae_guess']:.2f}", "released" if r["release"] else "withheld"])
+    out += [
+        "Typed weight's gate (reported height and weight; direct-definition girths only):",
+        "",
+        md(["Sex", "Girth", "Tune: photos", "Tune: guess", "With a typed weight"], rws),
+        "",
+    ]
+    hc = m.get("height_correction") or {}
+    if hc:
+        rws = [[k, f"{v['typed']:.3f}", f"{v['corrected']:.3f}", f"{v['corrected'] - v['typed']:+.3f}", "yes" if v["decides"] else "no"] for k, v in hc["rows"].items()]
+        head = ["Where", "Typed height", "Less the mean over-report", "Change", "Decides"]
+        out += [f"Typed-height correction (mean MAE over measures; kept: {hc['kept']}):", "", md(head, rws), ""]
+    out += ["### The stand-ins' own biases taken off (measured, not shipped)", ""]
+    off = est["offsets taken off"]
+    rws = []
+    for mode in ("exact", "self"):
+        for sex in TEMPLATES:
+            k = f"{mode}/{sex}"
+            a, o = est["full pipeline"].get(k), off.get(k)
+            if a and o:
+                rws.append([HEIGHT_LABEL[mode], sex, fmt_counts(counts(a)), fmt_counts(counts(o))])
+    out += [md(["Height", "Sex", "After", "Offsets learnt on the tune half, taken off"], rws), ""]
+    for mode in ("exact", "self"):
+        for sex in TEMPLATES:
+            k = f"{mode}/{sex}"
+            a, o = est["full pipeline"].get(k), off.get(k)
+            if not (a and o):
+                continue
+            rws = []
+            for n, mm in a["measures"].items():
+                om = o["measures"].get(n)
+                rws.append(
                     [
-                        key,
-                        HEIGHT_LABEL[mode],
-                        sex,
-                        fmt_counts(counts(b)) if b else "not run",
-                        fmt_counts(counts(a)) if a else "",
-                        f"{fmt_counts(counts(w))} ({wg} of {tg})" if w else "",
+                        f"`{n}`",
+                        f"{full['offsets'].get(k, {}).get(n, float('nan')):+.2f}",
+                        f"{cell(mm['estimate_vs_tape'])} {mm['estimate_vs_tape']['verdict']}",
+                        f"{cell(om['estimate_vs_tape'])} {om['estimate_vs_tape']['verdict']}" if om else "",
                     ]
                 )
-    out += ["Meets / unresolved / misses:", "", md(head, rows), ""]
-    for key in STANDINS:
-        if key not in full["standins"]:
-            continue
-        est = full["standins"][key]["estimators"]
-        for mode in ("exact", "self"):
-            for sex in TEMPLATES:
-                k = f"{mode}/{sex}"
-                blk = est["full pipeline"].get(k)
-                if not blk:
-                    continue
-                out += [f"#### {key} stand-ins, {HEIGHT_LABEL[mode]}, {sex} (answered {blk['answered']} of {blk['subjects']}; refused {blk['refused'] or 'none'})", ""]
-                out += [standin_table(blk, res["before"].get(key, {}).get(k), est[f"typed weight ({mode})"].get(k)), ""]
-    out += ["### What each fix bought", ""]
-    for key in STANDINS:
-        for mode in ("exact", "self"):
-            for sex in TEMPLATES:
-                k = f"{mode}/{sex}"
-                cols = [(label, res["models"][tag]["standins"][key]["estimators"]["training routes"].get(k)) for label, tag in steps]
-                cols.append(("final, full pipeline", full["standins"].get(key, {}).get("estimators", {}).get("full pipeline", {}).get(k)))
-                cols.append(("final, typed weight", full["standins"].get(key, {}).get("estimators", {}).get(f"typed weight ({mode})", {}).get(k)))
-                before = res["before"].get(key, {}).get(k)
-                names = list(cols[0][1]["measures"])
-                head = ["Measure", "Target (cm)", "Before"] + [c[0] for c in cols]
-                rws = []
-                for n in names:
-                    bm = (before or {}).get("measures", {}).get(n)
-                    r = [f"`{n}`", f"{target_of(n):.1f}", f"{bm['estimate_vs_tape']['mae']['value']:.2f}" if bm else "not run"]
-                    for _, blk in cols:
-                        m = (blk or {}).get("measures", {}).get(n)
-                        r.append(f"{m['estimate_vs_tape']['mae']['value']:.2f} {VERDICT_MARK[m['estimate_vs_tape']['verdict']]}" if m else "withheld")
-                    rws.append(r)
-                rws.append(["**counts**", "", fmt_counts(counts(before)) if before else ""] + [fmt_counts(counts(b)) if b else "" for _, b in cols])
-                out += [f"#### {key} stand-ins, {HEIGHT_LABEL[mode]}, {sex}: MAE (cm) and verdict (m meets, u unresolved, x misses)", "", md(head, rws), ""]
+            out += [f"#### {HEIGHT_LABEL[mode]}, {sex}", "", md(["Measure", "Offset (tune half)", "After", "Offset taken off"], rws), ""]
+    rws = []
+    for s, block in full["synthetic"].items():
+        for k, a in block["estimators"]["full pipeline"].items():
+            o = block["estimators"]["offsets taken off"].get(k)
+            ch = block.get("offset_change", {}).get(k, {})
+            worse = sum(c["verdict"] == "worse" for c in ch.values())
+            rws.append(
+                [
+                    s,
+                    k,
+                    f"{mean_mae(a, None):.2f}",
+                    f"{mean_mae(o, None):.2f}" if o else "",
+                    f"{within(a, None)[0]} of {within(a, None)[1]}",
+                    f"{within(o, None)[0]} of {within(o, None)[1]}" if o else "",
+                    str(worse),
+                ]
+            )
+    out += [
+        "The same offsets on the synthetic held-out sets:",
+        "",
+        md(["Set", "Height/sex", "Mean MAE", "Mean MAE, offsets off", "Within target", "Within target, offsets off", "Measures worse"], rws),
+        "",
+    ]
     out += ["### Synthetic held-out sets", ""]
     for s, block in full["synthetic"].items():
         for k, after in block["estimators"]["full pipeline"].items():
@@ -807,26 +880,34 @@ def render_final(res: dict, steps: list[tuple[str, str]]) -> str:
             got, scored = within(after, None)
             bo = bs.get("old_truth", {}).get(k)
             bgot = within(bo, None) if bo else ("", "")
-            title = f"#### {s}, {HEIGHT_LABEL[mode]}, {sex}: answered {after['answered']} of {after['subjects']}"
-            out += [f"{title}; MAE within target on {got} of {scored} (before {bgot[0]} of {bgot[1]})", ""]
             ch = block.get("change", {}).get(k, {})
-            head = ["Measure", "Target (cm)", "Before, its own truth", "After, arms-down truth", "After", "Change [95% CI]", "Change"]
+            tally = {v: sum(c["verdict"] == v for c in ch.values()) for v in ("better", "no clear change", "worse", "definition changed")}
+            title = f"#### {s}, {HEIGHT_LABEL[mode]}, {sex}: answered {after['answered']} of {after['subjects']}"
+            title += f"; MAE within target on {got} of {scored} (before {bgot[0]} of {bgot[1]})"
+            out += [
+                title + f"; same truth: {tally['better']} better, {tally['no clear change']} no clear change, {tally['worse']} worse; {tally['definition changed']} redefined",
+                "",
+            ]
+            bn = bs.get("new_truth", {}).get(k)
             rws = []
             for n, e in after["measures"].items():
-                o = (bo or {}).get("measures", {}).get(n)
-                c = ch.get(n)
+                o, nn, c = (bo or {}).get("measures", {}).get(n), (bn or {}).get("measures", {}).get(n), ch.get(n)
                 rws.append(
                     [
                         f"`{n}`",
                         f"{e['target']:.1f}",
                         cell(o) if o else "",
+                        cell(nn) if nn else "",
                         cell(e),
                         e["verdict"],
-                        f"{c['change']:+.2f} [{c['ci'][0]:+.2f}, {c['ci'][1]:+.2f}]" if c else "",
+                        f"{c['change']:+.2f} [{c['ci'][0]:+.2f}, {c['ci'][1]:+.2f}]" if c and c["verdict"] != "definition changed" else "",
                         c["verdict"] if c else "",
                     ]
                 )
-            out += [md(head, rws), ""]
+            out += [
+                md(["Measure", "Target (cm)", "Before, its own truth", "Before, today's truth", "After, today's truth", "After", "Change, same truth [95% CI]", "Change"], rws),
+                "",
+            ]
     return "\n".join(out) + "\n"
 
 
@@ -843,25 +924,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--heights", nargs="+", default=["exact"])
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--workers", type=int, default=4)
-    p.add_argument("--self-offset", nargs=2, type=float, metavar=("WOMEN", "MEN"), help="the mean over-report of a reported height, for `self_corrected`")
+    p.add_argument("--self-offset", nargs=2, type=float, metavar=("WOMEN", "MEN"), help="the mean over-report of a reported height, for the corrected modes")
     c = sub.add_parser("compare")
     c.add_argument("--ansur", type=Path, required=True)
     c.add_argument("--fits", type=Path, required=True, help="the oracle fits' folder (fit_sample.json, fit_<run>_<sex>.jsonl)")
-    c.add_argument("--sets", type=Path, required=True, help="holds ansur432, ansur432-wide and synth-down/<set> (truth.json per subject)")
+    c.add_argument("--sets", type=Path, required=True, help=f"holds {STANDIN[0]} and SYNTH_DIR/<set> (truth.json per subject)")
+    c.add_argument("--synth-dir", default="synth-r3", help="the folder under --sets holding the synthetic sets taped under today's definitions")
     c.add_argument("--pred", type=Path, required=True, help="the predict outputs, <tag>-<set>.jsonl")
     c.add_argument("--models", nargs="+", required=True, help="TAG=MODEL_DIR")
-    c.add_argument("--before", nargs="*", help="STANDIN=FILE.jsonl: the full-pipeline estimates of the estimator before (dataset_validation.photos estimate)")
+    c.add_argument("--before", type=Path, help="the full-pipeline estimates of the estimator before on the stand-ins (dataset_validation.photos estimate)")
     c.add_argument("--before-synth", type=Path, help="the folder of the benchmark runs before, <set>-anny_fit_v1/subjects.csv")
     c.add_argument("--full-tag", help="the model whose full-pipeline runs --full and --full-synth hold")
-    c.add_argument("--full", nargs="*", help="STANDIN=FILE.jsonl: that model's full-pipeline estimates on the held-out half")
+    c.add_argument("--full", type=Path, help="that model's full-pipeline estimates on the stand-ins' scored half")
     c.add_argument("--full-synth", type=Path, help="the folder of its benchmark runs, <tag>-<set>/subjects.csv")
     c.add_argument("--out", type=Path, required=True)
     r = sub.add_parser("tables")
     r.add_argument("results", type=Path)
-    r.add_argument("--tag", required=True, help="the model whose per-measure tables are written")
-    r.add_argument("--tags", nargs="+", help="models shown side by side in the counts table (default: the one)")
     r.add_argument("--out", type=Path, required=True)
-    r.add_argument("--final", nargs="*", metavar="LABEL=TAG", help="the report's tables (needs a compare run with --full-tag): the fixes as LABEL=TAG, in order")
+    r.add_argument("--steps", nargs="+", required=True, metavar="LABEL=TAG:VARIANT", help="the fixes in order, each a model and its variant (training routes, tuned routes)")
     t = sub.add_parser("tune")
     t.add_argument("results", type=Path)
     t.add_argument("--tag", required=True)
@@ -885,16 +965,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.stage == "tables":
         res = json.loads(args.results.read_text(encoding="utf-8"))
-        if args.final is not None:
-            text = render_final(res, [tuple(x.split("=", 1)) for x in args.final])
-        else:
-            text = render(res, args.tag, args.tags or [args.tag])
-        args.out.write_text(text, encoding="utf-8")
+        if "full" not in res:
+            print("the tables need a compare run with --full-tag", file=sys.stderr)
+            return 1
+        steps = []
+        for x in args.steps:
+            label, rest = x.split("=", 1)
+            tag, variant = rest.split(":", 1)
+            steps.append((label, tag, variant))
+        args.out.write_text(render_final(res, steps), encoding="utf-8")
         print(f"wrote {args.out}", file=sys.stderr)
         return 0
     if args.stage == "tune":
         write_tuning(args.model, json.loads(args.results.read_text(encoding="utf-8")), args.tag)
-        print(f"wrote the weight gate into {args.model / 'meta.json'}", file=sys.stderr)
+        print(f"wrote the kept routes and the weight gate into {args.model / 'meta.json'}", file=sys.stderr)
         return 0
     return 2
 

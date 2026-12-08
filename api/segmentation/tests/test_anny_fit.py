@@ -189,9 +189,9 @@ def test_a_model_trained_on_an_earlier_definition_of_the_truth_is_not_loaded(tmp
         stub_model(tmp_path, definitions="2026-12-07: arms hanging")
 
 
-def gate_for(name: str, release: bool = True, share: float = 0.5, sd: float = 2.0) -> dict:
+def gate_for(name: str, release: bool = True, sd: float = 2.0) -> dict:
     """A weight gate whose guess for `name` is 100 cm at 170 cm and 70 kg, rising 1 cm a kilo."""
-    return {"sigmas": 3.0, "rules": {"women": {name: {"beta": [100.0, 0.0, 10.0], "sd": sd, "share": share, "release": release}}}}
+    return {"sigmas": 3.0, "rules": {"women": {name: {"beta": [100.0, 0.0, 10.0], "sd": sd, "release": release}}}}
 
 
 def test_without_a_typed_weight_the_gate_changes_nothing(tmp_path):
@@ -200,10 +200,10 @@ def test_without_a_typed_weight_the_gate_changes_nothing(tmp_path):
     assert gated.measures == plain and gated.withheld == []
 
 
-def test_a_typed_weight_moves_a_measure_towards_the_guess_by_its_share(tmp_path):
-    p = STUB_VALUE["hip"]
+def test_a_typed_weight_never_changes_a_released_measure(tmp_path):
+    plain = stub_model(tmp_path).fit(raw_of(), 170.0, "women").measures
     r = stub_model(tmp_path, gate=gate_for("hip", sd=50.0)).fit(raw_of(), 170.0, "women", weight_kg=72.0)  # the guess is 102 cm
-    assert r.measures["hip"] == pytest.approx(p + 0.5 * (102.0 - p)) and r.withheld == []
+    assert r.measures == plain and r.withheld == []
     assert set(r.measures) == set(TEMPLATES["women"]) and set(r.confidence) == set(r.measures)
 
 
@@ -215,6 +215,7 @@ def test_a_measure_the_gate_does_not_release_or_an_implausible_reading_is_withhe
     for value, kept in ((far, False), (near, True)):
         m, w = gated({"hip": value}, "women", 170.0, 70.0, gate_for("hip"))
         assert ("hip" in m) is kept and (w == []) is kept
+        assert m.get("hip", value) == value
 
 
 def test_a_model_without_its_envelope_is_not_loaded(tmp_path):

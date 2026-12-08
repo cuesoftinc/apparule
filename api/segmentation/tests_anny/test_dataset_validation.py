@@ -288,27 +288,74 @@ def _records(n: int, photo_noise: float, bias: float, seed: int = 3) -> tuple[li
     return recs, truths, model
 
 
-def test_the_gate_releases_a_reading_better_than_the_guess_and_moves_it_little():
+def test_the_gate_releases_a_reading_better_than_the_guess_and_never_changes_it():
     from dataset_validation import accuracy
 
     recs, truths, model = _records(400, photo_noise=0.5, bias=0.0)
     gate = accuracy.fit_gate(recs, truths, set(truths), model, "exact")
     rule = gate["rules"]["men"]["chest"]
-    assert rule["release"] and rule["share"] < 0.1 and rule["tune_mae_blend"] < rule["tune_mae_guess"]
+    assert rule["release"] and rule["tune_mae_photo"] < rule["tune_mae_guess"] and "share" not in rule
     out = accuracy.apply_gate(recs, truths, gate, "exact")
     kept = [r for r in out if "chest" in r["cm"]]
     assert len(kept) >= 0.98 * len(out)  # only a reading over three spreads from the guess is withheld
     assert all(r["withheld"] == ["chest"] for r in out if r not in kept)
+    by_id = {r["id"]: r["cm"]["chest"] for r in recs}
+    assert all(r["cm"]["chest"] == by_id[r["id"]] for r in kept)
 
 
 def test_the_gate_withholds_a_girth_the_photos_read_worse_than_the_guess():
     from dataset_validation import accuracy
 
-    recs, truths, model = _records(400, photo_noise=10.0, bias=6.0)  # a biased, noisy reading: the blend leans on the guess and cannot beat it
+    recs, truths, model = _records(400, photo_noise=10.0, bias=6.0)  # a biased, noisy reading cannot beat the guess
     gate = accuracy.fit_gate(recs, truths, set(truths), model, "exact")
     assert not gate["rules"]["men"]["chest"]["release"]
     out = accuracy.apply_gate(recs, truths, gate, "exact")
     assert all("chest" not in r["cm"] and r["withheld"] == ["chest"] for r in out)
+
+
+def test_a_proxy_girth_is_never_gated_since_the_guess_learnt_another_definition():
+    from dataset_validation import accuracy
+
+    assert set(accuracy.gated_names("men")) == {"chest", "hip", "thigh"}
+    assert set(accuracy.gated_names("women")) == {"bust", "hip", "thigh"}
+    recs, truths, model = _records(400, photo_noise=10.0, bias=6.0)
+    for r in recs:
+        r["cm"]["neck"] = r["cm"]["chest"]
+    for t in truths.values():
+        t["meta"]["ansur_cm"]["neck"] = t["meta"]["ansur_cm"]["chest"]
+    model["men"]["neck"] = model["men"]["chest"]
+    gate = accuracy.fit_gate(recs, truths, set(truths), model, "exact")
+    assert "neck" not in gate["rules"]["men"]
+    assert all("neck" in r["cm"] for r in accuracy.apply_gate(recs, truths, gate, "exact"))
+
+
+def test_offsets_are_learnt_on_the_tune_half_and_taken_off_by_height_and_sex():
+    from dataset_validation import accuracy
+
+    recs, truths, _ = _records(100, photo_noise=0.0, bias=2.5)
+    tune = set(list(truths)[:50])
+    off = accuracy.fit_offsets(recs, truths, tune)
+    assert off["exact/men"]["chest"] == pytest.approx(2.5)
+    fixed = accuracy.take_off(recs, off)
+    assert all(r["cm"]["chest"] == pytest.approx(truths[r["id"]]["meta"]["ansur_cm"]["chest"]) for r in fixed)
+    typed = accuracy.take_off([r | {"heights": "typed"} for r in recs], off, {"typed": "exact"})
+    assert typed[0]["cm"]["chest"] == pytest.approx(recs[0]["cm"]["chest"] - 2.5)
+
+
+def test_before_and_after_are_scored_on_one_truth_and_a_redefined_measure_gets_no_verdict():
+    from dataset_validation import accuracy
+
+    truths, before, after = {}, [], []
+    for i in range(40):
+        k = f"s{i:02d}"
+        front_chest = 103.0 if i == 0 else 100.0  # one body's landmark moved: the mean change stays under the threshold, the old truth is not used
+        truths[k] = {"sex": "men", "measures": {"chest": 100.0, "sleeve_length": 60.0}, "meta": {"measures_front": {"chest": front_chest, "sleeve_length": 57.0}}}
+        before.append({"id": k, "sex": "men", "status": "measured", "cm": {"chest": 101.0, "sleeve_length": 57.2}})
+        after.append({"id": k, "sex": "men", "status": "measured", "cm": {"chest": 100.5, "sleeve_length": 60.3}})
+    ch = accuracy.paired_change(before, after, truths)["exact/men"]
+    assert ch["chest"]["verdict"] == "better" and ch["chest"]["change"] == pytest.approx(-0.5)
+    assert ch["sleeve_length"]["verdict"] == "definition changed"
+    assert ch["sleeve_length"]["before_own_truth"] == pytest.approx(0.2) and ch["sleeve_length"]["after_own_truth"] == pytest.approx(0.3)
 
 
 def test_a_route_changes_only_when_it_beats_the_trained_one_on_the_tune_half_by_the_margin():

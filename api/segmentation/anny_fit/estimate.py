@@ -7,9 +7,9 @@ reads both photos' features (anny_fit/features.py) and predicts every measure di
 mean, whichever scored best on held-out training captures (never the benchmark sets).
 
 Every measure is taped with the arms hanging (anny_fit.tape), the way the truth it learnt is taped (meta `truth_pose`); a model whose truth was
-taped another way is not loaded. With a typed weight, each measure is moved towards the height-and-weight guess by the share the model's
-`weight_gate` gives it (fitted on real people's tape, dataset_validation/accuracy.py), and withheld when the gate does not release it or when
-the photo reading lies more than `sigmas` of the guess's spread from the guess: it could not be measured well.
+taped another way (`truth_pose`, `truth_definitions`) is not loaded. A typed weight never changes a number: the model's `weight_gate` (fitted on
+real people's tape, dataset_validation/accuracy.py) withholds a girth it does not release, or whose photo reading lies more than `sigmas`
+of the height-and-weight guess's spread from that guess: it could not be measured well.
 
 It fails closed. A capture is refused, with no measures, when one photo lies outside what the model was trained on whatever the other
 photo shows (anny_fit/envelope.py: arms beyond the trained angles, or a view unlike the training views), when the ensemble's members
@@ -167,7 +167,7 @@ class AnnyFit:
     def fit(self, raw: np.ndarray, height_cm: float, sex: str, obs: dict | None = None, weight_kg: float | None = None) -> CaptureFit:
         """`obs` is the two photos' observations (anny_fit/observations.py). Without them there is no body: the measures are the direct
         prediction alone, which is what a test or the training of the routes uses; the service always gives them. `weight_kg` is the
-        weight the person typed, if any: with the model's weight gate it blends and withholds measures (`gated`)."""
+        weight the person typed, if any: with the model's weight gate it withholds the girths that could not be measured well (`gated`)."""
         direct, fitted, spread = self.predict(raw, height_cm, sex)
         names = TEMPLATES[sex]
         agreement = capture_agreement(spread, names)
@@ -246,19 +246,14 @@ def weight_guess(rule: dict, height_cm: float, weight_kg: float) -> float:
 
 
 def gated(measures: dict[str, float], sex: str, height_cm: float, weight_kg: float, gate: dict) -> tuple[dict[str, float], list[str]]:
-    """The measures with a typed weight: each one the gate knows is moved by its `share` towards the guess, and withheld (listed, not
-    returned) where the gate does not `release` it or where the photo reading lies more than `sigmas` of the guess's spread from the guess.
-    A measure the gate has no rule for is returned as it is."""
+    """The measures with a typed weight: a measure the gate knows is withheld (listed, not returned) where the gate does not `release` it
+    or where the photo reading lies more than `sigmas` of the guess's spread from the guess; every other measure is returned unchanged."""
     rules = gate["rules"].get(sex, {})
     out, withheld = {}, []
     for n, p in measures.items():
         rule = rules.get(n)
-        if rule is None:
-            out[n] = p
-            continue
-        g = weight_guess(rule, height_cm, weight_kg)
-        if not rule["release"] or abs(p - g) > gate["sigmas"] * rule["sd"]:
+        if rule is not None and (not rule["release"] or abs(p - weight_guess(rule, height_cm, weight_kg)) > gate["sigmas"] * rule["sd"]):
             withheld.append(n)
             continue
-        out[n] = p + rule["share"] * (g - p)
+        out[n] = p
     return out, withheld
