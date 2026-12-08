@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Fails (exit 3) when a production deploy can run from anything but a published vX.Y.Z release tag on main, when the
+# production workflow names the staging environment or project, or when another workflow names the Production
+# environment or project. Exit 1 means it read nothing.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+
+prod=${PRODUCTION_WORKFLOW:-.github/workflows/release-production.yml}
+images=.github/scripts/production-release-images.sh
+target=.github/scripts/assert-production-target.sh
+[ -f "$prod" ] && [ -f "$images" ] && [ -f "$target" ] || { echo "missing $prod or its scripts" >&2; exit 1; }
+
+bad=0
+problem() { bad=$((bad + 1)); echo "$prod: $*"; }
+
+# The on: block is the release event alone, published releases only.
+on_block=$(awk '/^on:/ { inside = 1; next } inside && /^[^[:space:]#]/ { exit } inside { print }' "$prod")
+[ -n "$on_block" ] || problem "has no on: block"
+triggers=$(sed -nE 's/^  ([a-z_]+):.*/\1/p' <<<"$on_block" | sort -u | tr '\n' ' ')
+[ "$triggers" = "release " ] || problem "triggers on '${triggers% }', not the release event alone"
+grep -qE '^    types: \[released\]$' <<<"$on_block" || problem "release trigger is not types: [released]"
+
+# Every job carries the ref guard; only the deploy job holds credentials, in Production.
+jobs=0
+guarded=0
+while IFS= read -r line; do
+  if [[ "$line" =~ ^\ \ ([a-z][a-z0-9_-]*):$ ]]; then jobs=$((jobs + 1)); fi
+  if [[ "$line" =~ ^\ \ \ \ if:\ .*github\.event_name\ ==\ \'release\'.*startsWith\(github\.ref,\ \'refs/tags/v\'\) ]]; then
+    guarded=$((guarded + 1))
+  fi
+done < <(awk '/^jobs:/ { inside = 1; next } inside' "$prod")
+[ "$jobs" -gt 0 ] || problem "has no jobs"
+[ "$guarded" -eq "$jobs" ] || problem "$guarded of $jobs jobs carry the release-tag if: guard"
+environments=$(grep -cE '^    environment:' "$prod")
+grep -qE '^    environment: Production$' "$prod" || problem "no job runs in the Production environment"
+[ "$environments" -eq "$(grep -cE '^    environment: Production$' "$prod")" ] || problem "a job names an environment other than Production"
+id_tokens=$(grep -cE '^      id-token: write' "$prod")
+[ "$id_tokens" -eq "$environments" ] || problem "$id_tokens jobs mint a cloud token, $environments run in Production"
+grep -qiE 'sandbox|sandbox-e306a' "$prod" && problem "names the staging environment or project: $(grep -niE 'sandbox' "$prod" | head -n 1)"
+grep -qE '^  PRODUCTION_PROJECT: apparule-website$' "$prod" || problem "does not pin PRODUCTION_PROJECT to apparule-website"
+# shellcheck disable=SC2016 # literal text the workflow and script must hold
+grep -qF 'assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT"' "$prod" ||
+  problem "the deploy job does not assert its ref and project"
+first_auth=$(grep -n 'google-github-actions/auth' "$prod" | head -n 1 | cut -d: -f1)
+first_assert=$(grep -n 'assert-production-target.sh' "$prod" | head -n 1 | cut -d: -f1)
+[ -n "$first_auth" ] && [ -n "$first_assert" ] && [ "$first_assert" -lt "$first_auth" ] ||
+  problem "authenticates to Google Cloud before asserting the release target"
+# shellcheck disable=SC2016 # literal text the workflow and script must hold
+grep -qF 'production-release-images.sh "$RELEASE_TAG"' "$prod" || problem "does not resolve the staging-tested digests"
+grep -qF '^v[0-9]+\.[0-9]+\.[0-9]+$' "$images" || problem "$images does not hold the vX.Y.Z tag pattern"
+# shellcheck disable=SC2016 # literal text the workflow and script must hold
+grep -qF 'merge-base --is-ancestor "$commit" refs/remotes/origin/main' "$images" || problem "$images does not require the tag on main"
+grep -qF '^v[0-9]+\.[0-9]+\.[0-9]+$' "$target" || problem "$target does not hold the vX.Y.Z tag pattern"
+
+# No other workflow reaches production.
+shopt -s nullglob
+others=0
+for file in .github/workflows/*.yml .github/workflows/*.yaml; do
+  [ "$file" = "$prod" ] && continue
+  others=$((others + 1))
+  if grep -nE 'environment:[[:space:]]*Production|name:[[:space:]]*Production|apparule-website' "$file" >/dev/null; then
+    bad=$((bad + 1))
+    echo "$file: names the Production environment or project: $(grep -nE 'environment:[[:space:]]*Production|name:[[:space:]]*Production|apparule-website' "$file" | head -n 1)"
+  fi
+done
+
+echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production) and $others other workflows, $bad problems"
+[ "$jobs" -gt 0 ] && [ "$others" -gt 0 ] || { echo "read no production jobs or no other workflows" >&2; exit 1; }
+[ "$bad" -eq 0 ] || exit 3

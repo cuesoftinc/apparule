@@ -72,6 +72,12 @@ jobs:
       - name: Test deploy scripts
         run: make test-deploy-scripts
 
+      - name: Check the production release trigger
+        run: make check-production-release
+
+      - name: Test production release scripts
+        run: make test-production-release-scripts
+
   credential-scripts:
     name: scripts · no secret in a command's arguments
     runs-on: ubuntu-latest

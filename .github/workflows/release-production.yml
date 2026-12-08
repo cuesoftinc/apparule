@@ -1,0 +1,179 @@
+# Release to production: API services only, in apparule-website (docs/deploy-runbook.md §8).
+#
+# Fires on a published GitHub release (never a draft or prerelease) whose tag is vX.Y.Z on a commit of main. It builds
+# nothing: it promotes the exact digests the newest staging release (release.yml) built and verified, and refuses when
+# api/ changed after that staging run. The web app is not here: the stack keeps its rollouts disabled and the owner
+# starts the production web rollout (cuesoft-iac stacks/Pulumi.apparule.yaml, backend apparule-website).
+name: release-production
+
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+env:
+  # The one project this workflow may deploy to; the Production environment's GCP_PROJECT_ID must name it.
+  PRODUCTION_PROJECT: apparule-website
+
+jobs:
+  promote:
+    name: production · tested images
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.tested.outputs.version }}
+      tested: ${{ steps.tested.outputs.tested }}
+      common: ${{ steps.tested.outputs.common }}
+      moderation: ${{ steps.tested.outputs.moderation }}
+      uploads: ${{ steps.tested.outputs.uploads }}
+      segmentation: ${{ steps.tested.outputs.segmentation }}
+      commerce: ${{ steps.tested.outputs.commerce }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # The tag is vX.Y.Z on main and staging ran this api tree; otherwise nothing reaches production.
+      - name: Find the digests staging tested
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/production-release-images.sh "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: deploy · Cloud Run (Production)
+    needs: promote
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: Production
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation: no JSON keys
+    env:
+      REGION: ${{ vars.GCP_REGION }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      VERSION: ${{ needs.promote.outputs.version }}
+      # The production project's Artifact Registry repository (cuesoft-iac artifactRegistry), copied into below.
+      COMMON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.promote.outputs.common }}
+      MODERATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-moderation@${{ needs.promote.outputs.moderation }}
+      UPLOADS: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-uploads@${{ needs.promote.outputs.uploads }}
+      SEGMENTATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-segmentation@${{ needs.promote.outputs.segmentation }}
+      COMMERCE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-commerce@${{ needs.promote.outputs.commerce }}
+    steps:
+      - name: Checkout deploy scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Check the release targets production
+        run: .github/scripts/assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT"
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          token_format: access_token
+
+      - name: Setup gcloud
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Log in to Artifact Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # Tags are <version>-<digest12>; the registry keeps every v-prefixed tag, so each release stays restorable.
+      - name: Copy the tested images to Artifact Registry
+        run: .github/scripts/copy-to-artifact-registry.sh "$VERSION" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE"
+
+      # Deploy by digest from Artifact Registry; each service is read back before the next one starts.
+      # common first: it runs the database migrations on start.
+      - name: Deploy api-common
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --project "$PROJECT" --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      - name: Read back api-common
+        run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-common "$COMMON"
+
+      # moderation before uploads: the gateway asks it before it stores anything.
+      - name: Deploy api-moderation
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --project "$PROJECT" --region "$REGION" --image "$MODERATION" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      - name: Read back api-moderation
+        run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-moderation "$MODERATION"
+
+      - name: Deploy api-uploads
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --project "$PROJECT" --region "$REGION" --image "$UPLOADS" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      - name: Read back api-uploads
+        run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-uploads "$UPLOADS"
+
+      - name: Deploy api-segmentation
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --project "$PROJECT" --region "$REGION" --image "$SEGMENTATION" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      - name: Read back api-segmentation
+        run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-segmentation "$SEGMENTATION"
+
+      - name: Deploy api-commerce
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --project "$PROJECT" --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      - name: Read back api-commerce
+        run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-commerce "$COMMERCE"
+
+      # The release is proven only when all five still serve it together and common answers /ready.
+      - name: Read back the release
+        run: |
+          .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE"
+          url=$(gcloud run services describe apparule-api-common --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
+          curl -fsS --max-time 30 --retry 5 --retry-all-errors "$url/ready" && echo
+
+      - name: Write the release version to Datadog
+        env:
+          DATADOG_RELEASE_LOOKUP_API_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_API_KEY }}
+          DATADOG_RELEASE_LOOKUP_APP_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_APP_KEY }}
+        run: .github/scripts/datadog-release-version.sh ready "$VERSION" "$PROJECT" apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce
+
+      - name: Summarise the release
+        env:
+          TESTED: ${{ needs.promote.outputs.tested }}
+        run: |
+          {
+            echo "### Production release ${VERSION}"
+            echo ""
+            echo "- Commit: \`${GITHUB_SHA}\`; images from the staging release of \`${TESTED}\`"
+            echo "- Project: \`${PROJECT}\`; every service Ready on its new revision with DD_VERSION=${VERSION}"
+            echo "- Not done here: the web rollout (backend apparule-website) and resuming the sweeps (docs/deploy-runbook.md §9.2)"
+          } >> "$GITHUB_STEP_SUMMARY"
