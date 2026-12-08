@@ -122,9 +122,18 @@ describe("LandingPage", () => {
         column.links.length,
       );
     }
-    expect(footer).toHaveTextContent(
+    // the C39 line word for word, both Cuesoft Inc. links to cuesoft.io
+    const legal = footer.querySelector("[data-footer-legal]");
+    expect(legal?.textContent).toBe(
       "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.",
     );
+    const company = within(legal as HTMLElement).getAllByRole("link", {
+      name: "Cuesoft Inc.",
+    });
+    expect(company.map((a) => a.getAttribute("href"))).toEqual([
+      "https://cuesoft.io",
+      "https://cuesoft.io",
+    ]);
   });
 
   it("shows prices with the symbol, never a currency code (C60)", () => {

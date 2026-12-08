@@ -311,3 +311,215 @@ test(`G3 ${EDITION}: nothing overflows sideways from 320 to 1920`, async ({
   expect(out).toEqual([]);
   await context.close();
 });
+
+// P10, the footer (spec C85 P10): on the landing grid, the brand block and
+// every link column start and end on the columns the spec names for the band
+// and edition; link rows are 44 tall with their text (and each heading's) on
+// the column edge; the rhythm is 64 on top, 48 below, 32 from the brand to
+// the stacked columns, 40 to the hairline and 24 to the legal line; the legal
+// line is ruling C39 word for word with both Cuesoft Inc. links; and nothing
+// in the footer animates, moves or transitions anything but colour.
+const C39 =
+  "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.";
+
+/** The first column (1-based) and the span of each footer block, per band. */
+function footerSpans(width: number) {
+  const os = EDITION === "open-source";
+  if (width >= 1180)
+    return {
+      brand: [1, 4],
+      columns: (os ? [5, 7, 9, 11] : [7, 9, 11]).map((s) => [s, 2]),
+      stacked: false,
+    };
+  if (width >= 834)
+    return {
+      brand: [1, 8],
+      columns: (os ? [1, 3, 5, 7] : [1, 3, 5]).map((s) => [s, 2]),
+      stacked: true,
+    };
+  // from 744 to 833 a quarter is narrower than the longest link: halves
+  if (width >= 744)
+    return {
+      brand: [1, 8],
+      columns: (os ? [1, 5, 1, 5] : [1, 5, 1]).map((s) => [s, 4]),
+      stacked: true,
+    };
+  return {
+    brand: [1, 4],
+    columns: (os ? [1, 3, 1, 3] : [1, 3, 1]).map((s) => [s, 2]),
+    stacked: true,
+  };
+}
+
+function measureFooter(args: {
+  cols: number;
+  gutter: number;
+  spans: ReturnType<typeof footerSpans>;
+  c39: string;
+}) {
+  const out: string[] = [];
+  const counts = { blocks: 0, links: 0, headings: 0, elements: 0, legal: 0 };
+  const footer = document.querySelector<HTMLElement>(".landing footer");
+  const grid = footer?.querySelector<HTMLElement>(
+    '.ln-grid[data-grid="footer"]',
+  );
+  if (!footer || !grid)
+    return { counts, out: ["no footer on the landing grid"] };
+  const g = grid.getBoundingClientRect();
+  const col = (g.width - (args.cols - 1) * args.gutter) / args.cols;
+  const x = (n: number) => g.left + (n - 1) * (col + args.gutter);
+  const span = (el: Element, what: string, [start, n]: number[]) => {
+    counts.blocks += 1;
+    const b = el.getBoundingClientRect();
+    const right = x(start + n - 1) + col;
+    if (Math.abs(b.left - x(start)) > 1 || Math.abs(b.right - right) > 1)
+      out.push(
+        `${what} runs ${b.left.toFixed(1)} to ${b.right.toFixed(1)}, not cols ${start} to ${start + n - 1} (${x(start).toFixed(1)} to ${right.toFixed(1)})`,
+      );
+    return b;
+  };
+
+  // the blocks on their columns
+  const brand = grid.querySelector("[data-footer-brand]");
+  const columns = [...grid.querySelectorAll("[data-footer-column]")];
+  if (!brand) out.push("no brand block");
+  if (columns.length !== args.spans.columns.length)
+    out.push(
+      `${columns.length} link columns, not ${args.spans.columns.length}`,
+    );
+  const b = brand ? span(brand, "brand block", args.spans.brand) : null;
+  const tops = columns.map((c, i) => {
+    const r = span(
+      c,
+      `column ${c.getAttribute("data-footer-column")}`,
+      args.spans.columns[i] ?? [0, 0],
+    );
+    return r.top;
+  });
+  // the brand beside the columns at desktop, 32 above them where they stack
+  if (b && tops.length) {
+    const first = Math.min(...tops);
+    if (!args.spans.stacked && Math.abs(first - b.top) > 1)
+      out.push(
+        `columns start at ${first.toFixed(1)}, not on the brand's top ${b.top.toFixed(1)}`,
+      );
+    if (args.spans.stacked && Math.abs(first - b.bottom - 32) > 1)
+      out.push(
+        `columns start ${(first - b.bottom).toFixed(1)} below the brand, not 32`,
+      );
+  }
+
+  // link rows 44 tall; link and heading text on the column edge
+  for (const c of columns) {
+    const edge = c.getBoundingClientRect().left;
+    const heading = c.firstElementChild;
+    if (heading) {
+      counts.headings += 1;
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      const left = range.getBoundingClientRect().left;
+      if (Math.abs(left - edge) > 1)
+        out.push(
+          `heading "${heading.textContent}" starts at ${left.toFixed(1)}, not ${edge.toFixed(1)}`,
+        );
+    }
+    for (const a of c.querySelectorAll("a")) {
+      counts.links += 1;
+      const r = a.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(a);
+      const text = range.getBoundingClientRect();
+      if (Math.abs(r.height - 44) > 0.5)
+        out.push(
+          `"${a.textContent}" row is ${r.height.toFixed(1)} tall, not 44`,
+        );
+      if (Math.abs(text.left - edge) > 1)
+        out.push(
+          `"${a.textContent}" text starts at ${text.left.toFixed(1)}, not ${edge.toFixed(1)}`,
+        );
+      if (Math.abs(edge - r.left - 8) > 1)
+        out.push(
+          `"${a.textContent}" fill starts ${(edge - r.left).toFixed(1)} before the edge, not 8`,
+        );
+    }
+  }
+
+  // the rhythm
+  const fs = getComputedStyle(footer);
+  if (parseFloat(fs.paddingTop) !== 64 || parseFloat(fs.paddingBottom) !== 48)
+    out.push(
+      `footer padding is ${fs.paddingTop} / ${fs.paddingBottom}, not 64px / 48px`,
+    );
+  const hr = footer.querySelector("hr");
+  const legal = footer.querySelector<HTMLElement>("[data-footer-legal]");
+  if (!hr || !legal) out.push("no hairline or legal line");
+  else {
+    const h = hr.getBoundingClientRect();
+    const l = legal.getBoundingClientRect();
+    if (Math.abs(h.top - g.bottom - 40) > 1)
+      out.push(
+        `hairline is ${(h.top - g.bottom).toFixed(1)} below the columns, not 40`,
+      );
+    if (Math.abs(l.top - h.bottom - 24) > 1)
+      out.push(
+        `legal line is ${(l.top - h.bottom).toFixed(1)} below the hairline, not 24`,
+      );
+    // C39, word for word, with both Cuesoft Inc. links to cuesoft.io
+    counts.legal += 1;
+    const text = (legal.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (text !== args.c39) out.push(`legal line reads "${text}"`);
+    const links = [...legal.querySelectorAll("a")].filter(
+      (a) =>
+        a.textContent === "Cuesoft Inc." &&
+        a.getAttribute("href") === "https://cuesoft.io",
+    );
+    if (links.length !== 2)
+      out.push(`legal line has ${links.length} Cuesoft Inc. links, not 2`);
+  }
+
+  // nothing moves: no animation, no transform, colour-only transitions
+  const colour = new Set(["color", "background-color", "border-color"]);
+  for (const el of [footer, ...footer.querySelectorAll("*")]) {
+    counts.elements += 1;
+    const cs = getComputedStyle(el);
+    const label = `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 24)}"`;
+    if (el.getAnimations().length) out.push(`${label} animates`);
+    if (cs.transform !== "none")
+      out.push(`${label} has transform ${cs.transform}`);
+    if (cs.opacity !== "1") out.push(`${label} has opacity ${cs.opacity}`);
+    const props = cs.transitionProperty.split(",").map((p) => p.trim());
+    const durations = cs.transitionDuration
+      .split(",")
+      .map((d) => parseFloat(d));
+    props.forEach((p, i) => {
+      const d = durations[i % durations.length] ?? 0;
+      if (d > 0 && !colour.has(p)) out.push(`${label} transitions ${p}`);
+    });
+  }
+  return { counts, out };
+}
+
+for (const width of [834, 744, 1440, 1180, 393] as const)
+  test(`P10 ${EDITION} ${VIEWS[width].name}: the footer on its columns, rows and rhythm, the C39 line, colour-only`, async ({
+    browser,
+  }) => {
+    const view = VIEWS[width];
+    const { context, page } = await newView(browser, view, "light");
+    await noWebGL(page);
+    await openLanding(page);
+    await page.locator("footer").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(800);
+    const result = await page.evaluate(measureFooter, {
+      ...band(width),
+      spans: footerSpans(width),
+      c39: C39,
+    });
+    console.info(
+      `P10 ${EDITION} ${view.name}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
+    );
+    const empty = Object.entries(result.counts)
+      .filter(([, n]) => n === 0)
+      .map(([rule]) => `footer.${rule} read 0 items`);
+    expect([...empty, ...result.out]).toEqual([]);
+    await context.close();
+  });

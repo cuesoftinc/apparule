@@ -6,20 +6,46 @@ import { CONTROL, EDGE, STATE, ty } from "./landing-type";
 import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
 
-// Landing Footer (Figma): brand block and three link columns (Explore, Legal,
-// Help), a hairline, then the legal line (ruling C39). Nothing in the footer
-// moves; its links change colour only. A link's text sits on its column
-// edge and its hover fill reaches 8 px past it (EDGE.link).
+// Landing Footer (spec C85 P10): on the landing grid, the brand block, then
+// the link columns (Explore, Legal, Help, and Open Source in that edition),
+// a hairline, then the legal line (ruling C39). Padding 64 on top and 48
+// below; 32 between the brand and the columns where they stack, 40 to the
+// hairline, 24 to the legal line. Link rows are 44 tall, their text on the
+// column edge and their hover fill 8 px past it (EDGE.link). Nothing in the
+// footer moves; its links change colour only.
+
+// Column spans per band, in column order: halves of 4 under 744, quarters of
+// 8 from 834, pairs of 12 from 1180. From 744 to 833 a quarter (151 at 744)
+// is narrower than the longest link, so the columns take the phone's halves.
+const COLUMN_SPANS = {
+  commercial: [
+    "col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[1/3] min-[1180px]:col-[7/9]",
+    "col-[3/5] min-[744px]:col-[5/9] min-[834px]:col-[3/5] min-[1180px]:col-[9/11]",
+    "col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[5/7] min-[1180px]:col-[11/13]",
+  ],
+  openSource: [
+    "col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[1/3] min-[1180px]:col-[5/7]",
+    "col-[3/5] min-[744px]:col-[5/9] min-[834px]:col-[3/5] min-[1180px]:col-[7/9]",
+    "col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[5/7] min-[1180px]:col-[9/11]",
+    "col-[3/5] min-[744px]:col-[5/9] min-[834px]:col-[7/9] min-[1180px]:col-[11/13]",
+  ],
+} as const;
+
 export function LandingFooter() {
   const { legal } = FOOTER;
-  const columns = isOpenSourceEdition()
+  const openSource = isOpenSourceEdition();
+  const columns = openSource
     ? [...FOOTER.columns, OPEN_SOURCE_FOOTER_COLUMN]
     : FOOTER.columns;
+  const spans = openSource ? COLUMN_SPANS.openSource : COLUMN_SPANS.commercial;
   return (
-    <footer className="border-t border-ln-line bg-ln-ground py-10">
-      <Container className="flex flex-col gap-8">
-        <div className="flex flex-col justify-between gap-8 lg:flex-row">
-          <div className="flex flex-col items-start gap-2">
+    <footer className="bg-ln-ground pt-16 pb-12">
+      <Container>
+        <div className="ln-grid gap-y-8" data-grid="footer">
+          <div
+            data-footer-brand=""
+            className="col-[1/-1] flex flex-col items-start gap-2 min-[1180px]:col-[1/5]"
+          >
             <a
               href="#top"
               aria-label="Apparule, back to the top"
@@ -31,65 +57,57 @@ export function LandingFooter() {
               {FOOTER.tagline}
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-x-4">
-            {columns.map((column) => (
-              <nav
-                key={column.heading}
-                aria-label={column.heading}
-                className="flex flex-col gap-1"
-              >
-                <p className={clsx(ty("label"), "py-1")}>{column.heading}</p>
-                <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                  {column.links.map((link) => (
-                    <li key={link.label}>
-                      <a
-                        href={link.href}
-                        className={clsx(
-                          ty("footerLink"),
-                          "block rounded-lg px-2 py-3",
-                          EDGE.link,
-                          CONTROL,
-                          STATE.link,
-                        )}
-                      >
-                        {link.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ))}
-          </div>
-        </div>
-        <hr className="m-0 h-px border-0 bg-ln-line" />
-        <div
-          className={clsx(
-            ty("caption"),
-            "flex flex-col justify-between gap-2 min-[744px]:flex-row",
-          )}
-        >
-          <p className="m-0">
-            {legal.before}
-            <a
-              href={legal.href}
-              target="_blank"
-              rel="noreferrer"
-              className={clsx("rounded-sm", CONTROL, STATE.ghost)}
+          {columns.map((column, i) => (
+            <nav
+              key={column.heading}
+              aria-label={column.heading}
+              data-footer-column={column.heading}
+              className={clsx("flex flex-col gap-1", spans[i])}
             >
-              {legal.company}
-            </a>
-            {legal.middle}
-            <a
-              href={legal.href}
-              target="_blank"
-              rel="noreferrer"
-              className={clsx("rounded-sm", CONTROL, STATE.ghost)}
-            >
-              {legal.company}
-            </a>
-            {legal.after}
-          </p>
+              <p className={clsx(ty("label"), "py-1")}>{column.heading}</p>
+              <ul className="m-0 flex list-none flex-col p-0">
+                {column.links.map((link) => (
+                  <li key={link.label}>
+                    <a
+                      href={link.href}
+                      className={clsx(
+                        ty("footerLink"),
+                        "block rounded-lg px-2 py-3",
+                        EDGE.link,
+                        CONTROL,
+                        STATE.link,
+                      )}
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
+        <hr className="m-0 mt-10 h-px border-0 bg-ln-line" />
+        <p data-footer-legal="" className={clsx(ty("caption"), "m-0 mt-6")}>
+          {legal.before}
+          <a
+            href={legal.href}
+            target="_blank"
+            rel="noreferrer"
+            className={clsx("rounded-sm", CONTROL, STATE.ghost)}
+          >
+            {legal.company}
+          </a>
+          {legal.middle}
+          <a
+            href={legal.href}
+            target="_blank"
+            rel="noreferrer"
+            className={clsx("rounded-sm", CONTROL, STATE.ghost)}
+          >
+            {legal.company}
+          </a>
+          {legal.after}
+        </p>
       </Container>
     </footer>
   );
