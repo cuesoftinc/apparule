@@ -284,6 +284,35 @@ describe("FaqSection", () => {
     expect(second).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("keeps every answer in the page, closed panels collapsed to 0fr and inert, in 200 ms or less", async () => {
+    const { container } = render(<FaqSection />);
+    const panels = [
+      ...container.querySelectorAll<HTMLElement>("[data-faq-panel]"),
+    ];
+    expect(panels).toHaveLength(FAQ.items.length);
+    expect(panels[0]).toHaveClass("grid-rows-[1fr]");
+    expect(panels[0]).not.toHaveAttribute("inert");
+    for (const panel of panels.slice(1)) {
+      expect(panel).toHaveClass("grid-rows-[0fr]", "opacity-0");
+      expect(panel).toHaveAttribute("inert");
+    }
+    for (const panel of panels) {
+      expect(panel.className).toMatch(
+        /transition-\[grid-template-rows,opacity\]/,
+      );
+      const ms = Number(/\bduration-(\d+)\b/.exec(panel.className)?.[1]);
+      expect(ms).toBeGreaterThan(0);
+      expect(ms).toBeLessThanOrEqual(200);
+      expect(panel.className).toMatch(/motion-reduce:transition-none/);
+    }
+    await userEvent.click(
+      screen.getByRole("button", { name: FAQ.items[2].question }),
+    );
+    expect(panels[2]).toHaveClass("grid-rows-[1fr]", "opacity-100");
+    expect(panels[2]).not.toHaveAttribute("inert");
+    expect(panels[0]).toHaveAttribute("inert");
+  });
+
   it("renders all five questions", () => {
     render(<FaqSection />);
     expect(
