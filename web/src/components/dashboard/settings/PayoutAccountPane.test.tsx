@@ -168,7 +168,7 @@ describe("PayoutAccountPane", () => {
     );
     expect(
       screen.getByRole("link", { name: "Contact Support" }),
-    ).toHaveAttribute("href", "https://clients.cuesoft.io");
+    ).toHaveAttribute("href", "/support");
   });
 
   it("says an account the API never pays can't take payout details, with nothing to retry", async () => {

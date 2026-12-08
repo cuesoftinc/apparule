@@ -18,6 +18,10 @@ import { RunwayVideo } from "./RunwayVideo";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
+import { DeleteAccountPage } from "./DeleteAccountPage";
+import { PublicPage } from "./PublicPage";
+import { FactList, InfoCard, LinkList, Steps, TextLink } from "./PublicParts";
+import { SupportPage } from "./SupportPage";
 import {
   DESIGNER_FEATURES,
   HERO_DESIGNER,
@@ -287,6 +291,27 @@ const PARTS: Record<string, ReactElement> = {
   FinalCallSection: <FinalCallSection />,
   OpenSourceSections: <OpenSourceSections />,
   LandingPage: <LandingPage today="2026-12-06" />,
+  PublicPage: <PublicPage>content</PublicPage>,
+  InfoCard: (
+    <InfoCard icon="user" title="Title" body="Body">
+      <Steps steps={["One", "Two"]} />
+    </InfoCard>
+  ),
+  Steps: <Steps steps={["One", "Two"]} />,
+  FactList: <FactList facts={[{ title: "Title", body: "Body" }]} />,
+  TextLink: (
+    <TextLink href="mailto:hello@cuesoft.io">hello@cuesoft.io</TextLink>
+  ),
+  LinkList: (
+    <LinkList
+      links={[
+        { title: "Linked", body: "Body", href: "/support" },
+        { title: "Plain", body: "Body" },
+      ]}
+    />
+  ),
+  DeleteAccountPage: <DeleteAccountPage />,
+  SupportPage: <SupportPage />,
 };
 
 // Drawn inside the stories, never on their own.

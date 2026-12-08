@@ -57,4 +57,24 @@ describe("SignInGate (flows/auth.md §2)", () => {
     expect(replace).toHaveBeenCalledWith("/dashboard");
     expect(screen.queryByText("CTA")).not.toBeInTheDocument();
   });
+
+  it("signed_in replaces to the same-site path it was given", () => {
+    useAuthMock.mockReturnValue({ status: "signed_in" });
+    render(
+      <SignInGate redirectTo="/dashboard/settings/account/delete">
+        <p>CTA</p>
+      </SignInGate>,
+    );
+    expect(replace).toHaveBeenCalledWith("/dashboard/settings/account/delete");
+  });
+
+  it("signed_in never follows another site", () => {
+    useAuthMock.mockReturnValue({ status: "signed_in" });
+    render(
+      <SignInGate redirectTo="https://evil.example/">
+        <p>CTA</p>
+      </SignInGate>,
+    );
+    expect(replace).toHaveBeenCalledWith("/dashboard");
+  });
 });

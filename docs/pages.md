@@ -46,7 +46,7 @@ embedded at the public `/docs/api` route — the footer Docs column's
 
 Desktop adaptation of the mobile IA (design.md §2 layout). Left rail: Home,
 Explore, Create, Orders, Vault, Profile, Settings; bottom of rail: theme
-toggle, support (`clients.cuesoft.io`).
+toggle, support (`/support`, the Apparule support page).
 
 ### B1 `/app` — Feed
 - Story rail (fresh outfits from followed designers, MI-8) above feed.

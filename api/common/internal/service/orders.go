@@ -298,7 +298,7 @@ func (s *Services) Cancel(ctx context.Context, p *Principal, id string) (*model.
 			return err
 		}
 		return s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
-			fmt.Sprintf("%s cancelled request #%s", o.Customer.Username, o.OrderNumber), &model.Actor{Username: o.Customer.Username})
+			fmt.Sprintf("%s cancelled request #%s", o.Customer.Username, o.OrderNumber), &model.Actor{Username: o.Customer.Username, AccountID: o.CustomerAccountID})
 	})
 }
 
@@ -329,7 +329,7 @@ func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCent
 			return err
 		}
 		return s.partyNote(ctx, tx, o, o.CustomerAccountID, "quote",
-			fmt.Sprintf("%s quoted your request #%s", o.Designer.Username, o.OrderNumber), &model.Actor{Username: o.Designer.Username})
+			fmt.Sprintf("%s quoted your request #%s", o.Designer.Username, o.OrderNumber), &model.Actor{Username: o.Designer.Username, AccountID: o.DesignerAccountID})
 	})
 }
 
@@ -344,7 +344,7 @@ func (s *Services) Decline(ctx context.Context, p *Principal, id, reason string)
 			return err
 		}
 		return s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change",
-			fmt.Sprintf("%s declined request #%s", o.Designer.Username, o.OrderNumber), &model.Actor{Username: o.Designer.Username})
+			fmt.Sprintf("%s declined request #%s", o.Designer.Username, o.OrderNumber), &model.Actor{Username: o.Designer.Username, AccountID: o.DesignerAccountID})
 	})
 }
 
@@ -367,7 +367,7 @@ func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status strin
 				text += " — " + *change.Tracking
 			}
 		}
-		return s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change", text, &model.Actor{Username: o.Designer.Username})
+		return s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change", text, &model.Actor{Username: o.Designer.Username, AccountID: o.DesignerAccountID})
 	})
 }
 
@@ -779,9 +779,9 @@ func (s *Services) PayoutAccount(ctx context.Context, p *Principal) (*model.Payo
 
 var ErrBadSignature = errors.New("bad webhook signature")
 
-// ReceiveWebhook verifies Paystack's signature, stores the raw event before
-// anything acts on it, and hands it to commerce with the order its
-// reference names (a lookup, not a decision).
+// ReceiveWebhook verifies Paystack's signature, stores the event's money
+// fields before anything acts on it, and hands them to commerce with the
+// order its reference names (a lookup, not a decision).
 func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature string) error {
 	if s.Config.Paystack.SecretKey == "" {
 		return ErrBadSignature
@@ -829,10 +829,8 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 				return err
 			}
 		}
-		payload := json.RawMessage(evt.Data)
-		if len(payload) == 0 || payload[0] != '{' {
-			payload = json.RawMessage(`{}`)
-		}
+		// Commerce gets what was stored: the money fields, nothing that names the payer.
+		payload := repository.MoneyFields(evt.Data)
 		msg := map[string]any{
 			"provider_event_id": id, "provider": "paystack", "event": evt.Event,
 			"received_at": received.UTC().Format(time.RFC3339Nano), "payload": payload, "order": order,
