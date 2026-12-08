@@ -167,6 +167,10 @@ test.describe("order panes", () => {
       }
       const thumb = await box(page, `${detail} a[aria-label^="Order"] img`);
       const notice = await box(page, "[data-testid=order-banner]");
+      const noticeIcon = await box(page, "[data-testid=order-banner] svg");
+      expect(Math.abs(noticeIcon.x - left), "notice glyph").toBeLessThanOrEqual(
+        1,
+      );
       const timeline = await box(page, "[data-testid=order-timeline]");
       const action = await box(page, "[data-testid^=order-action-]");
       for (const [name, b] of [
@@ -462,6 +466,12 @@ test("1440: a wide order card keeps the status beside its price", async ({
 });
 
 test.describe("money panes in Settings", () => {
+  // A suite that ran first may have made the buyer a designer.
+  test.beforeEach(async ({ request }) => {
+    const res = await request.post("/api/mock/v1/testing/reset");
+    expect(res.ok()).toBe(true);
+  });
+
   test("1280: designer onboarding marks the pane on screen", async ({
     page,
   }) => {

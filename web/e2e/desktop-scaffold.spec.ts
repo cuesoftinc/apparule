@@ -398,7 +398,7 @@ test("the check reads a drill-in arrow by its visible glyph", async ({
   // a drill-in whose arrow keeps its svg box, not its glyph, on the edge
   await signIn(page, DESIGNER);
   await page.goto("/dashboard/ads/receipts");
-  await expect(page.locator("[data-page-header] h1")).toBeVisible();
+  await expect(page.getByTestId("receipt-row").first()).toBeVisible();
   expect(faults(1440, "default", await read(page), true)).toEqual([]);
   expect(faults(1440, "default", await read(page), false).join("\n")).toContain(
     "a back arrow on a page the rail opens",
