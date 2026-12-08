@@ -1,8 +1,10 @@
 "use client";
 
 // Notifications controller — activity list + unread badge (MI-16: badge
-// clears on visit via markAllRead).
-import { useCallback, useEffect, useMemo, useState } from "react";
+// clears on visit via markAllRead). Every mounted instance (the rail's dot,
+// the Notifications screen) hears a markAllRead, so the dot clears with the
+// visit.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Notification, NotificationKind } from "@/models";
 import { notificationsRepo } from "@/models/repositories/notifications-repo";
 import { useOnBlockChange } from "./block-events";
@@ -14,10 +16,21 @@ export const ORDER_NOTIFICATION_KINDS: readonly NotificationKind[] = [
   "payout",
 ];
 
+const readBus = new EventTarget();
+
+function markLocalRead(list: Notification[], at: string): Notification[] {
+  return list.map((n) => (n.read_at === null ? { ...n, read_at: at } : n));
+}
+
 export function useNotifications() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The rows unread when this instance first loaded: the screen's New group
+  // for the visit, though the visit marks them read.
+  const [unreadAtLoad, setUnreadAtLoad] = useState<ReadonlySet<string> | null>(
+    null,
+  );
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
   // promise callbacks; reload() re-arms loading from event handlers.
@@ -26,6 +39,13 @@ export function useNotifications() {
       notificationsRepo.list().then(
         (page) => {
           setNotifications(page.items);
+          setUnreadAtLoad(
+            (prev) =>
+              prev ??
+              new Set(
+                page.items.filter((n) => n.read_at === null).map((n) => n.id),
+              ),
+          );
           setError(null);
           setLoading(false);
         },
@@ -85,11 +105,20 @@ export function useNotifications() {
     }
   }, [notifications]);
 
+  const own = useRef<EventTarget>(new EventTarget());
+  useEffect(() => {
+    const self = own.current;
+    const handler = (event: Event) => {
+      if ((event as CustomEvent<EventTarget>).detail === self) return;
+      setNotifications((prev) => markLocalRead(prev, new Date().toISOString()));
+    };
+    readBus.addEventListener("read-all", handler);
+    return () => readBus.removeEventListener("read-all", handler);
+  }, []);
+
   const markAllRead = useCallback(async () => {
-    const now = new Date().toISOString();
-    setNotifications((prev) =>
-      prev.map((n) => (n.read_at === null ? { ...n, read_at: now } : n)),
-    );
+    setNotifications((prev) => markLocalRead(prev, new Date().toISOString()));
+    readBus.dispatchEvent(new CustomEvent("read-all", { detail: own.current }));
     try {
       await notificationsRepo.markRead();
     } catch {
@@ -99,6 +128,7 @@ export function useNotifications() {
 
   return {
     notifications,
+    unreadAtLoad,
     unreadCount,
     ordersBadge,
     loading,
