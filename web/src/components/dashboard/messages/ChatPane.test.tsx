@@ -20,9 +20,10 @@ vi.mock("../toast-context", () => ({
   useToasts: () => ({ showToast }),
   useOptionalToasts: () => ({ showToast }),
 }));
+const block = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/controllers/use-moderation", () => ({
   useReport: () => ({ submitting: false, fileReport: vi.fn() }),
-  useBlock: () => ({ working: false, block: vi.fn() }),
+  useBlock: () => ({ working: false, block }),
 }));
 vi.mock("@/controllers/use-shared-post", () => ({
   useSharedPost: () => ({ post: null, loading: false }),
@@ -324,6 +325,20 @@ describe("ChatPane", () => {
     expect(screen.getByTestId("block-dialog")).toHaveTextContent(
       "Block Nneka Obi?",
     );
+  });
+
+  it("a direct Block from the header tells staff it came from this conversation", async () => {
+    block.mockClear();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Block" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Block Nneka Obi" }),
+    );
+    expect(block).toHaveBeenCalledWith("nneka", {
+      kind: "conversation",
+      id: "c1",
+    });
   });
 
   it("Report in the header menu reports the conversation", async () => {

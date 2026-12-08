@@ -405,6 +405,7 @@ export function ChatPane({ id }: { id: string }) {
           open={blockOpen}
           onOpenChange={setBlockOpen}
           target={blockTarget}
+          from={{ kind: "conversation", id }}
           onBlocked={() => router.replace("/dashboard/messages")}
         />
       ) : null}
