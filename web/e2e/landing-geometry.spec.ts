@@ -8,8 +8,9 @@
 // start on one top and end on one bottom (±0.5); a `[data-fit]` frame holds
 // no space below its own content (±1), so a block that ends with another
 // ends because its parts fit it, never because one was stretched; no text
-// is cut short (an ellipsis that shows); no section lead leaves one word
-// alone on its last line; every `[data-device]` is at least its band
+// is cut short (an ellipsis that shows); no section lead or card caption
+// leaves one word alone on its last line, and no title a short one; every
+// snap row that scrolls has Page Dots under it; every `[data-device]` is at least its band
 // size (§1.7: single 340, 300, 260; pair 300, 280, 260, at desktop
 // min(300, (span - gaps) / n) of its row; never under 260) and no row of
 // devices scrolls at desktop; every child of a `.ln-grid[data-grid]` starts and ends on a column line (±1), centred in its
@@ -60,6 +61,8 @@ function measure(args: {
     fits: 0,
     textCuts: 0,
     headerLines: 0,
+    titleLines: 0,
+    snapRows: 0,
     devices: 0,
     gridItems: 0,
     centred: 0,
@@ -249,6 +252,75 @@ function measure(args: {
       out.push(
         `${name(el)} "${(el.textContent ?? "").trim().slice(0, 40)}": its last line holds one word`,
       );
+  }
+
+  // titles and card captions: never a short word alone on the last line. A
+  // title is balanced by its role; where its column cannot hold it on one
+  // line and its last word is long ("Get Your / Measurements"), that word
+  // may close it, but never one under half the widest line ("Sponsored").
+  // A title of three words or fewer has no other balanced split than two
+  // and one ("A Runway / Walk"), so only longer titles are held to it. Card
+  // captions are prose: never one word alone at all.
+  const titleSel = [
+    ".landing h2",
+    ".landing h3",
+    ".landing [data-trust-title]",
+    ".landing [data-faq-question]",
+  ].join(", ");
+  const captionSel = ".landing article > p";
+  for (const el of document.querySelectorAll<HTMLElement>(
+    `${titleSel}, ${captionSel}`,
+  )) {
+    if (!shown(el) || el.closest("[data-menu]")) continue;
+    const words: DOMRect[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (const m of text.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        const at = m.index ?? 0;
+        range.setStart(node, at);
+        range.setEnd(node, at + m[0].length);
+        const r = range.getClientRects()[0];
+        if (r) words.push(r);
+      }
+    }
+    if (words.length < 2) continue;
+    counts.titleLines += 1;
+    const lines = new Map<number, { left: number; right: number; n: number }>();
+    for (const w of words) {
+      const key =
+        [...lines.keys()].find((t) => Math.abs(t - w.top) < 2) ?? w.top;
+      const line = lines.get(key) ?? { left: w.left, right: w.right, n: 0 };
+      line.left = Math.min(line.left, w.left);
+      line.right = Math.max(line.right, w.right);
+      line.n += 1;
+      lines.set(key, line);
+    }
+    if (lines.size < 2) continue;
+    const ordered = [...lines.entries()].sort((a, b) => a[0] - b[0]);
+    const last = ordered[ordered.length - 1][1];
+    if (last.n !== 1) continue;
+    const widest = Math.max(...ordered.map(([, l]) => l.right - l.left));
+    const caption = el.matches(captionSel);
+    if (caption || (words.length > 3 && last.right - last.left < widest / 2))
+      out.push(
+        `${name(el)} "${(el.textContent ?? "").trim().slice(0, 40)}": its last line holds one ${caption ? "" : "short "}word`,
+      );
+  }
+
+  // every snap row that scrolls has its Page Dots under it (§1.6)
+  for (const row of document.querySelectorAll<HTMLElement>(
+    ".landing [data-snap-row]",
+  )) {
+    if (!shown(row)) continue;
+    counts.snapRows += 1;
+    if (row.dataset.snapRow !== "scrolls") continue;
+    const dots = row.parentElement?.querySelector<HTMLElement>(
+      ":scope > [data-page-dots]",
+    );
+    if (!dots || getComputedStyle(dots).visibility === "hidden")
+      out.push(`${name(row)}: a snap row that scrolls has no Page Dots`);
   }
 
   // every device at least its band size: at desktop a device in a row is
@@ -466,9 +538,16 @@ const C39 =
 
 type FooterLayout =
   | { kind: "lines"; brand: number[]; columns: number[][]; stacked: boolean }
-  | { kind: "even" | "fit"; brand: number[]; count: number; stacked: true };
+  | { kind: "even"; brand: number[]; count: number; stacked: true };
 
-/** Where the spec places each footer block, per band and edition. */
+/**
+ * Where each footer block sits, per band and edition, so every link takes one
+ * line ("Age and parent consent" is about 158 px): commercial is three equal
+ * thirds across the whole tablet band; open source is two columns of four
+ * (cols 1 to 4 and 5 to 8) until 834, where a two-column span holds it, then
+ * cols 1 to 2, 3 to 4, 5 to 6 and 7 to 8; phones take two columns from 375
+ * and one under it.
+ */
 function footerLayout(width: number): FooterLayout {
   const os = EDITION === "open-source";
   if (width >= 1180)
@@ -478,25 +557,33 @@ function footerLayout(width: number): FooterLayout {
       columns: (os ? [5, 7, 9, 11] : [7, 9, 11]).map((s) => [s, 2]),
       stacked: false,
     };
+  if (width >= 744 && !os)
+    return { kind: "even", brand: [1, 8], count: 3, stacked: true };
   if (width >= 834)
     return {
       kind: "lines",
       brand: [1, 8],
-      columns: (os ? [1, 3, 5, 7] : [1, 3, 5]).map((s) => [s, 2]),
+      columns: [1, 3, 5, 7].map((s) => [s, 2]),
       stacked: true,
     };
-  // a two-column span (151 at 744) is narrower than the longest link
   if (width >= 744)
     return {
-      kind: os ? "fit" : "even",
+      kind: "lines",
       brand: [1, 8],
-      count: os ? 4 : 3,
+      columns: [1, 5, 1, 5].map((s) => [s, 4]),
+      stacked: true,
+    };
+  if (width >= 375)
+    return {
+      kind: "lines",
+      brand: [1, 4],
+      columns: (os ? [1, 3, 1, 3] : [1, 3, 1]).map((s) => [s, 2]),
       stacked: true,
     };
   return {
     kind: "lines",
     brand: [1, 4],
-    columns: (os ? [1, 3, 1, 3] : [1, 3, 1]).map((s) => [s, 2]),
+    columns: (os ? [1, 1, 1, 1] : [1, 1, 1]).map((s) => [s, 4]),
     stacked: true,
   };
 }
@@ -761,12 +848,22 @@ function measureFooter(args: {
   return { counts, out, height: footer.getBoundingClientRect().height };
 }
 
-for (const width of [834, 744, 1440, 1180, 393] as const)
+/** The design views, then the band edges and small phones where the columns change (a band rule a pixel short once collapsed them at 833). */
+const FOOTER_VIEWS = [
+  ...([834, 744, 1440, 1180, 393] as const).map((w) => VIEWS[w]),
+  ...[320, 360, 374, 375, 743, 833, 1179].map((width) => ({
+    ...(width < 744 ? VIEWS[393] : width < 1180 ? VIEWS[834] : VIEWS[1180]),
+    name: `${width} edge`,
+    width,
+  })),
+];
+
+for (const view of FOOTER_VIEWS)
   for (const theme of THEMES)
-    test(`P10 ${EDITION} ${VIEWS[width].name} ${theme}: the footer on its columns, rows, lines, type and rhythm, the C39 line, colour-only`, async ({
+    test(`P10 ${EDITION} ${view.name} ${theme}: the footer on its columns, rows, lines, type and rhythm, the C39 line, colour-only`, async ({
       browser,
     }) => {
-      const view = VIEWS[width];
+      const width = view.width;
       const { context, page } = await newView(browser, view, theme);
       await noWebGL(page);
       await openLanding(page);
