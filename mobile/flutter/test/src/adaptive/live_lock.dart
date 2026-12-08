@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
@@ -16,12 +17,12 @@ import 'package:material_ui/material_ui.dart' show Image, Scaffold, Theme;
 /// not let a centred phone column under it pass, buttons keep their
 /// designed size, and wide crops keep a person's head.
 
-/// The share of a page's content bands that must reach both sides.
-const double kEdgeShare = 0.5;
+/// The share of a page's content bands that must reach a side.
+const double kEdgeShare = 0.6;
 
 /// The height of one band of the page the reach is read over: a field, a
 /// row of cards, a part of a picture.
-const int _band = 200;
+const int _band = 100;
 
 /// A band spanning this share of the room beside the rail reaches both
 /// sides even when one end stands inside a pane (copy centred beside a
@@ -29,9 +30,10 @@ const int _band = 200;
 const double _span = 0.88;
 
 /// How far a page's content reaches across it, read in bands [_band] high:
-/// the share of bands holding content whose content runs from within the
-/// page margin of the left edge (or the rail) to within the margin of the
-/// right edge, or spans [_span] of the room.
+/// the share of bands holding content whose content reaches within the
+/// page margin of the left edge (or the rail) or of the right edge, or
+/// spans [_span] of the room, rather than standing clear of both as a
+/// centred column does.
 typedef EdgeReach = ({double share, int bands});
 
 int _rgb(Color c) =>
@@ -56,6 +58,12 @@ Future<EdgeReach> measureEdgeReach(WidgetTester tester) async {
     final box = tester.renderObject<RenderBox>(rails.first);
     start = (box.localToGlobal(Offset.zero).dx + box.size.width).ceil();
   }
+  // A detail pane's own leading edge counts as a side: its content starts
+  // at the pane's 16 px margin.
+  final panes = <int>[
+    for (final e in find.byType(PaneBack).evaluate())
+      (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dx.round(),
+  ];
   late Uint8List rgba;
   late int width;
   late int height;
@@ -96,14 +104,20 @@ Future<EdgeReach> measureEdgeReach(WidgetTester tester) async {
     }
     if (last < 0) continue;
     bands++;
-    final both = first <= start + allowed && last >= width - allowed;
-    if (both || last - first >= room * _span) reaching++;
+    // A band is a centred column when its content stands clear of both
+    // margins; a list pane, a picture or a field reaching either side
+    // belongs to a layout that fills the window.
+    final reaches =
+        first <= start + allowed ||
+        last >= width - allowed ||
+        panes.any((p) => first >= p && first <= p + 16 + 2);
+    if (reaches || last - first >= room * _span) reaching++;
   }
   return (share: reaching / (bands == 0 ? 1 : bands), bands: bands);
 }
 
 /// Fails when less than [kEdgeShare] of the page's bands of content reach
-/// both sides: a centred column under a full-width header or cover.
+/// a side: a centred column under a full-width header or cover.
 Future<void> expectContentReachesEdges(
   WidgetTester tester, {
   required String reason,
@@ -115,7 +129,7 @@ Future<void> expectContentReachesEdges(
     greaterThanOrEqualTo(kEdgeShare),
     reason:
         '$reason: only ${(reach.share * 100).round()}% of the page reaches '
-        'both margins (a centred column)',
+        'a margin (the rest is a centred column)',
   );
 }
 
