@@ -103,8 +103,20 @@ authorization_code, given_name, family_name}` takes the state (a second use
   `{access_token, expires_in}` and the session cookie, as the emailed code's
   verify does. Neither Apple flow carries the emailed code's device proof:
   Apple's own sign-in is the person check. Without `APPLE_BUNDLE_IDS` both
-  answer `503 apple_native_unavailable` and the app falls back to the web
-  flow; the dev build and Android always use the web flow.
+  answer `503 apple_native_unavailable`; the dev build and Android always use
+  the web flow. The app never depends on the API shipping first: whenever the
+  native path cannot finish, it runs the web flow instead and shows no error.
+  That covers an API without these routes (it sends them through the auth
+  middleware, which answers `401 unauthenticated`), `503
+  apple_native_unavailable`, a sheet that fails (a build without the
+  capability gets `ASAuthorizationError.unknown`), and a code exchange that
+  fails for any reason (`401 sso_failed` when the key is not set up for the
+  App ID, an expired state, a timeout). Only outcomes the web flow would end
+  in too are shown: a closed sheet, no network, `429 rate_limited` (both
+  starts share one meter), `403 account_disabled` and `409 account_conflict`.
+  Each native failure is logged by `common` (`apple native: ...`), which is
+  where a key set up wrongly shows; the Apple account steps are in the deploy
+  runbook, section 2.1.
 - Local proof without Apple keys: `make apple-issuer` runs a test-only Apple
   (not part of the production image); it prints the `APPLE_*` settings.
 - `GET /api/v1/auth/providers` (public, no session, cacheable for a minute)

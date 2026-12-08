@@ -98,6 +98,51 @@ Google sign-in only (X-1). `common` runs the OAuth flow itself (flows/auth.md
 
 `common` needs no service-account JSON for sign-in.
 
+### 2.1 Sign in with Apple (web and the iPhone and iPad sheet)
+
+`common` runs both Apple flows itself (flows/auth.md, Sign in with Apple): the
+web page flow with a Services ID, and the store app's system sheet with the
+app's bundle id.
+One Sign in with Apple key signs the client secret for both, which Apple
+accepts only when the Services ID and the key are grouped under the app's App
+ID. These steps are done by a person in the Apple Developer account of team
+`NRV8VYHXC8` (Certificates, Identifiers & Profiles); no API does them.
+
+1. **Identifiers → App IDs → `io.cuesoft.apparule`.** Turn on the Sign in
+   with Apple capability and choose **Enable as a primary App ID**. Save; Apple
+   then invalidates the App Store distribution profile, so the next archive
+   (automatic signing) makes a new one carrying
+   `com.apple.developer.applesignin`. The archive step fails while the
+   entitlement is missing (mobile-release.md §1).
+2. **Identifiers → Services IDs → the Services ID in `APPLE_CLIENT_ID`.** In
+   its Sign in with Apple configuration choose `io.cuesoft.apparule` as the
+   **Primary App ID** (this groups the two), register each web origin that
+   serves sign-in as a domain, and add its return URL, the web origin plus
+   `/api/v1/auth/sso/apple/callback` (for example
+   `https://apparule.cuesoft.io/api/v1/auth/sso/apple/callback`), equal to
+   `APPLE_REDIRECT_URI`.
+3. **Keys → the key in `APPLE_KEY_ID`.** It has Sign in with Apple enabled
+   and, under Configure, `io.cuesoft.apparule` as its **Primary App ID**. A key
+   configured for another primary App ID signs a secret Apple refuses for the
+   bundle id, so every native code exchange answers `401 sso_failed` (logged
+   as `apple native: exchange code`); the app then falls back to the web flow,
+   so sign-in keeps working, but through the browser. A key's primary App ID
+   cannot be changed: make a new key under the right App ID and replace
+   `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`.
+4. **Settings on `common`** (§6, through the IaC that owns them):
+   `APPLE_CLIENT_ID`, `APPLE_TEAM_ID` (`NRV8VYHXC8`), `APPLE_KEY_ID`,
+   `APPLE_PRIVATE_KEY`, `APPLE_REDIRECT_URI`, and
+   `APPLE_BUNDLE_IDS=io.cuesoft.apparule`, which turns the native flow on.
+   Without it the native start answers `503 apple_native_unavailable` and the
+   app uses the web flow.
+5. **Check on a device**: a signed store build (TestFlight) on an iPhone and
+   an iPad against the deployment shows the system sheet, signs in, and leaves
+   no `apple native:` error in `common`'s logs.
+
+The app and the API ship in either order: an API without the native routes
+answers `401 unauthenticated`, and the app runs the web flow (flows/auth.md,
+Sign in with Apple).
+
 ## 3. Managed data services
 
 ### 3.1 Postgres

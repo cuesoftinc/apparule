@@ -152,21 +152,96 @@ void main() {
     expect(finish.containsKey('family_name'), isFalse);
   });
 
+  // The deployed API without the native routes sends them through its auth
+  // middleware (router.go `root.Handle("/api/v1/", auth(api))`), which
+  // answers a signed-out call with this body.
+  Map<String, Object> unauthenticated() => {
+    'error': {
+      'code': 'unauthenticated',
+      'message': 'Sign in to continue',
+      'details': <String, Object>{},
+    },
+  };
+  ResponseBody Function() refusal(int status, String code) =>
+      () => _json(status, {
+        'error': {'code': code},
+      });
+  ResponseBody Function() thrown(DioExceptionType type) =>
+      () => throw DioException(
+        requestOptions: RequestOptions(),
+        type: type,
+      );
+
+  Future<void> expectBrowserHandoff({required int sheetUses}) async {
+    final session = await build().signInWithApple();
+    expect(session.uid, 'acct-1');
+    expect(sheet.nonces, hasLength(sheetUses));
+    expect(Uri.parse(browserUrls.single).path, '/api/v1/auth/sso/apple');
+    verify(() => persistence.writeSessionToken('tok-web')).called(1);
+    verifyNever(() => persistence.writeSessionToken('tok-1'));
+  }
+
   for (final (name, reply) in [
     (
-      'answers apple_native_unavailable',
-      () => _json(503, {
-        'error': {'code': 'apple_native_unavailable'},
-      }),
+      'has no native route yet (401 unauthenticated)',
+      () => _json(401, unauthenticated()),
     ),
-    ('has no native route', () => _json(404, {})),
+    ('has no route at all (404)', () => _json(404, {})),
+    ('has the path for another method (405)', () => _json(405, {})),
+    (
+      'answers apple_native_unavailable',
+      refusal(503, 'apple_native_unavailable'),
+    ),
+    ('refuses the start (403 csrf_rejected)', refusal(403, 'csrf_rejected')),
+    ('cannot store the state (503)', refusal(503, 'sso_unavailable')),
+    ('fails (500)', refusal(500, 'internal')),
+    ('answers no state', () => _json(200, {'nonce': 'nonce-1'})),
+    ('answers no nonce', () => _json(200, {'state': 'state-1'})),
+    ('answers slowly', thrown(DioExceptionType.receiveTimeout)),
   ]) {
-    test('a server that $name gets the browser handoff', () async {
+    test('a start that $name gets the browser, no error', () async {
       startReply = reply;
-      final session = await build().signInWithApple();
-      expect(session.uid, 'acct-1');
-      expect(sheet.nonces, isEmpty);
-      expect(Uri.parse(browserUrls.single).path, '/api/v1/auth/sso/apple');
+      await expectBrowserHandoff(sheetUses: 0);
+    });
+  }
+
+  for (final (name, reply) in [
+    (
+      'the key cannot redeem (401 sso_failed)',
+      refusal(401, 'sso_failed'),
+    ),
+    ('the token is refused', refusal(401, 'apple_token_invalid')),
+    ('the state expired', refusal(401, 'expired_state')),
+    (
+      'the server lost the native flow',
+      refusal(503, 'apple_native_unavailable'),
+    ),
+    ('no session could be issued', refusal(503, 'sso_unavailable')),
+    ('the server failed', refusal(500, 'internal')),
+    ('there is no access token', () => _json(200, {'expires_in': 900})),
+    ('the answer is slow', thrown(DioExceptionType.receiveTimeout)),
+    ('the request is slow', thrown(DioExceptionType.sendTimeout)),
+  ]) {
+    test('a code exchange where $name gets the browser, no error', () async {
+      finishReply = reply;
+      await expectBrowserHandoff(sheetUses: 1);
+      expect(adapter.requests.map((r) => r.path).take(2), [
+        _startPath,
+        _finishPath,
+      ]);
+    });
+  }
+
+  for (final (name, failure) in [
+    ('fails (no capability)', PlatformException(code: 'unknown')),
+    ('fails', PlatformException(code: 'failed')),
+    ('returns nothing', PlatformException(code: 'NO_CREDENTIAL')),
+    ('has no handler', MissingPluginException()),
+  ]) {
+    test('a sheet that $name gets the browser, no error', () async {
+      sheet.failure = failure;
+      await expectBrowserHandoff(sheetUses: 1);
+      expect(adapter.requests.map((r) => r.path), isNot(contains(_finishPath)));
     });
   }
 
@@ -184,40 +259,37 @@ void main() {
       failsWith(AuthErrorCode.canceled),
     );
     expect(adapter.requests.map((r) => r.path), [_startPath]);
+    expect(browserUrls, isEmpty);
     verifyNever(() => persistence.writeSessionToken(any()));
   });
 
-  test('a sheet failure is unknown, never the browser', () async {
-    sheet.failure = PlatformException(code: 'failed');
+  test('no network is the offline notice, never the browser', () async {
+    startReply = thrown(DioExceptionType.connectionError);
     await expectLater(
       build().signInWithApple(),
-      failsWith(AuthErrorCode.unknown),
+      failsWith(AuthErrorCode.network),
     );
     expect(browserUrls, isEmpty);
   });
 
   test('a start that is rate limited says so', () async {
-    startReply = () => _json(429, {
-      'error': {'code': 'rate_limited'},
-    });
+    startReply = refusal(429, 'rate_limited');
     await expectLater(
       build().signInWithApple(),
       failsWith(AuthErrorCode.rateLimited),
     );
     expect(sheet.nonces, isEmpty);
+    expect(browserUrls, isEmpty);
   });
 
   for (final (status, code, expected) in [
     (409, 'account_conflict', AuthErrorCode.accountConflict),
     (403, 'account_disabled', AuthErrorCode.userDisabled),
-    (401, 'apple_token_invalid', AuthErrorCode.unknown),
-    (401, 'expired_state', AuthErrorCode.unknown),
   ]) {
     test('a $status $code finish is ${expected.name}', () async {
-      finishReply = () => _json(status, {
-        'error': {'code': code},
-      });
+      finishReply = refusal(status, code);
       await expectLater(build().signInWithApple(), failsWith(expected));
+      expect(browserUrls, isEmpty);
       verifyNever(() => persistence.writeSessionToken(any()));
     });
   }

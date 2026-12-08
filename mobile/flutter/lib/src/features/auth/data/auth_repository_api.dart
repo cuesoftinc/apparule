@@ -54,9 +54,14 @@ Future<String> _defaultWebAuthenticate({
 /// /api/v1/auth/sso/apple/native/start` gives a single-use state and the
 /// nonce the sheet signs into its identity token, then `POST
 /// /api/v1/auth/sso/apple/native {state, identity_token, authorization_code,
-/// given_name, family_name}` returns the same `access_token`. A server
-/// without the native flow (`404`, or `503 apple_native_unavailable`) gets
-/// the browser handoff instead, as Android and the dev build always do.
+/// given_name, family_name}` returns the same `access_token`. The app never
+/// depends on the API shipping first: whenever the native path cannot finish
+/// (an API without the route answers `401 unauthenticated`, a server without
+/// it configured `503 apple_native_unavailable`, a sheet or code exchange that
+/// fails for any other reason) the browser handoff runs instead, with no
+/// error shown, as Android and the dev build always do. Only outcomes the
+/// browser would end in too are shown: a closed sheet, no network, a rate
+/// limit, and a disabled or conflicting account.
 ///
 /// `proof` is the device check ([AppIntegrity]): a Play Integrity token on
 /// Android, an App Attest assertion on iPhone, each bound to that binding. A
@@ -135,60 +140,39 @@ class AuthRepositoryApi implements AuthRepository {
   @override
   Future<AuthSession> signInWithApple() async {
     if (await _nativeApple.available()) {
-      final start = await _startNativeApple();
-      if (start != null) return _finishNativeApple(start);
+      final session = await _tryNativeApple();
+      if (session != null) return session;
     }
     return _signInWithProvider(_appleStartPath);
   }
 
-  /// The native start's state and nonce, or null when this server has no
-  /// native flow and the browser handoff should run instead.
-  Future<({String state, String nonce})?> _startNativeApple() async {
+  /// The native sign-in's session, or null when it could not finish and the
+  /// browser handoff should run instead. Throws only the outcomes the browser
+  /// would end in as well ([_nativeAnswer]).
+  Future<AuthSession?> _tryNativeApple() async {
+    final String token;
     try {
-      final response = await _dio.post<Map<String, dynamic>>(
+      final start = await _dio.post<Map<String, dynamic>>(
         _appleNativeStartPath,
       );
-      final state = response.data?['state'];
-      final nonce = response.data?['nonce'];
+      final state = start.data?['state'];
+      final nonce = start.data?['nonce'];
       if (state is! String ||
           state.isEmpty ||
           nonce is! String ||
           nonce.isEmpty) {
-        throw const AuthException(
-          AuthErrorCode.unknown,
-          'Apple start returned no state',
-        );
-      }
-      return (state: state, nonce: nonce);
-    } on DioException catch (error) {
-      final status = error.response?.statusCode;
-      final detail = _errorBody(error)?['error'];
-      final code = detail is Map ? detail['code'] : null;
-      if (status == 404 ||
-          (status == 503 && code == 'apple_native_unavailable')) {
         return null;
       }
-      throw _mapNativeDio(error);
-    }
-  }
-
-  Future<AuthSession> _finishNativeApple(
-    ({String state, String nonce}) start,
-  ) async {
-    final NativeAppleCredential credential;
-    try {
-      credential = await _nativeApple.signIn(start.nonce);
-    } on NativeAppleCanceled {
-      throw const AuthException(AuthErrorCode.canceled);
-    } on PlatformException catch (error) {
-      throw AuthException(AuthErrorCode.unknown, error.code);
-    }
-    final String token;
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
+      final NativeAppleCredential credential;
+      try {
+        credential = await _nativeApple.signIn(nonce);
+      } on NativeAppleCanceled {
+        throw const AuthException(AuthErrorCode.canceled);
+      }
+      final finish = await _dio.post<Map<String, dynamic>>(
         _appleNativePath,
         data: {
-          'state': start.state,
+          'state': state,
           'identity_token': credential.identityToken,
           'authorization_code': credential.authorizationCode,
           if (credential.givenName != null) 'given_name': credential.givenName,
@@ -197,16 +181,19 @@ class AuthRepositoryApi implements AuthRepository {
         },
         options: Options(contentType: Headers.jsonContentType),
       );
-      final value = response.data?['access_token'];
-      if (value is! String || value.isEmpty) {
-        throw const AuthException(
-          AuthErrorCode.unknown,
-          'Apple sign-in returned no access token',
-        );
-      }
+      final value = finish.data?['access_token'];
+      if (value is! String || value.isEmpty) return null;
       token = value;
+    } on AuthException {
+      rethrow;
     } on DioException catch (error) {
-      throw _mapNativeDio(error);
+      final answer = _nativeAnswer(error);
+      if (answer != null) throw answer;
+      return null;
+    } on Object {
+      // The sheet's own failures (a missing capability is ASAuthorizationError
+      // unknown) and anything else the native path throws.
+      return null;
     }
     return _adoptToken(token);
   }
@@ -478,21 +465,35 @@ class AuthRepositoryApi implements AuthRepository {
     return _mapDio(error);
   }
 
-  /// The native Apple endpoints answer refusals with JSON statuses, the
-  /// same codes the browser flow carries in its redirect.
-  static AuthException _mapNativeDio(DioException error) {
-    if (error.type == DioExceptionType.badResponse) {
-      final detail = _errorBody(error)?['error'];
-      final code = detail is Map ? detail['code'] : null;
-      final mapped = switch ((error.response?.statusCode, code)) {
-        (403, 'account_disabled') => AuthErrorCode.userDisabled,
-        (409, 'account_conflict') => AuthErrorCode.accountConflict,
-        (429, _) => AuthErrorCode.rateLimited,
-        _ => null,
-      };
-      if (mapped != null) return AuthException(mapped, _apiMessage(error));
+  /// What the native endpoints answered that the browser flow would answer
+  /// too, so it is shown instead of a second sign-in: no network, a rate
+  /// limit (both starts share one meter), and the server's decision about
+  /// the account. Null for everything else, which the browser handoff retries.
+  static AuthException? _nativeAnswer(DioException error) {
+    switch (error.type) {
+      case DioExceptionType.connectionError:
+      case DioExceptionType.connectionTimeout:
+        return AuthException(AuthErrorCode.network, error.message);
+      case DioExceptionType.badResponse:
+        final detail = _errorBody(error)?['error'];
+        final code = detail is Map ? detail['code'] : null;
+        final mapped = switch ((error.response?.statusCode, code)) {
+          (403, 'account_disabled') => AuthErrorCode.userDisabled,
+          (409, 'account_conflict') => AuthErrorCode.accountConflict,
+          (429, _) => AuthErrorCode.rateLimited,
+          _ => null,
+        };
+        return mapped == null
+            ? null
+            : AuthException(mapped, _apiMessage(error));
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.transformTimeout:
+      case DioExceptionType.cancel:
+      case DioExceptionType.unknown:
+        return null;
     }
-    return _mapDio(error);
   }
 
   static String? _apiMessage(DioException error) {
