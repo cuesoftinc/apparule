@@ -4,7 +4,12 @@
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
 import type { Comment, Post } from "../entities/post";
-import { pollUntil, uploadWithTicket, type UploadTicket } from "./upload";
+import {
+  pollUntil,
+  throughColdStart,
+  uploadWithTicket,
+  type UploadTicket,
+} from "./upload";
 
 interface MediaBatch {
   id: string;
@@ -75,6 +80,8 @@ export const postsRepo = {
       onProgress?: (fraction: number) => void;
       /** The file is up and the gate is judging it. */
       onChecking?: () => void;
+      /** The safety check is starting after a quiet spell; the file goes again. */
+      onSafetyCheckStarting?: () => void;
     } = {},
   ): Promise<{ id: string; url: string }> => {
     const kind = options.kind ?? "post";
@@ -83,10 +90,10 @@ export const postsRepo = {
         method: "POST",
         json: { kind, count: 1 },
       });
-      await uploadWithTicket(
-        batch.upload!,
-        [["images", image]],
-        options.onProgress,
+      const upload = batch.upload!;
+      await throughColdStart(
+        () => uploadWithTicket(upload, [["images", image]], options.onProgress),
+        options.onSafetyCheckStarting,
       );
       options.onChecking?.();
       const ready = await pollUntil(
@@ -103,11 +110,15 @@ export const postsRepo = {
     form.set("image", image);
     form.set("kind", kind);
     if (options.durationMs) form.set("duration_ms", String(options.durationMs));
-    const uploaded = await apiFetch<{ id: string; url: string }>("/v1/media", {
-      method: "POST",
-      body: form,
-      onUploadProgress: options.onProgress,
-    });
+    const uploaded = await throughColdStart(
+      () =>
+        apiFetch<{ id: string; url: string }>("/v1/media", {
+          method: "POST",
+          body: form,
+          onUploadProgress: options.onProgress,
+        }),
+      options.onSafetyCheckStarting,
+    );
     options.onChecking?.();
     return uploaded;
   },

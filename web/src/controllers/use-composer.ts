@@ -105,6 +105,8 @@ export function useComposer({
   const [dropError, setDropError] = useState<string | null>(null);
   const [phase, setPhase] = useState<PublishPhase>("idle");
   const [fraction, setFraction] = useState(0);
+  // The safety check is starting after a quiet spell; the photo goes again.
+  const [safetyStarting, setSafetyStarting] = useState(false);
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const run = useRef(0);
@@ -223,11 +225,18 @@ export function useComposer({
     for (const photo of photos) {
       if (uploaded.get(photo.localId)) continue;
       try {
-        const result = await postsRepo.uploadMedia(photo.file, {
-          onProgress: (share) => {
-            if (live()) setFraction((done + share * photo.file.size) / total);
-          },
-        });
+        const result = await postsRepo
+          .uploadMedia(photo.file, {
+            onProgress: (share) => {
+              if (live()) setFraction((done + share * photo.file.size) / total);
+            },
+            onSafetyCheckStarting: () => {
+              if (live()) setSafetyStarting(true);
+            },
+          })
+          .finally(() => {
+            if (live()) setSafetyStarting(false);
+          });
         uploaded.set(photo.localId, result);
         done += photo.file.size;
         if (live()) {
@@ -369,6 +378,7 @@ export function useComposer({
     dropError,
     canPublish,
     phase,
+    safetyStarting,
     fraction,
     failure,
     refused,

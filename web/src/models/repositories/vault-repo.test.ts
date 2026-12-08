@@ -10,7 +10,8 @@ vi.mock("@/lib/api", async (actual) => ({
 }));
 vi.mock("@/config/env", () => ({ env: { testMode: false } }));
 
-import { SAFETY_RETRY_MS, SAFETY_WAIT_MS, vaultRepo } from "./vault-repo";
+import { SAFETY_RETRY_MS, SAFETY_WAIT_MS } from "./upload";
+import { vaultRepo } from "./vault-repo";
 
 const ticket = {
   ticket: "t",
