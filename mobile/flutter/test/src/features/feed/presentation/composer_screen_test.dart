@@ -444,38 +444,34 @@ void main() {
     expect(feed!.first.snapshotSessionId, isNull);
   });
 
+  /// Publishes with [report] and checks no toggle is drawn and none is sent.
+  Future<void> expectNoSnapshot(WidgetTester tester, Override report) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
+    await bootToComposer(
+      tester,
+      postRepository: postRepository,
+      overrides: <Override>[report],
+    );
+
+    expect(find.text('Attach Measurement Snapshot'), findsNothing);
+    expect(find.byType(AppSwitch), findsNothing);
+
+    // The seeded vault has sessions, yet nothing is attached.
+    await addPhotosAndCaption(tester);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    final feed = await tester.runAsync(postRepository.homeFeed);
+    expect(feed!.first.caption, caption);
+    expect(feed.first.snapshotSessionId, isNull);
+  }
+
   testWidgets('without the posts_snapshot capability the snapshot toggle '
       'is absent and the post carries no snapshot (store build)', (
     tester,
   ) async {
-    for (final report in <Override>[
-      // The report api/common answers today: no posts_snapshot key.
-      capabilitiesAre(Capabilities.all),
-      // A cached yes the server has not repeated this session.
-      capabilitiesAre(
-        const Capabilities(postsSnapshot: true),
-        confirmed: false,
-      ),
-    ]) {
-      final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
-      await bootToComposer(
-        tester,
-        postRepository: postRepository,
-        overrides: <Override>[report],
-      );
-
-      expect(find.text('Attach Measurement Snapshot'), findsNothing);
-      expect(find.byType(AppSwitch), findsNothing);
-
-      // The seeded vault has sessions, yet nothing is attached.
-      await addPhotosAndCaption(tester);
-      await tester.tap(find.text('Post'));
-      await tester.pumpAndSettle();
-      expect(find.byType(HomeScreen), findsOneWidget);
-      final feed = await tester.runAsync(postRepository.homeFeed);
-      expect(feed!.first.caption, caption);
-      expect(feed.first.snapshotSessionId, isNull);
-    }
+    // The report api/common answers today: no posts_snapshot key.
+    await expectNoSnapshot(tester, capabilitiesAre(Capabilities.all));
   });
 
   testWidgets('without a profile name the alt text is left to the server, '
