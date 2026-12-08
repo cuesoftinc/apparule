@@ -1,3 +1,4 @@
+import 'package:apparule/firebase_options_dev.dart';
 import 'package:apparule/src/app/bootstrap.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
@@ -12,5 +13,6 @@ import 'package:apparule/src/core/utils/app_flavor.dart';
 /// on C1.
 Future<void> main() => bootstrap(
   flavor: AppFlavor.dev,
+  firebaseOptions: DefaultFirebaseOptions.currentPlatform,
   overrides: fakeRepositoryOverrides(),
 );

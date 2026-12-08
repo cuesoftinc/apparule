@@ -1,5 +1,9 @@
+import 'package:apparule/src/app/push_notification_controller.dart';
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/data/push_notification_service.dart';
+import 'package:apparule/src/core/data/push_notification_service_fake.dart';
+import 'package:apparule/src/core/data/push_notification_service_fcm.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
@@ -83,9 +87,13 @@ List<Override> fakeRepositoryOverrides({
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   EarningsRepository? earningsRepository,
+  PushNotificationService? pushNotificationService,
 }) => <Override>[
   persistenceServiceProvider.overrideWith(
     (ref) => persistenceService ?? PersistenceService(),
+  ),
+  pushNotificationServiceProvider.overrideWith(
+    (ref) => pushNotificationService ?? PushNotificationServiceFake(),
   ),
   authRepositoryProvider.overrideWith(
     (ref) =>
@@ -136,12 +144,16 @@ List<Override> fakeRepositoryOverrides({
 List<Override> prodRepositoryOverrides({
   CameraService? cameraService,
   MediaPickerService? mediaPickerService,
+  PushNotificationService? pushNotificationService,
 }) => <Override>[
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceLive(),
   ),
   mediaPickerServiceProvider.overrideWith(
     (ref) => mediaPickerService ?? MediaPickerServiceLive(),
+  ),
+  pushNotificationServiceProvider.overrideWith(
+    (ref) => pushNotificationService ?? PushNotificationServiceFcm(),
   ),
   apiAuthRepositoryOverride(),
   apiMeasurementRepositoryOverride(),
@@ -154,13 +166,15 @@ List<Override> prodRepositoryOverrides({
 
 /// The real auth override (§9): the API's Google SSO handoff in a
 /// browser tab, the session token at rest via the persistence seam and
-/// sent as a Bearer by the shared [apiClientProvider]. No entrypoint
-/// wires it until the flavors' `API_URL` and the API wave land; both
-/// flavors stay on the fake set.
+/// sent as a Bearer by the shared [apiClientProvider]. Also removes the
+/// registered FCM device token before sign-out clears the Bearer token
+/// (F4-8 / #320).
 Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
   (ref) => AuthRepositoryApi(
     dio: ref.watch(apiClientProvider),
     persistenceService: ref.watch(persistenceServiceProvider),
+    onBeforeSignOut: () =>
+        ref.read(pushNotificationCoordinatorProvider).unregisterCurrentDevice(),
   ),
 );
 

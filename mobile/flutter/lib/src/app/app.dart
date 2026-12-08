@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/boot_screen.dart';
+import 'package:apparule/src/app/push_notification_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
@@ -35,6 +36,11 @@ class ApparuleApp extends ConsumerWidget {
         supportedLocales: AppLocalizations.supportedLocales,
         home: const BootScreen(),
       );
+    }
+    if (session.value != null) {
+      // Keeps the push notification coordinator alive while signed in so
+      // device tokens register and deep-links/silent capture pushes fire.
+      ref.watch(pushNotificationCoordinatorProvider);
     }
     final router = ref.watch(routerProvider);
     return MaterialApp.router(

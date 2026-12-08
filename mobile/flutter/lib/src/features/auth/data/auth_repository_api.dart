@@ -43,8 +43,10 @@ class AuthRepositoryApi implements AuthRepository {
     required this._dio,
     required this._persistenceService,
     this._webAuthenticate = _defaultWebAuthenticate,
+    Future<void> Function()? onBeforeSignOut,
     Random? random,
-  }) : _random = random ?? Random.secure();
+  }) : _onBeforeSignOut = onBeforeSignOut,
+       _random = random ?? Random.secure();
 
   static const String callbackScheme = 'apparule';
   static const String returnTo = 'apparule://app';
@@ -62,6 +64,7 @@ class AuthRepositoryApi implements AuthRepository {
   final Dio _dio;
   final PersistenceService _persistenceService;
   final WebAuthenticate _webAuthenticate;
+  final Future<void> Function()? _onBeforeSignOut;
   final Random _random;
   final StreamController<AuthSession?> _changes =
       StreamController<AuthSession?>.broadcast();
@@ -108,6 +111,11 @@ class AuthRepositoryApi implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    try {
+      await _onBeforeSignOut?.call();
+    } on Object {
+      // Best-effort device push deregistration never blocks sign-out.
+    }
     try {
       await _dio.post<void>(_logoutPath);
     } on DioException {

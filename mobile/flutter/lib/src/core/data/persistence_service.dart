@@ -26,6 +26,7 @@ class PersistenceService {
   static const String _fakeLikedPostIdsKey = 'fake_liked_post_ids';
   static const String _fakeSavedPostIdsKey = 'fake_saved_post_ids';
   static const String _fakeFollowsKey = 'fake_follows';
+  static const String _pushTokenKey = 'fcm_push_token';
 
   Future<String?> readSessionToken() =>
       _secureStorage.read(key: _sessionTokenKey);
@@ -132,6 +133,23 @@ class PersistenceService {
   Future<void> writeFakeFollows(List<String> usernames) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_fakeFollowsKey, usernames);
+  }
+
+  /// Persists the last FCM token registered with `POST /api/v1/me/devices`
+  /// so sign-out can cleanly deregister it with `DELETE /api/v1/me/devices/{t}`.
+  Future<String?> readPushToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_pushTokenKey);
+  }
+
+  Future<void> writePushToken(String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_pushTokenKey, token);
+  }
+
+  Future<void> clearPushToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_pushTokenKey);
   }
 }
 

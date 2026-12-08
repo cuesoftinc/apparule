@@ -1,4 +1,7 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/data/push_notification_service.dart';
+import 'package:apparule/src/core/data/push_notification_service_fake.dart';
+import 'package:apparule/src/core/data/push_notification_service_fcm.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -74,6 +77,10 @@ void main() {
       container.read(mediaPickerServiceProvider),
       isA<MediaPickerServiceFake>(),
     );
+    expect(
+      container.read(pushNotificationServiceProvider),
+      isA<PushNotificationServiceFake>(),
+    );
   });
 
   test('prodRepositoryOverrides wires all remote repositories', () {
@@ -117,6 +124,10 @@ void main() {
     expect(
       container.read(mediaPickerServiceProvider),
       isA<MediaPickerServiceLive>(),
+    );
+    expect(
+      container.read(pushNotificationServiceProvider),
+      isA<PushNotificationServiceFcm>(),
     );
   });
 }

@@ -5,6 +5,8 @@
          the measurement pipeline. Declared explicitly rather than
          inherited from the camera plugin's manifest merge. -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- F4-8 (#320): Android 13+ runtime notification permission for FCM pushes. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
