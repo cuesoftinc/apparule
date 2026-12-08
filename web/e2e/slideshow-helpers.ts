@@ -170,11 +170,14 @@ export async function scrollToStep(page: Page, t: number) {
     const stage = track.querySelector<HTMLElement>(
       '[data-testid="fashion-stage"]',
     )!;
-    const height = stage.offsetHeight;
+    // the track's travel spans the slides evenly (C85 P7: 30svh per event + 60svh)
+    const slides = track.querySelectorAll('[data-testid="fashion-slide"]');
+    const travel = track.offsetHeight - stage.offsetHeight;
+    const step = slides.length > 1 ? travel / (slides.length - 1) : 0;
     // the stage pins under the landing nav: its sticky top is the nav height
     const pinTop = parseFloat(getComputedStyle(stage).top);
     for (let attempt = 0; attempt < 6; attempt += 1) {
-      const wanted = at * height;
+      const wanted = at * step;
       const now = pinTop - track.getBoundingClientRect().top;
       if (attempt > 0 && Math.abs(now - wanted) < 0.5) break;
       window.scrollTo(0, window.scrollY + wanted - now);

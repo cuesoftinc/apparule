@@ -17,6 +17,7 @@
 // as Instagram's) and Reels (/dashboard/reels, the full-room 9:16 player);
 // their layouts are locked by feed-desktop.spec.ts and reels.spec.ts.
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { takeMockStore } from "./store-lock";
 
 const WIDTHS = [744, 834, 1024, 1280, 1440] as const;
 /** iPad portrait: touch, as the owner's iPad. */
@@ -48,9 +49,17 @@ interface PageSpec {
   actor?: string;
   /** Opened from another page, not the rail: it leads with a back arrow. */
   drillIn?: boolean;
+  /**
+   * A Settings pane: under this width the pane is the page, opened from the
+   * Settings list (a drill-in titled by its pane header); from it the pane
+   * sits beside the list under the page's Settings title.
+   */
+  paneBelow?: number;
 }
 
 const DESIGNER = "amara.designs";
+/** Settings shows the list beside the chosen pane from 880 (SettingsFrame). */
+const PANE_BELOW = 880;
 /** The designer persona of the creator pages (Create, Go Live, New Event). */
 const CREATOR = "tunde.o";
 const AD = "/dashboard/ads/camp-ankara-suit";
@@ -150,22 +159,64 @@ const PAGES: PageSpec[] = [
   },
   { route: "/dashboard/ghost.user", states: ["state"], drillIn: true },
   { route: "/dashboard/settings", states: ["default"] },
-  { route: "/dashboard/settings/profile", states: ["default"] },
-  { route: "/dashboard/settings/notifications", states: ["default"] },
-  { route: "/dashboard/settings/account/delete", states: ["default"] },
-  { route: "/dashboard/settings/account", states: ["default"] },
-  { route: "/dashboard/settings/privacy", states: ["default"] },
-  { route: "/dashboard/settings/location", states: ["default"] },
-  { route: "/dashboard/settings/appearance", states: ["default"] },
-  { route: "/dashboard/settings/designer", states: ["default"] },
-  { route: "/dashboard/settings/payout", states: ["default"] },
-  { route: "/dashboard/earnings", states: ["default"] },
+  {
+    route: "/dashboard/settings/profile",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  {
+    route: "/dashboard/settings/notifications",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  {
+    route: "/dashboard/settings/account/delete",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  {
+    route: "/dashboard/settings/account",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  {
+    route: "/dashboard/settings/privacy",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  {
+    route: "/dashboard/settings/location",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  {
+    route: "/dashboard/settings/appearance",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  {
+    route: "/dashboard/settings/designer",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  {
+    route: "/dashboard/settings/payout",
+    states: ["default"],
+    paneBelow: PANE_BELOW,
+  },
+  { route: "/dashboard/earnings", states: ["default"], paneBelow: PANE_BELOW },
   {
     route: "/dashboard/settings/payout",
     states: ["default"],
     actor: "amara.designs",
+    paneBelow: PANE_BELOW,
   },
-  { route: "/dashboard/earnings", states: ["default"], actor: "amara.designs" },
+  {
+    route: "/dashboard/earnings",
+    states: ["default"],
+    actor: "amara.designs",
+    paneBelow: PANE_BELOW,
+  },
   {
     route: "/dashboard/admin/moderation",
     api: "**/api/mock/v1/moderation/queue*",
@@ -286,16 +337,26 @@ const read = (page: Page) =>
   page.evaluate((): Reading => {
     const main = document.querySelector("main")!.getBoundingClientRect();
     const column = document.querySelector("[data-page-content]");
-    // The header in view (an item's own route draws its own title row).
-    const header = [...document.querySelectorAll("[data-page-header]")].find(
-      (el) => el.getBoundingClientRect().height > 1,
+    // The header in view (an item's own route draws its own title row; a
+    // Settings pane that is the page is titled by its pane header).
+    const inView = (selector: string) =>
+      [...document.querySelectorAll(selector)].find(
+        (el) => el.getBoundingClientRect().height > 1,
+      );
+    const header = inView("[data-page-header]") ?? inView("[data-pane-header]");
+    // A drill-in page leads with its back arrow, the left chevron of a link
+    // or button in the header at any depth (a header's other icons, Create
+    // or More, are not the arrow): the arrow's icon sits at the content edge
+    // and the title follows; otherwise the title does.
+    const backEl = [
+      ...(header?.querySelectorAll<HTMLElement>("a, button") ?? []),
+    ].find(
+      (el) =>
+        el.getBoundingClientRect().width > 0 &&
+        el.querySelector('svg path[d="m15 18-6-6 6-6"]'),
     );
-    // A drill-in page leads with its back arrow: the arrow's icon sits at
-    // the content edge and the title follows; otherwise the title does.
-    const arrowEl = [
-      ...(header?.querySelectorAll("button svg, a svg") ?? []),
-    ].find((el) => el.getBoundingClientRect().width > 0);
-    const h1El = header?.querySelector("h1");
+    const arrowEl = backEl?.querySelector("svg") ?? null;
+    const h1El = header?.querySelector("h1, h2");
     const box = (el: Element) => el.getBoundingClientRect();
     const range = document.createRange();
     if (h1El) range.selectNodeContents(h1El);
@@ -316,16 +377,7 @@ const read = (page: Page) =>
         : null;
     // The back arrow's visible glyph: the chevron's path, less half its
     // stroke (the svg box carries 8 px of empty room around the glyph).
-    const backEl = [
-      ...document.querySelectorAll<HTMLElement>(
-        "[data-page-header] > a, [data-page-header] > button",
-      ),
-    ].find(
-      (el) =>
-        el.getBoundingClientRect().width > 0 &&
-        el.querySelector("svg path, svg polyline"),
-    );
-    const path = backEl?.querySelector("svg path, svg polyline");
+    const path = backEl?.querySelector("svg path");
     const stroke = path
       ? parseFloat(getComputedStyle(path).strokeWidth || "0")
       : 0;
@@ -531,31 +583,51 @@ for (const width of WIDTHS) {
             width,
             height: TOUCH.has(width) ? 1133 : 900,
           });
-          // the console's seeded campaigns, as no other suite has left them
-          if (spec.route.startsWith("/dashboard/ads"))
-            await page.request.post("/api/mock/v1/testing/reset-ads");
-          await signIn(page, spec.actor);
-          await holdState(page, spec, state);
-          await page.goto(spec.route);
-          await expect(
-            page.locator("[data-page-header] h1").filter({ visible: true }),
-          ).toBeVisible();
-          // the loaded page, not its skeleton
-          await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
-          if (state !== "default") {
-            await expect(page.locator("[data-page-state] > *")).toBeVisible();
+          const pane = spec.paneBelow !== undefined && width < spec.paneBelow;
+          // the default persona's no-access needs the seeded customer: other
+          // files make that account a designer, so the store is reseeded
+          // and held for this test
+          const release =
+            state === "no-access" && !spec.actor
+              ? await takeMockStore(page.request)
+              : null;
+          try {
+            // the console's seeded campaigns, as no other suite has left them
+            if (spec.route.startsWith("/dashboard/ads"))
+              await page.request.post("/api/mock/v1/testing/reset-ads");
+            await signIn(page, spec.actor);
+            await holdState(page, spec, state);
+            await page.goto(spec.route);
+            await expect(
+              page
+                .locator(
+                  pane
+                    ? "[data-pane-header] :is(h1, h2)"
+                    : "[data-page-header] h1",
+                )
+                .filter({ visible: true }),
+            ).toBeVisible();
+            // the loaded page, not its skeleton
+            await expect(page.locator('main [aria-busy="true"]')).toHaveCount(
+              0,
+            );
+            if (state !== "default") {
+              await expect(page.locator("[data-page-state] > *")).toBeVisible();
+            }
+            // The state drawn is the one asked for: a failed list offers Try
+            // Again (a 500 once drew the vault's empty state).
+            const retry = page
+              .locator("[data-page-state]")
+              .getByRole("button", { name: "Try Again" });
+            if (state === "error") await expect(retry).toBeVisible();
+            if (state === "empty") await expect(retry).toHaveCount(0);
+            await page.waitForTimeout(500);
+            expect(
+              faults(width, state, await read(page), spec.drillIn || pane),
+            ).toEqual([]);
+          } finally {
+            release?.();
           }
-          // The state drawn is the one asked for: a failed list offers Try
-          // Again (a 500 once drew the vault's empty state).
-          const retry = page
-            .locator("[data-page-state]")
-            .getByRole("button", { name: "Try Again" });
-          if (state === "error") await expect(retry).toBeVisible();
-          if (state === "empty") await expect(retry).toHaveCount(0);
-          await page.waitForTimeout(500);
-          expect(faults(width, state, await read(page), spec.drillIn)).toEqual(
-            [],
-          );
         });
       }
     }
@@ -599,9 +671,10 @@ test("the check fails a drill-in page whose arrow and title leave the content ed
     content: "[data-page-header]{padding-left:30px!important}",
   });
   await page.waitForTimeout(200);
+  // a drill-in leads with its arrow, so the arrow's glyph is what leaves the edge
   const found = faults(1440, "default", await read(page), true);
   expect(found.join("\n")).toContain(
-    "the title starts 30 px off the content edge",
+    "the back arrow's glyph starts 30 px off the content edge",
   );
 });
 

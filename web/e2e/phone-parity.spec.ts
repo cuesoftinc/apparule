@@ -6,6 +6,10 @@
 // commit 23239183). A footer that rises, a state that moves, an arrow that
 // shifts 8 px or a colour that changes fails with the lines that differ.
 // UPDATE_PHONE_PARITY=1 rewrites the baseline: only on a ruled phone change.
+// Rewritten 8 Dec 2026 at the redesign merge for integration's own phone
+// changes since the foundation: the tab bar pill (358 px, centred), the one
+// picture grid's square tiles (C86), the apparule.com profile address, the
+// Blocked Accounts section and the deletion page's kept-data rows.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";

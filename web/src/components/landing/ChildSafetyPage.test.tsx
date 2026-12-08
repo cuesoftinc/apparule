@@ -83,7 +83,8 @@ describe("Apparule Child Safety Standards", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: CHILD_SAFETY_PAGE.title }),
     ).toBeInTheDocument();
-    const text = document.body.textContent ?? "";
+    // a line's last two words are bound by a no-break space (unorphan)
+    const text = (document.body.textContent ?? "").replace(/\u00a0/g, " ");
     expect(text).toContain("Apparule");
     expect(text).toContain(`published on Google Play by ${PLAY_DEVELOPER}`);
     expect(text).toContain("Cuesoft Inc.");
@@ -91,7 +92,8 @@ describe("Apparule Child Safety Standards", () => {
 
   it("states the standards against child sexual abuse and exploitation (CSAE)", () => {
     render(<ChildSafetyPage />);
-    const text = document.body.textContent ?? "";
+    // a line's last two words are bound by a no-break space (unorphan)
+    const text = (document.body.textContent ?? "").replace(/\u00a0/g, " ");
     expect(text).toContain("child sexual abuse and exploitation");
     expect(text).toContain("CSAE");
     expect(text).toContain("CSAM");
@@ -134,7 +136,8 @@ describe("Apparule Child Safety Standards", () => {
 
   it("gives the in-app report path", () => {
     render(<ChildSafetyPage />);
-    const text = document.body.textContent ?? "";
+    // a line's last two words are bound by a no-break space (unorphan)
+    const text = (document.body.textContent ?? "").replace(/\u00a0/g, " ");
     for (const label of [
       "Report Post",
       "Submit Report",

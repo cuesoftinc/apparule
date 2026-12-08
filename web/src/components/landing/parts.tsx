@@ -126,11 +126,16 @@ export function LandingButton({
       data-variant={variant}
       className={clsx(
         "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button)",
-        variant === "ghost" ? "px-4 min-[744px]:px-5" : "px-5",
+        size === "nav"
+          ? "px-[20px]"
+          : variant === "ghost"
+            ? "px-4 min-[744px]:px-5"
+            : "px-5",
         edge === true && EDGE.button,
         edge === "stacked" && EDGE.buttonStacked,
         size === "nav"
-          ? clsx("h-10", ty("navButton"))
+          ? // the bar's row is drawn in px, so it fits the bar at any text size
+            clsx("h-[40px]", ty("navButton"))
           : clsx("h-12 min-[744px]:h-[52px]", ty("button")),
         CONTROL,
         variant === "primary" && STATE.primary,

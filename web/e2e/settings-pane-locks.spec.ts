@@ -7,6 +7,7 @@
 // when a Settings form pane rests its action away from its content; or when
 // a Settings pane starts any of its content off the pane title's edge.
 import { expect, test, type Page } from "@playwright/test";
+import { takeMockStore } from "./store-lock";
 
 const DESIGNER = "amara.designs";
 
@@ -149,27 +150,34 @@ test.describe("Settings form panes are one system", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
-      await signIn(page);
-      const seen: Record<string, number | null> = {};
-      for (const [route, action] of [
-        ["/dashboard/settings/profile", "button[type=submit]"],
-        ["/dashboard/settings/location", "button[type=submit]"],
-        ["/dashboard/settings/designer", "button[type=submit]"],
-        [
-          "/dashboard/settings/account/delete",
-          '[data-testid="delete-my-account"]',
-        ],
-      ] as const) {
-        await page.goto(route);
-        await expect(page.locator(action).first()).toBeVisible();
-        seen[route] = await actionGap(page, action);
+      // Become a Designer's form is the seeded customer's: other files make
+      // that account a designer, so the store is reseeded and held here
+      const release = await takeMockStore(page.request);
+      try {
+        await signIn(page);
+        const seen: Record<string, number | null> = {};
+        for (const [route, action] of [
+          ["/dashboard/settings/profile", "button[type=submit]"],
+          ["/dashboard/settings/location", "button[type=submit]"],
+          ["/dashboard/settings/designer", "button[type=submit]"],
+          [
+            "/dashboard/settings/account/delete",
+            '[data-testid="delete-my-account"]',
+          ],
+        ] as const) {
+          await page.goto(route);
+          await expect(page.locator(action).first()).toBeVisible();
+          seen[route] = await actionGap(page, action);
+        }
+        for (const [route, gap] of Object.entries(seen))
+          expect(gap, `${route}: ${JSON.stringify(seen)}`).not.toBeNull();
+        // 12 px under the content everywhere (a gap-3 form, or 8 + 4)
+        expect(new Set(Object.values(seen)), JSON.stringify(seen)).toEqual(
+          new Set([12]),
+        );
+      } finally {
+        release();
       }
-      for (const [route, gap] of Object.entries(seen))
-        expect(gap, `${route}: ${JSON.stringify(seen)}`).not.toBeNull();
-      // 12 px under the content everywhere (a gap-3 form, or 8 + 4)
-      expect(new Set(Object.values(seen)), JSON.stringify(seen)).toEqual(
-        new Set([12]),
-      );
     });
 
     test(`${width}: every Settings pane starts its content on the title's edge`, async ({

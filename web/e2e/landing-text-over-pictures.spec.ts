@@ -125,12 +125,12 @@ for (const theme of THEMES)
         const marked = await page.evaluate(markTextOverPictures);
         const bad: string[] = [];
         let read = 0;
-        // walk the page a step at a time, so sections that change with the scroll (the fashion weeks slideshow) show each of their lines
+        // walk the page a step at a time, so sections that change with the scroll (the fashion weeks slideshow) show each of their lines: a caption is at full strength for 0.68 of its 30svh step (C85 P7, about 180 px at 900 tall), so the walk steps 120 px to land in every caption's window
         const left = new Map(marked.map((m) => [m.i, m]));
         const height = await page.evaluate(
           () => document.documentElement.scrollHeight,
         );
-        for (let y = 0; y < height && left.size > 0; y += 240) {
+        for (let y = 0; y < height && left.size > 0; y += 120) {
           await page.evaluate(async (top) => {
             window.scrollTo(0, top);
             for (let f = 0; f < 3; f += 1)
@@ -237,6 +237,9 @@ for (const theme of THEMES)
               );
           }
         }
+        console.info(
+          `text over pictures ${theme} ${view.width}: ${marked.length} lines over a picture (${marked.map((m) => m.label).join(" | ")}), ${read} read, ${bad.length} findings`,
+        );
         expect(read, "lines of text over pictures read").toBeGreaterThan(0);
         expect(bad).toEqual([]);
       });

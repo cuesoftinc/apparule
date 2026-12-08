@@ -31,8 +31,8 @@ export const BAR_CTA = "max-[360px]:hidden";
  * ring.
  */
 export const MENU_CONTROL = clsx(
-  "relative grid size-10 shrink-0 place-items-center rounded-(--ln-radius-button)",
-  "before:absolute before:-inset-0.5 before:content-['']",
+  "relative grid size-[40px] shrink-0 place-items-center rounded-(--ln-radius-button)",
+  "before:absolute before:-inset-[2px] before:content-['']",
   CONTROL,
   STATE.control,
 );

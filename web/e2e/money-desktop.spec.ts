@@ -43,7 +43,12 @@ type Box = { x: number; y: number; width: number; height: number };
 const box = async (page: Page, selector: string): Promise<Box> => {
   const loc = page.locator(selector).first();
   await expect(loc).toBeVisible();
-  const b = await loc.boundingBox();
+  // a step's skeleton gives way to the loaded step: read the box that stays
+  let b = await loc.boundingBox();
+  for (let i = 0; !b && i < 20; i += 1) {
+    await page.waitForTimeout(250);
+    b = await loc.boundingBox();
+  }
   if (!b) throw new Error(`no box for ${selector}`);
   return b;
 };
@@ -668,6 +673,9 @@ test("1440: the open item of Orders, Ads and Settings is one tile with states", 
     ],
   ] as const) {
     await page.goto(route);
+    // the designer persona's orders are the ones made to them
+    if (route === "/dashboard/orders")
+      await page.getByRole("tab", { name: "As Designer" }).click();
     const row = page.locator(selector).first();
     await expect(row).toBeVisible();
     const edge = (await pageEdges(page)).left;
@@ -677,6 +685,10 @@ test("1440: the open item of Orders, Ads and Settings is one tile with states", 
         return `${s.backgroundColor} ${s.backgroundImage}`;
       });
     const b = (await row.boundingBox())!;
+    // read before the press: the press follows the link
+    const radius = await row.evaluate(
+      (el) => getComputedStyle(el).borderRadius,
+    );
     const rest = await paint();
     await row.hover();
     await page.waitForTimeout(200);
@@ -687,7 +699,7 @@ test("1440: the open item of Orders, Ads and Settings is one tile with states", 
     await page.mouse.up();
     seen[route] = {
       bleed: Math.round(edge - b.x),
-      radius: await row.evaluate((el) => getComputedStyle(el).borderRadius),
+      radius,
       tint: rest.split(" none")[0],
       states: new Set([rest, hover, pressed]).size,
     };

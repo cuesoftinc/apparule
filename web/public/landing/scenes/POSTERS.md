@@ -8,4 +8,4 @@ Start (track progress 0) and finished (progress 1) frames of each scene, per the
 | tablet  | 834 × 1112 at 2×                                                              | 463.75 × 580 | 928 × 1160  |
 | phone   | 393 × 852, the box drawn at 722 × 902 at 1× (the phone renderer caps at 1.5×) | 361 × 451    | 722 × 902   |
 
-Rendered on 8 Dec 2026 from today's scenes (integration 720cbd19 plus web/landing-rebuild-p5a). They are re-rendered when candidate B's scenes land (P5b), with the D4 bounding-box file `body-end-bounds.json`.
+Rendered on 8 Dec 2026 from today's scenes (integration 720cbd19 plus web/landing-rebuild-p5a). The runway posters were rendered again the same day from the merged runway venue scene (the venue plates and the 3D walker, d298bb88), on the same GPU path, so the fallback shows the scene the canvas draws. They are re-rendered when candidate B's scenes land (P5b), with the D4 bounding-box file `body-end-bounds.json`.

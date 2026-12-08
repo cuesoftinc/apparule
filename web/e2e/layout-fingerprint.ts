@@ -85,5 +85,24 @@ export function compare(expected: string[], actual: string[]) {
   for (const [k, n] of e)
     for (let i = a.get(k) ?? 0; i < n; i++) missing.push(k);
   for (const [k, n] of a) for (let i = e.get(k) ?? 0; i < n; i++) extra.push(k);
+  // A box within 1 px of its baseline is the same paint: a masked date's
+  // digits (the seed is relative to today) set its text's width by a pixel.
+  const BOX = [2, 3, 4, 5];
+  const near = (x: string, y: string) => {
+    const p = x.split(" | ");
+    const q = y.split(" | ");
+    return (
+      p.length === q.length &&
+      p.every((v, i) =>
+        BOX.includes(i) ? Math.abs(Number(v) - Number(q[i])) <= 1 : v === q[i],
+      )
+    );
+  };
+  for (let i = missing.length - 1; i >= 0; i--) {
+    const j = extra.findIndex((x) => near(missing[i], x));
+    if (j < 0) continue;
+    missing.splice(i, 1);
+    extra.splice(j, 1);
+  }
   return { missing, extra };
 }

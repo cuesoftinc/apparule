@@ -189,7 +189,11 @@ export const SCENARIOS: Scenario[] = [
     loading: true,
     path: "/dashboard/settings",
     setup: (p) => p.route(CONSENT, hang),
-    ready: (p) => expect(p.getByLabel("Loading").first()).toBeVisible(),
+    // from 880 the list's skeleton is hidden and the pane's shows
+    ready: (p) =>
+      expect(
+        p.getByLabel("Loading").locator("visible=true").first(),
+      ).toBeVisible(),
   },
   {
     name: "24-settings-error",

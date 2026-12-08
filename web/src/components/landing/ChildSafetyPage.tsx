@@ -12,6 +12,7 @@ import {
   LinkList,
   Options,
   PROSE,
+  unorphan,
   Steps,
   TextLink,
 } from "./PublicParts";
@@ -114,7 +115,7 @@ export function ChildSafetyPage() {
                 {way.options ? <Options options={way.options} /> : null}
                 {way.then ? (
                   <p className={clsx(ty("body"), "w-full", PROSE)}>
-                    {way.then}
+                    {unorphan(way.then)}
                   </p>
                 ) : null}
                 {way.steps.length > 0 ? <Steps steps={way.steps} /> : null}

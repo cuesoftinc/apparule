@@ -11,6 +11,7 @@ import {
   walkerAnchor,
   walkerLook,
 } from "../src/data/fashion-events";
+import { scrollToStep } from "./slideshow-helpers";
 
 test.describe("Landing — fashion weeks slideshow", () => {
   test("fashion weeks slideshow pins, scrolls through every event without a layout shift and carries dates only", async ({
@@ -62,13 +63,17 @@ test.describe("Landing — fashion weeks slideshow", () => {
       const stage = track.querySelector<HTMLElement>(
         '[data-testid="fashion-stage"]',
       )!;
-      // the stage pins under the nav (its sticky top), so slide 3 starts 3 stage heights in
+      // the stage pins under the nav (its sticky top), and the track's
+      // travel spans the slides evenly, so slide 3 starts 3 steps in
+      const slides = track.querySelectorAll('[data-testid="fashion-slide"]');
+      const step =
+        (track.offsetHeight - stage.offsetHeight) / (slides.length - 1);
       window.scrollTo(
         0,
         track.getBoundingClientRect().top +
           window.scrollY -
           parseFloat(getComputedStyle(stage).top) +
-          3 * stage.offsetHeight,
+          3 * step,
       );
     });
     await expect(section.getByTestId("fashion-progress")).toHaveText(
@@ -188,31 +193,6 @@ test.describe("Landing — fashion weeks slideshow", () => {
       // the clip's sources are attached once the client has hydrated and confirmed motion
       await page.locator("video source").first().waitFor({ state: "attached" });
       return { context, page };
-    }
-
-    // Scrolls the pinned stage to `t` slides and waits for the frame that applies
-    // it; pictures above the stage load lazily and move it, so it re-aims until
-    // the stage sits where `t` says.
-    async function scrollToStep(page: Page, t: number) {
-      await page.evaluate(async (at) => {
-        const track = document.querySelector<HTMLElement>(
-          '[data-testid="fashion-track"]',
-        )!;
-        const stage = track.querySelector<HTMLElement>(
-          '[data-testid="fashion-stage"]',
-        )!;
-        const height = stage.offsetHeight;
-        const pinTop = parseFloat(getComputedStyle(stage).top);
-        for (let attempt = 0; attempt < 6; attempt += 1) {
-          const wanted = at * height;
-          const now = pinTop - track.getBoundingClientRect().top;
-          if (attempt > 0 && Math.abs(now - wanted) < 0.5) break;
-          window.scrollTo(0, window.scrollY + wanted - now);
-          await new Promise((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(done)),
-          );
-        }
-      }, t);
     }
 
     // Rects of the active slide's walker, ground shadow and caption, in viewport px.

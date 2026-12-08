@@ -88,6 +88,9 @@ export function QueueRows({
                 "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2 min-[880px]:rounded-2xl",
                 "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
                 selected && SELECTED_ROW,
+                // under 880 the list is alone: the phone's tint, as it was (C87)
+                selected &&
+                  "max-[879px]:bg-accent-start/12 max-[879px]:hover:bg-accent-start/16",
               )}
             >
               <User

@@ -162,7 +162,7 @@ export function DeleteAccountView({
           </Link>
           {/* Under 744 the actions rest at the pane foot; from 744 they sit
               12 px under the content, as every Settings form's action does. */}
-          <div className="mt-auto flex flex-col gap-3 pt-10 md:mt-0 md:pt-1">
+          <div className="mt-auto flex flex-col gap-3 pt-10 md:mt-1 md:pt-0">
             <Button
               kind="destructive"
               disabled={loading}

@@ -34,7 +34,8 @@ function source(path: string, pattern: RegExp): string {
   return value ?? "";
 }
 
-const text = () => document.body.textContent ?? "";
+// a line's last two words are bound by a no-break space (unorphan)
+const text = () => (document.body.textContent ?? "").replace(/\u00a0/g, " ");
 
 describe("Delete Your Apparule Account", () => {
   it("names Apparule and Cuesoft in its one heading", () => {
@@ -55,7 +56,9 @@ describe("Delete Your Apparule Account", () => {
       const items = card
         ? within(card)
             .queryAllByRole("listitem")
-            .map((li) => li.textContent?.replace(/^\d+/, ""))
+            .map((li) =>
+              li.textContent?.replace(/^\d+/, "").replace(/\u00a0/g, " "),
+            )
         : [];
       expect(items).toEqual(way.steps);
     }

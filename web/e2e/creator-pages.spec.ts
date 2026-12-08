@@ -138,7 +138,7 @@ test("the check fails a form squeezed into one column at 1440", async ({
 const PHOTOS = [
   "public/landing/look-kaftan.w960.webp",
   "public/landing/look-ankara-suit.w960.webp",
-  "public/landing/feed-ankara-dress.w960.webp",
+  "public/landing/market-iro-buba.w960.webp",
   "public/landing/gele-portrait.w960.webp",
   "public/landing/look-red-carpet.w960.webp",
 ];

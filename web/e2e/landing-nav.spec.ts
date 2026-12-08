@@ -12,9 +12,9 @@
 // to Menu, and the page holds still while it is open. Every bar and sheet
 // control shows the pointer, changes colour on hover (mouse, also under 834)
 // and on press, draws its ring after a real Tab, and never moves, shadows or
-// filters. Exactly one element on the page has a backdrop filter (the
-// scrolled bar) and no progress element exists. Every rule prints what it
-// read and fails when it reads nothing.
+// filters. Exactly one element on the page has a backdrop filter (the bar
+// scrolled over the hero; none past it, D100) and no progress element
+// exists. Every rule prints what it read and fails when it reads nothing.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   EDITION,
@@ -199,17 +199,27 @@ for (const width of BAR_WIDTHS)
         expect(b.lastName).toBe("");
       }
 
-      // one backdrop filter, on the scrolled bar; no progress element
+      // one backdrop filter, on the bar scrolled over the hero; past the
+      // hero the bar is the page's ground with none (D100); no progress element
       const atTop = await page.evaluate(backdrops);
-      await page.evaluate(() => window.scrollTo(0, 1200));
+      await page.evaluate(() => window.scrollTo(0, 320));
       await expect(page.locator(NAV)).toHaveAttribute("data-state", "scrolled");
+      await expect(page.locator(NAV)).toHaveAttribute("data-over", "hero");
       await page.waitForTimeout(300);
       const scrolled = await page.evaluate(backdrops);
+      await page.evaluate(() => {
+        const hero = document.getElementById("top")!;
+        window.scrollTo(0, hero.getBoundingClientRect().bottom + scrollY + 200);
+      });
+      await expect(page.locator(NAV)).toHaveAttribute("data-over", "page");
+      await page.waitForTimeout(300);
+      const past = await page.evaluate(backdrops);
       console.info(
-        `P1 backdrop ${width} ${theme}: at the top ${atTop.length}, scrolled ${scrolled.join(", ")}`,
+        `P1 backdrop ${width} ${theme}: at the top ${atTop.length}, over the hero ${scrolled.join(", ")}, past it ${past.length}`,
       );
       expect(atTop).toEqual([]);
       expect(scrolled).toEqual(["nav[Home]"]);
+      expect(past).toEqual([]);
       expect(
         await page
           .locator(".ln-progress, [data-progress], [data-scroll-progress]")

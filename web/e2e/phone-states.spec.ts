@@ -54,13 +54,14 @@ const read = (page: Page) =>
   page.evaluate(() => {
     const state = document.querySelector("[data-page-state]")!;
     const block = state.firstElementChild!.getBoundingClientRect();
+    // Discover draws no phone header: its search toolbar leads the page
     const header = [...document.querySelectorAll("[data-page] header")].find(
       (h) => h.getBoundingClientRect().height > 0,
-    )!;
+    );
     const toolbar = document.querySelector("[data-page-toolbar]");
     return {
       centre: block.top + block.height / 2,
-      headerBottom: header.getBoundingClientRect().bottom,
+      headerBottom: header ? header.getBoundingClientRect().bottom : null,
       toolbarBottom: toolbar ? toolbar.getBoundingClientRect().bottom : null,
     };
   });
@@ -87,7 +88,8 @@ for (const p of LIVE) {
       await page.locator("[data-page-state]").first().waitFor();
       await page.waitForTimeout(300);
       const r = await read(page);
-      const want = (r.headerBottom + (H - 40)) / 2;
+      expect(r.headerBottom, "the phone header was read").not.toBeNull();
+      const want = (r.headerBottom! + (H - 40)) / 2;
       expect(
         Math.abs(r.centre - want),
         `centre ${Math.round(r.centre)}, the phone's ${Math.round(want)}`,

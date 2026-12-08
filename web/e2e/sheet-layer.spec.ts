@@ -2,7 +2,9 @@
 // middle of its scrim (7 Dec 2026: the rail stayed bright above the Report,
 // Block and Post Options scrims, so it looked usable behind a modal). This
 // fails when the rail's centre is still the rail with a dialog open, or
-// when the dialog drifts off the centre of the window its scrim covers.
+// when the dialog drifts off the centre of the room beside the rail (8 Dec
+// 2026, src/design/dialog-centre.test.ts: dialogs centre in the dimmed room
+// beside the rail, the window's centre plus the rail's half width).
 import { expect, test, type Page } from "@playwright/test";
 
 async function signIn(page: Page) {
@@ -26,10 +28,15 @@ const measure = (page: Page, name: string | RegExp) =>
     );
     probe.remove();
     const r = dialog.getBoundingClientRect();
+    const half = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--rail-half",
+      ),
+    );
     return {
       railWidth: n.width,
       railHit: hit ? nav.contains(hit) : true,
-      dx: r.left + r.width / 2 - window.innerWidth / 2,
+      dx: r.left + r.width / 2 - (window.innerWidth / 2 + half),
     };
   });
 
@@ -63,7 +70,7 @@ for (const vp of [
       expect(m.railHit, `${name}: the scrim covers the rail`).toBe(false);
       expect(
         Math.abs(m.dx),
-        `${name}: centred on its scrim`,
+        `${name}: centred in the room beside the rail`,
       ).toBeLessThanOrEqual(1);
     }
   });

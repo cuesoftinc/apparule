@@ -420,7 +420,8 @@ test.describe("tablet 1024", () => {
     const dialog = page.getByRole("dialog", { name: "amara.designs" });
     const box = await dialog.boundingBox();
     expect(Math.abs(box!.width - 420)).toBeLessThan(2);
-    expect(Math.abs(box!.x + box!.width / 2 - 512)).toBeLessThan(2);
+    // centred in the room beside the 72 px rail (dialog-centre.test.ts)
+    expect(Math.abs(box!.x + box!.width / 2 - (512 + 36))).toBeLessThan(2);
   });
 });
 

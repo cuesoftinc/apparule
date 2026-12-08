@@ -309,14 +309,26 @@ export function PaneError({
       role="alert"
       className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center"
     >
-      <span className="mb-1 grid size-[60px] place-items-center rounded-pill bg-raised text-error">
-        <AlertCircle size={24} aria-hidden />
+      {/* under 744 the phone's error as it was (C87: phones keep their
+          layouts); from 744 the app's state: the 60 px disc and a small button */}
+      <span className="mb-2 grid size-16 place-items-center rounded-pill bg-text/5 text-error md:mb-1 md:size-[60px] md:bg-raised">
+        <AlertCircle
+          size={24}
+          aria-hidden
+          className="size-7 [stroke-width:1.5] md:size-6 md:[stroke-width:2]"
+        />
       </span>
-      <p className="font-display text-body-lg font-bold text-text">{title}</p>
+      <p className="font-display text-body-lg font-semibold text-text md:font-bold">
+        {title}
+      </p>
       <p className="max-w-80 text-body text-text-2">
         Check your connection and try again.
       </p>
-      <Button size="sm" className="mt-2" onClick={onRetry}>
+      <Button
+        size="sm"
+        className="mt-2 max-md:h-12 max-md:min-w-40 max-md:px-4 max-md:text-[15px] max-md:leading-[1.5]"
+        onClick={onRetry}
+      >
         Try Again
       </Button>
       {extra}
