@@ -139,7 +139,7 @@ function openSourceLinks(): Entry[] {
 
 function legalLinks(): Entry[] {
   const legal = FOOTER.columns.find((column) => column.heading === "Legal");
-  const privacy = legal?.links.find((link) => link.label === "Privacy notice");
+  const privacy = legal?.links.find((link) => link.label === "Privacy policy");
   const terms = legal?.links.find((link) => link.label === "Terms of use");
   if (!privacy || !terms)
     throw new Error("llms.txt: the footer's legal links moved");

@@ -149,10 +149,6 @@ test.describe("Landing — navigation and calls to action", () => {
     for (const [name, href] of [
       ["Privacy policy", "https://privacy.cuesoft.io/apparule/"],
       ["Terms of use", "https://terms.cuesoft.io/apparule/"],
-      [
-        "Age and parent consent",
-        "https://privacy.cuesoft.io/apparule/#under-18s-and-parents-or-guardians",
-      ],
       ["Help centre", "https://cuesoft.gitbook.io/apparule"],
       ["Delete my account", "/delete-account"],
       ["How it works", "#how-it-works"],

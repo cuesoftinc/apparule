@@ -18,8 +18,6 @@ export const SUPPORT_PHONES = ["+1 302 670 7551", "+234 915 880 1821"] as const;
 export const HELP_CENTRE_URL = "https://cuesoft.gitbook.io/apparule";
 export const PRIVACY_NOTICE_URL = "https://privacy.cuesoft.io/apparule/";
 export const TERMS_URL = "https://terms.cuesoft.io/apparule/";
-// The privacy notice's section on under 18s and their parents or guardians.
-export const PARENT_CONSENT_URL = `${PRIVACY_NOTICE_URL}#under-18s-and-parents-or-guardians`;
 
 /** The support page's address on this deployment, for llms.txt and the sitemap. */
 export function supportUrl(): string {

@@ -6,7 +6,6 @@
 import {
   CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
-  PARENT_CONSENT_URL,
   PRIVACY_NOTICE_URL,
   SUPPORT_PATH,
   TERMS_URL,
@@ -399,7 +398,7 @@ export const FOOTER = {
       links: [
         { label: "Privacy policy", href: PRIVACY_NOTICE_URL },
         { label: "Terms of use", href: TERMS_URL },
-        { label: "Age and parent consent", href: PARENT_CONSENT_URL },
+        { label: "Age and parent consent", href: PRIVACY_NOTICE_URL },
       ],
     },
     {
