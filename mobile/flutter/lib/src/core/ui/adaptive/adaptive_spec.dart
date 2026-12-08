@@ -93,6 +93,17 @@ bool _isWholeWindow(String path) =>
     _under(path, '/welcome') ||
     _under(path, '/onboarding');
 
+/// Home, Discover and Explore, a post with its comments and Under Review lay
+/// themselves out across the region beside the rail (C84): the feed in rows
+/// of cards, the full-width photo grid, the media beside or above the
+/// details.
+bool _isFeedRegion(String path) =>
+    path == '/' ||
+    _under(path, '/discover') ||
+    _under(path, '/explore') ||
+    _under(path, '/post') ||
+    _under(path, '/under-review');
+
 AdaptiveDestination? _destinationOf(
   String path, {
   bool captureResults = false,
@@ -150,7 +161,6 @@ AdaptiveSpec adaptiveSpecFor(
           _isAdsForm(path));
   final expanded = windowClass.isExpanded;
   var kind = AdaptiveFrameKind.column;
-  var column = AdaptiveColumn.standard;
   var immersive = false;
   if (_under(path, '/reels') ||
       _under(path, '/stories') ||
@@ -159,6 +169,8 @@ AdaptiveSpec adaptiveSpecFor(
     kind = AdaptiveFrameKind.region;
     immersive = true;
   } else if (_isWholeWindow(path)) {
+    kind = AdaptiveFrameKind.region;
+  } else if (_isFeedRegion(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (_under(path, '/messages')) {
     // Messages, its threads and New Message lay themselves out across the
@@ -172,10 +184,6 @@ AdaptiveSpec adaptiveSpecFor(
     kind = AdaptiveFrameKind.region;
   } else if (expanded && (path == '/profile' || path == '/vault')) {
     kind = AdaptiveFrameKind.region;
-  } else if (_under(path, '/discover') || _under(path, '/explore')) {
-    column = AdaptiveColumn.discover;
-  } else if (expanded && _under(path, '/post')) {
-    column = AdaptiveColumn.post;
   } else if (_isOrdersPanes(path)) {
     kind = AdaptiveFrameKind.region;
   } else if (results) {
@@ -191,7 +199,6 @@ AdaptiveSpec adaptiveSpecFor(
     rail: rail,
     kind: kind,
     active: _destinationOf(path, captureResults: results),
-    column: column,
     immersive: immersive,
     grey:
         (_under(path, '/capture') && !results) ||

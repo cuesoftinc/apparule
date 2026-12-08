@@ -121,8 +121,13 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                 media.padding.top -
                 AppSpaceTokens.s12,
           );
-    final cardWidth = sheetCardWidth(media.size);
-    final cardLeft = card ? (media.size.width - cardWidth) / 2 : 0.0;
+    // The card centres on the whole window, as the cards of the modal host
+    // do, also when this route sits in the region beside the rail.
+    final window = WindowInfo.maybeOf(context)?.size ?? media.size;
+    final shift = (window.width - media.size.width).clamp(0.0, window.width);
+    final cardWidth = sheetCardWidth(window);
+    final cardLeft = card ? (window.width - cardWidth) / 2 - shift : 0.0;
+    final cardRight = card ? media.size.width - cardLeft - cardWidth : 0.0;
     final cardBottom = card
         ? keyboard + math.max(32.0, (media.size.height - keyboard - height) / 2)
         : keyboard;
@@ -144,7 +149,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
           ),
           Positioned(
             left: cardLeft,
-            right: cardLeft,
+            right: cardRight,
             bottom: cardBottom,
             height: height,
             child: Transform.translate(
@@ -234,10 +239,15 @@ class CommentsPanel extends ConsumerStatefulWidget {
     required this.postId,
     this.bottomInset = 0,
     this.showComposer = true,
+    this.inScroll = false,
     super.key,
   });
 
   final String postId;
+
+  /// Laid out at its own height inside a page that scrolls (a post on an
+  /// iPad in portrait): the rows do not scroll on their own.
+  final bool inScroll;
 
   /// Space kept under the composer (the system inset inside a sheet).
   final double bottomInset;
@@ -341,7 +351,9 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         ),
       ),
       AsyncValue(hasValue: true) => ListView.builder(
-        controller: _scroll,
+        controller: widget.inScroll ? null : _scroll,
+        shrinkWrap: widget.inScroll,
+        physics: widget.inScroll ? const NeverScrollableScrollPhysics() : null,
         padding: EdgeInsets.zero,
         itemCount: comments.length,
         itemBuilder: (context, index) {
@@ -422,9 +434,19 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         .value
         ?.designer
         .username;
+    final content = _content(context, state, comments, authorUsername);
     return Column(
+      mainAxisSize: widget.inScroll ? MainAxisSize.min : MainAxisSize.max,
       children: <Widget>[
-        Expanded(child: _content(context, state, comments, authorUsername)),
+        if (widget.inScroll)
+          Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: comments.isEmpty ? AppSpaceTokens.s32 : 0,
+            ),
+            child: content,
+          )
+        else
+          Expanded(child: content),
         if (_replyTo case final replyTo? when widget.showComposer)
           Container(
             padding: const EdgeInsets.only(

@@ -47,8 +47,9 @@ class PersonRow extends StatelessWidget {
       semanticLabel: meta == null ? name : '$name, $meta',
       excludeSemantics: false,
       dim: false,
-      builder: (context, state) => SizedBox(
-        height: 64,
+      // 64 high, taller where a larger text size needs it.
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
           child: Row(

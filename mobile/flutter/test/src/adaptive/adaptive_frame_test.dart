@@ -35,22 +35,15 @@ Future<Rect> _contentRect(
 void main() {
   const rightOfRail = AdaptiveMetrics.railClearIos + AdaptiveMetrics.railGap;
 
+  // A column frame: New Message keeps one at every iPad width.
+  const column = '/messages/new';
+
   group('AdaptiveFrame columns are centred on the window', () {
     for (final size in adaptiveSizes.where((s) => s.size.width >= 600)) {
-      testWidgets('${size.name}: home', (tester) async {
-        final rect = await _contentRect(tester, size.size, '/');
+      testWidgets('${size.name}: a column route', (tester) async {
+        final rect = await _contentRect(tester, size.size, column);
         expect(rect.center.dx, closeTo(size.size.width / 2, 0.5));
         expect(rect.left, greaterThanOrEqualTo(rightOfRail));
-      });
-      testWidgets('${size.name}: discover and post', (tester) async {
-        final rect = await _contentRect(tester, size.size, '/discover');
-        expect(rect.center.dx, closeTo(size.size.width / 2, 0.5));
-        expect(rect.left, greaterThanOrEqualTo(rightOfRail));
-        final post = await _contentRect(tester, size.size, '/post/p');
-        expect(post.left, greaterThanOrEqualTo(rightOfRail));
-        if (size.size.width < 840) {
-          expect(post.center.dx, closeTo(size.size.width / 2, 0.5));
-        }
       });
     }
 
@@ -61,7 +54,7 @@ void main() {
           const Size(834, 1194),
           const Size(1133, 744),
         ])
-          (await _contentRect(tester, size, '/')).width,
+          (await _contentRect(tester, size, column)).width,
       };
       expect(widths, <double>{468, 528, 561});
     });
@@ -74,7 +67,7 @@ void main() {
           final rect = await _contentRect(
             tester,
             Size(width, 900),
-            '/discover',
+            column,
             platform: platform,
           );
           final clear = AdaptiveMetrics.railClear(ios: platform.isIos);
@@ -95,6 +88,24 @@ void main() {
         final rect = await _contentRect(tester, size.size, '/reels');
         expect(rect.left, AdaptiveMetrics.railClearIos);
         expect(rect.right, size.size.width);
+      });
+      // C84: the feed and discovery pages lay themselves out across the
+      // region, never in the phone column.
+      testWidgets('${size.name}: the feed and discovery pages', (
+        tester,
+      ) async {
+        for (final path in <String>[
+          '/',
+          '/discover',
+          '/explore',
+          '/post/p',
+          '/post/p/comments',
+          '/under-review/r',
+        ]) {
+          final rect = await _contentRect(tester, size.size, path);
+          expect(rect.left, AdaptiveMetrics.railClearIos, reason: path);
+          expect(rect.right, size.size.width, reason: path);
+        }
       });
     }
   });

@@ -131,15 +131,25 @@ void main() {
       }
     });
 
-    test('feed pages are a column, panes lay themselves in a region', () {
-      expect(
-        adaptiveSpecFor('/', WindowClass.medium).kind,
-        AdaptiveFrameKind.column,
-      );
-      expect(
-        adaptiveSpecFor('/discover', WindowClass.expanded).kind,
-        AdaptiveFrameKind.column,
-      );
+    test('feed, messages and order pages lay themselves in a region', () {
+      // Home, Discover, a post and Under Review fill the region (C84).
+      for (final path in <String>[
+        '/',
+        '/discover',
+        '/post/p1',
+        '/under-review/p1',
+      ]) {
+        for (final windowClass in <WindowClass>[
+          WindowClass.medium,
+          WindowClass.expanded,
+        ]) {
+          expect(
+            adaptiveSpecFor(path, windowClass).kind,
+            AdaptiveFrameKind.region,
+            reason: '$path $windowClass',
+          );
+        }
+      }
       // Messages, notifications, orders and Request an Outfit lay
       // themselves out across the region at every iPad width (C84).
       for (final path in <String>[
@@ -196,15 +206,29 @@ void main() {
       );
     });
 
-    test('post detail widens to its two panes when expanded', () {
-      expect(
-        adaptiveSpecFor('/post/p', WindowClass.medium).column,
-        AdaptiveColumn.standard,
-      );
-      expect(
-        adaptiveSpecFor('/post/p', WindowClass.expanded).column,
-        AdaptiveColumn.post,
-      );
+    test('the feed and discovery pages are regions from medium up (C84)', () {
+      for (final path in <String>[
+        '/',
+        '/discover',
+        '/explore',
+        '/post/p',
+        '/post/p/comments',
+        '/under-review/r',
+      ]) {
+        for (final windowClass in <WindowClass>[
+          WindowClass.medium,
+          WindowClass.expanded,
+        ]) {
+          final spec = adaptiveSpecFor(path, windowClass);
+          expect(spec.kind, AdaptiveFrameKind.region, reason: path);
+          expect(spec.rail, isTrue, reason: path);
+        }
+        expect(
+          adaptiveSpecFor(path, WindowClass.compact),
+          same(AdaptiveSpec.phone),
+          reason: path,
+        );
+      }
     });
   });
 }
