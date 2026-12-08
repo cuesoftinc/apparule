@@ -3,6 +3,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:flutter/rendering.dart' show RenderFittedBox;
 import 'package:material_ui/material_ui.dart';
 
 /// The page both fit screens (Your Body, Try On) draw on: the ground colour,
@@ -96,10 +97,48 @@ class FitStageBlock extends StatelessWidget {
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(context).height * 0.6,
               ),
-              child: FittedBox(alignment: alignment, child: child),
+              child: _GrowingFittedBox(alignment: alignment, child: child),
             ),
     );
   }
+}
+
+/// A [FittedBox] that reports its scaled height to intrinsic passes, so the
+/// frame's fill-remaining sliver sizes a grown stage without overflow.
+class _GrowingFittedBox extends FittedBox {
+  const _GrowingFittedBox({required super.alignment, required super.child});
+
+  @override
+  RenderFittedBox createRenderObject(BuildContext context) =>
+      _RenderGrowingFittedBox(
+        fit: fit,
+        alignment: alignment,
+        textDirection: Directionality.maybeOf(context),
+        clipBehavior: clipBehavior,
+      );
+}
+
+class _RenderGrowingFittedBox extends RenderFittedBox {
+  _RenderGrowingFittedBox({
+    super.fit,
+    super.alignment,
+    super.textDirection,
+    super.clipBehavior,
+  });
+
+  double _scaledHeight(double width) {
+    final box = child;
+    if (box == null || !width.isFinite) return 0;
+    final natural = box.getMaxIntrinsicWidth(double.infinity);
+    if (natural <= 0) return 0;
+    return box.getMaxIntrinsicHeight(natural) * width / natural;
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _scaledHeight(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _scaledHeight(width);
 }
 
 /// A loading placeholder block: a [Skeleton] sweep laid out where the

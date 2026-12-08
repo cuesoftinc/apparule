@@ -822,15 +822,17 @@ class _FitTable extends StatelessWidget {
                         ],
                       ),
                     ),
-                    AppBadge(
-                      label: readout.fit == FitVerdict.tight
-                          ? l10n.tryOnTightAt(
-                              _regionLabel(context, readout.region),
-                            )
-                          : l10n.tryOnFitsYou,
-                      kind: readout.fit == FitVerdict.tight
-                          ? AppBadgeKind.tight
-                          : AppBadgeKind.fitsYou,
+                    Flexible(
+                      child: AppBadge(
+                        label: readout.fit == FitVerdict.tight
+                            ? l10n.tryOnTightAt(
+                                _regionLabel(context, readout.region),
+                              )
+                            : l10n.tryOnFitsYou,
+                        kind: readout.fit == FitVerdict.tight
+                            ? AppBadgeKind.tight
+                            : AppBadgeKind.fitsYou,
+                      ),
                     ),
                   ],
                 ),
