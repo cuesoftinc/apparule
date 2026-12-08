@@ -186,10 +186,10 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 	// A retried create spends the same allowance as a new one: a ticket is a
 	// ticket. The rate limit is a Valkey call: it runs between the two
 	// transactions so no connection waits on it.
-	if err := s.take(ctx, p,
+	if ok, wait := s.Limiter.Take(ctx, p.AccountID, 1,
 		ratelimit.Rule{Name: "capture-min", Max: int64(s.Config.Limits.CapturesPerMin), Window: time.Minute},
-		ratelimit.Rule{Name: "capture-day", Max: int64(s.Config.Limits.CapturesPerDay), Window: 24 * time.Hour}); err != nil {
-		return &out, err
+		ratelimit.Rule{Name: "capture-day", Max: int64(s.Config.Limits.CapturesPerDay), Window: 24 * time.Hour}); !ok {
+		return &out, rateLimited(wait, "You've sent a lot of measurement photos. "+tryAgainIn(wait))
 	}
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
@@ -267,7 +267,8 @@ func (s *Services) checkQuota(ctx context.Context, tx pgx.Tx, p *Principal) erro
 		return err
 	}
 	if used >= s.Config.Limits.UploadBytesDay {
-		return rateLimited(time.Until(time.Now().UTC().Truncate(24*time.Hour).Add(24*time.Hour)), "Daily upload limit reached")
+		wait := time.Until(time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour))
+		return rateLimited(wait, "Daily upload limit reached. "+tryAgainIn(wait))
 	}
 	return nil
 }

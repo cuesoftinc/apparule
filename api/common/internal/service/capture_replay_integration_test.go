@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +27,16 @@ func wantStatus(t *testing.T, err error, status int, code string) {
 	var apiErr *service.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != status || apiErr.Code != code {
 		t.Fatalf("got %v, want %d %s", err, status, code)
+	}
+}
+
+// wantWaitNamed checks a 429's sentence says when to try again: the clients
+// show it as given, so a refusal never reads as a dead end.
+func wantWaitNamed(t *testing.T, err error) {
+	t.Helper()
+	var apiErr *service.Error
+	if !errors.As(err, &apiErr) || apiErr.RetryAfter <= 0 || !strings.Contains(apiErr.Message, "Try again in ") {
+		t.Fatalf("got %v, want a sentence that names the wait and a Retry-After", err)
 	}
 }
 
@@ -52,6 +63,7 @@ func TestACaptureReplayMeetsTheUploadPause(t *testing.T) {
 	before := tickets(t, e, started.ID)
 	_, err = e.s.CreateCapture(ctx, p, 168, "key-paused")
 	wantStatus(t, err, http.StatusTooManyRequests, "uploads_paused")
+	wantWaitNamed(t, err)
 	if n := tickets(t, e, started.ID); n != before {
 		t.Fatalf("a paused replay issued %d ticket(s)", n-before)
 	}
@@ -69,6 +81,7 @@ func TestACaptureReplayMeetsTheDailyQuota(t *testing.T) {
 	e.s.Config.Limits.UploadBytesDay = 0
 	_, err = e.s.CreateCapture(ctx, p, 168, "key-quota")
 	wantStatus(t, err, http.StatusTooManyRequests, "rate_limited")
+	wantWaitNamed(t, err)
 	if n := tickets(t, e, started.ID); n != before {
 		t.Fatalf("a replay over the quota issued %d ticket(s)", n-before)
 	}
@@ -91,6 +104,7 @@ func TestACaptureReplaySpendsTheRateLimit(t *testing.T) {
 	before := tickets(t, e, started.ID)
 	_, err = e.s.CreateCapture(ctx, p, 168, "key-limit")
 	wantStatus(t, err, http.StatusTooManyRequests, "rate_limited")
+	wantWaitNamed(t, err)
 	if n := tickets(t, e, started.ID); n != before {
 		t.Fatalf("a replay past the limit issued %d ticket(s)", n-before)
 	}

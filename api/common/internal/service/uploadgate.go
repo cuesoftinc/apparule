@@ -295,11 +295,22 @@ func (s *Services) checkUploadsNotPaused(ctx context.Context, tx pgx.Tx, p *Prin
 		return err
 	}
 	wait := until.Sub(now)
-	minutes := int((wait + time.Minute - 1) / time.Minute)
-	unit := "minutes"
-	if minutes == 1 {
-		unit = "minute"
-	}
 	return &Error{Status: http.StatusTooManyRequests, Code: "uploads_paused", RetryAfter: wait,
-		Message: fmt.Sprintf("Several of your uploads were turned away, so uploads are paused for now. Try again in %d %s.", minutes, unit)}
+		Message: "Several of your uploads were turned away, so uploads are paused for now. " + tryAgainIn(wait)}
+}
+
+// tryAgainIn names when a refused upload can go again, rounded up: minutes
+// under two hours, hours past that.
+func tryAgainIn(wait time.Duration) string {
+	minutes := int((wait + time.Minute - 1) / time.Minute)
+	if minutes < 1 {
+		minutes = 1
+	}
+	if minutes < 120 {
+		if minutes == 1 {
+			return "Try again in 1 minute."
+		}
+		return fmt.Sprintf("Try again in %d minutes.", minutes)
+	}
+	return fmt.Sprintf("Try again in %d hours.", (minutes+59)/60)
 }
