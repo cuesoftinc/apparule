@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -449,8 +450,22 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       MediaQuery.sizeOf(context),
       MediaQuery.paddingOf(context),
     );
+    final ready = message == null && _camera == _CameraState.ready;
     return Stack(
       children: <Widget>[
+        if (ready)
+          Positioned.fill(
+            child: CameraWindowBackdrop(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(context).width,
+                  child: _cameraService.buildPreview(),
+                ),
+              ),
+            ),
+          ),
         Positioned.fromRect(
           rect: layout.card,
           child: ClipRRect(
@@ -562,16 +577,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         ),
       ),
       tools: const <CreatorToolSpec>[
-        CreatorToolSpec(
-          icon: AppIcons.flash,
-          label: 'Flash',
-          onPressed: null,
-        ),
-        CreatorToolSpec(
-          icon: AppIcons.timer,
-          label: 'Timer',
-          onPressed: null,
-        ),
+        CreatorToolSpec(icon: AppIcons.flash, label: 'Flash', onPressed: null),
+        CreatorToolSpec(icon: AppIcons.timer, label: 'Timer', onPressed: null),
         CreatorToolSpec(
           icon: AppIcons.sparkles,
           label: 'Effects',
@@ -920,6 +927,16 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             );
             return Stack(
               children: <Widget>[
+                if ((!isVideoPath(_path!) || _poster != null) && !_photoFailed)
+                  Positioned.fill(
+                    child: CameraWindowBackdrop(
+                      child: Image(
+                        image: seedMediaImage(_poster ?? _path!),
+                        fit: BoxFit.cover,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                  ),
                 Positioned.fromRect(
                   rect: card,
                   child: ClipRRect(
@@ -1313,7 +1330,8 @@ class _CloseDisc extends StatelessWidget {
   }
 }
 
-/// The 40 px raised disc with a chevron that posts the story.
+/// The 40 px raised disc with a chevron that posts the story; it sits on
+/// the story, so it keeps the Dark fill in both themes.
 class _NextDisc extends StatelessWidget {
   const _NextDisc({required this.onPressed, required this.label});
 
@@ -1322,7 +1340,7 @@ class _NextDisc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
+    const colors = AppColors.dark;
     return SizedBox.square(
       dimension: 44,
       child: AppTapArea(

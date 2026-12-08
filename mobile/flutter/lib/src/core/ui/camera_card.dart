@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Where the camera sits in the window on a medium or expanded window
@@ -88,4 +90,34 @@ class CameraWindowLayout {
   /// the window's bottom edge.
   final double top;
   final double bottom;
+}
+
+/// The window around a camera or story card on a medium or expanded window
+/// (C84): the card's own scene ([child], the camera preview or the picture
+/// laid out to fill its box) covering the whole window, blurred and a little
+/// dimmed, so the card's sides show the scene rather than bare ground.
+class CameraWindowBackdrop extends StatelessWidget {
+  const CameraWindowBackdrop({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: IgnorePointer(
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+              child: child,
+            ),
+            ColoredBox(
+              color: context.appColors.overlayScrim.withValues(alpha: 0.45),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

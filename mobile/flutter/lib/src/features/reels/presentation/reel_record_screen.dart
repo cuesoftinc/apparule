@@ -329,6 +329,19 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     final colors = context.appColors;
     return Stack(
       children: <Widget>[
+        if (message == null && _camera == _CameraState.ready)
+          Positioned.fill(
+            child: CameraWindowBackdrop(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(context).width,
+                  child: _service.buildPreview(),
+                ),
+              ),
+            ),
+          ),
         Positioned.fromRect(
           rect: layout.card,
           child: ClipRRect(
@@ -433,26 +446,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
         ),
       ),
       tools: const <CreatorToolSpec>[
-        CreatorToolSpec(
-          icon: AppIcons.flash,
-          label: 'Flash',
-          onPressed: null,
-        ),
-        CreatorToolSpec(
-          icon: AppIcons.timer,
-          label: 'Timer',
-          onPressed: null,
-        ),
+        CreatorToolSpec(icon: AppIcons.flash, label: 'Flash', onPressed: null),
+        CreatorToolSpec(icon: AppIcons.timer, label: 'Timer', onPressed: null),
         CreatorToolSpec(
           icon: AppIcons.sparkles,
           label: 'Effects',
           onPressed: null,
         ),
-        CreatorToolSpec(
-          icon: AppIcons.shirt,
-          label: 'Look',
-          onPressed: null,
-        ),
+        CreatorToolSpec(icon: AppIcons.shirt, label: 'Look', onPressed: null),
       ],
       modes: <String>[l10n.storyModeStory, l10n.storyModeReel],
       selectedMode: 1,
