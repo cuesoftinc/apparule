@@ -322,32 +322,45 @@ const DRAW = {
     return shadow(c, 1.55) + slot + board + face + badge;
   },
 
-  // An event stream: three partitions side by side, each a run of events in order heading the way its arrow points.
+  // An event stream: three partitions side by side, each one log (a tape of records in order, the newest at its head)
+  // running into an arrowhead the way the events flow; the records are cells of one tape, never loose boxes.
   stream(c) {
-    const h = 0.3;
-    const L = 0.5;
-    const G = 0.2;
-    const D = 0.48;
+    const h = 0.26;
+    const L = 0.42;
+    const D = 0.5;
     const lanes = [
-      { y: -1.1, start: -1.35, cells: 2 },
-      { y: 0, start: -1.85, cells: 3 },
-      { y: 1.1, start: -1.6, cells: 2 },
+      { y: -1.1, start: -1.7, cells: 4 },
+      { y: 0, start: -2.12, cells: 5 },
+      { y: 1.1, start: -1.7, cells: 4 },
     ];
+    const line = (a, b, width) => {
+      const [x1, y1] = P(...a);
+      const [x2, y2] = P(...b);
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.vMid}" stroke-width="${width}" stroke-linecap="round"/>`;
+    };
     let out = "";
     // Back lanes first, so the nearer ones overlap them.
     for (const { y, start, cells } of lanes) {
-      for (let i = 0; i < cells; i++) {
-        const last = i === cells - 1;
-        out += box([start + i * (L + G), y - D / 2, 0], [L, D, h], {
-          top: last ? c.v2 : c.v1,
-          left: last ? c.v3 : c.vMid,
-          right: c.v3,
-        });
+      const y0 = y - D / 2;
+      const y1 = y + D / 2;
+      const head = start + (cells - 1) * L;
+      out += box([start, y0, 0], [(cells - 1) * L, D, h], violet(c));
+      // the newest record at the head, in the deeper tone
+      out += box([head, y0, 0], [L, D, h], {
+        top: c.v2,
+        left: c.v3,
+        right: c.v3,
+      });
+      // the record boundaries across the tape's top and down its near side
+      for (let i = 1; i < cells - 1; i++) {
+        const x = start + i * L;
+        out += line([x, y0 + 0.06, h], [x, y1, h], 1.4);
+        out += line([x, y1, h], [x, y1, 0.05], 1.4);
       }
-      // The arrowhead: a low prism pointing along x.
-      const tx = start + cells * (L + G);
-      const tip = tx + 0.58;
-      const w = D / 2 + 0.12;
+      // The arrowhead: a low prism, flush with the tape, pointing along x.
+      const tx = head + L;
+      const tip = tx + 0.52;
+      const w = D / 2 + 0.1;
       out +=
         poly(
           [
@@ -367,49 +380,38 @@ const DRAW = {
           c.v2,
         );
     }
-    return shadow(c, 1.75, -0.2, 0) + out;
+    return shadow(c, 1.85, -0.1, 0) + out;
   },
 
-  // An object storage bucket: a pail with its handle, objects (a picture, a file) inside it.
+  // An object storage bucket: an open bin holding objects, a picture and a file standing tall out of it, so it reads
+  // as stored files and never as a paint pail (no handle) or an empty bin.
   bucket(c) {
-    const r0 = 0.72;
+    const r0 = 0.74;
     const r1 = 1.0;
-    const h = 1.45;
-    // A pail in the soft neutrals (the database is solid violet), its rim and handle in violet.
+    const h = 1.2;
+    // The bin in the soft neutrals (the database is solid violet), its rim in violet.
     const pale = c.n1;
     const grad = `<linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c.n1}"/><stop offset="1" stop-color="${c.n2}"/></linearGradient>`;
-    const handle = inPlane(
-      "right",
-      0,
-      `<polyline points="${Array.from({ length: 25 }, (_, i) => {
-        const t = Math.PI - (i / 24) * Math.PI;
-        return `${f(Math.cos(t) * r1 * 0.98)},${f(h + Math.sin(t) * 0.95)}`;
-      }).join(
-        " ",
-      )}" fill="none" stroke="${c.v3}" stroke-width="2.6" stroke-linecap="round"/>`,
-    );
-    const lugs = [-1, 1]
-      .map((s) => {
-        const [x, y] = P(0, s * r1 * 0.98, h);
-        return `<circle cx="${x}" cy="${y}" r="2.6" fill="${c.v3}"/>`;
-      })
-      .join("");
-    // A picture and a file standing up in the bucket; the rim's front lip hides their feet.
+    // A picture (a landscape: hills and a sun) and a file (folded corner, lines of text) standing up in the bin; the
+    // rim's front lip hides their feet.
+    const base = f(h - 0.3);
+    const top = f(h + 1.05);
     const picture = inPlane(
       "left",
-      0.05,
-      `<rect x="-0.62" y="${f(h - 0.2)}" width="0.7" height="0.78" rx="0.07" fill="${c.n1}"/>
-<rect x="-0.54" y="${f(h - 0.12)}" width="0.54" height="0.62" rx="0.04" fill="${c.v2}"/>
-<polygon points="-0.54,${f(h - 0.12)} -0.3,${f(h + 0.18)} -0.16,${f(h + 0.02)} -0.04,${f(h + 0.14)} 0,${f(h - 0.12)}" fill="${c.v3}"/>
-<circle cx="-0.18" cy="${f(h + 0.34)}" r="0.07" fill="${c.n1}"/>`,
+      0.12,
+      `<rect x="-0.86" y="${base}" width="0.86" height="1.35" rx="0.08" fill="${c.n1}" stroke="${c.v3}" stroke-width="2"/>
+<rect x="-0.76" y="${f(h + 0.05)}" width="0.66" height="0.9" rx="0.04" fill="${c.v1}"/>
+<polygon points="-0.76,${f(h + 0.05)} -0.5,${f(h + 0.5)} -0.34,${f(h + 0.28)} -0.18,${f(h + 0.46)} -0.1,${f(h + 0.05)}" fill="${c.v3}"/>
+<circle cx="-0.3" cy="${f(h + 0.72)}" r="0.11" fill="${c.v2}"/>`,
     );
     const file = inPlane(
       "left",
-      -0.25,
-      `<polygon points="0.02,${f(h - 0.2)} 0.62,${f(h - 0.2)} 0.62,${f(h + 0.62)} 0.24,${f(h + 0.62)} 0.02,${f(h + 0.42)}" fill="${c.n1}"/>
-<polygon points="0.02,${f(h + 0.42)} 0.24,${f(h + 0.42)} 0.24,${f(h + 0.62)}" fill="${c.v2}"/>
-<rect x="0.12" y="${f(h + 0.2)}" width="0.4" height="0.07" rx="0.035" fill="${c.v2}"/>
-<rect x="0.12" y="${f(h + 0.04)}" width="0.4" height="0.07" rx="0.035" fill="${c.v2}"/>`,
+      -0.3,
+      `<polygon points="0.02,${base} 0.86,${base} 0.86,${top} 0.36,${top} 0.02,${f(h + 0.72)}" fill="${c.n1}" stroke="${c.v3}" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="0.02,${f(h + 0.72)} 0.36,${f(h + 0.72)} 0.36,${top}" fill="${c.v2}"/>
+<rect x="0.16" y="${f(h + 0.42)}" width="0.56" height="0.08" rx="0.04" fill="${c.v3}"/>
+<rect x="0.16" y="${f(h + 0.22)}" width="0.56" height="0.08" rx="0.04" fill="${c.v3}"/>
+<rect x="0.16" y="${f(h + 0.02)}" width="0.4" height="0.08" rx="0.04" fill="${c.v3}"/>`,
     );
     return (
       `<defs>${grad}</defs>` +
@@ -419,9 +421,7 @@ const DRAW = {
       ellipse(0, 0, h, r1 * 0.86, c.v3) +
       file +
       picture +
-      band(0, 0, h, r1 * 0.93, pale, 4.2) +
-      handle +
-      lugs
+      band(0, 0, h, r1 * 0.93, pale, 4.2)
     );
   },
 
@@ -588,7 +588,7 @@ const FIT = {
   service: [1.0079, -0.38, -6.91],
   database: [1.0423, -2.03, -0.34],
   cache: [1.024, -1.15, -7.74],
-  stream: [0.9935, 10.74, -9.64],
+  stream: [0.9935, 12.9, -9.64],
   bucket: [1.1008, -4.84, -2.89],
   scheduler: [1, 2, 5],
   mobile: [0.9867, 1.63, 8],

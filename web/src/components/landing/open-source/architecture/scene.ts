@@ -183,6 +183,8 @@ const LAYER = {
   head: 5,
   tile: 10,
   icon: 11,
+  /** The heads into a lifted tile: drawn over it, so a raised tile never hides which way its arrows point. */
+  headOver: 12,
 } as const;
 const Y = { zoneFill: 0.001, plate: 0.002, outline: 0.003, link: 0.004 };
 
@@ -791,11 +793,18 @@ export function createMapScene(
     for (const t of tiles)
       t.liftTarget = t.node.id === hover ? LIFT_ON_HOVER : 0;
     // The arrows of the tile in focus stay lit; the rest recede.
-    for (const { route, material, headMaterial } of links) {
+    for (const { route, head, material, headMaterial } of links) {
       const related =
         hover === null || route.link.from === hover || route.link.to === hover;
       material.uniforms.uFade.value = related ? 1 : 0.22;
       headMaterial.opacity = related ? 1 : 0.22;
+      // a head pointing into the raised tile is drawn over it
+      const into =
+        hover !== null &&
+        (route.link.to === hover ||
+          (route.link.both === true && route.link.from === hover));
+      head.renderOrder = into ? LAYER.headOver : LAYER.head;
+      headMaterial.depthTest = !into;
     }
   }
 

@@ -385,7 +385,9 @@ export function ArchitectureDiagram() {
     const lay = () => {
       if (!base) return;
       const open = base.kind === "bands" ? openRef.current : null;
-      layout = layoutNodes(open ? { ...base, open } : base);
+      // names are laid at the size they are drawn at this width, so arrows keep off a name wider than its tile
+      const drawn = { ...base, widthPx: width };
+      layout = layoutNodes(open ? { ...drawn, open } : drawn);
       scene?.setLayout(layout);
       const h = cardHeight(width, layout);
       canvasH.current = h;
