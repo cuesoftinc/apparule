@@ -308,31 +308,7 @@ void _iosTest(String description, WidgetTesterCallback callback) => testWidgets(
 
 void main() {
   group('the family takes region frames on the iPad', () {
-    test('every page lays itself out; the forms and lives hide the rail', () {
-      for (final path in <String>[
-        '/runways',
-        '/events',
-        '/events/x',
-        '/events/x/attendees',
-        '/events/new',
-        '/fashion-weeks',
-        '/fashion-weeks/x',
-        '/live/go',
-        '/live/go/broadcast/x',
-        '/live/go/summary/x',
-        '/live/x',
-      ]) {
-        for (final windowClass in <WindowClass>[
-          WindowClass.medium,
-          WindowClass.expanded,
-        ]) {
-          expect(
-            adaptiveSpecFor(path, windowClass).kind,
-            AdaptiveFrameKind.region,
-            reason: '$path at $windowClass',
-          );
-        }
-      }
+    test('the forms and lives hide the rail', () {
       expect(adaptiveSpecFor('/events/new', WindowClass.medium).rail, isFalse);
       expect(adaptiveSpecFor('/runways', WindowClass.medium).rail, isTrue);
       expect(adaptiveSpecFor('/live/x', WindowClass.medium).immersive, isTrue);

@@ -577,6 +577,14 @@ String _uncommented(String text) =>
 /// face in a row or chip.
 const Map<String, String> _notPictureTiles = <String, String>{
   'Avatar': "a person's round face in a row or chip",
+  'EventRowCard':
+      "an event's row card: the date, title and place beside a 56 px "
+      'thumbnail, laid in a card grid of Events and a Fashion Week, never a '
+      'picture tile',
+  'FashionWeekListCard':
+      "a fashion week's card: its cover over the name, dates and counts, "
+      'laid in a card grid of Fashion Weeks and Runways, never a picture '
+      'tile',
 };
 
 /// The one exemption from C86, by name: layouts of the Figma `Live Tile`
@@ -615,12 +623,18 @@ const Map<String, String> _pictureRows = <String, String>{
   'lib/src/features/measurements/presentation/photo_check_screen.dart':
       'the photo check: the front and side captures as two Photo Thumb '
       'parts (photo, pose label and check result) to compare the poses',
-  'lib/src/features/feed/presentation/post_detail_screen.dart':
-      "post detail on wide windows: the post's media pane beside its "
-      'details and comments pane, a two-pane screen',
   'lib/src/features/orders/presentation/pad/orders_pad.dart':
       'the iPad Orders list across the region: order cards in columns, '
       "each with its look's thumbnail, a card list and not a grid",
+  'lib/src/features/measurements/presentation/capture_screen.dart':
+      'the measuring step: the front and side photos being measured, side '
+      'by side with their pose labels under the line, as the photo check',
+  'lib/src/features/body/presentation/your_body_screen.dart':
+      "the capture result's body pane with no 3D view yet: the front and "
+      'side photos the body is built from, side by side with their labels',
+  'lib/src/features/safety/presentation/under_review_screen.dart':
+      "the iPad Under Review page in portrait: the item's status beside what "
+      'happens next, two columns of one page and not picture cells',
 };
 
 /// What a picture is drawn with.

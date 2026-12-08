@@ -261,7 +261,7 @@ void main() {
       final body = await const BodyRepositoryFake().currentBody();
       expect((body!.torsoCm / 2.54).toStringAsFixed(1), '36.5');
       expect((body.waistCm / 2.54).toStringAsFixed(1), '29.0');
-      expect((body.hipCm! / 2.54).toStringAsFixed(1), '41.0');
+      expect((body.hipCm / 2.54).toStringAsFixed(1), '41.0');
     });
   });
 }

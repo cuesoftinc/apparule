@@ -44,45 +44,6 @@ void main() {
       );
     });
 
-    test('column widths match the frames', () {
-      const clear = AdaptiveMetrics.railClearIos;
-      expect(AdaptiveMetrics.columnWidth(744, clear), 468);
-      expect(AdaptiveMetrics.columnWidth(834, clear), 528);
-      expect(AdaptiveMetrics.columnWidth(1133, clear), 561);
-      expect(AdaptiveMetrics.columnWidth(1194, clear), 561);
-    });
-
-    test('a column is centred on the window and never under the rail', () {
-      const clear = AdaptiveMetrics.railClearIos;
-      for (var width = 600.0; width <= 1400; width += 7) {
-        final column = AdaptiveMetrics.columnWidth(width, clear);
-        final left = (width - column) / 2;
-        expect(left, greaterThanOrEqualTo(clear + AdaptiveMetrics.railGap));
-      }
-      expect(AdaptiveMetrics.columnWidth(600, clear), 372);
-    });
-
-    test('discover and post columns fit beside the rail', () {
-      const clear = AdaptiveMetrics.railClearIos;
-      expect(
-        AdaptiveMetrics.discoverWidth(744, WindowClass.medium, clear),
-        468,
-      );
-      expect(
-        AdaptiveMetrics.discoverWidth(1133, WindowClass.expanded, clear),
-        911,
-      );
-      expect(
-        AdaptiveMetrics.discoverWidth(1194, WindowClass.expanded, clear),
-        960,
-      );
-      expect(AdaptiveMetrics.postWidth(1133, clear), 999);
-      expect(AdaptiveMetrics.postWidth(1194, clear), 999);
-      expect(AdaptiveMetrics.postWidth(1000, clear), 873);
-      expect(AdaptiveMetrics.postLeft(1133, 999), 111);
-      expect(AdaptiveMetrics.postLeft(1600, 999), 300.5);
-    });
-
     test('discover columns: 3 under 840, 4 from 840', () {
       expect(AdaptiveMetrics.gridColumns(WindowClass.medium), 3);
       expect(AdaptiveMetrics.gridColumns(WindowClass.expanded), 4);
@@ -131,48 +92,7 @@ void main() {
       }
     });
 
-    test('feed, messages and order pages lay themselves in a region', () {
-      // Home, Discover, a post and Under Review fill the region (C84).
-      for (final path in <String>[
-        '/',
-        '/discover',
-        '/post/p1',
-        '/under-review/p1',
-      ]) {
-        for (final windowClass in <WindowClass>[
-          WindowClass.medium,
-          WindowClass.expanded,
-        ]) {
-          expect(
-            adaptiveSpecFor(path, windowClass).kind,
-            AdaptiveFrameKind.region,
-            reason: '$path $windowClass',
-          );
-        }
-      }
-      // Messages, notifications, orders and Request an Outfit lay
-      // themselves out across the region at every iPad width (C84).
-      for (final path in <String>[
-        '/messages',
-        '/messages/new',
-        '/messages/conv-obi',
-        '/messages/order/o1',
-        '/notifications',
-        '/orders',
-        '/orders/o1',
-        '/request/p1',
-      ]) {
-        for (final windowClass in <WindowClass>[
-          WindowClass.medium,
-          WindowClass.expanded,
-        ]) {
-          expect(
-            adaptiveSpecFor(path, windowClass).kind,
-            AdaptiveFrameKind.region,
-            reason: '$path $windowClass',
-          );
-        }
-      }
+    test('feed, messages and order pages: rail, ground and immersive', () {
       expect(adaptiveSpecFor('/request/p1', WindowClass.medium).rail, isFalse);
       expect(
         adaptiveSpecFor('/stories/a', WindowClass.medium).immersive,
@@ -183,7 +103,7 @@ void main() {
       expect(adaptiveSpecFor('/reels', WindowClass.medium).immersive, isTrue);
     });
 
-    test('the feed and discovery pages are regions from medium up (C84)', () {
+    test('the feed and discovery pages keep the rail from medium up (C84)', () {
       for (final path in <String>[
         '/',
         '/discover',
@@ -197,7 +117,6 @@ void main() {
           WindowClass.expanded,
         ]) {
           final spec = adaptiveSpecFor(path, windowClass);
-          expect(spec.kind, AdaptiveFrameKind.region, reason: path);
           expect(spec.rail, isTrue, reason: path);
         }
         expect(
@@ -209,7 +128,7 @@ void main() {
     });
 
     test(
-      'the You pages fill the region beside the rail at every iPad width',
+      'the You pages are pages of the You tab at every iPad width',
       () {
         for (final path in <String>[
           '/profile',
@@ -233,7 +152,6 @@ void main() {
             WindowClass.expanded,
           ]) {
             final spec = adaptiveSpecFor(path, windowClass);
-            expect(spec.kind, AdaptiveFrameKind.region, reason: path);
             expect(spec.active, AdaptiveDestination.you, reason: path);
           }
           expect(

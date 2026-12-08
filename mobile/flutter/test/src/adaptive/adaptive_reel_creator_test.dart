@@ -415,8 +415,9 @@ void main() {
         } else {
           expect(close.left, lessThanOrEqualTo(layout.margin));
           expect(shutter.top, greaterThan(card.bottom));
-          final flip = tester.getRect(find.bySemanticsLabel('Flip camera'));
-          expect(flip.right, greaterThan(window.width - layout.margin));
+          // The Reel camera cannot flip yet, so no flip is drawn (a control
+          // that does nothing is left out, as on the phone).
+          expect(find.bySemanticsLabel('Flip camera'), findsNothing);
         }
         expect(find.text('0:00 / 0:20'), findsOneWidget);
         expect(find.text('Hold to record · up to 20 s'), findsOneWidget);

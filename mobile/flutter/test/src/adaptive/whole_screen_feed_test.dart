@@ -196,7 +196,19 @@ final List<_Page> _pages = <_Page>[
     '/under-review/$_post',
     state: true,
   ),
-  const _Page('try on no body', '/', before: _tryOn, state: true),
+  // The sample vault's scans now build a body (C24 gave them hips): no
+  // body is a viewer without one.
+  _Page(
+    'try on no body',
+    '/',
+    overrides: <Override>[
+      bodyRepositoryProvider.overrideWithValue(
+        const BodyRepositoryFake(body: null),
+      ),
+    ],
+    before: _tryOn,
+    state: true,
+  ),
 ];
 
 /// Home and Discover while they load: the grids of loading cards and tiles
@@ -641,7 +653,9 @@ void _expectSheet(
     }
   }
   const run = 12;
-  var left = 0;
+  // The card is found right of the rail: the rail's own column (its labels'
+  // soft edges) is held to the probes above.
+  var left = (railEnd.ceil() + 3) ~/ 2 * 2;
   while (left < w && colCount[left] < run) {
     left += 2;
   }
@@ -746,6 +760,13 @@ void main() {
           await _open(tester, sheet.page, size.size, runBefore: false);
           final railEnd = _railEnd(tester);
           await expectWholeScreen(tester, reason: '${sheet.name}: the page');
+          // The page's pictures decode first: a deep link rebuilds the page
+          // under the sheet with them drawn, so the shot to compare with must
+          // have them too.
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 300)),
+          );
+          await tester.pumpAndSettle();
           final before = await _grab(tester);
           await sheet.open(tester);
           expect(tester.takeException(), isNull);
