@@ -86,24 +86,57 @@ const HOST = (
 );
 
 function ListSkeleton() {
-  // Mirrors the list: the next event's card, then the rows (two across
-  // from 744 to 879, where the list has the width to itself).
+  // Mirrors the loaded list box for box: the next event's card (cover, the
+  // title and line, the going count with the Interested and Going chips),
+  // then the rows at their 72 px pitch (Date Block, three lines, the 56 px
+  // cover on the right), two across from 744 to 879, where the list has the
+  // width to itself. Lock: e2e/split-pages.spec.ts.
   return (
     <div aria-hidden data-testid="events-skeleton" className="mt-4 md:mt-0">
       <Skeleton
         kind="media"
         className="h-[189px] rounded-2xl md:max-[879px]:h-[240px]"
       />
-      <SkeletonBlock className="mt-4 h-2.5 w-[120px] rounded-pill" />
-      <SkeletonBlock className="mt-3 h-2 w-[80px] rounded-pill" />
-      <div className="md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:block">
+      <div className="-mb-1 mt-2 px-1 py-1">
+        <span className="flex h-[22px] items-center">
+          <SkeletonBlock className="h-3 w-[180px] rounded-pill" />
+        </span>
+        <span className="mt-0.5 flex h-[18px] items-center">
+          <SkeletonBlock className="h-2.5 w-[140px] rounded-pill" />
+        </span>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2 px-1">
+        <span className="flex h-[18px] items-center">
+          <SkeletonBlock className="h-2.5 w-[72px] rounded-pill" />
+        </span>
+        <span className="flex gap-2">
+          <SkeletonBlock className="h-8 w-[94px] rounded-pill" />
+          <SkeletonBlock className="h-8 w-[70px] rounded-pill" />
+        </span>
+      </div>
+      <div className="mt-5 flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="mt-5 flex items-center gap-3">
-            <SkeletonBlock className="size-8 rounded-xl" />
-            <div className="flex flex-1 flex-col gap-2">
-              <SkeletonBlock className="h-2.5 rounded-pill" />
-              <SkeletonBlock className="h-2 w-[60px] rounded-pill" />
-            </div>
+          <div
+            key={i}
+            data-testid="event-row-skeleton"
+            className="flex items-center gap-3 px-1 py-2 md:-mx-1"
+          >
+            <span className="flex w-11 shrink-0 flex-col items-center gap-1.5">
+              <SkeletonBlock className="h-2 w-6 rounded-pill" />
+              <SkeletonBlock className="h-5 w-7 rounded-md" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex h-5 items-center">
+                <SkeletonBlock className="h-2.5 w-[70%] rounded-pill" />
+              </span>
+              <span className="flex h-[18px] items-center">
+                <SkeletonBlock className="h-2 w-[55%] rounded-pill" />
+              </span>
+              <span className="flex h-[18px] items-center">
+                <SkeletonBlock className="h-2 w-[60px] rounded-pill" />
+              </span>
+            </span>
+            <SkeletonBlock className="size-14 shrink-0 rounded-xl" />
           </div>
         ))}
       </div>
