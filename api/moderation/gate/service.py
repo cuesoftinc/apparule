@@ -64,7 +64,7 @@ class Gate:
         for index, item in enumerate(decoded):
             chunk = scores[offset : offset + len(item.frames)]
             offset += len(item.frames)
-            results.append(rules.judge_item(index, item.media, chunk, checks, self.policy, item.cuts))
+            results.append(rules.judge_item(index, item.media, chunk, checks, self.policy, item.cuts, capture=kind == "capture"))
 
         decider = rules.overall(results)
         outcome = decider.outcome
@@ -77,7 +77,7 @@ class Gate:
             "decision_id": str(uuid.uuid4()),
             "outcome": outcome,
             "reason": reason,
-            "message": message_for(outcome, decider.media),
+            "message": message_for(outcome, decider.media, kind),
             "gate_kind": kind,
             "checks": list(checks),
             "model_version": self.classifier.version,

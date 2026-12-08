@@ -53,6 +53,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Get Ready'), findsOneWidget);
     expect(stepOf(tester), GuideStep.ready);
+    // The clothing rule the upload gate's safety check enforces.
+    expect(
+      find.text(
+        'Keep your clothes on — a photo that shows nudity can’t be used.',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
+import 'whole_screen.dart';
 
 /// Every ads screen at the iPad sizes: the rail names You as the place, the
 /// New Campaign form has no rail, and no screen overflows its window.
@@ -41,6 +42,9 @@ void main() {
         for (final path in <String>['/ads/new', '/ads/cmp-1/edit']) {
           final spec = adaptiveSpecFor(path, window);
           expect(spec.rail, isFalse, reason: '$path at $size');
+          // C84: the form draws its own media and pane on the whole window.
+          expect(spec.kind, AdaptiveFrameKind.region, reason: '$path at $size');
+          expect(spec.grey, isTrue, reason: '$path at $size');
         }
       }
     },
@@ -75,5 +79,28 @@ void main() {
         expect(find.byType(Scaffold), findsWidgets);
       });
     }
+  }
+
+  for (final size in wholeScreenSizes) {
+    testWidgets('${size.name}: New Campaign fills the window (C84)', (
+      tester,
+    ) async {
+      useWindow(tester, size.size);
+      await pumpBootedApp(
+        tester,
+        authRepository: AuthRepositoryFake(
+          initialSession: AuthRepositoryFake.seedSession,
+        ),
+        reducedMotion: true,
+        preferences: <String, Object>{'capture_guide_seen': true},
+        viewerPersona: ViewerPersona.designer,
+        adsRepository: AdsRepositoryFake(),
+      );
+      routerOf(tester).go('/ads/new');
+      await tester.pumpAndSettle();
+      expect(find.text('Choose What to Promote'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectWholeScreen(tester, reason: 'the creative step');
+    });
   }
 }

@@ -402,7 +402,7 @@ describe("VaultView upload capture", () => {
 
   it("a failed upload shows the error card and Try Again measures once more", async () => {
     createCaptureSession.mockRejectedValueOnce(
-      new ApiError("pipeline_busy", "busy", 503),
+      new ApiError("internal", "busy", 500),
     );
     createCaptureSession.mockResolvedValueOnce(pending);
     renderView();
@@ -415,7 +415,7 @@ describe("VaultView upload capture", () => {
       {},
       { timeout: 4000 },
     );
-    expect(card).toHaveTextContent("Couldn’t upload your photos");
+    expect(card).toHaveTextContent("Something went wrong");
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     await waitFor(
       () => expect(screen.getByTestId("save-to-vault")).toBeEnabled(),
@@ -424,6 +424,34 @@ describe("VaultView upload capture", () => {
       },
     );
     expect(createCaptureSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("photos that uploaded and were not measured say so, and Try Again sends them anew", async () => {
+    createCaptureSession.mockRejectedValueOnce(
+      new ApiError("pipeline_busy", "Measuring took too long", 503),
+    );
+    createCaptureSession.mockResolvedValueOnce(pending);
+    renderView();
+    await openUpload();
+    pickBoth();
+    fireEvent.click(screen.getByTestId("measure-me"));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    const card = await screen.findByTestId(
+      "upload-error-dialog",
+      {},
+      { timeout: 4000 },
+    );
+    expect(card).toHaveTextContent("Couldn’t measure your photos");
+    expect(card).not.toHaveTextContent("connection");
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    await waitFor(
+      () => expect(screen.getByTestId("save-to-vault")).toBeEnabled(),
+      {
+        timeout: 4000,
+      },
+    );
+    const [first, second] = createCaptureSession.mock.calls;
+    expect(second![3]).not.toBe(first![3]);
   });
 
   it("a wrong file type marks the tile and keeps Measure Me off", async () => {

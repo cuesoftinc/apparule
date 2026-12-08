@@ -24,6 +24,19 @@ void main() {
       );
     });
 
+    testWidgets('renders the safety refusal of a measurement photo', (
+      tester,
+    ) async {
+      await tester.pumpApp(const QCHintChip(code: QcFailCode.refusedUnsafe));
+      expect(
+        find.text(
+          'This photo can’t be used for measuring. It may show nudity, '
+          'violence or hateful symbols. Retake it in fitted clothes.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     test('only the estimator refusal is about both photos', () {
       expect(
         QcFailCode.values.where((code) => code.failsBothPoses),

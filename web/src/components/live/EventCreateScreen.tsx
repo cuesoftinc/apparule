@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCreateEvent, useFashionWeeks } from "@/controllers/use-events";
 import { postsRepo } from "@/models/repositories/posts-repo";
+import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
 import { EventDateDialog } from "./EventDateDialog";
 import {
   FashionWeekDialog,
@@ -82,6 +83,8 @@ export function EventCreateScreen() {
     id: string;
     url: string;
     uploading: boolean;
+    /** The safety check is starting after a quiet spell. */
+    starting?: boolean;
   } | null>(null);
   const [coverError, setCoverError] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; when?: string }>({});
@@ -122,7 +125,10 @@ export function EventCreateScreen() {
     setCoverError(false);
     setCover({ id: "", url: URL.createObjectURL(file), uploading: true });
     try {
-      const media = await postsRepo.uploadMedia(file);
+      const media = await postsRepo.uploadMedia(file, {
+        onSafetyCheckStarting: () =>
+          setCover((c) => (c ? { ...c, starting: true } : c)),
+      });
       setCover({ id: media.id, url: media.url, uploading: false });
     } catch {
       setCover(null);
@@ -259,7 +265,9 @@ export function EventCreateScreen() {
             )}
             {cover
               ? cover.uploading
-                ? "Uploading…"
+                ? cover.starting
+                  ? SAFETY_STARTING_LINE
+                  : "Uploading…"
                 : "Change Cover Photo"
               : "Add Cover Photo"}
           </button>

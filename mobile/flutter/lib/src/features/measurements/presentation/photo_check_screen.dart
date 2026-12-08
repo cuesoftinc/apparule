@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/check_row.dart';
@@ -40,14 +41,26 @@ _FixRow _fixRow(QcFailCode code, CapturePose pose) => switch (code) {
         : 'Arms are too close to your body',
   ),
   QcFailCode.notSideProfile => (row: 3, title: 'You aren’t turned side-on'),
+  QcFailCode.refusedUnsafe => (
+    row: 3,
+    title: 'It didn’t pass the safety check',
+  ),
 };
 
-/// The guidance line under the Fix row.
-String _fixDetail(QcFailCode code, CapturePose pose) {
+/// Codes the upload gateway answers before the quality check runs: nothing
+/// was checked for quality, so no row or photo is shown as passed.
+bool _beforeQc(QcFailCode code) =>
+    code == QcFailCode.refusedUnsafe || code == QcFailCode.undecodableImage;
+
+/// The guidance line under the Fix row; a gateway refusal shows the gateway's
+/// own sentence as given (flows/upload-gate.md).
+String _fixDetail(QcFailCode code, CapturePose pose, String? message) {
+  if (message != null && message.isNotEmpty && _beforeQc(code)) return message;
   if (code == QcFailCode.armsPosition && pose == CapturePose.side) {
     return 'Keep arms straight down at your sides, then retake the side photo.';
   }
-  return '${code.guidanceFor(pose)}.';
+  final guidance = code.guidanceFor(pose);
+  return guidance.endsWith('.') ? guidance : '$guidance.';
 }
 
 /// Photo Check, Figma `Capture · Checking` (27:292, 37:478): the quality-check
@@ -63,11 +76,15 @@ class PhotoCheckView extends StatelessWidget {
     required this.onEnterManually,
     this.frontBytes,
     this.sideBytes,
+    this.message,
     super.key,
   });
 
   final QcFailCode code;
   final CapturePose pose;
+
+  /// The gateway's sentence for a refusal it answers before QC.
+  final String? message;
   final Uint8List? frontBytes;
   final Uint8List? sideBytes;
   final VoidCallback onBack;
@@ -86,10 +103,19 @@ class PhotoCheckView extends StatelessWidget {
     final sideFails = both || pose == CapturePose.side;
     final frontFails = both || pose == CapturePose.front;
     final fix = _fixRow(code, pose);
-    final showPassed = !both && pose == CapturePose.side;
+    final beforeQc = _beforeQc(code);
+    final showPassed = !both && !beforeQc && pose == CapturePose.side;
+    // The front table runs first: a side failure means the front passed; a
+    // front failure leaves the side unchecked. A refusal before QC checked
+    // neither.
+    final frontChecked = frontFails || (!beforeQc && pose == CapturePose.side);
 
     final subtitle = both
         ? l10n.photoCheckSubtitleBoth
+        : beforeQc
+        ? (pose == CapturePose.side
+              ? l10n.photoCheckSubtitleGatewaySide
+              : l10n.photoCheckSubtitleGatewayFront)
         : pose == CapturePose.side
         ? (code == QcFailCode.armsPosition
               ? l10n.photoCheckSubtitleSideArms
@@ -114,9 +140,34 @@ class PhotoCheckView extends StatelessWidget {
     final fixRow = AppCheckRow(
       status: AppCheckStatus.fix,
       title: fix.title,
-      detail: _fixDetail(code, pose),
+      detail: _fixDetail(code, pose, message),
       trailing: trailing,
     );
+
+    if (!context.windowClass.isCompact) {
+      return _wide(
+        context,
+        both: both,
+        frontFails: frontFails,
+        frontChecked: frontChecked,
+        sideFails: sideFails,
+        subtitle: subtitle,
+        retakeLabel: retakeLabel,
+        checks: <Widget>[
+          Text(
+            l10n.photoCheckWhatChecked,
+            style: typography.label.copyWith(color: colors.textPrimary),
+          ),
+          if (showPassed || fix.row < 3)
+            for (final (title, fixes) in rows)
+              if (fixes)
+                fixRow
+              else if (showPassed)
+                AppCheckRow(title: title, trailing: l10n.photoCheckBothPhotos),
+          if (fix.row == 3) fixRow,
+        ],
+      );
+    }
 
     return Column(
       children: <Widget>[
@@ -137,32 +188,12 @@ class PhotoCheckView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 const SizedBox(height: AppSpaceTokens.s4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpaceTokens.s12,
-                  children: <Widget>[
-                    Expanded(
-                      child: _thumb(
-                        context,
-                        label: l10n.photoCheckFrontPhoto,
-                        bytes: frontBytes,
-                        fails: frontFails,
-                        // The front table runs first: a side failure means
-                        // the front passed; a front failure leaves the side
-                        // unchecked.
-                        checked: frontFails || pose == CapturePose.side,
-                      ),
-                    ),
-                    Expanded(
-                      child: _thumb(
-                        context,
-                        label: l10n.photoCheckSidePhoto,
-                        bytes: sideBytes,
-                        fails: sideFails,
-                        checked: sideFails,
-                      ),
-                    ),
-                  ],
+                _photos(
+                  context,
+                  gap: AppSpaceTokens.s12,
+                  frontFails: frontFails,
+                  frontChecked: frontChecked,
+                  sideFails: sideFails,
                 ),
                 const SizedBox(height: AppSpaceTokens.s12),
                 Text(
@@ -208,12 +239,201 @@ class PhotoCheckView extends StatelessWidget {
     );
   }
 
+  /// The check on a medium or expanded window (C84): the two photos large,
+  /// beside the checks in landscape or across the width above them in
+  /// portrait, the retake and manual entry at the end.
+  Widget _wide(
+    BuildContext context, {
+    required bool both,
+    required bool frontFails,
+    required bool frontChecked,
+    required bool sideFails,
+    required String subtitle,
+    required String retakeLabel,
+    required List<Widget> checks,
+  }) {
+    final l10n = context.l10n;
+    final window = MediaQuery.sizeOf(context);
+    final margin = AdaptiveMetrics.pageMargin(window.width);
+    final inset = margin - AppSpaceTokens.s16;
+    final header = AppHeader(
+      style: AppHeaderStyle.largeTitle,
+      title: l10n.photoCheckTitle,
+      eyebrow: l10n.captureStepCheck,
+      heading: both ? l10n.photoCheckHeadingBoth : l10n.photoCheckHeading,
+      subtitle: subtitle,
+      onBack: onBack,
+      backLabel: l10n.captureBack,
+      trailing: AppHeaderAction(label: l10n.captureHelp, onPressed: onHelp),
+    );
+    final buttons = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        Button(label: retakeLabel, expand: true, onPressed: onRetake),
+        Button(
+          label: l10n.captureEnterManually,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: onEnterManually,
+        ),
+      ],
+    );
+    Widget photos(double height) => _photos(
+      context,
+      gap: AppSpaceTokens.s16,
+      frontFails: frontFails,
+      frontChecked: frontChecked,
+      sideFails: sideFails,
+      height: height,
+    );
+    final checkList = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s4,
+      children: checks,
+    );
+    // The result badge under each photo and its gap, at the text size.
+    final badge = MediaQuery.textScalerOf(context).scale(38);
+    if (AdaptiveMetrics.isLandscape(window)) {
+      final pane = AdaptiveMetrics.sidePaneWidth(window.width);
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => Padding(
+                padding: EdgeInsets.fromLTRB(margin, margin, 0, margin),
+                child: photos(
+                  (box.maxHeight - 2 * margin - badge).clamp(186.0, 900.0),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: pane,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  child: header,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      margin,
+                      AppSpaceTokens.s8,
+                      margin,
+                      AppSpaceTokens.s16,
+                    ),
+                    child: checkList,
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    margin,
+                    AppSpaceTokens.s8,
+                    margin,
+                    AppSpaceTokens.s24,
+                  ),
+                  child: buttons,
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    final content = window.width - 2 * margin;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: header,
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              margin,
+              AppSpaceTokens.s8,
+              margin,
+              AppSpaceTokens.s16,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                photos((window.height * 0.42).roundToDouble()),
+                const SizedBox(height: AppSpaceTokens.s24),
+                checkList,
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            margin,
+            AppSpaceTokens.s8,
+            margin,
+            AppSpaceTokens.s24,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: SizedBox(
+              width: AdaptiveMetrics.actionsColumnWidth(content),
+              child: buttons,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The front and side captures side by side, on every window.
+  Widget _photos(
+    BuildContext context, {
+    required double gap,
+    required bool frontFails,
+    required bool frontChecked,
+    required bool sideFails,
+    double height = 186,
+  }) {
+    final l10n = context.l10n;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: gap,
+      children: <Widget>[
+        Expanded(
+          child: _thumb(
+            context,
+            label: l10n.photoCheckFrontPhoto,
+            bytes: frontBytes,
+            fails: frontFails,
+            checked: frontChecked,
+            height: height,
+          ),
+        ),
+        Expanded(
+          child: _thumb(
+            context,
+            label: l10n.photoCheckSidePhoto,
+            bytes: sideBytes,
+            fails: sideFails,
+            checked: sideFails,
+            height: height,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _thumb(
     BuildContext context, {
     required String label,
     required Uint8List? bytes,
     required bool fails,
     required bool checked,
+    double height = 186,
   }) {
     final l10n = context.l10n;
     final image = bytes == null ? null : MemoryImage(bytes);
@@ -224,7 +444,7 @@ class PhotoCheckView extends StatelessWidget {
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
           AppPhotoSlot(
-            height: 186,
+            height: height,
             image: image,
             semanticLabel: label,
             child: Positioned(
@@ -238,6 +458,7 @@ class PhotoCheckView extends StatelessWidget {
       );
     }
     return AppPhotoThumb(
+      photoHeight: height,
       photoLabel: label,
       resultLabel: fails ? l10n.photoCheckOneToFix : l10n.photoCheckAllPassed,
       status: fails ? AppPhotoStatus.fix : AppPhotoStatus.passed,

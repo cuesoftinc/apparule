@@ -9,7 +9,13 @@ import { ApiError } from "@/lib/api";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
 
 export type JobPhase =
-  "uploading" | "checking" | "failed" | "refused" | "gone" | "done";
+  | "uploading"
+  | "starting"
+  | "checking"
+  | "failed"
+  | "refused"
+  | "gone"
+  | "done";
 
 export interface PostJob {
   kind: "story" | "reel";
@@ -29,6 +35,8 @@ export interface PostJob {
 /** What a runner reports, and the undo it hands back for a late landing. */
 export interface JobContext {
   progress: (fraction: number) => void;
+  /** The safety check is starting after a quiet spell; the file goes again. */
+  starting: () => void;
   checking: () => void;
 }
 export type JobRunner = (
@@ -101,6 +109,11 @@ export function usePostingJob({
           progress: (fraction) => {
             if (live()) {
               setJob((j) => (j ? { ...j, phase: "uploading", fraction } : j));
+            }
+          },
+          starting: () => {
+            if (live()) {
+              setJob((j) => (j ? { ...j, phase: "starting" } : j));
             }
           },
           checking: () => {

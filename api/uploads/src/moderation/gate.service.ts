@@ -10,6 +10,7 @@ import { StorageService, type StoredObject } from "../storage/storage.service";
 import type { TicketClaims } from "../ticket/ticket.service";
 import { gateKindFor } from "./gate-kind";
 import { ModerationClient } from "./moderation.client";
+import { RefusalPause, tryAgainIn } from "./refusal-pause";
 import type { Verdict } from "./verdict";
 
 /** An image after the gateway's checks, ready to store. */
@@ -19,6 +20,8 @@ export interface CleanedImage {
   height: number;
   /** "video" for a clip the gateway re-encoded; the gate then gets the longer timeout. */
   media?: "image" | "video";
+  /** The measurement pose this photo is for; a capture refusal names it. */
+  pose?: string;
 }
 
 /** apparule.moderation.decided's data (api/common/contract). */
@@ -56,6 +59,7 @@ const REFUSAL_STATUS = 422;
 export class GateService {
   private readonly logger = new Logger(GateService.name);
   private readonly retentionMs: number;
+  private readonly pause: RefusalPause;
 
   constructor(
     @Inject(CONFIG) config: Pick<Config, "moderation">,
@@ -65,23 +69,38 @@ export class GateService {
     private readonly wake: WakeService,
   ) {
     this.retentionMs = config.moderation.reviewRetentionHours * 3_600_000;
+    this.pause = new RefusalPause(
+      config.moderation.refusalsPerHour,
+      3_600_000,
+      config.moderation.refusalPauseMinutes * 60_000,
+    );
   }
 
   /**
-   * Returns null when this kind of upload skips the gate. Throws the typed
-   * refusal (after recording it) when the upload may not proceed; otherwise
-   * returns the allowed decision, which the caller records with `record`
-   * just before it hands the media to common.
+   * Throws the typed refusal (after recording it) when the upload may not
+   * proceed, and `429 uploads_paused` without asking the gate while the
+   * account's refusals pause its uploads; otherwise returns the allowed
+   * decision, which the caller records with `record` just before it hands
+   * the media to common.
    */
   async enforce(
     ticket: TicketClaims,
     images: CleanedImage[],
-  ): Promise<DecidedEvent | null> {
+  ): Promise<DecidedEvent> {
     const media = images.some((image) => image.media === "video")
       ? "video"
       : "image";
     const kind = gateKindFor(ticket.target.kind, media);
-    if (!kind) return null;
+    const paused = this.pause.remaining(ticket.account_id, ticket.iat * 1000);
+    if (paused > 0) {
+      throw new ApiError(
+        429,
+        "uploads_paused",
+        "Several of your uploads were turned away, so uploads are paused for now. " +
+          tryAgainIn(paused),
+        { retry_after: Math.ceil(paused / 1000) },
+      );
+    }
 
     const verdict = await this.client.check(
       kind,
@@ -90,6 +109,22 @@ export class GateService {
     );
     const event = this.event(ticket, verdict);
     if (verdict.outcome === "allowed") return event;
+    const capture = ticket.target.kind === "capture";
+    if (capture && verdict.outcome !== "refused_unsafe") {
+      // Safety only is never unsure: a measurement photo is never held for staff.
+      this.logger.error({
+        message: "the gate answered a capture with a fashion outcome; refused",
+        step: "moderate",
+        ticket: ticket.jti,
+        outcome: verdict.outcome,
+      });
+      throw new ApiError(
+        503,
+        "service_unavailable",
+        "Uploads are temporarily unavailable; try again shortly",
+        { reason: "moderation_unavailable", retry_after: 30 },
+      );
+    }
 
     let appealToken: string | undefined;
     if (verdict.outcome === "refused_unsure") {
@@ -97,6 +132,7 @@ export class GateService {
       event.appeal = await this.hold(ticket, verdict, images, appealToken);
     }
     await this.record(event);
+    this.pause.refused(ticket.account_id);
     // The person may tap Ask for Review at once: common must have the appeal.
     if (appealToken) await this.wake.common(MODERATION_DECIDED);
 
@@ -117,6 +153,9 @@ export class GateService {
         index: verdict.index,
         decision_id: verdict.decision_id,
         ...(appealToken ? { appeal_token: appealToken } : {}),
+        ...(capture && verdict.index !== null && images[verdict.index]?.pose
+          ? { pose: images[verdict.index].pose }
+          : {}),
       },
     );
   }

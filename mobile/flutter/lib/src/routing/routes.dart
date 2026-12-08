@@ -38,7 +38,9 @@ import 'package:apparule/src/features/live_events/presentation/go_live_screen.da
 import 'package:apparule/src/features/live_events/presentation/go_live_summary_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
@@ -305,13 +307,31 @@ class OnboardingRoute extends GoRouteData with $OnboardingRoute {
 /// fallback are SIBLING routes under the `/capture` prefix, not nested
 /// children — nesting would stack a live CaptureScreen (camera and all)
 /// beneath them on every deep link.
+///
+/// Capture stores two photos through the upload gate, so it is gated on
+/// `uploads_images` like the other screens that upload; tape entry stays
+/// reachable from its quiet state.
 @TypedGoRoute<CaptureRoute>(path: '/capture')
 class CaptureRoute extends GoRouteData with $CaptureRoute {
   const CaptureRoute();
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const CaptureScreen();
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.uploadsImages,
+    create: true,
+    // The capture family's shell (C84 on the iPad), as its other states.
+    fallback: CaptureStateScreen(
+      page: CaptureStatePage.problem(
+        context,
+        problem: CaptureProblem.uploadsOff,
+        onEnterManually: () =>
+            const ManualEntryRoute().pushReplacement(context),
+        onBack: () =>
+            context.canPop() ? context.pop() : const HomeRoute().go(context),
+      ),
+    ),
+    child: const CaptureScreen(),
+  );
 }
 
 /// C6's instructional guide — the first-run ➕ entry (§10).

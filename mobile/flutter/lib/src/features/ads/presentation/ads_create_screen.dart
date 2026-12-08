@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/form_page.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -14,6 +17,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
@@ -34,12 +38,15 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -115,6 +122,9 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   String? _mediaId;
   String? _mediaPath;
   double? _uploadProgress;
+
+  /// The safety check is starting after a quiet spell; the photo goes again.
+  bool _safetyStarting = false;
   final TextEditingController _headline = TextEditingController();
   String _cta = 'view_look';
   late AudienceDraft _audience = AudienceDraft(
@@ -226,10 +236,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     try {
       final card = await ref
           .read(adsRepositoryProvider)
-          .rateCard(
-            currency: currency,
-            region: ref.read(deviceRegionProvider),
-          );
+          .rateCard(currency: currency, region: ref.read(deviceRegionProvider));
       if (!mounted) return;
       setState(() {
         _card = card;
@@ -336,6 +343,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     if (picked.isEmpty || !mounted) return;
     setState(() {
       _uploadProgress = 0;
+      _safetyStarting = false;
       _mediaPath = picked.first.url;
       _error = null;
     });
@@ -347,18 +355,23 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
             onProgress: (f) {
               if (mounted) setState(() => _uploadProgress = f);
             },
+            onSafetyCheckStarting: () {
+              if (mounted) setState(() => _safetyStarting = true);
+            },
           );
       if (!mounted) return;
       setState(() {
         _mediaId = id;
         _uploadProgress = null;
+        _safetyStarting = false;
       });
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _mediaPath = null;
         _uploadProgress = null;
-        _error = 'That photo could not be used. Pick another.';
+        _safetyStarting = false;
+        _error = creativeUploadError(error);
       });
     }
   }
@@ -595,20 +608,55 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final posts = ref.watch(adsOwnPostsProvider);
     final noPosts =
         !_story && _step == 0 && posts.hasValue && posts.value!.isEmpty;
+    final title = widget.editId == null ? AdsText.newCampaign : 'Edit Ad';
+    final next = Button(
+      label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
+      expand: true,
+      loading: _sending,
+      onPressed: _canContinue && !_sending ? _next : null,
+    );
+    final indicator = AppStepIndicator(
+      step: _step + 1,
+      steps: _steps,
+      label: 'Step ${_step + 1} of $_steps · $_stepTitle',
+    );
+    if (!context.windowClass.isCompact &&
+        !denied &&
+        !_editFailed &&
+        !_loadingEdit &&
+        !noPosts) {
+      // C84: the ad's picture fills the media side and the step stands
+      // beside it (landscape) or under it (portrait), on the phone's Ground.
+      final body = _stepBody(context, posts);
+      return AdaptiveFormPage(
+        ground: context.appColors.bgGround,
+        media: _creativeMedia(context),
+        header: AppHeader(title: title, onBack: _back, backLabel: AdsText.back),
+        lead: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AdaptiveFormPage.partInset,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              indicator,
+              const SizedBox(height: AppSpaceTokens.s16),
+              body.first,
+            ],
+          ),
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: body.skip(1).toList(),
+        ),
+        actions: next,
+      );
+    }
     return AppScreen(
-      title: widget.editId == null ? AdsText.newCampaign : 'Edit Ad',
+      title: title,
       onBack: _back,
       backLabel: AdsText.back,
-      actions: denied || noPosts
-          ? const <Widget>[]
-          : <Widget>[
-              Button(
-                label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
-                expand: true,
-                loading: _sending,
-                onPressed: _canContinue && !_sending ? _next : null,
-              ),
-            ],
+      actions: denied || noPosts ? const <Widget>[] : <Widget>[next],
       body: denied
           ? (minor
                 ? const EmptyStateBody(kind: EmptyStateKind.adsMinor)
@@ -649,16 +697,38 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                 const EdgeInsets.fromLTRB(20, 0, 20, 24),
               ),
               children: <Widget>[
-                AppStepIndicator(
-                  step: _step + 1,
-                  steps: _steps,
-                  label: 'Step ${_step + 1} of $_steps · $_stepTitle',
-                ),
+                indicator,
                 const SizedBox(height: AppSpaceTokens.s16),
                 ..._stepBody(context, posts),
               ],
             ),
     );
+  }
+
+  /// The picture the ad shows: the story photo, or the promoted post's first
+  /// picture (the edited ad's while its post is not loaded).
+  ImageProvider? get _creativeImage => _story
+      ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
+      : (_post != null && _post!.media.isNotEmpty
+            ? seedMediaImage(_post!.media.first.url)
+            : (_editing?.mediaUrl == null
+                  ? null
+                  : seedMediaImage(_editing!.mediaUrl!)));
+
+  /// The media side of the iPad form (C84): the ad's picture, or a quiet
+  /// mark until one is chosen.
+  Widget _creativeMedia(BuildContext context) {
+    final image = _creativeImage;
+    if (image == null) {
+      return Center(
+        child: Icon(
+          AppIcons.megaphone,
+          size: 40,
+          color: context.appColors.textSecondary,
+        ),
+      );
+    }
+    return Image(image: image, fit: BoxFit.cover, excludeFromSemantics: true);
   }
 
   bool get _canContinue => switch (_step) {
@@ -797,20 +867,48 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     },
   );
 
-  Widget _storyPicker(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: UploadSlot(
-      label: _uploadProgress == null ? 'Add Photo' : 'Uploading',
-      image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
-      onPressed: _uploadProgress == null ? _pickPhoto : null,
-      onRemove: _mediaId == null
-          ? null
-          : () => setState(() {
-              _mediaId = null;
-              _mediaPath = null;
-            }),
-    ),
-  );
+  /// The creative slot; while the photo uploads, the line beside it says how
+  /// far it is, or that the safety check is starting after a quiet spell
+  /// (the slot itself shows only the photo).
+  Widget _storyPicker(BuildContext context) {
+    final progress = _uploadProgress;
+    final l10n = context.l10n;
+    return Row(
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        UploadSlot(
+          label: progress == null
+              ? 'Add Photo'
+              : _safetyStarting
+              ? 'Starting Safety Check'
+              : 'Uploading',
+          image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
+          onPressed: progress == null ? _pickPhoto : null,
+          onRemove: _mediaId == null
+              ? null
+              : () => setState(() {
+                  _mediaId = null;
+                  _mediaPath = null;
+                }),
+        ),
+        if (progress != null)
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                _safetyStarting
+                    ? l10n.uploadSafetyStarting
+                    : l10n.storyUploading((progress * 100).round()),
+                key: const ValueKey<String>('ad-creative-status'),
+                style: context.appType.caption.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   List<Widget> _audienceStep(BuildContext context) {
     final colors = context.appColors;
@@ -1021,13 +1119,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final headline = _headline.text.trim();
     final colors = context.appColors;
     final type = context.appType;
-    final image = _story
-        ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
-        : (_post != null && _post!.media.isNotEmpty
-              ? seedMediaImage(_post!.media.first.url)
-              : (_editing?.mediaUrl == null
-                    ? null
-                    : seedMediaImage(_editing!.mediaUrl!)));
+    final image = _creativeImage;
     final startTime = AppTimeSheet.formatTime(
       TimeOfDay(hour: _start.hour, minute: _start.minute),
     );
@@ -1119,4 +1211,32 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
     ];
   }
+}
+
+/// What the creative slot says when its photo did not go up. Only a photo the
+/// gate judged is called unusable, in the gate's own sentence; a pause or a
+/// limit gives the API's sentence, which names when to try again; a safety
+/// check that did not answer, a lost connection or any other failure says
+/// what happened.
+String creativeUploadError(Object error) {
+  if (error is RateLimitedError) return error.message;
+  final code = apiErrorCode(error);
+  if (error is ApiFailure) {
+    if (code != null && code.startsWith('refused')) {
+      return code != 'refused' && error.message.isNotEmpty
+          ? error.message
+          : 'That photo could not be used. Pick another.';
+    }
+    if (code == 'capability_unavailable') {
+      return '${Capability.uploadsImages.unavailableTitle}.';
+    }
+    if (error.status == 503) {
+      return 'The safety check isn’t answering, so nothing was stored. '
+          'Try again in a few minutes.';
+    }
+  }
+  if (error is DioException && error.response == null) {
+    return 'The photo didn’t upload. Check your connection and try again.';
+  }
+  return 'The photo didn’t upload. Try again.';
 }

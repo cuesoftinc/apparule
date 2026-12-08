@@ -13,14 +13,17 @@ nothing without an upload ticket from `api/common`:
 3. Check each image's magic bytes (JPEG, PNG, WebP, HEIC) and that it decodes,
    then strip EXIF and GPS and re-encode to JPEG at ≤ 2048 px.
 4. **The upload gate** (ruling C25, [docs/flows/upload-gate.md](../../docs/flows/upload-gate.md)):
-   post media goes to `api/moderation` (fashion and safety), a thread
-   attachment gets the safety check only, and the two measurement photos skip
-   it. The answer comes before anything is stored. A refusal is `422` with
+   post media goes to `api/moderation` (fashion and safety), and a thread
+   attachment and the two measurement photos get the safety check only (C25
+   lets the measurement photos skip the fashion check, never safety). The
+   answer comes before anything is stored. An unsafe measurement photo is
+   `422 refused_unsafe` with `details.pose` naming it; it is never held for
+   review, so staff never see it. A refusal is `422` with
    `refused_not_fashion`, `refused_unsure` (with an `appeal_token`; the cleaned
    copies wait in `review/` for staff) or `refused_unsafe`, and nothing reaches
    `tmp/`. If the gate is slow or away the answer is `503`: it never fails open.
-   With no `MODERATION_URL` the service still starts but takes only the two
-   measurement photos: every other upload answers `503 capability_unavailable`
+   With no `MODERATION_URL` the service still starts but takes no upload:
+   every one, the measurement photos included, answers `503 capability_unavailable`
    before the body is read (`VIDEO_UPLOADS_ENABLED=false` does the same for clips alone).
    Every decision is published as `apparule.moderation.decided`.
    A story, Reel or ad creative ticket also takes one video (MP4, MOV or WebM,
