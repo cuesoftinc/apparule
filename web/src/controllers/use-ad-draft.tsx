@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { inputToMinor } from "@/lib/format";
+import { browserRegion } from "@/lib/region";
 import { adsRepo } from "@/models/repositories/ads-repo";
 import type {
   AdAudienceKind,
@@ -44,13 +45,6 @@ export const STYLE_TAGS = [
   "Streetwear",
 ];
 
-export const COUNTRIES = [
-  { value: "NG", label: "Nigeria" },
-  { value: "GH", label: "Ghana" },
-  { value: "GB", label: "United Kingdom" },
-  { value: "US", label: "United States" },
-];
-
 export interface AdDraft {
   creativeKind: "feed" | "story";
   postId: string | null;
@@ -61,8 +55,10 @@ export interface AdDraft {
   cta: AdCta;
   audienceKind: AdAudienceKind;
   styleTags: string[];
+  /** ISO 3166 code of the one country it runs in; empty runs everywhere. */
   country: string;
   ageRange: string;
+  /** ISO 4217; empty until the rate card names the account's own. */
   currency: string;
   /** Major units as typed ("12500"); empty until the person types. */
   budgetText: string;
@@ -79,7 +75,15 @@ const DAY = 86_400_000;
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-export function defaultDraft(country: string | null | undefined): AdDraft {
+/**
+ * A new draft: shown in the account's own country, else the viewer's region,
+ * else everywhere; priced in the currency the rate card answers with for the
+ * account. No country or currency is assumed.
+ */
+export function defaultDraft(
+  country: string | null | undefined,
+  region: string | null = browserRegion(),
+): AdDraft {
   const start = Date.now() + 4 * DAY;
   return {
     creativeKind: "feed",
@@ -91,10 +95,12 @@ export function defaultDraft(country: string | null | undefined): AdDraft {
     cta: "view_look",
     audienceKind: "interests",
     styleTags: [],
-    country:
-      country && COUNTRIES.some((c) => c.value === country) ? country : "NG",
+    country: (/^[A-Za-z]{2}$/.test(country ?? "")
+      ? country!
+      : (region ?? "")
+    ).toUpperCase(),
     ageRange: "18-45",
-    currency: country === "NG" || !country ? "NGN" : "USD",
+    currency: "",
     budgetText: "",
     startDate: isoDay(start),
     endDate: isoDay(start + 7 * DAY),
@@ -163,7 +169,7 @@ export function campaignInput(draft: AdDraft): AdCampaignInput | null {
     placements: placementsOf(draft),
     audience: {
       kind: draft.audienceKind,
-      regions: [{ country: draft.country }],
+      regions: draft.country ? [{ country: draft.country }] : [],
       ...(interests ? { style_tags: draft.styleTags } : {}),
       ...(range ? { age_range: { min: range.min, max: range.max } } : {}),
     },
@@ -231,15 +237,13 @@ export function AdDraftProvider({ children }: { children: ReactNode }) {
   const [rate, setRate] = useState<AdsLoad<AdRateCard>>({ status: "loading" });
   const token = useRef(0);
 
-  // A reset clears the storage and the next write is skipped, so a draft that
-  // has been submitted is never written back.
+  // A reset clears the storage and nothing is written again until the
+  // person changes the new draft, so a draft that has been submitted is never
+  // written back (not even with the currency its rate card then names).
   const skipPersist = useRef(false);
 
   useEffect(() => {
-    if (skipPersist.current) {
-      skipPersist.current = false;
-      return;
-    }
+    if (skipPersist.current) return;
     try {
       window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
     } catch {
@@ -249,11 +253,21 @@ export function AdDraftProvider({ children }: { children: ReactNode }) {
 
   // The rate card is per currency; the list of currencies comes with each.
   const currency = draft.currency;
+  const cardCurrency = useRef<string | null>(null);
   const fetchRate = useCallback(() => {
     const mine = (token.current += 1);
-    adsRepo.rateCard(currency).then(
+    (currency
+      ? adsRepo.rateCard(currency)
+      : adsRepo.rateCard(undefined, browserRegion())
+    ).then(
       (data) => {
-        if (mine === token.current) setRate({ status: "ready", data });
+        if (mine !== token.current) return;
+        setRate({ status: "ready", data });
+        cardCurrency.current = data.currency;
+        // The account's own currency, named by the card: kept on the draft.
+        if (!currency) {
+          setDraft((d) => (d.currency ? d : { ...d, currency: data.currency }));
+        }
       },
       (error: unknown) => {
         if (mine === token.current) setRate(classifyAdsError(error));
@@ -262,22 +276,27 @@ export function AdDraftProvider({ children }: { children: ReactNode }) {
   }, [currency]);
 
   useEffect(() => {
+    // The card that named the draft's currency is already that currency's.
+    if (currency && cardCurrency.current === currency) return;
     fetchRate();
     return () => {
       token.current += 1;
     };
-  }, [fetchRate]);
+  }, [fetchRate, currency]);
 
   const reloadRate = useCallback(() => {
     setRate({ status: "loading" });
     fetchRate();
   }, [fetchRate]);
 
-  const update = useCallback(
-    (patch: Partial<AdDraft>) => setDraft((d) => ({ ...d, ...patch })),
-    [],
-  );
-  const replace = useCallback((next: AdDraft) => setDraft(next), []);
+  const update = useCallback((patch: Partial<AdDraft>) => {
+    skipPersist.current = false;
+    setDraft((d) => ({ ...d, ...patch }));
+  }, []);
+  const replace = useCallback((next: AdDraft) => {
+    skipPersist.current = false;
+    setDraft(next);
+  }, []);
   const reset = useCallback(() => {
     clearStoredDraft();
     skipPersist.current = true;
@@ -329,6 +348,8 @@ export function useAdEstimate(
   );
 
   useEffect(() => {
+    // Priced only once the rate card has named the draft's currency.
+    if (!draft.currency) return;
     let live = true;
     const timer = setTimeout(() => {
       const range = AGE_RANGES.find((a) => a.value === draft.ageRange);
@@ -337,7 +358,7 @@ export function useAdEstimate(
           placements: placementsOf(draft),
           audience: {
             kind: draft.audienceKind,
-            regions: [{ country: draft.country }],
+            regions: draft.country ? [{ country: draft.country }] : [],
             ...(draft.audienceKind === "interests"
               ? { style_tags: draft.styleTags }
               : {}),

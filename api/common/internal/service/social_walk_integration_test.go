@@ -102,7 +102,7 @@ func TestExplorePriceBandsStayInTheirOwnCurrency(t *testing.T) {
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		for _, it := range items {
 			price := it.minor
-			id, err := repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *designer.DesignerID, Caption: it.caption, BasePriceCents: &price, TurnaroundDays: 7}, nil)
+			id, err := repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *designer.DesignerID, Caption: it.caption, BasePriceCents: &price, Currency: it.currency, TurnaroundDays: 7}, nil)
 			if err != nil {
 				return err
 			}

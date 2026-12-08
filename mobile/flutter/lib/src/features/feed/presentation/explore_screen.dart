@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -19,6 +20,7 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
@@ -75,6 +77,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final FocusNode _searchFocus = FocusNode();
   String _query = '';
   ExploreFilters _filters = const ExploreFilters();
+  bool _openingFilters = false;
   _Scope _scope = _Scope.top;
   List<String> _recent = <String>[];
 
@@ -165,12 +168,25 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final cities = <String>{
       for (final post in posts ?? const <Post>[]) ?post.designer.locality,
     }.toList()..sort();
-    final next = await showExploreFilterSheet(
-      context,
-      current: _filters,
-      cities: cities,
-    );
-    if (next != null && mounted) setState(() => _filters = next);
+    if (_openingFilters) return;
+    _openingFilters = true;
+    try {
+      // The price row needs the rates and the viewer's currency: a failed
+      // read leaves the row out (each provider asks again on its own).
+      await readReference(ref, countriesProvider);
+      final rates = await readReference(ref, fxRatesProvider);
+      if (!mounted) return;
+      final next = await showExploreFilterSheet(
+        context,
+        current: _filters,
+        cities: cities,
+        rates: rates,
+        viewerCurrency: ref.read(viewerCurrencyProvider),
+      );
+      if (next != null && mounted) setState(() => _filters = next);
+    } finally {
+      _openingFilters = false;
+    }
   }
 
   void _retry() {
@@ -440,7 +456,11 @@ class _Results extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final searching = query.isNotEmpty;
-    final posts = filters.apply(explore.posts, searching: searching);
+    final posts = filters.apply(
+      explore.posts,
+      searching: searching,
+      rates: ref.watch(fxRatesProvider).value,
+    );
 
     // Top-edge overscroll drives the MI-5 spinner on both platforms.
     const physics = EdgeResistPhysics(parent: AlwaysScrollableScrollPhysics());

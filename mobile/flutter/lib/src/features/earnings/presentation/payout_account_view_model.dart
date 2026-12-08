@@ -4,6 +4,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/domain/earnings_exception.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -29,6 +30,14 @@ abstract class PayoutFormState with _$PayoutFormState {
   }) = _PayoutFormState;
 }
 
+/// Where the designer is paid out (`GET /designer/banks`): their profile's
+/// country and its banks; a failed read can be asked again by invalidating
+/// it.
+final FutureProvider<PayoutBanks> payoutBanksProvider =
+    FutureProvider.autoDispose<PayoutBanks>(
+      (ref) => ref.watch(earningsRepositoryProvider).banks(),
+    );
+
 /// C13 payout form — resolve on a complete (bank, 10-digit) pair;
 /// save attaches the resolved account and re-derives the status
 /// surfaces (C8 banner, C14 chip, settings row).
@@ -48,14 +57,26 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
 
   @override
   PayoutFormState build() {
-    unawaited(_loadBanks());
-    return const PayoutFormState();
+    // The bank list follows payoutBanksProvider: its first answer, an
+    // answer after a retry, and a new country's answer (Edit Profile) each
+    // start the form again on the banks served. Watched, never copied in
+    // from a listener: a new answer can land while a screen builds (a
+    // paused route resuming), where setting state is not allowed.
+    final known = ref.watch(payoutBanksProvider).value;
+    final banks = known == null ? const <BankOption>[] : _offered(known);
+    final before = stateOrNull;
+    if (before == null) return PayoutFormState(banks: banks);
+    // A new list keeps the typed number, and the pick while it is still
+    // offered; a pick no longer offered starts the check again.
+    if (before.bank != null && banks.contains(before.bank)) {
+      return before.copyWith(banks: banks);
+    }
+    _resolveToken++;
+    return PayoutFormState(banks: banks, accountNumber: before.accountNumber);
   }
 
-  Future<void> _loadBanks() async {
-    final banks = await ref.read(earningsRepositoryProvider).banks();
-    state = state.copyWith(banks: banks);
-  }
+  static List<BankOption> _offered(PayoutBanks banks) =>
+      banks.available ? banks.banks : const <BankOption>[];
 
   void setBank(BankOption bank) {
     state = state.copyWith(bank: bank);

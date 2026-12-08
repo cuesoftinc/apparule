@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/trim_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
@@ -295,9 +296,19 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
                   ? null
                   : () => unawaited(_pickLook(options)),
             ),
+            // The tagged look's own price in its currency; before a look is
+            // tagged, or for one with no price (and so no currency), the
+            // empty field reads in the designer's looks' currency, else the
+            // viewer's.
             MoneyInput(
               controller: _price,
-              currency: look?.currency ?? options.firstOrNull?.currency ?? '',
+              currency: switch (look?.currency) {
+                final String code when code.isNotEmpty => code,
+                _ => switch (options.firstOrNull?.currency) {
+                  final String code when code.isNotEmpty => code,
+                  _ => ref.watch(viewerCurrencyProvider) ?? '',
+                },
+              },
               label: l10n.reelPriceLabel,
               helperText: l10n.reelPriceHelper,
               readOnly: true,

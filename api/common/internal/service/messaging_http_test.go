@@ -230,7 +230,7 @@ func (c *chat) order(t *testing.T, customer, designer *chatUser, status string) 
 	var id string
 	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		price := int64(4_500_000)
-		post, err := repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *designer.DesignerID, Caption: "Ankara wrap gown", BasePriceCents: &price, TurnaroundDays: 7},
+		post, err := repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *designer.DesignerID, Caption: "Ankara wrap gown", BasePriceCents: &price, Currency: "NGN", TurnaroundDays: 7},
 			[]repository.NewPostMedia{{Key: "apparule/test/media/p/0.jpg", AltText: "gown", Width: 100, Height: 100}})
 		if err != nil {
 			return err
@@ -238,7 +238,7 @@ func (c *chat) order(t *testing.T, customer, designer *chatUser, status string) 
 		id, err = repository.InsertOrder(ctx, tx, repository.NewOrder{PostID: post, PostCaption: "Ankara wrap gown", PostThumbKey: "apparule/test/media/p/0.jpg",
 			CustomerAccountID: customer.AccountID, DesignerID: *designer.DesignerID, DesignerAccountID: designer.AccountID,
 			BudgetCents: &price, Delivery: model.Delivery{RecipientName: "R", Line1: "1 Road", City: "Lagos", State: "Lagos", Country: "NG"},
-			Snapshot: model.SnapshotValues{Method: "manual", MeasuredAt: time.Now()}})
+			Snapshot: model.SnapshotValues{Method: "manual", MeasuredAt: time.Now()}, Currency: "NGN"})
 		if err != nil {
 			return err
 		}
@@ -604,7 +604,7 @@ func TestSendingChecksWhatItCarries(t *testing.T) {
 	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		price := int64(1000)
 		var err error
-		post, err = repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *nneka.DesignerID, Caption: "A look", BasePriceCents: &price, TurnaroundDays: 7}, nil)
+		post, err = repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *nneka.DesignerID, Caption: "A look", BasePriceCents: &price, Currency: "NGN", TurnaroundDays: 7}, nil)
 		return err
 	})
 	send := func(body map[string]any) (int, map[string]any) {
