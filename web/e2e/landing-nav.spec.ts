@@ -159,6 +159,70 @@ for (const width of BAR_WIDTHS)
       await context.close();
     });
 
+const NARROW = [
+  320, 340, 360, 375, 393, 414, 600, 744, 833, 834, 1024, 1180, 1280,
+];
+
+test(`P1 ${EDITION}: from 320 to 1280 every bar control keeps its own size, on one line, and none overlaps another`, async ({
+  browser,
+}) => {
+  const findings: string[] = [];
+  let read = 0;
+  for (const width of NARROW) {
+    const view =
+      width < 744 ? VIEWS[393] : width < 1180 ? VIEWS[834] : VIEWS[1440];
+    const { context, page } = await newView(
+      browser,
+      { ...view, width, name: `${width}` },
+      "light",
+    );
+    await noWebGL(page);
+    await openLanding(page);
+    const out = await page.evaluate(() => {
+      const nav = document.querySelector("nav[aria-label='Home']")!;
+      const right = nav
+        .querySelector<HTMLElement>("[data-container]")!
+        .getBoundingClientRect().right;
+      const shown = [...nav.querySelectorAll<HTMLElement>("a, button")].filter(
+        (el) => el.getClientRects().length > 0,
+      );
+      const boxes = shown.map((el) => ({
+        name: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim(),
+        r: el.getBoundingClientRect(),
+        squashed: el.scrollWidth > el.clientWidth + 0.5,
+        lines: (() => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return new Set(
+            [...range.getClientRects()]
+              .filter((q) => q.width > 0 && q.height > 0)
+              .map((q) => Math.round(q.top)),
+          ).size;
+        })(),
+      }));
+      const found: string[] = [];
+      boxes.forEach((b, i) => {
+        if (b.squashed) found.push(`${b.name} is narrower than its content`);
+        if (b.lines > 1) found.push(`${b.name} wraps`);
+        if (b.r.right > right + 1)
+          found.push(`${b.name} runs past the container`);
+        const next = boxes[i + 1];
+        if (next && next.r.left < b.r.right - 0.5)
+          found.push(`${b.name} overlaps ${next.name}`);
+      });
+      return { found, read: boxes.length };
+    });
+    read += out.read;
+    findings.push(...out.found.map((f) => `${width}: ${f}`));
+    await context.close();
+  }
+  console.info(
+    `P1 bar controls from 320: read ${read}; ${findings.length} findings`,
+  );
+  expect(read).toBeGreaterThan(0);
+  expect(findings).toEqual([]);
+});
+
 for (const width of [393, 744] as const)
   for (const theme of THEMES) {
     test(`P1 ${EDITION} ${VIEWS[width].name} ${theme}: every nav link through the Menu sheet lands its section under the bar`, async ({
