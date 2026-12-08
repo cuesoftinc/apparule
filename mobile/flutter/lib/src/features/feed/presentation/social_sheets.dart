@@ -30,7 +30,10 @@ Future<void> showCreateMenu(BuildContext context) {
     final designer =
         ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
     // Until the server answers this session, the menu says only that.
-    final pending = capabilityMenuPending(ref.watch(capabilitiesProvider));
+    final pending = capabilityMenuPending(
+      ref.watch(capabilitiesProvider),
+      rows: designer ? 4 : 1,
+    );
     if (pending != null) return pending;
     // A row is drawn only where the deployment can take what it makes.
     final photos = ref.capabilityAllows(Capability.uploadsImages);

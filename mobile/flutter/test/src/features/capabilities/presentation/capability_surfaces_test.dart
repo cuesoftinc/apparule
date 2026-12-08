@@ -4,6 +4,7 @@ import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
@@ -275,7 +276,7 @@ void main() {
       expect(find.text('Story'), findsNothing);
       expect(find.text('Go Live'), findsNothing);
       expect(find.text('Photo uploads aren’t available yet'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(Skeleton), findsWidgets);
     });
 
     for (final (name, known) in <(String, Capabilities?)>[

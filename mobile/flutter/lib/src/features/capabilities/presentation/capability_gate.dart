@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -220,30 +221,50 @@ class _Unreachable extends StatelessWidget {
 }
 
 /// What a menu of things to make draws while the server has not answered
-/// this session: a quiet spinner while the read runs, then the
-/// [CapabilityRetryMessage]; null once the server has answered, so the
-/// menu draws its rows. A menu never says a part is off before the server
-/// says so.
-Widget? capabilityMenuPending(CapabilityReport report) {
+/// this session: [rows] skeleton rows in the menu's place while the read
+/// runs, then the [CapabilityRetryMessage]; null once the server has
+/// answered, so the menu draws its rows. A menu never says a part is off
+/// before the server says so.
+Widget? capabilityMenuPending(CapabilityReport report, {int rows = 1}) {
   if (report.confirmed) return null;
-  if (!report.settled) return const _MenuSpinner();
+  if (!report.settled) return _MenuSkeleton(rows: rows);
   return const CapabilityRetryMessage();
 }
 
-class _MenuSpinner extends StatelessWidget {
-  const _MenuSpinner();
+/// The Menu Item rows as skeletons: the icon, the label and its detail line.
+class _MenuSkeleton extends StatelessWidget {
+  const _MenuSkeleton({required this.rows});
+
+  final int rows;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 160,
-    child: Center(
-      child: SizedBox.square(
-        dimension: 20,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: context.appColors.textSecondary,
-        ),
-      ),
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (var i = 0; i < rows; i++)
+          const SizedBox(
+            height: 52,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+              child: Row(
+                spacing: AppSpaceTokens.s16,
+                children: <Widget>[
+                  Skeleton.block(width: 24, height: 24),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpaceTokens.s6,
+                    children: <Widget>[
+                      Skeleton.block(width: 96, height: 14),
+                      Skeleton.block(width: 140, height: 10),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     ),
   );
 }
