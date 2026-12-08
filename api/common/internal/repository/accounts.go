@@ -215,17 +215,17 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var location, prefs, privacy []byte
 	var designerID *string
 	var kyc *string
-	var hasApple bool
+	var hasApple, review bool
 	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, a.bio, a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -236,7 +236,7 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	}
 	_ = json.Unmarshal(prefs, &a.NotificationPrefs)
 	_ = json.Unmarshal(privacy, &a.PrivacyPrefs)
-	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified"}
+	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified", PayoutsAvailable: !review}
 	consent, err := ListConsent(ctx, tx, accountID)
 	if err != nil {
 		return nil, err

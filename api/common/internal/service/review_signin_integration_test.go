@@ -387,6 +387,10 @@ func TestReviewAccountIsADesignerThatIsNeverPaid(t *testing.T) {
 	if p, err = e.s.ResolveSession(ctx, mustClaims(t, e, account)); err != nil || p.DesignerID == nil {
 		t.Fatalf("the review account is not a designer: %v", err)
 	}
+	// GET /me tells the app this account takes no payouts, so it offers no payout setup.
+	if me, err := e.s.Me(ctx, p); err != nil || !me.Designer.Enabled || me.Designer.PayoutsAvailable {
+		t.Fatalf("review account /me designer = %+v, %v", me, err)
+	}
 	_, err = e.s.SubmitPayoutAccount(ctx, p, "058", "0123456789")
 	var apiErr *service.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != 403 || apiErr.Details["reason"] != "payouts_unavailable" ||
@@ -435,6 +439,9 @@ func TestReviewAccountIsADesignerThatIsNeverPaid(t *testing.T) {
 	err = e.db.AsSystem(ctx, func(tx pgx.Tx) error { return repository.MarkReviewAccount(ctx, tx, paid.AccountID) })
 	if !checkViolation(err, "review_account_no_payout") {
 		t.Fatalf("marked an account with payout details: %v", err)
+	}
+	if me, err := e.s.Me(ctx, paid); err != nil || !me.Designer.PayoutsAvailable {
+		t.Fatalf("any other designer /me designer = %+v, %v", me, err)
 	}
 }
 
