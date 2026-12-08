@@ -22,6 +22,7 @@ import {
   eventRowLine,
   formatStamp,
   weekCounts,
+  weekHasShows,
   weekLine,
 } from "./live-format";
 
@@ -373,7 +374,11 @@ export function EventRow({
   );
 }
 
-/** A fashion week as a card: cover, name, city and dates, counts and View Shows. */
+/**
+ * A fashion week as a card: cover, name, city and dates, counts and View
+ * Shows; a week with no runway and no event offers no View Shows (it would
+ * lead to nothing), on the card in a list as in the week pane.
+ */
 export function FashionWeekCard({
   week,
   href,
@@ -428,7 +433,7 @@ export function FashionWeekCard({
       </span>
       <span className="mt-3 flex items-center justify-between px-1">
         <span className="tnum text-micro text-text-2">{weekCounts(week)}</span>
-        {href ? (
+        {!weekHasShows(week) ? null : href ? (
           <span className="inline-flex items-center gap-0.5 text-caption font-semibold text-text">
             {viewShows}
           </span>
