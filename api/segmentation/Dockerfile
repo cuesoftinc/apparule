@@ -31,12 +31,15 @@ COPY api/segmentation/ ./
 COPY api/common/contract/*.schema.json ./contract/
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
 USER appuser
-# Anny builds its model data on first use (ANNY_CACHE_DIR) and warp compiles the skinning kernel on first use (~/.cache/warp): both are
+# Every cache the service reads at start lives under /app, owned by appuser and filled by this build, never under HOME: Cloud Run's
+# first generation sets HOME=/home, which appuser cannot write.
+ENV WARP_CACHE_PATH=/app/.warp-cache MPLCONFIGDIR=/app/.matplotlib
+# Anny builds its model data on first use (ANNY_CACHE_DIR) and warp compiles the skinning kernel on first use (WARP_CACHE_PATH): both are
 # built here by the warm-up the service runs at start, so a cold start loads them and writes neither to Cloud Run's in-memory disk.
 RUN if [ "$WITH_ANNY" = "true" ]; then python -c "from anny_fit.estimate import AnnyFit; AnnyFit().warm()" && \
-      ls -d /home/appuser/.cache/warp/*/wp_anny.skinning.* >/dev/null; fi
-# mediapipe imports matplotlib, which builds its font cache in ~/.cache/matplotlib on first import: built here, not at every cold start.
-RUN python -c "import matplotlib.font_manager"
+      ls -d "$WARP_CACHE_PATH"/*/wp_anny.skinning.* >/dev/null; fi
+# mediapipe imports matplotlib, which builds its font cache in MPLCONFIGDIR on first import: built here, not at every cold start.
+RUN python -c "import matplotlib.font_manager" && ls "$MPLCONFIGDIR"/fontlist-*.json >/dev/null
 
 ENV PORT=8081
 EXPOSE 8081
