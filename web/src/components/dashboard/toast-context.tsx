@@ -38,6 +38,13 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 let toastSeq = 0;
 
+const sameToast = (a: ToastInput, b: ToastInput) =>
+  (a.kind ?? "neutral") === (b.kind ?? "neutral") &&
+  a.message === b.message &&
+  a.action?.label === b.action?.label &&
+  a.link?.href === b.link?.href &&
+  Boolean(a.onRetry) === Boolean(b.onRetry);
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
 
@@ -45,9 +52,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  // A toast the same as one on screen replaces it (its timer starts again),
+  // so a repeated action never stacks two identical pills.
   const showToast = useCallback((input: ToastInput) => {
     const id = ++toastSeq;
-    setToasts((prev) => [...prev.slice(-2), { ...input, id }]);
+    setToasts((prev) => [
+      ...prev.filter((t) => !sameToast(t, input)).slice(-2),
+      { ...input, id },
+    ]);
   }, []);
 
   const value = useMemo(() => ({ showToast }), [showToast]);
