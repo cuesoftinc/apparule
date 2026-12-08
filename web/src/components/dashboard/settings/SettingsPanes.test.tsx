@@ -18,6 +18,15 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace, back: vi.fn() }),
 }));
 vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
+const countries = vi.fn();
+vi.mock("@/models/repositories/reference-repo", () => ({
+  referenceRepo: { countries: () => countries() },
+}));
+const COUNTRY_LIST = [
+  { code: "GH", name: "Ghana", currency: "GHS" },
+  { code: "JP", name: "Japan", currency: "JPY" },
+  { code: "NG", name: "Nigeria", currency: "NGN" },
+];
 const setPreference = vi.fn();
 let preference = "system";
 vi.mock("@/design/ThemeProvider", () => ({
@@ -30,9 +39,12 @@ import { EditProfilePane } from "./EditProfilePane";
 import { LocationPane } from "./LocationPane";
 import { NotificationsPane } from "./NotificationsPane";
 import { historyRows, PrivacyPane } from "./PrivacyPane";
+import { resetCountriesForTest } from "@/controllers/use-countries";
 
 beforeEach(() => {
   data = settingsData();
+  resetCountriesForTest();
+  countries.mockReset().mockResolvedValue(COUNTRY_LIST);
   preference = "system";
   push.mockReset();
   replace.mockReset();
@@ -329,6 +341,49 @@ describe("LocationPane", () => {
     expect(data.updateAccount).toHaveBeenLastCalledWith({
       profile_location: null,
     });
+  });
+
+  it("offers every country the API lists, and names a saved one outside it", async () => {
+    data = settingsData({
+      account: {
+        ...data.account!,
+        profile_location: { city: "", state: "", country: "JP" },
+      },
+    });
+    render(<LocationPane />);
+    expect(screen.getByLabelText("Country")).toHaveTextContent("Japan");
+    await userEvent.click(screen.getByLabelText("Country"));
+    expect(
+      await screen.findByRole("option", { name: "Ghana" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Canada" })).toBeNull();
+  });
+
+  it("names a saved country while the list is still unread, then reads it again after a failure", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      countries
+        .mockReset()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(COUNTRY_LIST);
+      data = settingsData({
+        account: {
+          ...data.account!,
+          profile_location: { city: "", state: "", country: "KR" },
+        },
+      });
+      render(<LocationPane />);
+      expect(screen.getByLabelText("Country")).toHaveTextContent("South Korea");
+      await waitFor(() => expect(countries).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(1_500);
+      await waitFor(() => expect(countries).toHaveBeenCalledTimes(2));
+      await userEvent.click(screen.getByLabelText("Country"));
+      expect(
+        await screen.findByRole("option", { name: "Japan" }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows a save failure in the pane", async () => {
