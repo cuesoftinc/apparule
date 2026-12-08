@@ -1,9 +1,11 @@
 "use client";
 
 // Inbox controller (DM1, DM2): one folder at a time, a quiet refresh every 15 s
-// while the screen is open (api.md §2.5: the poll the app falls back to), and
-// the unread counts for the Requests dot.
-import { useCallback, useEffect, useState } from "react";
+// while the screen is open (api.md §2.5: the poll the app falls back to), the
+// unread counts for the Requests dot, and whether Requests holds anything at
+// all while Primary is empty. A folder's answer that lands after the person
+// has switched folders is dropped.
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { InboxItem, UnreadCounts } from "@/models";
 import {
   messagesRepo,
@@ -28,31 +30,47 @@ export function useInbox(folder: InboxFolder) {
     primary: 0,
     requests: 0,
   });
+  // true or false once Requests has been read; null while unknown or failed
+  const [hasRequests, setHasRequests] = useState<boolean | null>(null);
+  const shown = useRef(folder);
 
-  const load = useCallback(
-    () =>
-      Promise.all([
-        messagesRepo.inbox(folder).then(
-          (page) =>
-            setState({
-              folder,
-              items: page.items,
-              failed: false,
-              next: page.next_cursor,
-            }),
-          () =>
-            setState((prev) =>
-              prev && prev.folder === folder && prev.items.length > 0
-                ? prev
-                : { folder, items: [], failed: true, next: null },
-            ),
-        ),
-        messagesRepo.unread().then(setUnread, () => undefined),
-      ]).then(() => undefined),
-    [folder],
-  );
+  const load = useCallback(() => {
+    const current = () => shown.current === folder;
+    const probeRequests = (primaryEmpty: boolean) => {
+      if (!primaryEmpty) return Promise.resolve();
+      return messagesRepo.inbox("requests").then(
+        (page) => current() && setHasRequests(page.items.length > 0),
+        () => current() && setHasRequests(null),
+      );
+    };
+    return Promise.all([
+      messagesRepo.inbox(folder).then(
+        (page) => {
+          if (!current()) return;
+          setState({
+            folder,
+            items: page.items,
+            failed: false,
+            next: page.next_cursor,
+          });
+          if (folder === "requests") setHasRequests(page.items.length > 0);
+          return probeRequests(folder === "primary" && page.items.length === 0);
+        },
+        () => {
+          if (!current()) return;
+          setState((prev) =>
+            prev && prev.folder === folder && prev.items.length > 0
+              ? prev
+              : { folder, items: [], failed: true, next: null },
+          );
+        },
+      ),
+      messagesRepo.unread().then(setUnread, () => undefined),
+    ]).then(() => undefined);
+  }, [folder]);
 
   useEffect(() => {
+    shown.current = folder;
     void load();
     const timer = setInterval(() => void load(), INBOX_POLL_MS);
     const onRefresh = () => void load();
@@ -61,7 +79,7 @@ export function useInbox(folder: InboxFolder) {
       clearInterval(timer);
       window.removeEventListener(INBOX_REFRESH_EVENT, onRefresh);
     };
-  }, [load]);
+  }, [load, folder]);
 
   const reload = useCallback(() => {
     setState(null);
@@ -77,7 +95,7 @@ export function useInbox(folder: InboxFolder) {
     return messagesRepo.inbox(folder, cursor).then(
       (page) =>
         setState((prev) =>
-          prev && prev.folder === folder
+          shown.current === folder && prev && prev.folder === folder
             ? {
                 ...prev,
                 items: [...prev.items, ...page.items],
@@ -96,6 +114,8 @@ export function useInbox(folder: InboxFolder) {
     error: current?.failed === true,
     hasMore: Boolean(current?.next),
     unread,
+    /** Requests holds a conversation (read or not); null until known. */
+    hasRequests,
     reload,
     loadMore,
   };

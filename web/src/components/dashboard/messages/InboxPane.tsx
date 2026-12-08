@@ -20,6 +20,7 @@ import type { InboxItem } from "@/models";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { Button } from "@/components/ui/Button";
 import { ConversationRow, ConversationRowSkeleton } from "./ConversationRow";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { RoundButton, UnreadDot } from "./parts";
 
 export interface InboxPaneProps {
@@ -44,12 +45,18 @@ export interface InboxPaneProps {
 
 export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
   return (
-    <header className="flex h-11 shrink-0 items-center justify-between px-5">
-      <span className="w-20" />
-      <h1 className="font-display text-[17px] font-bold leading-[22px] text-text">
+    <header
+      data-messages-bar=""
+      className={clsx(
+        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-4",
+        MESSAGES_FRAME.bar,
+      )}
+    >
+      <span className="w-20 md:hidden" />
+      <h1 className="font-display text-[17px] font-bold leading-[22px] text-text md:min-w-0 md:flex-1 md:truncate md:text-title-lg md:font-semibold md:leading-[30px]">
         Messages
       </h1>
-      <span className="flex w-20 justify-end">
+      <span className="flex w-20 justify-end md:w-auto md:-mr-1.5">
         <RoundButton label="New message" onClick={onCompose}>
           <SquarePen size={20} aria-hidden />
         </RoundButton>
@@ -76,7 +83,8 @@ function StateBlock({
   return (
     <div
       role={role}
-      className="flex flex-1 flex-col items-center justify-center px-4 pb-24"
+      data-messages-state=""
+      className="flex flex-1 flex-col items-center justify-center px-4"
     >
       <div className="flex w-full max-w-[361px] flex-col items-center gap-3 px-6 py-8 text-center">
         <span
@@ -133,7 +141,10 @@ export function InboxPane({
     <section
       aria-label="Conversations"
       data-testid="inbox-pane"
-      className="flex min-h-0 flex-1 flex-col pt-6"
+      className={clsx(
+        "flex min-h-0 flex-1 flex-col pt-6",
+        MESSAGES_FRAME.paneTop,
+      )}
     >
       <MessagesHeader onCompose={onCompose} />
       {bare ? (
@@ -238,6 +249,12 @@ export function InboxPane({
                   </Button>
                 }
               />
+            ) : emptyFolder && folder === "primary" ? (
+              <StateBlock
+                icon={<Send size={28} aria-hidden />}
+                title="No messages yet"
+                body="Start a conversation with a designer, or reply when a shop writes to you."
+              />
             ) : emptyFolder ? (
               <StateBlock
                 icon={<Mail size={24} aria-hidden />}
@@ -300,30 +317,48 @@ export function InboxPane({
   );
 }
 
-/** Right pane when no chat is open (DM1 "Your messages"). */
-export function NoChatSelected({ onNew }: { onNew: () => void }) {
+/**
+ * Right pane when no chat is open (DM1 "Your messages"). `topInset` moves the
+ * top of its state area down to the top of a state shown in the inbox beside
+ * it, so the two blocks share one centre line.
+ */
+export function NoChatSelected({
+  onNew,
+  topInset = 0,
+}: {
+  onNew: () => void;
+  topInset?: number;
+}) {
   return (
     <div
       data-testid="no-chat-selected"
-      className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
+      className="flex min-h-0 flex-1 flex-col"
+      style={topInset > 0 ? { paddingTop: topInset } : undefined}
     >
-      <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent">
-        <Send size={28} aria-hidden />
-      </span>
-      <h2 className="font-display text-[18px] font-medium leading-[22px] text-text">
-        Your messages
-      </h2>
-      <p className="text-body text-text-2">
-        Pick a conversation or start a new one.
-      </p>
-      <Button
-        kind="tonal"
-        size="sm"
-        className="h-11 rounded-card px-5"
-        onClick={onNew}
+      <div
+        data-messages-state=""
+        className="flex flex-1 flex-col items-center justify-center px-6"
       >
-        New Message
-      </Button>
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent">
+            <Send size={28} aria-hidden />
+          </span>
+          <h2 className="font-display text-[18px] font-medium leading-[22px] text-text">
+            Your messages
+          </h2>
+          <p className="text-body text-text-2">
+            Pick a conversation or start a new one.
+          </p>
+          <Button
+            kind="tonal"
+            size="sm"
+            className="h-11 rounded-card px-5"
+            onClick={onNew}
+          >
+            New Message
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

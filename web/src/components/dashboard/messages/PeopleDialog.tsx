@@ -217,15 +217,33 @@ export function PeopleDialog({
           className="fixed left-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
         >
           <header className="flex h-11 shrink-0 items-center justify-between">
-            <RoundButton
-              label="Back"
-              className="-ml-1"
-              onClick={() =>
-                backToMessage ? setMode("message") : close(false)
-              }
-            >
-              <ChevronLeft size={24} aria-hidden />
-            </RoundButton>
+            {backToMessage ? (
+              <RoundButton
+                label="Back"
+                className="-ml-1"
+                onClick={() => setMode("message")}
+              >
+                <ChevronLeft size={24} aria-hidden />
+              </RoundButton>
+            ) : (
+              <span className="-ml-1 flex">
+                {/* the phone's sheet arrow; from 744 a modal closes with X */}
+                <RoundButton
+                  label="Back"
+                  className="md:hidden"
+                  onClick={() => close(false)}
+                >
+                  <ChevronLeft size={24} aria-hidden />
+                </RoundButton>
+                <RoundButton
+                  label="Close"
+                  className="max-md:hidden"
+                  onClick={() => close(false)}
+                >
+                  <X size={22} aria-hidden />
+                </RoundButton>
+              </span>
+            )}
             <RadixDialog.Title className="font-display text-[17px] font-bold leading-[22px] text-text">
               {title}
             </RadixDialog.Title>

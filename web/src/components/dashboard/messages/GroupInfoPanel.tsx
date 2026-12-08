@@ -5,6 +5,7 @@
 // Mute Notifications, the members with their role and options, Leave Group
 // and Report Group. Loading, Error and No Access are states of the panel.
 import * as RadixDialog from "@radix-ui/react-dialog";
+import clsx from "clsx";
 import {
   Bell,
   ChevronLeft,
@@ -20,6 +21,7 @@ import type { Conversation } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { MenuItem, Popover } from "@/components/ui/Popover";
 import { Switch } from "@/components/ui/Switch";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { Face, RoundButton } from "./parts";
 
 export interface GroupInfoPanelProps {
@@ -36,12 +38,30 @@ export interface GroupInfoPanelProps {
   onReport: () => void;
 }
 
+// From 1280 the panel sits beside the chat, so its control closes it (X);
+// below that it covers the chat and its arrow goes back to it.
 function PanelHeader({ onBack }: { onBack: () => void }) {
   return (
-    <header className="flex h-11 shrink-0 items-center justify-between px-5">
+    <header
+      className={clsx(
+        "flex h-11 shrink-0 items-center justify-between px-5 md:border-b md:border-border",
+        MESSAGES_FRAME.bar,
+      )}
+    >
       <span className="flex w-20 items-center">
-        <RoundButton label="Back to chat" className="-ml-3" onClick={onBack}>
+        <RoundButton
+          label="Back to chat"
+          className="-ml-3 xl:hidden"
+          onClick={onBack}
+        >
           <ChevronLeft size={24} aria-hidden />
+        </RoundButton>
+        <RoundButton
+          label="Close Group Info"
+          className="-ml-3 max-xl:hidden"
+          onClick={onBack}
+        >
+          <X size={22} aria-hidden />
         </RoundButton>
       </span>
       <h2 className="font-display text-[17px] font-bold leading-[22px] text-text">
@@ -69,7 +89,10 @@ export function GroupInfoPanel({
   onReport,
 }: GroupInfoPanelProps) {
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const shell = "flex min-h-0 flex-1 flex-col pt-6";
+  const shell = clsx(
+    "flex min-h-0 flex-1 flex-col pt-6",
+    MESSAGES_FRAME.paneTop,
+  );
 
   if (loading) {
     return (
