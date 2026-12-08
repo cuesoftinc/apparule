@@ -143,7 +143,8 @@ export function LandingButton({
  * Section header (§1.2): the eyebrow, the title and the lead as one block,
  * which reveals first in its section. Pattern "centred" (A) sits over
  * full-width content with the lead at most 760 wide; pattern "column" (B) is
- * the left-aligned copy beside a device or film, the lead at most 640.
+ * the left-aligned copy beside a device or film, the lead at most 640. The
+ * lead is balanced, so it never leaves one word alone on its last line.
  */
 export function SectionHeader({
   eyebrow,
@@ -185,7 +186,7 @@ export function SectionHeader({
         <p
           className={clsx(
             ty("lead"),
-            "mt-(--ln-title-gap)",
+            "mt-(--ln-title-gap) text-balance",
             centred ? MEASURE.centred : MEASURE.lead,
           )}
         >
