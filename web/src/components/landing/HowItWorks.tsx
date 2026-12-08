@@ -102,6 +102,45 @@ function useActiveStep(blocks: RefObject<(HTMLElement | null)[]>) {
   return active;
 }
 
+/**
+ * The sticky device is engaged while it sits fully inside the viewport below
+ * the nav, control row included: only then does a step count as active (its
+ * rule turns accent and its recording plays), so nothing plays while part of
+ * the device is still below the fold or under the nav (§P4 check).
+ */
+function useEngaged(box: RefObject<HTMLElement | null>) {
+  const [engaged, setEngaged] = useState(false);
+  useLayoutEffect(() => {
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const el = box.current?.querySelector<HTMLElement>("[data-device]");
+      if (!el || !el.getClientRects().length) return setEngaged(false);
+      const nav =
+        parseFloat(getComputedStyle(el).getPropertyValue("--landing-nav-h")) ||
+        0;
+      const r = el.getBoundingClientRect();
+      setEngaged(r.top >= nav - 0.5 && r.bottom <= window.innerHeight + 0.5);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    // the device's own entrance (its rise) ends without a scroll
+    const el = box.current;
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    el?.addEventListener("transitionend", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      el?.removeEventListener("transitionend", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [box]);
+  return engaged;
+}
+
 interface LayerState {
   phase: Phase;
   press: () => void;
@@ -121,15 +160,18 @@ function Layer({
   clip,
   index,
   mode,
+  engaged,
   report,
 }: {
   clip: Clip;
   index: number;
   mode: LayerMode;
+  /** The device is fully in view: the shown screen may play. */
+  engaged: boolean;
   report: (index: number, state: LayerState) => void;
 }) {
   const shown = mode === "shown";
-  const player = useRecording(clip, { active: shown });
+  const player = useRecording(clip, { active: shown && engaged });
   const { phase, press } = player;
   useEffect(() => {
     report(index, { phase, press });
@@ -177,7 +219,7 @@ function useCrossFade(shownIndex: number) {
 }
 
 /** The sticky iPhone from 744: one frame, the five steps' screens cross-fading in it, one control for the screen shown. */
-function StepDevice({ active }: { active: number }) {
+function StepDevice({ active, engaged }: { active: number; engaged: boolean }) {
   const shownClip = STEP_CLIPS[active];
   const modeOf = useCrossFade(active);
   const [layers, setLayers] = useState<(LayerState | null)[]>(() =>
@@ -212,6 +254,7 @@ function StepDevice({ active }: { active: number }) {
       kind="iphone"
       size="single"
       control={control ? <RecordingControl player={control} /> : null}
+      holdControl
     >
       <div
         data-step-screens=""
@@ -224,6 +267,7 @@ function StepDevice({ active }: { active: number }) {
             clip={clip}
             index={index}
             mode={modeOf(index)}
+            engaged={engaged}
             report={report}
           />
         ))}
@@ -236,6 +280,8 @@ export function HowItWorks() {
   const copy = SECTION_COPY.how;
   const blocks = useRef<(HTMLElement | null)[]>([]);
   const active = useActiveStep(blocks);
+  const sticky = useRef<HTMLDivElement>(null);
+  const engaged = useEngaged(sticky);
   return (
     <Section id="how-it-works" labelledBy="how-heading">
       <div className="flex flex-col gap-(--ln-header-gap)">
@@ -260,7 +306,7 @@ export function HowItWorks() {
                   }}
                   data-step={index + 1}
                   data-step-clip={clip.id ?? undefined}
-                  data-active={index === active ? "" : undefined}
+                  data-active={index === active && engaged ? "" : undefined}
                   className="flex flex-col min-[744px]:min-h-(--how-step) min-[744px]:justify-center"
                 >
                   <Reveal className="relative">
@@ -269,7 +315,9 @@ export function HowItWorks() {
                       data-step-marker=""
                       className={clsx(
                         "absolute inset-y-0 -left-6 hidden w-0.5 transition-colors duration-200 ease-standard motion-reduce:transition-none min-[744px]:block",
-                        index === active ? "bg-ln-accent" : "bg-ln-line",
+                        index === active && engaged
+                          ? "bg-ln-accent"
+                          : "bg-ln-line",
                       )}
                     />
                     <p data-text-edge="" className={ty("eyebrow")}>
@@ -300,11 +348,12 @@ export function HowItWorks() {
             })}
           </ol>
           <div
+            ref={sticky}
             data-centred=""
             className="hidden items-start justify-center min-[744px]:col-[5/9] min-[744px]:flex min-[1180px]:col-[8/12]"
           >
             <Reveal media className="sticky" style={STICKY}>
-              <StepDevice active={active} />
+              <StepDevice active={active} engaged={engaged} />
             </Reveal>
           </div>
         </div>

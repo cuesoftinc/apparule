@@ -397,7 +397,10 @@ test(`P4 ${EDITION} iPhone 393: the steps stack, five equal centred devices, one
     const devices = [...how.querySelectorAll<HTMLElement>("[data-device]")]
       .filter((d) => d.getClientRects().length)
       .map((d) => {
-        const b = d.getBoundingClientRect();
+        // the frames are one size; only a recording holds its control row under it
+        const b = d
+          .querySelector<HTMLElement>("[data-device-frame]")!
+          .getBoundingClientRect();
         const step = d.closest<HTMLElement>("[data-step]");
         const screen = d.querySelector<HTMLElement>("[data-recording-screen]");
         return {
@@ -475,3 +478,102 @@ test(`P4 ${EDITION} iPhone 393: the steps stack, five equal centred devices, one
   expect(out).toEqual([]);
   await context.close();
 });
+
+// Entering the section (P4 check, "from 744 up, the device sits fully inside
+// the viewport below the nav whenever a step is active"): walking down from a
+// screen above How It Works to step 1, at every stop where a step is active
+// (its rule accent, a screen playing), the whole sticky device, control row
+// included, is inside the viewport under the nav. Once inside, step 1 plays.
+for (const width of [1440, 1180, 834, 744] as const)
+  test(`P4 ${EDITION} ${VIEWS[width].name}: nothing plays or marks a step while the device is partly off screen`, async ({
+    browser,
+  }) => {
+    test.setTimeout(2 * 60_000);
+    const view = VIEWS[width];
+    const { context, page } = await newView(browser, view, "light");
+    await noWebGL(page);
+    await openLanding(page);
+    const { from, to } = await page.evaluate(() => {
+      const how = document.querySelector<HTMLElement>("#how-it-works")!;
+      const first = how.querySelector<HTMLElement>("[data-step]")!;
+      const nav =
+        parseFloat(getComputedStyle(how).getPropertyValue("--landing-nav-h")) ||
+        0;
+      const r = first.getBoundingClientRect();
+      const centre = nav + (innerHeight - nav) / 2;
+      return {
+        from: Math.max(
+          0,
+          scrollY + how.getBoundingClientRect().top - innerHeight,
+        ),
+        to: scrollY + r.top + r.height / 2 - centre,
+      };
+    });
+    const out: string[] = [];
+    let stops = 0;
+    let active = 0;
+    let playedInside = false;
+    for (let y = from; y <= to + 1; y += Math.round(view.height / 8)) {
+      await page.evaluate(
+        (v) => window.scrollTo({ top: v, behavior: "instant" }),
+        Math.min(y, to),
+      );
+      await page.waitForTimeout(450);
+      const r = await page.evaluate(() => {
+        const how = document.querySelector<HTMLElement>("#how-it-works")!;
+        const nav =
+          parseFloat(
+            getComputedStyle(how).getPropertyValue("--landing-nav-h"),
+          ) || 0;
+        const device = [
+          ...how.querySelectorAll<HTMLElement>("[data-device]"),
+        ].find(
+          (d) =>
+            d.getClientRects().length && d.querySelector("[data-step-screens]"),
+        );
+        const b = device?.getBoundingClientRect();
+        const playing = [
+          ...how.querySelectorAll<HTMLVideoElement>(
+            "[data-step-screens] video",
+          ),
+        ].some((v) => !v.paused && !v.ended);
+        const marked = how.querySelector("[data-step][data-active]") !== null;
+        return {
+          playing,
+          marked,
+          inside: !!b && b.top >= nav - 0.5 && b.bottom <= innerHeight + 0.5,
+          box: b ? `${b.top.toFixed(1)} to ${b.bottom.toFixed(1)}` : "none",
+          nav,
+          view: innerHeight,
+        };
+      });
+      stops += 1;
+      if (r.playing || r.marked) {
+        active += 1;
+        if (!r.inside)
+          out.push(
+            `at ${Math.round(y)}: a step is ${r.playing ? "playing" : "marked"} while the device runs ${r.box}, outside ${r.nav} to ${r.view}`,
+          );
+        else if (r.playing) playedInside = true;
+      }
+    }
+    // step 1 centred: the device is in and its recording plays
+    await page.waitForTimeout(1200);
+    if (!playedInside) {
+      const playing = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll<HTMLVideoElement>(
+            "#how-it-works [data-step-screens] video",
+          ),
+        ].some((v) => !v.paused && !v.ended),
+      );
+      if (!playing) out.push("step 1 centred, but its recording never plays");
+    }
+    console.info(
+      `P4 ${EDITION} ${view.name} entering: read ${stops} stops, ${active} with a step active; ${out.length} findings`,
+    );
+    expect(stops, "stops read").toBeGreaterThan(5);
+    expect(active, "stops with a step active").toBeGreaterThan(0);
+    expect(out).toEqual([]);
+    await context.close();
+  });
