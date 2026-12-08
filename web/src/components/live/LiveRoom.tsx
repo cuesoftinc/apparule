@@ -121,7 +121,7 @@ export function RoomMedia({
       />
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[330px] bg-gradient-to-t from-immersive-card from-35% via-immersive-card/70 to-transparent md:h-[460px] md:from-40%"
+        className="absolute inset-x-0 bottom-0 h-[330px] bg-gradient-to-t from-immersive-card from-35% via-immersive-card/70 to-transparent md:h-[460px] md:from-0% md:via-immersive-card/85 md:via-45%"
       />
       {dim ? (
         <div aria-hidden className="absolute inset-0 bg-immersive/60" />

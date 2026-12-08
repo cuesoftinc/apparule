@@ -251,7 +251,11 @@ function WeekPane({
                   href={`/dashboard/events?week=${week.slug}`}
                 />
                 {week.events && week.events.length > 0 ? (
-                  <ul className="mt-2 flex flex-col" aria-label="Events">
+                  <ul
+                    // two rows across where the pane is wide enough
+                    className="mt-2 flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex xl:grid"
+                    aria-label="Events"
+                  >
                     {week.events.map((event) => (
                       <li key={event.id}>
                         <EventRow
