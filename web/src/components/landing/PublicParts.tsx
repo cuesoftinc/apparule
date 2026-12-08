@@ -7,7 +7,7 @@ import type { PublicFact, PublicLink } from "./public-pages-content";
 import { IconWrap, type IconName } from "./parts";
 
 // Wrapped text of the public pages never leaves one word alone on its last line.
-const PROSE = "text-pretty";
+export const PROSE = "text-pretty";
 
 const CARD =
   "flex min-w-0 flex-col items-start gap-3 rounded-[20px] border border-ln-line bg-ln-surface p-6";
@@ -63,6 +63,32 @@ export function Steps({ steps }: { steps: readonly string[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Other places to start inside a card, any one of which is taken: never numbered. */
+export function Options({ options }: { options: readonly string[] }) {
+  return (
+    <ul
+      data-options=""
+      className="m-0 flex w-full list-none flex-col gap-2 p-0"
+    >
+      {options.map((option) => (
+        <li key={option} className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-6 shrink-0 place-items-center rounded-full bg-ln-accent-tint"
+          >
+            <span className="size-1.5 rounded-full bg-ln-accent" />
+          </span>
+          <span
+            className={clsx(ty("bodyPrimary"), "min-w-0 flex-1 pt-0.5", PROSE)}
+          >
+            {option}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

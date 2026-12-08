@@ -6,7 +6,10 @@
 import {
   CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
+  PARENT_CONSENT_URL,
+  PRIVACY_NOTICE_URL,
   SUPPORT_PATH,
+  TERMS_URL,
 } from "@/lib/support";
 import type { LandingPicture, PhoneScreen } from "./landing-pictures";
 import type { SceneId } from "./scenes/scene-math";
@@ -394,9 +397,9 @@ export const FOOTER = {
     {
       heading: "Legal",
       links: [
-        { label: "Privacy policy", href: "https://privacy.cuesoft.io" },
-        { label: "Terms of use", href: "https://terms.cuesoft.io" },
-        { label: "Age and parent consent", href: "https://privacy.cuesoft.io" },
+        { label: "Privacy notice", href: PRIVACY_NOTICE_URL },
+        { label: "Terms of use", href: TERMS_URL },
+        { label: "Age and parent consent", href: PARENT_CONSENT_URL },
       ],
     },
     {

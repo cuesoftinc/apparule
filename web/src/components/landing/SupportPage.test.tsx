@@ -34,7 +34,7 @@ describe("Apparule Support", () => {
   it("links the deletion page", () => {
     render(<SupportPage />);
     expect(
-      screen.getByRole("link", { name: /Delete your account/ }),
+      screen.getByRole("link", { name: /Delete Your Account/ }),
     ).toHaveAttribute("href", DELETE_ACCOUNT_PATH);
   });
 });

@@ -166,31 +166,31 @@ export const SUPPORT_PAGE = {
     title: "More Help",
     links: [
       {
-        title: "Help centre",
+        title: "Help Centre",
         body: "Guides and documentation for Apparule.",
         href: HELP_CENTRE_URL,
       },
       {
-        title: "Delete your account",
+        title: "Delete Your Account",
         body: "How to delete your account, and what is deleted and kept.",
         href: DELETE_ACCOUNT_PATH,
       },
       {
-        title: "Child safety",
+        title: "Child Safety",
         body: "Our standards against child sexual abuse and exploitation, and how to report a concern.",
         href: CHILD_SAFETY_PATH,
       },
       {
-        title: "Report a post or a message",
+        title: "Report a Post or a Message",
         body: "In the app, tap More (⋯) on a post, story or Reel, or press and hold a comment or a message.",
       },
       {
-        title: "Privacy notice",
+        title: "Privacy Notice",
         body: "What Apparule holds about you and why.",
         href: PRIVACY_NOTICE_URL,
       },
       {
-        title: "Apparule terms",
+        title: "Terms of Use",
         body: "The rules for using Apparule.",
         href: TERMS_URL,
       },
@@ -378,31 +378,38 @@ export const CHILD_SAFETY_PAGE = {
       {
         icon: "send",
         title: "A Message or Person",
-        body: "On a profile or in Messages:",
-        steps: [
+        body: "Start from whichever fits:",
+        options: [
           "On their profile, tap More (⋯) and choose Report Profile.",
           "In a chat, press and hold a message and choose Report.",
           "In a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
-          "Choose the reason and tap Submit Report.",
         ],
+        then: "Then:",
+        steps: ["Choose the reason that fits best.", "Tap Submit Report."],
         kinds: ["message", "account"],
       },
       {
         icon: "block",
         title: "Block Someone",
-        body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told. What they posted leaves your screens at once.",
-        steps: [
+        body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told. What they posted leaves your screens at once. Block them from whichever fits:",
+        options: [
           "On their profile, tap More (⋯) and choose Block.",
-          "Or tap Block when the Report sent sheet offers it.",
-          "Or, in a one-to-one chat, open More options (⋯) and choose Block.",
-          "To unblock, open Settings, then Account and Data, Privacy and Consent and Blocked Accounts.",
+          "After a report, tap Block when the Report sent sheet offers it.",
+          "In a one-to-one chat, open More options (⋯) and choose Block.",
         ],
+        then: "To unblock, open Settings, then Account and Data, Privacy and Consent and Blocked Accounts.",
+        steps: [],
         kinds: [],
       },
     ] satisfies {
       icon: IconName;
       title: string;
       body: string;
+      /** Other places to start, one of which is taken: never numbered. */
+      options?: string[];
+      /** The line after the options: the lead of the numbered steps, or a separate task. */
+      then?: string;
+      /** One sequence, every step taken in order. */
       steps: string[];
       kinds: string[];
     }[],
@@ -451,17 +458,17 @@ export const CHILD_SAFETY_PAGE = {
     related: "Related Pages",
     links: [
       {
-        title: "Apparule terms",
+        title: "Terms of Use",
         body: "The rules for using Apparule, including what you may post.",
         href: TERMS_URL,
       },
       {
-        title: "Privacy notice",
+        title: "Privacy Notice",
         body: "What Apparule holds about you and why, including for under 18s.",
         href: PRIVACY_NOTICE_URL,
       },
       {
-        title: "Apparule support",
+        title: "Apparule Support",
         body: "Help with an account, an order or the app.",
         href: SUPPORT_PATH,
       },

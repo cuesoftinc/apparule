@@ -5,7 +5,16 @@ import {
   CHILD_SAFETY_SECTIONS,
 } from "./public-pages-content";
 import { PublicPage } from "./PublicPage";
-import { FactList, InfoCard, LinkList, Steps, TextLink } from "./PublicParts";
+import clsx from "clsx";
+import {
+  FactList,
+  InfoCard,
+  LinkList,
+  Options,
+  PROSE,
+  Steps,
+  TextLink,
+} from "./PublicParts";
 import { Section, SectionHeader } from "./parts";
 
 const SIDE = "grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]";
@@ -107,7 +116,13 @@ export function ChildSafetyPage() {
                 body={way.body}
                 headingLevel="h3"
               >
-                <Steps steps={way.steps} />
+                {"options" in way ? <Options options={way.options} /> : null}
+                {"then" in way ? (
+                  <p className={clsx(ty("body"), "w-full", PROSE)}>
+                    {way.then}
+                  </p>
+                ) : null}
+                {way.steps.length > 0 ? <Steps steps={way.steps} /> : null}
               </InfoCard>
             ))}
             <InfoCard

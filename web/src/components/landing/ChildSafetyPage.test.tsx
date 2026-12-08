@@ -3,9 +3,15 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import { SUPPORT_EMAIL } from "@/lib/support";
+import {
+  PARENT_CONSENT_URL,
+  PRIVACY_NOTICE_URL,
+  SUPPORT_EMAIL,
+  TERMS_URL,
+} from "@/lib/support";
 import { ChildSafetyPage } from "./ChildSafetyPage";
 import { DeleteAccountPage } from "./DeleteAccountPage";
+import { FOOTER } from "./landing-content";
 import {
   CHILD_SAFETY_PAGE,
   DELETE_PAGE,
@@ -29,6 +35,25 @@ const fact = (title: string) =>
   ].find((f) => f.title === title)?.body ?? "";
 const way = (title: string) =>
   CHILD_SAFETY_PAGE.report.ways.find((w) => w.title === title);
+const options = (title: string): readonly string[] => {
+  const found = way(title);
+  return found && "options" in found ? found.options : [];
+};
+const then = (title: string): string => {
+  const found = way(title);
+  return found && "then" in found ? found.then : "";
+};
+
+// Every sentence of the page's copy, one string each.
+function sentences(value: unknown): string[] {
+  if (typeof value === "string")
+    return value.split(/(?<=[.!?:])\s+/).filter(Boolean);
+  if (Array.isArray(value)) return value.flatMap(sentences);
+  if (value && typeof value === "object")
+    return Object.values(value).flatMap(sentences);
+  return [];
+}
+const PAGE_SENTENCES = sentences(CHILD_SAFETY_PAGE);
 
 // Interface chrome is Title Case: articles, coordinating conjunctions and every
 // preposition stay lowercase unless first or last.
@@ -183,11 +208,80 @@ describe("Apparule Child Safety Standards", () => {
   it("links the Terms and the privacy notice", () => {
     render(<ChildSafetyPage />);
     expect(
-      screen.getByRole("link", { name: /Apparule terms/ }),
+      within(screen.getByRole("main")).getByRole("link", {
+        name: /Terms of Use/,
+      }),
     ).toHaveAttribute("href", "https://terms.cuesoft.io/apparule/");
     expect(
-      screen.getByRole("link", { name: /Privacy notice/ }),
+      within(screen.getByRole("main")).getByRole("link", {
+        name: /Privacy Notice/,
+      }),
     ).toHaveAttribute("href", "https://privacy.cuesoft.io/apparule/");
+  });
+
+  it("calls the privacy notice by one name and links Apparule's own legal pages", () => {
+    // The document is the Apparule Privacy Notice (privacy.cuesoft.io/apparule/,
+    // ruling C102); its section on under 18s is the anchor below.
+    const legal =
+      FOOTER.columns.find((column) => column.heading === "Legal")?.links ?? [];
+    expect(legal.length).toBe(3);
+    const rows = [
+      ...CHILD_SAFETY_PAGE.contact.links,
+      ...SUPPORT_PAGE.more.links,
+    ];
+    const names = [
+      ...legal
+        .filter((link) => link.href === PRIVACY_NOTICE_URL)
+        .map((link) => link.label),
+      ...rows
+        .filter((link) => "href" in link && link.href === PRIVACY_NOTICE_URL)
+        .map((link) => link.title),
+      DELETE_PAGE.privacy.label,
+      DELETE_PAGE.privacy.lead,
+    ];
+    expect(names.length).toBe(5);
+    for (const name of names)
+      expect(name.toLowerCase()).toContain("privacy notice");
+    expect(
+      JSON.stringify([FOOTER, CHILD_SAFETY_PAGE, SUPPORT_PAGE, DELETE_PAGE]),
+    ).not.toMatch(/privacy policy/i);
+    for (const link of legal)
+      expect(link.href, link.label).toMatch(
+        /^https:\/\/(privacy|terms)\.cuesoft\.io\/apparule\//,
+      );
+    const href = (label: string) => legal.find((l) => l.label === label)?.href;
+    expect(href("Terms of use")).toBe(TERMS_URL);
+    expect(href("Age and parent consent")).toBe(PARENT_CONSENT_URL);
+    expect(PARENT_CONSENT_URL).toBe(
+      "https://privacy.cuesoft.io/apparule/#under-18s-and-parents-or-guardians",
+    );
+  });
+
+  it("numbers only steps taken in order, never other ways to start", () => {
+    const ways = CHILD_SAFETY_PAGE.report.ways;
+    for (const w of ways) {
+      // An alternative reads "Or ...", a separate task "To ...", and each
+      // sequence starts a report or a block once.
+      for (const step of w.steps)
+        expect(step, w.title).not.toMatch(/^(Or|To)\b/);
+      const starts = w.steps.filter((step) =>
+        /\b(choose|tap) (Report|Block)\b/.test(step),
+      );
+      expect(starts.length, w.title).toBeLessThanOrEqual(1);
+    }
+    expect(options("A Message or Person").length).toBe(3);
+    expect(options("Block Someone").length).toBe(3);
+    const { container } = render(<ChildSafetyPage />);
+    const lists = [...container.querySelectorAll("ul[data-options]")];
+    expect(lists.length).toBe(2);
+    for (const list of lists) {
+      expect(
+        list.closest("ol"),
+        "options sit outside the numbered steps",
+      ).toBeNull();
+      for (const item of list.querySelectorAll("li"))
+        expect(item.textContent ?? "").not.toMatch(/^\d/);
+    }
   });
 
   it("names the labels the app really shows", () => {
@@ -318,7 +412,7 @@ describe("Apparule Child Safety Standards", () => {
       "func (p *Principal) Minor() bool { return p.AgeBand != AgeBand18Plus }",
     );
     expect(PAGE_TEXT).not.toMatch(
-      /hasn’t answered|has not answered|no answer|second account|first sign-in|every protection for under 18s/i,
+      /(never|not|n[’']t|without|no)\s+(\w+\s+){0,2}answer|unanswered|skip\w* the age|(treated|held|counted) (as|to)( if)?( the)? (under 18|13 to 17)|second account|first sign-in|once per device|this device|every protection for under 18s/i,
     );
   });
 
@@ -436,8 +530,7 @@ describe("Apparule Child Safety Standards", () => {
     );
     expect(API("repository/social.go")).toContain("NOT app_blocked($1, a.id)");
 
-    const person = way("A Message or Person");
-    expect(person?.steps).toContain(
+    expect(options("A Message or Person")).toContain(
       "On their profile, tap More (⋯) and choose Report Profile.",
     );
     expect(way("A Comment")?.body).toContain("in a live stream’s chat");
@@ -445,9 +538,48 @@ describe("Apparule Child Safety Standards", () => {
     expect(block?.body).toContain(
       "What they posted leaves your screens at once.",
     );
-    expect(block?.steps.join(" ")).toContain(
+    expect(then("Block Someone")).toContain(
       "open Settings, then Account and Data, Privacy and Consent and Blocked Accounts",
     );
+  });
+
+  it("rests the age choices, the report's privacy and the block entry points on the code", () => {
+    // The age step offers 18 or older and 13 to 17 only; the API takes no other band.
+    const bands = APP("src/features/auth/domain/age_band.dart");
+    expect([...bands.matchAll(/^\s{2}(\w+),$/gm)].map((m) => m[1])).toEqual([
+      "adult",
+      "teen",
+    ]);
+    expect(API("service/glue_agebands.go")).toContain(
+      "if in.Band != repository.AgeBand13to17 && in.Band != repository.AgeBand18Plus {",
+    );
+    expect(fact("Not for anyone under 13")).toContain(
+      "The age question has no choice below 13.",
+    );
+    // Only staff read the report queue or act on a report.
+    const moderation = API("service/moderation.go");
+    for (const fn of ["ModerationQueueOf", "ActOnReportDays"])
+      expect(moderation, fn).toMatch(
+        new RegExp(
+          `func \\(s \\*Services\\) ${fn}\\([^)]*\\)[^{]*\\{\\s+if err := requireStaff\\(p\\); err != nil \\{`,
+        ),
+      );
+    expect(CHILD_SAFETY_PAGE.report.subtitle).toContain(
+      "Your report is private, and only our moderation staff see it.",
+    );
+    // Block on the Report sent sheet only when it names someone, and in a
+    // chat's More options only in a one-to-one chat.
+    expect(APP("src/features/safety/presentation/safety_sheets.dart")).toMatch(
+      /if \(blockName != null\)\s+Button\(\s+label: l10n\.reportSheetBlock\(blockName!\)/,
+    );
+    expect(APP("src/features/messaging/presentation/chat_screen.dart")).toMatch(
+      /if \(direct\)\s+MessageActionItem<_ChatMore>\(\s+icon: AppIcons\.block,\s+label: l10n\.chatBlockAction,/,
+    );
+    expect(options("Block Someone")).toEqual([
+      "On their profile, tap More (⋯) and choose Block.",
+      "After a report, tap Block when the Report sent sheet offers it.",
+      "In a one-to-one chat, open More options (⋯) and choose Block.",
+    ]);
   });
 
   it("promises no report path that staff can only dismiss", () => {
@@ -467,9 +599,21 @@ describe("Apparule Child Safety Standards", () => {
     expect(
       APP("src/features/messaging/presentation/chat_screen.dart"),
     ).toContain("ReportSubjectKind.conversation");
-    expect(PAGE_TEXT).not.toMatch(
-      /report (a|the|this|your|whole) (chat|conversation|group)|More options \(⋯\) and choose Report|Report Group/i,
+    expect(PAGE_TEXT).not.toMatch(/Report Group/i);
+    // A report whose object is a chat, conversation or group, or a Report
+    // chosen from a chat's or a group's own menu rather than on a message or
+    // a person.
+    expect(PAGE_SENTENCES.length).toBeGreaterThan(60);
+    const whole = PAGE_SENTENCES.filter(
+      (line) =>
+        /\breport\w*(\s+\S+){0,3}?\s+(chats?|conversations?|groups?)\b/i.test(
+          line,
+        ) ||
+        (/\b(More options|Group Info|chat|group)\b/i.test(line) &&
+          /\bchoose Report\b(?! Post| Profile)/.test(line) &&
+          !/press and hold a message|next to the person/.test(line)),
     );
+    expect(whole).toEqual([]);
   });
 
   it("gives the report's evidence copy no time the hold can't keep", () => {
@@ -522,6 +666,9 @@ describe("Apparule Child Safety Standards", () => {
       c.contact.card.title,
       c.contact.emergency.title,
       c.contact.related,
+      // Rows that open a page are chrome, as the On This Page rows are.
+      ...c.contact.links.map((link) => link.title),
+      ...SUPPORT_PAGE.more.links.map((link) => link.title),
       DELETE_PAGE.header.eyebrow,
       DELETE_PAGE.header.title,
       ...DELETE_PAGE.ways.map((w) => w.title),
@@ -537,7 +684,7 @@ describe("Apparule Child Safety Standards", () => {
       SUPPORT_PAGE.more.eyebrow,
       SUPPORT_PAGE.more.title,
     ];
-    expect(chrome.length).toBeGreaterThan(40);
+    expect(chrome.length).toBeGreaterThan(48);
     expect(chrome.flatMap(titleCaseFaults)).toEqual([]);
   });
 
@@ -595,6 +742,7 @@ describe("Apparule Child Safety Standards", () => {
     const { container } = render(<ChildSafetyPage />);
     const lines = [
       ...container.querySelectorAll("ol li > span:last-child"),
+      ...container.querySelectorAll("ul[data-options] li > span:last-child"),
       ...container.querySelectorAll("ul li span.flex-col > span"),
       ...container.querySelectorAll("article > p"),
       ...container.querySelectorAll("[data-words] + p"),
