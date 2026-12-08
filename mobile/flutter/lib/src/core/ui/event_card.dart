@@ -245,7 +245,7 @@ class FashionWeekCard extends StatelessWidget {
     final type = context.appType;
     final radius = BorderRadius.circular(context.appRadii.lg);
     final wide = !context.windowClass.isCompact;
-    final Widget photo = wide
+    final photo = wide
         ? FocusPhoto(image: cover)
         : AppPhoto(image: cover);
     final meta = place.isEmpty ? range : '$place · $range';

@@ -223,16 +223,12 @@ int expectButtonsAtDesignedSize(WidgetTester tester, {required String reason}) {
   return buttons.length;
 }
 
-/// The least share of a photo's height a wide crop keeps: under it a
-/// standing figure loses its garment, or a portrait its face, to the band.
-const double kLeastKeptHeight = 0.3;
-
 /// Fails when a cover-fitted photo is cropped to a wide band without
 /// keeping the top of the picture (a fashion photo's head), when a wide
-/// crop keeps less than [kLeastKeptHeight] of the photo's height (read
-/// from the decoded picture), when the iPad event band does not show its
-/// photo whole, or when a Live Tile is not portrait. Returns how many
-/// photos and tiles it read.
+/// crop keeps less than [FocusPhoto.leastKeptHeight] of the photo's
+/// height (read from the decoded picture), when the iPad event band does
+/// not show its photo whole, or when a Live Tile is not portrait. Returns
+/// how many photos and tiles it read.
 int expectCropsKeepHeads(WidgetTester tester, {required String reason}) {
   var read = 0;
   // The event band on the iPad is far wider than any photo: it shows the
@@ -291,15 +287,13 @@ int expectCropsKeepHeads(WidgetTester tester, {required String reason}) {
     if (box case final RenderImage render) {
       final picture = render.image;
       if (picture != null) {
-        final scale =
-            (box.size.width / picture.width) >
-                (box.size.height / picture.height)
-            ? box.size.width / picture.width
-            : box.size.height / picture.height;
-        final kept = box.size.height / scale / picture.height;
+        final kept = FocusPhoto.keptHeight(
+          Size(picture.width.toDouble(), picture.height.toDouble()),
+          box.size,
+        );
         expect(
           kept,
-          greaterThanOrEqualTo(kLeastKeptHeight),
+          greaterThanOrEqualTo(FocusPhoto.leastKeptHeight),
           reason:
               '$reason: a ${box.size.width.round()} by '
               '${box.size.height.round()} crop keeps '
