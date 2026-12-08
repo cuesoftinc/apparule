@@ -440,6 +440,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         ),
         preview: band,
         previewGround: colors.bgGround,
+        // The photos are the post: they take most of a tall window.
+        portraitPreviewShare: 0.58,
         primary: <Widget>[
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

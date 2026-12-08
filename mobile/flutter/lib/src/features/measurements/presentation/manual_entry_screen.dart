@@ -141,11 +141,13 @@ class ManualEntryScreen extends ConsumerWidget {
                         Button(
                           label: l10n.manualEntryUseCamera,
                           kind: ButtonKind.secondary,
+                          expand: true,
                           onPressed: () =>
                               const CaptureRoute().pushReplacement(context),
                         ),
                         Button(
                           label: l10n.manualEntrySave,
+                          expand: true,
                           loading: state.saving,
                           onPressed: state.valuesCm.isEmpty
                               ? null
@@ -298,7 +300,13 @@ class _WideRows extends StatelessWidget {
               alignment: WrapAlignment.end,
               spacing: AppSpaceTokens.s12,
               runSpacing: AppSpaceTokens.s12,
-              children: actions,
+              children: <Widget>[
+                for (final action in actions)
+                  SizedBox(
+                    width: AdaptiveMetrics.actionsColumnWidth(content),
+                    child: action,
+                  ),
+              ],
             ),
           ],
         );
