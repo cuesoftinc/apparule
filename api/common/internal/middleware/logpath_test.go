@@ -10,17 +10,17 @@ import (
 	"testing"
 )
 
-// The request line never carries a credential from the path: a parent's
-// approval link, a device's push token or a signed ad serve id is logged as
-// its route template, and an unmatched path logs a long segment as "*".
+// The request line never carries a secret from the path: a wildcard named
+// for a credential or the signed ad serve id is logged as its route
+// template, and an unmatched path logs a long segment as "*".
 func TestRequestLineLogsTheRouteTemplateNotASecretInThePath(t *testing.T) {
 	prev := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(prev) })
 	const secret = "pc1.c2VjcmV0LXRva2VuLXRoYXQtYXBwcm92ZXMtYS1jaGlsZA.ZXhwaXJ5LXNpZ25hdHVyZQ"
 	inner := http.NewServeMux()
 	for _, p := range []string{
-		"GET /api/v1/parent-consent/{token}", "POST /api/v1/parent-consent/{token}",
-		"DELETE /api/v1/me/devices/{token}", "GET /api/v1/ads/serves/{serve_id}/why", "GET /api/v1/posts/{id}",
+		"GET /api/v1/links/{token}", "POST /api/v1/codes/{code}",
+		"DELETE /api/v1/keys/{secret}", "GET /api/v1/ads/serves/{serve_id}/why", "GET /api/v1/posts/{id}",
 	} {
 		inner.Handle(p, Route(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })))
 	}
@@ -32,9 +32,9 @@ func TestRequestLineLogsTheRouteTemplateNotASecretInThePath(t *testing.T) {
 	})))
 	h := Logger(outer)
 	cases := []struct{ method, path, route, logged string }{
-		{"GET", "/api/v1/parent-consent/" + secret, "GET /api/v1/parent-consent/{token}", "/api/v1/parent-consent/{token}"},
-		{"POST", "/api/v1/parent-consent/" + secret, "POST /api/v1/parent-consent/{token}", "/api/v1/parent-consent/{token}"},
-		{"DELETE", "/api/v1/me/devices/" + secret, "DELETE /api/v1/me/devices/{token}", "/api/v1/me/devices/{token}"},
+		{"GET", "/api/v1/links/" + secret, "GET /api/v1/links/{token}", "/api/v1/links/{token}"},
+		{"POST", "/api/v1/codes/" + secret, "POST /api/v1/codes/{code}", "/api/v1/codes/{code}"},
+		{"DELETE", "/api/v1/keys/" + secret, "DELETE /api/v1/keys/{secret}", "/api/v1/keys/{secret}"},
 		{"GET", "/api/v1/ads/serves/" + secret + "/why", "GET /api/v1/ads/serves/{serve_id}/why", "/api/v1/ads/serves/{serve_id}/why"},
 		{"GET", "/api/v1/posts/p1", "GET /api/v1/posts/{id}", "/api/v1/posts/p1"},
 		{"GET", "/api/v1/parent-consent/" + secret + "/extra", "", "/api/v1/parent-consent/*/extra"},

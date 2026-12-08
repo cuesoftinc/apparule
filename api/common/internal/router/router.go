@@ -102,17 +102,17 @@ func (m routedMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.
 
 func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/v1/me":                    h.Me,
-		"PATCH /api/v1/me":                  h.UpdateMe,
-		"GET /api/v1/me/export":             h.ExportData,
-		"POST /api/v1/me/deletion":          h.RequestDeletion,
-		"GET /api/v1/me/saved":              h.Saved,
-		"POST /api/v1/me/devices":           h.SetDevice,
-		"DELETE /api/v1/me/devices/{token}": h.RemoveDevice,
-		"GET /api/v1/consent":               h.Consent,
-		"POST /api/v1/consent":              h.RecordConsent,
-		"GET /api/v1/instance-requests":     h.InstanceRequests,
-		"POST /api/v1/instance-requests":    h.RequestInstance,
+		"GET /api/v1/me":                 h.Me,
+		"PATCH /api/v1/me":               h.UpdateMe,
+		"GET /api/v1/me/export":          h.ExportData,
+		"POST /api/v1/me/deletion":       h.RequestDeletion,
+		"GET /api/v1/me/saved":           h.Saved,
+		"POST /api/v1/me/devices":        h.SetDevice,
+		"DELETE /api/v1/me/devices":      h.RemoveDevice,
+		"GET /api/v1/consent":            h.Consent,
+		"POST /api/v1/consent":           h.RecordConsent,
+		"GET /api/v1/instance-requests":  h.InstanceRequests,
+		"POST /api/v1/instance-requests": h.RequestInstance,
 
 		// The vault (data-model.md §6.1) and asynchronous capture (§6.1).
 		"GET /api/v1/me/sessions":                        h.Sessions,

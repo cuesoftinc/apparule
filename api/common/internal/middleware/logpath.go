@@ -7,10 +7,13 @@ import (
 	"strings"
 )
 
-// secretWildcards are path values that work as credentials: a parent's
-// approval link, a device's push token and a signed ad serve id. They are
-// logged as their wildcard, never as the value (engineering.md §5).
-var secretWildcards = map[string]bool{"token": true, "serve_id": true}
+// secretWildcards are path value names that would carry a credential, and
+// the signed ad serve id. No route puts a credential in its path (the
+// parent's approval token and a device's push token travel in the body;
+// router.TestNoRouteCarriesACredentialInItsPath), since the load balancer
+// logs the raw path; should a name here appear it is logged as its wildcard,
+// never as the value (engineering.md §5).
+var secretWildcards = map[string]bool{"token": true, "code": true, "secret": true, "serve_id": true}
 
 // SecretWildcard reports whether a route wildcard carries a credential.
 func SecretWildcard(name string) bool { return secretWildcards[name] }

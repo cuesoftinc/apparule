@@ -83,14 +83,12 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 	}
 }
 
-// ParentConsentPath is the parent or guardian's approval link
-// (GET and POST /api/v1/parent-consent/{token}), open without signing in.
+// ParentConsentPath is the parent or guardian's approval page (POST
+// /api/v1/parent-consent/open and /decision, the token in the body), open
+// without signing in.
 func ParentConsentPath(r *http.Request) bool {
-	if r.Method != http.MethodGet && r.Method != http.MethodPost {
-		return false
-	}
-	token, ok := strings.CutPrefix(r.URL.Path, "/api/v1/parent-consent/")
-	return ok && singleSegment(token)
+	return r.Method == http.MethodPost &&
+		(r.URL.Path == "/api/v1/parent-consent/open" || r.URL.Path == "/api/v1/parent-consent/decision")
 }
 
 // optionalPrincipal resolves the caller's session when there is a valid one,

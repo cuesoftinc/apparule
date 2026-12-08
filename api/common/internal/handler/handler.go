@@ -96,8 +96,16 @@ func (h *Handlers) SetDevice(w http.ResponseWriter, r *http.Request) {
 	noContent(w, r, h.S.SetDevice(r.Context(), principal(r), in.Token, in.Platform))
 }
 
+// RemoveDevice is DELETE /me/devices {token}: the push token travels in the
+// body, never the path, so no request log records it.
 func (h *Handlers) RemoveDevice(w http.ResponseWriter, r *http.Request) {
-	noContent(w, r, h.S.RemoveDevice(r.Context(), principal(r), r.PathValue("token")))
+	var in struct {
+		Token string `json:"token"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	noContent(w, r, h.S.RemoveDevice(r.Context(), principal(r), in.Token))
 }
 
 func (h *Handlers) EnableDesigner(w http.ResponseWriter, r *http.Request) {

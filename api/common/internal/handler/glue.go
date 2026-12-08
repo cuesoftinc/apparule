@@ -30,10 +30,16 @@ func (h *Handlers) RequestParentConsent(w http.ResponseWriter, r *http.Request) 
 }
 
 // ParentConsentLink and DecideParentConsent are the parent's page: open
-// without a session (middleware.ParentConsentPath).
+// without a session (middleware.ParentConsentPath). The link's token travels
+// in the body, never the path, so no request log (ours, the load
+// balancer's or the web host's) records it.
 func (h *Handlers) ParentConsentLink(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	out, err := h.S.ParentConsentLink(r.Context(), principal(r), r.PathValue("token"))
+	var in service.ConsentDecision
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.ParentConsentLink(r.Context(), principal(r), in.Token)
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
@@ -43,7 +49,7 @@ func (h *Handlers) DecideParentConsent(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	out, err := h.S.DecideParentConsent(r.Context(), principal(r), r.PathValue("token"), in)
+	out, err := h.S.DecideParentConsent(r.Context(), principal(r), in.Token, in)
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

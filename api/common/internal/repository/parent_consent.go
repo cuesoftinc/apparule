@@ -54,6 +54,30 @@ func SetParentConsentState(ctx context.Context, tx pgx.Tx, accountID, state stri
 	return err
 }
 
+// LockParentConsentState reads the account's state for update: every
+// writer of a consent decision or a newly sent link takes it first, so they
+// run one after another.
+func LockParentConsentState(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	var state string
+	err := tx.QueryRow(ctx, `SELECT coalesce(parent_consent_state, '') FROM account WHERE id = $1 FOR UPDATE`, accountID).Scan(&state)
+	return state, translate(err)
+}
+
+// ConsentRequestAccount is the account a request belongs to, ErrNotFound
+// when there is no such request.
+func ConsentRequestAccount(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	var accountID string
+	err := tx.QueryRow(ctx, `SELECT account_id FROM parent_consent_request WHERE id = $1`, id).Scan(&accountID)
+	return accountID, translate(err)
+}
+
+// WithdrawConsentRequest turns an approval into a decline at at: the parent
+// took it back from the same link.
+func WithdrawConsentRequest(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE parent_consent_request SET decision = 'declined', decided_at = $2 WHERE id = $1 AND decision = 'approved'`, id, at)
+	return err
+}
+
 // ParentConsentStateOf reads the account's state, "" when it has none.
 func ParentConsentStateOf(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
 	var state string

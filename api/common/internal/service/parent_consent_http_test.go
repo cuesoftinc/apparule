@@ -15,7 +15,8 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
-var consentLinkRE = regexp.MustCompile(`/parent-consent/([A-Za-z0-9_-]+)`)
+// The token rides in the link's fragment, which no browser sends to a server.
+var consentLinkRE = regexp.MustCompile(`/parent-consent#([A-Za-z0-9_-]+)`)
 
 // consentLink is the token in the newest email to address.
 func (g *glue) consentLink(t *testing.T, address string) string {
@@ -106,7 +107,7 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 	g.mail.mu.Lock()
 	sent := g.mail.sent[len(g.mail.sent)-1]
 	g.mail.mu.Unlock()
-	if !strings.Contains(strings.ToLower(sent.Subject), "approve") || !strings.Contains(sent.Text, "Apparule") || !strings.Contains(sent.Text, "https://apparule.test/parent-consent/") {
+	if !strings.Contains(strings.ToLower(sent.Subject), "approve") || !strings.Contains(sent.Text, "Apparule") || !strings.Contains(sent.Text, "https://apparule.test/parent-consent#") {
 		t.Fatalf("email: %q %q", sent.Subject, sent.Text)
 	}
 	// A retried answer inside ten minutes sends nothing new.
@@ -137,12 +138,16 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 	if held < 150 {
 		t.Fatalf("only %d held routes were tried", held)
 	}
-	for _, read := range []string{"/feed", "/explore", "/notifications", "/profiles/" + ada.Username, "/inbox"} {
+	for _, read := range []string{"/feed", "/explore", "/profiles/" + ada.Username, "/inbox"} {
 		if st, body := g.call(t, p, "GET", read, nil); st != 403 || glueReason(body) != "parent_consent_pending" {
 			t.Fatalf("GET %s for a waiting teen: %d %v", read, st, body)
 		}
 	}
-	// The screen's own calls stay open.
+	// The screen's own calls stay open, the notices too (only the parent
+	// approval kinds: TestParentConsentNoticesListForAHeldAndAnApprovedTeen).
+	if st, body := g.call(t, p, "GET", "/notifications", nil); st != 200 || len(glueItems(t, body)) != 0 {
+		t.Fatalf("GET /notifications for a waiting teen: %d %v", st, body)
+	}
 	if st, me := g.call(t, p, "GET", "/me", nil); st != 200 || consentOf(t, me)["state"] != "pending" {
 		t.Fatalf("GET /me: %d %v", st, me)
 	}
@@ -154,20 +159,20 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 	}
 
 	// The parent's page needs no session and names who asked.
-	st, link := g.call(t, nil, "GET", "/parent-consent/"+token, nil)
+	st, link := g.call(t, nil, "POST", "/parent-consent/open", map[string]any{"token": token})
 	child, _ := link["child"].(map[string]any)
 	product, _ := link["product"].(map[string]any)
 	if st != 200 || link["state"] != "pending" || child["username"] != p.Username || product["name"] != "Apparule" || len(link["allows"].([]any)) == 0 {
 		t.Fatalf("parent's page: %d %v", st, link)
 	}
 	// The teen's own session can neither read nor answer it.
-	if st, body := g.call(t, p, "GET", "/parent-consent/"+token, nil); st != 403 || glueReason(body) != "consent_self" {
+	if st, body := g.call(t, p, "POST", "/parent-consent/open", map[string]any{"token": token}); st != 403 || glueReason(body) != "consent_self" {
 		t.Fatalf("the teen reads their own link: %d %v", st, body)
 	}
-	if st, body := g.call(t, p, "POST", "/parent-consent/"+token, map[string]any{"decision": "approve"}); st != 403 || glueReason(body) != "consent_self" {
+	if st, body := g.call(t, p, "POST", "/parent-consent/decision", map[string]any{"token": token, "decision": "approve"}); st != 403 || glueReason(body) != "consent_self" {
 		t.Fatalf("the teen approves themselves: %d %v", st, body)
 	}
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+token, map[string]any{"decision": "maybe"}); st != 422 {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": token, "decision": "maybe"}); st != 422 {
 		t.Fatalf("an unknown decision: %d %v", st, body)
 	}
 	if g.refresh(t, p).AwaitingParent() != true {
@@ -175,7 +180,7 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 	}
 
 	// The parent approves once; a signed-in adult may answer too.
-	if st, body := g.call(t, ada, "POST", "/parent-consent/"+token, map[string]any{"decision": "approve"}); st != 200 || body["state"] != "approved" {
+	if st, body := g.call(t, ada, "POST", "/parent-consent/decision", map[string]any{"token": token, "decision": "approve"}); st != 200 || body["state"] != "approved" {
 		t.Fatalf("approve: %d %v", st, body)
 	}
 	if st, me := g.call(t, p, "GET", "/me", nil); st != 200 || consentOf(t, me)["state"] != "approved" {
@@ -192,11 +197,11 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 	}
 	// Replay: the link decides once.
 	for _, d := range []string{"approve", "decline"} {
-		if st, body := g.call(t, nil, "POST", "/parent-consent/"+token, map[string]any{"decision": d}); st != 409 || glueErrCode(body) != "consent_already_decided" {
+		if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": token, "decision": d}); st != 409 || glueErrCode(body) != "consent_already_decided" {
 			t.Fatalf("replayed %s: %d %v", d, st, body)
 		}
 	}
-	if st, link := g.call(t, nil, "GET", "/parent-consent/"+token, nil); st != 200 || link["state"] != "approved" {
+	if st, link := g.call(t, nil, "POST", "/parent-consent/open", map[string]any{"token": token}); st != 200 || link["state"] != "approved" {
 		t.Fatalf("a used link reads its answer: %d %v", st, link)
 	}
 	// An approved account needs no new link, and answering again keeps the approval.
@@ -228,11 +233,11 @@ func TestParentConsentLinksCannotBeForgedOrCrossed(t *testing.T) {
 		"an expiry the server never set": laterExp, "a changed character": string(flipped), "garbage": "abc",
 	} {
 		for _, call := range []struct {
-			method string
-			body   any
-		}{{"GET", nil}, {"POST", map[string]any{"decision": "approve"}}} {
-			if st, body := g.call(t, nil, call.method, "/parent-consent/"+tok, call.body); st != 404 {
-				t.Errorf("%s %s: %d %v", call.method, name, st, body)
+			path string
+			body any
+		}{{"/parent-consent/open", map[string]any{"token": tok}}, {"/parent-consent/decision", map[string]any{"token": tok, "decision": "approve"}}} {
+			if st, body := g.call(t, nil, "POST", call.path, call.body); st != 404 {
+				t.Errorf("%s %s: %d %v", call.path, name, st, body)
 			}
 		}
 	}
@@ -240,7 +245,7 @@ func TestParentConsentLinksCannotBeForgedOrCrossed(t *testing.T) {
 		t.Fatal("a forged link approved someone")
 	}
 	// One account's link approves that account only.
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+tokA, map[string]any{"decision": "approve"}); st != 200 || body["child"].(map[string]any)["username"] != a.Username {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": tokA, "decision": "approve"}); st != 200 || body["child"].(map[string]any)["username"] != a.Username {
 		t.Fatalf("approve A: %d %v", st, body)
 	}
 	if g.refresh(t, a).AwaitingParent() || !g.refresh(t, b).AwaitingParent() {
@@ -263,7 +268,7 @@ func TestParentConsentResendReminderExpiryAndDecline(t *testing.T) {
 		t.Fatalf("resend: %d %v", st, body)
 	}
 	second := g.consentLink(t, "ife-aunt@example.com")
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+first, map[string]any{"decision": "approve"}); st != 410 || glueErrCode(body) != "consent_link_replaced" {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": first, "decision": "approve"}); st != 410 || glueErrCode(body) != "consent_link_replaced" {
 		t.Fatalf("a replaced link: %d %v", st, body)
 	}
 	if !g.refresh(t, p).AwaitingParent() {
@@ -287,13 +292,13 @@ func TestParentConsentResendReminderExpiryAndDecline(t *testing.T) {
 
 	// At a week the link expires: it decides nothing, and the teen is told.
 	g.clock.advance(service.ParentConsentTTL)
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+second, map[string]any{"decision": "approve"}); st != 410 || glueErrCode(body) != "consent_link_expired" {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": second, "decision": "approve"}); st != 410 || glueErrCode(body) != "consent_link_expired" {
 		t.Fatalf("an expired link before the sweep: %d %v", st, body)
 	}
 	if err := g.s.ParentConsentSweep(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if st, link := g.call(t, nil, "GET", "/parent-consent/"+second, nil); st != 200 || link["state"] != "expired" {
+	if st, link := g.call(t, nil, "POST", "/parent-consent/open", map[string]any{"token": second}); st != 200 || link["state"] != "expired" {
 		t.Fatalf("an expired link reads expired: %d %v", st, link)
 	}
 	if _, me := g.call(t, p, "GET", "/me", nil); consentOf(t, me)["expired"] != true || consentOf(t, me)["state"] != "pending" {
@@ -311,7 +316,7 @@ func TestParentConsentResendReminderExpiryAndDecline(t *testing.T) {
 		t.Fatalf("send again: %d %v", st, body)
 	}
 	third := g.consentLink(t, "ife-mum@example.com")
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+third, map[string]any{"decision": "decline"}); st != 200 || body["state"] != "declined" {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": third, "decision": "decline"}); st != 200 || body["state"] != "declined" {
 		t.Fatalf("decline: %d %v", st, body)
 	}
 	if _, me := g.call(t, p, "GET", "/me", nil); consentOf(t, me)["state"] != "declined" {

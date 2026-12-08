@@ -87,12 +87,18 @@ func notify(ctx context.Context, tx pgx.Tx, n note) error {
 	})
 }
 
-// Notifications is the activity sheet (C10/B-activity).
+// Notifications is the activity sheet (C10/B-activity). A held account (13
+// to 17, no parent's approval) lists only its parent approval notices, which
+// its Parent Approval screen shows.
 func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging) (any, error) {
+	kinds := repository.VisibleKinds
+	if p != nil && p.AwaitingParent() {
+		kinds = repository.ParentConsentKinds
+	}
 	var list []model.Notification
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		list, err = repository.ListNotifications(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1)
+		list, err = repository.ListNotifications(ctx, tx, p.AccountID, kinds, pg.Offset, pg.Limit+1)
 		return err
 	})
 	for i := range list {

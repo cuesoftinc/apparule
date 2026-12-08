@@ -15,7 +15,7 @@ import (
 func (g *glue) approvedTeen(t *testing.T, name string) (*service.Principal, string) {
 	t.Helper()
 	p := g.teen(t, name, name+"-mum@example.com")
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+g.consentLink(t, name+"-mum@example.com"), map[string]any{"decision": "approve"}); st != 200 {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, name+"-mum@example.com"), "decision": "approve"}); st != 200 {
 		t.Fatalf("approve: %d %v", st, body)
 	}
 	p = g.refresh(t, p)
@@ -119,7 +119,7 @@ func stringOf(m map[string]any) string {
 func TestADeclineCanOnlyBeAskedAgainOfTheParentWhoDeclined(t *testing.T) {
 	g := glueSetup(t)
 	p := g.teen(t, "tobi", "tobi-mum@example.com")
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+g.consentLink(t, "tobi-mum@example.com"), map[string]any{"decision": "decline"}); st != 200 || body["state"] != "declined" {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "tobi-mum@example.com"), "decision": "decline"}); st != 200 || body["state"] != "declined" {
 		t.Fatalf("decline: %d %v", st, body)
 	}
 	g.clock.advance(11 * time.Minute)
@@ -145,7 +145,7 @@ func TestADeclineCanOnlyBeAskedAgainOfTheParentWhoDeclined(t *testing.T) {
 	g.mail.mu.Lock()
 	again := g.mail.sent[len(g.mail.sent)-1]
 	g.mail.mu.Unlock()
-	if again.To != "tobi-mum@example.com" || !strings.HasPrefix(again.Subject, "Asked again") || !strings.Contains(again.Text, "You declined their account on") {
+	if again.To != "tobi-mum@example.com" || !strings.HasPrefix(again.Subject, "Asked again") || !strings.Contains(again.Text, "You declined this account on") {
 		t.Fatalf("the parent is not told they are asked again: %q %q", again.Subject, again.Text)
 	}
 	if !g.refresh(t, p).AwaitingParent() {
@@ -177,10 +177,10 @@ func TestAFailedEmailKeepsTheEarlierLinkWorking(t *testing.T) {
 	if pc["parent_email"] != "dayo-mum@example.com" || pc["expired"] != false || pc["expires_at"] != consentOf(t, before)["expires_at"] {
 		t.Fatalf("GET /me after a failed email: %v", pc)
 	}
-	if st, link := g.call(t, nil, "GET", "/parent-consent/"+first, nil); st != 200 || link["state"] != "pending" {
+	if st, link := g.call(t, nil, "POST", "/parent-consent/open", map[string]any{"token": first}); st != 200 || link["state"] != "pending" {
 		t.Fatalf("the earlier link after a failed email: %d %v", st, link)
 	}
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+first, map[string]any{"decision": "approve"}); st != 200 || body["state"] != "approved" {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": first, "decision": "approve"}); st != 200 || body["state"] != "approved" {
 		t.Fatalf("approve with the earlier link: %d %v", st, body)
 	}
 }
@@ -248,8 +248,10 @@ func TestAReminderThatFailedIsSentNextSweep(t *testing.T) {
 	}
 }
 
-// The request line logs the approval link's route template, never its
-// token; the same for a device's push token.
+// The approval token and a device's push token never reach a request log:
+// they travel in the body (and the emailed link carries the token in its
+// fragment, which a browser never sends), so neither our request line nor
+// the load balancer's or the web host's log of the path can hold them.
 func TestTheApprovalTokenNeverReachesTheRequestLog(t *testing.T) {
 	g := glueSetup(t)
 	g.teen(t, "lola", "lola-mum@example.com")
@@ -261,10 +263,15 @@ func TestTheApprovalTokenNeverReachesTheRequestLog(t *testing.T) {
 	var out bytes.Buffer
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&out, nil)))
 	const device = "fcm-device-token-that-must-not-be-logged-0123456789"
-	g.call(t, nil, "GET", "/parent-consent/"+token, nil)
-	g.call(t, nil, "POST", "/parent-consent/"+token, map[string]any{"decision": "maybe"})
-	g.call(t, nil, "POST", "/parent-consent/"+token+"/extra", nil)
-	g.call(t, ada, "DELETE", "/me/devices/"+device, nil)
+	g.call(t, nil, "POST", "/parent-consent/open", map[string]any{"token": token})
+	g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": token, "decision": "maybe"})
+	g.call(t, nil, "POST", "/parent-consent/"+token, nil)
+	if st, body := g.call(t, ada, "POST", "/me/devices", map[string]any{"token": device, "platform": "ios"}); st != 204 {
+		t.Fatalf("register: %d %v", st, body)
+	}
+	if st, body := g.call(t, ada, "DELETE", "/me/devices", map[string]any{"token": device}); st != 204 {
+		t.Fatalf("remove: %d %v", st, body)
+	}
 	slog.SetDefault(prev)
 
 	logged := out.String()
@@ -273,14 +280,14 @@ func TestTheApprovalTokenNeverReachesTheRequestLog(t *testing.T) {
 			t.Fatalf("a secret reached the log: %s", logged)
 		}
 	}
-	for _, want := range []string{`"route":"GET /api/v1/parent-consent/{token}"`, `"route":"POST /api/v1/parent-consent/{token}"`,
-		`"path":"/api/v1/parent-consent/{token}"`, `"route":"DELETE /api/v1/me/devices/{token}"`} {
+	for _, want := range []string{`"route":"POST /api/v1/parent-consent/open"`, `"route":"POST /api/v1/parent-consent/decision"`,
+		`"path":"/api/v1/parent-consent/open"`, `"path":"/api/v1/parent-consent/*"`, `"route":"DELETE /api/v1/me/devices"`} {
 		if !strings.Contains(logged, want) {
 			t.Errorf("the request line lacks %s: %s", want, logged)
 		}
 	}
-	if n := strings.Count(logged, `"msg":"request"`); n != 4 {
-		t.Fatalf("read %d request lines, want 4: %s", n, logged)
+	if n := strings.Count(logged, `"msg":"request"`); n != 5 {
+		t.Fatalf("read %d request lines, want 5: %s", n, logged)
 	}
 }
 
@@ -291,7 +298,7 @@ func TestALinkDecidesNothingOnceTheBandChanged(t *testing.T) {
 	a := g.teen(t, "remi", "remi-mum@example.com")
 	tokA := g.consentLink(t, "remi-mum@example.com")
 	g.exec(t, `UPDATE account SET age_band = '18_plus', parent_consent_state = NULL WHERE id = $1`, a.AccountID)
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+tokA, map[string]any{"decision": "approve"}); st != 410 || glueErrCode(body) != "consent_link_replaced" {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": tokA, "decision": "approve"}); st != 410 || glueErrCode(body) != "consent_link_replaced" {
 		t.Fatalf("a link after the band changed: %d %v", st, body)
 	}
 	if n := g.count(t, `SELECT count(*) FROM account WHERE id = $1 AND parent_consent_state IS NOT NULL`, a.AccountID); n != 0 {
@@ -308,7 +315,7 @@ func TestALinkDecidesNothingOnceTheBandChanged(t *testing.T) {
 	if n := g.count(t, `SELECT count(*) FROM parent_consent_request WHERE account_id = $1 AND decided_at IS NULL`, b.AccountID); n != 0 {
 		t.Fatalf("an adult answer left %d open links", n)
 	}
-	if st, body := g.call(t, nil, "POST", "/parent-consent/"+tokB, map[string]any{"decision": "approve"}); st != 410 {
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": tokB, "decision": "approve"}); st != 410 {
 		t.Fatalf("a closed link after the adult answer: %d %v", st, body)
 	}
 }

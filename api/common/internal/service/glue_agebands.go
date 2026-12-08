@@ -156,9 +156,9 @@ func checkParentEmail(p *Principal, parent string) error {
 
 // consentMail is a link to email once the transaction that stored it commits.
 type consentMail struct {
-	requestID, to, link, name, username string
-	expires                             time.Time
-	reminder                            bool
+	requestID, accountID, to, link string
+	expires                        time.Time
+	reminder                       bool
 	// declinedOn is set when this parent declined before and is asked again.
 	declinedOn *time.Time
 }
@@ -192,9 +192,7 @@ func (s *Services) queueParentConsent(ctx context.Context, tx pgx.Tx, accountID,
 		return nil, err
 	}
 	if declinedBy != "" && declinedBy != parent {
-		e := conflict("parent_consent_declined", "Your parent or guardian declined. Only they can be asked again; to ask someone else, contact support")
-		e.Details = map[string]any{"declined_by": declinedBy}
-		return nil, e
+		return nil, declinedOnly(declinedBy)
 	}
 	now := s.Now()
 	latest, err := repository.LatestConsentRequest(ctx, tx, accountID)
@@ -256,14 +254,19 @@ func (s *Services) consentMailFor(req *repository.ConsentRequest, reminder bool)
 	if err != nil {
 		return nil, err
 	}
-	return &consentMail{requestID: req.ID, to: req.ParentEmail, link: s.Config.WebURL + "/parent-consent/" + token,
-		name: req.DisplayName, username: req.Username, expires: req.ExpiresAt, reminder: reminder}, nil
+	// The token rides in the fragment, which a browser never sends, so no
+	// server or load balancer log records it; the page posts it in a body.
+	return &consentMail{requestID: req.ID, accountID: req.AccountID, to: req.ParentEmail,
+		link: s.Config.WebURL + "/parent-consent#" + token, expires: req.ExpiresAt, reminder: reminder}, nil
 }
 
 // sendParentConsent emails a queued link. Only once the email is accepted
 // does the request count as sent: the account waits again (a declined one
 // too) and every earlier link is replaced. A link that cannot be sent is
-// removed and every earlier link keeps working.
+// removed and every earlier link keeps working. The account's state is read
+// again, under its lock, before the link counts: a parent who approved or
+// declined an earlier link while this email went out wins, and the new link
+// is removed (a decline still lets only that parent be asked again).
 func (s *Services) sendParentConsent(ctx context.Context, m *consentMail) error {
 	if m == nil {
 		return nil
@@ -278,13 +281,41 @@ func (s *Services) sendParentConsent(ctx context.Context, m *consentMail) error 
 		return newErr(http.StatusServiceUnavailable, "email_unavailable", "We couldn't send the email. Please try again")
 	}
 	detached := context.WithoutCancel(ctx)
-	return s.DB.AsSystem(detached, func(tx pgx.Tx) error {
-		accountID, err := repository.MarkConsentSent(detached, tx, m.requestID, s.Now())
+	var refused error
+	err := s.DB.AsSystem(detached, func(tx pgx.Tx) error {
+		state, err := repository.LockParentConsentState(detached, tx, m.accountID)
 		if err != nil {
 			return err
 		}
-		return repository.SetParentConsentState(detached, tx, accountID, repository.ParentConsentPending)
+		declinedBy, err := repository.DeclinedConsentEmail(detached, tx, m.accountID)
+		if err != nil {
+			return err
+		}
+		switch {
+		case state == repository.ParentConsentApproved:
+			refused = conflict("parent_consent_not_needed", "A parent or guardian already approved this account")
+		case declinedBy != "" && declinedBy != m.to:
+			refused = declinedOnly(declinedBy)
+		}
+		if refused != nil {
+			return repository.DeleteConsentRequest(detached, tx, m.requestID)
+		}
+		if _, err := repository.MarkConsentSent(detached, tx, m.requestID, s.Now()); err != nil {
+			return err
+		}
+		return repository.SetParentConsentState(detached, tx, m.accountID, repository.ParentConsentPending)
 	})
+	if err != nil {
+		return err
+	}
+	return refused
+}
+
+// declinedOnly refuses a new link to anyone but the parent who declined.
+func declinedOnly(declinedBy string) error {
+	e := conflict("parent_consent_declined", "Your parent or guardian declined. Only they can be asked again; to ask someone else, contact support")
+	e.Details = map[string]any{"declined_by": declinedBy}
+	return e
 }
 
 func (s *Services) dropConsentRequest(ctx context.Context, id string) {
@@ -294,13 +325,11 @@ func (s *Services) dropConsentRequest(ctx context.Context, id string) {
 	}
 }
 
-// parentConsentMessage is the email to the parent or guardian: who asked, what
-// approving allows, and the one link that decides it.
+// parentConsentMessage is the email to the parent or guardian: what Apparule
+// is, what approving allows, and the one link that decides it. Nothing the
+// child typed (their name or username) is in it, so the email cannot carry
+// someone else's words; the page behind the link says who asked.
 func parentConsentMessage(m *consentMail) mail.Message {
-	who := m.name
-	if m.username != "" {
-		who = fmt.Sprintf("%s (@%s)", m.name, m.username)
-	}
 	subject := "Approve an Apparule account for someone in your care"
 	if m.declinedOn != nil {
 		subject = "Asked again: approve an Apparule account for someone in your care"
@@ -309,14 +338,14 @@ func parentConsentMessage(m *consentMail) mail.Message {
 		subject = "Reminder: " + subject
 	}
 	lines := []string{
-		fmt.Sprintf("%s is 13 to 17 and gave this address as their parent or guardian when they joined Apparule, the fashion social app by Cuesoft.", who),
+		"Someone aged 13 to 17 gave this address as their parent or guardian when they joined Apparule, the fashion social app by Cuesoft. The page behind the link below shows who asked.",
 		"Apparule lets people follow designers, post looks, message each other, measure their body with the phone camera and order clothes made to their measurements.",
 		"Until you approve, they cannot use Apparule, and nothing of theirs is shown to anyone.",
 		"Approve or decline here: " + m.link,
-		fmt.Sprintf("The link works once and expires on %s. If you do not know this person, decline or ignore this email.", consentDate(m.expires)),
+		fmt.Sprintf("You can answer once, and the link expires on %s. If you approve, you can withdraw your approval at any time from the same link. If you do not know who asked, decline or ignore this email.", consentDate(m.expires)),
 	}
 	if m.declinedOn != nil {
-		lines = append(lines[:1], append([]string{fmt.Sprintf("You declined their account on %s. They asked you again; you can approve now, decline again or ignore this email.", consentDate(*m.declinedOn))}, lines[1:]...)...)
+		lines = append(lines[:1], append([]string{fmt.Sprintf("You declined this account on %s. They asked you again; you can approve now, decline again or ignore this email.", consentDate(*m.declinedOn))}, lines[1:]...)...)
 	}
 	text := ""
 	htmlBody := ""
@@ -338,7 +367,7 @@ func parentConsentMessage(m *consentMail) mail.Message {
 // December 2026, in UTC.
 func consentDate(t time.Time) string { return t.UTC().Format("2 January 2006") }
 
-// ConsentLink is what the parent's page shows (GET /parent-consent/{token}).
+// ConsentLink is what the parent's page shows (POST /parent-consent/open).
 type ConsentLink struct {
 	// State is pending, approved, declined, expired or replaced (a newer link
 	// was sent, so this one no longer decides anything).
@@ -346,7 +375,8 @@ type ConsentLink struct {
 	Child     ConsentChild `json:"child"`
 	ExpiresAt time.Time    `json:"expires_at"`
 	DecidedAt *time.Time   `json:"decided_at"`
-	// Allows is what approving lets the child do; until then they cannot use Apparule.
+	// Allows is what approving lets the child do; until then they cannot use
+	// Apparule. An approval can be withdrawn from the same link at any time.
 	Allows  []string       `json:"allows"`
 	Product ConsentProduct `json:"product"`
 }
@@ -361,8 +391,10 @@ type ConsentProduct struct {
 	Maker string `json:"maker"`
 }
 
-// ConsentDecision is POST /parent-consent/{token}.
+// ConsentDecision is the body of POST /parent-consent/open (the token) and
+// POST /parent-consent/decision (the token and approve, decline or withdraw).
 type ConsentDecision struct {
+	Token    string `json:"token"`
 	Decision string `json:"decision"`
 }
 
@@ -420,20 +452,22 @@ func (s *Services) ParentConsentLink(ctx context.Context, viewer *Principal, tok
 
 // DecideParentConsent records the parent or guardian's answer from the link.
 // The link decides once: a used, replaced or expired link changes nothing, and
-// the child's own session can never answer for them.
+// the child's own session can never answer for them. The one exception is
+// the approving link: it can withdraw that approval at any time, which holds
+// the account again as declined (only that parent can be asked again).
 func (s *Services) DecideParentConsent(ctx context.Context, viewer *Principal, token string, in ConsentDecision) (*ConsentLink, error) {
+	if in.Decision == "withdraw" {
+		return s.withdrawParentConsent(ctx, viewer, token)
+	}
 	decision := map[string]string{"approve": repository.ParentConsentApproved, "decline": repository.ParentConsentDeclined}[in.Decision]
 	if decision == "" {
-		return nil, invalid("decision must be approve or decline")
+		return nil, invalid("decision must be approve, decline or withdraw")
 	}
 	var out *ConsentLink
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		req, err := s.openConsentLink(ctx, tx, token)
+		req, err := s.lockConsentLink(ctx, tx, viewer, token)
 		if err != nil {
 			return err
-		}
-		if viewer != nil && viewer.AccountID == req.AccountID {
-			return forbidden("consent_self", "Only your parent or guardian can answer this link")
 		}
 		now := s.Now()
 		view := s.consentView(req, now)
@@ -473,6 +507,68 @@ func (s *Services) DecideParentConsent(ctx context.Context, viewer *Principal, t
 		return nil
 	})
 	return out, err
+}
+
+// withdrawParentConsent takes back the approval its link gave: the request
+// reads declined, the account is held again, and the child is told.
+func (s *Services) withdrawParentConsent(ctx context.Context, viewer *Principal, token string) (*ConsentLink, error) {
+	var out *ConsentLink
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		req, err := s.lockConsentLink(ctx, tx, viewer, token)
+		if err != nil {
+			return err
+		}
+		if req.Decision == nil || *req.Decision != repository.ParentConsentApproved || req.State != repository.ParentConsentApproved {
+			e := conflict("consent_not_approved", "Only an approval given from this link can be withdrawn")
+			e.Details = map[string]any{"state": s.consentView(req, s.Now()).State}
+			return e
+		}
+		now := s.Now()
+		if err := repository.WithdrawConsentRequest(ctx, tx, req.ID, now); err != nil {
+			return err
+		}
+		if err := repository.SetParentConsentState(ctx, tx, req.AccountID, repository.ParentConsentDeclined); err != nil {
+			return err
+		}
+		if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_declined", PayloadRef: req.Username, RefKind: "account",
+			Text: "Your parent or guardian withdrew their approval. You can ask them again from Parent Approval."}); err != nil {
+			return err
+		}
+		declined := repository.ParentConsentDeclined
+		req.Decision, req.DecidedAt = &declined, &now
+		out = s.consentView(req, now)
+		return nil
+	})
+	return out, err
+}
+
+// lockConsentLink opens a link to answer it: the account's state is locked
+// before the request, in the order sendParentConsent takes them, so an answer
+// and a new link being sent never interleave. The child's own session is
+// refused.
+func (s *Services) lockConsentLink(ctx context.Context, tx pgx.Tx, viewer *Principal, token string) (*repository.ConsentRequest, error) {
+	id, _, err := auth.OpenConsentLink(s.Config.Auth.SessionSecret, token)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	accountID, err := repository.ConsentRequestAccount(ctx, tx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, err := repository.LockParentConsentState(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	req, err := s.openConsentLink(ctx, tx, token)
+	if err != nil {
+		return nil, err
+	}
+	if viewer != nil && viewer.AccountID == req.AccountID {
+		return nil, forbidden("consent_self", "Only your parent or guardian can answer this link")
+	}
+	return req, nil
 }
 
 // ParentConsentSweep runs hourly: one reminder for a link three days old (a
