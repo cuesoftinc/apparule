@@ -3,7 +3,13 @@
 // Progress and failure cards of Figma file A, Web pages 07: "Checking Your
 // Photos" while the pipeline reads them (and while the safety check starts),
 // and the card for photos that were never read, one per reason.
-import { CircleAlert, ImageOff, CirclePause, ShieldAlert } from "lucide-react";
+import {
+  CircleAlert,
+  CirclePause,
+  Hourglass,
+  ImageOff,
+  ShieldAlert,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CaptureProblem } from "@/controllers/use-capture";
@@ -65,7 +71,7 @@ export function CheckingDialog({
             data-testid="capture-processing-detail"
           >
             {safetyStarting
-              ? "It starts up after a quiet spell, which can take up to a minute. We send your photos again as soon as it answers."
+              ? "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers."
               : "Checking it follows our rules"}
           </span>
           <div
@@ -90,7 +96,7 @@ const PROBLEM_COPY: Record<
   network: {
     icon: CircleAlert,
     title: "Couldn’t upload your photos",
-    body: "Check your connection and try again. Your photos stay on this device until they upload.",
+    body: "Check your connection and try again. Try Again sends the same two photos.",
     retry: true,
   },
   safety_unavailable: {
@@ -102,6 +108,12 @@ const PROBLEM_COPY: Record<
   paused: {
     icon: CirclePause,
     title: "Photo uploads are paused",
+    body: "",
+    retry: false,
+  },
+  limited: {
+    icon: Hourglass,
+    title: "You’ve reached the photo limit",
     body: "",
     retry: false,
   },
@@ -128,8 +140,11 @@ export function UploadErrorDialog({
 }) {
   const copy = PROBLEM_COPY[problem.kind];
   const Icon = copy.icon;
-  // The pause names its own end: its sentence is shown as the API gives it.
-  const body = problem.kind === "paused" ? problem.message : copy.body;
+  // A pause or a limit names its own end: its sentence is shown as given.
+  const body =
+    problem.kind === "paused" || problem.kind === "limited"
+      ? problem.message
+      : copy.body;
   return (
     <VaultDialog
       open={open}

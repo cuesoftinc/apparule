@@ -33,7 +33,7 @@ describe("CheckingDialog while the safety check starts", () => {
       "Starting the safety check",
     );
     expect(screen.getByRole("status")).toHaveTextContent(
-      "can take up to a minute",
+      "can take up to two minutes",
     );
   });
 });
@@ -53,11 +53,40 @@ describe("UploadErrorDialog", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Couldn’t upload your photos",
     );
+    // The web holds the photos only in this card: it promises no more.
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Your photos stay on this device until they upload.",
+      "Try Again sends the same two photos.",
     );
+    expect(screen.getByRole("alert")).not.toHaveTextContent("on this device");
+    expect(
+      screen.getByRole("button", { name: "Enter Manually" }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(onRetry).toHaveBeenCalled();
+  });
+});
+
+describe("UploadErrorDialog for a capture limit or the daily quota", () => {
+  it("shows the API's sentence, offers no Try Again and leads to tape entry", () => {
+    const onEnterManually = vi.fn();
+    const sentence = "Daily upload limit reached. Try again in 5 hours.";
+    render(
+      <UploadErrorDialog
+        open
+        onOpenChange={vi.fn()}
+        problem={{ kind: "limited", message: sentence }}
+        onRetry={vi.fn()}
+        onEnterManually={onEnterManually}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "You’ve reached the photo limit",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(sentence);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("connection");
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enter Manually" }));
+    expect(onEnterManually).toHaveBeenCalled();
   });
 });
 

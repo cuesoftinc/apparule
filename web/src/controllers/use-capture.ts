@@ -52,6 +52,8 @@ export interface QcFailure {
 export type CaptureProblem =
   /** Several refusals paused this account's uploads; the message says until when. */
   | { kind: "paused"; message: string }
+  /** A capture limit or the daily upload quota (429 rate_limited); the message says when. */
+  | { kind: "limited"; message: string }
   /** The safety check did not answer, even after waiting for it to start. */
   | { kind: "safety_unavailable" }
   /** This deployment takes no photos (503 capability_unavailable). */
@@ -63,6 +65,8 @@ export function captureProblem(error: unknown): CaptureProblem {
   if (error instanceof ApiError) {
     if (error.code === "uploads_paused")
       return { kind: "paused", message: error.message };
+    if (error.code === "rate_limited")
+      return { kind: "limited", message: error.message };
     if (error.code === "capability_unavailable") return { kind: "uploads_off" };
     if (isSafetyCheckUnavailable(error)) return { kind: "safety_unavailable" };
   }
@@ -73,6 +77,26 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** A lost connection is sent again with the same key, 1, 2 then 4 s apart. */
+export const NETWORK_RETRY_MS = [1000, 2000, 4000] as const;
+
+/** fetch and XHR reject with a TypeError when the connection drops. */
+function isNetworkError(error: unknown): boolean {
+  return error instanceof TypeError;
+}
+
+async function withNetworkRetries<T>(send: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send();
+    } catch (error) {
+      const wait = NETWORK_RETRY_MS[attempt];
+      if (!isNetworkError(error) || wait === undefined) throw error;
+      await delay(wait);
+    }
+  }
+}
+
 export function useCapture(onSaved: (session: MeasurementSession) => void) {
   const [phase, setPhase] = useState<CapturePhase>("idle");
   const [pending, setPending] = useState<MeasurementSession | null>(null);
@@ -81,6 +105,11 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
   const [problem, setProblem] = useState<CaptureProblem | null>(null);
   const [safetyStarting, setSafetyStarting] = useState(false);
   const keyRef = useRef<string>("");
+  // The last attempt that never reached the measuring: Try Again with the same
+  // photos and height keeps its key, so the API answers the same session.
+  const lastRef = useRef<{ front: File; side: File; heightCm: number } | null>(
+    null,
+  );
 
   const upload = useCallback(
     async (
@@ -88,21 +117,31 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
       imageSide: File,
       heightCm: number,
     ): Promise<CaptureOutcome> => {
-      // New idempotency key per capture attempt (flows/vault.md upload row:
-      // both images ride one request with one key).
-      keyRef.current = uuid();
+      // One idempotency key per capture attempt (flows/vault.md upload row:
+      // both images ride one request with one key); sending the same photos
+      // and height again is the same attempt.
+      const last = lastRef.current;
+      const same =
+        last !== null &&
+        last.front === imageFront &&
+        last.side === imageSide &&
+        last.heightCm === heightCm;
+      if (!same || keyRef.current === "") keyRef.current = uuid();
+      lastRef.current = { front: imageFront, side: imageSide, heightCm };
       setQcFailure(null);
       setProblem(null);
       setSafetyStarting(false);
       setPhase("processing");
       setPreviewUrl(URL.createObjectURL(imageFront));
       const [outcome] = await Promise.allSettled([
-        vaultRepo.createCaptureSession(
-          imageFront,
-          imageSide,
-          heightCm,
-          keyRef.current,
-          () => setSafetyStarting(true),
+        withNetworkRetries(() =>
+          vaultRepo.createCaptureSession(
+            imageFront,
+            imageSide,
+            heightCm,
+            keyRef.current,
+            () => setSafetyStarting(true),
+          ),
         ),
         delay(PROCESSING_MS),
       ]);
@@ -110,6 +149,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
       await delay(0);
       setSafetyStarting(false);
       if (outcome.status === "fulfilled") {
+        lastRef.current = null;
         setPending(outcome.value);
         setPhase("results");
         return "results";
@@ -123,6 +163,8 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
         setPreviewUrl(null);
         return "error";
       }
+      // The photos were read: the next upload is a new attempt.
+      lastRef.current = null;
       const failure: Omit<QcFailure, "poses"> = {
         code: e.code,
         guidance: (e.details?.guidance as string) ?? e.message,
