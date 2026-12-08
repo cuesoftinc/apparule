@@ -112,8 +112,9 @@ function inertOutside(sheet: HTMLElement): () => void {
  * fill end where the hairlines do; then Get the App across the content width.
  * From 744 the links are 80 px rows in two columns on the grid (cols 1 to 4
  * and 5 to 8, at desktop 1 to 6 and 7 to 12), read down the first column
- * then the second, text on the column edge and the fill and hairline 8 px
- * past it; Get the App keeps its own width on the margin. It is 48 tall,
+ * then the second; text, fill and hairline all start and end on the column
+ * lines, so the columns keep the gutter between them; Get the App keeps its
+ * own width on the margin. It is 48 tall,
  * 24 (32 from 744) under the links. Focus goes to the first
  * link and stays in the sheet, and the page behind is inert;
  * Escape (wherever focus is), Close or a link closes it and returns focus to
@@ -296,7 +297,7 @@ export function NavMenu({
               <li
                 key={link.label}
                 className={clsx(
-                  "border-t border-ln-line min-[744px]:-mx-2",
+                  "border-t border-ln-line",
                   index === 0 && "border-t-0",
                   index === Math.ceil(links.length / 2) &&
                     "min-[744px]:border-t-0",
@@ -309,7 +310,7 @@ export function NavMenu({
                   onClick={close}
                   className={clsx(
                     ty("chapter"),
-                    "flex h-16 items-center px-(--ln-margin) min-[744px]:h-20 min-[744px]:px-2",
+                    "flex h-16 items-center px-(--ln-margin) min-[744px]:h-20 min-[744px]:px-0",
                     CONTROL,
                     // the ring inside the row, between its hairlines
                     "focus-visible:-outline-offset-2!",

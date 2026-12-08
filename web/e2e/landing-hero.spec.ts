@@ -3,15 +3,18 @@
 // touch, 744, 1440, 1180 and 393, Light and Dark) and a sweep of every width
 // from 320 to 1920 at short, landscape and tall window heights fail when:
 // - the headline is not exactly 3 lines, or the copy is off its columns;
+// - the hero is not the whole first screen (C106, D100): it starts at y=0
+//   under the floating nav, is the screen's height or its content's when
+//   taller, and centres its content in the room under the nav;
 // - the film is not 9:16 (±0.5), or not its band's size: from 1180 96 shorter
-//   than the section, clamp(720, viewport − nav, 960); from 744 its 4-column
+//   than the room under the nav, clamp(720, viewport − nav, 960); from 744 its 4-column
 //   span, at most the screen under the nav less 96 (never under 480 tall),
 //   on the container's right edge (1320 at 1440, ±1); under 744 the width of
 //   the phone column the copy and actions share (the content, at most 480 and
 //   at most a film as tall as the screen under the nav, never under 240),
 //   centred, 32 under the actions, ending on See How It Works's right edge;
-// - a window tall enough for the hero does not show all of it on the first
-//   screen: the film, its Motion Cue and See How It Works;
+// - a hero that fits the screen does not show all of it on the first
+//   screen: the film and See How It Works;
 // - from 744 the copy's centre is more than 8 px off the film's;
 // - a sample card is left in the hero;
 // - the badges are not 143.6 and 161 by 48, on one line 12 (phones) or 16
@@ -132,58 +135,59 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
       `the copy runs ${f(cb.left)} to ${f(cb.right)}, not ${f(copyCols.start)} to ${f(copyCols.end)}`,
     );
 
+  // C106 (D100): the hero starts at y=0 under the floating nav, is at least
+  // one screen tall, grows with taller content and centres its content in
+  // the room under the nav (from 1180 the nav alone, from 744 the nav + 48
+  // and 48, phones the nav + 32 and 40)
+  const grid = q("#top [data-grid='hero']");
+  if (!grid) return { counts, out: ["the hero's grid is missing"] };
+  const gb = grid.getBoundingClientRect();
+  const [padTop, padBottom] =
+    vw >= 1180 ? [nav, 0] : vw >= 744 ? [nav + 48, 48] : [nav + 32, 40];
+  counts.screen += 1;
+  if (Math.abs(sec.top) > 1)
+    out.push(`the hero starts at ${f(sec.top)}, not at the page top`);
+  const tallest = Math.max(vh, padTop + gb.height + padBottom);
+  if (Math.abs(sec.height - tallest) > 1)
+    out.push(
+      `the section is ${f(sec.height)} tall, not ${f(tallest)} (the screen, or its content when taller)`,
+    );
+  const room = sec.height - padTop - padBottom;
+  const centred = sec.top + padTop + (room - gb.height) / 2;
+  if (Math.abs(gb.top - centred) > 1)
+    out.push(
+      `the content starts at ${f(gb.top)}, not centred under the nav at ${f(centred)}`,
+    );
   if (vw >= 1180) {
-    // the first screen under the nav, and the film 96 shorter than it
+    // the film 96 shorter than the room under the nav, clamp(720, screen − nav, 960)
     const want = Math.min(960, Math.max(720, vh - nav));
-    if (Math.abs(sec.height - want) > 1)
-      out.push(`the section is ${f(sec.height)} tall, not ${want}`);
     const tall = Math.min(
-      sec.height - 96,
+      want - 96,
       ((filmCols.end - filmCols.start) * 16) / 9,
     );
     if (Math.abs(fb.height - tall) > 1)
       out.push(`the film is ${f(fb.height)} tall, not ${f(tall)}`);
-    if (Math.abs(fb.top - sec.top - (sec.height - fb.height) / 2) > 1)
-      out.push(`the film is not centred in the section`);
-  } else if (vw >= 744) {
-    // 48 above and below the taller of the film and the copy
-    const row = Math.max(fb.height, cb.height);
-    if (Math.abs(sec.height - row - 96) > 1)
-      out.push(`the section is ${f(sec.height)} tall, not ${f(row)} + 48 + 48`);
-  } else {
+  } else if (vw < 744) {
     const ab = actions.getBoundingClientRect();
     if (Math.abs(fb.top - ab.bottom - 32) > 1)
       out.push(
         `the film is ${f(fb.top - ab.bottom)} under the actions, not 32`,
       );
-    if (Math.abs(cb.top - sec.top - 32) > 1)
-      out.push(
-        `the copy starts ${f(cb.top - sec.top)} into the section, not 32`,
-      );
-    if (Math.abs(sec.bottom - fb.bottom - 40) > 1)
-      out.push(
-        `the film ends ${f(sec.bottom - fb.bottom)} above the section's end, not 40`,
-      );
   }
-  if (vw >= 744) {
-    // a window tall enough for the hero shows all of it on the first screen
-    const fits = vw >= 1180 ? nav + 720 : nav + 96 + Math.max(480, cb.height);
-    if (vh >= fits) {
-      counts.screen += 1;
-      const cta = actions.querySelector("a[data-variant='secondary']");
-      const low = [
-        ["the section", sec.bottom],
-        ["the film", fb.bottom],
-        ["See How It Works", cta?.getBoundingClientRect().bottom ?? 0],
-      ] as const;
-      for (const [what, bottom] of low)
-        if (bottom > vh + 1)
-          out.push(`${what} ends at ${f(bottom)}, below the ${vh} screen`);
-    }
-  } else if (column > 240 && fb.height > vh - nav + 1) {
+  if (vw >= 744 && sec.height <= vh + 1) {
+    // a hero that fits the screen shows all of it on the first screen
+    const cta = actions.querySelector("a[data-variant='secondary']");
+    const low = [
+      ["the section", sec.bottom],
+      ["the film", fb.bottom],
+      ["See How It Works", cta?.getBoundingClientRect().bottom ?? 0],
+    ] as const;
+    for (const [what, bottom] of low)
+      if (bottom > vh + 1)
+        out.push(`${what} ends at ${f(bottom)}, below the ${vh} screen`);
+  } else if (vw < 744 && column > 240 && fb.height > vh - nav + 1) {
     out.push(`the film is ${f(fb.height)} tall, over the screen under the nav`);
   }
-  if (vw < 744) counts.screen += 1;
   if (vw >= 744) {
     // the copy's own lines, eyebrow to actions, not its grid cell
     const top = copy.firstElementChild!.getBoundingClientRect().top;

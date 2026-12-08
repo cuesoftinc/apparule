@@ -65,6 +65,8 @@ export interface LayoutOptions {
   columns?: number;
   /** Bands only: ground opened under one tile's row, this deep, for its card, so the card covers nothing. */
   open?: { id: string; depth: number };
+  /** Width of the card in px: names are laid at the size they are drawn, so arrows keep off a name wider than its tile. */
+  widthPx?: number;
 }
 
 export interface Rect {
@@ -101,6 +103,10 @@ export interface Layout {
   bounds: Rect;
   /** The ground opened for a card (bands): under the tile's name, across its band. */
   open?: { id: string; area: Rect };
+  /** Screen px per world unit across the card, when its width is known. */
+  pxPerUnit?: number;
+  /** The same map with no card open: its arrows are kept when a card opens, so a reader never loses the line they follow. */
+  closed?: Layout;
 }
 
 const captioned = (group: GroupId) =>
@@ -114,6 +120,42 @@ export function nodeBox(layout: Pick<Layout, "tileD">, p: Placed): Rect {
     minZ: p.z - layout.tileD / 2,
     maxZ: p.z + layout.tileD / 2 + LABEL_D,
   };
+}
+
+/** A name's pill as drawn: 12 px semibold, 8 px either side, at most 124 px or 1.7 tiles wide (ArchitectureDiagram). */
+const NAME_CHAR_PX = 7.2;
+const NAME_PAD_PX = 16;
+
+/** The ground a tile's name takes when it is wider than its tile, at the card's scale; null when it fits the tile. */
+export function nameBox(
+  layout: Pick<Layout, "tileD" | "pxPerUnit">,
+  p: Placed,
+  label: string,
+): Rect | null {
+  const scale = layout.pxPerUnit;
+  if (!scale) return null;
+  const tilePx = TILE.w * scale;
+  const px = Math.min(
+    Math.max(124, tilePx * 1.7),
+    label.length * NAME_CHAR_PX + NAME_PAD_PX,
+  );
+  if (px <= tilePx) return null;
+  const half = px / scale / 2;
+  return {
+    minX: p.x - half,
+    maxX: p.x + half,
+    minZ: p.z + layout.tileD / 2,
+    maxZ: p.z + layout.tileD / 2 + LABEL_D,
+  };
+}
+
+/** The map's width across the screen through the whole orbit, in world units. */
+function projectedWidth(bounds: Rect, kind: LayoutKind): number {
+  const swing = Math.abs(orbit(0, true, kind).azimuth);
+  return (
+    (bounds.maxX - bounds.minX) * Math.cos(swing) +
+    (bounds.maxZ - bounds.minZ) * Math.sin(swing)
+  );
 }
 
 const union = (rects: Rect[]): Rect => ({
@@ -259,6 +301,10 @@ export function layoutNodes(options: LayoutOptions): Layout {
   for (const [id, p] of Object.entries(nodes))
     shifted[id] = { id, x: p.x - cx, z: p.z - cz };
   const plateOf = (id: GroupId) => plates.find((p) => p.id === id)!;
+  const pxPerUnit =
+    options.widthPx && options.widthPx > 0
+      ? (options.widthPx * 0.97) / projectedWidth(bounds, kind)
+      : undefined;
   return {
     kind,
     tileD,
@@ -266,6 +312,8 @@ export function layoutNodes(options: LayoutOptions): Layout {
     plates: plates.map(shiftRect),
     zones: zones.map(shiftRect),
     bounds: shiftRect(bounds),
+    pxPerUnit,
+    closed: openNode ? layoutNodes({ ...options, open: undefined }) : undefined,
     open: openNode
       ? {
           id: openNode.id,
@@ -313,6 +361,8 @@ export const ZONE_CLEAR = 0.4;
 export const PLATE_CLEAR = 0.25;
 /** How far arrows keep from a zone name or a group caption. */
 export const LABEL_CLEAR = 0.4;
+/** How far past a zone name or group caption its row stays clear of arrows running along it. */
+const STRIP_RUN = 1.6;
 /** A step along a lane its own bundle already takes costs this share of a free one. */
 const TRUNK = 0.6;
 const PORT_OUT = 0.5;
@@ -321,6 +371,8 @@ const EDGE_GAP = 0.05;
 const TURN = 2.5;
 const OVERLAP = 6;
 const CROSS = 1.5;
+/** A step beside another arrow's lane (one grid cell over, the same way). */
+const NEAR = 0.5;
 
 const DIRS: readonly Point[] = [
   [1, 0],
@@ -414,15 +466,26 @@ export function captionRect(plate: Plate): Rect {
   };
 }
 
-function walls(layout: Layout, link: ArchLink, card: boolean): Rect[] {
+function walls(
+  layout: Layout,
+  link: ArchLink,
+  card: boolean,
+  names: boolean,
+): Rect[] {
   const ends = new Set([link.from, link.to]);
   const groups = new Set(
     NODES.filter((n) => ends.has(n.id)).map((n) => n.group),
   );
   const pad = layout.kind === "wide" ? WALL_PAD : BAND_WALL_PAD;
   const out: Rect[] = [];
-  for (const node of NODES)
+  for (const node of NODES) {
     out.push(grow(nodeBox(layout, layout.nodes[node.id]), pad, pad));
+    // a name wider than its tile is a wall too, so no arrow runs through its letters
+    const name = names
+      ? nameBox(layout, layout.nodes[node.id], node.label)
+      : null;
+    if (name) out.push(grow(name, pad, 0, pad));
+  }
   for (const plate of layout.plates) {
     if (!groups.has(plate.id)) out.push(grow(plate, 0.1, 0.1));
     if (plate.drawn)
@@ -447,6 +510,12 @@ function boundaryMasks(
   const k = Math.sin(elevation(layout.kind));
   const alongX = new Uint8Array(grid.nx * grid.nz);
   const alongZ = new Uint8Array(grid.nx * grid.nz);
+  const strips: { label: Rect; r: Rect }[] = [
+    ...layout.zones.map((r) => ({ label: zoneLabelRect(r), r })),
+    ...layout.plates
+      .filter((p) => p.drawn)
+      .map((r) => ({ label: captionRect(r), r })),
+  ];
   const edges: { r: Rect; clear: number }[] = [
     ...layout.zones.map((r) => ({ r, clear: ZONE_CLEAR })),
     ...layout.plates
@@ -469,6 +538,15 @@ function boundaryMasks(
         if (nearV) alongZ[j * grid.nx + i] = 1;
         if (nearH) alongX[j * grid.nx + i] = 1;
       }
+      // a zone name or group caption owns its row beside the words: arrows cross it, never run along it there
+      for (const { label, r } of strips)
+        if (
+          z > label.minZ - LABEL_CLEAR * 1.5 &&
+          z < label.maxZ + LABEL_CLEAR * 1.5 &&
+          x > Math.max(r.minX, label.minX - LABEL_CLEAR) &&
+          x < Math.min(r.maxX, label.maxX + STRIP_RUN)
+        )
+          alongX[j * grid.nx + i] = 1;
     }
   return { alongX, alongZ };
 }
@@ -605,11 +683,21 @@ function search(
       const minecross = own ? own[ncell * 2 + (1 - axis)] : 0;
       const others = usage[ncell * 2 + axis] - mine;
       const across = usage[ncell * 2 + (1 - axis)] - minecross;
+      // another arrow one lane over, running the same way, reads as a double stroke
+      let near = 0;
+      for (const side of [-1, 1]) {
+        const si = axis === 0 ? ni : ni + side;
+        const sj = axis === 0 ? nj + side : nj;
+        if (si < 0 || sj < 0 || si >= nx || sj >= nz) continue;
+        const c = (sj * nx + si) * 2 + axis;
+        near += usage[c] - (own ? own[c] : 0);
+      }
       const step =
         GRID * (axis === 0 ? 1 : zCost) * (mine > 0 ? TRUNK : 1) +
         (d !== dir ? TURN : 0) +
         others * OVERLAP +
-        across * CROSS;
+        across * CROSS +
+        near * NEAR;
       const next = ncell * 4 + d;
       const cost = g[state] + step;
       if (cost < g[next]) {
@@ -653,7 +741,49 @@ function sidesFor(link: ArchLink, end: "from" | "to"): readonly Side[] {
   return headed ? SIDES.filter((s) => s !== "front") : SIDES;
 }
 
+/** Does the segment a-b pass through the inside of a rect (not just touch it)? */
+function crossesRect(a: Point, b: Point, r: Rect): boolean {
+  const minX = Math.min(a[0], b[0]);
+  const maxX = Math.max(a[0], b[0]);
+  const minZ = Math.min(a[1], b[1]);
+  const maxZ = Math.max(a[1], b[1]);
+  return (
+    maxX > r.minX + 1e-6 &&
+    minX < r.maxX - 1e-6 &&
+    maxZ > r.minZ + 1e-6 &&
+    minZ < r.maxZ - 1e-6
+  );
+}
+
+/**
+ * Every link as an orthogonal arrow. With a card open in the bands, each arrow keeps the path it has with the card
+ * closed (moved down with the ground opened under the tile's row), so opening a card never re-routes the map; only
+ * an arrow whose path would run under the card is routed again, round it.
+ */
 export function routeLinks(layout: Layout): Route[] {
+  const closed = layout.closed;
+  if (!layout.open || !closed) return routeAll(layout);
+  const id = layout.open.id;
+  const depth = layout.open.area.maxZ - layout.open.area.minZ;
+  const dx = layout.nodes[id].x - closed.nodes[id].x;
+  const above = layout.nodes[id].z - closed.nodes[id].z;
+  const cut = nodeBox(closed, closed.nodes[id]).maxZ;
+  const move = (p: Point): Point => [
+    p[0] + dx,
+    p[1] + above + (p[1] > cut + 1e-6 ? depth : 0),
+  ];
+  const keep = new Map<string, Route>();
+  for (const route of routeAll(closed)) {
+    const points = route.points.map(move);
+    const under = points.some(
+      (p, i) => i > 0 && crossesRect(points[i - 1], p, layout.open!.area),
+    );
+    if (!under) keep.set(route.link.id, { ...route, points });
+  }
+  return routeAll(layout, keep);
+}
+
+function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
   const margin = 0;
   const grid: Grid = {
     x0: Math.floor((layout.bounds.minX - margin) / GRID) * GRID,
@@ -672,8 +802,8 @@ export function routeLinks(layout: Layout): Route[] {
     grid.z0 + c[1] * GRID,
   ];
   const zCost = Math.sin(elevation(layout.kind));
-  const blockedFor = (link: ArchLink, card: boolean) => {
-    const rects = walls(layout, link, card);
+  const blockedFor = (link: ArchLink, card: boolean, names: boolean) => {
+    const rects = walls(layout, link, card, names);
     const blocked = new Uint8Array(grid.nx * grid.nz);
     for (let j = 0; j < grid.nz; j++)
       for (let i = 0; i < grid.nx; i++) {
@@ -683,9 +813,10 @@ export function routeLinks(layout: Layout): Route[] {
     return blocked;
   };
   const blockedCache = new Map<string, Uint8Array>();
-  const blockedOf = (link: ArchLink, card = true) => {
-    const key = `${link.id}:${card}`;
-    if (!blockedCache.has(key)) blockedCache.set(key, blockedFor(link, card));
+  const blockedOf = (link: ArchLink, card = true, names = true) => {
+    const key = `${link.id}:${card}:${names}`;
+    if (!blockedCache.has(key))
+      blockedCache.set(key, blockedFor(link, card, names));
     return blockedCache.get(key)!;
   };
   const masks = boundaryMasks(layout, grid, toPoint);
@@ -718,11 +849,17 @@ export function routeLinks(layout: Layout): Route[] {
           : "z";
     return (toward > 0.5 ? 0 : 4) + (across === flow ? 0 : 4);
   };
-  // Routing gives way in this order when a strict rule leaves no path: first the card's ground, then the boundaries.
+  // Routing gives way in this order when a strict rule leaves no path: first the boundaries and caption rows, then
+  // the names wider than their tiles, and last the card's ground.
   const tries = [
-    { card: true, edges: true },
-    { card: true, edges: false },
-    { card: false, edges: false },
+    { card: true, edges: true, names: true },
+    { card: true, edges: false, names: true },
+    { card: true, edges: false, names: false },
+    {
+      card: false,
+      edges: false,
+      names: false,
+    },
   ];
   const sides = new Map<string, { from: Side; to: Side }>();
   for (const link of LINKS) {
@@ -754,7 +891,7 @@ export function routeLinks(layout: Layout): Route[] {
       found = search(
         grid,
         {
-          blocked: blockedOf(link, t.card),
+          blocked: blockedOf(link, t.card, t.names),
           alongX: t.edges ? masks.alongX : null,
           alongZ: t.edges ? masks.alongZ : null,
           usage: empty,
@@ -768,6 +905,8 @@ export function routeLinks(layout: Layout): Route[] {
     if (!found) throw new Error(`No route for ${link.id}`);
     sides.set(link.id, { from: found.from, to: found.to });
   }
+  for (const [id, route] of keep ?? [])
+    sides.set(id, { from: route.fromSide, to: route.toSide });
 
   // Bundles: links of one kind that share an end and the side they use there leave (or arrive) through one port and
   // run as one trunk until they part, the way a bus is drawn; the larger of a link's two possible bundles wins.
@@ -854,7 +993,30 @@ export function routeLinks(layout: Layout): Route[] {
     Math.abs(layout.nodes[l.from].z - layout.nodes[l.to].z);
   const order = [...LINKS].sort((a, b) => span(a) - span(b));
   const routes = new Map<string, Route>();
+  // the arrows kept from the closed map take their lanes first
+  for (const [id, route] of keep ?? []) {
+    routes.set(id, route);
+    const own = route.bundle
+      ? (bundleUsage.get(route.bundle) ??
+        new Uint16Array(grid.nx * grid.nz * 2))
+      : null;
+    if (route.bundle && own) bundleUsage.set(route.bundle, own);
+    for (let k = 1; k < route.points.length; k++) {
+      const a = toCell(route.points[k - 1]);
+      const b = toCell(route.points[k]);
+      const axis = a[1] === b[1] ? 0 : 1;
+      const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      for (let t = 0; t <= n; t++) {
+        const i = a[0] + Math.sign(b[0] - a[0]) * t;
+        const j = a[1] + Math.sign(b[1] - a[1]) * t;
+        if (i < 0 || j < 0 || i >= grid.nx || j >= grid.nz) continue;
+        usage[(j * grid.nx + i) * 2 + axis] += 1;
+        if (own) own[(j * grid.nx + i) * 2 + axis] += 1;
+      }
+    }
+  }
   for (const link of order) {
+    if (routes.has(link.id)) continue;
     const s = sides.get(link.id)!;
     const bundle = bundleOf.get(link.id)?.key;
     if (bundle && !bundleUsage.has(bundle))
@@ -876,7 +1038,7 @@ export function routeLinks(layout: Layout): Route[] {
       const found = search(
         grid,
         {
-          blocked: blockedOf(link, t.card),
+          blocked: blockedOf(link, t.card, t.names),
           alongX: t.edges ? masks.alongX : null,
           alongZ: t.edges ? masks.alongZ : null,
           usage,

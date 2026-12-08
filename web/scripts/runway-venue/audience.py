@@ -233,6 +233,15 @@ def _image(root, avatar, name, kind):
     return image
 
 
+MISSING_MAPS = []
+
+
+def log_missing(avatar, name):
+    """Records a colour map the avatar does not ship, so a render reports what it stood in for."""
+    MISSING_MAPS.append(f"{avatar}/{name}")
+    print("no colour map, dark lens colour used:", avatar, name)
+
+
 def _material(name, root, avatar, cache):
     """Body, head and opacity (hair, lashes, glasses) materials from the avatar's maps."""
     key = (avatar, name)
@@ -242,17 +251,25 @@ def _material(name, root, avatar, cache):
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = nodes["Principled BSDF"]
-    tex = nodes.new("ShaderNodeTexImage")
-    tex.image = _image(root, avatar, name, "color")
     skin = "head" in name
-    if "body" in name:
-        links.new(_show_clothes(nodes, links, tex.outputs["Color"]), bsdf.inputs["Base Color"])
-    else:
-        links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    color = _image(root, avatar, name, "color")
     bsdf.inputs["Roughness"].default_value = 0.5 if skin else 0.72
-    if "opacity" in name:
-        links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
-        bsdf.inputs["Roughness"].default_value = 0.42
+    if color is None:
+        # an image node with no image renders Cycles' missing-texture magenta: a map the avatar
+        # lacks (an opacity sheet such as its glasses) takes a dark lens colour instead
+        bsdf.inputs["Base Color"].default_value = (0.012, 0.012, 0.014, 1)
+        bsdf.inputs["Roughness"].default_value = 0.2
+        log_missing(avatar, name)
+    else:
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.image = color
+        if "body" in name:
+            links.new(_show_clothes(nodes, links, tex.outputs["Color"]), bsdf.inputs["Base Color"])
+        else:
+            links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        if "opacity" in name:
+            links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+            bsdf.inputs["Roughness"].default_value = 0.42
     normal = _image(root, avatar, name, "normal")
     if normal is not None:
         ntex = nodes.new("ShaderNodeTexImage")
@@ -334,8 +351,9 @@ def _props(dark):
     sn = screen.node_tree.nodes
     sn.clear()
     em = sn.new("ShaderNodeEmission")
+    # a dim glow, never the brightest thing in a seat row (D96: a few phones glowing)
     em.inputs["Color"].default_value = (0.82, 0.88, 1.0, 1)
-    em.inputs["Strength"].default_value = 2.5 if dark else 1.6
+    em.inputs["Strength"].default_value = 0.9 if dark else 0.8
     out = sn.new("ShaderNodeOutputMaterial")
     screen.node_tree.links.new(em.outputs[0], out.inputs[0])
     lens_mat, _ = _principled("lens", (0.012, 0.012, 0.014), 0.05, Coat_Weight=1.0, Coat_Roughness=0.02)

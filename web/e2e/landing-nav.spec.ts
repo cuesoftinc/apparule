@@ -433,6 +433,15 @@ for (const width of SHEET_WIDTHS)
             r.fill.bottom <= r.line.bottom + 0.5,
           `row ${i + 1}'s fill stays between its hairlines`,
         ).toBe(true);
+        if (wide) {
+          // from 744 each row is its column: the hairline and fill never hang past the margin or into the gutter
+          const colLeft = edge(i);
+          const colRight = colLeft + (content - gutter) / 2;
+          expect(
+            Math.abs(r.line.left - colLeft) + Math.abs(r.line.right - colRight),
+            `row ${i + 1}'s hairline runs ${r.line.left.toFixed(1)} to ${r.line.right.toFixed(1)}, its column ${colLeft.toFixed(1)} to ${colRight.toFixed(1)}`,
+          ).toBeLessThanOrEqual(1);
+        }
       });
       const cta = sheet.getByRole("link", { name: "Get the App" });
       const ctaBox = await cta.boundingBox();

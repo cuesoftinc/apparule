@@ -13,6 +13,7 @@ import {
   iconTextureSize,
   layoutFor,
   layoutNodes,
+  nameBox,
   nodeBox,
   openDepth,
   orbit,
@@ -329,7 +330,198 @@ describe("layout order", () => {
   });
 });
 
+/** Lane length two segments share (both along x or both along z on one line), and whether they run opposite ways. */
+function sharedLane(a: [Point, Point], b: [Point, Point]) {
+  const along = (s: [Point, Point]) =>
+    Math.abs(s[0][1] - s[1][1]) < 1e-9 ? 0 : 1;
+  const axis = along(a);
+  if (axis !== along(b)) return { length: 0, opposite: false };
+  const line = 1 - axis;
+  if (Math.abs(a[0][line] - b[0][line]) > 1e-6)
+    return { length: 0, opposite: false };
+  const lo = Math.max(
+    Math.min(a[0][axis], a[1][axis]),
+    Math.min(b[0][axis], b[1][axis]),
+  );
+  const hi = Math.min(
+    Math.max(a[0][axis], a[1][axis]),
+    Math.max(b[0][axis], b[1][axis]),
+  );
+  return {
+    length: Math.max(0, hi - lo),
+    opposite:
+      Math.sign(a[1][axis] - a[0][axis]) !== Math.sign(b[1][axis] - b[0][axis]),
+  };
+}
+/** Length two parallel segments run one grid lane apart (a quarter unit), where they read as one double stroke. */
+function besideLane(a: [Point, Point], b: [Point, Point]) {
+  const along = (s: [Point, Point]) =>
+    Math.abs(s[0][1] - s[1][1]) < 1e-9 ? 0 : 1;
+  const axis = along(a);
+  if (axis !== along(b)) return 0;
+  const line = 1 - axis;
+  const gap = Math.abs(a[0][line] - b[0][line]);
+  if (gap < 1e-6 || gap > 0.3) return 0;
+  const lo = Math.max(
+    Math.min(a[0][axis], a[1][axis]),
+    Math.min(b[0][axis], b[1][axis]),
+  );
+  const hi = Math.min(
+    Math.max(a[0][axis], a[1][axis]),
+    Math.max(b[0][axis], b[1][axis]),
+  );
+  return Math.max(0, hi - lo);
+}
+const segments = (points: readonly Point[]) =>
+  points.slice(1).map((p, i) => [points[i], p] as [Point, Point]);
+
+// The map at the widths it is drawn at (wide at 1280, the iPad bands at 744, the phone bands at 390 and 320), so
+// names are laid at the size they show. The phone bands have too few lanes for every arrow to keep one of its own:
+// their shared lanes, opposite-way lanes and lanes run one apart (a double stroke) are held to what they measure
+// today, so they never grow.
+const DRAWN = [
+  [
+    "wide at 1198 px",
+    { kind: "wide" as const, widthPx: 1198 },
+    { shared: 0, opposite: 0, beside: 0.5, captions: 0 },
+  ],
+  [
+    "bands of 4 at 680 px",
+    { kind: "bands" as const, columns: 4, widthPx: 680 },
+    { shared: 0, opposite: 0, beside: 11.5, captions: 0 },
+  ],
+  [
+    "bands of 2 at 361 px",
+    { kind: "bands" as const, columns: 2, widthPx: 361 },
+    { shared: 7.1, opposite: 1.75, beside: 25, captions: 0 },
+  ],
+  [
+    "bands of 2 at 288 px",
+    { kind: "bands" as const, columns: 2, widthPx: 288 },
+    { shared: 10.75, opposite: 0, beside: 40.75, captions: 1 },
+  ],
+] as const;
+
+describe.each(DRAWN)("arrows as drawn: %s", (_name, options, budget) => {
+  const layout = layoutNodes(options);
+  const routes = routeLinks(layout);
+
+  it("never run through a name wider than its tile", () => {
+    let wide = 0;
+    for (const node of NODES) {
+      const name = nameBox(layout, layout.nodes[node.id], node.label);
+      if (!name) continue;
+      wide++;
+      for (const { link, points } of routes) {
+        if (link.from === node.id || link.to === node.id) continue;
+        for (const [a, b] of segments(points))
+          expect(
+            crosses(a, b, name),
+            `${link.id} through the name ${node.label}`,
+          ).toBe(false);
+      }
+    }
+    if (options.widthPx < 400) expect(wide).toBeGreaterThan(0);
+  });
+
+  it("keeps lanes shared with other links within the budget, and links running opposite ways off one lane", () => {
+    let shared = 0;
+    let opposite = 0;
+    let beside = 0;
+    let pairs = 0;
+    for (let i = 0; i < routes.length; i++)
+      for (let j = i + 1; j < routes.length; j++) {
+        pairs++;
+        if (routes[i].bundle && routes[i].bundle === routes[j].bundle) continue;
+        for (const a of segments(routes[i].points))
+          for (const b of segments(routes[j].points)) {
+            const lane = sharedLane(a, b);
+            shared += lane.length;
+            if (lane.opposite) opposite += lane.length;
+            beside += besideLane(a, b);
+          }
+      }
+    expect(pairs).toBeGreaterThan(LINKS.length);
+    expect(shared).toBeLessThanOrEqual(budget.shared);
+    expect(opposite).toBeLessThanOrEqual(budget.opposite);
+    expect(beside).toBeLessThanOrEqual(budget.beside);
+  });
+
+  it("never run along a zone name's or group caption's row beside the words", () => {
+    const labels = [
+      ...layout.zones.map((z) => ({
+        id: z.id,
+        box: zoneLabelRect(z),
+        r: z as Rect,
+      })),
+      ...layout.plates
+        .filter((p) => p.drawn)
+        .map((p) => ({ id: p.id, box: captionRect(p), r: p as Rect })),
+    ];
+    let read = 0;
+    const along: string[] = [];
+    for (const { link, points } of routes)
+      for (const [a, b] of segments(points)) {
+        if (Math.abs(a[1] - b[1]) > 1e-9) continue;
+        read++;
+        for (const { id, box, r } of labels) {
+          const inRow = a[1] > box.minZ - 0.6 && a[1] < box.maxZ + 0.6;
+          const lo = Math.max(r.minX, box.minX - 0.4);
+          const hi = Math.min(r.maxX, box.maxX + 1.6);
+          const run =
+            Math.min(hi, Math.max(a[0], b[0])) -
+            Math.max(lo, Math.min(a[0], b[0]));
+          if (inRow && run > 0.3) along.push(`${link.id} along the ${id} name`);
+        }
+      }
+    expect(along.length, along.join("; ")).toBeLessThanOrEqual(budget.captions);
+    expect(read).toBeGreaterThan(0);
+  });
+});
+
 describe("the card in the bands", () => {
+  for (const [columns, widthPx] of [
+    [4, 680],
+    [2, 361],
+  ] as const)
+    it(`keeps every arrow's path when a card opens (${columns} a row), re-routing only one that would run under it`, () => {
+      const shut = layoutNodes({ kind: "bands", columns, widthPx });
+      const closed = routeLinks(shut);
+      const depth = 4.5;
+      let kept = 0;
+      for (const node of NODES) {
+        const layout = layoutNodes({
+          kind: "bands",
+          columns,
+          widthPx,
+          open: { id: node.id, depth },
+        });
+        const area = layout.open!.area;
+        // the closed path, moved down with the ground opened under the tile's row
+        const shift = layout.nodes[node.id].z - shut.nodes[node.id].z;
+        const cut = nodeBox(shut, shut.nodes[node.id]).maxZ + 1e-6;
+        routeLinks(layout).forEach((route, i) => {
+          const moved = closed[i].points.map(
+            ([x, z]) => [x, z + shift + (z > cut ? depth : 0)] as Point,
+          );
+          const under = segments(moved).some(([a, b]) => crosses(a, b, area));
+          if (under) return;
+          const same =
+            route.points.length === moved.length &&
+            route.points.every(
+              (p, k) =>
+                Math.abs(p[0] - moved[k][0]) < 1e-6 &&
+                Math.abs(p[1] - moved[k][1]) < 1e-6,
+            );
+          expect(same, `${node.id} open: ${route.link.id} re-routed`).toBe(
+            true,
+          );
+          kept++;
+        });
+      }
+      expect(kept).toBeGreaterThan(NODES.length * LINKS.length * 0.8);
+    });
+
   for (const columns of [4, 2])
     it(`opens ground under the tile's row (${columns} a row): it covers no tile, name or caption, and arrows go round it`, () => {
       const closed = layoutNodes({ kind: "bands", columns });

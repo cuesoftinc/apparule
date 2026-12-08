@@ -142,7 +142,7 @@ describe("architecture illustrations", () => {
     expect(measured).toBe(KINDS.length * 2);
   });
 
-  // Postgres and Object storage sit side by side on the map: the database is solid violet, the bucket a pail in the soft
+  // Postgres and Object storage sit side by side on the map: the database is solid violet, the bucket a bin in the soft
   // neutrals, so they differ in colour as well as shape.
   it("tells the database from the bucket by colour", async () => {
     const sharp = createRequire(resolve(WEB, "package.json"))(

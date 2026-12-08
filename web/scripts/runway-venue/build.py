@@ -264,7 +264,7 @@ else:
 
 lacquer = lacquer_material(LACQUER)
 # the edge lines: warm, dim diffusers set into the lacquer, softer than the pools they frame
-edge_mat = emission("edge", (1.0, 0.78, 0.56) if DARK else (1.0, 0.86, 0.72), 0.22 if DARK else 0.6)
+edge_mat = emission("edge", (1.0, 0.78, 0.56) if DARK else (1.0, 0.86, 0.72), 0.1 if DARK else 0.6)
 wall_mat, wbsdf = principled("wall", WALL, 0.55)
 noise_chain(wall_mat, wbsdf, 3.0, 0.4, 0.75, 0.02)
 slat_mat, sbsdf = principled("slat", tuple(c * 0.85 for c in WALL), 0.42)

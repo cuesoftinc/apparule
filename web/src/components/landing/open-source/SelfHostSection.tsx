@@ -10,12 +10,12 @@ import { CodeSnippet } from "./CodeSnippet";
 import { keepDash } from "./dash";
 
 // Self-Host (spec C85 P11b), header pattern B: the copy in cols 1 to 7, 48
-// below it the code card in cols 1 to 7 and the architecture map (C89, the
-// illustrated map, which draws its own card and picks its layout from its
-// width) in cols 8 to 12, stretched to one height; under 1180 the code card
-// across the content, 32, then the map. The code card holds the tabs, the
-// commands, the note, the ships chips and the guide link, 24 in from every
-// edge (CARD_INSET).
+// below it the code card across the content, 32, then the architecture map
+// (C89, the illustrated map, which draws its own card and picks its layout
+// from its width) across the content, so from 1024 it has the room for its
+// wide layout and never draws the phone's bands on a desktop (C84, C87). The
+// code card holds the tabs, the commands, the note, the ships chips and the
+// guide link, 24 in from every edge (CARD_INSET).
 export function SelfHostSection() {
   const copy = SELF_HOST;
   return (
@@ -32,7 +32,7 @@ export function SelfHostSection() {
         <Reveal
           media
           data-testid="selfhost-snippet"
-          className="col-span-full flex min-w-0 min-[1180px]:col-[1/8]"
+          className="col-span-full flex min-w-0"
         >
           <CodeSnippet tabs={copy.tabs} className="w-full">
             <p className={ty("caption")}>{copy.note}</p>
@@ -64,7 +64,7 @@ export function SelfHostSection() {
           media
           step={1}
           data-testid="selfhost-map"
-          className="col-span-full flex min-w-0 min-[1180px]:col-[8/13]"
+          className="col-span-full flex min-w-0"
         >
           <ArchitectureDiagram />
         </Reveal>

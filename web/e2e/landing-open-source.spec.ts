@@ -250,8 +250,8 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
       );
   }
 
-  // b. Self-Host: the code card and the map, one height from 1180; stacked
-  // across the content below it
+  // b. Self-Host: the code card and the map across the content at every
+  // width, the map 32 below the card (from 1024 it then draws its wide layout)
   const card = document
     .querySelector('[data-testid="selfhost-snippet"] > *')
     ?.getBoundingClientRect();
@@ -260,36 +260,24 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     ?.getBoundingClientRect();
   if (card && map) {
     counts.stretch += 1;
-    if (args.cols === 12) {
-      if (!near(card.height, map.height) || !near(card.top, map.top))
-        out.push(
-          `code card ${f(card.height)} tall at ${f(card.top)}, map ${f(map.height)} at ${f(map.top)}: not one height`,
-        );
-      if (!near(card.left, start(1)) || !near(card.right, end(7)))
-        out.push(
-          `code card runs ${f(card.left)} to ${f(card.right)}, not cols 1 to 7`,
-        );
-      if (!near(map.left, start(8)) || !near(map.right, end(12)))
-        out.push(
-          `map runs ${f(map.left)} to ${f(map.right)}, not cols 8 to 12`,
-        );
-    } else {
-      if (!near(card.left, x0) || !near(card.width, content))
-        out.push(
-          `code card ${f(card.width)} wide, not the content ${f(content)}`,
-        );
-      if (!near(map.top - card.bottom, 32))
-        out.push(`map ${f(map.top - card.bottom)} below the code card, not 32`);
-    }
+    if (!near(card.left, x0) || !near(card.width, content))
+      out.push(
+        `code card ${f(card.width)} wide, not the content ${f(content)}`,
+      );
+    if (!near(map.left, x0) || !near(map.width, content))
+      out.push(`map ${f(map.width)} wide, not the content ${f(content)}`);
+    if (!near(map.top - card.bottom, 32))
+      out.push(`map ${f(map.top - card.bottom)} below the code card, not 32`);
   }
-  // like parts alike: the code card and the map hold their contents at one
-  // inset, and the code card's contents start on it (the first tab, the
-  // commands, the guide's text)
+  // like parts alike: the code card and the map's own card share one
+  // hairline frame (the map is a canvas edge to edge inside it, so it holds no
+  // inset), and the code card's contents start on its inset (the first tab,
+  // the commands, the guide's text)
   const cardEl = document.querySelector<HTMLElement>(
     '[data-testid="selfhost-snippet"] > *',
   );
   const mapEl = document.querySelector<HTMLElement>(
-    '[data-testid="selfhost-map"]',
+    '[data-testid="architecture-frame"]',
   );
   if (cardEl && mapEl) {
     counts.insets += 1;
@@ -301,10 +289,15 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
           parseFloat(cs.getPropertyValue(`border-${side.toLowerCase()}-width`)),
       );
     };
-    const [ci, mi] = [inset(cardEl), inset(mapEl)];
-    if (ci.some((v, i) => !near(v, mi[i], 0.5)))
+    const ci = inset(cardEl);
+    const frame = (el: HTMLElement) => {
+      const cs = getComputedStyle(el);
+      return [cs.borderTopWidth, cs.borderTopColor, cs.borderTopLeftRadius];
+    };
+    const [cf, mf] = [frame(cardEl), frame(mapEl)];
+    if (cf[0] !== mf[0] || cf[1] !== mf[1])
       out.push(
-        `the code card's inset is ${ci.map(f).join(" ")}, the map's ${mi.map(f).join(" ")}: not alike`,
+        `the code card's frame is ${cf.join(" ")}, the map's ${mf.join(" ")}: not alike`,
       );
     const cr = cardEl.getBoundingClientRect();
     const tab = cardEl.querySelector('[role="tab"]')!.getBoundingClientRect();
