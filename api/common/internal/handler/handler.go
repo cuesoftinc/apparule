@@ -618,13 +618,16 @@ func (h *Handlers) ModerationQueue(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) ActOnReport(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Action string `json:"action"`
-		Days   int    `json:"days"`
+		Action     string   `json:"action"`
+		Days       int      `json:"days"`
+		Account    string   `json:"account"`
+		MessageIDs []string `json:"message_ids"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	out, err := h.S.ActOnReportDays(r.Context(), principal(r), r.PathValue("id"), in.Action, in.Days)
+	out, err := h.S.ActOnReportWith(r.Context(), principal(r), r.PathValue("id"),
+		service.StaffAction{Action: in.Action, Days: in.Days, Account: in.Account, MessageIDs: in.MessageIDs})
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
