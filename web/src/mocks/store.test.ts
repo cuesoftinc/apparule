@@ -1218,3 +1218,32 @@ describe("a block, as the API answers it", () => {
     expect(details).toEqual(["Blocked", "Blocked"]);
   });
 });
+
+describe("a block on someone another mock store seeds", () => {
+  it("stands, lists in Blocked Accounts and lifts, though the main store has no account for them", () => {
+    const me = store.accounts.find((a) => a.is_staff)!.username;
+    const host = {
+      id: "acc-atelier.zainab",
+      username: "atelier.zainab",
+      display_name: "atelier.zainab",
+      avatar_url: null,
+    };
+    expect(() => store.setBlock(me, host.username, true)).toThrow(MockApiError);
+    store.setBlock(
+      me,
+      host.username,
+      true,
+      { from_kind: "live", from_id: "live-1" },
+      host,
+    );
+    expect(store.blockedEither(me, host.username)).toBe(true);
+    expect(store.blockedBy(me).map((r) => r.account.username)).toContain(
+      host.username,
+    );
+    expect(
+      store.moderationQueue(me).find((r) => r.subject_id === host.id)?.detail,
+    ).toBe("Blocked from live live-1");
+    store.setBlock(me, host.username, false);
+    expect(store.blockedEither(me, host.username)).toBe(false);
+  });
+});

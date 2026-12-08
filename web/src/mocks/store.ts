@@ -249,6 +249,18 @@ const BANK_NAMES: Record<string, string> = {
   "033": "UBA",
 };
 
+/** Who a block names: an account here, or a person another store seeds. */
+export interface BlockRef {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+function isAccount(ref: BlockRef | Account): ref is Account {
+  return "designer" in ref;
+}
+
 const BLOCK_SOURCE_KINDS = new Set([
   "post",
   "comment",
@@ -297,6 +309,11 @@ export class MockStore {
   blocks = new Set<string>();
   /** When each block was made, by the same key, for GET /blocks. */
   private blockedAt = new Map<string, string>();
+  /**
+   * People the Reels and live stores seed but this store has no account for
+   * (designers, hosts, commenters), by username, so they can be blocked.
+   */
+  private blockRefs = new Map<string, BlockRef>();
   /** Stories (D67): rows, per-viewer seen keys `${accountId}:${storyId}`, views. */
   stories: StoryRow[] = seedStories();
   storySeen = new Set<string>();
@@ -2096,9 +2113,10 @@ export class MockStore {
     blockedUsername: string,
     on: boolean,
     from?: { from_kind?: string; from_id?: string } | null,
+    known?: BlockRef,
   ): void {
     const blocker = this.accountByUsername(blockerUsername);
-    const blocked = this.accountByUsername(blockedUsername);
+    const blocked = this.blockTarget(blockedUsername, known);
     if (blocker.id === blocked.id) {
       throw new MockApiError(
         "validation_failed",
@@ -2120,10 +2138,29 @@ export class MockStore {
     }
   }
 
+  /** An account, or a person another mock store seeds, to block by username. */
+  private blockTarget(username: string, known?: BlockRef): BlockRef {
+    const account = this.accounts.find((a) => a.username === username);
+    if (account) return account;
+    if (known) {
+      this.blockRefs.set(username, known);
+      return known;
+    }
+    const ref = this.blockRefs.get(username);
+    return ref ?? this.accountByUsername(username);
+  }
+
+  private refByUsername(username: string): BlockRef | undefined {
+    return (
+      this.accounts.find((x) => x.username === username) ??
+      this.blockRefs.get(username)
+    );
+  }
+
   /** Whether a block stands between the two accounts, either way. */
   blockedEither(aUsername: string, bUsername: string): boolean {
-    const a = this.accounts.find((x) => x.username === aUsername);
-    const b = this.accounts.find((x) => x.username === bUsername);
+    const a = this.refByUsername(aUsername);
+    const b = this.refByUsername(bUsername);
     if (!a || !b) return false;
     return (
       this.blocks.has(`${a.id}:${b.id}`) || this.blocks.has(`${b.id}:${a.id}`)
@@ -2132,7 +2169,7 @@ export class MockStore {
 
   private blockSignal(
     blocker: Account,
-    blocked: Account,
+    blocked: BlockRef,
     from?: { from_kind?: string; from_id?: string } | null,
   ): void {
     const open = this.reports.some(
@@ -2173,7 +2210,9 @@ export class MockStore {
     for (const key of this.blocks) {
       const [from, to] = key.split(":");
       if (from !== blocker.id) continue;
-      const account = this.accounts.find((a) => a.id === to);
+      const account =
+        this.accounts.find((a) => a.id === to) ??
+        [...this.blockRefs.values()].find((r) => r.id === to);
       if (!account) continue;
       rows.push({
         account: {
@@ -2181,7 +2220,7 @@ export class MockStore {
           username: account.username,
           display_name: account.display_name,
           avatar_url: account.avatar_url,
-          is_designer: account.designer.enabled,
+          is_designer: isAccount(account) ? account.designer.enabled : true,
           verified: false,
         },
         blocked_at: this.blockedAt.get(key) ?? new Date(0).toISOString(),
