@@ -1,12 +1,17 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
+import 'package:apparule/src/features/orders/presentation/pad/request_layout.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_split.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -129,6 +134,10 @@ class _Page {
     this.state = false,
     this.nested = false,
     this.fills,
+    this.looks = false,
+    this.inPane,
+    this.media = false,
+    this.centredPost,
   });
 
   final String name;
@@ -140,6 +149,56 @@ class _Page {
 
   /// The page of set content that must fill its height, if any.
   final Finder Function()? fills;
+
+  /// The page shows a large look the picture checks must read.
+  final bool looks;
+
+  /// A Loading, Empty or Error state centred in its pane (the order pane,
+  /// the step beside the picture): the pane it stands in.
+  final Finder Function()? inPane;
+
+  /// A full-bleed picture fills one side of the window: the room beside it
+  /// is checked by [expectBesideMediaFilled], not the window's bands.
+  final bool media;
+
+  /// The post beside the list, centred in its pane as the Figma master
+  /// draws it (958:24964): the post, whose centring replaces the right band.
+  final Finder Function()? centredPost;
+}
+
+/// The state messages a pane can show.
+final Finder _stateMessage = find.byWidgetPredicate(
+  (w) => w is StateMessage || w is EmptyStateBody,
+);
+
+/// Fails unless the state stands centred in [pane].
+void _expectCentredIn(WidgetTester tester, Finder pane, String reason) {
+  expect(pane, findsWidgets, reason: '$reason: the pane');
+  expect(_stateMessage, findsWidgets, reason: '$reason: the state');
+  final box = tester.getRect(pane.last);
+  expect(
+    tester.getCenter(_stateMessage.last).dx,
+    closeTo(box.center.dx, 2),
+    reason: '$reason: the state is centred in its pane ($box)',
+  );
+}
+
+/// Fails unless the post stands centred in the pane beside the list.
+void _expectPostCentred(WidgetTester tester, Finder post, String reason) {
+  expect(post, findsOneWidget, reason: '$reason: the post');
+  final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final list = tester.getRect(find.byType(NotificationsScreen).last);
+  final pane = Rect.fromLTRB(
+    list.right,
+    0,
+    window.width - AdaptiveMetrics.splitEndGap,
+    window.height,
+  );
+  expect(
+    tester.getRect(post).center.dx,
+    closeTo(pane.center.dx, 2),
+    reason: '$reason: the post is centred in its pane ($pane)',
+  );
 }
 
 final List<_Page> _messaging = <_Page>[
@@ -210,6 +269,7 @@ final List<_Page> _messaging = <_Page>[
     'Notifications',
     (t, s) => _boot(t, s, '/notifications'),
     fills: () => find.byType(NotificationsSplit),
+    centredPost: () => find.byType(PostDetailScreen),
   ),
   _Page(
     'Notifications Loading',
@@ -218,6 +278,9 @@ final List<_Page> _messaging = <_Page>[
       s,
       '/notifications',
       notifications: _Notifications(_Mode.loading),
+    ),
+    centredPost: () => find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == '_PostSkeleton',
     ),
   ),
   for (final mode in <_Mode>[_Mode.empty, _Mode.error])
@@ -234,6 +297,49 @@ const Set<String> _orderStates = <String>{'7c', '7d'};
 
 /// The order's own pages inside its pane: details and the dispute.
 const Set<String> _orderNested = <String>{'7s', '7t', '7u'};
+
+/// The frames that show a large look: the order pages and the request
+/// steps beside their picture.
+const Set<String> _orderLooks = <String>{
+  '7i',
+  '7j',
+  '7k',
+  '7l',
+  '7m',
+  '7n',
+  '7o',
+  '7p',
+  '7q',
+  '7r',
+  '7s',
+  '7t',
+  '7u',
+  '7y',
+  '7ae',
+  '7ag',
+  '7ak',
+};
+
+/// The Request an Outfit frames: the requested look fills one side.
+bool _isRequest(String code) =>
+    const <String>{
+      '7y',
+      '7z',
+      '7ae',
+      '7af',
+      '7ag',
+      '7ah',
+      '7ai',
+      '7aj',
+      '7ak',
+    }.contains(code) ||
+    _requestStates.contains(code);
+
+/// The Request an Outfit step states, centred in the step beside the look.
+const Set<String> _requestStates = <String>{'7aa', '7ab', '7ac'};
+
+/// The order's Error and No Access, centred in the order's pane.
+const Set<String> _orderPaneStates = <String>{'7w', '7x'};
 
 /// The order pages (each state, details, the dispute, loading): a page of
 /// set content that must fill its pane's height, never stop half way.
@@ -262,6 +368,15 @@ final List<_Page> _pages = <_Page>[
       c.open,
       state: _orderStates.contains(c.code),
       nested: _orderNested.contains(c.code),
+      looks: _orderLooks.contains(c.code),
+      media: _isRequest(c.code),
+      inPane: _orderPaneStates.contains(c.code)
+          ? () => find.byWidgetPredicate(
+              (w) => w is OrderDetailPad || w is PadOrderDetailSkeleton,
+            )
+          : c.code == '7ab' || c.code == '7ac'
+          ? () => find.byKey(RequestPadLayout.stepKey)
+          : null,
       fills: _orderPages.contains(c.code)
           ? () => find.byWidgetPredicate(
               (w) => w is OrderDetailPad || w is PadOrderDetailSkeleton,
@@ -284,6 +399,8 @@ void main() {
         for (final page in _pages) {
           testWidgets('${page.name} uses the whole window', (tester) async {
             debugDefaultTargetPlatformOverride = platform;
+            WidgetsApp.debugAllowBannerOverride = false;
+            addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
             try {
               await page.open(tester, size.size);
               expect(tester.takeException(), isNull);
@@ -293,13 +410,31 @@ void main() {
                   state: find.byType(StateMessage),
                   reason: page.name,
                 );
-              } else {
-                await expectWholeScreen(tester, reason: page.name);
+              } else if (page.inPane case final pane?
+                  when pane().evaluate().isNotEmpty) {
+                _expectCentredIn(tester, pane(), page.name);
+              } else if (page.inPane != null) {
+                // The list failed too: its state stands across the region.
+                expectRegionState(
+                  tester,
+                  state: _stateMessage,
+                  reason: page.name,
+                );
+              } else if (!page.media) {
+                final post = page.centredPost?.call();
+                final beside = post != null && post.evaluate().isNotEmpty;
+                await expectWholeScreen(
+                  tester,
+                  reason: page.name,
+                  right: !beside,
+                );
+                if (beside) _expectPostCentred(tester, post, page.name);
               }
               await expectPadLayout(
                 tester,
                 reason: page.name,
                 nested: page.nested,
+                looks: page.looks,
               );
               if (page.fills case final fills?) {
                 await expectPageFillsHeight(

@@ -3,6 +3,7 @@ import 'dart:ui' show Size;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/email_sign_in_draft.dart';
 import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
+import 'package:flutter/widgets.dart' show WidgetsApp;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
@@ -113,6 +114,8 @@ void main() {
     group(size.name, () {
       for (final page in wholeScreenPages) {
         testWidgets('${page.name} fills the window', (tester) async {
+          WidgetsApp.debugAllowBannerOverride = false;
+          addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
           await _open(tester, page, size.size);
           expect(tester.takeException(), isNull);
           await expectWholeScreen(tester, reason: page.name);

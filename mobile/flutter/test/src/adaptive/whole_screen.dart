@@ -6,7 +6,7 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Scaffold, Theme;
+import 'package:material_ui/material_ui.dart' show Scaffold, Theme, WidgetsApp;
 
 /// The iPad windows every whole-screen page is checked at (C84): iPad mini
 /// portrait and landscape, and the 12.9 inch iPad Pro portrait.
@@ -59,8 +59,46 @@ int _rgb(Color c) =>
     ((c.g * 255).round() << 8) |
     (c.b * 255).round();
 
-/// Reads the window's pixels and measures its blank bands.
+/// The one of [grounds] most of column [x] shows: the ground a band at
+/// that edge stands on.
+int _edgeGround(
+  Uint8List rgba,
+  int width,
+  int height,
+  int x,
+  List<int> grounds,
+) {
+  var best = grounds.first;
+  var most = -1;
+  for (final g in grounds) {
+    var count = 0;
+    for (var y = 0; y < height; y += 2) {
+      final i = (y * width + x) * 4;
+      if ((rgba[i] - ((g >> 16) & 0xFF)).abs() <= 2 &&
+          (rgba[i + 1] - ((g >> 8) & 0xFF)).abs() <= 2 &&
+          (rgba[i + 2] - (g & 0xFF)).abs() <= 2) {
+        count++;
+      }
+    }
+    if (count > most) {
+      most = count;
+      best = g;
+    }
+  }
+  return best;
+}
+
+/// Reads the window's pixels and measures its blank bands: the runs of
+/// columns at each edge showing only the ground that edge stands on, so a
+/// card of another ground reaching the edge counts as content. The debug
+/// banner must be off ([WidgetsApp.debugAllowBannerOverride]): it draws
+/// over the top right corner and hid every right band.
 Future<BlankBands> measureBlankBands(WidgetTester tester) async {
+  expect(
+    WidgetsApp.debugAllowBannerOverride,
+    isFalse,
+    reason: 'the debug banner draws over the top right corner',
+  );
   final colors = Theme.of(
     tester.element(find.byType(Scaffold).first),
   ).extension<AppColors>()!;
@@ -87,14 +125,18 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
     rgba = (await image.toByteData())!.buffer.asUint8List();
     image.dispose();
   });
+  final leftGround = <int>[_edgeGround(rgba, width, height, start, grounds)];
   var left = 0;
   for (var x = start; x < width; x++) {
-    if (!_blankColumn(rgba, width, height, x, grounds)) break;
+    if (!_blankColumn(rgba, width, height, x, leftGround)) break;
     left++;
   }
+  final rightGround = <int>[
+    _edgeGround(rgba, width, height, width - 1, grounds),
+  ];
   var right = 0;
   for (var x = width - 1; x >= start; x--) {
-    if (!_blankColumn(rgba, width, height, x, grounds)) break;
+    if (!_blankColumn(rgba, width, height, x, rightGround)) break;
     right++;
   }
   return (left: left, right: right, start: start);
@@ -103,7 +145,14 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
 /// Fails when the page leaves a blank band wider than its outer margin
 /// ([AdaptiveMetrics.pageMargin]) at either side of the window, or beside
 /// the rail: the phone layout lifted into a column or a centred card (C84).
-Future<void> expectWholeScreen(WidgetTester tester, {String? reason}) async {
+///
+/// [right] false leaves the right band to the caller: a page whose Figma
+/// master centres its detail in the pane checks that centring instead.
+Future<void> expectWholeScreen(
+  WidgetTester tester, {
+  String? reason,
+  bool right = true,
+}) async {
   final window = tester.view.physicalSize / tester.view.devicePixelRatio;
   final allowed = AdaptiveMetrics.pageMargin(window.width) + _edgeSlack;
   final bands = await measureBlankBands(tester);
@@ -115,6 +164,7 @@ Future<void> expectWholeScreen(WidgetTester tester, {String? reason}) async {
         '${where}a ${bands.left} px blank band at the left (from x '
         '${bands.start}), more than the $allowed px margin',
   );
+  if (!right) return;
   expect(
     bands.right,
     lessThanOrEqualTo(allowed),

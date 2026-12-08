@@ -13,7 +13,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show Element, RichText, Scaffold, Theme;
+    show Element, Image, RichText, Scaffold, Theme, precacheImage;
 
 // The iPad layout classes a blank-band measure cannot see (C84): a pane's
 // title cut short, a phone button stretched across a pane, a picture
@@ -129,13 +129,33 @@ _mediaOf(WidgetTester tester) sync* {
   }
 }
 
+/// Decodes every picture on the window, so the picture checks read the
+/// pictures and not their empty boxes.
+Future<void> decodePictures(WidgetTester tester) async {
+  final images = find.byType(Image).evaluate().toList();
+  await tester.runAsync(() async {
+    for (final element in images) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+  await tester.pump();
+}
+
 /// Fails when a large portrait picture crops its look: less than
 /// [kLookHeightLeast] of its height (a head or a hem cut off) or less than
-/// [kLookWidthLeast] of its width shows.
-void expectLooksWhole(WidgetTester tester, {String? reason}) {
+/// [kLookWidthLeast] of its width shows. A page with a look ([looks]) must
+/// show at least one large portrait picture, so the check reads something.
+void expectLooksWhole(
+  WidgetTester tester, {
+  String? reason,
+  bool looks = false,
+}) {
+  var read = 0;
   for (final media in _mediaOf(tester)) {
     final picture = media.image.image!;
     if (picture.height <= picture.width) continue;
+    read++;
     expect(
       media.height,
       greaterThanOrEqualTo(kLookHeightLeast),
@@ -151,11 +171,15 @@ void expectLooksWhole(WidgetTester tester, {String? reason}) {
           '${(media.width * 100).round()}% of its width',
     );
   }
+  if (looks) {
+    expect(read, greaterThan(0), reason: '${_where(reason)}a look to read');
+  }
 }
 
 /// Fails when the room beside or under a full-bleed picture leaves a blank
-/// band wider than the page margin at either side: a phone column standing
-/// under a picture band, or in the pane beside it.
+/// band wider than the page margin and a phone part's own inset (its rows
+/// and its capped buttons end there) at either side: a phone column
+/// standing under a picture band, or in the pane beside it.
 Future<void> expectBesideMediaFilled(
   WidgetTester tester, {
   String? reason,
@@ -203,7 +227,8 @@ Future<void> expectBesideMediaFilled(
   for (var x = right; x >= left && blank(x); x--) {
     rightBand++;
   }
-  final allowed = AdaptiveMetrics.pageMargin(window.width) + 2;
+  final allowed =
+      AdaptiveMetrics.pageMargin(window.width) + AppSpaceTokens.s16 + 4;
   expect(
     leftBand,
     lessThanOrEqualTo(allowed),
@@ -346,10 +371,12 @@ Future<void> expectPadLayout(
   WidgetTester tester, {
   String? reason,
   bool nested = false,
+  bool looks = false,
 }) async {
+  await decodePictures(tester);
   expectTitlesWhole(tester, reason: reason);
   expectButtonsAtDesignedSize(tester, reason: reason);
-  expectLooksWhole(tester, reason: reason);
+  expectLooksWhole(tester, reason: reason, looks: looks);
   await expectBesideMediaFilled(tester, reason: reason);
   expectOneBack(tester, reason: reason, nested: nested);
 }
