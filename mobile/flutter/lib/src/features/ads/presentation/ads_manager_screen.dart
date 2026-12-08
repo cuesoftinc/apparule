@@ -95,9 +95,8 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
     // Without the ad checks no campaign can be submitted, and a store build
     // that may not sell promotion starts none: existing campaigns stay
     // readable with no way to buy.
-    final adsOn =
-        ref.capabilityOn(Capability.adsMedia) &&
-        ref.capabilityOn(Capability.buyPromotion);
+    final buy = ref.capabilityOn(Capability.buyPromotion);
+    final adsOn = ref.capabilityOn(Capability.adsMedia) && buy;
     final denied = state.hasError && isNoAccess(state.error!);
     final minor =
         denied &&
@@ -109,7 +108,8 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           context.canPop() ? context.pop() : const ProfileRoute().go(context),
       backLabel: AdsText.back,
       headerActionWidth: 96,
-      headerAction: denied
+      // Receipts are what was paid; a store build shows status and results.
+      headerAction: denied || !buy
           ? null
           : AppHeaderAction(
               label: AdsText.receipts,
@@ -128,7 +128,12 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
       body: switch (state) {
         AsyncData(:final value) when value.isEmpty => EmptyStateBody(
           kind: EmptyStateKind.adsNoCampaigns,
-          body: adsOn ? null : 'Boosting posts isn’t available yet.',
+          title: buy ? null : 'No campaigns',
+          body: adsOn
+              ? null
+              : buy
+              ? 'Boosting posts isn’t available yet.'
+              : 'Boosting posts isn’t available.',
           onCta: adsOn
               ? () => const AdsCreateRoute().push<void>(context)
               : null,
@@ -280,7 +285,10 @@ class _Body extends ConsumerWidget {
               name: c.name,
               status: campaignRowStatus(c.status),
               statusLabel: campaignStatusLabel(c),
-              spendLine: campaignSpendLine(c),
+              spendLine: campaignSpendLine(
+                c,
+                buy: ref.capabilityOn(Capability.buyPromotion),
+              ),
               image: seedMediaImageOrNull(
                 c.mediaUrl ??
                     (c.creative.mediaAsset.isEmpty

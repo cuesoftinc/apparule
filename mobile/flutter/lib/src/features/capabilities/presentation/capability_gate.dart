@@ -28,7 +28,7 @@ extension CapabilityCopy on Capability {
     Capability.live => 'Live isn’t available yet',
     Capability.adsMedia => 'Ads aren’t available yet',
     Capability.realtime => 'Live updates aren’t available yet',
-    Capability.buyPromotion => 'Boosting posts isn’t available yet',
+    Capability.buyPromotion => 'Boosting posts isn’t available',
   };
 
   String get unavailableBody => switch (this) {
@@ -40,8 +40,7 @@ extension CapabilityCopy on Capability {
     Capability.adsMedia =>
       'Your existing campaigns and receipts stay as they are.',
     Capability.realtime => 'New messages show up when you open them.',
-    Capability.buyPromotion =>
-      'Your existing campaigns and receipts stay as they are.',
+    Capability.buyPromotion => 'Your existing campaigns stay as they are.',
   };
 }
 

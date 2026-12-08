@@ -26,7 +26,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// Campaign Review: what happened to a submitted ad. In Review (being
 /// checked), Approved (pay it, or "scheduled to run" once paid) and Rejected
-/// (the reasons and Edit Ad). Loading and Error draw the same layout.
+/// (the reasons and Edit Ad). A store build that may not sell promotion shows
+/// a rejected ad's reason and Ask for Another Look only. Loading and Error
+/// draw the same layout.
 class CampaignReviewScreen extends ConsumerWidget {
   const CampaignReviewScreen({required this.id, super.key});
 
@@ -88,11 +90,14 @@ class CampaignReviewScreen extends ConsumerWidget {
       }
     } on Object catch (error) {
       if (!context.mounted) return;
+      final buy = ref.read(capabilitiesProvider).value?.buyPromotion ?? false;
       showTopToast(
         context,
-        message: apiErrorCode(error) == 'campaign_not_editable'
+        message: apiErrorCode(error) != 'campaign_not_editable'
+            ? 'We could not send this ad for another look. Try again.'
+            : buy
             ? 'A person already looked at this ad. Edit it and send it again.'
-            : 'We could not send this ad for another look. Try again.',
+            : 'A person already looked at this ad, so its answer stands.',
         kind: ToastKind.error,
       );
     }
@@ -169,6 +174,12 @@ class _Body extends StatelessWidget {
         'In Review',
         'We are checking your ad. This takes up to a day.',
       ),
+      CampaignStatus.rejected when !buy => (
+        ReviewResult.rejected,
+        'Not approved',
+        'Something in this ad breaks our rules. If you think we got it wrong, '
+            'ask for another look.',
+      ),
       CampaignStatus.rejected => (
         ReviewResult.rejected,
         'Needs changes',
@@ -223,8 +234,11 @@ class _Body extends StatelessWidget {
             reasons: c.rejectionReasons,
           ),
         ),
-        // An approved ad nobody can pay for here has no next step to list.
-        if (buy || c.status != CampaignStatus.approved || c.paid) ...<Widget>[
+        // An approved ad nobody can pay for here has no next step to list,
+        // and a rejected one cannot be fixed and sent again here.
+        if (buy ||
+            (c.status != CampaignStatus.rejected &&
+                (c.status != CampaignStatus.approved || c.paid))) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s24),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

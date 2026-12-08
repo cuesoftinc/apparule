@@ -132,6 +132,33 @@ void main() {
     },
   );
 
+  test(
+    'a store build names its store when it reads its notifications',
+    () async {
+      for (final (platform, store) in <(TargetPlatform, String)>[
+        (TargetPlatform.iOS, 'app_store'),
+        (TargetPlatform.android, 'play'),
+      ]) {
+        final sent = <String, Object?>{};
+        final dio = Dio()
+          ..httpClientAdapter = _Recorder((options) {
+            sent[options.path] = options.headers[storeHeader];
+          });
+        final container = ProviderContainer(
+          overrides: [
+            apiClientProvider.overrideWithValue(dio),
+            ...prodOverrides(apiUrl: storeApiUrl, platform: platform),
+          ],
+        );
+        addTearDown(container.dispose);
+        await container.read(notificationRepositoryProvider).notifications();
+        expect(sent, <String, Object?>{
+          '/api/v1/notifications': store,
+        }, reason: '$platform');
+      }
+    },
+  );
+
   test('the guard sees a fake when the API is unset', () {
     final types = seams(prodOverrides(apiUrl: ''));
     expect(types.values.where(sample), isNotEmpty);

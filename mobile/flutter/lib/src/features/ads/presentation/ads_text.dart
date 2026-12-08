@@ -62,8 +62,11 @@ CampaignRowStatus campaignRowStatus(CampaignStatus s) => switch (s) {
   CampaignStatus.ended || CampaignStatus.cancelled => CampaignRowStatus.ended,
 };
 
-/// "₦8,400 of ₦12,500", or "Starts 10 Dec" before it runs.
-String? campaignSpendLine(Campaign c) {
+/// "₦8,400 of ₦12,500", or "Starts 10 Dec" before it runs. Where [buy] is
+/// off (a store build) an approved ad waiting for payment has no line: nothing
+/// in the app can make it start.
+String? campaignSpendLine(Campaign c, {bool buy = true}) {
+  if (c.status == CampaignStatus.approved && !c.paid && !buy) return null;
   if (c.status == CampaignStatus.scheduled ||
       c.status == CampaignStatus.approved) {
     final start = c.startsAt;

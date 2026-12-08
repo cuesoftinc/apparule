@@ -31,7 +31,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// Campaign Detail: the campaign row, the spend bar, reached, clicks and
 /// impressions, reach per day, the placement, and the actions for its status
-/// (Add Budget and Pause, Resume, or nothing once ended). States: Loading,
+/// (Add Budget and Pause, Resume, or nothing once ended or in a store build
+/// that may not sell promotion). States: Loading,
 /// Error, Offline, No Access, Empty (nothing has run yet), Paused, Budget
 /// Used and Ended.
 class AdsCampaignScreen extends ConsumerWidget {
@@ -43,7 +44,11 @@ class AdsCampaignScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(adsCampaignProvider(id));
     final campaign = state.value;
+    // A store build that may not sell promotion shows status and results
+    // only: no End, Pause, Resume or Add Budget.
+    final buy = ref.capabilityOn(Capability.buyPromotion);
     final live =
+        buy &&
         campaign != null &&
         campaign.paid &&
         campaign.status != CampaignStatus.ended &&
@@ -64,7 +69,7 @@ class AdsCampaignScreen extends ConsumerWidget {
           ? const <Widget>[]
           : _actions(context, ref, campaign),
       body: switch (state) {
-        AsyncData(:final value) => _Body(campaign: value),
+        AsyncData(:final value) => _Body(campaign: value, buy: buy),
         AsyncError(:final error)
             when isNoAccess(error) || error is NotFoundError =>
           const EmptyStateBody(kind: EmptyStateKind.adsDesignerOnly),
@@ -96,9 +101,8 @@ class AdsCampaignScreen extends ConsumerWidget {
         c.status == CampaignStatus.ended ||
         c.status == CampaignStatus.cancelled;
     if (ended || !c.paid) return const <Widget>[];
+    if (!ref.capabilityOn(Capability.buyPromotion)) return const <Widget>[];
     final repo = ref.read(adsRepositoryProvider);
-    // A store build that may not sell promotion keeps Pause and Resume only.
-    final buy = ref.capabilityOn(Capability.buyPromotion);
     final addBudget = Button(
       label: AdsText.addBudget,
       kind: c.status == CampaignStatus.paused
@@ -117,10 +121,10 @@ class AdsCampaignScreen extends ConsumerWidget {
             expand: true,
             onPressed: () => act(() => repo.resume(id)),
           ),
-        if (buy) addBudget,
+        addBudget,
       ],
       CampaignStatus.active => <Widget>[
-        if (buy) addBudget,
+        addBudget,
         Button(
           label: AdsText.pauseCampaign,
           kind: ButtonKind.secondary,
@@ -128,8 +132,8 @@ class AdsCampaignScreen extends ConsumerWidget {
           onPressed: () => act(() => repo.pause(id)),
         ),
       ],
-      CampaignStatus.budgetUsed => <Widget>[if (buy) addBudget],
-      _ => <Widget>[if (buy) addBudget],
+      CampaignStatus.budgetUsed => <Widget>[addBudget],
+      _ => <Widget>[addBudget],
     };
   }
 }
@@ -157,9 +161,13 @@ class _Skeleton extends StatelessWidget {
 }
 
 class _Body extends ConsumerWidget {
-  const _Body({required this.campaign});
+  const _Body({required this.campaign, required this.buy});
 
   final Campaign campaign;
+
+  /// Whether this build may sell promotion; without it a paused ad is not
+  /// told to resume, which it cannot do here.
+  final bool buy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -299,6 +307,7 @@ class _Body extends ConsumerWidget {
     'reports' ||
     'staff' ||
     'dispute' => 'We paused it while we look into it. People cannot see it.',
+    _ when !buy => 'People cannot see it while it is paused.',
     _ => 'People cannot see it until you resume.',
   };
 }

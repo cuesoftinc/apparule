@@ -858,9 +858,13 @@ class AdsCreateRoute extends GoRouteData with $AdsCreateRoute {
 class AdReceiptsRoute extends GoRouteData with $AdReceiptsRoute {
   const AdReceiptsRoute();
 
+  // A store build shows a campaign's status and results only.
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AdReceiptsScreen();
+      const CapabilityGate(
+        capability: Capability.buyPromotion,
+        child: AdReceiptsScreen(),
+      );
 }
 
 @TypedGoRoute<AdsCampaignRoute>(path: '/ads/:id')
@@ -920,9 +924,12 @@ class AdEndRoute extends GoRouteData with $AdEndRoute {
 
   final String id;
 
+  // A store build shows a campaign's status and results only.
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AdEndScreen(id: id);
+  Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
+    capability: Capability.buyPromotion,
+    child: AdEndScreen(id: id),
+  );
 }
 
 @TypedGoRoute<AdAddBudgetRoute>(path: '/ads/:id/add-budget')

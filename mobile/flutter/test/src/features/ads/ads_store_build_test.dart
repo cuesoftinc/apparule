@@ -1,5 +1,6 @@
 import 'dart:async' show Completer;
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
@@ -26,6 +27,18 @@ const Capabilities _storeBuild = Capabilities.unreachable;
 
 const Size _phone = Size(393, 852);
 const Size _ipadPortrait = Size(744, 1133);
+
+/// An ads fake whose appeal a person already answered.
+class _AnsweredAds extends AdsRepositoryFake {
+  _AnsweredAds() : super(viewer: ViewerPersona.designer.username);
+
+  @override
+  Future<Campaign> appeal(String id) async => throw ApiFailure(
+    'A person has already looked at this ad',
+    status: 409,
+    code: 'campaign_not_editable',
+  );
+}
 
 /// An ads fake whose signed-in account is the designer [username].
 class _DesignerAds extends AdsRepositoryFake {
@@ -92,14 +105,19 @@ void main() {
     ('iPad portrait', _ipadPortrait),
   ]) {
     group('a store build on $name', () {
-      testWidgets('the Ads Manager lists campaigns with no New Campaign', (
+      testWidgets('the Ads Manager lists campaigns, nothing to buy or pay', (
         tester,
       ) async {
-        await _open(tester, '/ads', report: _storeBuild, size: size);
+        final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
+        await _approvedUnpaid(ads);
+        await _open(tester, '/ads', report: _storeBuild, size: size, ads: ads);
         expect(find.text('Your Campaigns'), findsOneWidget);
         expect(find.text('Ivory Mermaid Promotion'), findsOneWidget);
-        expect(find.text('Receipts'), findsOneWidget);
+        expect(find.text('Adire shirt'), findsOneWidget);
         expect(find.text('New Campaign'), findsNothing);
+        expect(find.text('Receipts'), findsNothing);
+        // Nothing here can make an unpaid ad start.
+        expect(find.textContaining('Starts'), findsNothing);
       });
 
       testWidgets('an empty Ads Manager offers no boost', (tester) async {
@@ -110,15 +128,13 @@ void main() {
           size: size,
           persona: ViewerPersona.shopper,
         );
-        expect(find.text('No campaigns yet'), findsOneWidget);
-        expect(
-          find.text('Boosting posts isn’t available yet.'),
-          findsOneWidget,
-        );
+        expect(find.text('No campaigns'), findsOneWidget);
+        expect(find.text('Boosting posts isn’t available.'), findsOneWidget);
+        expect(find.textContaining('yet'), findsNothing);
         expect(find.text('Boost a Look'), findsNothing);
       });
 
-      testWidgets('a running campaign can be paused but gets no budget', (
+      testWidgets('a running campaign shows status and results only', (
         tester,
       ) async {
         await _open(
@@ -128,9 +144,31 @@ void main() {
           size: size,
         );
         expect(find.text('Campaign Detail'), findsOneWidget);
-        expect(find.text('Pause Campaign'), findsOneWidget);
-        expect(find.text('End'), findsOneWidget);
+        expect(find.text('Reached'), findsOneWidget);
+        expect(find.text('Reach per Day'), findsOneWidget);
+        expect(find.text('Pause Campaign'), findsNothing);
+        expect(find.text('End'), findsNothing);
         expect(find.text('Add Budget'), findsNothing);
+      });
+
+      testWidgets('a paused campaign is not told to resume', (tester) async {
+        final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
+        await ads.pause('cmp-adaora-mermaid');
+        await _open(
+          tester,
+          '/ads/cmp-adaora-mermaid',
+          report: _storeBuild,
+          size: size,
+          ads: ads,
+        );
+        expect(find.text('Your ad is paused'), findsOneWidget);
+        expect(
+          find.text('People cannot see it while it is paused.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('resume'), findsNothing);
+        expect(find.text('Resume Campaign'), findsNothing);
+        expect(find.text('End'), findsNothing);
       });
 
       testWidgets('an approved ad is shown without Pay or a pay prompt', (
@@ -148,10 +186,11 @@ void main() {
         expect(find.text('Approved'), findsWidgets);
         expect(find.text('Your ad passed our check.'), findsOneWidget);
         expect(find.textContaining('Pay'), findsNothing);
+        expect(find.textContaining('Starts'), findsNothing);
         expect(find.text('What Happens Next'), findsNothing);
       });
 
-      testWidgets('a rejected ad can ask for another look but not be edited', (
+      testWidgets('a rejected ad shows its reason and Ask for Another Look', (
         tester,
       ) async {
         await _open(
@@ -160,9 +199,44 @@ void main() {
           report: _storeBuild,
           size: size,
         );
-        expect(find.text('Needs changes'), findsOneWidget);
+        expect(find.text('Not approved'), findsOneWidget);
+        expect(
+          find.text(
+            'Something in this ad breaks our rules. If you think we got it '
+            'wrong, ask for another look.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Ask for Another Look'), findsOneWidget);
+        // Nothing asks for a fix this build cannot make.
+        expect(find.text('Needs changes'), findsNothing);
+        expect(find.text('How to Fix It'), findsNothing);
+        expect(find.text('Send the ad again for review'), findsNothing);
+        expect(find.textContaining('send it again'), findsNothing);
         expect(find.text('Edit Ad'), findsNothing);
+      });
+
+      testWidgets('an answered appeal is not told to edit and resend', (
+        tester,
+      ) async {
+        await _open(
+          tester,
+          '/ads/cmp-adaora-corset/review',
+          report: _storeBuild,
+          size: size,
+          ads: _AnsweredAds(),
+        );
+        await tester.tap(find.text('Ask for Another Look'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          find.text(
+            'A person already looked at this ad, so its answer stands.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Edit it'), findsNothing);
+        await tester.pumpAndSettle(const Duration(seconds: 5));
       });
 
       testWidgets('every buy route opens the quiet state, never a form', (
@@ -173,19 +247,59 @@ void main() {
           '/ads/cmp-adaora-corset/edit',
           '/ads/cmp-adaora-mermaid/pay',
           '/ads/cmp-adaora-mermaid/add-budget',
+          '/ads/cmp-adaora-mermaid/end',
+          '/ads/receipts',
         ]) {
           await _open(tester, path, report: _storeBuild, size: size);
           expect(
-            find.text('Boosting posts isn’t available yet'),
+            find.text('Boosting posts isn’t available'),
             findsOneWidget,
             reason: path,
           );
           expect(find.text('Total Budget'), findsNothing, reason: path);
           expect(find.textContaining('Pay ₦'), findsNothing, reason: path);
+          expect(find.text('End Campaign'), findsNothing, reason: path);
+          expect(find.text('Ad Receipts'), findsNothing, reason: path);
         }
+      });
+
+      testWidgets('Settings lists Ads only for a designer with a campaign', (
+        tester,
+      ) async {
+        await _open(tester, '/settings', report: _storeBuild, size: size);
+        expect(find.text('Ads'), findsOneWidget);
+        expect(find.text('Your campaigns and their results'), findsOneWidget);
+        expect(find.text('Campaigns, budgets and receipts'), findsNothing);
+      });
+
+      testWidgets('Settings lists no Ads for a designer with none', (
+        tester,
+      ) async {
+        await _open(
+          tester,
+          '/settings',
+          report: _storeBuild,
+          size: size,
+          ads: _DesignerAds('newdesigner'),
+        );
+        expect(find.text('Account and Data'), findsWidgets);
+        expect(find.text('Ads'), findsNothing);
       });
     });
   }
+
+  testWidgets('where promotion is sold, a designer with none still has Ads', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      '/settings',
+      report: Capabilities.all,
+      ads: _DesignerAds('newdesigner'),
+    );
+    expect(find.text('Ads'), findsOneWidget);
+    expect(find.text('Campaigns, budgets and receipts'), findsOneWidget);
+  });
 
   group('Boost Post in the own post ⋯', () {
     for (final (label, report, boost) in <(String, Capabilities?, Matcher)>[

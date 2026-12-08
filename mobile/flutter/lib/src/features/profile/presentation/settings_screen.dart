@@ -13,6 +13,7 @@ import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
@@ -80,6 +81,14 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Whether Settings lists Ads: for a designer, and in a store build that may
+/// not sell promotion only once the designer has a campaign to look at.
+bool _showsAds(WidgetRef ref) {
+  if (!(ref.watch(adsViewerProvider).value?.isDesigner ?? false)) return false;
+  if (ref.capabilityOn(Capability.buyPromotion)) return true;
+  return ref.watch(adsCampaignsProvider).value?.isNotEmpty ?? false;
 }
 
 class _SettingsBody extends ConsumerWidget {
@@ -205,11 +214,13 @@ class _SettingsBody extends ConsumerWidget {
             onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
-        if (ref.watch(adsViewerProvider).value?.isDesigner ?? false)
+        if (_showsAds(ref))
           AppFlatRow(
             icon: AppIcons.megaphone,
             title: 'Ads',
-            detail: 'Campaigns, budgets and receipts',
+            detail: ref.capabilityOn(Capability.buyPromotion)
+                ? 'Campaigns, budgets and receipts'
+                : 'Your campaigns and their results',
             onPressed: () => const AdsManagerRoute().push<void>(context),
           ),
         AppFlatRow(

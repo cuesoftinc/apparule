@@ -69,7 +69,7 @@ void main() {
         ],
       );
       expect(find.text('the screen'), findsNothing);
-      expect(find.text('Boosting posts isn’t available yet'), findsNothing);
+      expect(find.text('Boosting posts isn’t available'), findsNothing);
       await tester.pump(const Duration(seconds: 31));
       expect(find.text('the screen'), findsOneWidget);
     });
@@ -82,9 +82,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('the screen'), findsNothing);
-      expect(find.text('Boosting posts isn’t available yet'), findsOneWidget);
+      expect(find.text('Boosting posts isn’t available'), findsOneWidget);
       expect(
-        find.text('Your existing campaigns and receipts stay as they are.'),
+        find.text('Your existing campaigns stay as they are.'),
         findsOneWidget,
       );
     });
@@ -146,7 +146,13 @@ void main() {
                 .toLowerCase();
         expect(text, isNot(contains('soon')), reason: '$capability');
         expect(text, isNot(contains('coming')), reason: '$capability');
-        expect(capability.unavailableTitle, endsWith('yet'));
+        // A part this deployment does not run yet says so; a store build
+        // that may not sell promotion is promised nothing.
+        if (capability == Capability.buyPromotion) {
+          expect(text, isNot(contains('yet')));
+        } else {
+          expect(capability.unavailableTitle, endsWith('yet'));
+        }
       }
     });
   });
