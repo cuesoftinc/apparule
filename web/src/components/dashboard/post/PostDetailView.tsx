@@ -4,7 +4,10 @@
 // page; Figma "Post Detail", "Post Permalink"): media left, detail right on
 // tablet and desktop (Post bar, author header, Like · Comment · Repost ·
 // Share · Save, price row, caption, comments, quick reactions, composer); one
-// column on a phone, where View all comments opens the comments sheet.
+// column on a phone, where View all comments opens the comments sheet. The
+// dialog splits from 1024; on a tablet (744 to 1023) it is one column, the
+// picture the dialog's width with the thread under it, the composer held at
+// the dialog's foot.
 // States: loading skeleton, error, and the signed-out permalink with its
 // Sign In to Request block. Render-only over usePost and use-reel-comments.
 import { useRef, useState, type ReactNode } from "react";
@@ -50,6 +53,27 @@ export interface PostDetailViewProps {
   onOverflow?: (post: Post) => void;
 }
 
+/**
+ * Where each part sits on the two-column grid: the pages split from 744,
+ * the dialog from 1024 (one column under it).
+ */
+const PLACE = {
+  page: {
+    bar: "md:col-start-2 md:row-start-1",
+    head: "md:col-start-2 md:row-start-2",
+    media: "md:col-start-1 md:row-start-1 md:row-span-4",
+    body: "md:col-start-2 md:row-start-3",
+    foot: "md:col-start-2 md:row-start-4",
+  },
+  dialog: {
+    bar: "lg:col-start-2 lg:row-start-1",
+    head: "lg:col-start-2 lg:row-start-2",
+    media: "lg:col-start-1 lg:row-start-1 lg:row-span-4",
+    body: "lg:col-start-2 lg:row-start-3",
+    foot: "lg:col-start-2 lg:row-start-4",
+  },
+} as const;
+
 const ICON_BTN =
   "grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
@@ -89,7 +113,7 @@ function DialogBar({
   return (
     <div
       className={clsx(
-        "h-16 items-center gap-2 border-b border-border pl-4 pr-3 md:h-[88px] md:pt-6",
+        "h-16 items-center gap-2 border-b border-border pl-4 pr-3 lg:h-[88px] lg:pt-6",
         className,
       )}
     >
@@ -178,28 +202,42 @@ function PostSkeleton({
           <PageBar onBack={onClose} className="pt-6 md:hidden" />
           <DialogBar
             onClose={onClose}
-            className="hidden md:col-start-2 md:row-start-1 md:flex"
+            className={clsx("hidden md:flex", PLACE.dialog.bar)}
           />
         </>
       ) : signedOut ? null : (
-        <PageBar
-          onBack={onBack}
-          className="pt-6 md:col-start-2 md:row-start-1"
-        />
+        <PageBar onBack={onBack} className={clsx("pt-6", PLACE.page.bar)} />
       )}
-      <div className="flex items-center gap-2 px-3 py-0.5 md:col-start-2 md:row-start-2">
+      <div
+        className={clsx(
+          "flex items-center gap-2 px-3 py-0.5",
+          PLACE[variant ?? "dialog"].head,
+        )}
+      >
         <Skeleton kind="avatar" className="size-11" />
         <div className="flex flex-1 flex-col gap-2">
           <Skeleton kind="line" className="h-3 w-28" />
           <Skeleton kind="line" className="h-3 w-20" />
         </div>
       </div>
-      <div className="md:col-start-1 md:row-span-4 md:row-start-1">
-        <div className="aspect-[4/5] w-full md:h-full md:max-h-full">
+      <div className={PLACE[variant ?? "dialog"].media}>
+        <div
+          className={clsx(
+            "aspect-[4/5] w-full",
+            variant === "page"
+              ? "md:h-full md:max-h-full"
+              : "lg:h-full lg:max-h-full",
+          )}
+        >
           <Skeleton kind="media" className="h-full rounded-card" />
         </div>
       </div>
-      <div className="flex flex-col gap-3 px-4 py-4 md:col-start-2 md:row-start-3">
+      <div
+        className={clsx(
+          "flex flex-col gap-3 px-4 py-4",
+          PLACE[variant ?? "dialog"].body,
+        )}
+      >
         <Skeleton kind="line" className="h-3 w-full" />
         <Skeleton kind="line" className="h-3 w-2/3" />
         <div className="hidden md:block">
@@ -216,9 +254,9 @@ function PostSkeleton({
 /** The grid the three layouts share; children place themselves on it. */
 function layoutClasses(variant: PostDetailVariant, signedOut: boolean): string {
   if (variant === "dialog") {
-    // The thread column is 340 on a tablet (744 to 1023) and 420 from 1024,
-    // so the picture keeps most of the dialog.
-    return "grid h-full min-h-0 grid-cols-1 md:grid-cols-[minmax(0,1fr)_340px] md:grid-rows-[auto_auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_420px]";
+    // One column on a tablet (744 to 1023): the picture the dialog's width,
+    // the thread under it; from 1024 the picture beside a 420 thread.
+    return "grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
   }
   if (signedOut) {
     return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-[1023px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
@@ -388,19 +426,21 @@ export function PostDetailView({
           <PageBar onBack={onClose} className="pt-6 md:hidden" />
           <DialogBar
             onClose={onClose}
-            className="hidden md:col-start-2 md:row-start-1 md:flex"
+            className={clsx("hidden md:flex", PLACE.dialog.bar)}
           />
         </>
       ) : signedOut ? (
         signedOutBlock
       ) : (
-        <PageBar
-          onBack={onBack}
-          className="pt-6 md:col-start-2 md:row-start-1"
-        />
+        <PageBar onBack={onBack} className={clsx("pt-6", PLACE.page.bar)} />
       )}
 
-      <header className="flex items-center gap-2 py-0.5 pl-3 pr-1 md:col-start-2 md:row-start-2">
+      <header
+        className={clsx(
+          "flex items-center gap-2 py-0.5 pl-3 pr-1",
+          PLACE[variant].head,
+        )}
+      >
         <Link
           href={authorHref}
           data-testid="detail-author-link"
@@ -436,20 +476,23 @@ export function PostDetailView({
       <MediaPane
         post={post}
         className={clsx(
-          "md:col-start-1 md:row-start-1 md:row-span-4",
+          PLACE[variant].media,
           variant === "page" && !signedOut && "md:flex md:items-center",
           // the picture sits on the middle of its pane, never top-pinned
           // over an empty band
           variant === "dialog" &&
-            "md:flex md:items-center md:self-stretch md:border-r md:border-border md:bg-raised",
+            "lg:flex lg:items-center lg:self-stretch lg:border-r lg:border-border lg:bg-raised",
         )}
       />
 
       <div
         className={clsx(
-          "min-h-0 md:col-start-2",
-          signedOut ? "md:row-start-3 md:row-span-2" : "md:row-start-3",
-          variant === "dialog" || !signedOut ? "md:overflow-y-auto" : "",
+          "min-h-0",
+          variant === "dialog"
+            ? clsx(PLACE.dialog.body, "lg:overflow-y-auto")
+            : signedOut
+              ? "md:col-start-2 md:row-start-3 md:row-span-2"
+              : clsx(PLACE.page.body, "md:overflow-y-auto"),
         )}
       >
         <ActionRow
@@ -541,10 +584,25 @@ export function PostDetailView({
       </div>
 
       {wide && !signedOut ? (
-        <div className="md:col-start-2 md:row-start-4">{composer}</div>
+        <div
+          className={clsx(
+            PLACE[variant].foot,
+            // the tablet dialog scrolls as one column: the composer stays
+            // at its foot
+            variant === "dialog" &&
+              "md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10 md:max-lg:bg-bg-elev",
+          )}
+        >
+          {composer}
+        </div>
       ) : null}
       {wide && signedOut ? (
-        <div className="px-4 py-3 text-caption text-text-2 md:col-start-2 md:row-start-4">
+        <div
+          className={clsx(
+            "px-4 py-3 text-caption text-text-2",
+            PLACE[variant].foot,
+          )}
+        >
           <Link href="/signin" className="font-semibold text-accent-text">
             Sign in
           </Link>{" "}
