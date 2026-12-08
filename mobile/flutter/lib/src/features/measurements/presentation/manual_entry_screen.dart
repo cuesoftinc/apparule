@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
@@ -113,6 +114,45 @@ class ManualEntryScreen extends ConsumerWidget {
                         ),
                       ],
                     )
+                  : !context.windowClass.isCompact
+                  ? _WideRows(
+                      body: l10n.manualEntryBody,
+                      rows: <Widget>[
+                        for (final spec in specs)
+                          ManualMeasureRow(
+                            name: spec.name,
+                            valueCm: state.valuesCm[spec.name],
+                            min: spec.min,
+                            max: spec.max,
+                            unit: state.unit,
+                            history: histories[spec.name] ?? const <double>[],
+                            onChanged: (value) =>
+                                viewModel.setValue(spec.name, value),
+                            onUnitChanged: viewModel.setUnit,
+                            error: _advisory(
+                              l10n,
+                              state.valuesCm[spec.name],
+                              spec,
+                              state.unit,
+                            ),
+                          ),
+                      ],
+                      actions: <Widget>[
+                        Button(
+                          label: l10n.manualEntryUseCamera,
+                          kind: ButtonKind.secondary,
+                          onPressed: () =>
+                              const CaptureRoute().pushReplacement(context),
+                        ),
+                        Button(
+                          label: l10n.manualEntrySave,
+                          loading: state.saving,
+                          onPressed: state.valuesCm.isEmpty
+                              ? null
+                              : viewModel.save,
+                        ),
+                      ],
+                    )
                   : ListView(
                       padding: appScrollPadding(
                         context,
@@ -192,6 +232,77 @@ class ManualEntryScreen extends ConsumerWidget {
       displayBoundText(spec.min, unit),
       displayBoundText(spec.max, unit),
       unit == MeasureUnit.cm ? 'cm' : 'in',
+    );
+  }
+}
+
+/// Manual entry on a medium or expanded window (C84): the measurement rows
+/// in as many columns as fit at [minRowWidth] each, the intro at a readable
+/// measure above them and the actions at their designed size at the end.
+class _WideRows extends StatelessWidget {
+  const _WideRows({
+    required this.body,
+    required this.rows,
+    required this.actions,
+  });
+
+  /// The narrowest a row may be beside another.
+  static const double minRowWidth = 360;
+
+  final String body;
+  final List<Widget> rows;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final margin = AdaptiveMetrics.pageMargin(constraints.maxWidth);
+        final content = constraints.maxWidth - 2 * margin;
+        const gap = AppSpaceTokens.s24;
+        final columns = ((content + gap) / (minRowWidth + gap)).floor().clamp(
+          1,
+          3,
+        );
+        final width = (content - gap * (columns - 1)) / columns;
+        return ListView(
+          padding: appScrollPadding(
+            context,
+            EdgeInsets.fromLTRB(margin, AppSpaceTokens.s20, margin, 34),
+          ),
+          children: <Widget>[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AdaptiveMetrics.readableWidth,
+                ),
+                child: Text(
+                  body,
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpaceTokens.s16),
+            Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: <Widget>[
+                for (final row in rows) SizedBox(width: width, child: row),
+              ],
+            ),
+            const SizedBox(height: AppSpaceTokens.s24),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpaceTokens.s12,
+              runSpacing: AppSpaceTokens.s12,
+              children: actions,
+            ),
+          ],
+        );
+      },
     );
   }
 }
