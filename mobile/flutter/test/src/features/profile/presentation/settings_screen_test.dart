@@ -6,6 +6,7 @@ import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
@@ -140,6 +141,35 @@ void main() {
     expect(find.text('Payouts verified with Paystack'), findsOneWidget);
     expect(find.text('Earnings & Payouts'), findsOneWidget);
     expect(find.text('Become a Designer'), findsNothing);
+  });
+
+  testWidgets('a designer the API never pays gets a payout row that says so '
+      'and opens nothing', (tester) async {
+    await pump(
+      tester,
+      earnings: _NeverPaid(
+        viewer: 'maisonadaora',
+        now: () => pinned,
+        resolveDelay: Duration.zero,
+      ),
+    );
+
+    expect(find.text('Designer profile active'), findsOneWidget);
+    expect(
+      find.text('Payouts aren’t available on this account'),
+      findsOneWidget,
+    );
+    expect(find.text('Finish verification to accept requests'), findsNothing);
+    expect(find.text('Payouts verified with Paystack'), findsNothing);
+    final row = tester.widget<AppFlatRow>(
+      find.ancestor(
+        of: find.text('Designer profile active'),
+        matching: find.byType(AppFlatRow),
+      ),
+    );
+    expect(row.onPressed, isNull);
+    expect(row.chevron, isFalse);
+    expect(find.text('Earnings & Payouts'), findsOneWidget);
   });
 
   testWidgets('deletion-pending surfaces the persistent warn banner', (
@@ -300,4 +330,16 @@ class _TemplateProfile extends ProfileRepositoryFake {
   @override
   Future<Profile?> me() async =>
       (await super.me())?.copyWith(measurementTemplate: template);
+}
+
+/// A designer the API never pays (`GET /me` `designer.payouts_available`
+/// false), so it holds no payout account.
+class _NeverPaid extends EarningsRepositoryFake {
+  _NeverPaid({super.viewer, super.now, super.resolveDelay});
+
+  @override
+  Future<DesignerStatus> status() async => (await super.status()).copyWith(
+    payoutAccount: null,
+    payoutsAvailable: false,
+  );
 }

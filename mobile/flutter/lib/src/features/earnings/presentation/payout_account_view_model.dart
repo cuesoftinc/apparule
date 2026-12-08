@@ -52,7 +52,21 @@ class PayoutAccountViewModel extends _$PayoutAccountViewModel {
   @override
   PayoutFormState build() {
     unawaited(_loadBanks());
+    unawaited(_checkPayouts());
     return const PayoutFormState();
+  }
+
+  /// An account `GET /me` says the API never pays opens on the final
+  /// unavailable state, before any input.
+  Future<void> _checkPayouts() async {
+    try {
+      final status = await ref.read(designerStatusProvider.future);
+      if (!status.payoutsAvailable) {
+        state = state.copyWith(phase: PayoutFormPhase.unavailable);
+      }
+    } on Object {
+      // The form stays as it is; a refused submit still lands unavailable.
+    }
   }
 
   Future<void> _loadBanks() async {

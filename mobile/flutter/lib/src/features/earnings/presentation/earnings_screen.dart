@@ -212,6 +212,14 @@ class _EarningsBody extends ConsumerWidget {
               ],
             ),
           )
+        else if (!(status?.payoutsAvailable ?? true))
+          AppSurface(
+            child: AppInfoRow(
+              icon: LucideIcons.landmark,
+              title: l10n.payoutTitle,
+              detail: l10n.earningsPayoutsUnavailable,
+            ),
+          )
         else
           AppSurface(
             child: Column(

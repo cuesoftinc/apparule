@@ -44,8 +44,9 @@ class EarningsRepositoryApi implements EarningsRepository {
   Future<DesignerStatus> status() async {
     final me = (await _dio.get<Map<String, dynamic>>(_mePath)).data!;
     final designer = me['designer'] as Map<String, dynamic>?;
+    final payoutsAvailable = designer?['payouts_available'] != false;
     if (designer == null || designer['enabled'] != true) {
-      return const DesignerStatus();
+      return DesignerStatus(payoutsAvailable: payoutsAvailable);
     }
     final account = await _payoutAccount();
     return DesignerStatus(
@@ -53,6 +54,7 @@ class EarningsRepositoryApi implements EarningsRepository {
       username: me['username'] as String?,
       displayName: me['display_name'] as String?,
       payoutAccount: account,
+      payoutsAvailable: payoutsAvailable,
     );
   }
 

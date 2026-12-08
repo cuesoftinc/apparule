@@ -116,6 +116,34 @@ void main() {
     },
   );
 
+  test(
+    'status carries payouts_available: false only when /me says so',
+    () async {
+      expect((await build().status()).payoutsAvailable, isTrue);
+
+      payoutReads = [
+        {'kyc_state': 'none'},
+      ];
+      me = {
+        ...me,
+        'designer': {
+          'enabled': true,
+          'kyc_complete': false,
+          'payouts_available': false,
+        },
+      };
+      final status = await build().status();
+      expect(status.enabled, isTrue);
+      expect(status.payoutsAvailable, isFalse);
+
+      me = {
+        'id': 'u-1',
+        'designer': {'enabled': false, 'payouts_available': false},
+      };
+      expect((await build().status()).payoutsAvailable, isFalse);
+    },
+  );
+
   test('status maps an unattached account to none', () async {
     payoutReads = [
       {'kyc_state': 'none'},

@@ -163,6 +163,37 @@ void main() {
     expect(repository.pending, hasLength(1));
   });
 
+  test('an account GET /me says is never paid opens unavailable before any '
+      'input, and nothing starts a resolve', () async {
+    final neverPaid = _NeverPaidRepository();
+    final other = ProviderContainer(
+      overrides: <Override>[
+        earningsRepositoryProvider.overrideWithValue(neverPaid),
+      ],
+    );
+    addTearDown(other.dispose);
+    final subscription = other.listen(
+      payoutAccountViewModelProvider,
+      (_, _) {},
+    );
+    addTearDown(subscription.close);
+    await pumpEventQueue();
+    expect(
+      other.read(payoutAccountViewModelProvider).phase,
+      PayoutFormPhase.unavailable,
+    );
+
+    other.read(payoutAccountViewModelProvider.notifier)
+      ..setBank(gtb)
+      ..setAccountNumber('0123456789');
+    await pumpEventQueue();
+    expect(
+      other.read(payoutAccountViewModelProvider).phase,
+      PayoutFormPhase.unavailable,
+    );
+    expect(neverPaid.resolves, 0);
+  });
+
   test('a resolve that throws something other than an EarningsException '
       'still settles failed with Retry in reach — never a wedge', () async {
     viewModel
@@ -217,5 +248,23 @@ class _CompleterEarningsRepository extends EarningsRepositoryFake {
     ),
   ]) {
     pending[index].completeError(error);
+  }
+}
+
+/// A designer the API never pays (`GET /me` `designer.payouts_available`
+/// false); counts resolves so a test can prove none starts.
+class _NeverPaidRepository extends EarningsRepositoryFake {
+  _NeverPaidRepository() : super(resolveDelay: Duration.zero);
+
+  int resolves = 0;
+
+  @override
+  Future<DesignerStatus> status() async =>
+      (await super.status()).copyWith(payoutsAvailable: false);
+
+  @override
+  Future<BankResolution> resolveBank(String bankCode, String accountNumber) {
+    resolves++;
+    return super.resolveBank(bankCode, accountNumber);
   }
 }

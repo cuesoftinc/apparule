@@ -26,6 +26,8 @@ abstract class PayoutAccount with _$PayoutAccount {
 /// designer profile exists and what payout account backs it. The account
 /// domain (profile feature) deliberately doesn't carry this —
 /// repositories never reference each other (mobile-implementation.md §3).
+/// [payoutsAvailable] is false for an account the API never pays (`GET /me`
+/// `designer.payouts_available`), which is offered no payout setup.
 @freezed
 abstract class DesignerStatus with _$DesignerStatus {
   const factory DesignerStatus({
@@ -34,6 +36,7 @@ abstract class DesignerStatus with _$DesignerStatus {
     String? displayName,
     String? bio,
     PayoutAccount? payoutAccount,
+    @Default(true) bool payoutsAvailable,
   }) = _DesignerStatus;
 }
 
