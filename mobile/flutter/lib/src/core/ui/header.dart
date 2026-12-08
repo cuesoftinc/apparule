@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -297,28 +298,64 @@ extension on AppHeader {
       textAlign: TextAlign.center,
       style: typography.barTitle.copyWith(color: colors.textPrimary),
     );
+    Widget row(double slot) => Row(
+      children: <Widget>[
+        SizedBox(
+          width: slot,
+          height: slotHeight,
+          child: Align(alignment: Alignment.centerLeft, child: back),
+        ),
+        Expanded(child: titleText),
+        SizedBox(
+          width: slot,
+          height: slotHeight,
+          child: Align(alignment: Alignment.centerRight, child: trailing),
+        ),
+      ],
+    );
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12,
         vertical: ios ? 0 : 2,
       ),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: slotWidth,
-            height: slotHeight,
-            child: Align(alignment: Alignment.centerLeft, child: back),
-          ),
-          Expanded(child: titleText),
-          SizedBox(
-            width: slotWidth,
-            height: slotHeight,
-            child: Align(alignment: Alignment.centerRight, child: trailing),
-          ),
-        ],
-      ),
+      child: context.windowClass.isCompact
+          ? row(slotWidth)
+          : LayoutBuilder(
+              builder: (context, box) => row(
+                _paneSlot(
+                  context,
+                  titleText,
+                  room: box.maxWidth,
+                  slot: slotWidth,
+                  floor: trailing != null ? slotWidth : (back != null ? 44 : 0),
+                ),
+              ),
+            ),
     );
   }
+}
+
+/// An iPad pane too narrow for the title between two full slots gives the
+/// title the room the slots leave empty (down to [floor], what the back
+/// or action needs), so a pane's title is never cut (C84). The slots stay
+/// equal, so the title stays centred.
+double _paneSlot(
+  BuildContext context,
+  Text title, {
+  required double room,
+  required double slot,
+  required double floor,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: title.data, style: title.style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final need = painter.width.ceilToDouble() + 1;
+  painter.dispose();
+  final fit = ((room - need) / 2).floorToDouble();
+  return fit >= slot ? slot : (fit < floor ? floor : fit);
 }
 
 /// The Figma header `Action` (48:1116): accent text in a 40 px tall control.
