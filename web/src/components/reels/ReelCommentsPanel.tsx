@@ -208,23 +208,33 @@ export function ReelCommentsPanel({
         className,
       )}
     >
-      <header className="relative flex h-[38px] shrink-0 items-center justify-center">
+      {/* The panel beside the player has its own title row and Close, as
+          the sheet does: the reel's comment button is not the only way out. */}
+      <header
+        className={clsx(
+          "relative flex shrink-0 items-center justify-center",
+          variant === "panel"
+            ? "h-14 border-b border-border px-14"
+            : "h-[38px]",
+        )}
+      >
         <h2
           id={titleId}
           className="font-display text-[18px] font-semibold leading-[22px]"
         >
           Comments
         </h2>
-        {variant === "sheet" ? (
-          <button
-            type="button"
-            aria-label="Close comments"
-            onClick={onClose}
-            className="absolute right-2 grid size-11 place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed"
-          >
-            <X size={20} />
-          </button>
-        ) : null}
+        <button
+          type="button"
+          aria-label="Close comments"
+          onClick={onClose}
+          className={clsx(
+            "absolute grid size-11 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none",
+            variant === "panel" ? "right-1.5" : "right-2",
+          )}
+        >
+          <X size={20} />
+        </button>
       </header>
 
       <div
