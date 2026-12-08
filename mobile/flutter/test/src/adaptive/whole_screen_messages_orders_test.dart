@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 import 'adaptive_orders_cases.dart';
+import 'pad_layout_checks.dart';
 import 'whole_screen.dart';
 
 // The C84 lock for Messages, Notifications, Orders and Request an Outfit:
@@ -23,7 +24,9 @@ import 'whole_screen.dart';
 // card over the panes, a picture beside a step) leaves no blank band
 // wider than the page margin; a Loading, Empty or Error state runs its
 // header across the region and stands centred in it, never in the phone
-// column with blank bands either side.
+// column with blank bands either side. Every page also keeps its titles
+// whole, its buttons at their designed size, its looks uncropped, the room
+// beside a full-bleed picture filled, and one Back on the window.
 
 const List<({String name, Size size})> _sizes = <({String name, Size size})>[
   (name: '744x1133', size: Size(744, 1133)),
@@ -118,11 +121,14 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 /// A screen of the family, how to reach it, and whether it is a state.
 class _Page {
-  const _Page(this.name, this.open, {this.state = false});
+  const _Page(this.name, this.open, {this.state = false, this.nested = false});
 
   final String name;
   final Future<void> Function(WidgetTester tester, Size size) open;
   final bool state;
+
+  /// A page opened from the order inside its pane, with its own Back.
+  final bool nested;
 }
 
 final List<_Page> _messaging = <_Page>[
@@ -211,6 +217,9 @@ final List<_Page> _messaging = <_Page>[
 /// The Orders family's frames that are a state alone in the region.
 const Set<String> _orderStates = <String>{'7c', '7d'};
 
+/// The order's own pages inside its pane: details and the dispute.
+const Set<String> _orderNested = <String>{'7s', '7t', '7u'};
+
 final List<_Page> _pages = <_Page>[
   ..._messaging,
   for (final c in ordersCases)
@@ -218,10 +227,12 @@ final List<_Page> _pages = <_Page>[
       '${c.code} ${c.name}',
       c.open,
       state: _orderStates.contains(c.code),
+      nested: _orderNested.contains(c.code),
     ),
 ];
 
 void main() {
+  setUpAll(loadPadFonts);
   // The owner's iPad first (the floating iOS rail), then Android tablets'
   // docked rail at the iPad mini sizes.
   for (final platform in <TargetPlatform>[
@@ -245,6 +256,14 @@ void main() {
                 );
               } else {
                 await expectWholeScreen(tester, reason: page.name);
+              }
+              await expectPadLayout(
+                tester,
+                reason: page.name,
+                nested: page.nested,
+              );
+              if (page.name == 'Group Info') {
+                expectGroupRowsAligned(tester, reason: page.name);
               }
             } finally {
               debugDefaultTargetPlatformOverride = null;
