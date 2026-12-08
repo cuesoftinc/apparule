@@ -1,6 +1,8 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/height_unit_controller.dart'
+    show deviceRegionProvider;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
@@ -19,6 +21,7 @@ import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,9 +67,9 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final viewer = ref.watch(liveViewerProvider);
+    final viewer = ref.watch(signedInViewerProvider);
     final denied =
-        _denied || (viewer.value != null && !viewer.value!.isDesigner);
+        _denied || (viewer.value != null && !viewer.value!.canHostEvents);
     if (denied) {
       return LivePage(
         title: l10n.eventCreateTitle,
@@ -79,9 +82,16 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       );
     }
     final now = ref.watch(clockProvider)();
+    // D72: a host under 18 sets no venue, so their event is online.
+    final online = !(viewer.value?.canSetEventVenue ?? true);
     final nameMissing = _name.text.trim().isEmpty;
     final past = !_startsAt(now).isAfter(now);
-    final problems = <bool>[nameMissing, past].where((p) => p).length;
+    final placeMissing = !online && _place == null;
+    final problems = <bool>[
+      nameMissing,
+      past,
+      placeMissing,
+    ].where((p) => p).length;
     final showErrors = _tried && problems > 0;
     if (_saving) {
       return LivePage(
@@ -126,7 +136,9 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                         ? l10n.eventCreateFixBody
                         : nameMissing
                         ? l10n.eventCreateNameMissing
-                        : l10n.eventCreateFixTime),
+                        : past
+                        ? l10n.eventCreateFixTime
+                        : l10n.eventCreateLocationMissing),
               ),
             ),
           AppTextField(
@@ -161,12 +173,23 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
             ],
           ),
           const SizedBox(height: AppSpaceTokens.s12),
-          AppTextField(
-            label: l10n.eventCreateLocation,
-            controller: _where,
-            hintText: l10n.eventCreateLocationHint,
-            textCapitalization: TextCapitalization.words,
-          ),
+          if (online)
+            AppBannerRow(
+              icon: AppIcons.globe,
+              title: l10n.eventOnline,
+              message: l10n.eventCreateOnlineOnly,
+            )
+          else
+            AppTextField(
+              label: l10n.eventCreateLocation,
+              controller: _where,
+              hintText: l10n.eventCreateLocationHint,
+              textCapitalization: TextCapitalization.words,
+              errorText: _tried && placeMissing
+                  ? l10n.eventCreateLocationMissing
+                  : null,
+              onChanged: (_) => setState(() {}),
+            ),
           const SizedBox(height: AppSpaceTokens.s12),
           UnderlineSelect(
             label: l10n.eventCreateWeek,
@@ -233,18 +256,34 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     setState(() => _week = weeks.where((w) => w.id == picked).firstOrNull);
   }
 
+  /// The typed `Venue, City`, split at its last comma; null until both
+  /// parts are there.
+  ({String venue, String city})? get _place {
+    final where = _where.text.trim();
+    final cut = where.lastIndexOf(',');
+    if (cut < 0) return null;
+    final venue = where.substring(0, cut).trim();
+    final city = where.substring(cut + 1).trim();
+    if (venue.isEmpty || city.isEmpty) return null;
+    return (venue: venue, city: city);
+  }
+
   Future<void> _publish(DateTime now) async {
     final name = _name.text.trim();
     final startsAt = _startsAt(now);
+    final viewer = ref.read(signedInViewerProvider).value;
+    final online = !(viewer?.canSetEventVenue ?? true);
+    final place = _place;
     setState(() {
       _tried = true;
       _serverError = null;
     });
     if (name.isEmpty || !startsAt.isAfter(now)) return;
-    final where = _where.text.trim();
-    final cut = where.lastIndexOf(',');
-    final venue = cut < 0 ? where : where.substring(0, cut).trim();
-    final city = cut < 0 ? '' : where.substring(cut + 1).trim();
+    if (!online && place == null) return;
+    // The venue's country is the account's own, else the device's region.
+    final country = viewer?.country.isNotEmpty ?? false
+        ? viewer!.country
+        : ref.read(deviceRegionProvider) ?? '';
     setState(() => _saving = true);
     try {
       final event = await ref
@@ -252,8 +291,10 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           .create(
             title: name,
             startsAt: startsAt,
-            venue: venue,
-            city: city,
+            venue: place?.venue ?? '',
+            city: place?.city ?? '',
+            country: online ? '' : country,
+            online: online,
             fashionWeekId: _week?.id,
           );
       ref.invalidate(eventsListProvider);

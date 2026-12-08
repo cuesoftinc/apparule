@@ -7,6 +7,8 @@ export interface ExploreFilters {
   q?: string;
   tags?: string[];
   price_band?: "budget" | "mid" | "premium";
+  /** The currency a band is read in; a band without one filters nothing. */
+  price_currency?: string;
   /** Turnaround-time chip (pages.md B2): only posts deliverable within N days. */
   max_turnaround_days?: number;
   /**
@@ -33,13 +35,14 @@ export const feedRepo = {
       `/v1/feed${query({ tab, cursor, limit: limit?.toString() })}`,
     ),
 
-  /** GET /api/v1/explore?q&tags&price_band&max_turnaround_days&near_me */
+  /** GET /api/v1/explore?q&tags&price_band&price_currency&max_turnaround_days&near_me */
   explore: (filters: ExploreFilters = {}, cursor?: string) =>
     apiFetch<Page<Post>>(
       `/v1/explore${query({
         q: filters.q,
         tags: filters.tags?.join(","),
         price_band: filters.price_band,
+        price_currency: filters.price_currency,
         max_turnaround_days: filters.max_turnaround_days?.toString(),
         near_me: filters.near_me ? "1" : undefined,
         cursor,

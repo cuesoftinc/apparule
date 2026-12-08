@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Public Child Safety Standards page at `/child-safety`.
+- Posts publish and ask for review through the API in store builds.
+- A post sends its measurement snapshot only where the server accepts one.
+- Web boost offers a currency choice when the advertiser has none.
 - Store reviewers sign in with a review address and a fixed code.
 - The store review account can design but never takes payouts.
 - `GET /me` says whether the account takes payouts.
@@ -200,6 +204,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The app reads the signed-in account from the API, never a sample persona.
+- Ads, Boost, Go Live and Everyone stories open only to adult designers.
+- Ads and boosts reach the account’s own country, never an assumed one.
+- Web prices and Discover bands use the API’s exchange rates.
+- Location, venue and address forms preselect no country.
+- A post without a price names no currency.
 - Account deletion erases order addresses, measurements and payer details.
 - Reports never delay a deletion; kept report previews last 30 days.
 - Privacy and terms links open the Apparule pages.

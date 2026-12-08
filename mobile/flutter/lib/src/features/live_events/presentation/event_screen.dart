@@ -13,6 +13,7 @@ import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_calendar.dart';
@@ -104,7 +105,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     };
     final overlay = ref.watch(followGraphControllerProvider);
     final follows = overlay[event.host] ?? event.hostFollowed;
+    final liveOn = ref.capabilityOn(Capability.live);
     final banner = switch (status) {
+      EventStatus.live when !liveOn => const SizedBox.shrink(),
       EventStatus.live => AppBannerRow(
         icon: AppIcons.bell,
         title: l10n.eventLiveBannerTitle,
@@ -128,6 +131,13 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       ButtonKind actionKind,
       VoidCallback? action,
     ) = switch (status) {
+      // No live on this deployment: nothing to watch, so the foot offers
+      // the other events instead.
+      EventStatus.live when !liveOn => (
+        l10n.eventFindOthers,
+        ButtonKind.secondary,
+        () => unawaited(const EventsRoute().push<void>(context)),
+      ),
       EventStatus.live => (
         l10n.eventWatchLive,
         ButtonKind.primary,
@@ -262,9 +272,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                         ? null
                         : follows,
                     onPressed: () => unawaited(
-                      PublicProfileRoute(username: event.host).push<void>(
-                        context,
-                      ),
+                      PublicProfileRoute(
+                        username: event.host,
+                      ).push<void>(context),
                     ),
                     onFollowTap: () => unawaited(
                       runAction(

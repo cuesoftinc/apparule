@@ -201,6 +201,9 @@ type NewReel struct {
 // InsertReel writes the post (processing), its one video row and the
 // transcode job; the job id is returned by the caller's NewReel.
 func InsertReel(ctx context.Context, tx pgx.Tx, r NewReel) error {
+	if r.BasePriceCents != nil && r.Currency == "" {
+		return ErrPriceWithoutCurrency
+	}
 	if r.StyleTags == nil {
 		r.StyleTags = []string{}
 	}

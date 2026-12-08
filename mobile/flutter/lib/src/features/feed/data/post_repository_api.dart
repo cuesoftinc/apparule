@@ -1,29 +1,29 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
-import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
 /// The real post, feed and comment calls over `/api/v1` (api.md §5): feed,
-/// explore, post, like, save, follow, comments, report, saved and a
-/// designer's posts. The API has no endpoint yet for stories, comment
-/// likes, comment replies, the liked list,
-/// publishing (the media-ticket upload needs the picked bytes) or the
-/// review appeal; those answer from [_fallback] until the backend adds them.
+/// explore, post, like, save, follow, comments, report, saved, a designer's
+/// posts, the composer publish and the review appeal.
 /// A profile header is the real `GET /profiles/{username}`: a designer's
 /// bio, city and counts, a regular account's bio, city and following count.
 class PostRepositoryApi implements PostRepository {
-  PostRepositoryApi({required this._dio, required this._fallback});
+  PostRepositoryApi({required Dio dio, MediaUploader? uploader})
+    : _dio = dio,
+      _uploader = uploader ?? MediaUploader(dio);
 
   static const int _pageLimit = 100;
   static const int _maxPages = 5;
 
   final Dio _dio;
-  final PostRepository _fallback;
+  final MediaUploader _uploader;
 
   /// Every item of a cursor-paged list, following `next_cursor` up to
   /// [_maxPages] pages.
@@ -270,32 +270,53 @@ class PostRepositoryApi implements PostRepository {
   static String? _cityOf(Object? location) =>
       location is Map<String, dynamic> ? location['city'] as String? : null;
 
-  // -- No endpoint yet --------------------------------------------------------
+  // -- Composer ---------------------------------------------------------------
 
-  @override
-  Future<List<StoryRailEntry>> storyRail() => _fallback.storyRail();
-
-  @override
-  Future<void> markStorySeen(String username) =>
-      _fallback.markStorySeen(username);
-
-  @override
-  Future<List<Post>> likedPosts() => _fallback.likedPosts();
-
+  /// Uploads every photo in one composer batch (the gate judges them on the
+  /// way in), then `POST /posts` with the ready media ids in order. A refused
+  /// photo throws `MediaRefusedException` before anything is published.
+  /// [snapshotSessionId] goes out as `snapshot_session_id`; the composer
+  /// passes one only while the capabilities report says `posts_snapshot`
+  /// (D95), which no server says today.
   @override
   Future<Post> createPost({
     required String caption,
     required List<PostMedia> media,
     String? snapshotSessionId,
-  }) => _fallback.createPost(
-    caption: caption,
-    media: media,
-    snapshotSessionId: snapshotSessionId,
-  );
+  }) async {
+    if (media.isEmpty || media.length > 10) {
+      throw ArgumentError.value(media.length, 'media', 'Posts carry 1-10');
+    }
+    final ids = await _uploader.uploadAll(<UploadSource>[
+      for (final item in media) UploadSource(item.url),
+    ]);
+    final response = await mapApiErrors(
+      () => _dio.post<Map<String, dynamic>>(
+        '/api/v1/posts',
+        data: <String, Object?>{
+          'caption': caption,
+          'snapshot_session_id': ?snapshotSessionId,
+          'media': <Map<String, Object?>>[
+            for (final (index, item) in media.indexed)
+              <String, Object?>{
+                'media_id': ids[index],
+                'alt_text': item.altText,
+              },
+          ],
+        },
+      ),
+    );
+    return _post(response.data!);
+  }
 
+  /// `POST /media/appeals`: asking again for the same photo answers 200.
   @override
-  Future<void> askForReview(String appealToken) =>
-      _fallback.askForReview(appealToken);
+  Future<void> askForReview(String appealToken) => mapApiErrors(
+    () => _dio.post<void>(
+      '/api/v1/media/appeals',
+      data: <String, Object?>{'appeal_token': appealToken},
+    ),
+  );
 
   // -- JSON ------------------------------------------------------------------
 
@@ -304,6 +325,8 @@ class PostRepositoryApi implements PostRepository {
 
   static Post _post(Map<String, dynamic> json) {
     final designer = json['designer'] as Map<String, dynamic>;
+    // A price is read only in the currency the server names; none is assumed.
+    final currency = json['currency'] as String? ?? '';
     return Post(
       id: json['id'] as String,
       designer: PostDesigner(
@@ -329,8 +352,10 @@ class PostRepositoryApi implements PostRepository {
       likeCount: json['like_count'] as int? ?? 0,
       commentCount: json['comment_count'] as int? ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String),
-      basePriceCents: json['base_price_cents'] as int?,
-      currency: json['currency'] as String,
+      basePriceCents: currency.isEmpty
+          ? null
+          : json['base_price_cents'] as int?,
+      currency: currency,
       turnaroundDays: json['turnaround_days'] as int? ?? 0,
       liked: json['liked'] as bool? ?? false,
       saved: json['saved'] as bool? ?? false,

@@ -16,9 +16,10 @@ export interface Place {
   venue: Venue;
 }
 
+/** A new event's place: nothing named, no country assumed (C72). */
 export const NO_PLACE: Place = {
   online: false,
-  venue: { name: "", city: "", country: "Nigeria" },
+  venue: { name: "", city: "", country: "" },
 };
 
 export function placeLabel(place: Place): string {
@@ -35,7 +36,10 @@ function PlaceForm({
 }) {
   const [online, setOnline] = useState(initial.online);
   const [venue, setVenue] = useState(initial.venue);
-  const ready = online || venue.name.trim() !== "";
+  // A venue needs its name, city and country, as the API does.
+  const ready =
+    online ||
+    [venue.name, venue.city, venue.country].every((v) => v.trim() !== "");
   return (
     <form
       className="flex flex-col gap-3"

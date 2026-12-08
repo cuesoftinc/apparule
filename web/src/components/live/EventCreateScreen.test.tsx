@@ -100,6 +100,10 @@ describe("EventCreateScreen", () => {
     const place = screen.getByRole("dialog", { name: "Location" });
     await user.type(within(place).getByLabelText("Venue"), "Landmark Centre");
     await user.type(within(place).getByLabelText("City"), "Lagos");
+    // No country is assumed: Done waits until one is named.
+    expect(within(place).getByLabelText("Country")).toHaveValue("");
+    expect(within(place).getByRole("button", { name: "Done" })).toBeDisabled();
+    await user.type(within(place).getByLabelText("Country"), "Nigeria");
     await user.click(within(place).getByRole("button", { name: "Done" }));
     await user.click(screen.getByRole("button", { name: /^Fashion Week/ }));
     await user.click(

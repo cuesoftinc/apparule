@@ -18,9 +18,17 @@ import { RunwayVideo } from "./RunwayVideo";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
+import { ChildSafetyPage } from "./ChildSafetyPage";
 import { DeleteAccountPage } from "./DeleteAccountPage";
 import { PublicPage } from "./PublicPage";
-import { FactList, InfoCard, LinkList, Steps, TextLink } from "./PublicParts";
+import {
+  FactList,
+  InfoCard,
+  LinkList,
+  Options,
+  Steps,
+  TextLink,
+} from "./PublicParts";
 import { SupportPage } from "./SupportPage";
 import {
   DESIGNER_FEATURES,
@@ -298,6 +306,7 @@ const PARTS: Record<string, ReactElement> = {
     </InfoCard>
   ),
   Steps: <Steps steps={["One", "Two"]} />,
+  Options: <Options options={["One", "Two"]} />,
   FactList: <FactList facts={[{ title: "Title", body: "Body" }]} />,
   TextLink: (
     <TextLink href="mailto:hello@cuesoft.io">hello@cuesoft.io</TextLink>
@@ -310,6 +319,7 @@ const PARTS: Record<string, ReactElement> = {
       ]}
     />
   ),
+  ChildSafetyPage: <ChildSafetyPage />,
   DeleteAccountPage: <DeleteAccountPage />,
   SupportPage: <SupportPage />,
 };

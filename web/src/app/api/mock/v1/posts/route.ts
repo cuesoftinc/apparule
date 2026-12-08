@@ -16,6 +16,7 @@ interface PostBody {
   caption?: string;
   style_tags?: string[];
   base_price_cents?: number | null;
+  price?: { amount_minor: number; currency: string };
   turnaround_days?: number;
   media?: { url?: string; media_id?: string; alt_text: string }[];
   look_post_id?: string;
@@ -93,7 +94,10 @@ export async function POST(request: Request) {
     const post = store.createPost(username, {
       caption: body.caption ?? "",
       style_tags: body.style_tags ?? [],
-      base_price_cents: body.base_price_cents ?? null,
+      base_price_cents: body.price
+        ? body.price.amount_minor
+        : (body.base_price_cents ?? null),
+      currency: body.price?.currency,
       turnaround_days: body.turnaround_days ?? 14,
       media: (body.media ?? []).map((m) => ({
         url: m.url ?? `/api/mock/v1/media/${m.media_id}`,

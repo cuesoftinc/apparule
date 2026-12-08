@@ -436,6 +436,33 @@ describe("BudgetStep (AD9)", () => {
     expect(await screen.findByText("Minimum 10")).toBeInTheDocument();
   });
 
+  it("a card with no currency of the account's own asks for one before any amount", async () => {
+    const user = userEvent.setup();
+    rateCard.mockImplementation((currency?: string) =>
+      Promise.resolve(
+        currency
+          ? { ...fixtureRateCard, currency }
+          : {
+              ...fixtureRateCard,
+              currency: "",
+              placements: [],
+              min_budget_minor: 0,
+            },
+      ),
+    );
+    mount(<BudgetStep />);
+    const choose = await screen.findByRole("button", {
+      name: "Currency, Choose a currency",
+    });
+    expect(screen.queryByRole("textbox", { name: /Budget/ })).toBeNull();
+    await user.click(choose);
+    await user.click(screen.getByRole("radio", { name: /Dollar/ }));
+    expect(
+      await screen.findByRole("button", { name: "Currency, US Dollar ($)" }),
+    ).toBeInTheDocument();
+    expect(rateCard).toHaveBeenLastCalledWith("USD");
+  });
+
   it("a start day that is not before the end day is refused", async () => {
     window.sessionStorage.setItem(
       "apparule.ads.draft",

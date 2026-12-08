@@ -1,10 +1,14 @@
 import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/site";
-import { DELETE_ACCOUNT_PATH, SUPPORT_PATH } from "@/lib/support";
+import {
+  CHILD_SAFETY_PATH,
+  DELETE_ACCOUNT_PATH,
+  SUPPORT_PATH,
+} from "@/lib/support";
 
 /**
  * Public surface only: the home page, the public Scalar API reference, and
- * the support and account-deletion pages the store listings link to. Auth (/signin) and app (/dashboard/*) routes stay out by design;
+ * the support, account-deletion and child safety pages the store listings link to. Auth (/signin) and app (/dashboard/*) routes stay out by design;
  * /p/* permalinks are runtime content, not build-time marketing routes.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -18,6 +22,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: absoluteUrl(DELETE_ACCOUNT_PATH),
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
+    {
+      url: absoluteUrl(CHILD_SAFETY_PATH),
       changeFrequency: "monthly",
       priority: 0.3,
     },

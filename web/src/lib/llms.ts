@@ -23,6 +23,7 @@ import {
 import { isOpenSourceEdition } from "@/lib/edition";
 import { absoluteUrl, siteUrl } from "@/lib/site";
 import {
+  CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
   HELP_CENTRE_URL,
   SUPPORT_EMAIL,
@@ -105,6 +106,11 @@ function pages(): Entry[] {
       absoluteUrl(DELETE_ACCOUNT_PATH),
       "how to delete an account and its data, and what is kept",
     ],
+    [
+      "Child Safety Standards",
+      absoluteUrl(CHILD_SAFETY_PATH),
+      "the standards against child sexual abuse and exploitation, how to report and the child safety contact",
+    ],
   ];
   return [...common, ...openSource, ...rest];
 }
@@ -138,7 +144,7 @@ function legalLinks(): Entry[] {
   if (!privacy || !terms)
     throw new Error("llms.txt: the footer's legal links moved");
   return [
-    ["Privacy Policy", privacy.href, "the Apparule privacy policy"],
+    ["Privacy Notice", privacy.href, "the Apparule privacy notice"],
     ["Terms of Use", terms.href, "the Apparule terms of use"],
   ];
 }

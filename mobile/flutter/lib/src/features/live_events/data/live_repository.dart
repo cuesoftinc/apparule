@@ -59,6 +59,10 @@ abstract class EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+
+    /// An online event carries no venue: its venue, city and country are not
+    /// sent.
+    bool online = false,
   });
 
   /// Usernames going to an event.

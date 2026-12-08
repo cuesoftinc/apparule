@@ -4,6 +4,7 @@
 // show the currency symbol (C60). Fixed content: the landing makes no network
 // call.
 import {
+  CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
   PRIVACY_NOTICE_URL,
   SUPPORT_PATH,
@@ -379,7 +380,7 @@ export const TRUST_CHECKS = [
 ] as const;
 
 // Footer links reuse the targets the site already links to (the legal
-// pages, the docs, the support and deletion pages).
+// pages, the docs, the support, deletion and child safety pages).
 export const FOOTER = {
   tagline: "Fashion that fits you, made to measure by designers.",
   columns: [
@@ -406,6 +407,7 @@ export const FOOTER = {
         { label: "Help centre", href: "https://cuesoft.gitbook.io/apparule" },
         { label: "Contact us", href: SUPPORT_PATH },
         { label: "Delete my account", href: DELETE_ACCOUNT_PATH },
+        { label: "Child safety", href: CHILD_SAFETY_PATH },
       ],
     },
   ],
