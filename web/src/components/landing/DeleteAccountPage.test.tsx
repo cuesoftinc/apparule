@@ -150,9 +150,14 @@ describe("Delete Your Apparule Account", () => {
       /func TestAReportedAccountIsPurgedOnTimeAndItsReportsKeepWhatTheyNeed/,
     ],
     [
-      "the copies it holds as evidence are deleted within 30 days of the report",
+      "the report keeps your name, what it names and the copies it holds as evidence for no more than 30 days from the report",
       "api/common/internal/repository/report_subjects.go",
-      /const EvidenceHoldDays = 30/,
+      /r\.created_at <= now\(\) - make_interval\(days => \$1\)[^`]*`, EvidenceHoldDays\)/,
+    ],
+    [
+      "then stays without them",
+      "api/common/internal/repository/report_subjects.go",
+      /UPDATE report r SET subject_preview = '\{"text": ""\}'\s+WHERE r\.subject_erased/,
     ],
     [
       "we also end Apparule’s access to your Apple ID",

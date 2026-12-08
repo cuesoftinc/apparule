@@ -37,7 +37,7 @@ describe("DeleteAccountPane", () => {
       "anonymous Deleted user",
       "messages stay until 30 days after it closes",
       "Reports others made about you stay as safety records",
-      "evidence copies are deleted within 30 days",
+      "their evidence for no more than 30 days from the report",
       "Server logs last up to 30 days",
     ])
       expect(note).toContain(words);

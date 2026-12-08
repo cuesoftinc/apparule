@@ -137,14 +137,14 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
     ],
   ],
   reports: [
-    // A report never holds the purge back: it is marked, and keeps its preview while under review.
+    // A report never holds the purge back: it is marked, and keeps its preview and evidence for at most 30 days from the report.
     [
       PURGE,
       /\{"reports", `UPDATE report r SET subject_erased = true FROM account a WHERE a\.id = \$1::uuid AND ` \+ aboutAccount/,
     ],
     [
       "api/common/internal/repository/report_subjects.go",
-      /UPDATE report r SET subject_preview = '\{"text": ""\}'\s+WHERE r\.subject_erased AND r\.subject_preview <> '\{"text": ""\}'::jsonb AND r\.status <> 'open'/,
+      /UPDATE report r SET subject_preview = '\{"text": ""\}'\s+WHERE r\.subject_erased AND r\.subject_preview <> '\{"text": ""\}'::jsonb\s+AND \(r\.created_at <= now\(\) - make_interval\(days => \$1\)\s+OR r\.status <> 'open' AND NOT EXISTS [^`]*h\.held_until > now\(\)\)\)`, EvidenceHoldDays\)/,
     ],
     [
       "api/common/internal/sweep/social_retention.go",
@@ -153,6 +153,14 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
     [
       DELETION_TESTS,
       /func TestAReportedAccountIsPurgedOnTimeAndItsReportsKeepWhatTheyNeed/,
+    ],
+    [
+      DELETION_TESTS,
+      /func TestAnOpenReportAboutAPurgedAccountIsBlankedAt30Days/,
+    ],
+    [
+      DELETION_TESTS,
+      /func TestAClosedReportAboutAPurgedAccountKeepsItsPreviewOnlyWhileHeldWithin30Days/,
     ],
     [
       "api/common/internal/repository/report_subjects.go",
@@ -200,9 +208,8 @@ const WORDS: Record<string, string[]> = {
   ],
   threads: ["deleted 30 days after it closes"],
   reports: [
-    "Until its review ends, a report keeps what it names",
-    "without your name or what you posted",
-    "deleted within 30 days of the report",
+    "For its review, a report keeps your name, what it names and the copies it holds as evidence for no more than 30 days from the report",
+    "stays without your name or what you posted",
   ],
   copies: ["no more than 30 days", "up to 7 more days"],
 };
@@ -218,8 +225,7 @@ const SHORT_WORDS: Record<string, string[]> = {
   threads: ["stay until 30 days after it closes"],
   reports: [
     "stay as safety records",
-    "without your name once their review ends",
-    "evidence copies are deleted within 30 days",
+    "keeping your name, what they name and their evidence for no more than 30 days from the report",
   ],
   copies: ["up to 30 days", "up to 7 more days"],
 };

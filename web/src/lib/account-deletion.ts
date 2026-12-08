@@ -59,8 +59,8 @@ export const KEPT = {
   reports: {
     title: "Safety reports",
     short:
-      "Reports others made about you stay as safety records, without your name once their review ends, and their evidence copies are deleted within 30 days.",
-    body: "Reports other people made about you stay as safety records. Until its review ends, a report keeps what it names, and then it stays without your name or what you posted. The copies a report holds as evidence are deleted within 30 days of the report.",
+      "Reports others made about you stay as safety records, keeping your name, what they name and their evidence for no more than 30 days from the report.",
+    body: "Reports other people made about you stay as safety records. For its review, a report keeps your name, what it names and the copies it holds as evidence for no more than 30 days from the report, and then it stays without your name or what you posted.",
   },
   copies: {
     title: "Short-lived copies",

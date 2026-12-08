@@ -110,7 +110,7 @@ export const DELETE_PAGE = {
       },
       {
         title: "Reports don’t delay it",
-        body: "A report about your account or what you posted doesn’t delay the deletion. The report keeps what its review needs until the review ends, and the copies it holds as evidence are deleted within 30 days of the report.",
+        body: "A report about your account or what you posted doesn’t delay the deletion. For its review, the report keeps your name, what it names and the copies it holds as evidence for no more than 30 days from the report, then stays without them.",
       },
       {
         title: "Apple sign-in is ended",
