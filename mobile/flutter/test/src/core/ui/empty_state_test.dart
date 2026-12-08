@@ -313,6 +313,12 @@ void main() {
             'commissioned.',
         null,
       ),
+      EmptyStateKind.earningsLedgerUnpaid: (
+        'No activity yet',
+        'This account doesn’t take requests, so no payouts or escrow holds '
+            'will show up here.',
+        null,
+      ),
       EmptyStateKind.yourBody: (
         'No 3D body yet',
         'Take your measurements to build one.',

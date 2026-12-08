@@ -80,8 +80,40 @@ void main() {
     expect(buttonEnabled(tester, 'Save Payout Account'), isFalse);
   });
 
-  testWidgets('an account the API never pays says so, with the inputs off '
-      'and no Retry or Save', (tester) async {
+  void expectOnlyUnavailable(WidgetTester tester) {
+    expect(
+      find.text('Payout details can’t be added to this account.'),
+      findsOneWidget,
+    );
+    expect(find.text('Payout Account'), findsWidgets);
+    expect(
+      find.textContaining('Requests pay out to this account'),
+      findsNothing,
+    );
+    expect(find.byType(AppSelectField), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Paystack'), findsNothing);
+    expect(find.text('Checking with your bank…'), findsNothing);
+    expect(find.text('Retry Verification'), findsNothing);
+    expect(find.text('Save Payout Account'), findsNothing);
+  }
+
+  testWidgets('opened by its address, an account the API never pays sees '
+      'only the unavailable sentence', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const PayoutAccountScreen(),
+      earningsRepository: _NeverPaidStatus(),
+    );
+    await tester.pumpAndSettle();
+
+    expectOnlyUnavailable(tester);
+  });
+
+  testWidgets('a refused submit leaves only the unavailable sentence, with '
+      'no inputs, Retry or Save', (tester) async {
     tester.view.physicalSize = const Size(390, 1800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -94,18 +126,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '0123456789');
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Payout details can’t be added to this account.'),
-      findsOneWidget,
-    );
-    expect(find.text('Checking with your bank…'), findsNothing);
-    expect(find.text('Retry Verification'), findsNothing);
-    expect(find.text('Save Payout Account'), findsNothing);
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
-    expect(
-      tester.widget<AppSelectField>(find.byType(AppSelectField)).onPressed,
-      isNull,
-    );
+    expectOnlyUnavailable(tester);
   });
 
   for (final variant in screenVariants) {
@@ -134,4 +155,16 @@ class _NeverPaid extends EarningsRepositoryFake {
       Future<BankResolution>.error(
         const EarningsException(EarningsErrorCode.payoutsUnavailable),
       );
+}
+
+/// The store review account as `GET /me` reads it: designer, never paid.
+class _NeverPaidStatus extends EarningsRepositoryFake {
+  _NeverPaidStatus()
+    : super(viewer: 'maisonadaora', resolveDelay: Duration.zero);
+
+  @override
+  Future<DesignerStatus> status() async => (await super.status()).copyWith(
+    payoutAccount: null,
+    payoutsAvailable: false,
+  );
 }

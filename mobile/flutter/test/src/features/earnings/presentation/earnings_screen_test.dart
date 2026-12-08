@@ -132,6 +132,34 @@ void main() {
     expect(find.textContaining('requests stay locked'), findsNothing);
   });
 
+  testWidgets('an account the API never pays with no history is promised '
+      'no commissions in the empty ledger', (tester) async {
+    await pump(
+      tester,
+      repository: _NeverPaid(
+        viewer: 'iyabo.asooke',
+        now: () => pinned,
+        resolveDelay: Duration.zero,
+      ),
+    );
+
+    expect(
+      find.text(
+        'Payouts aren’t available on this account, so its looks don’t take '
+        'requests.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'This account doesn’t take requests, so no payouts or escrow holds '
+        'will show up here.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('once you are commissioned'), findsNothing);
+  });
+
   testWidgets('non-designers get the become-a-designer empty state '
       '(web parity)', (tester) async {
     await pump(tester, viewer: 'temi.adeyemi');
