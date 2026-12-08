@@ -127,6 +127,12 @@ test.describe("the open item is marked beside its list", () => {
       await expect(
         rows.locator("svg.lucide-chevron-right:visible"),
       ).toHaveCount(0);
+      // a status filter opens its own first campaign, marked in the list
+      await page.getByRole("button", { name: "Ended", exact: true }).click();
+      await expect(rows.first()).toHaveAttribute("aria-current", "true");
+      await expect(page.getByTestId("campaign-detail")).toContainText(
+        await rows.first().locator("span.truncate").first().innerText(),
+      );
     });
   }
 

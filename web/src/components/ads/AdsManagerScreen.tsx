@@ -145,7 +145,9 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
   const campaigns = ready ? state.data.campaigns : [];
   const stats = ready ? state.data.stats : null;
   const visible = campaigns.filter((c) => matchesFilter(c.status, filter));
-  const detailId = selectedId ?? campaigns[0]?.id;
+  // The index opens the first campaign the filter shows, so the open
+  // campaign is always a marked row of the list beside it.
+  const detailId = selectedId ?? visible[0]?.id;
 
   return (
     <AppPage fill className="max-md:px-4">
@@ -217,7 +219,8 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                     aria-label="Campaigns"
                   >
                     {visible.length === 0 ? (
-                      <li className="px-3 py-6 text-center text-body text-text-2">
+                      // from 880 the pane beside the list says so
+                      <li className="px-3 py-6 text-center text-body text-text-2 min-[880px]:hidden">
                         No campaigns match this filter
                       </li>
                     ) : (
@@ -278,7 +281,19 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 id={detailId}
                 onChange={replaceCampaign}
               />
-            ) : null}
+            ) : (
+              <div
+                data-testid="campaign-detail"
+                data-state="filtered-out"
+                className="flex flex-1 flex-col items-center justify-center"
+              >
+                <AdsStateMessage
+                  kind="empty"
+                  title="No campaigns match this filter"
+                  body="Pick another status to see those campaigns."
+                />
+              </div>
+            )}
           </section>
         </div>
       </div>
