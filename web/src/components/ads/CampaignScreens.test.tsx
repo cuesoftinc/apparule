@@ -371,7 +371,7 @@ describe("AddBudgetScreen (AD14)", () => {
     render(<AddBudgetScreen id="camp-ankara-suit" />);
     await screen.findByDisplayValue("15,000");
     expect(
-      await screen.findByRole("button", { name: "Pay ₦16,125" }),
+      await screen.findByRole("button", { name: "Pay ₦16,125.00" }),
     ).toBeEnabled();
     expect(screen.queryByText(/Add at least/)).toBeNull();
   });
@@ -390,7 +390,9 @@ describe("AddBudgetScreen (AD14)", () => {
     expect(
       await screen.findByText("Add at least ₦15,000 to extend your ad."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pay ₦5,375" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Pay ₦5,375.00" }),
+    ).toBeDisabled();
   });
 
   it("adds the budget as a second charge with VAT and shows the result", async () => {
@@ -399,7 +401,7 @@ describe("AddBudgetScreen (AD14)", () => {
     render(<AddBudgetScreen id="camp-ankara-suit" />);
     await screen.findByDisplayValue("15,000");
     await user.click(
-      await screen.findByRole("button", { name: "Pay ₦16,125" }),
+      await screen.findByRole("button", { name: "Pay ₦16,125.00" }),
     );
     expect(update).toHaveBeenCalledWith("camp-ankara-suit", {
       budget_minor: 2_750_000,
@@ -418,7 +420,7 @@ describe("AddBudgetScreen (AD14)", () => {
     render(<AddBudgetScreen id="camp-ankara-suit" />);
     await screen.findByDisplayValue("15,000");
     await user.click(
-      await screen.findByRole("button", { name: "Pay ₦16,125" }),
+      await screen.findByRole("button", { name: "Pay ₦16,125.00" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t add the budget",

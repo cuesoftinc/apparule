@@ -101,6 +101,50 @@ function DropTarget({
   );
 }
 
+/** The cover stage's shape: portrait 4:5, as outfit photos are shot. */
+const STAGE_RATIO = 4 / 5;
+
+/**
+ * The cover from 744: the whole photo (never cropped, so no head is cut)
+ * in a 4:5 stage, with the Cover pill at the photo's own bottom-left
+ * corner, not on the empty band of a photo of another shape.
+ */
+function CoverStage({ src }: { src: string }) {
+  const [ratio, setRatio] = useState(STAGE_RATIO);
+  // the photo's inset inside the stage, as a share of the stage's sides
+  const insetX = ratio < STAGE_RATIO ? (1 - ratio / STAGE_RATIO) / 2 : 0;
+  const insetY = ratio > STAGE_RATIO ? (1 - STAGE_RATIO / ratio) / 2 : 0;
+  return (
+    <figure
+      data-testid="composer-stage"
+      className="relative hidden aspect-[4/5] w-full overflow-hidden rounded-[16px] bg-raised md:block"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        onLoad={(event) => {
+          const img = event.currentTarget;
+          if (img.naturalWidth > 0 && img.naturalHeight > 0)
+            setRatio(img.naturalWidth / img.naturalHeight);
+        }}
+        className="size-full object-contain"
+      />
+      <figcaption
+        data-testid="composer-cover-pill"
+        style={{
+          left: `calc(${(insetX * 100).toFixed(3)}% + 12px)`,
+          bottom: `calc(${(insetY * 100).toFixed(3)}% + 12px)`,
+        }}
+        className="absolute rounded-pill bg-media-pill px-3 py-1.5 text-caption font-semibold text-on-media"
+      >
+        Cover
+      </figcaption>
+    </figure>
+  );
+}
+
 export interface ComposerMediaHandle {
   /** Opens the file picker (Replace Photo). */
   open: () => void;
@@ -167,23 +211,9 @@ export const ComposerMedia = forwardRef<
         </>
       ) : (
         <>
-          {/* From 744 the cover fills the drop target's room, the photos
-              under it share the column's width. */}
-          <figure
-            data-testid="composer-stage"
-            className="relative hidden aspect-[408/350] w-full overflow-hidden rounded-[16px] bg-raised md:block"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
-            <img
-              src={photos[0].previewUrl}
-              alt=""
-              draggable={false}
-              className="size-full object-contain"
-            />
-            <figcaption className="absolute bottom-3 left-3 rounded-pill bg-media-pill px-3 py-1.5 text-caption font-semibold text-on-media">
-              Cover
-            </figcaption>
-          </figure>
+          {/* From 744 the cover, in the portrait 4:5 stage outfit photos
+              are shot in, over the photos that share the column's width. */}
+          <CoverStage key={photos[0].localId} src={photos[0].previewUrl} />
           <ul
             data-testid="composer-tiles"
             className="grid grid-cols-[repeat(auto-fill,110px)] gap-2 md:grid-cols-4 xl:grid-cols-5"

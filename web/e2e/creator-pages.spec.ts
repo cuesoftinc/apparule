@@ -150,6 +150,9 @@ interface PhotoReading {
   grid: Box;
   firstRow: Box[];
   paintedBottom: number;
+  /** The Cover pill and the cover photo's painted box inside the stage. */
+  pill: Box | null;
+  photo: Box | null;
 }
 
 const readPhotos = (page: Page) =>
@@ -178,7 +181,24 @@ const readPhotos = (page: Page) =>
       if (r.width > 0 && r.height > 0)
         paintedBottom = Math.max(paintedBottom, r.bottom);
     }
+    const pill = stage?.querySelector("figcaption");
+    const img = stage?.querySelector("img") as HTMLImageElement | null;
+    let photo = null;
+    if (img && img.naturalWidth > 0 && stage!.getBoundingClientRect().width) {
+      const s = img.getBoundingClientRect();
+      const scale = Math.min(
+        s.width / img.naturalWidth,
+        s.height / img.naturalHeight,
+      );
+      const w = img.naturalWidth * scale;
+      const h = img.naturalHeight * scale;
+      const left = s.left + (s.width - w) / 2;
+      const top = s.top + (s.height - h) / 2;
+      photo = { left, right: left + w, top, bottom: top + h, width: w };
+    }
     return {
+      pill: pill && pill.getBoundingClientRect().width > 0 ? box(pill) : null,
+      photo,
       column: box(column!),
       fields: box(fields!),
       stage:
@@ -196,6 +216,16 @@ function photoFaults(width: number, r: PhotoReading): string[] {
     out.push(
       `the cover is ${r.stage.width} wide in a ${r.column.width} column`,
     );
+  // the Cover pill sits on the photo, not on the stage's empty band
+  if (r.pill && r.photo) {
+    if (
+      r.pill.left < r.photo.left - 0.5 ||
+      r.pill.bottom > r.photo.bottom + 0.5
+    )
+      out.push(
+        `the Cover pill sits off the photo (pill ${Math.round(r.pill.left)},${Math.round(r.pill.bottom)}; photo ${Math.round(r.photo.left)},${Math.round(r.photo.bottom)})`,
+      );
+  } else if (r.stage) out.push("the cover stage has no Cover pill on a photo");
   const across = width >= 1280 ? 5 : 4;
   if (r.firstRow.length !== across)
     out.push(`${r.firstRow.length} photos across, expected ${across}`);
@@ -480,3 +510,28 @@ for (const { route } of PAGES) {
     expect(wrong).toEqual([]);
   });
 }
+
+// While the signed-in account is still being read, the desktop shell keeps
+// its rail and Post an Outfit draws its own loading frame in the content
+// area, not a full-window spinner [8 Dec 2026].
+test("1440 Post an Outfit loading keeps the rail and its own frame", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.route(/\/api\/mock\/v1\/me(\?.*)?$/, (route) =>
+    route.request().method() === "GET"
+      ? new Promise<void>(() => undefined)
+      : route.continue(),
+  );
+  await page.goto("/dashboard/create");
+  await expect(page.getByTestId("composer-loading")).toBeVisible();
+  await expect(page.locator('nav[aria-label="Primary"]:visible')).toHaveCount(
+    1,
+  );
+  const frame = await page.getByTestId("composer-loading").boundingBox();
+  const rail = await page
+    .locator('nav[aria-label="Primary"]:visible')
+    .boundingBox();
+  expect(frame!.x).toBeGreaterThanOrEqual(rail!.x + rail!.width);
+});

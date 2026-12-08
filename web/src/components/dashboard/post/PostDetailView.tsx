@@ -413,7 +413,7 @@ export function PostDetailView({
       </p>
       <Link
         href="/signin"
-        className="grid h-11 cursor-pointer place-items-center rounded-pill bg-accent text-body font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+        className="grid h-11 cursor-pointer place-items-center rounded-pill bg-accent text-body font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
       >
         Sign In to Request
       </Link>

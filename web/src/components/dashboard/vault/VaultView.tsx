@@ -249,7 +249,11 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
   const header = (
     <>
       <MeasurementsHeader onBack={back} className="flex md:hidden" />
-      <PageHeader title="Vault" hideOnPhone actions={<VaultHelpLink />} />
+      <PageHeader
+        title="Vault"
+        hideOnPhone
+        actions={<VaultHelpLink className="-mr-2" />}
+      />
     </>
   );
 
@@ -337,7 +341,8 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
               <Button
                 kind="link"
                 data-testid="vault-share"
-                className="self-start"
+                // its text, not its 16 px padding, on the column's edge
+                className="self-start md:-ml-4"
                 onClick={() => {
                   void navigator.clipboard
                     .writeText(measurementsShareText([...values.values()]))

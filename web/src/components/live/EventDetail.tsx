@@ -48,7 +48,7 @@ const PANE =
   "flex min-h-screen flex-col md:min-h-0 md:flex-1 min-[880px]:shrink-0 min-[880px]:grow";
 
 const FOOT =
-  "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-[15px] font-bold transition-colors duration-120 ease-standard motion-reduce:transition-none";
+  "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-[15px] font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none";
 
 /** Interested and Going: one tap answers, a second tap clears. */
 export function RsvpChips({
@@ -338,7 +338,7 @@ function EventBody({
               href={`/dashboard/live/${event.live.stream_id}`}
               className={clsx(
                 FOOT,
-                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
               Watch Live
@@ -348,7 +348,7 @@ function EventBody({
               href="/dashboard/live?show=replays"
               className={clsx(
                 FOOT,
-                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
               Watch Replay
@@ -375,7 +375,7 @@ function EventBody({
               }}
               className={clsx(
                 FOOT,
-                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
               Add to Calendar

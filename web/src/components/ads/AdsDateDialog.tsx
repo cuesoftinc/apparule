@@ -139,7 +139,7 @@ function RangeCalendar({
           type="button"
           onClick={onDone}
           disabled={end === null}
-          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
         >
           Done
         </button>

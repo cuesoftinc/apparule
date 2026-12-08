@@ -11,6 +11,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CommissionRequest } from "@/models";
 import { formatMoney, type MoneyOptions } from "@/lib/format";
+import { SELECTED_ROW } from "./selected-row";
 import { StatusPill } from "./StatusPill";
 
 export type RequestCardRole = "customer" | "designer";
@@ -45,8 +46,7 @@ export function RequestCard({
     "transition-colors duration-120 ease-standard motion-reduce:transition-none",
     href &&
       "cursor-pointer hover:bg-raised active:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-    selected &&
-      "min-[880px]:bg-accent-tint min-[880px]:hover:bg-accent-tint min-[880px]:active:bg-accent-tint",
+    selected && SELECTED_ROW,
     className,
   );
   const body = (

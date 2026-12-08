@@ -15,7 +15,11 @@ import clsx from "clsx";
 import { ChevronLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
-import { Bone, OrderDetailSkeleton } from "./OrdersSkeletons";
+import {
+  Bone,
+  OrderActionSkeleton,
+  OrderDetailSkeleton,
+} from "./OrdersSkeletons";
 
 /** The arrow button of a pane header: from 744 its glyph on the edge. */
 export const PANE_BACK =
@@ -82,7 +86,7 @@ export function OrderPane({
         >
           <ChevronLeft size={24} aria-hidden />
         </button>
-        <h2 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title">
+        <h2 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
           {title}
         </h2>
       </header>
@@ -99,7 +103,10 @@ export function OrderPane({
 /** The pane title's place while the order loads. */
 export function PaneTitleBone() {
   return (
-    <span className="flex h-[26px] items-center" aria-hidden>
+    <span
+      className="flex h-[26px] items-center md:h-[30px] min-[880px]:h-[26px]"
+      aria-hidden
+    >
       <Bone className="h-4 w-40 rounded-pill" />
     </span>
   );
@@ -121,6 +128,8 @@ export function OrderPaneLoading({
       drillIn={drillIn}
       backLabel={backLabel}
       testId="order-pane-loading"
+      // the order's own pane draws its main action under Progress
+      footer={drillIn ? undefined : <OrderActionSkeleton />}
     >
       <OrderDetailSkeleton />
     </OrderPane>

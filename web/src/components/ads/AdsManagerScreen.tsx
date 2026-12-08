@@ -41,7 +41,7 @@ function NewCampaignButton() {
   return (
     <Link
       href={NEW_CAMPAIGN}
-      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
     >
       <Plus size={18} aria-hidden />
       New Campaign
@@ -168,7 +168,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
         <div
           data-testid="ads-frame"
           className={clsx(
-            "flex min-h-0 w-full flex-1 min-[880px]:gap-8",
+            "relative flex min-h-0 w-full flex-1 min-[880px]:gap-8",
             // alone on its own route under 880 the detail's title is the
             // page's, at the page's top margin
             selectedId ? "min-[880px]:mt-6" : "md:mt-6",
@@ -215,7 +215,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                     ))}
                   </div>
                   <ul
-                    className="mt-4 flex flex-1 flex-col md:-mx-3"
+                    className="mt-4 flex flex-1 flex-col md:-mx-4"
                     aria-label="Campaigns"
                   >
                     {visible.length === 0 ? (
@@ -281,20 +281,25 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 id={detailId}
                 onChange={replaceCampaign}
               />
-            ) : (
-              <div
-                data-testid="campaign-detail"
-                data-state="filtered-out"
-                className="flex flex-1 flex-col items-center justify-center"
-              >
-                <AdsStateMessage
-                  kind="empty"
-                  title="No campaigns match this filter"
-                  body="Pick another status to see those campaigns."
-                />
-              </div>
-            )}
+            ) : null}
           </section>
+          {ready && !detailId ? (
+            // From 880 the filter's empty state is the page's: centred across
+            // the whole content area, as the Ads and Orders empty states are,
+            // not in the empty detail column beside a blank list.
+            <div
+              data-testid="campaign-detail"
+              data-state="filtered-out"
+              className="pointer-events-none absolute inset-0 hidden items-center justify-center min-[880px]:flex"
+            >
+              <AdsStateMessage
+                className="pointer-events-auto"
+                kind="empty"
+                title="No campaigns match this filter"
+                body="Pick another status to see those campaigns."
+              />
+            </div>
+          ) : null}
         </div>
       </div>
     </AppPage>

@@ -87,7 +87,10 @@ export function EditProfilePane() {
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton fields={4} />
+        <FormSkeleton
+          avatar
+          fields={designer ? ["line", "helper", "tall"] : ["line", "helper"]}
+        />
       ) : error || !account ? (
         <PaneError
           title="Couldn't load your profile"

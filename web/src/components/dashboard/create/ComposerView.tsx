@@ -76,6 +76,37 @@ function PhoneHeader() {
   );
 }
 
+/**
+ * Post an Outfit while the account loads: the page's own frame (headers,
+ * the picture and the field column) with skeleton blocks. The shell draws it
+ * too while the signed-in account is still being read.
+ */
+export function ComposerLoading() {
+  return (
+    <AppPage>
+      <PhoneHeader />
+      <ComposerHeader />
+      <PageBody className="px-4 pt-2 md:px-0 md:pt-0">
+        <div
+          aria-busy="true"
+          data-testid="composer-loading"
+          className={clsx(CREATOR_FORM_GRID, "gap-y-8")}
+        >
+          <Skeleton
+            kind="line"
+            className="aspect-[408/350] h-auto! rounded-[16px]!"
+          />
+          <div className="flex flex-col gap-4">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} kind="line" className="h-14! rounded-card!" />
+            ))}
+          </div>
+        </div>
+      </PageBody>
+    </AppPage>
+  );
+}
+
 export function ComposerView() {
   const { account, status } = useAuth();
   const router = useRouter();
@@ -100,29 +131,7 @@ export function ComposerView() {
   }, [paid, details.quote, update]);
 
   if (status === "loading" || !account) {
-    return (
-      <AppPage>
-        <PhoneHeader />
-        <ComposerHeader />
-        <PageBody className="px-4 pt-2 md:px-0 md:pt-0">
-          <div
-            aria-busy="true"
-            data-testid="composer-loading"
-            className={clsx(CREATOR_FORM_GRID, "gap-y-8")}
-          >
-            <Skeleton
-              kind="line"
-              className="aspect-[408/350] h-auto! rounded-[16px]!"
-            />
-            <div className="flex flex-col gap-4">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} kind="line" className="h-14! rounded-card!" />
-              ))}
-            </div>
-          </div>
-        </PageBody>
-      </AppPage>
-    );
+    return <ComposerLoading />;
   }
 
   // Creator-profile upsell for non-designers (pages.md B5).
@@ -248,9 +257,9 @@ export function ComposerView() {
                         onClick={() => composer.toggleTag(tag)}
                         className={clsx(
                           "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
-                          "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                          "transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none",
                           selected
-                            ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
+                            ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100"
                             : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
                         )}
                       >

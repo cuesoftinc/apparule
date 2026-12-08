@@ -70,26 +70,88 @@ function Actions({
   );
 }
 
-function Skeleton() {
+/** A text line's box at its line height, holding a bone of the given width. */
+function LineBone({ line, bone }: { line: string; bone: string }) {
+  return (
+    <span className={clsx("flex items-center", line)}>
+      <Bone className={clsx("h-3 rounded-pill", bone)} />
+    </span>
+  );
+}
+
+/**
+ * Loading. Under 744 the phone's blocks, then the actions; from 744 the
+ * loaded page's own frame (Status): the banner, the post row, the progress
+ * bars and step line, and from 1024 What Happens Next in the second column
+ * with the actions under it, each at its loaded place.
+ */
+function Skeleton({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
       aria-busy="true"
       aria-label="Loading"
-      className="flex flex-col pt-8 md:pt-0"
+      className="flex flex-col pt-8 md:pt-0 lg:grid lg:grid-cols-2 lg:gap-x-12"
     >
-      <Bone className="h-[74px] w-[min(353px,100%)] rounded-card" />
-      <div className="flex items-center gap-4 pt-4">
-        <Bone className="size-14 shrink-0 rounded-pill" />
-        <div className="flex flex-col gap-2">
-          <Bone className="h-3 w-[200px] rounded-pill" />
-          <Bone className="h-3 w-[140px] rounded-pill" />
+      <div className="flex min-w-0 flex-col">
+        <div className="flex flex-col md:hidden">
+          <Bone className="h-[74px] w-[min(353px,100%)] rounded-card" />
+          <div className="flex items-center gap-4 pt-4">
+            <Bone className="size-14 shrink-0 rounded-pill" />
+            <div className="flex flex-col gap-2">
+              <Bone className="h-3 w-[200px] rounded-pill" />
+              <Bone className="h-3 w-[140px] rounded-pill" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-3 pt-4">
+            <Bone className="h-3 w-[min(353px,100%)] rounded-pill" />
+            <Bone className="h-3 w-[min(303px,86%)] rounded-pill" />
+            <Bone className="h-3 w-[min(263px,74%)] rounded-pill" />
+          </div>
+        </div>
+        <div
+          data-testid="review-skeleton-wide"
+          className="hidden min-w-0 flex-col md:flex"
+        >
+          <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+            <Bone className="size-6 shrink-0 rounded-pill" />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <LineBone line="h-5" bone="w-48 max-w-full" />
+              <LineBone line="h-4" bone="w-64 max-w-full" />
+            </div>
+          </div>
+          <div className="flex items-center gap-3 pt-4">
+            <Bone className="size-20 shrink-0 rounded-card" />
+            <div className="flex min-w-0 flex-col">
+              <LineBone line="h-5" bone="w-40" />
+              <LineBone line="h-4" bone="w-56 max-w-full" />
+            </div>
+          </div>
+          <div className="flex gap-1.5 pt-4">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="h-[3px] flex-1 rounded-pill bg-border" />
+            ))}
+          </div>
+          <div className="pt-2.5">
+            <LineBone line="h-[18px]" bone="w-36" />
+          </div>
         </div>
       </div>
-      <div className="flex flex-col gap-3 pt-4">
-        <Bone className="h-3 w-[min(353px,100%)] rounded-pill" />
-        <Bone className="h-3 w-[min(303px,86%)] rounded-pill" />
-        <Bone className="h-3 w-[min(263px,74%)] rounded-pill" />
+      <div className="flex min-w-0 flex-col">
+        <div className="hidden flex-col md:flex">
+          <div className="pt-5 lg:pt-0">
+            <LineBone line="h-5 lg:h-[26px]" bone="w-36" />
+          </div>
+          <div className="flex flex-col gap-3 pt-3">
+            {["w-72", "w-64", "w-56"].map((w) => (
+              <div key={w} className="flex items-center gap-3">
+                <Bone className="size-5 shrink-0 rounded-md" />
+                <LineBone line="h-5" bone={`${w} max-w-full`} />
+              </div>
+            ))}
+          </div>
+        </div>
+        {children}
       </div>
     </div>
   );
@@ -201,8 +263,9 @@ export function UnderReviewView({ postId }: { postId: string }) {
         </div>
         {loading ? (
           <PageBody>
-            <Skeleton />
-            <Actions onBack={toProfile} loading />
+            <Skeleton>
+              <Actions onBack={toProfile} loading />
+            </Skeleton>
           </PageBody>
         ) : forbidden ? (
           <PageState className={PHONE_STATE}>

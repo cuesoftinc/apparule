@@ -12,6 +12,7 @@ import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/format";
 import type { ModerationAction, ModerationActionInput, Report } from "@/models";
+import { Bone } from "../settings/PaneParts";
 import { DialogAction } from "../vault/DialogAction";
 import { HeldMessages, MemberPicker, heldSenders } from "./HeldMessages";
 import {
@@ -245,6 +246,13 @@ function chatActionsFor(
   return actions;
 }
 
+/**
+ * The report's actions from 880: the pane's footer, after the audit trail,
+ * at the pane foot and in view as the report scrolls; its rule runs from
+ * one content edge of the pane to the other.
+ */
+const REPORT_ACTIONS =
+  "min-[880px]:sticky min-[880px]:bottom-0 min-[880px]:z-10 min-[880px]:order-last min-[880px]:mx-4 min-[880px]:mt-auto min-[880px]:border-t min-[880px]:border-border min-[880px]:bg-bg min-[880px]:px-0 min-[880px]:py-3";
 export function ReportDetail({
   report,
   onAct,
@@ -295,8 +303,9 @@ export function ReportDetail({
       aria-label={`Report: ${report.subject_id}`}
       data-testid="report-detail"
       // from 744 the section titles and rows meet the pane's content edge,
-      // as the Settings panes do; from 880 the actions stay at the pane foot
-      className="w-full max-w-[720px] px-4 pb-24 pt-[19px] md:px-0 md:pb-10 md:pt-0"
+      // as the Settings panes do; from 880 the article fills the pane and
+      // its actions are the pane's footer (REPORT_ACTIONS)
+      className="w-full max-w-[720px] px-4 pb-24 pt-[19px] md:px-0 md:pb-10 md:pt-0 min-[880px]:flex min-[880px]:max-w-none min-[880px]:flex-1 min-[880px]:flex-col min-[880px]:pb-0"
     >
       <SectionTitle>{detailHeading(report)}</SectionTitle>
       <Subject report={report} />
@@ -328,7 +337,10 @@ export function ReportDetail({
       {open && chatActions ? (
         <div
           data-testid="report-actions"
-          className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3"
+          className={clsx(
+            "grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3",
+            REPORT_ACTIONS,
+          )}
         >
           {chatActions.map((a) => (
             <DialogAction
@@ -357,7 +369,10 @@ export function ReportDetail({
       ) : open ? (
         <div
           data-testid="report-actions"
-          className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3 md:px-4 min-[880px]:sticky min-[880px]:bottom-0 min-[880px]:z-10 min-[880px]:border-t min-[880px]:border-border min-[880px]:bg-bg min-[880px]:py-3"
+          className={clsx(
+            "grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3 md:px-4",
+            REPORT_ACTIONS,
+          )}
         >
           {hide && hideAction ? (
             <DialogAction
@@ -427,5 +442,47 @@ export function ReportDetail({
         ))}
       </ol>
     </article>
+  );
+}
+
+/**
+ * The open report while the queue loads (from 880, beside the list): the
+ * section titles, the subject card and the Reporter Context rows where
+ * ReportDetail draws them.
+ */
+export function ReportSkeleton() {
+  const title = (w: string) => (
+    <div className="px-4 pb-2.5 pt-5">
+      <span className="flex h-5 items-center">
+        <Bone className={`h-3.5 rounded-pill ${w}`} />
+      </span>
+    </div>
+  );
+  return (
+    // the queue's skeleton announces the load; this one only draws it
+    <div
+      aria-hidden
+      data-testid="report-skeleton"
+      className="flex w-full flex-col"
+    >
+      {title("w-28")}
+      <Bone className="mx-4 mb-[7px] mt-[15px] h-80 w-[180px] rounded-[20px]" />
+      {title("w-36")}
+      <div className="mt-2">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex min-h-[68px] items-center gap-3.5 px-4">
+            <Bone className="size-6 shrink-0 rounded-md" />
+            <div className="flex min-w-0 flex-col gap-[3px]">
+              <span className="flex h-5 items-center">
+                <Bone className="h-3 w-24 rounded-pill" />
+              </span>
+              <span className="flex h-4 items-center">
+                <Bone className="h-3 w-48 rounded-pill" />
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

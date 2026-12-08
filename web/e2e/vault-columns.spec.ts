@@ -298,3 +298,76 @@ for (const width of [1280, 744]) {
     expect(await railCovered(page)).toBe(false);
   });
 }
+
+// The Your Measurements column keeps one left edge [8 Dec 2026]: its title,
+// the template pill, every row name and the Download My Data and Share
+// Measurements links start on it (no 4, 12 or 16 px of padding in); the page
+// header's Help ends on the content's right edge; every measurement row is
+// drawn in the page's own scroll (no inner box hiding rows).
+for (const width of [1440, 1024, 834, 744]) {
+  test(`${width} the measurements column keeps one edge and shows every row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    await page.goto("/dashboard/vault");
+    await expect(page.getByTestId("measurements-panel")).toBeVisible();
+    await expect(page.getByTestId("vault-share")).toBeVisible();
+    const r = await page.evaluate(() => {
+      const textLeft = (el: Element | null) => {
+        if (!el) return null;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().left;
+      };
+      const textRight = (el: Element | null) => {
+        if (!el) return null;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().right;
+      };
+      const panel = document.querySelector(
+        '[data-testid="measurements-panel"]',
+      )!;
+      const rows = [...panel.querySelectorAll('[data-testid^="measure-row-"]')];
+      const download = [...panel.querySelectorAll("a")].find(
+        (a) => a.textContent?.trim() === "Download My Data",
+      );
+      const content = document
+        .querySelector("[data-page-content]")!
+        .getBoundingClientRect();
+      const help = [...document.querySelectorAll("[data-page-header] a")].find(
+        (a) => a.textContent?.trim() === "Help",
+      );
+      const grid = panel.querySelector('[data-testid="vault-grid"]')!;
+      return {
+        title: textLeft(panel.querySelector("h2")),
+        names: rows.map((row) => textLeft(row.querySelector("span"))),
+        download: textLeft(download ?? null),
+        share: textLeft(document.querySelector('[data-testid="vault-share"]')),
+        help: textRight(help ?? null),
+        right: content.right,
+        clipped: grid.scrollHeight - grid.clientHeight,
+      };
+    });
+    const out: string[] = [];
+    const edge = r.title!;
+    const off = (label: string, x: number | null) => {
+      if (x === null || Math.abs(x - edge) > 1)
+        out.push(
+          `${label} starts ${x === null ? "nowhere" : Math.round(x - edge)} px off the column edge`,
+        );
+    };
+    r.names.forEach((x, i) => off(`row ${i + 1}`, x));
+    off("Download My Data", r.download);
+    off("Share Measurements", r.share);
+    if (r.names.length === 0) out.push("no measurement rows read");
+    if (r.help === null || Math.abs(r.help - r.right) > 1)
+      out.push(
+        `Help ends ${r.help === null ? "nowhere" : Math.round(r.right - r.help)} px short of the right edge`,
+      );
+    if (r.clipped > 0)
+      out.push(`${r.clipped} px of rows hidden in an inner scroll`);
+    expect(out).toEqual([]);
+  });
+}

@@ -197,8 +197,8 @@ export function BecomeDesignerPane() {
             </>
           )}
           {/* Under 744 the submit rests at the pane foot; from 744 it sits
-              under the form, as Payout Account's Continue does. */}
-          <div className="mt-auto pt-6 md:mt-0 md:pt-3">
+              12 px under the form, as Payout Account's Continue does. */}
+          <div className="mt-auto pt-6 md:mt-0 md:pt-0">
             <Button
               type="submit"
               kind={canSubmit || submitting ? "gradient-primary" : "quiet"}

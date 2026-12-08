@@ -60,7 +60,10 @@ export function AdsPageHeader({
       <Heading
         className={clsx(
           "text-body-lg font-bold text-text md:min-w-0 md:flex-1 md:truncate md:font-display md:font-semibold",
-          headingLevel === 1 ? "md:text-title-lg" : "md:text-title",
+          // a pane alone on its route under 880 is the page: Title/24
+          headingLevel === 1
+            ? "md:text-title-lg"
+            : "md:text-title-lg min-[880px]:text-title",
         )}
       >
         {title}
