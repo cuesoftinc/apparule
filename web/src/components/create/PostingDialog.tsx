@@ -144,8 +144,8 @@ export function PostingDialog({
           phase={
             job.phase === "failed"
               ? "failed"
-              : job.phase === "checking"
-                ? "checking"
+              : job.phase === "checking" || job.phase === "starting"
+                ? job.phase
                 : "uploading"
           }
           fraction={job.fraction}

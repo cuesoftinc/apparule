@@ -87,8 +87,11 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     final rsvp = _rsvp ?? event.rsvp;
     final starts = event.startsAt;
     final status = event.status;
+    final liveOn = ref.capabilityOn(Capability.live);
+    // No live on this deployment: the time line states when it started and
+    // says nothing about a stream.
     final timeLine = switch (status) {
-      EventStatus.live => l10n.eventLiveWhen(liveTime(starts)),
+      EventStatus.live when liveOn => l10n.eventLiveWhen(liveTime(starts)),
       EventStatus.ended => l10n.eventEndedWhen(
         liveDayYear(starts),
         liveTime(event.endsAt ?? starts),
@@ -105,7 +108,6 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     };
     final overlay = ref.watch(followGraphControllerProvider);
     final follows = overlay[event.host] ?? event.hostFollowed;
-    final liveOn = ref.capabilityOn(Capability.live);
     final banner = switch (status) {
       EventStatus.live when !liveOn => const SizedBox.shrink(),
       EventStatus.live => AppBannerRow(
@@ -181,14 +183,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 cover: livePicture(event.coverAsset),
                 onBack: () => leaveScreen(context),
                 backLabel: l10n.liveBack,
-                onMore: event.isHost
-                    ? null
-                    : () => unawaited(
-                        showReportSheet(
-                          context,
-                          ReportSubject(ReportSubjectKind.event, event.id),
-                        ),
-                      ),
+                onMore: event.isHost ? null : () => unawaited(_report(event)),
                 moreLabel: l10n.reportMoreLabel,
               ),
               Padding(
@@ -310,6 +305,18 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         ),
       ],
     );
+  }
+
+  // A blocked host's event reads as unavailable, so the page leaves, as after
+  // a direct block.
+  Future<void> _report(Event event) async {
+    final blocked = await showReportSheet(
+      context,
+      ReportSubject(ReportSubjectKind.event, event.id),
+      blockUsername: event.host.isEmpty ? null : event.host,
+      blockName: event.hostName,
+    );
+    if (blocked && mounted) leaveScreen(context);
   }
 
   Future<void> _answer(Event event, Rsvp value) async {

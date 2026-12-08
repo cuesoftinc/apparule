@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -96,8 +97,16 @@ func (h *Handlers) SetDevice(w http.ResponseWriter, r *http.Request) {
 	noContent(w, r, h.S.SetDevice(r.Context(), principal(r), in.Token, in.Platform))
 }
 
+// RemoveDevice is DELETE /me/devices {token}: the push token travels in the
+// body, never the path, so no request log records it.
 func (h *Handlers) RemoveDevice(w http.ResponseWriter, r *http.Request) {
-	noContent(w, r, h.S.RemoveDevice(r.Context(), principal(r), r.PathValue("token")))
+	var in struct {
+		Token string `json:"token"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	noContent(w, r, h.S.RemoveDevice(r.Context(), principal(r), in.Token))
 }
 
 func (h *Handlers) EnableDesigner(w http.ResponseWriter, r *http.Request) {
@@ -322,7 +331,15 @@ func (h *Handlers) Follow(on bool) http.HandlerFunc {
 
 func (h *Handlers) Block(on bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		noContent(w, r, h.S.SetBlock(r.Context(), principal(r), r.PathValue("account"), on))
+		var from *service.BlockSource
+		if on {
+			var in service.BlockSource
+			// The body is optional: a block without one names no source.
+			if decodeQuiet(r, &in) {
+				from = &in
+			}
+		}
+		noContent(w, r, h.S.SetBlockFrom(r.Context(), principal(r), r.PathValue("account"), on, from))
 	}
 }
 
@@ -559,8 +576,11 @@ func (h *Handlers) SubmitPayoutAccount(w http.ResponseWriter, r *http.Request) {
 
 // ── Notifications ───────────────────────────────────────────────────────
 
+// Notifications is GET /api/v1/notifications; a store build's
+// X-Apparule-Store reads the list without a prompt to pay for promotion.
 func (h *Handlers) Notifications(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.Notifications(r.Context(), principal(r), paging(r))
+	w.Header().Add("Vary", capability.StoreHeader)
+	out, err := h.S.Notifications(r.Context(), principal(r), paging(r), r.Header.Get(capability.StoreHeader))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

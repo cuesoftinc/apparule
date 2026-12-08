@@ -17,20 +17,104 @@ import (
 // consumers running.
 type Readiness func(ctx context.Context) error
 
+// Routes is every route pattern the API serves behind the session, for the
+// checks that sort them.
+func Routes(h *handler.Handlers) []string {
+	routes := apiRoutes(h)
+	out := make([]string, 0, len(routes))
+	for pattern := range routes {
+		out = append(out, pattern)
+	}
+	return out
+}
+
+// ParentOpen reports whether a route stays open to a held account: one its
+// Parent Approval screen needs. Every other route refuses it.
+func ParentOpen(pattern string) bool { return parentOpen[pattern] }
+
 func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string, ready Readiness, jobs *handler.Jobs, settle *handler.Settle) http.Handler {
 	api := http.NewServeMux()
+	for pattern, fn := range apiRoutes(h) {
+		if !parentOpen[pattern] {
+			fn = h.AwaitingParent(fn)
+		}
+		api.Handle(pattern, middleware.Route(fn))
+	}
+
+	mux := http.NewServeMux()
+	root := routedMux{mux}
+	root.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"healthy"}`))
+	})
+	root.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		w.Header().Set("Content-Type", "application/json")
+		if err := ready(ctx); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"status":"not_ready"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"ready"}`))
+	})
+	// Which optional parts this deployment runs: public, booleans only.
+	root.HandleFunc("GET /api/v1/capabilities", h.Capabilities)
+	// Sign-in is public: the session does not exist yet.
+	if sso != nil {
+		root.HandleFunc("GET /api/v1/auth/sso/google", sso.GoogleLogin)
+		root.HandleFunc("GET /api/v1/auth/sso/google/callback", sso.GoogleCallback)
+		root.HandleFunc("GET /api/v1/auth/sso/apple", sso.AppleLogin)
+		root.HandleFunc("POST /api/v1/auth/sso/apple/callback", sso.AppleCallback)
+		root.HandleFunc("POST /api/v1/auth/sso/apple/native/start", sso.AppleNativeStart)
+		root.HandleFunc("POST /api/v1/auth/sso/apple/native", sso.AppleNativeFinish)
+		root.HandleFunc("POST /api/v1/auth/proof/challenge", sso.ProofChallenge)
+		root.HandleFunc("POST /api/v1/auth/proof/attest", sso.ProofAttest)
+		root.HandleFunc("POST /api/v1/auth/email/code", sso.EmailCodeRequest)
+		root.HandleFunc("POST /api/v1/auth/email/verify", sso.EmailCodeVerify)
+		root.HandleFunc("GET /api/v1/auth/client-address", sso.ClientAddressCheck)
+		root.HandleFunc("GET /api/v1/auth/providers", sso.Providers)
+		root.HandleFunc("POST /api/v1/auth/sso/exchange", sso.ExchangeSSOHandoff)
+		root.HandleFunc("POST /api/v1/auth/logout", sso.Logout)
+	}
+	// Paystack signs its webhooks; no user token (S-12).
+	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
+	// Cloud Scheduler signs an OIDC token; no user token.
+	root.Handle("POST /internal/jobs/{name}", jobs.Guard(http.HandlerFunc(jobs.Handle)))
+	// Cloud Scheduler's invoker and the other services' accounts; it answers
+	// once common has handled what is waiting (S-14).
+	if settle != nil {
+		root.Handle("POST /internal/settle", settle.Guard(http.HandlerFunc(settle.Handle)))
+	}
+	root.Handle("/api/v1/", auth(api))
+
+	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.CORS(corsOrigins))
+}
+
+// routedMux records every route it serves for the request line (middleware.Route).
+type routedMux struct{ *http.ServeMux }
+
+func (m routedMux) Handle(pattern string, h http.Handler) {
+	m.ServeMux.Handle(pattern, middleware.Route(h))
+}
+
+func (m routedMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	m.Handle(pattern, http.HandlerFunc(h))
+}
+
+func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/v1/me":                    h.Me,
-		"PATCH /api/v1/me":                  h.UpdateMe,
-		"GET /api/v1/me/export":             h.ExportData,
-		"POST /api/v1/me/deletion":          h.RequestDeletion,
-		"GET /api/v1/me/saved":              h.Saved,
-		"POST /api/v1/me/devices":           h.SetDevice,
-		"DELETE /api/v1/me/devices/{token}": h.RemoveDevice,
-		"GET /api/v1/consent":               h.Consent,
-		"POST /api/v1/consent":              h.RecordConsent,
-		"GET /api/v1/instance-requests":     h.InstanceRequests,
-		"POST /api/v1/instance-requests":    h.RequestInstance,
+		"GET /api/v1/me":                 h.Me,
+		"PATCH /api/v1/me":               h.UpdateMe,
+		"GET /api/v1/me/export":          h.ExportData,
+		"POST /api/v1/me/deletion":       h.RequestDeletion,
+		"GET /api/v1/me/saved":           h.Saved,
+		"POST /api/v1/me/devices":        h.SetDevice,
+		"DELETE /api/v1/me/devices":      h.RemoveDevice,
+		"GET /api/v1/consent":            h.Consent,
+		"POST /api/v1/consent":           h.RecordConsent,
+		"GET /api/v1/instance-requests":  h.InstanceRequests,
+		"POST /api/v1/instance-requests": h.RequestInstance,
 
 		// The vault (data-model.md §6.1) and asynchronous capture (§6.1).
 		"GET /api/v1/me/sessions":                        h.Sessions,
@@ -183,56 +267,6 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,
 	}
 	maps.Copy(routes, messagingRoutes(h))
-	for pattern, fn := range glueRoutes(h) {
-		routes[pattern] = fn
-	}
-	for pattern, fn := range routes {
-		api.Handle(pattern, fn)
-	}
-
-	root := http.NewServeMux()
-	root.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"healthy"}`))
-	})
-	root.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		defer cancel()
-		w.Header().Set("Content-Type", "application/json")
-		if err := ready(ctx); err != nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"status":"not_ready"}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"status":"ready"}`))
-	})
-	// Which optional parts this deployment runs: public, booleans only.
-	root.HandleFunc("GET /api/v1/capabilities", h.Capabilities)
-	// Sign-in is public: the session does not exist yet.
-	if sso != nil {
-		root.HandleFunc("GET /api/v1/auth/sso/google", sso.GoogleLogin)
-		root.HandleFunc("GET /api/v1/auth/sso/google/callback", sso.GoogleCallback)
-		root.HandleFunc("GET /api/v1/auth/sso/apple", sso.AppleLogin)
-		root.HandleFunc("POST /api/v1/auth/sso/apple/callback", sso.AppleCallback)
-		root.HandleFunc("POST /api/v1/auth/proof/challenge", sso.ProofChallenge)
-		root.HandleFunc("POST /api/v1/auth/proof/attest", sso.ProofAttest)
-		root.HandleFunc("POST /api/v1/auth/email/code", sso.EmailCodeRequest)
-		root.HandleFunc("POST /api/v1/auth/email/verify", sso.EmailCodeVerify)
-		root.HandleFunc("GET /api/v1/auth/client-address", sso.ClientAddressCheck)
-		root.HandleFunc("GET /api/v1/auth/providers", sso.Providers)
-		root.HandleFunc("POST /api/v1/auth/sso/exchange", sso.ExchangeSSOHandoff)
-		root.HandleFunc("POST /api/v1/auth/logout", sso.Logout)
-	}
-	// Paystack signs its webhooks; no user token (S-12).
-	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
-	// Cloud Scheduler signs an OIDC token; no user token.
-	root.Handle("POST /internal/jobs/{name}", jobs.Guard(http.HandlerFunc(jobs.Handle)))
-	// Cloud Scheduler's invoker and the other services' accounts; it answers
-	// once common has handled what is waiting (S-14).
-	if settle != nil {
-		root.Handle("POST /internal/settle", settle.Guard(http.HandlerFunc(settle.Handle)))
-	}
-	root.Handle("/api/v1/", auth(api))
-
-	return middleware.Chain(root, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.CORS(corsOrigins))
+	maps.Copy(routes, glueRoutes(h))
+	return routes
 }

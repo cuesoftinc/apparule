@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MockApiError } from "./http";
 import { LiveStore } from "./live-store";
+import { resetStore } from "./store";
 
 const NOW = Date.parse("2026-12-06T10:00:00Z");
 let store: LiveStore;
@@ -220,5 +221,35 @@ describe("live store: fashion weeks", () => {
     expect(code(() => store.fashionWeek("kiki.adeyemi", "nope"))).toBe(
       "404 not_found",
     );
+  });
+});
+
+describe("live store: a blocked pair", () => {
+  it("leaves the board, the events and the pages; an unblock brings them back", () => {
+    const main = resetStore();
+    const viewer = "kiki.adeyemi";
+    const stream = store.home(viewer).now[0]!;
+    const host = stream.host;
+    const hostEvents = () =>
+      store
+        .listEvents(viewer, {}, null, 100)
+        .items.filter((e) => e.host.username === host.username);
+    const event = hostEvents()[0];
+    // Read first, so the absence later is the block.
+    expect(store.home(viewer).now.map((s) => s.id)).toContain(stream.id);
+    main.setBlock(viewer, host.username, true, null, {
+      id: host.id,
+      username: host.username,
+      display_name: host.display_name,
+      avatar_url: host.avatar_url,
+    });
+    expect(store.home(viewer).now.map((s) => s.id)).not.toContain(stream.id);
+    expect(hostEvents()).toEqual([]);
+    expect(code(() => store.stream(viewer, stream.id))).toBe("404 not_found");
+    if (event) {
+      expect(code(() => store.event(viewer, event.id))).toBe("404 not_found");
+    }
+    main.setBlock(viewer, host.username, false);
+    expect(store.home(viewer).now.map((s) => s.id)).toContain(stream.id);
   });
 });

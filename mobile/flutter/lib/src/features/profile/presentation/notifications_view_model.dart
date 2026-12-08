@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
@@ -46,6 +47,7 @@ class NotificationsViewModel extends _$NotificationsViewModel {
       (repository as NotificationVisits).beginVisit();
     }
     final all = await repository.notifications();
+    ref.read(parentConsentNoticesProvider.notifier).seen(all);
     return <AppNotification>[
       for (final notification in all)
         if (notificationShown(notification.kind, live: live)) notification,

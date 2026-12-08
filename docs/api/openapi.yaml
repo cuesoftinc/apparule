@@ -80,6 +80,41 @@ paths:
                 error: { type: string }
       responses:
         "302": { description: "Redirect to /auth/callback?handoff= or /signin?error= (access_denied, invalid_state, sso_failed, account_disabled, account_conflict)" }
+  /api/v1/auth/sso/apple/native/start:
+    post:
+      tags: [auth]
+      summary: Start a native Sign in with Apple (the iOS system sheet); keeps a single-use state with a nonce for the sheet, metered like the web start
+      security: []
+      responses:
+        "200": { description: Started, content: { application/json: { schema: { type: object, required: [state, nonce, expires_in], properties: { state: { type: string }, nonce: { type: string, description: "set as the sheet request's nonce; the identity token must carry it" }, expires_in: { type: integer, description: seconds } } } } } }
+        "403": { description: csrf_rejected, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: the same per-source and overall start limits as the web start; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "apple_native_unavailable (no APPLE_BUNDLE_IDS, or Apple sign-in is off; the app uses the web flow) | sso_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/sso/apple/native:
+    post:
+      tags: [auth]
+      summary: Finish a native Sign in with Apple with what the system sheet returned; takes the state once, verifies the identity token (a bundle id as audience, the state's nonce, expiry), redeems the code as that bundle id, signs in or links by verified email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state, identity_token, authorization_code]
+              properties:
+                state: { type: string }
+                identity_token: { type: string }
+                authorization_code: { type: string }
+                given_name: { type: string, description: "Apple sends the name only on the first authorization" }
+                family_name: { type: string }
+      responses:
+        "200": { description: Signed in; also sets the session cookie, content: { application/json: { schema: { type: object, properties: { access_token: { type: string }, expires_in: { type: integer } } } } } }
+        "400": { description: "invalid_body | invalid_request", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "expired_state (unknown, expired or already used state) | invalid_state | apple_token_invalid (wrong audience, nonce, signature or expired) | sso_failed (the code did not redeem)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "csrf_rejected | account_disabled", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: account_conflict (the address belongs to an account linked to another Apple ID), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "apple_native_unavailable | sso_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/email/code:
     post:
       tags: [auth]
@@ -147,8 +182,10 @@ paths:
   /api/v1/capabilities:
     get:
       tags: [system]
-      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime, try-on renders, body views), so a client hides an entry point that would answer capability_unavailable
+      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime, buying promotion, try-on renders, body views), so a client hides an entry point that would answer capability_unavailable
       security: []
+      parameters:
+        - { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build of the app; buy_promotion is then true only when PROMOTION_PURCHASE_STORES lists that store. It never turns another part on or off. The response varies on it (Vary: X-Apparule-Store)" }
       responses:
         "200":
           description: "Booleans only, no settings, derived from the deployment's configuration at start and never from a client; cacheable for a minute (Cache-Control public, max-age=60). A part that is off answers 503 capability_unavailable with details.capability naming it."
@@ -156,7 +193,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, try_on_render, body_views]
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views]
                 properties:
                   uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
                   uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
@@ -164,6 +201,7 @@ paths:
                   live: { type: boolean, description: "Going live: a live channel provider answers" }
                   ads_media: { type: boolean, description: "Ad creatives: api/moderation checks them" }
                   realtime: { type: boolean, description: "Sockets: api/realtime is configured; apps poll without it" }
+                  buy_promotion: { type: boolean, description: "Buying a boost or campaign (new campaign, pay, add budget): ads_media, and for a store build its store listed in PROMOTION_PURCHASE_STORES; false hides every buy entry point while existing campaigns show their status and results read-only" }
                   try_on_render: { type: boolean, description: "A look's draped render on Try On (render_url); false on every deployment until a service stores renders" }
                   body_views: { type: boolean, description: "The rendered views of a person's own body (a session's views); false on every deployment until a service stores them" }
   /api/v1/auth/sso/exchange:
@@ -412,6 +450,7 @@ paths:
         "429": { description: rate_limited (10 per hour) }
   /api/v1/me/devices:
     post: { tags: [notifications], summary: Register an FCM device token, requestBody: { content: { application/json: { schema: { type: object, required: [token, platform], properties: { token: { type: string }, platform: { enum: [android, ios, web] } } } } } }, responses: { "204": { description: Registered } } }
+    delete: { tags: [notifications], summary: "Forget an FCM device token; the token travels in the body, never the path, so no request log holds it", requestBody: { content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }, responses: { "204": { description: Removed } } }
 
   /api/v1/designer-profile:
     post: { tags: [designer], summary: Enable designer profile (username required; starts Paystack KYC), responses: { "201": { description: Profile } } }
@@ -434,7 +473,7 @@ paths:
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/blocks/{account}:
-    post: { tags: [safety], x-domain: safety-feed-glue, parameters: [{ name: account, in: path, required: true, schema: { type: string } }], summary: "Block (silent; data-model §6.2). A blocked account sees none of the blocker's stories, Reels, live, events or ads and cannot message, comment, join live or react; every messaging refusal is 409 messaging_unavailable so a block is never revealed (D81)", responses: { "204": { description: OK } } }
+    post: { tags: [safety], x-domain: safety-feed-glue, parameters: [{ name: account, in: path, required: true, schema: { type: string } }], summary: "Block (silent; data-model §6.2). A blocked account sees none of the blocker's stories, Reels, live, events or ads and cannot message, comment, join live or react; every messaging refusal is 409 messaging_unavailable so a block is never revealed (D81). A new block files one `blocked` row in the staff queue naming the blocker, the blocked account and the optional source content (Apple 1.2)", requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { from_kind: { type: string, description: "subject_kind of the content the block was made from" }, from_id: { type: string, maxLength: 200 } } } } } }, responses: { "204": { description: OK } } }
     delete: { tags: [safety], x-domain: safety-feed-glue, parameters: [{ name: account, in: path, required: true, schema: { type: string } }], summary: Unblock, responses: { "204": { description: OK } } }
   /api/v1/moderation/queue:
     get:
@@ -460,9 +499,11 @@ paths:
   /api/v1/notifications:
     get:
       tags: ["notifications"]
-      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82)"
+      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen; report_update tells a reporter what staff decided (flows/trust-safety.md §1)"
       x-domain: "safety-feed-glue"
-      parameters: [{"$ref": "#/components/parameters/Cursor"}]
+      parameters:
+        - {"$ref": "#/components/parameters/Cursor"}
+        - { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build; where buy_promotion is off for the client, an approved, unpaid ad's ad_review text has no \"Pay to start it\" and an ad_ended refund text names no amount. The response varies on it (Vary: X-Apparule-Store)" }
       responses:
         "200": {"description": "Page"}
   /api/v1/notifications/read:
@@ -1105,9 +1146,10 @@ paths:
       tags: ["ads"]
       summary: "Start the checkout after approval: the whole budget up front, never charged for a rejected creative; routed to Paystack or Stripe by currency"
       x-domain: "ads"
-      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}]
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}, { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build; a store not listed in PROMOTION_PURCHASE_STORES is refused with 503 capability_unavailable (buy_promotion) before any checkout opens" }]
       responses:
         "200": {"description": "Campaign with checkout", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCheckout"}}}}
+        "503": {"description": "capability_unavailable (buy_promotion): a store build whose store may not sell promotion", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "409": {"description": "campaign_not_approved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "502": {"description": "provider_unavailable (a Stripe-only currency until Stripe keys exist)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
@@ -1256,13 +1298,52 @@ paths:
   /api/v1/me/age-band:
     put:
       tags: ["auth", "safety"]
-      summary: "Set the age band from the Age and Parent Consent screen; the date of birth is never stored; 13_17 needs parent_consent"
+      summary: "Set the age band from the Age and Parent Consent screen; the date of birth is never stored; 13_17 needs parent_consent, and holds the account until a parent or guardian approves it"
       x-domain: "safety-feed-glue"
       requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgeBandSet"}}}}
       responses:
         "200": {"description": "Account with age_band", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Account"}}}}
-        "409": {"description": "age_band_locked (13_17 cannot be raised to 18_plus by the account itself)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
-        "422": {"description": "parent_consent_required | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "age_band_locked (13_17 cannot be raised to 18_plus by the account itself) | parent_consent_declined (a parent declined; a new link goes only to that address, details.declined_by)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "parent_consent_required | parent_email_required | parent_email_own | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (a new link every 10 minutes; 5 a day per account and 3 a day from one account to one address, details.reason parent_consent_daily_limit)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "email_unavailable (the link could not be sent; nothing is stored, every earlier link keeps working, and the call can be retried)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/parent-consent:
+    post:
+      tags: ["auth", "safety"]
+      summary: "Email the parent or guardian a new approval link (the same or a corrected address); once the email is accepted it replaces every earlier link. After a decline only the address that declined can be asked again, and the email says it is asked again"
+      x-domain: "safety-feed-glue"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParentConsentSend"}}}}
+      responses:
+        "200": {"description": "Account with parent_consent", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Account"}}}}
+        "409": {"description": "parent_consent_not_needed (not 13_17, or already approved) | parent_consent_declined (another address after a decline; support can change it)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "parent_email_required | parent_email_own | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (details.reason parent_consent_daily_limit for the daily caps)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "email_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/parent-consent/open:
+    post:
+      tags: ["auth", "safety"]
+      summary: "The parent or guardian's page: who asked, what approving allows, and whether the link is still open. The emailed link is /parent-consent#<token>: the token rides in the fragment, which a browser never sends, and the page posts it here in the body, so no request log (the API's, the load balancer's or the web host's) holds it. No side effects; no session needed; the child's own session is refused"
+      x-domain: "safety-feed-glue"
+      security: []
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["token"], "properties": {"token": {"type": "string", "description": "the signed link from the email: the request id and its expiry, signed by the server"}}}}}}
+      responses:
+        "200": {"description": "The link", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParentConsentLink"}}}}
+        "403": {"description": "forbidden (details.reason consent_self: the child's own session)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found (a link this server did not sign, or whose email was never accepted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/parent-consent/decision:
+    post:
+      tags: ["auth", "safety"]
+      summary: "Approve or decline; the link decides once. The approving link can withdraw that approval at any time (withdraw): the account is held again as declined, and only that parent can be asked again"
+      x-domain: "safety-feed-glue"
+      security: []
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["token", "decision"], "properties": {"token": {"type": "string"}, "decision": {"enum": ["approve", "decline", "withdraw"]}}}}}}
+      responses:
+        "200": {"description": "The link with its answer", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParentConsentLink"}}}}
+        "403": {"description": "forbidden (details.reason consent_self)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "consent_already_decided (details.state approved | declined) | consent_not_approved (withdraw on a link that did not approve, details.state)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "410": {"description": "consent_link_expired | consent_link_replaced", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/me/under-review:
     get:
       tags: ["safety"]
@@ -1394,6 +1475,7 @@ components:
         bio: { type: string, description: "at most 300 characters; set by PATCH /me" }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }
+        parent_consent: { $ref: "#/components/schemas/ParentConsent" }
         messaging_restricted_until: { type: string, format: date-time, nullable: true, description: "set while a staff restriction on messaging runs; null otherwise" }
         designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean }, payouts_available: { type: boolean, description: "false for an account the API never pays (the store review account); the apps then offer no payout setup" } } }
         consent: { type: array, items: { type: object, properties: { document: { type: string }, version: { type: string } } } }
@@ -1418,6 +1500,7 @@ components:
           properties:
             upload:
               type: object
+              description: "Absent on a retried create (same Idempotency-Key) of a session that is no longer awaiting_upload"
               properties:
                 ticket: { type: string }
                 url: { type: string, description: "POST /api/v1/uploads" }
@@ -1514,10 +1597,13 @@ components:
     AdWhy: {"type": "object", "description": "Plain words: the advertiser's name, You follow this designer, You like looks tagged {tag}, You're in {region}, or Shown to everyone 18 and over.", "required": ["reasons"], "properties": {"reasons": {"type": "array", "items": {"type": "string"}}}}
     AdHide: {"type": "object", "properties": {"reason": {"type": "string", "maxLength": 200}}}
     AdDecision: {"type": "object", "description": "reject needs a reason.", "required": ["outcome"], "properties": {"outcome": {"enum": ["approve", "reject"]}, "reason": {"enum": ["not_fashion", "unsafe", "misleading", "prohibited_product", "text_policy", "low_quality"]}}}
-    AgeBandSet: {"type": "object", "required": ["band"], "properties": {"band": {"enum": ["13_17", "18_plus"]}, "parent_consent": {"type": "boolean", "description": "required true for 13_17 (13+ with a parent's consent); the date of birth is never sent or stored"}}}
+    AgeBandSet: {"type": "object", "required": ["band"], "properties": {"band": {"enum": ["13_17", "18_plus"]}, "parent_consent": {"type": "boolean", "description": "required true for 13_17 (13+ with a parent's consent); the date of birth is never sent or stored"}, "parent_email": {"type": "string", "format": "email", "description": "required for 13_17: the parent or guardian the approval link is emailed to; never the account's own address"}}}
+    ParentConsentSend: {"type": "object", "required": ["parent_email"], "properties": {"parent_email": {"type": "string", "format": "email"}}}
+    ParentConsent: {"type": ["object", "null"], "description": "set only for a 13_17 account. Until state is approved the account is held: every route but GET /me, PUT /me/age-band, POST /me/parent-consent, POST /me/deletion, the device routes and the notifications (which list only the parent approval notices for it) answers 403 forbidden with details.reason parent_consent_pending, and nothing of the account is shown to anyone", "required": ["state", "parent_email", "sent_at", "expires_at", "expired", "declined_by"], "properties": {"state": {"enum": ["pending", "approved", "declined"]}, "parent_email": {"type": ["string", "null"], "description": "the newest request's address; null when none was sent"}, "sent_at": {"type": ["string", "null"], "format": "date-time"}, "expires_at": {"type": ["string", "null"], "format": "date-time", "description": "the newest sent link's expiry"}, "expired": {"type": "boolean", "description": "the newest link no longer works (it ran out, or was replaced); send a new one"}, "declined_by": {"type": ["string", "null"], "description": "the address of the parent or guardian who declined; once set a new link goes only there"}}}
+    ParentConsentLink: {"type": "object", "required": ["state", "child", "expires_at", "decided_at", "allows", "product"], "properties": {"state": {"enum": ["pending", "approved", "declined", "expired", "replaced"]}, "child": {"type": "object", "required": ["display_name", "username"], "properties": {"display_name": {"type": "string"}, "username": {"type": "string"}}}, "expires_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "allows": {"type": "array", "items": {"type": "string"}, "description": "what approving lets the child do"}, "product": {"type": "object", "required": ["name", "maker"], "properties": {"name": {"type": "string"}, "maker": {"type": "string"}}}}}
     BlockedAccount: {"type": "object", "required": ["account", "blocked_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "blocked_at": {"type": "string", "format": "date-time"}}}
     BlockedPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/BlockedAccount"}}, "next_cursor": {"type": ["string", "null"]}}}
     ReportCreate: {"type": "object", "description": "misleading_ad is for subject ad only. A report never tells the reported account who reported; the answer is 201. A live comment is reported as subject live with the comment id in detail's subject_id as live_comment:{id}.", "required": ["subject_kind", "subject_id", "reason"], "properties": {"subject_kind": {"enum": ["post", "comment", "account", "story", "reel", "live", "event", "message", "conversation", "ad"]}, "subject_id": {"type": "string"}, "reason": {"enum": ["spam", "inappropriate", "counterfeit", "harassment", "other", "minor_safety", "scam", "impersonation", "misleading_ad", "intellectual_property"]}, "detail": {"type": "string", "maxLength": 500}}}
     StaffAction: {"type": "object", "description": "Each stores actioned_by and the time (D86). restrict_messaging: the account may not start conversations or send to non-followers.", "required": ["action"], "properties": {"action": {"enum": ["hide_post", "hide_story", "hide_event", "cut_live", "pause_ad", "restrict_messaging", "suspend_account", "dismiss", "approve_upload"]}, "days": {"type": "integer", "enum": [7, 30], "description": "restrict_messaging only"}}}
-    ModerationQueueItem: {"type": "object", "description": "Sorted by due_at (D86), then by report count.", "required": ["id", "subject_kind", "subject_id", "reason", "report_count", "due_at", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "subject_kind": {"type": "string"}, "subject_id": {"type": "string"}, "reason": {"type": "string"}, "source": {"enum": ["user", "system"]}, "report_count": {"type": "integer"}, "due_at": {"type": "string", "format": "date-time"}, "preview": {"type": "object", "description": "the subject as staff see it; message and conversation reports show only the evidence hold"}, "evidence_hold_until": {"type": ["string", "null"]}, "status": {"enum": ["open", "actioned", "dismissed"]}}}
+    ModerationQueueItem: {"type": "object", "description": "Sorted by due_at (D86), then by report count.", "required": ["id", "subject_kind", "subject_id", "reason", "report_count", "due_at", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "subject_kind": {"type": "string"}, "subject_id": {"type": "string"}, "reason": {"type": "string", "description": "a ReportCreate reason, appeal (a person asking for review of a restriction, source system), or blocked (the staff signal of a block: the blocker as reporter, the blocked account as subject, detail the content it was made from)"}, "source": {"enum": ["user", "system"]}, "report_count": {"type": "integer"}, "due_at": {"type": "string", "format": "date-time"}, "preview": {"type": "object", "description": "the subject as staff see it; message and conversation reports show only the evidence hold"}, "evidence_hold_until": {"type": ["string", "null"]}, "status": {"enum": ["open", "actioned", "dismissed"]}}}
     LiveCut: {"type": "object", "properties": {"reason": {"type": "string", "maxLength": 500, "description": "internal, never shown to the host"}}}

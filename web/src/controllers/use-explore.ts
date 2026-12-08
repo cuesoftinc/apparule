@@ -15,6 +15,7 @@ import {
   wantsProximity,
   type DiscoverFilters,
 } from "@/lib/discover-filters";
+import { useOnBlockChange } from "./block-events";
 import { useFeed } from "./use-feed";
 import { useFxRates } from "./use-fx-rates";
 
@@ -100,6 +101,9 @@ export function useExplore() {
   const [recent, setRecent] = useState<RecentSearch[]>(readRecent);
   const [designers, setDesigners] = useState<UserSummary[]>([]);
   const [designersLoading, setDesignersLoading] = useState(false);
+  // Bumped by the post-block step, so a blocked designer leaves the results.
+  const [designersAttempt, setDesignersAttempt] = useState(0);
+  useOnBlockChange(() => setDesignersAttempt((n) => n + 1));
 
   const serverFilters: ExploreFilters = useMemo(
     () => exploreQuery(submitted, filters),
@@ -137,7 +141,7 @@ export function useExplore() {
     return () => {
       cancelled = true;
     };
-  }, [submitted]);
+  }, [submitted, designersAttempt]);
 
   const remember = useCallback((term: string, kind: RecentKind) => {
     setRecent((prev) => {

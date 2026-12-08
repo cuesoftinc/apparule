@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- iPhone and iPad sign in with Apple through the system sheet.
+- Report and Block on profiles, posts, Reels, comments, stories, live and events.
+- Blocked Accounts in Privacy settings lists blocked people with Unblock.
+- A block takes the person's content off every screen at once.
+- Each block tells the trust and safety team, never the blocked person.
+- Reporters get a notification once staff decide on their report.
+- Measurement photos pass a safety check before anything is stored.
+- Capture names paused uploads, limits and a starting safety check.
+- Uploads wait up to two minutes while the safety check starts.
+- Teen accounts wait on Parent Approval until a parent approves by email.
+- Parents approve, decline or later withdraw consent from an emailed link.
+- Parent approval answers show in activity and on Parent Approval.
+- App Store and Google Play icons and the Play feature graphic.
 - Public Child Safety Standards page at `/child-safety`.
 - Posts publish and ask for review through the API in store builds.
 - A post sends its measurement snapshot only where the server accepts one.
@@ -204,6 +217,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Child Safety page states parent approval, profile reports and unblocking.
+- Store builds offer no boost or ad purchase; the web still sells them.
+- Store builds show existing campaigns and results read only.
+- Store build notifications and pushes name no ad amount or payment prompt.
 - The app reads the signed-in account from the API, never a sample persona.
 - Ads, Boost, Go Live and Everyone stories open only to adult designers.
 - Ads and boosts reach the account’s own country, never an assumed one.
@@ -538,6 +555,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The app hides Reels, live, uploads and ads the server does not run.
+- The splash waits for the server's answer, then offers Try Again.
+- Create menus wait while reading, never claiming a part is off.
+- Ads Manager and Boost say ads are off only once the server says.
+- Event pages say no Live where the server runs no live.
+- Camera, microphone and photo prompts name only what the app offers.
+- The story camera asks for the microphone only where videos are on.
+- Your own Reels show no Follow and no empty options menu.
+- Story and Reel cameras drop Flash, Timer, Effects and Flip, which did nothing.
+- Try Again on your own story reads it again after a failed load.
+- Following or blocking someone refreshes the story tray from the server.
+- Story posting, Reel posting and the ad form fill the iPad screen.
+- An ad photo that did not upload says why, not "pick another".
+- Web Campaign Review result titles use Title Case like the app.
+- Ad refund notices in USD, GBP or EUR now reach push and email.
+- Landing hero fills the first screen with the nav floating over it.
+- Landing nav keeps its links and Get the App on screen at large text.
 - Deleting a designer who bought a boost now finishes.
 - Sign-in refuses a return path that leads to another site.
 - Messages switch in Settings silences direct, group and request messages.
@@ -555,6 +589,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Release deploys also retry while the region is out of CPU quota.
 - Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
 - Partial retention sweeps fail with HTTP 500 instead of reporting success.
+- Uploads sent at once can no longer outrun the refusal pause.
 - `PrivacySettingsView` shows a retry-able error instead of looking like an
   empty consent history when it fails to load, and `AccountDataView` shows a
   loading skeleton (previously a matching error state) while account data is
@@ -1304,6 +1339,7 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- An upload ticket from before an upload pause never reaches the gate.
 - Emailed code requests and verifies are limited per address, source and overall.
 - Logout from an ended session no longer signs out a newer session.
 - Cloud Run refuses short or equal `JWT_SECRET` and `SESSION_SECRET` values.

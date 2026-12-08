@@ -18,6 +18,7 @@ import type {
   RsvpState,
 } from "@/models/entities/live";
 import { useLoad } from "./use-load";
+import { useOnBlockChange } from "./block-events";
 
 export type EventFilter =
   | { kind: "all" }
@@ -67,6 +68,8 @@ export function useEvents(filter: EventFilter) {
     );
     return page.items;
   }, key);
+  // The post-block step: a blocked host's events leave the list at once.
+  useOnBlockChange(() => reload());
 
   const patch = useCallback(
     (event: EventItem) =>

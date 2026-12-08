@@ -196,7 +196,7 @@ services:
     image: cuesoft/apparule-api-segmentation:latest
     ports:
       - "8081:8081"
-    # The trained Anny fit stays outside the image and the repository (ANNY_FIT_MODELS_DIR on the host).
+    # The host's trained Anny fit (ANNY_FIT_MODELS_DIR) is mounted over the pinned files the Anny image carries.
     volumes:
       - ${ANNY_FIT_MODELS_DIR:-${HOME}/work/apparule-ml/models/anny_fit_v1}:/models/anny_fit_v1:ro
     environment:
@@ -378,7 +378,7 @@ services:
           ./jobs stories
           [ $$((i % 5)) -eq 0 ] && ./jobs payments && ./jobs ads_schedule
           [ $$((i % 5)) -eq 0 ] && ./jobs event_reminders
-          [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile
+          [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile && ./jobs parent_consent
           [ $$((i % 1440)) -eq 0 ] && ./jobs retention
           i=$$((i + 1)); sleep 60
         done

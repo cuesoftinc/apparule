@@ -52,6 +52,15 @@ enum QcFailCode {
     'We couldn’t read your measurements — retake in fitted clothes, arms '
         'slightly away, plain background',
     LucideIcons.camera,
+  ),
+
+  /// The upload gate's safety check refused the photo (flows/upload-gate.md);
+  /// the copy is the gateway's sentence for a measurement photo.
+  refusedUnsafe(
+    'refused_unsafe',
+    'This photo can’t be used for measuring. It may show nudity, violence '
+        'or hateful symbols. Retake it in fitted clothes.',
+    LucideIcons.x,
   );
 
   const QcFailCode(this.wireName, this.guidance, this.icon);

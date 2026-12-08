@@ -13,10 +13,11 @@ import {
 const ALL_CODES = Object.keys(QC_GUIDANCE) as QcFailCode[];
 
 describe("QCHintChip (§8.2b)", () => {
-  it("covers the full capture-qc.md §1–2 code set (×13, incl. not_side_profile and not_measurable)", () => {
-    expect(ALL_CODES).toHaveLength(13);
+  it("covers the full capture-qc.md §1–2 code set (×13, incl. not_side_profile and not_measurable) and the gate's safety refusal", () => {
+    expect(ALL_CODES).toHaveLength(14);
     expect(ALL_CODES).toContain("not_side_profile");
     expect(ALL_CODES).toContain("not_measurable");
+    expect(ALL_CODES).toContain("refused_unsafe");
   });
 
   it.each(ALL_CODES)("renders the canonical guidance line for %s", (code) => {
@@ -35,6 +36,9 @@ describe("QCHintChip (§8.2b)", () => {
     );
     expect(QC_GUIDANCE.not_side_profile).toBe(
       "Turn your right side to the camera",
+    );
+    expect(QC_GUIDANCE.refused_unsafe).toBe(
+      "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
     );
   });
 
@@ -59,11 +63,19 @@ describe("QC code parity across the stack", () => {
   const repo = resolve(process.cwd(), "..");
   const schema = JSON.parse(
     readFileSync(resolve(repo, "api/common/contract/defs.schema.json"), "utf8"),
-  ) as { $defs: { qc_code: { enum: string[] } } };
-  // pipeline_busy is a session that never finished, not a failed photo.
-  const photoCodes = schema.$defs.qc_code.enum.filter(
-    (c) => c !== "pipeline_busy",
-  );
+  ) as {
+    $defs: { qc_code: { enum: string[] }; gate_outcome: { enum: string[] } };
+  };
+  // pipeline_busy is a session that never finished, not a failed photo; the
+  // upload gate's safety refusal is the one gate outcome a capture can get.
+  const photoCodes = [
+    ...schema.$defs.qc_code.enum.filter((c) => c !== "pipeline_busy"),
+    ...schema.$defs.gate_outcome.enum.filter((c) => c === "refused_unsafe"),
+  ];
+
+  it("the gate's safety refusal is a contract outcome", () => {
+    expect(photoCodes).toContain("refused_unsafe");
+  });
 
   it("the chip's codes are the contract's photo codes", () => {
     expect([...ALL_CODES].sort()).toEqual([...photoCodes].sort());

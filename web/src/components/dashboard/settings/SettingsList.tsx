@@ -4,12 +4,18 @@
 // pane each opens highlighted, the Height Unit switch and Log Out.
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
 import { useUnits } from "@/controllers/use-units";
 import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
+import { Banner } from "@/components/ui/Banner";
+import {
+  PARENT_APPROVAL,
+  parentConsentLabel,
+  waitingForParent,
+} from "@/components/parent-consent/parent-consent-copy";
 import { PaneHeader } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import {
@@ -18,6 +24,7 @@ import {
   DESIGNER_SECTION,
   HEIGHT_ICON,
   HELP_ICON,
+  PARENT_APPROVAL_HREF,
   SUPPORT_HREF,
   type SettingsNavItem,
   type SettingsPane,
@@ -69,6 +76,7 @@ export function SettingsList({
   const router = useRouter();
   const auth = useAuth();
   const { preference } = useTheme();
+  const parentConsent = auth.account?.parent_consent ?? null;
   const row = (item: SettingsNavItem) => (
     <SettingsRow
       key={item.pane}
@@ -94,7 +102,24 @@ export function SettingsList({
         headingLevel={2}
       />
       <div className="flex flex-col pb-6">
+        {waitingForParent(parentConsent) ? (
+          <div className="px-4 pb-2">
+            <Banner tone="warn">
+              Your parent or guardian needs to approve your account first.
+            </Banner>
+          </div>
+        ) : null}
         <SectionHead>{ACCOUNT_SECTION.title}</SectionHead>
+        {parentConsent ? (
+          <SettingsRow
+            icon={ShieldCheck}
+            title={PARENT_APPROVAL}
+            value={parentConsentLabel(parentConsent)}
+            href={PARENT_APPROVAL_HREF}
+            selected={active === "parent"}
+            testId="settings-row-parent"
+          />
+        ) : null}
         {ACCOUNT_SECTION.items.map(row)}
         <SectionHead>App</SectionHead>
         <SettingsRow

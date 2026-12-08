@@ -35,6 +35,18 @@ describe("usePostingJob", () => {
     expect(onDone).toHaveBeenCalledWith("story");
   });
 
+  it("says the safety check is starting while the file waits for it", async () => {
+    const { result } = renderHook(() => usePostingJob({ onDone: vi.fn() }));
+    await act(async () => {
+      void result.current.start("story", async ({ progress, starting }) => {
+        progress(1);
+        starting();
+        return new Promise(() => undefined);
+      });
+    });
+    expect(result.current.job?.phase).toBe("starting");
+  });
+
   it("reports upload progress as a fraction", async () => {
     const { result } = renderHook(() => usePostingJob({ onDone: vi.fn() }));
     await act(async () => {

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReelComment } from "@/models/entities/reel";
 import { reelsRepo } from "@/models/repositories/reels-repo";
+import { useOnBlockChange } from "./block-events";
 
 export interface CommentAuthorSeed {
   id: string;
@@ -69,6 +70,9 @@ export function useReelComments(
     setStatus("loading");
     void load();
   }, [load]);
+
+  // The post-block step: the blocked person's comments leave at once.
+  useOnBlockChange(() => void load());
 
   const loadMore = useCallback(() => {
     if (!reelId || !cursor) return;

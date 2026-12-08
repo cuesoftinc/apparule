@@ -13,9 +13,18 @@ import (
 // VisibleKinds are the activity-sheet rows (design.md §8.2b). Other kinds
 // (capture results) exist only to drive a push.
 // The social set adds message, message_request, story_reply, event_reminder,
-// live_started, ad_review, ad_budget_used and ad_ended (D82).
-var VisibleKinds = []string{"like", "follow", "comment", "quote", "status_change", "payout",
-	"message", "message_request", "story_reply", "event_reminder", "live_started", "ad_review", "ad_budget_used", "ad_ended"}
+// live_started, ad_review, ad_budget_used and ad_ended (D82); report_update
+// tells a reporter what staff decided (flows/trust-safety.md §2); and a 13 to
+// 17 account gets its parent approval notices (ParentConsentKinds).
+var VisibleKinds = append([]string{"like", "follow", "comment", "quote", "status_change", "payout",
+	"message", "message_request", "story_reply", "event_reminder", "live_started", "ad_review", "ad_budget_used", "ad_ended",
+	"report_update"},
+	ParentConsentKinds...)
+
+// ParentConsentKinds are the notices a parent's answer or an expired link
+// sends the child: the only rows a held account lists (its Parent Approval
+// screen reads them).
+var ParentConsentKinds = []string{"parent_consent_approved", "parent_consent_declined", "parent_consent_expired"}
 
 type NewNotification struct {
 	AccountID  string
@@ -43,10 +52,11 @@ func actorAccount(a *model.Actor) any {
 	return a.AccountID
 }
 
-func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, offset, limit int) ([]model.Notification, error) {
+// ListNotifications lists the account's rows of kinds, newest first.
+func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int) ([]model.Notification, error) {
 	rows, err := tx.Query(ctx, `SELECT id, account_id, kind, payload_ref, text, actor, thumb_key, read_at, created_at
 		FROM notification WHERE account_id = $1 AND kind = ANY($2)
-		ORDER BY created_at DESC, id OFFSET $3 LIMIT $4`, accountID, VisibleKinds, offset, limit)
+		ORDER BY created_at DESC, id OFFSET $3 LIMIT $4`, accountID, kinds, offset, limit)
 	if err != nil {
 		return nil, err
 	}

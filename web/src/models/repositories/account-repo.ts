@@ -5,6 +5,8 @@ import type {
   Account,
   ConsentRecord,
   NotificationPrefs,
+  ConsentDecision,
+  ParentConsentLink,
   PrivacyPrefs,
   ProfileLocation,
 } from "../entities/account";
@@ -78,4 +80,44 @@ export const accountRepo = {
     apiFetch<Account>("/v1/me/deletion", { method: "POST" }).then(
       withPrefDefaults,
     ),
+
+  /**
+   * PUT /api/v1/me/age-band — the age step. 13 to 17 sends the parent or
+   * guardian's address, which the API emails a link to approve the account.
+   */
+  setAgeBand: (band: "13_17" | "18_plus", parentEmail?: string) =>
+    apiFetch<Account>("/v1/me/age-band", {
+      method: "PUT",
+      json:
+        band === "13_17"
+          ? { band, parent_consent: true, parent_email: parentEmail }
+          : { band },
+    }).then(withPrefDefaults),
+
+  /** POST /api/v1/me/parent-consent — a new link that replaces the old. */
+  sendParentConsent: (parentEmail: string) =>
+    apiFetch<Account>("/v1/me/parent-consent", {
+      method: "POST",
+      json: { parent_email: parentEmail },
+    }).then(withPrefDefaults),
+
+  /**
+   * POST /api/v1/parent-consent/open — the parent's page; no session. The
+   * token goes in the body, never the URL, so no request log holds it.
+   */
+  parentConsentLink: (token: string) =>
+    apiFetch<ParentConsentLink>("/v1/parent-consent/open", {
+      method: "POST",
+      json: { token },
+    }),
+
+  /**
+   * POST /api/v1/parent-consent/decision — approve or decline, once; the
+   * approving link can withdraw that approval at any time.
+   */
+  decideParentConsent: (token: string, decision: ConsentDecision) =>
+    apiFetch<ParentConsentLink>("/v1/parent-consent/decision", {
+      method: "POST",
+      json: { token, decision },
+    }),
 };

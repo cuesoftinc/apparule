@@ -17,8 +17,12 @@ class AppPhotoThumb extends StatelessWidget {
     this.status = AppPhotoStatus.passed,
     this.image,
     this.semanticLabel,
+    this.photoHeight = 186,
     super.key,
   });
+
+  /// The photo's height: 186 on a phone, taller in a wide pane.
+  final double photoHeight;
 
   final String photoLabel;
   final String resultLabel;
@@ -37,7 +41,7 @@ class AppPhotoThumb extends StatelessWidget {
       spacing: AppSpaceTokens.s8,
       children: <Widget>[
         AppPhotoSlot(
-          height: 186,
+          height: photoHeight,
           image: image,
           semanticLabel: semanticLabel,
           child: Positioned(

@@ -71,11 +71,30 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   final List<_Floating> _floating = <_Floating>[];
   int _floatId = 0;
 
+  /// The signed-in account: no Report on the viewer's own stream or lines.
+  String? _self;
+
+  /// Commenters blocked from this room: their lines stay out even if a read
+  /// that was already on its way still carries them.
+  final Set<String> _blockedHere = <String>{};
+
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_loadSelf());
   }
+
+  Future<void> _loadSelf() async {
+    try {
+      final self = (await ref.read(signedInViewerProvider.future)).username;
+      if (mounted) setState(() => _self = self);
+    } on Object {
+      return;
+    }
+  }
+
+  bool _reportable(LiveComment c) => !c.isHost && c.author != _self;
 
   @override
   void dispose() {
@@ -112,7 +131,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       final newHearts = _newReactions(stream);
       setState(() {
         _stream = stream;
-        _comments = comments;
+        _comments = <LiveComment>[
+          for (final c in comments)
+            if (!_blockedHere.contains(c.author)) c,
+        ];
         _loading = false;
         _error = null;
         _ended = _endedState(stream);
@@ -332,9 +354,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                     Button(
                       label: l10n.liveViewerBack,
                       expand: true,
-                      onPressed: () => unawaited(
-                        const RunwaysRoute().push<void>(context),
-                      ),
+                      onPressed: () =>
+                          unawaited(const RunwaysRoute().push<void>(context)),
                     )
                   else ...<Widget>[
                     if (stream?.lookPostId case final look?)
@@ -428,10 +449,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ),
         const SizedBox(width: AppSpaceTokens.s8),
         if (_ended)
-          LiveBadge(
-            kind: LiveBadgeKind.replay,
-            label: l10n.liveViewerReplay,
-          )
+          LiveBadge(kind: LiveBadgeKind.replay, label: l10n.liveViewerReplay)
         else
           const LiveBadge(),
         const SizedBox(width: AppSpaceTokens.s8),
@@ -443,13 +461,39 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     );
   }
 
+  // A blocked host's stream leaves with the room, as after a direct block.
+  Future<void> _reportStream(LiveStream stream) async {
+    final blocked = await showReportSheet(
+      context,
+      ReportSubject(ReportSubjectKind.live, stream.id),
+      blockUsername: stream.host,
+      blockName: stream.hostName,
+    );
+    if (blocked && mounted) leaveScreen(context);
+  }
+
+  // A blocked commenter's lines leave the chat at once; the next read comes
+  // from the server, which no longer lists them.
+  Future<void> _reportLine(LiveComment line) async {
+    final blocked = await reportComment(
+      context,
+      id: line.id,
+      author: line.author,
+      live: true,
+    );
+    if (!blocked || !mounted) return;
+    setState(() {
+      _blockedHere.add(line.author);
+      _comments = <LiveComment>[
+        for (final c in _comments)
+          if (c.author != line.author) c,
+      ];
+    });
+    unawaited(_read());
+  }
+
   Widget _reportButton(BuildContext context, LiveStream stream) => AppTapArea(
-    onPressed: () => unawaited(
-      showReportSheet(
-        context,
-        ReportSubject(ReportSubjectKind.live, stream.id),
-      ),
-    ),
+    onPressed: () => unawaited(_reportStream(stream)),
     radius: BorderRadius.circular(context.appRadii.full),
     semanticLabel: context.l10n.reportMoreLabel,
     builder: (context, state) => SizedBox.square(
@@ -502,12 +546,27 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
           for (final c in shown)
-            LiveCommentRow(
+            // Long press reports another viewer's comment, as on a post
+            // (D81); the host's lines and the viewer's own offer nothing.
+            GestureDetector(
               key: ValueKey<String>(c.id),
-              name: c.author,
-              image: livePicture(c.avatarAsset),
-              text: c.text,
-              kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
+              behavior: HitTestBehavior.opaque,
+              onLongPress: _reportable(c)
+                  ? () => unawaited(_reportLine(c))
+                  : null,
+              child: Semantics(
+                onLongPressHint: _reportable(c)
+                    ? l10n.reportSheetTitleComment
+                    : null,
+                child: LiveCommentRow(
+                  name: c.author,
+                  image: livePicture(c.avatarAsset),
+                  text: c.text,
+                  kind: c.isHost
+                      ? LiveCommentKind.host
+                      : LiveCommentKind.comment,
+                ),
+              ),
             ),
         ],
       ),

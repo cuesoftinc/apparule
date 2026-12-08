@@ -56,6 +56,26 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     expect(response.headers.get("set-cookie")).toBe("x=1");
   });
 
+  it("passes a store build's store name to common for the capability report", async () => {
+    await GET(
+      new Request("http://web.local/api/v1/capabilities", {
+        headers: { "X-Apparule-Store": "app_store" },
+      }),
+      params(["capabilities"]),
+    );
+    await GET(
+      new Request("http://web.local/api/v1/capabilities"),
+      params(["capabilities"]),
+    );
+    expect(calls).toHaveLength(2);
+    expect((calls[0].init.headers as Headers).get("x-apparule-store")).toBe(
+      "app_store",
+    );
+    expect((calls[1].init.headers as Headers).has("x-apparule-store")).toBe(
+      false,
+    );
+  });
+
   const stubAddressEnv = () => {
     vi.stubEnv("TRUSTED_PROXY_HOPS", "4");
     vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");

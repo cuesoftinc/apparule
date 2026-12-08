@@ -29,7 +29,7 @@ env:
       {"service":"common","image":"cuesoft/apparule-api-common","context":"api/common","file":"api/common/Dockerfile","paths":["api/common"]},
       {"service":"moderation","image":"cuesoft/apparule-api-moderation","context":".","file":"api/moderation/Dockerfile","paths":["api/moderation","api/common/contract"]},
       {"service":"uploads","image":"cuesoft/apparule-api-uploads","context":".","file":"api/uploads/Dockerfile","paths":["api/uploads","api/common/contract"]},
-      {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"]},
+      {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"],"build_args":"WITH_ANNY=true"},
       {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]}
     ]
 
@@ -127,6 +127,7 @@ jobs:
           tags: |
             ${{ matrix.image }}:${{ needs.changes.outputs.sha }}
             ${{ matrix.image }}:latest
+          build-args: ${{ matrix.build_args }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
@@ -262,6 +263,21 @@ jobs:
           done
           url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
           curl -fsS "$url/ready" && echo
+
+      # Production promotes only the digests recorded here (release-production.yml); written once every revision runs them.
+      - name: Record the digests staging runs
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/record-staging-digests.sh "$GCP_PROJECT_ID" "$REGION" "$GITHUB_SHA" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE" > staging-digests.txt
+
+      - name: Upload the digests staging runs
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-digests
+          path: staging-digests.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
 
       - name: Write the release version to Datadog
         env:

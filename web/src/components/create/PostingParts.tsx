@@ -6,8 +6,9 @@
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
 
-export type PostingPhase = "uploading" | "checking" | "failed";
+export type PostingPhase = "uploading" | "starting" | "checking" | "failed";
 
 /** One posting: a thumbnail, what it is, how far it got, and cancel. */
 export function PostingRow({
@@ -59,7 +60,9 @@ export function PostingRow({
             <span className="tnum text-micro text-text-2">
               {phase === "uploading"
                 ? `Uploading · ${percent}%`
-                : "Checking it follows our rules"}
+                : phase === "starting"
+                  ? SAFETY_STARTING_LINE
+                  : "Checking it follows our rules"}
             </span>
             <span
               role="progressbar"
@@ -73,7 +76,7 @@ export function PostingRow({
                 data-testid="posting-bar"
                 className={clsx(
                   "absolute inset-y-0 left-0 rounded-pill bg-accent",
-                  phase === "checking" &&
+                  (phase === "checking" || phase === "starting") &&
                     "w-[43%] animate-[checking_1.4s_ease-in-out_infinite] motion-reduce:animate-none",
                   phase === "uploading" &&
                     "transition-[width] duration-120 ease-standard motion-reduce:transition-none",

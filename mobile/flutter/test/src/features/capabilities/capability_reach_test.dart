@@ -98,12 +98,6 @@ _behindAGate = <String, Map<String, String>>{
             'behind the reels create gate; the server runs '
             'Reels only with video and photo uploads on',
       },
-  'lib/src/features/stories/presentation/own_story_screen.dart':
-      <String, String>{
-        'uploadsImages':
-            'hands over to StoryCreatorRoute, a create gate '
-            'that says so where photos are off',
-      },
 };
 
 /// The screen each gated route draws, and whether it makes something new

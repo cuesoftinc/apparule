@@ -157,6 +157,68 @@
   "@ageContinue": {
     "description": "Age step button before a band is chosen and for 18 or older (Figma draws only the teen label)."
   },
+  "ageParentEmailOwn": "Use your parent or guardian’s email, not your own.",
+  "@ageParentEmailOwn": {
+    "description": "The API refused the parent address because it is the account's own."
+  },
+  "parentConsentRow": "Parent Approval",
+  "@parentConsentRow": {
+    "description": "Settings row and page title for a 13 to 17 account's parent or guardian approval."
+  },
+  "parentConsentWaiting": "Waiting",
+  "parentConsentApproved": "Approved",
+  "parentConsentDeclined": "Declined",
+  "parentConsentExpired": "Link Expired",
+  "parentConsentBannerWaiting": "Your parent or guardian has not approved your account yet. You can use Apparule once they do.",
+  "parentConsentBannerDeclined": "Your parent or guardian declined your account. You can ask them again.",
+  "parentConsentBannerExpired": "The link we emailed your parent or guardian expired. Send them a new one.",
+  "parentConsentBannerNotSent": "We have not emailed your parent or guardian yet. Send them a link to approve your account.",
+  "parentConsentBannerApproved": "Your parent or guardian approved your account.",
+  "parentConsentSentTo": "Sent To",
+  "parentConsentNoticesSection": "Notices",
+  "@parentConsentNoticesSection": {
+    "description": "Section head over the parent's answers (approved, declined, link expired) on Parent Approval."
+  },
+  "parentConsentSentOn": "Sent {date}",
+  "@parentConsentSentOn": {
+    "description": "When the newest approval link was emailed.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "parentConsentExpiresOn": "Expires {date}",
+  "@parentConsentExpiresOn": {
+    "description": "When the open approval link stops working.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "parentConsentResendSection": "Send a New Link",
+  "parentConsentResendHelper": "A new link replaces the one sent before.",
+  "parentConsentResend": "Send New Link",
+  "parentConsentResent": "Link sent to {email}",
+  "@parentConsentResent": {
+    "description": "Toast after a new approval link is emailed.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "parentConsentTooSoon": "Wait a few minutes before sending another link.",
+  "parentConsentDailyLimit": "Too many links sent today. Try again tomorrow.",
+  "parentConsentDeclinedOnly": "Only the parent or guardian who declined can be asked again. To ask someone else, contact support.",
+  "@parentConsentDeclinedOnly": {
+    "description": "Parent Approval after a parent declined: the address is locked to that parent."
+  },
+  "parentConsentContactSupport": "Contact Support",
+  "@parentConsentContactSupport": {
+    "description": "Held Parent Approval screen: opens the support site."
+  },
   "firstActionTitle": "Welcome, {name} 👋",
   "@firstActionTitle": {
     "description": "C1b interstitial title (canvas 266:2) — first name from the Google profile.",
@@ -331,6 +393,10 @@
   "guideStep2Title": "Get Ready",
   "guideStep2Body1": "Wear fitted clothes — loose fabric hides your shape. Tie long hair back.",
   "guideStep2Body2": "Bare feet on the floor — socks are fine.",
+  "guideStep2Body3": "Keep your clothes on — a photo that shows nudity can’t be used.",
+  "@guideStep2Body3": {
+    "description": "GuidePage step=ready clothing bullet: the upload gate's safety check refuses a measurement photo showing nudity (refused_unsafe)."
+  },
   "guideStep3Title": "Set Your Phone Up",
   "guideStep3Body1": "Stand your phone upright on a flat surface, camera facing you, and step 5–6 feet back.",
   "guideStep3Body2": "Make sure no one else is in the frame.",
@@ -351,6 +417,14 @@
   "captureHeightBody": "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
   "@captureHeightBody": {
     "description": "Height-step explainer (capture-qc.md §3 scale; flows/vault.md §1) — unit-neutral canvas copy (typographic apostrophes are canvas-exact); the pipeline stays canonical cm internally."
+  },
+  "captureStillMeasuring": "Your photos are still being measured. Continue to check again.",
+  "@captureStillMeasuring": {
+    "description": "Height-step line in place of the explainer when the wait for a result ran out and the session is kept (CaptureNotice.stillMeasuring): Continue reads the same session again."
+  },
+  "captureNotMeasured": "We couldn’t measure your photos. Continue to send them again.",
+  "@captureNotMeasured": {
+    "description": "Height-step line in place of the explainer when the capture failed or the network was away (CaptureNotice.notMeasured): Continue sends both kept photos again."
   },
   "heightFieldLabel": "Height",
   "heightHelper": "Enter a height from {range}.",
@@ -394,6 +468,53 @@
   "captureResultsPrivacyNote": "Measurements stay private — shared only when you commission a designer",
   "@captureResultsPrivacyNote": {
     "description": "C6 results footer (canvas 173:597) — the APP-005 privacy line under Save/Retake."
+  },
+  "captureSafetyStartingTitle": "Starting the safety check",
+  "@captureSafetyStartingTitle": {
+    "description": "C6 processing title while the photo safety check starts after a quiet spell (it scales to zero, ruling C50)."
+  },
+  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
+  "@captureSafetyStartingBody": {
+    "description": "Measured cold starts on staging took 52 to 67 s; the app waits up to 120 s (flows/upload-gate.md)."
+  },
+  "captureNetworkTitle": "Couldn’t upload your photos",
+  "captureNetworkBody": "Check your connection and try again. Your photos stay on this device, so you can send them again later.",
+  "captureMeasuringFailedTitle": "Couldn’t measure your photos",
+  "@captureMeasuringFailedTitle": {
+    "description": "Capture state: the photos uploaded but the measuring failed or took too long (pipeline_busy)."
+  },
+  "captureMeasuringFailedBody": "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+  "captureResultsUnreachableTitle": "Couldn’t get your results",
+  "@captureResultsUnreachableTitle": {
+    "description": "Capture state: the photos uploaded but reading their result kept failing."
+  },
+  "captureResultsUnreachableBody": "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+  "captureServerErrorTitle": "Something went wrong",
+  "@captureServerErrorTitle": {
+    "description": "Capture state: the API answered with an error no other capture state names."
+  },
+  "captureServerErrorBody": "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
+  "captureSafetyUnavailableTitle": "The safety check isn’t answering",
+  "captureSafetyUnavailableBody": "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+  "capturePausedTitle": "Photo uploads are paused",
+  "capturePausedBody": "Several of your uploads were turned away, so uploads are paused for now. Try again later.",
+  "@capturePausedBody": {
+    "description": "Shown only when the API's own pause sentence (which names when it ends) is missing."
+  },
+  "vaultUnsavedCapture": "1 unsaved capture",
+  "@vaultUnsavedCapture": {
+    "description": "C7 chip for the capture kept on the phone because its photos were never measured (flows/vault.md §1); opens the capture, which sends them again."
+  },
+  "captureLimitedTitle": "You’ve reached the photo limit",
+  "captureLimitedBody": "You’ve sent a lot of measurement photos. Try again later.",
+  "@captureLimitedBody": {
+    "description": "Shown only when the API's own limit sentence (which names when to try again) is missing."
+  },
+  "captureTryAgain": "Try Again",
+  "photoCheckSubtitleGatewayFront": "Retake the front photo. We check both photos for quality once it can be used.",
+  "photoCheckSubtitleGatewaySide": "Retake the side photo. We check both photos for quality once it can be used.",
+  "@photoCheckSubtitleGatewaySide": {
+    "description": "Photo Check subtitle when the upload gateway refused a photo before the quality check ran, so nothing passed."
   },
   "captureEnterManually": "Enter Manually Instead",
   "@captureEnterManually": {
@@ -2366,6 +2487,10 @@
   "@storyCaptureHint": {
     "description": "Story capture hint."
   },
+  "storyCapturePhotoHint": "Tap for photo",
+  "@storyCapturePhotoHint": {
+    "description": "Story capture hint where the server takes no videos."
+  },
   "storyModeStory": "Story",
   "@storyModeStory": {
     "description": "Capture mode."
@@ -2436,6 +2561,10 @@
     "placeholders": {
       "percent": {"type": "int"}
     }
+  },
+  "uploadSafetyStarting": "Starting the safety check, up to two minutes",
+  "@uploadSafetyStarting": {
+    "description": "A posting's stage line while the safety check starts after a quiet spell (it scales to zero, ruling C50; the app waits up to 120 s)."
   },
   "storyChecking": "Checking it follows our rules",
   "@storyChecking": {
@@ -2991,6 +3120,19 @@
   "blockSheetBlocking": "Blocking…",
   "blockSheetCancel": "Cancel",
   "blockSheetErrorTitle": "Couldn’t block this account",
+  "blockedToast": "You blocked {name}",
+  "@blockedToast": {"description": "Toast after Block Confirm on a profile.", "placeholders": {"name": {"type": "String"}}},
+  "privacySafetySection": "Safety",
+  "blockedAccountsTitle": "Blocked Accounts",
+  "blockedAccountsRowMeta": "See and unblock people you blocked",
+  "blockedAccountsEmptyTitle": "No blocked accounts",
+  "blockedAccountsEmptyBody": "When you block someone from their profile, a post or a chat, they show here. They are not told.",
+  "blockedAccountsErrorTitle": "Couldn’t load blocked accounts",
+  "unblockAction": "Unblock",
+  "unblockedToast": "You unblocked {name}",
+  "@unblockedToast": {"placeholders": {"name": {"type": "String"}}},
+  "unblockFailedToast": "Couldn’t unblock {name}. Try again.",
+  "@unblockFailedToast": {"placeholders": {"name": {"type": "String"}}},
   "chatReportAction": "Report",
   "chatBlockAction": "Block",
   "liveBack": "Back",

@@ -49,7 +49,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <ResultHeader
           tone="accent"
           icon={<Bell size={22} aria-hidden />}
-          title="Under review"
+          title="Under Review"
           body="We check every ad before it runs. This takes up to a day."
         />
         <IconList
@@ -85,7 +85,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <ResultHeader
           tone="error"
           icon={<CircleAlert size={22} aria-hidden />}
-          title="Needs changes"
+          title="Needs Changes"
           body="Something in this ad breaks our rules. Fix it and send it again."
         >
           {reason ? (

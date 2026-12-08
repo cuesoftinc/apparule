@@ -1,12 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- C6 capture (mobile-implementation.md §10/§11: newly required,
-         the legacy manifest never carried it): one frontal photo drives
-         the measurement pipeline. Declared explicitly rather than
-         inherited from the camera plugin's manifest merge. -->
+    <!-- The camera takes the measurement photos and the photos and videos a person posts. Declared explicitly rather than inherited from the camera plugin's manifest merge. -->
     <uses-permission android:name="android.permission.CAMERA"/>
-    <!-- Live: the host's phone publishes its microphone with the camera. -->
+    <!-- The microphone carries the sound of the videos a person takes and shares. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <!-- The camera plugin's storage write (API 28 and below) implies a read the app never makes: photos and videos come from the system photo picker. -->

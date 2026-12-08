@@ -21,6 +21,11 @@ export interface ReportDialogProps {
   subject: { kind: ReportSubjectKind; id: string };
   /** The account behind the subject; adds "Block {name}" once the report is sent. */
   blockTarget?: BlockTarget | null;
+  /**
+   * Called once Block from the Sent state blocked the account, exactly as a
+   * direct Block's: a page that is the blocked person's leaves.
+   */
+  onBlocked?: (target: BlockTarget) => void;
 }
 
 type Phase = "choosing" | "sending" | "failed" | "sent";
@@ -30,13 +35,19 @@ export function ReportDialog({
   onOpenChange,
   subject,
   blockTarget,
+  onBlocked,
 }: ReportDialogProps) {
   const { fileReport } = useReport();
   const [choiceKey, setChoiceKey] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("choosing");
   const [blocking, setBlocking] = useState(false);
   const choices = choicesFor(subject.kind);
-  const { title, noun } = subjectCopy(subject.kind);
+  // A live chat line goes out as subject live with a live_comment: id.
+  const { title, noun } = subjectCopy(
+    subject.kind === "live" && subject.id.startsWith("live_comment:")
+      ? "comment"
+      : subject.kind,
+  );
 
   const reset = () => {
     setChoiceKey(null);
@@ -152,6 +163,8 @@ export function ReportDialog({
           open={open && blocking}
           onOpenChange={change}
           target={blockTarget}
+          from={subject}
+          onBlocked={onBlocked}
         />
       ) : null}
     </>

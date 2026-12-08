@@ -21,7 +21,8 @@ enum StoryRingSize {
 /// solid violet ring around the photo, Seen a 1 px grey ring, Own Add the
 /// bare photo with a plus badge; Live carries the red pill straddling the
 /// bottom. [loading] draws the ring dashed (MI-8). `onPressed == null` is
-/// Disabled.
+/// Disabled. An Own Add ring without its [addBadge] is the own photo where
+/// no story can be made; with nothing to open it is a picture, not a button.
 class StoryRing extends StatelessWidget {
   const StoryRing({
     required this.name,
@@ -31,8 +32,12 @@ class StoryRing extends StatelessWidget {
     this.loading = false,
     this.onPressed,
     this.semanticLabel,
+    this.addBadge = true,
     super.key,
   });
+
+  /// Own Add: the plus badge, drawn only where a story can be made.
+  final bool addBadge;
 
   final String name;
   final ImageProvider<Object>? image;
@@ -97,7 +102,7 @@ class StoryRing extends StatelessWidget {
               ],
             ),
           ),
-          if (kind == StoryRingKind.ownAdd)
+          if (kind == StoryRingKind.ownAdd && addBadge)
             Positioned(
               right: -2,
               bottom: -2,
@@ -121,6 +126,13 @@ class StoryRing extends StatelessWidget {
         ],
       ),
     );
+    if (onPressed == null && kind == StoryRingKind.ownAdd && !addBadge) {
+      return Semantics(
+        image: true,
+        label: semanticLabel ?? name,
+        child: ExcludeSemantics(child: body),
+      );
+    }
     return AppTapArea(
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.full),

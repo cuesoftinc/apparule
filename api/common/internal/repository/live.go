@@ -55,7 +55,7 @@ const liveCols = `l.id, l.host_id, ha.id, ha.username, ha.display_name, ha.avata
 	l.title, l.status, cm.object_key, l.event_id, l.scheduled_at, l.started_at, l.comments_slow_mode_s,
 	l.playback_manifest, l.ingest_sealed, l.stream_key_hash, l.ingest_connected_at, l.ingest_lost_at,
 	l.ended_at, l.ended_reason, l.peak_viewers, l.unique_viewers, l.comment_count, l.heart_count,
-	l.recording_object_key, l.recording_duration_s, l.replay_post_id, l.created_at, ha.suspended_at IS NOT NULL,
+	l.recording_object_key, l.recording_duration_s, l.replay_post_id, l.created_at, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE),
 	l.look_post_id, l.comments_enabled,
 	EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = l.host_id) AS followed`
 
@@ -139,7 +139,7 @@ func CountLiveCreatedSince(ctx context.Context, tx pgx.Tx, designerID string, si
 }
 
 // LiveVisibleFilter keeps blocked pairs and suspended hosts out of public lists.
-const liveVisible = ` AND ha.suspended_at IS NULL AND NOT app_blocked(ha.id, $1)`
+const liveVisible = ` AND ha.suspended_at IS NULL AND ha.parent_held IS NOT TRUE AND NOT app_blocked(ha.id, $1)`
 
 // LiveNow lists live streams, followed hosts first.
 func LiveNow(ctx context.Context, tx pgx.Tx, viewerID string, limit int) ([]LiveRow, error) {
@@ -263,7 +263,7 @@ func LiveClaimFollowerPush(ctx context.Context, tx pgx.Tx, id, designerID string
 // LiveFollowerAccounts are the followers a live push reaches: not blocked either way, not suspended.
 func LiveFollowerAccounts(ctx context.Context, tx pgx.Tx, designerID, hostAccountID string, limit int) ([]string, error) {
 	return ids(ctx, tx, `SELECT a.id::text FROM follow f JOIN account a ON a.id = f.follower_id
-		WHERE f.designer_id = $1 AND a.suspended_at IS NULL AND NOT app_blocked(a.id, $2) ORDER BY f.created_at LIMIT $3`, designerID, hostAccountID, limit)
+		WHERE f.designer_id = $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $2) ORDER BY f.created_at LIMIT $3`, designerID, hostAccountID, limit)
 }
 
 // LiveStaleScheduled lists scheduled streams whose channel should open (30 minutes before they start).
@@ -359,7 +359,7 @@ func LiveComments(ctx context.Context, tx pgx.Tx, viewerID, streamID, after stri
 	rows, err := tx.Query(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false),
 			c.body, c.pinned, c.created_at
 		FROM live_comment c JOIN account a ON a.id = c.author_id LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE c.stream_id = $2 AND NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND NOT app_blocked(a.id, $1)
+		WHERE c.stream_id = $2 AND NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)
 			AND ($3::uuid IS NULL OR (c.created_at, c.id) > (SELECT created_at, id FROM live_comment WHERE id = $3 AND stream_id = $2))
 		ORDER BY c.created_at, c.id LIMIT $4`, liveViewerArg(viewerID), streamID, nullIfEmpty(after), limit)
 	if err != nil {
@@ -517,7 +517,7 @@ func LiveReplayByID(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*m
 // LiveReplays lists ready replays, newest first, without blocked or suspended hosts.
 func LiveReplays(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.ReplayReel, error) {
 	rows, err := tx.Query(ctx, `SELECT `+replayCols+replayFrom+` WHERE p.kind = 'replay' AND p.playback_state = 'ready' AND p.hidden_at IS NULL
-			AND a.suspended_at IS NULL AND NOT app_blocked(a.id, $1)
+			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)
 		ORDER BY p.created_at DESC, p.id OFFSET $2 LIMIT $3`, liveViewerArg(viewerID), offset, limit)
 	if err != nil {
 		return nil, err

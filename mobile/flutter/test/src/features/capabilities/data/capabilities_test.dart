@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
+
+import '../../../../helpers/capabilities_override.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this._reply);
@@ -63,7 +67,7 @@ void main() {
       }
     });
 
-    test('reads the six flags the server sends', () {
+    test('reads the seven flags the server sends', () {
       final capabilities = Capabilities.fromJson(const <String, dynamic>{
         'uploads_images': true,
         'uploads_video': false,
@@ -71,7 +75,9 @@ void main() {
         'live': false,
         'ads_media': true,
         'realtime': false,
+        'buy_promotion': true,
       });
+      expect(capabilities.buyPromotion, isTrue);
       expect(capabilities.uploadsImages, isTrue);
       expect(capabilities.uploadsVideo, isFalse);
       expect(capabilities.reels, isFalse);
@@ -86,6 +92,7 @@ void main() {
       final capabilities = Capabilities.fromJson(const <String, dynamic>{
         'reels': 'no',
         'live': null,
+        'buy_promotion': true,
       });
       expect(
         capabilities,
@@ -112,20 +119,41 @@ void main() {
       expect(off.bodyViews, isFalse);
     });
 
+    test('buying promotion is on only when the server says true', () {
+      for (final body in <Map<String, dynamic>>[
+        const <String, dynamic>{},
+        const <String, dynamic>{'buy_promotion': false},
+        const <String, dynamic>{'buy_promotion': 'yes'},
+        const <String, dynamic>{'buy_promotion': null},
+      ]) {
+        final capabilities = Capabilities.fromJson(body);
+        expect(capabilities.buyPromotion, isFalse, reason: '$body');
+        expect(capabilities.adsMedia, isTrue, reason: '$body');
+      }
+      expect(Capability.buyPromotion.failsClosed, isTrue);
+      expect(Capability.values.where((c) => c.failsClosed), <Capability>[
+        Capability.buyPromotion,
+      ]);
+    });
+
+    test('a release build names the store it was published through', () {
+      expect(storeFor(TargetPlatform.iOS), 'app_store');
+      expect(storeFor(TargetPlatform.android), 'play');
+      expect(storeFor(TargetPlatform.macOS), isNull);
+    });
+
     test('the wire names are the report keys', () {
-      expect(
-        Capability.values.map((c) => c.wire),
-        <String>[
-          'uploads_images',
-          'uploads_video',
-          'reels',
-          'live',
-          'ads_media',
-          'realtime',
-          'try_on_render',
-          'body_views',
-        ],
-      );
+      expect(Capability.values.map((c) => c.wire), <String>[
+        'uploads_images',
+        'uploads_video',
+        'reels',
+        'live',
+        'ads_media',
+        'realtime',
+        'buy_promotion',
+        'try_on_render',
+        'body_views',
+      ]);
     });
   });
 
@@ -162,6 +190,21 @@ void main() {
         ..httpClientAdapter = _Adapter((_) => ResponseBody.fromString('', 200));
       expect(fetchCapabilities(dio), throwsA(anything));
     });
+
+    test('a store build names its store; others send no store', () async {
+      final sent = <String?>[];
+      final dio = Dio()
+        ..httpClientAdapter = _Adapter((options) {
+          sent.add(options.headers[storeHeader] as String?);
+          return _json(<String, bool>{'buy_promotion': false});
+        });
+      final store = await fetchCapabilities(dio, store: 'app_store');
+      await fetchCapabilities(dio);
+      await ApiCapabilitiesSource(dio, store: 'play').fetch();
+      expect(sent, <String?>['app_store', null, 'play']);
+      expect(store.buyPromotion, isFalse);
+      expect(storeHeader, 'X-Apparule-Store');
+    });
   });
 
   group('isCapabilityUnavailable', () {
@@ -182,9 +225,37 @@ void main() {
     test('reading fails open, making fails closed, while nothing is known', () {
       const report = CapabilityReport();
       for (final capability in Capability.values) {
-        expect(report.shows(capability), isTrue, reason: '$capability');
+        expect(
+          report.shows(capability),
+          !capability.failsClosed,
+          reason: '$capability',
+        );
         expect(report.allows(capability), isFalse, reason: '$capability');
       }
+    });
+
+    test("buying promotion shows only on this session's yes", () {
+      // Nothing known, a cached yes, a failed read: no purchase is offered.
+      for (final report in <CapabilityReport>[
+        const CapabilityReport(),
+        const CapabilityReport(known: Capabilities.all, settled: true),
+        const CapabilityReport(settled: true),
+        const CapabilityReport(
+          known: Capabilities(buyPromotion: false),
+          confirmed: true,
+          settled: true,
+        ),
+      ]) {
+        expect(report.shows(Capability.buyPromotion), isFalse);
+        expect(report.allows(Capability.buyPromotion), isFalse);
+      }
+      const yes = CapabilityReport(
+        known: Capabilities.all,
+        confirmed: true,
+        settled: true,
+      );
+      expect(yes.shows(Capability.buyPromotion), isTrue);
+      expect(yes.allows(Capability.buyPromotion), isTrue);
     });
 
     test('a cached answer is shown but allows nothing new', () {
@@ -207,9 +278,103 @@ void main() {
       expect(report.allows(Capability.live), isFalse);
       expect(report.allows(Capability.uploadsImages), isTrue);
     });
+
+    test('says a part is off only once the server says so this session', () {
+      const off = Capabilities(adsMedia: false);
+      CapabilityAnswer answer(CapabilityReport report) =>
+          report.answer(Capability.adsMedia);
+
+      expect(answer(const CapabilityReport()), CapabilityAnswer.pending);
+      for (final known in <Capabilities?>[null, Capabilities.all, off]) {
+        expect(
+          answer(CapabilityReport(known: known)),
+          CapabilityAnswer.pending,
+          reason: '$known, first read running',
+        );
+        expect(
+          answer(CapabilityReport(known: known, settled: true)),
+          CapabilityAnswer.unreachable,
+          reason: '$known, read failed',
+        );
+        expect(
+          answer(CapabilityReport(known: known, settled: true, reading: true)),
+          CapabilityAnswer.pending,
+          reason: '$known, Try Again running',
+        );
+      }
+      expect(answer(CapabilityReport.everything), CapabilityAnswer.on);
+      expect(
+        answer(
+          const CapabilityReport(known: off, confirmed: true, settled: true),
+        ),
+        CapabilityAnswer.off,
+      );
+      expect(
+        answer(
+          const CapabilityReport(
+            known: off,
+            confirmed: true,
+            settled: true,
+            reading: true,
+          ),
+        ),
+        CapabilityAnswer.off,
+        reason: 'a refresh under an answer keeps it',
+      );
+    });
   });
 
   group('capabilitiesProvider', () {
+    testWidgets('a read that does not answer in time fails, and Try Again '
+        'reads anew', (tester) async {
+      final source = ScriptedCapabilitiesSource();
+      final container = _container(source);
+      await tester.pump();
+      await tester.pump();
+      expect(source.reads, hasLength(1));
+      var report = container.read(capabilitiesProvider);
+      expect(report.reading, isTrue);
+      expect(report.answer(Capability.reels), CapabilityAnswer.pending);
+
+      await tester.pump(CapabilitiesController.readTimeout);
+      await tester.pump();
+      report = container.read(capabilitiesProvider);
+      expect(report.settled, isTrue);
+      expect(report.reading, isFalse);
+      expect(report.answer(Capability.reels), CapabilityAnswer.unreachable);
+
+      unawaited(container.read(capabilitiesProvider.notifier).refresh());
+      await tester.pump();
+      expect(source.reads, hasLength(2));
+      expect(
+        container.read(capabilitiesProvider).answer(Capability.reels),
+        CapabilityAnswer.pending,
+      );
+      // The first read's late answer is not taken.
+      source.reads.first.complete(const Capabilities(reels: false));
+      source.reads.last.complete(Capabilities.all);
+      await tester.pump();
+      await tester.pump();
+      report = container.read(capabilitiesProvider);
+      expect(report.answer(Capability.reels), CapabilityAnswer.on);
+      expect(report.reading, isFalse);
+      container.dispose();
+    });
+
+    testWidgets('Try Again while a read runs joins it', (tester) async {
+      final source = ScriptedCapabilitiesSource();
+      final container = _container(source);
+      await tester.pump();
+      await tester.pump();
+      unawaited(container.read(capabilitiesProvider.notifier).refresh());
+      await tester.pump();
+      expect(source.reads, hasLength(1));
+      source.reads.single.complete(Capabilities.all);
+      await tester.pump();
+      expect(container.read(capabilitiesProvider).confirmed, isTrue);
+      container.dispose();
+    });
+
     test('every part is on and answered with no source (the fakes)', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);

@@ -9,11 +9,13 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/block_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,8 +48,9 @@ List<_Reason> _reasonsFor(ReportSubjectKind kind) => <_Reason>[
 /// Sent, with Loading while it sends and Error with Try Again. [blockUsername]
 /// and [blockName] add the Block action to the Sent state when the subject has
 /// an account behind it; [blockLocation] and [blockImage] dress the Block
-/// Confirm that follows.
-Future<void> showReportSheet(
+/// Confirm that follows. Returns whether that Block blocked the account, so
+/// every caller ends a Report then Block exactly as its direct Block ends.
+Future<bool> showReportSheet(
   BuildContext context,
   ReportSubject subject, {
   String? blockUsername,
@@ -72,22 +75,25 @@ Future<void> showReportSheet(
       blockName: username == null ? null : name,
     ),
   );
-  if (next == _AfterReport.block && username != null && context.mounted) {
-    await showBlockSheet(
-      context,
-      username,
-      displayName: name,
-      location: blockLocation,
-      image: blockImage,
-    );
+  if (next != _AfterReport.block || username == null || !context.mounted) {
+    return false;
   }
+  return showBlockSheet(
+    context,
+    username,
+    displayName: name,
+    location: blockLocation,
+    image: blockImage,
+    from: subject,
+  );
 }
 
 String _title(BuildContext context, ReportSubjectKind kind) {
   final l10n = context.l10n;
   return switch (kind) {
     ReportSubjectKind.post => l10n.reportSheetTitlePost,
-    ReportSubjectKind.comment => l10n.reportSheetTitleComment,
+    ReportSubjectKind.comment ||
+    ReportSubjectKind.liveComment => l10n.reportSheetTitleComment,
     ReportSubjectKind.reel => l10n.reportSheetTitleReel,
     ReportSubjectKind.story => l10n.reportSheetTitleStory,
     ReportSubjectKind.account => l10n.reportSheetTitleProfile,
@@ -103,7 +109,8 @@ String _noun(BuildContext context, ReportSubjectKind kind) {
   final l10n = context.l10n;
   return switch (kind) {
     ReportSubjectKind.post => l10n.reportNounPost,
-    ReportSubjectKind.comment => l10n.reportNounComment,
+    ReportSubjectKind.comment ||
+    ReportSubjectKind.liveComment => l10n.reportNounComment,
     ReportSubjectKind.reel => l10n.reportNounReel,
     ReportSubjectKind.story => l10n.reportNounStory,
     ReportSubjectKind.account => l10n.reportNounProfile,
@@ -286,33 +293,47 @@ class _Sent extends StatelessWidget {
 }
 
 /// Block Confirm for [username]: who they are, what blocking does, Block and
-/// Cancel; Blocking… while it works and an Error with Try Again. Pops `true`
-/// once the account is blocked.
+/// Cancel; Blocking… while it works and an Error with Try Again. [from] is the
+/// content the block was made from (the staff signal names it). Once the
+/// account is blocked the shared post-block step has refreshed every screen,
+/// the "You blocked @x" toast shows, and it returns `true`; a caller whose
+/// screen belongs to that account then leaves it.
 Future<bool> showBlockSheet(
   BuildContext context,
   String username, {
   String? displayName,
   String? location,
   ImageProvider<Object>? image,
+  ReportSubject? from,
 }) async {
   final name = displayName ?? username;
-  final blocked = await Sheet.show<bool>(
-    context,
-    title: context.l10n.blockSheetTitle(name),
-    bodyPadding: const EdgeInsets.fromLTRB(
-      AppSpaceTokens.s16,
-      AppSpaceTokens.s4,
-      AppSpaceTokens.s16,
-      AppSpaceTokens.s8,
-    ),
-    child: _BlockBody(
-      username: username,
-      name: name,
-      location: location,
-      image: image,
-    ),
-  );
-  return blocked ?? false;
+  final blocked =
+      await Sheet.show<bool>(
+        context,
+        title: context.l10n.blockSheetTitle(name),
+        bodyPadding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s8,
+        ),
+        child: _BlockBody(
+          username: username,
+          name: name,
+          location: location,
+          image: image,
+          from: from ?? ReportSubject(ReportSubjectKind.account, username),
+        ),
+      ) ??
+      false;
+  if (blocked && context.mounted) {
+    showAppToast(
+      context,
+      context.l10n.blockedToast('@$username'),
+      kind: ToastKind.success,
+    );
+  }
+  return blocked;
 }
 
 class _BlockBody extends ConsumerStatefulWidget {
@@ -321,12 +342,14 @@ class _BlockBody extends ConsumerStatefulWidget {
     required this.name,
     required this.location,
     required this.image,
+    required this.from,
   });
 
   final String username;
   final String name;
   final String? location;
   final ImageProvider<Object>? image;
+  final ReportSubject from;
 
   @override
   ConsumerState<_BlockBody> createState() => _BlockBodyState();
@@ -343,7 +366,9 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
       _failed = false;
     });
     try {
-      await ref.read(safetyRepositoryProvider).block(widget.username);
+      await ref
+          .read(blockActionsProvider.notifier)
+          .block(widget.username, from: widget.from);
       if (mounted) Navigator.of(context).pop(true);
     } on Object {
       if (mounted) {
@@ -379,11 +404,7 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
         Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            Avatar(
-              name: widget.name,
-              image: widget.image,
-              hairline: true,
-            ),
+            Avatar(name: widget.name, image: widget.image, hairline: true),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,13 +453,23 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
 }
 
 /// Report Comment: opens the Report Sheet over comment [id] unless it is the
-/// viewer's own (the engine refuses a report on one's own content).
-Future<void> reportComment(
+/// signed-in account's own (the engine refuses a report on one's own content);
+/// Sent offers Block of its [author]. [live] marks a comment in a live chat.
+/// Returns whether the author was blocked.
+Future<bool> reportComment(
   BuildContext context, {
   required String id,
   required String author,
+  bool live = false,
 }) async {
   final own = await viewerOwns(ProviderScope.containerOf(context), author);
-  if (own || !context.mounted) return;
-  await showReportSheet(context, ReportSubject(ReportSubjectKind.comment, id));
+  if (own || !context.mounted) return false;
+  return showReportSheet(
+    context,
+    ReportSubject(
+      live ? ReportSubjectKind.liveComment : ReportSubjectKind.comment,
+      id,
+    ),
+    blockUsername: author,
+  );
 }

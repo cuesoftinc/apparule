@@ -16,7 +16,19 @@ class FeedRepositoryFake implements FeedRepository {
     required this.reels,
     required this.ads,
     this.pageSize = 4,
+    this.hidden,
   });
+
+  /// The account behind the seeded "Reposted by" row.
+  static const ({String username, String name}) reposter = (
+    username: 'sartoria.marchetti',
+    name: 'Sartoria Marchetti',
+  );
+
+  /// Accounts the server hides from the viewer (a block either way): as the
+  /// API's attribution does (repository RepostedByFollowed), a hidden
+  /// reposter's "Reposted by" row is left out and the post stays.
+  final bool Function(String username)? hidden;
 
   final PostRepository posts;
   final ReelRepository reels;
@@ -37,7 +49,10 @@ class FeedRepositoryFake implements FeedRepository {
       out.add(
         FeedPostItem(
           slice[i],
-          repostedBy: overall == 1 ? 'Sartoria Marchetti' : null,
+          repostedBy:
+              overall == 1 && !(hidden?.call(reposter.username) ?? false)
+              ? reposter.name
+              : null,
         ),
       );
       if (overall == 1 && reelList.isNotEmpty) {

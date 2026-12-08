@@ -38,6 +38,33 @@ void main() {
       );
     });
 
+    // A pane mid-transition on a wide iPad (Settings to Home) once gave the
+    // header 140 px, and its two 80 px slots overflowed by 60.
+    for (final platform in <AppPlatform>[
+      AppPlatform.ios,
+      AppPlatform.android,
+    ]) {
+      testWidgets('${platform.name}: a pane narrower than the two slots does '
+          'not overflow', (tester) async {
+        await pumpComponent(
+          tester,
+          SizedBox(
+            width: 140,
+            child: AppHeader(
+              title: 'Blocked Accounts',
+              onBack: () {},
+              backLabel: 'Back',
+              trailing: const AppHeaderAction(label: 'Help', onPressed: _noop),
+              platform: platform,
+            ),
+          ),
+          size: const Size(393, 852),
+          alignment: Alignment.topLeft,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('Android draws the arrow back and a centred title', (
       tester,
     ) async {
