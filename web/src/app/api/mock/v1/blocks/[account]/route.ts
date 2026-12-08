@@ -2,6 +2,7 @@
 // new block files a staff row naming where it was made (Apple 1.2).
 import { actorUsername, handle, noContent } from "@/mocks/http";
 import { getLiveStore } from "@/mocks/live-store";
+import { messagePerson } from "@/mocks/messages-store";
 import { getReelsStore } from "@/mocks/reels-store";
 import { getStore } from "@/mocks/store";
 
@@ -15,10 +16,12 @@ export async function POST(request: Request, { params }: Params) {
       from_kind?: string;
       from_id?: string;
     } | null;
-    // Designers, hosts and commenters the Reels and live stores seed have
-    // no account in the main store; the block still stands for them.
+    // Designers, hosts, commenters and chat members the Reels, live and
+    // messages stores seed have no account in the main store; the block
+    // still stands for them.
     const seeded =
-      getReelsStore().knowsDesigner(account) ||
+      messagePerson(account) ??
+      (getReelsStore().knowsDesigner(account) ||
       getLiveStore().knowsHost(account)
         ? {
             id: `acc-${account}`,
@@ -26,7 +29,7 @@ export async function POST(request: Request, { params }: Params) {
             display_name: account,
             avatar_url: null,
           }
-        : undefined;
+        : undefined);
     getStore().setBlock(actorUsername(request), account, true, from, seeded);
     return noContent();
   });

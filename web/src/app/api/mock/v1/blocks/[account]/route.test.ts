@@ -1,7 +1,8 @@
-// POST /blocks/{account} in the mock: the block stands for people the Reels
-// and live stores seed, names its source for staff, and a blocked pair's Reel
+// POST /blocks/{account} in the mock: the block stands for people the Reels,
+// live and messages stores seed, names its source for staff, and a blocked pair's Reel
 // comments leave the list, as the API answers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { inbox } from "@/mocks/messages-store";
 import { getReelsStore, resetReelsStore } from "@/mocks/reels-store";
 import { getStore, resetStore } from "@/mocks/store";
 import { GET as getComments } from "../../posts/[id]/comments/route";
@@ -63,5 +64,30 @@ describe("POST /api/mock/v1/blocks/{account}", () => {
       at(author),
     );
     expect(await read()).toContain(author);
+  });
+
+  it("blocks a chat member the messages store seeds: their direct chat leaves the inbox and returns on unblock", async () => {
+    const chats = () =>
+      inbox(getStore(), "kiki.adeyemi", "primary").map((c) => c.id);
+    expect(chats()).toContain("conv-nneka");
+    const res = await POST(
+      new Request("http://test/api/mock/v1/blocks/nnekaobi", {
+        method: "POST",
+        body: JSON.stringify({
+          from_kind: "conversation",
+          from_id: "conv-nneka",
+        }),
+      }),
+      at("nnekaobi"),
+    );
+    expect(res.status).toBe(204);
+    expect(chats()).not.toContain("conv-nneka");
+    await DELETE(
+      new Request("http://test/api/mock/v1/blocks/nnekaobi", {
+        method: "DELETE",
+      }),
+      at("nnekaobi"),
+    );
+    expect(chats()).toContain("conv-nneka");
   });
 });

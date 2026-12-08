@@ -114,6 +114,24 @@ function person(username: string): Person | undefined {
   return PEOPLE.find((x) => x.username === username);
 }
 
+/** A chat member the messages seed knows and the main store has no account
+ * for, as the block route needs them (they can be blocked from a chat). */
+export function messagePerson(
+  username: string,
+):
+  | { id: string; username: string; display_name: string; avatar_url: string }
+  | undefined {
+  const known = person(username);
+  return known
+    ? {
+        id: `acc-${known.username}`,
+        username: known.username,
+        display_name: known.display_name,
+        avatar_url: known.avatar,
+      }
+    : undefined;
+}
+
 function refOf(store: MockStore, username: string): AccountRef {
   const known = person(username);
   if (known) {
