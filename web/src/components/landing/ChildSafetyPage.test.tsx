@@ -801,8 +801,13 @@ describe("Apparule Child Safety Standards", () => {
       ...container.querySelectorAll("[data-words] + p"),
     ];
     expect(lines.length).toBeGreaterThan(35);
-    for (const line of lines)
-      expect(line.className, line.textContent ?? "").toContain("text-pretty");
+    // A fact's or link's title is short and balanced; every other line is prose.
+    for (const line of lines) {
+      const title = line.matches("ul li span.flex-col > span:first-child");
+      expect(line.className, line.textContent ?? "").toContain(
+        title ? "text-balance" : "text-pretty",
+      );
+    }
     const titles = [...container.querySelectorAll("[data-words]")];
     expect(titles.length).toBe(6);
     for (const title of titles)
