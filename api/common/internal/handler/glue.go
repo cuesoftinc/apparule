@@ -54,7 +54,7 @@ func (h *Handlers) DecideParentConsent(w http.ResponseWriter, r *http.Request) {
 }
 
 // AwaitingParent wraps a route a 13 to 17 account may not use until a parent
-// or guardian approves it (router.parentHeld lists them).
+// or guardian approves it: every route not in router.parentOpen.
 func (h *Handlers) AwaitingParent(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := service.AwaitingParent(principal(r)); err != nil {
