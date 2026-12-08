@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/media_page.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -106,25 +108,83 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
     // Skippable only on a REVISIT (529:9015 — persisted-flag re-entry).
     final seenBefore = ref.watch(captureGuideFlagProvider).value ?? false;
 
+    final header = AppHeader(
+      title: l10n.guideTitle,
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const HomeRoute().go(context);
+        }
+      },
+      backLabel: l10n.captureBack,
+      trailing: seenBefore
+          ? AppHeaderAction(label: l10n.guideSkip, onPressed: _finish)
+          : null,
+    );
+    void next() => unawaited(
+      _pageController.nextPage(
+        duration: motion.base,
+        curve: motion.standardEasing,
+      ),
+    );
+    final dots = Semantics(
+      label: l10n.guidePageLabel(_currentIndex + 1, steps.length),
+      // The dots are presentational; the label carries the position.
+      excludeSemantics: true,
+      child: AppPageDots(page: _currentIndex + 1, count: steps.length),
+    );
+
+    if (!context.windowClass.isCompact) {
+      // C84: each step's illustration across the width (portrait) or down
+      // the left (landscape), its copy at a readable measure, the dots and
+      // Next still while the steps swipe.
+      return Scaffold(
+        backgroundColor: colors.bgGround,
+        body: SafeArea(
+          child: AdaptiveMediaPage(
+            ground: colors.bgGround,
+            controller: _pageController,
+            itemCount: steps.length,
+            onPageChanged: (index) => setState(() => _currentIndex = index),
+            actionsPlacement: MediaPageActions.atEnd,
+            portraitMediaShare: 0.5,
+            topRow: header,
+            mediaBuilder: (context, index) => ColoredBox(
+              color: colors.bgRaised,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpaceTokens.s32),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: GuideIllustration.maxWidth,
+                    ),
+                    child: GuideIllustration(step: steps[index].step),
+                  ),
+                ),
+              ),
+            ),
+            copyBuilder: (context, index) => GuideCopy(
+              title: steps[index].title,
+              bullets: steps[index].bullets,
+            ),
+            progress: dots,
+            actions: Button(
+              label: lastPage ? l10n.guideStartCapture : l10n.guideNext,
+              expand: true,
+              onPressed: lastPage ? _finish : next,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: colors.bgGround,
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            AppHeader(
-              title: l10n.guideTitle,
-              onBack: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  const HomeRoute().go(context);
-                }
-              },
-              backLabel: l10n.captureBack,
-              trailing: seenBefore
-                  ? AppHeaderAction(label: l10n.guideSkip, onPressed: _finish)
-                  : null,
-            ),
+            header,
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
@@ -153,27 +213,11 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
               child: Column(
                 spacing: AppSpaceTokens.s16,
                 children: <Widget>[
-                  Semantics(
-                    label: l10n.guidePageLabel(_currentIndex + 1, steps.length),
-                    // The dots are presentational; the label carries the
-                    // position.
-                    excludeSemantics: true,
-                    child: AppPageDots(
-                      page: _currentIndex + 1,
-                      count: steps.length,
-                    ),
-                  ),
+                  dots,
                   Button(
                     label: lastPage ? l10n.guideStartCapture : l10n.guideNext,
                     expand: true,
-                    onPressed: lastPage
-                        ? _finish
-                        : () => unawaited(
-                            _pageController.nextPage(
-                              duration: motion.base,
-                              curve: motion.standardEasing,
-                            ),
-                          ),
+                    onPressed: lastPage ? _finish : next,
                   ),
                 ],
               ),

@@ -3,6 +3,7 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,7 +18,11 @@ void main() {
   Future<void> bootToGuide(
     WidgetTester tester, {
     Map<String, Object> preferences = const <String, Object>{},
+    Size size = const Size(390, 844),
   }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await pumpBootedApp(
       tester,
       reducedMotion: true,
@@ -32,6 +37,30 @@ void main() {
 
   GuideStep stepOf(WidgetTester tester) =>
       tester.widget<GuidePage>(find.byType(GuidePage)).step;
+
+  for (final size in const <Size>[Size(744, 1133), Size(1366, 1024)]) {
+    testWidgets('an iPad at $size keeps the title, copy and Next on screen', (
+      tester,
+    ) async {
+      await bootToGuide(tester, size: size);
+      expect(find.byType(GuidePage), findsNothing);
+      expect(find.text('Guide A-Z'), findsOneWidget);
+      final illustration = tester.getRect(find.byType(GuideIllustration).first);
+      expect(
+        illustration.width,
+        lessThanOrEqualTo(GuideIllustration.maxWidth + 0.5),
+      );
+      for (final text in <String>['Guide A-Z', 'Next']) {
+        final rect = tester.getRect(find.text(text));
+        expect(rect.bottom, lessThanOrEqualTo(size.height), reason: text);
+      }
+      expect(tester.getRect(find.text('Next')).width, lessThan(420));
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Get Ready'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('pages through the five canvas steps (M-10: side pose is '
       'step 5)', (tester) async {
