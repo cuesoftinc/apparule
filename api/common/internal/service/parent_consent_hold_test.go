@@ -37,6 +37,8 @@ func TestAHeldTeenIsShownToNobody(t *testing.T) {
 	kemi, kemiPost := g.approvedTeen(t, "kemi")
 	g.postMedia(t, kemiPost)
 	g.follow(t, kemi, ada)
+	// sam follows kemi, so an adult may find the approved teen at all (D72).
+	g.follow(t, sam, kemi)
 	g.comment(t, kemi, adaPost, "love this", nil)
 
 	visible := func() map[string]bool {

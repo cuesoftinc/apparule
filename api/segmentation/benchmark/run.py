@@ -59,12 +59,13 @@ def height_for(subject: Subject, mode: str) -> float:
     return subject.height_cm if mode == "exact" else typed_height(subject.id, subject.height_cm)
 
 
-def measure_subject(pipeline, subject: Subject, height_cm: float | None = None) -> dict:
-    """The estimator's result for one subject, as the service computes it."""
+def measure_subject(pipeline, subject: Subject, height_cm: float | None = None, weight_kg: float | None = None) -> dict:
+    """The estimator's result for one subject, as the service computes it (with the weight the person typed, when given)."""
     images = {"front": subject.image("front"), "side": subject.image("side")}
     names = [n for n in TEMPLATES[subject.sex] if n in subject.truth_cm]
     height = subject.height_cm if height_cm is None else height_cm
-    return pipeline._measure(images, {"height_cm": height, "template": subject.sex, "measures": [{"name": n} for n in names]})
+    msg = {"height_cm": height, "template": subject.sex, "measures": [{"name": n} for n in names]}
+    return pipeline._measure(images, msg if weight_kg is None else msg | {"weight_kg": weight_kg})
 
 
 def run_subjects(pipeline, subjects: list[Subject], mode: str = "exact") -> Run:

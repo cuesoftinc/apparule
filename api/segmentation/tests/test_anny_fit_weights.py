@@ -1,11 +1,14 @@
-"""The image's pinned anny_fit_v1 files: every file AnnyFit reads is pinned, a wrong file is refused and never kept."""
+"""The image's pinned model files: every file AnnyFit reads is pinned, the pinned model is the default one, a wrong file is refused and never kept."""
 
 import hashlib
+import re
+from pathlib import Path
 
 import pytest
 
 from anny_fit import weights
-from anny_fit.estimate import AnnyFit, ModelMissing
+from anny_fit.estimate import MODEL_FOLDER, AnnyFit, ModelMissing
+from benchmark.body_truth import TRUTH_DEFINITIONS
 from tests.test_anny_fit import stub_model
 
 
@@ -21,6 +24,19 @@ def test_every_file_the_fit_reads_is_pinned(tmp_path):
         with pytest.raises(ModelMissing):
             AnnyFit(tmp_path)
         stub_model(tmp_path)
+
+
+SEGMENTATION = Path(__file__).resolve().parents[1]
+
+
+def test_the_pinned_release_is_the_default_model_where_the_image_and_compose_load_it():
+    assert weights.MODEL == MODEL_FOLDER
+    assert weights.TRUTH_DEFINITIONS == TRUTH_DEFINITIONS
+    assert weights.BASE_URL.rsplit("/", 1)[1] == MODEL_FOLDER.replace("_", "-")
+    assert re.search(r"^ENV ANNY_FIT_MODELS=(\S+)", (SEGMENTATION / "Dockerfile").read_text(), re.M)[1] == f"/models/{MODEL_FOLDER}"
+    compose = (SEGMENTATION.parents[1] / "docker-compose.yml").read_text()
+    assert re.findall(r"ANNY_FIT_MODELS: (\S+)", compose) == [f"/models/{MODEL_FOLDER}"]
+    assert re.findall(r"models/(\w+)}:/models/(\w+):ro", compose) == [(MODEL_FOLDER, MODEL_FOLDER)]
 
 
 def test_the_pins_are_sha256_and_point_at_one_release_folder():

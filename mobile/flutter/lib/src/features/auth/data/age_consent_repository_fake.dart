@@ -3,12 +3,26 @@ import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/domain/parent_consent.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The age step without an engine: the answer is kept as a local flag
-/// (SharedPreferences, like the other UI flags) and the parent's address is
-/// recorded in memory only. Nothing is emailed; a 13 to 17 answer waits for
-/// approval until [approve] (tests) says otherwise.
+/// The age step without an engine: the answer is kept as a local flag per
+/// account (SharedPreferences, like the other UI flags) and the parent's
+/// address is recorded in memory only. Nothing is emailed; a 13 to 17 answer
+/// waits for approval until [approve] (tests) says otherwise.
 class AgeConsentRepositoryFake implements AgeConsentRepository {
+  /// `account` names the signed-in account the answer belongs to; without
+  /// one (unit tests) there is a single answer.
+  AgeConsentRepositoryFake({this._account});
+
   static const String _doneKey = 'age_consent_done';
+
+  final String? Function()? _account;
+
+  /// The flag that says [account] has answered (tests seed it).
+  static String doneKeyFor(String account) => '$_doneKey:$account';
+
+  String get _key {
+    final account = _account?.call();
+    return account == null ? _doneKey : doneKeyFor(account);
+  }
 
   /// The parent addresses asked so far, newest last — for test assertions.
   final List<String> parentRequests = <String>[];
@@ -25,7 +39,7 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
   @override
   Future<bool> isDone() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_doneKey) ?? false;
+    return prefs.getBool(_key) ?? false;
   }
 
   @override
@@ -110,6 +124,6 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
 
   Future<void> _markDone() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_doneKey, true);
+    await prefs.setBool(_key, true);
   }
 }

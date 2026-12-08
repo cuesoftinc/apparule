@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
 	"strings"
 	"time"
@@ -175,7 +176,7 @@ func eventTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTa
 	t := &ReportTarget{SubjectID: strings.ToLower(id)}
 	err := tx.QueryRow(ctx, `SELECT e.title, a.username, a.id
 		FROM event e`+eventHostJoin+` JOIN account a ON a.id = e.created_by
-		WHERE e.id = $2 AND `+eventListed+` AND NOT app_blocked($1, a.id)`, viewerID, id).
+		WHERE e.id = $2 AND `+eventShown+` AND NOT app_blocked($1, a.id)`, viewerID, id).
 		Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 	return t, translate(err)
 }
@@ -194,7 +195,7 @@ func evidenceLines(ctx context.Context, tx pgx.Tx, conversationID string, anchor
 			(SELECT m.* FROM message m, anchor a WHERE m.conversation_id = $1 AND m.id::text <> $2 AND (m.created_at, m.id) > (a.created_at, a.id)
 				ORDER BY m.created_at, m.id LIMIT $4)
 		)
-		SELECT w.id, u.username, w.kind, w.body, w.id::text = $2, w.created_at, (SELECT object_key FROM media WHERE id = w.media_id)
+		SELECT w.id, u.username, w.kind, w.body, w.id::text = $2, w.created_at, (SELECT object_key FROM media WHERE id = w.media_id), w.shared_ref
 		FROM w LEFT JOIN account u ON u.id = w.sender_id WHERE w.deleted_at IS NULL ORDER BY w.created_at, w.id`,
 		conversationID, anchorID, before, after)
 	if err != nil {
@@ -210,8 +211,15 @@ func scanEvidence(rows pgx.Rows) ([]model.EvidenceLine, []string, error) {
 	for rows.Next() {
 		var l model.EvidenceLine
 		var key *string
-		if err := rows.Scan(&l.ID, &l.Sender, &l.Kind, &l.Body, &l.Reported, &l.CreatedAt, &key); err != nil {
+		var ref []byte
+		if err := rows.Scan(&l.ID, &l.Sender, &l.Kind, &l.Body, &l.Reported, &l.CreatedAt, &key, &ref); err != nil {
 			return nil, nil, err
+		}
+		if len(ref) > 0 {
+			var r model.SharedRef
+			if json.Unmarshal(ref, &r) == nil && r.Type != "" {
+				l.SharedRef = &model.SharedRef{Type: r.Type, ID: r.ID}
+			}
 		}
 		out = append(out, l)
 		if key != nil {
@@ -258,7 +266,7 @@ func conversationTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*R
 		return nil, translate(err)
 	}
 	t.Preview.Text = "Conversation held as evidence (" + kind + ")"
-	rows, err := tx.Query(ctx, `SELECT m.id, u.username, m.kind, m.body, false, m.created_at, (SELECT object_key FROM media WHERE id = m.media_id)
+	rows, err := tx.Query(ctx, `SELECT m.id, u.username, m.kind, m.body, false, m.created_at, (SELECT object_key FROM media WHERE id = m.media_id), m.shared_ref
 		FROM (SELECT * FROM message WHERE conversation_id = $1 AND deleted_at IS NULL AND kind <> 'system'
 			ORDER BY created_at DESC, id DESC LIMIT 20) m LEFT JOIN account u ON u.id = m.sender_id ORDER BY m.created_at, m.id`, id)
 	if err != nil {

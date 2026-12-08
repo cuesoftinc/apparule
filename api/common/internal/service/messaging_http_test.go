@@ -921,6 +921,17 @@ func TestMinorsRules(t *testing.T) {
 	if len(items(t, found)) != 1 {
 		t.Fatalf("adults find adults: %v", found)
 	}
+	// Only an account that answered 13 to 17 finds a minor by name; one that
+	// has not answered is held to the adult's rule (the safe side).
+	_, found = c.do(t, minor2, "GET", "/inbox/recipients?q=minor", nil)
+	if len(items(t, found)) != 1 {
+		t.Fatalf("a minor finds another minor by name: %v", found)
+	}
+	fresh := c.user(t, "fresh")
+	_, found = c.do(t, fresh, "GET", "/inbox/recipients?q=minor", nil)
+	if len(items(t, found)) != 0 {
+		t.Fatalf("an account that has not answered found a minor by name: %v", found)
+	}
 }
 
 func TestRestrictedAccountsCannotReachStrangers(t *testing.T) {
@@ -1146,6 +1157,8 @@ func TestRecipientsListFollowedAccountsAndSearch(t *testing.T) {
 		designers = append(designers, d)
 	}
 	c.user(t, "stranger")
+	// Everyone here answered 18 or older (D72).
+	c.sql(t, `UPDATE account SET age_band = '18_plus'`)
 	c.sql(t, `INSERT INTO follow (follower_id, designer_id) VALUES ($1, $2)`, designers[0].AccountID, *designers[1].DesignerID) // studio0 follows studio1... and kiki's own designer id absent
 	seen := map[string]bool{}
 	cursor := ""

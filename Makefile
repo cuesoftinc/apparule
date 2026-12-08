@@ -29,7 +29,9 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release caption-boxes og og-check web-glyph walker-clip ankara-print \
         test-common-short check-dd-version check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
-        body3d-assets body3d-export body3d-sample body3d-review verify-body3d
+        body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
+        dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
+        measurement-retape measurement-refit measurement-accuracy-predict measurement-accuracy
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -296,7 +298,7 @@ benchmark: ## Score the estimator at exact and typed heights: make benchmark DAT
 anny-fit-features: ## Photos to feature arrays for the learned fit: make anny-fit-features DATA=~/work/apparule-ml/synth/train-v2 OUT=~/work/apparule-ml/learned/train-v2.npz
 	cd api/segmentation && $(BENCH_PY) -m anny_fit.dataset $(DATA) $(OUT) --workers $(or $(WORKERS),4)
 
-anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-fit-train SETS="--set NAME TRAIN.npz PHOTOS_DIR [--set ...]" OUT=~/work/apparule-ml/models/anny_fit_v1
+anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-fit-train SETS="--set NAME TRAIN.npz PHOTOS_DIR [--set ...]" OUT=~/work/apparule-ml/models/anny_fit_v1_r3
 	cd api/segmentation && $(BENCH_PY) -m anny_fit.train $(SETS) --out $(OUT) --workers $(or $(WORKERS),4) $(ARGS)
 
 anny-fit-figure: ## Fitted-body outlines over photos: make anny-fit-figure DATA=~/work/apparule-ml/synth/v2-heldout OUT=overlays.png ARGS="--pick 0 11 22 33"
@@ -328,6 +330,57 @@ body3d-review: ## Render the four review bodies with Blender Cycles (OUT=dir; BO
 
 verify-body3d: ## Test the 3D body exporter against real Anny (needs requirements-body3d.txt and body3d-assets)
 	cd api/segmentation && $(BODY3D_PY) -m pytest -c tests_body3d/pytest.ini tests_body3d && ruff check body3d tests_body3d && ruff format --check body3d tests_body3d
+
+# Public datasets of real people (ruling C58). Dataset files stay outside the repository; code reads them from these paths. python -I: the files are untrusted data.
+ANSUR ?= $(HOME)/work/apparule-datasets/ansur2
+MENDELEY ?= $(HOME)/work/apparule-datasets/mendeley-bjv6c9pmp4
+SYNTH_TRAIN ?= $(HOME)/work/apparule-ml/synth/train-v3
+SYNTH_HELDOUT ?= $(HOME)/work/apparule-ml/synth/v2-heldout
+BENCH_EXACT ?= $(HOME)/work/apparule-ml/synth/results_r3_heldout_exact
+BENCH_TYPED ?= $(HOME)/work/apparule-ml/synth/results_r3_heldout_typed
+VALIDATION_OUT ?= $(HOME)/work/apparule-datasets-out/run
+DV_PY = $(BENCH_PY) -I -c "import sys; sys.path.insert(0, '.'); from dataset_validation.$(1) import main; raise SystemExit(main())"
+DV_ARGS = --ansur $(ANSUR) --mendeley $(MENDELEY) --synth-train $(SYNTH_TRAIN) --synth-heldout $(SYNTH_HELDOUT) --out $(VALIDATION_OUT)
+
+dataset-validation-fast: ## Navel girths and landmark heights of the synthetic bodies (about 3 minutes), then measure map, coverage and prior baseline against ANSUR II and Mendeley: make dataset-validation-fast [VALIDATION_OUT=...] [WORKERS=4]
+	cd api/segmentation && for s in levels map coverage prior; do $(call DV_PY,run) $$s $(DV_ARGS) --workers $(or $(WORKERS),4) || exit 1; done
+
+dataset-validation: ## Everything above plus the definition check (Anny fitted to 432 real subjects under three runs, about 6 hours on 8 workers): make dataset-validation [WORKERS=5 PER_STRATUM=12]
+	cd api/segmentation && $(call DV_PY,run) all $(DV_ARGS) --workers $(or $(WORKERS),5) --per-stratum $(or $(PER_STRATUM),12)
+
+PHOTOS_OUT ?= $(HOME)/work/apparule-measure-photos
+PHOTOS_PY = $(BENCH_PY) -I -c "import sys; sys.path.insert(0, '.'); from dataset_validation.photos import main; raise SystemExit(main())"
+
+dataset-validation-photos: ## E: render the fitted bodies of a finished fit as photos and score both estimators against the real tape (hours; run on homebox): make dataset-validation-photos [VALIDATION_OUT=... PHOTOS_OUT=... WORKERS=4]
+	cd api/segmentation && $(PHOTOS_PY) render $(VALIDATION_OUT) --ansur $(ANSUR) --out $(PHOTOS_OUT)/ansur432 --workers $(or $(WORKERS),4)
+	cd api/segmentation && for m in anny_fit_v1 mediapipe_2d_v2; do $(PHOTOS_PY) estimate $(PHOTOS_OUT)/ansur432 --method $$m --out $(PHOTOS_OUT)/ansur432-$$m.jsonl --workers $(or $(WORKERS),4) || exit 1; done
+	cd api/segmentation && $(PHOTOS_PY) summarise $(PHOTOS_OUT)/ansur432 --ansur $(ANSUR) --estimates anny_fit_v1=$(PHOTOS_OUT)/ansur432-anny_fit_v1.jsonl mediapipe_2d_v2=$(PHOTOS_OUT)/ansur432-mediapipe_2d_v2.jsonl --out $(PHOTOS_OUT)/ansur432-results.json
+	cd api/segmentation && for h in exact self; do for s in women men; do echo "$$h $$s"; $(PHOTOS_PY) table $(PHOTOS_OUT)/ansur432-results.json --heights $$h --sex $$s; done; done
+
+dataset-validation-report: ## Write the numbers into docs/measurement/dataset-validation.md
+	cd api/segmentation && $(call DV_PY,report) $(VALIDATION_OUT) --doc ../../docs/measurement/dataset-validation.md --benchmark $(BENCH_EXACT) $(BENCH_TYPED)
+
+# Round 2 (docs/measurement/real-people-accuracy.md): the truth taped with the arms hanging under ANSUR's thigh and sleeve, the stand-ins refitted
+# under that tape, and the estimator scored on the held-out half of them.
+ACCURACY_OUT ?= $(HOME)/work/apparule-measure-accuracy
+ACC_PY = $(BENCH_PY) -m dataset_validation.accuracy
+REFIT_OUT ?= $(HOME)/work/apparule-datasets-out/run5
+SELF_OFFSET ?= 1.238 2.283
+
+measurement-retape: ## Re-tape an old synthetic set (KIND=set) or feature array (KIND=npz) under today's tape: make measurement-retape KIND=set SRC=... DST=... [WORKERS=4]
+	cd api/segmentation && $(BENCH_PY) -I -c "import sys; sys.path.insert(0, '.'); from benchmark.synth.retape import main; raise SystemExit(main())" $(KIND) $(SRC) $(DST) --workers $(or $(WORKERS),4) --check 16
+
+measurement-refit: ## Refit the wide stand-ins under today's tape from their own bodies (minutes on 6 workers): make measurement-refit [VALIDATION_OUT=... REFIT_OUT=...]
+	cd api/segmentation && $(call DV_PY,run) refit --ansur $(ANSUR) --from $(VALIDATION_OUT) --runs all_matched_wide --out $(REFIT_OUT) --workers $(or $(WORKERS),6)
+
+measurement-accuracy-predict: ## A model's direct prediction and arms-down tape on the stand-ins' and synthetic sets' cached features: make measurement-accuracy-predict MODEL=dir TAG=name [WORKERS=4]
+	cd api/segmentation && $(ACC_PY) predict --model $(MODEL) --features $(ACCURACY_OUT)/feat/feat-ansur432-r3.npz --set $(ACCURACY_OUT)/sets/ansur432-r3 --heights exact self self_corrected --self-offset $(SELF_OFFSET) --out $(ACCURACY_OUT)/pred/$(TAG)-ansur432-r3.jsonl --workers $(or $(WORKERS),4)
+	cd api/segmentation && for s in v2-heldout arms_low arms_high arms_t; do $(ACC_PY) predict --model $(MODEL) --features $(ACCURACY_OUT)/feat/feat-$$s.npz --set $(ACCURACY_OUT)/sets/synth-r3/$$s --heights exact typed typed_corrected --self-offset $(SELF_OFFSET) --out $(ACCURACY_OUT)/pred/$(TAG)-$$s.jsonl --workers $(or $(WORKERS),4) || exit 1; done
+
+measurement-accuracy: ## Score models on the stand-ins' held-out half and the synthetic sets beside the estimator before: make measurement-accuracy MODELS="tag=dir ..." OUT=results.json [FULL_TAG=tag]
+	cd api/segmentation && $(ACC_PY) compare --ansur $(ANSUR) --fits $(REFIT_OUT) --sets $(ACCURACY_OUT)/sets --pred $(ACCURACY_OUT)/pred --models $(MODELS) \
+		--before $(ACCURACY_OUT)/full/before-r3.jsonl --before-synth $(PHOTOS_OUT)/synth \
+		$(if $(FULL_TAG),--full-tag $(FULL_TAG) --full $(ACCURACY_OUT)/full/$(FULL_TAG)-wide.jsonl --full-synth $(ACCURACY_OUT)/full) --out $(OUT)
 
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .

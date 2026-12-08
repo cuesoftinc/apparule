@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/media_page.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_page.dart';
@@ -22,7 +25,11 @@ import 'package:material_ui/material_ui.dart';
 /// button stay put while the full-width picture and its copy swipe. Skip
 /// (pages 1 to 4) and Get Started (page 5) both leave for sign-in and set
 /// the persisted flag, so the screen shows once per install; for a signed-in
-/// user, who reaches it by replay, they return home.
+/// user, who reaches it by replay, they return home. On a medium or expanded
+/// window the pages fill the screen (C84, [AdaptiveMediaPage]): the picture
+/// across the top with the copy and the controls under it in portrait, the
+/// picture down the left with the copy and the controls beside it in
+/// landscape.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({this.platform, super.key});
 
@@ -85,6 +92,41 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     // The Figma Actions block ends 34 px above the screen edge, which is
     // the iPhone home-indicator inset; a phone with less inset gets the 34.
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
+
+    if (!context.windowClass.isCompact) {
+      return AdaptiveMediaPage(
+        controller: _controller,
+        itemCount: _pages.length,
+        onPageChanged: (value) => setState(() => _index = value),
+        actionsPlacement: MediaPageActions.atEnd,
+        topRow: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            const BrandMark(size: 32),
+            if (!page.isLast)
+              SizedBox(
+                height: 44,
+                child: Button(
+                  label: l10n.onboardingSkip,
+                  kind: ButtonKind.ghost,
+                  platform: platform,
+                  onPressed: () => unawaited(_finish()),
+                ),
+              ),
+          ],
+        ),
+        mediaBuilder: (context, index) =>
+            _PageMedia(page: _pages[index], active: index == _index),
+        copyBuilder: (context, index) => _PageCopy(page: _pages[index]),
+        progress: AppPageDots(page: _index + 1, count: _pages.length),
+        actions: Button(
+          label: page.isLast ? l10n.onboardingGetStarted : l10n.onboardingNext,
+          onPressed: _next,
+          expand: true,
+          platform: platform,
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: colors.bgGround,
@@ -320,6 +362,85 @@ class _PageBodyState extends State<_PageBody> {
           ),
         );
       },
+    );
+  }
+}
+
+/// A page's picture on a medium or expanded window: the photo or the Runway
+/// Walk clip filling the media box, with the page's Media Pill.
+class _PageMedia extends StatelessWidget {
+  const _PageMedia({required this.page, required this.active});
+
+  final OnboardingPage page;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final pill = page.pill(context.l10n);
+    final backdrop = page.wideBackdrop;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        ColoredBox(color: backdrop ?? colors.bgRaised),
+        if (page == OnboardingPage.runway)
+          RunwayVideo(
+            poster: AssetImage(page.imageAsset),
+            alignment: page.imageAlignment,
+            active: active,
+          )
+        else
+          Image(
+            image: AssetImage(page.imageAsset),
+            // A studio picture on a plain backdrop shows whole; a scene
+            // fills the box.
+            fit: backdrop == null ? BoxFit.cover : BoxFit.contain,
+            alignment: backdrop == null
+                ? page.imageAlignment
+                : Alignment.bottomCenter,
+            excludeFromSemantics: true,
+          ),
+        if (pill != null)
+          PositionedDirectional(
+            start: AppSpaceTokens.s24,
+            bottom: AppSpaceTokens.s24,
+            child: pill,
+          ),
+      ],
+    );
+  }
+}
+
+/// A page's copy on a medium or expanded window: the eyebrow, the title at
+/// display size and the body.
+class _PageCopy extends StatelessWidget {
+  const _PageCopy({required this.page});
+
+  final OnboardingPage page;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final copy = page.copy(context.l10n);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Text(
+          copy.eyebrow,
+          style: type.label.copyWith(color: colors.textSecondary),
+        ),
+        Semantics(
+          header: true,
+          child: Text(
+            copy.title,
+            style: type.display.copyWith(color: colors.textPrimary),
+          ),
+        ),
+        Text(copy.body, style: type.body.copyWith(color: colors.textSecondary)),
+      ],
     );
   }
 }

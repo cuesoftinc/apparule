@@ -31,7 +31,7 @@ func FollowingIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]s
 			JOIN followed f ON f.account_id = r.account_id
 			JOIN account ra ON ra.id = r.account_id
 			JOIN post p ON p.id = r.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-			WHERE `+visiblePost+` AND r.account_id <> a.id AND ra.suspended_at IS NULL AND ra.parent_held IS NOT TRUE AND NOT app_blocked($1, r.account_id)
+			WHERE `+visiblePost+` AND`+discoverable+` AND r.account_id <> a.id AND ra.suspended_at IS NULL AND ra.parent_held IS NOT TRUE AND NOT app_blocked($1, r.account_id)
 				AND r.post_id NOT IN (SELECT id FROM own)
 			GROUP BY r.post_id
 		)
@@ -43,7 +43,7 @@ func FollowingIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]s
 func ForYouIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
 	return ids(ctx, tx, `
 		SELECT p.id::text FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND `+visiblePost+`
+		WHERE a.id <> $1 AND `+visiblePost+` AND`+discoverable+`
 		ORDER BY (1 + p.like_count + 2 * p.comment_count + 3 * p.repost_count)::float8
 			* CASE WHEN EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id) THEN 3 ELSE 1 END
 			/ power(extract(epoch FROM now() - p.created_at) / 3600.0 + 2, 1.5) DESC, p.created_at DESC, p.id LIMIT $2`, viewerID, max)
@@ -160,7 +160,7 @@ func RepostedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, aft
 	}
 	rows, err := tx.Query(ctx, `SELECT p.id::text, r.created_at FROM repost r
 		JOIN post p ON p.id = r.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE r.account_id = $2 AND `+visiblePost+` AND (r.created_at, p.id) < ($3, $4::uuid)
+		WHERE r.account_id = $2 AND `+visiblePost+` AND ($2::uuid = $1::uuid OR`+discoverable+`) AND (r.created_at, p.id) < ($3, $4::uuid)
 		ORDER BY r.created_at DESC, p.id DESC LIMIT $5`, viewerID, accountID, at, id, limit)
 	if err != nil {
 		return nil, nil, err
@@ -241,7 +241,7 @@ func TaggedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, after
 	}
 	rows, err := tx.Query(ctx, `SELECT p.id::text, t.created_at FROM post_tag t
 		JOIN post p ON p.id = t.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE t.account_id = $2 AND `+visiblePost+` AND (t.created_at, p.id) < ($3, $4::uuid)
+		WHERE t.account_id = $2 AND `+visiblePost+` AND ($2::uuid = $1::uuid OR`+discoverable+`) AND (t.created_at, p.id) < ($3, $4::uuid)
 		ORDER BY t.created_at DESC, p.id DESC LIMIT $5`, viewerID, accountID, at, id, limit)
 	if err != nil {
 		return nil, nil, err

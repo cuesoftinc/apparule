@@ -30,6 +30,23 @@ const EdgeInsets _stepPadding = EdgeInsets.fromLTRB(
   AppSpaceTokens.s32,
 );
 
+/// A step's call to action at its designed size: the full width of a
+/// phone-wide step, never wider than [kPadButtonMax] in a wider pane.
+class PadCta extends StatelessWidget {
+  const PadCta({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: kPadButtonMax),
+      child: child,
+    ),
+  );
+}
+
 /// The step indicator over a step's body, as the iPad request frames draw it.
 class PadStepFrame extends StatelessWidget {
   const PadStepFrame({
@@ -180,7 +197,7 @@ class PadSnapshotStep extends StatelessWidget {
             ),
           ),
         const SizedBox(height: AppSpaceTokens.s24),
-        ?cta,
+        if (cta != null) PadCta(child: cta!),
       ],
     );
   }
@@ -298,7 +315,7 @@ class PadDetailsStep extends StatelessWidget {
           maxLines: 3,
         ),
         const SizedBox(height: AppSpaceTokens.s16),
-        ?cta,
+        if (cta != null) PadCta(child: cta!),
       ],
     );
   }
@@ -506,7 +523,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
               : formatMoney(budgetMinor, currency: post.currency),
         ),
         const SizedBox(height: AppSpaceTokens.s24),
-        ?widget.cta,
+        if (widget.cta != null) PadCta(child: widget.cta!),
       ],
     );
   }
@@ -552,7 +569,7 @@ class PadSnapshotLoading extends StatelessWidget {
             ),
           ),
         const SizedBox(height: AppSpaceTokens.s24),
-        cta,
+        PadCta(child: cta),
       ],
     );
   }
@@ -567,66 +584,45 @@ class PadSnapshotError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            kPadInset,
-            AppSpaceTokens.s16,
-            kPadInset,
-            0,
-          ),
-          child: _StepHeading(
-            l10n.requestStep1Heading,
-            sub: l10n.padRequestStep1Sub,
-          ),
-        ),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s40),
-              child: StateMessage(
-                kind: StateMessageKind.error,
-                icon: AppIcons.alertCircle,
-                title: l10n.padRequestLoadFailedTitle,
-                body: l10n.padOrdersLoadFailedBody,
-                actionLabel: l10n.padTryAgain,
-                onAction: onRetry,
+    // The state stands in the room under the heading, and the step scrolls
+    // when large text needs more room than it has.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  kPadInset,
+                  AppSpaceTokens.s16,
+                  kPadInset,
+                  0,
+                ),
+                child: _StepHeading(
+                  l10n.requestStep1Heading,
+                  sub: l10n.padRequestStep1Sub,
+                ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpaceTokens.s40,
+                ),
+                child: StateMessage(
+                  kind: StateMessageKind.error,
+                  icon: AppIcons.alertCircle,
+                  title: l10n.padRequestLoadFailedTitle,
+                  body: l10n.padOrdersLoadFailedBody,
+                  actionLabel: l10n.padTryAgain,
+                  onAction: onRetry,
+                ),
+              ),
+              const SizedBox(height: AppSpaceTokens.s40),
+            ],
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The confirmation after a request is sent: a check, what happens next and
-/// View Order, centred on the ground with no header.
-class PadRequestSent extends StatelessWidget {
-  const PadRequestSent({
-    required this.designer,
-    required this.onViewOrder,
-    super.key,
-  });
-
-  final String designer;
-  final VoidCallback onViewOrder;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Scaffold(
-      backgroundColor: context.appColors.bgGround,
-      body: Center(
-        child: StateMessage(
-          kind: StateMessageKind.empty,
-          icon: AppIcons.check,
-          title: l10n.padRequestSentTitle,
-          body: l10n.padRequestSentBody(designer),
-          actionLabel: l10n.requestViewOrder,
-          onAction: onViewOrder,
         ),
       ),
     );

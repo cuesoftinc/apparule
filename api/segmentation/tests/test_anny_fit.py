@@ -16,9 +16,10 @@ from anny_fit import METHOD
 from anny_fit import features as F
 from anny_fit.dataset import FITTED
 from anny_fit.envelope import ARM_CEILING_DEG, ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, Envelope, arm_angles, view_of
-from anny_fit.estimate import LOW_CONFIDENCE, AnnyFit, ModelMissing, capture_agreement, reliability
+from anny_fit.estimate import LOW_CONFIDENCE, AnnyFit, ModelMissing, capture_agreement, gated, reliability
 from anny_fit.pipeline import NO_SILHOUETTE, NOT_MEASURABLE, AnnyFitPipeline, sex_of
 from anny_fit.regress import MLPEnsemble
+from benchmark.body_truth import TRUTH_DEFINITIONS
 from benchmark.fields import ALL_NAMES, MEN, TEMPLATES, WOMEN
 from estimators import METHODS, build_pipeline
 from measurement.estimate import View
@@ -39,7 +40,7 @@ def stub_envelope(arm_deg=None) -> Envelope:
     return envelope
 
 
-def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None) -> AnnyFit:
+def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None, truth_pose="down", gate=None, definitions=TRUTH_DEFINITIONS) -> AnnyFit:
     """A trained-model folder whose network ignores its input and returns STUB_VALUE (and mid-range shape parameters); its two members
     differ by `spread` cm on every measure. Its envelope accepts the example capture."""
     inputs = F.FEATURE_DIM + 1
@@ -50,7 +51,14 @@ def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_
     env = stub_envelope(arm_deg)
     if envelope:
         env.save(folder / "envelope.npz")
-    meta = {"outputs": OUTPUTS, "source": source or {}, **({"confidence_floor": 0.5, "residual_ceiling": 3.0, "envelope": env.limits} if limits else {})}
+    meta = {
+        "outputs": OUTPUTS,
+        "source": source or {},
+        "truth_pose": truth_pose,
+        "truth_definitions": definitions,
+        **({"confidence_floor": 0.5, "residual_ceiling": 3.0, "envelope": env.limits} if limits else {}),
+        **({"weight_gate": gate} if gate else {}),
+    }
     (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     return AnnyFit(folder)
 
@@ -165,6 +173,51 @@ def test_a_capture_the_members_disagree_on_is_refused_with_no_measures(tmp_path)
 def test_a_model_without_its_refusal_limits_is_not_loaded(tmp_path):
     with pytest.raises(ModelMissing, match="confidence_floor"):
         stub_model(tmp_path, limits=False)
+
+
+def test_a_model_trained_on_truth_taped_in_the_photo_pose_is_not_loaded(tmp_path):
+    """Its direct sleeve and chest mean the raised arm while the tape reads the hanging one: the two routes would disagree by definition."""
+    with pytest.raises(ModelMissing, match="arms down"):
+        stub_model(tmp_path, truth_pose="front")
+    with pytest.raises(ModelMissing, match="arms down"):
+        stub_model(tmp_path, truth_pose=None)
+
+
+def test_a_model_trained_on_an_earlier_definition_of_the_truth_is_not_loaded(tmp_path):
+    """Its direct thigh is the girth 5 cm under the crotch and its sleeve the chord, while the tape reads the furrow and the outseam."""
+    with pytest.raises(ModelMissing, match="earlier definition"):
+        stub_model(tmp_path, definitions=None)
+    with pytest.raises(ModelMissing, match="retrain"):
+        stub_model(tmp_path, definitions="2026-12-07: arms hanging")
+
+
+def gate_for(name: str, release: bool = True, sd: float = 2.0) -> dict:
+    """A weight gate whose guess for `name` is 100 cm at 170 cm and 70 kg, rising 1 cm a kilo."""
+    return {"sigmas": 3.0, "rules": {"women": {name: {"beta": [100.0, 0.0, 10.0], "sd": sd, "release": release}}}}
+
+
+def test_without_a_typed_weight_the_gate_changes_nothing(tmp_path):
+    plain = stub_model(tmp_path).fit(raw_of(), 170.0, "women").measures
+    gated = stub_model(tmp_path, gate=gate_for("hip")).fit(raw_of(), 170.0, "women")
+    assert gated.measures == plain and gated.withheld == []
+
+
+def test_a_typed_weight_never_changes_a_released_measure(tmp_path):
+    plain = stub_model(tmp_path).fit(raw_of(), 170.0, "women").measures
+    r = stub_model(tmp_path, gate=gate_for("hip", sd=50.0)).fit(raw_of(), 170.0, "women", weight_kg=72.0)  # the guess is 102 cm
+    assert r.measures == plain and r.withheld == []
+    assert set(r.measures) == set(TEMPLATES["women"]) and set(r.confidence) == set(r.measures)
+
+
+def test_a_measure_the_gate_does_not_release_or_an_implausible_reading_is_withheld(tmp_path):
+    r = stub_model(tmp_path, gate=gate_for("hip", release=False)).fit(raw_of(), 170.0, "women", weight_kg=70.0)
+    assert "hip" not in r.measures and r.withheld == ["hip"] and "hip" not in r.confidence
+    far = 100.0 + 3.0 * 2.0 + 0.5  # the reading lies 3.25 spreads from the guess
+    near = 100.0 + 3.0 * 2.0 - 0.5
+    for value, kept in ((far, False), (near, True)):
+        m, w = gated({"hip": value}, "women", 170.0, 70.0, gate_for("hip"))
+        assert ("hip" in m) is kept and (w == []) is kept
+        assert m.get("hip", value) == value
 
 
 def test_a_model_without_its_envelope_is_not_loaded(tmp_path):
@@ -291,6 +344,16 @@ async def test_the_learned_pipeline_measures_the_template_through_the_same_qc(st
     assert {m["name"]: m["value_cm"] for m in result["measurements"]} == {n: round(STUB_VALUE[n], 1) for n in WOMEN}
     assert all(0.0 <= m["confidence"] <= 1.0 for m in result["measurements"])
     assert pipe.last_fit is not None and pipe.last_fit.sex == "women"
+
+
+async def test_a_typed_weight_on_the_capture_reaches_the_gate_and_a_withheld_measure_is_left_out(store, tmp_path):
+    fit = stub_model(tmp_path, gate=gate_for("hip", release=False))
+    plain = await AnnyFitPipeline(store, FakeAnalyzer(person("front"), person("side")), fit=fit, mesh=False).run(_ready(store))
+    assert "hip" in {m["name"] for m in plain["measurements"]}
+    pipe = AnnyFitPipeline(store, FakeAnalyzer(person("front"), person("side")), fit=fit, mesh=False)
+    weighed = await pipe.run(_ready(store) | {"weight_kg": 64.0})
+    assert weighed["status"] == "measured" and "hip" not in {m["name"] for m in weighed["measurements"]}
+    assert pipe.last_fit.withheld == ["hip"]
 
 
 async def test_the_pipeline_fails_a_refused_capture_closed_with_the_retake_code(store, tmp_path):

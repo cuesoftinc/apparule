@@ -144,7 +144,7 @@ const reportQueueSQL = `WITH open AS (
 			 WHERE x.status = 'open' AND x.subject_kind = r.subject_kind AND x.subject_id = r.subject_id
 			 AND (x.reason = 'blocked') = (r.reason = 'blocked')) AS report_count
 		FROM report r WHERE r.status = 'open' AND ($1 = '' OR r.subject_kind = $1)
-		ORDER BY r.subject_kind, r.subject_id, r.reason = 'blocked', r.due_at NULLS LAST, r.created_at, r.id
+		ORDER BY r.subject_kind, r.subject_id, r.reason = 'blocked', r.reason = 'minor_safety' DESC, r.due_at NULLS LAST, r.created_at, r.id
 	), rows AS (
 		SELECT o.*, 0 AS grp FROM open o
 		UNION ALL
@@ -154,18 +154,20 @@ const reportQueueSQL = `WITH open AS (
 	)
 	SELECT r.id, r.reporter_id, ra.username, r.subject_kind, r.subject_id, r.subject_preview, r.reason, r.detail,
 		r.status, r.action, r.action_days, r.actioned_by, ma.username, r.actioned_at, r.created_at, r.source, r.due_at,
-		r.report_count, h.held_until, h.messages
+		r.report_count, h.held_until, h.messages,
+		(SELECT c.kind FROM conversation c WHERE r.subject_kind = 'conversation' AND c.id::text = r.subject_id)
 	FROM rows r LEFT JOIN account ra ON ra.id = r.reporter_id LEFT JOIN account ma ON ma.id = r.actioned_by
 	LEFT JOIN LATERAL (SELECT held_until, messages FROM evidence_hold e WHERE e.subject_kind = r.subject_kind AND e.subject_id = r.subject_id
 		AND e.held_until > now() ORDER BY e.created_at DESC LIMIT 1) h ON true
-	ORDER BY r.grp, CASE WHEN r.grp = 0 THEN r.due_at END NULLS LAST, CASE WHEN r.grp = 0 THEN r.report_count END DESC,
+	ORDER BY r.grp, CASE WHEN r.grp = 0 THEN r.reason = 'minor_safety' END DESC NULLS LAST, CASE WHEN r.grp = 0 THEN r.due_at END NULLS LAST, CASE WHEN r.grp = 0 THEN r.report_count END DESC,
 		CASE WHEN r.grp = 1 THEN r.actioned_at END DESC NULLS LAST, r.created_at, r.id
 	OFFSET $2 LIMIT $3`
 
-// ModerationQueue lists open reports first, one row per subject (the oldest
-// target, with the distinct reporters counted) and one more for its block
-// signals, sorted by the D86 review target
-// and then by report count; actioned ones follow as the audit trail, and
+// ModerationQueue lists open reports first, one row per subject (a child
+// safety report when the subject has one, else the oldest target, with the
+// distinct reporters counted) and one more for its block signals: child
+// safety rows (minor_safety) on top, then by the D86 review target and then by
+// report count; actioned ones follow as the audit trail, and
 // dismissed reports leave the queue (pages.md B7a). A message or conversation
 // row shows only the evidence hold, never the message table.
 func ModerationQueue(ctx context.Context, tx pgx.Tx, kind string, offset, limit int) ([]model.Report, error) {
@@ -177,13 +179,14 @@ func ModerationQueue(ctx context.Context, tx pgx.Tx, kind string, offset, limit 
 		var count int
 		var until *time.Time
 		var held []byte
+		var convKind *string
 		var rep model.Report
 		var preview []byte
 		var byID, byName, reporterID, reporterName *string
 		var days *int16
 		if err := r.Scan(&rep.ID, &reporterID, &reporterName, &rep.SubjectKind, &rep.SubjectID, &preview, &rep.Reason,
 			&rep.Detail, &rep.Status, &rep.Action, &days, &byID, &byName, &rep.ActionedAt, &rep.CreatedAt, &rep.Source, &rep.DueAt,
-			&count, &until, &held); err != nil {
+			&count, &until, &held, &convKind); err != nil {
 			return nil, translate(err)
 		}
 		var stored storedPreview
@@ -201,7 +204,7 @@ func ModerationQueue(ctx context.Context, tx pgx.Tx, kind string, offset, limit 
 		}
 		rep.ReportCount = &count
 		rep.EvidenceHoldUntil = until
-		rep.Preview = &model.QueuePreview{Text: rep.SubjectPreview.Text, AuthorUsername: rep.SubjectPreview.AuthorUsername}
+		rep.Preview = &model.QueuePreview{Text: rep.SubjectPreview.Text, AuthorUsername: rep.SubjectPreview.AuthorUsername, ConversationKind: convKind}
 		if len(held) > 0 {
 			_ = json.Unmarshal(held, &rep.Preview.Messages)
 		}
@@ -235,10 +238,13 @@ func ActOnReportDays(ctx context.Context, tx pgx.Tx, id, action string, days int
 
 // OpenReporters are the accounts with an open report on a subject that a
 // staff decision answers: people's own reports, not block signals.
-func OpenReporters(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]string, error) {
+// keepChildSafety leaves out the child safety reports a dismissal of another
+// row does not answer (CloseSiblingReports).
+func OpenReporters(ctx context.Context, tx pgx.Tx, kind, subjectID string, keepChildSafety bool) ([]string, error) {
 	rows, err := tx.Query(ctx, `SELECT DISTINCT reporter_id::text FROM report WHERE subject_kind = $1 AND subject_id = $2
 		AND status = 'open' AND source = 'user' AND reporter_id IS NOT NULL AND reason NOT IN ('blocked', 'appeal')
-		ORDER BY 1`, kind, subjectID)
+		AND NOT ($3 AND reason = 'minor_safety')
+		ORDER BY 1`, kind, subjectID, keepChildSafety)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +254,9 @@ func OpenReporters(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]st
 // CloseSiblingReports answers every other open row on the subject in the
 // acted row's group the same way, so one staff action settles the subject for
 // all its reporters. A block signal settles only block signals and a report
-// only reports: dismissing a block never dismisses someone's report.
+// only reports: dismissing a block never dismisses someone's report. A child
+// safety report is dismissed only by a decision on it: dismissing another
+// report on the subject leaves it open.
 func CloseSiblingReports(ctx context.Context, tx pgx.Tx, kind, subjectID, exceptID, action string, days int, moderatorID string) error {
 	status := "actioned"
 	if action == "dismiss" {
@@ -260,7 +268,8 @@ func CloseSiblingReports(ctx context.Context, tx pgx.Tx, kind, subjectID, except
 	}
 	_, err := tx.Exec(ctx, `UPDATE report SET status = $4, action = $5, action_days = $7, actioned_by = $6, actioned_at = now()
 		WHERE subject_kind = $1 AND subject_id = $2 AND status = 'open' AND id::text <> $3
-		AND (reason = 'blocked') = (SELECT a.reason = 'blocked' FROM report a WHERE a.id::text = $3)`,
+		AND (reason = 'blocked') = (SELECT a.reason = 'blocked' FROM report a WHERE a.id::text = $3)
+		AND NOT ($4 = 'dismissed' AND reason = 'minor_safety' AND (SELECT a.reason FROM report a WHERE a.id::text = $3) <> 'minor_safety')`,
 		kind, subjectID, exceptID, status, action, moderatorID, d)
 	return err
 }

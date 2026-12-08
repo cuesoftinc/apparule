@@ -35,13 +35,18 @@ class OrderThreadScreen extends ConsumerWidget {
     final pad = windowClass.hasRail;
     if (match != null) {
       if (!pad) return ChatEntry(id: match.id);
+      // Beside the Orders list the list's Back leaves the thread, so the
+      // thread draws none of its own: one Back per window.
+      final panes = hasOrderPanes(context);
       final chat = ChatScreen(
         id: match.id,
         ground: context.appColors.bgGround,
         topCard: _ThreadCard(orderId: orderId),
+        showBack: !panes,
       );
-      return windowClass.isExpanded ? OrdersSplit(secondary: chat) : chat;
+      return panes ? OrdersSplit(secondary: chat) : chat;
     }
+    final panes = pad && hasOrderPanes(context);
     final fallback = Scaffold(
       backgroundColor: pad
           ? context.appColors.bgGround
@@ -51,9 +56,11 @@ class OrderThreadScreen extends ConsumerWidget {
           children: <Widget>[
             AppHeader(
               style: AppHeaderStyle.chat,
-              onBack: () => context.canPop()
-                  ? context.pop()
-                  : const MessagesRoute().go(context),
+              onBack: panes
+                  ? null
+                  : () => context.canPop()
+                        ? context.pop()
+                        : const MessagesRoute().go(context),
               backLabel: l10n.chatBackLabel,
             ),
             Expanded(
@@ -85,9 +92,7 @@ class OrderThreadScreen extends ConsumerWidget {
         ),
       ),
     );
-    return pad && windowClass.isExpanded
-        ? OrdersSplit(secondary: fallback)
-        : fallback;
+    return panes ? OrdersSplit(secondary: fallback) : fallback;
   }
 }
 

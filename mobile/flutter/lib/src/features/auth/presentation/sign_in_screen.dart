@@ -2,6 +2,8 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/media_page.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_mark.dart';
@@ -10,6 +12,7 @@ import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/presentation/auth_error_copy.dart';
+import 'package:apparule/src/features/auth/presentation/auth_hero.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/gestures.dart';
@@ -22,6 +25,10 @@ import 'package:url_launcher/url_launcher.dart';
 /// the promise, then Apple, Google and Email and the legal line. Apple is the
 /// system sheet on iPhone and iPad and a browser tab elsewhere, Google is the
 /// browser tab; Email pushes the emailed-code request (X-1: never a password).
+/// On a medium or expanded window it fills the screen (C84,
+/// [AdaptiveMediaPage]): the hero across the top with the promise beside the
+/// buttons in portrait, the hero down the left with the promise and the
+/// buttons beside it in landscape.
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({this.platform, super.key});
 
@@ -80,6 +87,77 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       onPressed: () => const EmailRequestRoute().push<void>(context),
     );
 
+    final promise = Column(
+      spacing: AppSpaceTokens.s6,
+      children: <Widget>[
+        const BrandMark(size: 32),
+        Text(
+          l10n.welcomeHeading,
+          textAlign: TextAlign.center,
+          style: typography.title.copyWith(color: colors.textPrimary),
+        ),
+        Text(
+          l10n.welcomePromise,
+          textAlign: TextAlign.center,
+          style: typography.body.copyWith(color: colors.textSecondary),
+        ),
+      ],
+    );
+    final methods = Column(
+      spacing: AppSpaceTokens.s8,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (providers != null) ...<Widget>[
+          if (providers.apple) apple,
+          if (providers.google) google,
+          if (providers.email) email,
+          if (!providers.any)
+            Text(
+              l10n.signInUnavailable,
+              textAlign: TextAlign.center,
+              style: typography.caption.copyWith(color: colors.textSecondary),
+            ),
+        ],
+        if (notice != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              notice,
+              textAlign: TextAlign.center,
+              style: typography.caption.copyWith(color: colors.stateDanger),
+            ),
+          ),
+        const _LegalLine(),
+      ],
+    );
+
+    if (!context.windowClass.isCompact) {
+      return AdaptiveMediaPage(
+        mediaBuilder: (context, _) => _Hero(
+          label: l10n.welcomeHeroLabel,
+          pill: l10n.welcomeFitLabel,
+          inset: AppSpaceTokens.s24,
+        ),
+        copyBuilder: (context, _) => Column(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            const BrandMark(size: 40),
+            Text(
+              l10n.welcomeHeading,
+              textAlign: TextAlign.center,
+              style: typography.display.copyWith(color: colors.textPrimary),
+            ),
+            Text(
+              l10n.welcomePromise,
+              textAlign: TextAlign.center,
+              style: typography.body.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
+        actions: methods,
+      );
+    }
+
     return Scaffold(
       body: SafeArea(
         minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
@@ -109,26 +187,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       AppSpaceTokens.s20,
                       AppSpaceTokens.s8,
                     ),
-                    child: Column(
-                      spacing: AppSpaceTokens.s6,
-                      children: <Widget>[
-                        const BrandMark(size: 32),
-                        Text(
-                          l10n.welcomeHeading,
-                          textAlign: TextAlign.center,
-                          style: typography.title.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          l10n.welcomePromise,
-                          textAlign: TextAlign.center,
-                          style: typography.body.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: promise,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -137,37 +196,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       AppSpaceTokens.s16,
                       0,
                     ),
-                    child: Column(
-                      spacing: AppSpaceTokens.s8,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        if (providers != null) ...<Widget>[
-                          if (providers.apple) apple,
-                          if (providers.google) google,
-                          if (providers.email) email,
-                          if (!providers.any)
-                            Text(
-                              l10n.signInUnavailable,
-                              textAlign: TextAlign.center,
-                              style: typography.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                        ],
-                        if (notice != null)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              notice,
-                              textAlign: TextAlign.center,
-                              style: typography.caption.copyWith(
-                                color: colors.stateDanger,
-                              ),
-                            ),
-                          ),
-                        const _LegalLine(),
-                      ],
-                    ),
+                    child: methods,
                   ),
                 ],
               ),
@@ -183,32 +212,27 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 /// cover-fitted from the top, with the media pill 16 px from the left and
 /// bottom edges.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.label, required this.pill});
-
-  static const String _asset = 'assets/images/welcome_hero.jpg';
+  const _Hero({
+    required this.label,
+    required this.pill,
+    this.inset = AppSpaceTokens.s16,
+  });
 
   final String label;
   final String pill;
+
+  /// The media pill's distance from the left and bottom edges.
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        Semantics(
-          image: true,
-          label: label,
-          child: ExcludeSemantics(
-            child: Image.asset(
-              _asset,
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-            ),
-          ),
-        ),
+        AuthHeroPhoto(label: label),
         Positioned(
-          left: AppSpaceTokens.s16,
-          bottom: AppSpaceTokens.s16,
+          left: inset,
+          bottom: inset,
           child: AppMediaPill(label: pill, icon: AppIcons.check),
         ),
       ],

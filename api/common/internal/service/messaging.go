@@ -804,7 +804,7 @@ func (s *Services) InboxUnread(ctx context.Context, p *Principal) (model.UnreadC
 
 // Recipients lists people the caller may start a conversation with: those
 // they follow, or a name search. An account the rules refuse is never listed,
-// and an adult's name search never finds a minor (D72).
+// and only an account that answered 13 to 17 finds a minor by name (D72).
 func (s *Services) Recipients(ctx context.Context, p *Principal, q string, cursor string, limit int) (model.Page[model.Recipient], error) {
 	out := model.Page[model.Recipient]{Items: []model.Recipient{}}
 	q = strings.TrimSpace(q)
@@ -845,7 +845,7 @@ func (s *Services) Recipients(ctx context.Context, p *Principal, q string, curso
 			for _, b := range batch {
 				raw++
 				scanned++
-				if q != "" && !me.Minor() && b.Minor() {
+				if q != "" && !me.Teen() && b.Minor() {
 					continue
 				}
 				if _, err := directState(me, b, followsMe[b.ID], shared[b.ID], s.now()); err != nil {

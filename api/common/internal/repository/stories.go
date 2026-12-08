@@ -66,8 +66,9 @@ func scanStories(ctx context.Context, tx pgx.Tx, rows pgx.Rows, viewerID string)
 	return list, nil
 }
 
-// storyLook reads the tagged look; a look that is hidden, not ready or
-// blocked from the viewer is left off the story.
+// storyLook reads the tagged look; a look that is hidden, not ready, blocked
+// from the viewer or by an account the viewer may not discover (D72) is left
+// off the story.
 func storyLook(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*model.StoryLook, error) {
 	var l model.StoryLook
 	var price *int64
@@ -75,7 +76,7 @@ func storyLook(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*model.
 	var ref model.AccountRef
 	err := tx.QueryRow(ctx, `SELECT p.id, p.caption, p.base_price_cents, coalesce(p.currency, ''), `+accountRefCols+`
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $2 AND p.hidden_at IS NULL AND p.playback_state = 'ready'`+notBlocked, viewerID, postID).
+		WHERE p.id = $2 AND p.hidden_at IS NULL AND p.playback_state = 'ready'`+notBlocked+` AND`+discoverable, viewerID, postID).
 		Scan(&l.PostID, &l.Caption, &price, &currency, &ref.ID, &ref.Username, &ref.DisplayName, &ref.AvatarURL, &ref.IsDesigner, &ref.Verified)
 	if err == pgx.ErrNoRows {
 		return nil, nil

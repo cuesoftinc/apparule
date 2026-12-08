@@ -103,6 +103,7 @@ const List<(String, String)> _reportReasons = <(String, String)>[
   ('scam', 'It looks like a scam'),
   ('inappropriate', 'It is inappropriate'),
   ('spam', 'It is spam'),
+  ('minor_safety', 'Child Safety'),
   ('other', 'Something else'),
 ];
 
