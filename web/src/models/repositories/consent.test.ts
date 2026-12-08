@@ -123,20 +123,68 @@ describe("recordConsentOnce", () => {
 });
 
 describe("afterConsent", () => {
-  it("records both documents on consent_required and runs the call once more", async () => {
-    const fetch = vi.fn(async (_url: string, init: RequestInit) =>
-      recorded(String(init.body)),
-    );
+  /** GET /me answers the account as the server holds it; POST /consent records. */
+  function server(account: ReturnType<typeof baseAccount>) {
+    const posted: unknown[] = [];
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "GET" && String(url).endsWith("/v1/me")) {
+        return new Response(JSON.stringify(account), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      posted.push(JSON.parse(String(init?.body)));
+      return recorded(String(init?.body));
+    });
     vi.stubGlobal("fetch", fetch);
-    const call = vi
+    return posted;
+  }
+
+  const refusedOnce = () =>
+    vi
       .fn()
       .mockRejectedValueOnce(
         new ApiError("consent_required", "Accept the terms", 403),
       )
       .mockResolvedValue("stored");
+
+  it("records both documents on consent_required and runs the call once more", async () => {
+    const posted = server(baseAccount({ age_band: "18_plus", consent: [] }));
+    const call = refusedOnce();
     await expect(afterConsent(call)).resolves.toBe("stored");
     expect(call).toHaveBeenCalledTimes(2);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(posted).toEqual([
+      { document: "tos", version: "1" },
+      { document: "privacy", version: "1" },
+    ]);
+  });
+
+  it("records only the document the account is missing", async () => {
+    const posted = server(
+      baseAccount({
+        age_band: "18_plus",
+        consent: [
+          {
+            document: "tos",
+            version: "1",
+            accepted_at: "2026-12-08T09:00:00Z",
+          },
+        ],
+      }),
+    );
+    const call = refusedOnce();
+    await expect(afterConsent(call)).resolves.toBe("stored");
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(posted).toEqual([{ document: "privacy", version: "1" }]);
+  });
+
+  it("with nothing to record the refusal stands and nothing is written", async () => {
+    const posted = server(baseAccount({ age_band: null, consent: [] }));
+    const refusal = new ApiError("consent_required", "Accept the terms", 403);
+    const call = vi.fn().mockRejectedValue(refusal);
+    await expect(afterConsent(call)).rejects.toBe(refusal);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(posted).toEqual([]);
   });
 
   it("passes any other refusal through without writing", async () => {

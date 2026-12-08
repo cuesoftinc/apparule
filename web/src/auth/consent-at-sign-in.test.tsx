@@ -32,13 +32,19 @@ const json = (data: unknown, status = 200) =>
 /** api/common as the web sees it: POST /me/sessions needs both documents. */
 function fakeApi(
   account: Account,
-  opts: { failConsent?: number; held?: boolean } = {},
+  opts: {
+    failConsent?: number;
+    failDocument?: "tos" | "privacy";
+    held?: boolean;
+  } = {},
 ) {
   const calls: Call[] = [];
   const consent: Account["consent"] = [...account.consent];
   // A fresh visit: no session cookie yet, so the first /me is signed out.
   let visited = false;
   let failures = opts.failConsent ?? 0;
+  // A document the server keeps failing until a test clears it.
+  const control = { failDocument: opts.failDocument };
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost:3000");
     const method = init?.method ?? "GET";
@@ -66,8 +72,8 @@ function fakeApi(
             403,
           );
         }
-        if (failures > 0) {
-          failures -= 1;
+        if (failures > 0 || body?.document === control.failDocument) {
+          failures = Math.max(0, failures - 1);
           return json({ error: { code: "internal", message: "down" } }, 500);
         }
         const record = { ...body, accepted_at: "2026-12-08T10:00:00Z" };
@@ -121,7 +127,7 @@ function fakeApi(
   vi.stubGlobal("fetch", fetch);
   const count = (method: string, path: string) =>
     calls.filter((c) => c.method === method && c.path === path).length;
-  return { calls, consent, count };
+  return { calls, consent, count, control };
 }
 
 const probe: { auth: ReturnType<typeof useAuth> | null } = { auth: null };
@@ -235,7 +241,7 @@ describe("consent at sign-in on the real API", () => {
     expect(api.count("POST", "/api/v1/consent")).toBe(0);
   });
 
-  it("a failed write never blocks sign-in, and the first capture records it", async () => {
+  it("a failed write never blocks sign-in, and the first manual entry records it", async () => {
     const api = fakeApi(fresh(), { failConsent: 1 });
     await signIn();
     await act(async () => {
@@ -257,6 +263,62 @@ describe("consent at sign-in on the real API", () => {
     // Refused once for consent, then sent again with the same key.
     const creates = api.calls.filter((c) => c.path === "/api/v1/me/sessions");
     expect(creates).toHaveLength(2);
+  });
+
+  it("a capture refused with consent_required records both documents and is sent again", async () => {
+    const api = fakeApi(fresh(), { failConsent: 1 });
+    await signIn();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(api.consent).toEqual([]);
+
+    let session: { status: string } | undefined;
+    await act(async () => {
+      session = await vaultRepo.createCaptureSession(
+        photo("front.jpg"),
+        photo("side.jpg"),
+        168,
+        "key-capture-retry",
+      );
+    });
+    expect(session?.status).toBe("pending_save");
+    expect(api.consent.map((c) => c.document).sort()).toEqual([
+      "privacy",
+      "tos",
+    ]);
+    const creates = api.calls.filter((c) => c.path === "/api/v1/me/sessions");
+    expect(creates.map((c) => c.body)).toEqual([
+      { method: "capture", input_height_cm: 168 },
+      { method: "capture", input_height_cm: 168 },
+    ]);
+  });
+
+  it("a capture after a half-written consent records only the missing document", async () => {
+    const api = fakeApi(fresh(), { failDocument: "privacy" });
+    await signIn();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(api.consent.map((c) => c.document)).toEqual(["tos"]);
+
+    api.control.failDocument = undefined;
+    await act(async () => {
+      await vaultRepo.createCaptureSession(
+        photo("front.jpg"),
+        photo("side.jpg"),
+        168,
+        "key-capture-half",
+      );
+    });
+    // tos is written once in all: the capture's retry adds privacy only.
+    const written = api.calls
+      .filter((c) => c.method === "POST" && c.path === "/api/v1/consent")
+      .map((c) => (c.body as { document: string }).document);
+    expect(written.filter((d) => d === "tos")).toHaveLength(1);
+    expect(written.at(-1)).toBe("privacy");
+    expect(api.consent.map((c) => c.document)).toEqual(["tos", "privacy"]);
+    expect(api.count("POST", "/api/v1/me/sessions")).toBe(2);
   });
 
   it("a held 13 to 17 account records nothing", async () => {
@@ -304,7 +366,9 @@ describe("consent at sign-in on the real API", () => {
 
 describe("consent at sign-in in TEST_MODE", () => {
   /** Routes the web's requests to the in-app mock server's handlers. */
-  function mockServer() {
+  function mockServer(
+    control: { consentDown: boolean } = { consentDown: false },
+  ) {
     const paths: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -332,6 +396,12 @@ describe("consent at sign-in in TEST_MODE", () => {
           case "GET /api/mock/v1/consent":
             return mockConsentList(request);
           case "POST /api/mock/v1/consent":
+            if (control.consentDown) {
+              return json(
+                { error: { code: "internal", message: "down" } },
+                500,
+              );
+            }
             return mockConsent(request);
           case "POST /api/mock/v1/me/sessions":
             return mockSessions(request);
@@ -421,6 +491,35 @@ describe("consent at sign-in in TEST_MODE", () => {
     expect(paths.filter((p) => p === "POST /api/mock/v1/consent")).toHaveLength(
       2,
     );
+  });
+
+  it("a capture the mock refuses with consent_required records both documents and is sent again", async () => {
+    const control = { consentDown: true };
+    const paths = mockServer(control);
+    await signIn();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(getStore().consentFor("kiki.adeyemi")).toEqual([]);
+
+    control.consentDown = false;
+    await act(async () => {
+      await vaultRepo.createCaptureSession(
+        photo("front.jpg"),
+        photo("side.jpg"),
+        168,
+        "key-mock-capture-retry",
+      );
+    });
+    expect(
+      getStore()
+        .consentFor("kiki.adeyemi")
+        .map((c) => c.document)
+        .sort(),
+    ).toEqual(["privacy", "tos"]);
+    expect(
+      paths.filter((p) => p === "POST /api/mock/v1/me/sessions"),
+    ).toHaveLength(2);
   });
 
   it("the mock refuses consent from a held account, as the API does", () => {

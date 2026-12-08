@@ -94,8 +94,9 @@ export function withConsent<T extends Pick<Account, "consent">>(
 }
 
 /**
- * Runs a call the API gates on consent; on consent_required it records both
- * documents, as the phone does, and runs the call once more.
+ * Runs a call the API gates on consent; on consent_required it reads the
+ * account again, records only the documents it is missing, and runs the call
+ * once more. With nothing left to record the refusal stands.
  */
 export async function afterConsent<T>(call: () => Promise<T>): Promise<T> {
   try {
@@ -104,9 +105,10 @@ export async function afterConsent<T>(call: () => Promise<T>): Promise<T> {
     if (!(error instanceof ApiError) || error.code !== "consent_required") {
       throw error;
     }
-    for (const document of DOCUMENTS) {
-      await accountRepo.recordConsent(document, CONSENT_VERSION);
-    }
+    const account = await accountRepo.me().catch(() => null);
+    if (!account) throw error;
+    const records = await recordConsentOnce(account);
+    if (records.length === 0) throw error;
     return call();
   }
 }
