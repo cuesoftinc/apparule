@@ -6,7 +6,8 @@
 // Title/24 left at the content edge, the back arrow before it (every
 // console screen is a drill-in from the profile or the ads manager) and the
 // actions on the right. `wideActions` only show from 744 (the phone keeps
-// those controls in the page itself).
+// those controls in the page itself). From 744 the arrow's glyph, not its
+// 40 px hit area, starts the row on the content edge.
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
@@ -49,7 +50,7 @@ export function AdsPageHeader({
         href={backHref}
         aria-label={backLabel}
         className={clsx(
-          "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:-ml-2",
+          "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ml-4",
           hideBackFrom === "md" && "md:hidden",
           hideBackFrom === "split" && "min-[880px]:hidden",
         )}

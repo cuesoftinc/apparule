@@ -127,12 +127,14 @@ export function IconList({
 }) {
   return (
     <section aria-label={title} className={className}>
-      <h2 className="px-3 pb-2 text-body font-semibold text-text">{title}</h2>
+      <h2 className="px-3 pb-2 text-body font-semibold text-text md:px-0">
+        {title}
+      </h2>
       <ul className="flex flex-col">
         {items.map((item) => (
           <li
             key={item.text}
-            className="flex items-center gap-3 border-b border-border px-3 py-4 text-body text-text last:border-b-0"
+            className="flex items-center gap-3 border-b border-border px-3 py-4 text-body text-text last:border-b-0 md:px-0"
           >
             <span className="shrink-0 text-text">{item.icon}</span>
             {item.text}

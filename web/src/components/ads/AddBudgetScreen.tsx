@@ -50,10 +50,17 @@ export function AddBudgetScreen({ id }: { id: string }) {
     };
   }, [currency]);
 
-  const minMinor =
-    rate?.placements.find((p) => p.placement === "feed")?.min_budget_minor ??
-    rate?.min_budget_minor ??
-    0;
+  // The least the campaign's own placements run on, as the estimate holds
+  // it (a story's minimum is above a feed post's).
+  const placed = campaign ? placementsFor(campaign.placements) : [];
+  const minMinor = rate
+    ? Math.max(
+        rate.min_budget_minor ?? 0,
+        ...rate.placements
+          .filter((p) => placed.includes(p.placement))
+          .map((p) => p.min_budget_minor ?? 0),
+      )
+    : 0;
   const fallbackText =
     minMinor && currency ? formatAmountPlain(minMinor, currency) : "";
   const value = text ?? fallbackText;
@@ -176,7 +183,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
       {paid ? (
         <AdsBody
           aside={
-            <div className="mt-6 flex flex-col gap-6 lg:mt-0">
+            <div className="mt-6 lg:mt-0">
               <AdPayBox
                 totalMinor={totalMinor}
                 currency={campaign.currency}
@@ -184,6 +191,10 @@ export function AddBudgetScreen({ id }: { id: string }) {
                 state={pay}
                 onPay={() => undefined}
               />
+            </div>
+          }
+          actions={
+            <div className="mt-8">
               <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
                 View Campaign
               </ButtonLink>

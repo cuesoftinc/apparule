@@ -13,7 +13,7 @@ import { SummaryRows, amountRows } from "./AdSummary";
 import { AdsBody, AdsPage, AdsState, ButtonLink } from "./AdsPage";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
-import { CampaignThumb } from "./CampaignRow";
+import { CampaignRow, CampaignThumb } from "./CampaignRow";
 import { ReceiptRow } from "./ReceiptRow";
 import {
   currencyFieldLabel,
@@ -99,19 +99,27 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
   );
   const settled = campaign.paid === true || paid;
   const waiting = !settled && campaign.status !== "approved";
+  const meta = `${formatMoneyExact(campaign.budget_minor, campaign.currency)} · ${formatDateSpan(campaign.starts_at, campaign.ends_at)}`;
+  // From 744 the full Campaign Row (with its status), as Review, End and
+  // Add Budget draw it; the phone keeps its centred summary.
   const thumb = (
-    <div className="mt-2 flex items-center justify-center gap-3 md:mt-0 md:justify-start">
-      <CampaignThumb src={campaign.creative.media_url} alt="" />
-      <span className="flex flex-col">
-        <span className="text-body font-semibold text-text">
-          {campaign.name}
+    <>
+      <CampaignRow
+        campaign={campaign}
+        href={`${ADS_HOME}/${campaign.id}`}
+        metaOverride={meta}
+        className="hidden px-0 md:-ml-3 md:flex"
+      />
+      <div className="mt-2 flex items-center justify-center gap-3 md:hidden">
+        <CampaignThumb src={campaign.creative.media_url} alt="" />
+        <span className="flex flex-col">
+          <span className="text-body font-semibold text-text">
+            {campaign.name}
+          </span>
+          <span className="tnum text-caption text-text-2">{meta}</span>
         </span>
-        <span className="tnum text-caption text-text-2">
-          {formatMoneyExact(campaign.budget_minor, campaign.currency)} ·{" "}
-          {formatDateSpan(campaign.starts_at, campaign.ends_at)}
-        </span>
-      </span>
-    </div>
+      </div>
+    </>
   );
 
   return (
@@ -135,6 +143,15 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
         </>
       ) : (
         <AdsBody
+          actions={
+            settled ? (
+              <div className="mt-8">
+                <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
+                  View Campaign
+                </ButtonLink>
+              </div>
+            ) : undefined
+          }
           aside={
             <>
               <div className="mt-6 lg:mt-0">
@@ -146,20 +163,8 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
                   onPay={() => void doPay()}
                 />
               </div>
-              {settled ? (
-                <div className="mt-6 flex flex-col gap-6">
-                  {receipt ? (
-                    <ReceiptRow
-                      receipt={receipt}
-                      href={`${ADS_HOME}/${campaign.id}`}
-                    />
-                  ) : null}
-                  <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
-                    View Campaign
-                  </ButtonLink>
-                </div>
-              ) : (
-                <div className="mx-auto mt-6 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3 lg:max-w-none">
+              {settled ? null : (
+                <div className="mx-auto mt-6 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3 md:mx-0 md:max-w-none md:px-0">
                   <Info
                     size={20}
                     className="shrink-0 text-accent"
@@ -180,6 +185,14 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
         >
           {thumb}
           <SummaryRows className="mt-6" rows={rows} />
+          {settled && receipt ? (
+            <div className="mt-6">
+              <ReceiptRow
+                receipt={receipt}
+                href={`${ADS_HOME}/${campaign.id}`}
+              />
+            </div>
+          ) : null}
         </AdsBody>
       )}
     </AdsPage>

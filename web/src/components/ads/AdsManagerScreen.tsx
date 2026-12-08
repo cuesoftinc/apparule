@@ -165,7 +165,12 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
         </div>
         <div
           data-testid="ads-frame"
-          className="flex min-h-0 w-full flex-1 md:mt-6 min-[880px]:gap-8"
+          className={clsx(
+            "flex min-h-0 w-full flex-1 min-[880px]:gap-8",
+            // alone on its own route under 880 the detail's title is the
+            // page's, at the page's top margin
+            selectedId ? "min-[880px]:mt-6" : "md:mt-6",
+          )}
         >
           <section
             aria-label="Your campaigns"
@@ -187,7 +192,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                   ]}
                 />
               ) : (
-                <div className="mt-8 md:mt-3">
+                <div className="mt-14 md:mt-3">
                   <ManagerListSkeleton />
                 </div>
               )}
@@ -222,6 +227,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                             campaign={c}
                             href={`${ADS_HOME}/${c.id}`}
                             selected={c.id === detailId}
+                            inList
                           />
                         </li>
                       ))
@@ -251,8 +257,19 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
             )}
           >
             {!ready ? (
-              <div aria-hidden className="flex flex-col gap-4">
-                <div className="h-10" />
+              <div
+                data-testid="campaign-detail"
+                data-state="loading"
+                className="flex min-h-full flex-1 flex-col min-[880px]:min-h-0"
+              >
+                <AdsPageHeader
+                  title="Campaign Detail"
+                  backHref={ADS_HOME}
+                  backLabel="Back to campaigns"
+                  headingLevel={2}
+                  hideBackFrom="split"
+                  className="px-2 md:px-0"
+                />
                 <CampaignDetailSkeleton />
               </div>
             ) : detailId ? (

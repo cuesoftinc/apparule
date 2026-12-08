@@ -131,7 +131,7 @@ export function CampaignDetailPane({
       <div
         data-testid="campaign-detail"
         data-state="loading"
-        className="flex min-h-full flex-1 flex-col"
+        className="flex min-h-full flex-1 flex-col min-[880px]:min-h-0"
       >
         {header()}
         <CampaignDetailSkeleton />

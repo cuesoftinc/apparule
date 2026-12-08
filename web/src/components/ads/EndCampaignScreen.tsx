@@ -111,7 +111,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
           }
           actions={
             <>
-              <div className="mx-auto mt-4 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3 lg:mx-0 lg:mt-8 lg:max-w-none">
+              <div className="mx-auto mt-4 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3 md:mx-0 md:max-w-none md:px-0 lg:mt-8">
                 <CircleAlert
                   size={20}
                   className="shrink-0 text-warn"
