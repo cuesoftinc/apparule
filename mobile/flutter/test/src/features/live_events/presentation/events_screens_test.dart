@@ -5,6 +5,7 @@ import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
@@ -21,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/pump_app.dart';
 import 'live_stubs.dart';
 
@@ -33,6 +35,7 @@ Future<void> _pump(
   bool settle = true,
   DateTime? now,
   SafetyRepositoryFake? safety,
+  Capabilities? capabilities,
   SignedInViewer? viewer,
   String? region,
 }) async {
@@ -55,6 +58,7 @@ Future<void> _pump(
     safetyRepository: safety,
     signedInViewer: viewer,
     overrides: <Override>[
+      if (capabilities != null) capabilitiesAre(capabilities),
       if (region != null) deviceRegionProvider.overrideWithValue(region),
       if (now != null)
         clockProvider.overrideWith(
@@ -86,6 +90,29 @@ void main() {
       expect(find.text('Fashion Weeks'), findsOneWidget);
       expect(find.text('Africa Fashion Week one'), findsOneWidget);
       expect(find.text('Ankara Fittings Live'), findsNWidgets(3));
+    });
+
+    testWidgets('with live off there is no Live Now or Upcoming chip', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[
+          aStream('a'),
+          aStream('b', state: LiveState.upcoming, startsAt: day),
+          aStream('c', state: LiveState.replay),
+        ];
+      await _pump(
+        tester,
+        const RunwaysScreen(),
+        live,
+        StubEvents(),
+        capabilities: const Capabilities(live: false),
+      );
+      expect(tester.widget<ChipRow>(find.byType(ChipRow)).labels, <String>[
+        'All',
+        'Replays',
+      ]);
+      expect(find.text('Ankara Fittings Live'), findsOneWidget);
     });
 
     testWidgets('a chip narrows the page to one kind of stream', (
@@ -335,6 +362,24 @@ void main() {
       final own = StubEvents()..list = <Event>[event('e2', isHost: true)];
       await _pump(tester, const EventScreen(id: 'e2'), StubLive(), own);
       expect(find.bySemanticsLabel('More'), findsNothing);
+    });
+
+    testWidgets('with live off a live event offers the other events', (
+      tester,
+    ) async {
+      final events = StubEvents()
+        ..list = <Event>[event('e1', status: EventStatus.live, liveId: 's1')];
+      await _pump(
+        tester,
+        const EventScreen(id: 'e1'),
+        StubLive(),
+        events,
+        capabilities: const Capabilities(live: false),
+      );
+      expect(find.text('Watch Live'), findsNothing);
+      expect(find.text('Live now'), findsNothing);
+      expect(find.textContaining('Live now'), findsNothing);
+      expect(find.text('Find Other Events'), findsOneWidget);
     });
 
     testWidgets('a live event offers Watch Live', (tester) async {

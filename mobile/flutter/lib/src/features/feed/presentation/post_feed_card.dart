@@ -148,8 +148,12 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         viewer != null &&
         viewer.canAdvertise &&
         viewer.owns(post.designer.username);
-    // A store build that may not sell promotion offers no Boost Post.
-    final canBoost = own && ref.capabilityAllows(Capability.buyPromotion);
+    // Boost Post only where the server said this session that ads are on,
+    // and never in a store build that may not sell promotion.
+    final canBoost =
+        own &&
+        ref.capabilityAllows(Capability.adsMedia) &&
+        ref.capabilityAllows(Capability.buyPromotion);
     final city = ref
         .watch(designerLocalityProvider(post.designer.username))
         .value;

@@ -29,6 +29,12 @@ Future<void> showCreateMenu(BuildContext context) {
   Widget rows(BuildContext sheet, WidgetRef ref) {
     final viewer = ref.watch(signedInViewerProvider).value;
     final designer = viewer?.isDesigner ?? false;
+    // Until the server answers this session, the menu says only that.
+    final pending = capabilityMenuPending(
+      ref.watch(capabilitiesProvider),
+      rows: designer ? 4 : 1,
+    );
+    if (pending != null) return pending;
     // A row is drawn only where the deployment can take what it makes, and
     // Go Live only for an account the API lets host (an adult designer).
     final photos = ref.capabilityAllows(Capability.uploadsImages);

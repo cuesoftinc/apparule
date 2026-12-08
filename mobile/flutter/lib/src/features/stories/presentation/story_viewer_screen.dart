@@ -306,7 +306,7 @@ class _Person extends ConsumerWidget {
           title: l10n.storyOwnLoadErrorTitle,
           body: l10n.storyLoadErrorBody,
           actionLabel: l10n.homeTryAgain,
-          onAction: () => ref.invalidate(ownStoryGroupProvider),
+          onAction: () => retryOwnStories(ref.invalidate),
           onClose: onClose,
         ),
         _ => const StoryLoadingView(),

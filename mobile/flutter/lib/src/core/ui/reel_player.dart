@@ -106,7 +106,8 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onShare;
   final VoidCallback? onSave;
 
-  /// The ⋯; null leaves it out.
+  /// The ⋯ on the rail; null draws no ⋯, since a menu with nothing in it
+  /// would be a button that does nothing.
   final VoidCallback? onMenu;
   final VoidCallback? onToggleSound;
   final AppPlatform? platform;
