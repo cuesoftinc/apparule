@@ -5,11 +5,9 @@ import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
-import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
@@ -112,68 +110,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // D54: a cleared display name never persists — the CTA disarms (web
     // "Display name is required" parity).
     final canSave = _displayName.text.trim().isNotEmpty || !_hydrated;
-    void back() {
-      if (PaneBack.close(context)) return;
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        const ProfileRoute().go(context);
-      }
-    }
-
-    // An iPad window (outside the Settings pane): the form beside the
-    // account's own photo (C84).
-    if (isYouFormWide(context)) {
-      return YouFormPage(
-        media: profile == null
-            ? const SizedBox.expand()
-            : YouAccountMedia(
-                name: profile.displayName,
-                username: profile.username,
-                image: seedMediaImageOrNull(profile.avatarUrl),
-              ),
-        title: l10n.profileEditProfile,
-        backLabel: l10n.settingsBack,
-        onBack: back,
-        // The account card beside it names the profile; the lead is the
-        // sign-in address the edits belong to.
-        lead: profile == null
-            ? YouLead(heading: l10n.profileEditProfile)
-            : AppPageLead(subtitle: profile.email),
-        fields: switch (state) {
-          AsyncData(:final value?) => _EditForm(
-            profile: value,
-            displayName: _displayName,
-            bio: _bio,
-            city: _city,
-            state: _state,
-            showBio: isDesigner,
-            onHydrate: _hydrate,
-            wide: true,
-          ),
-          AsyncData() => Text(l10n.profileSignedOut),
-          AsyncError() => AppLoadFailed(
-            message: l10n.screenLoadFailed,
-            retryLabel: l10n.screenRetry,
-            onRetry: () => ref.invalidate(editProfileViewModelProvider),
-          ),
-          _ => const SkeletonForm(),
-        },
-        actions: <Widget>[
-          if (profile == null && state.isLoading)
-            const SkeletonButton()
-          else if (profile != null)
-            Button(
-              label: l10n.editProfileSave,
-              loading: _saving,
-              expand: true,
-              onPressed: canSave ? _save : null,
-            ),
-        ],
-      );
-    }
-
-    return AppHeaderPage(
+    final wide = isYouWide(context);
+    final page = AppHeaderPage(
       heading: l10n.profileEditProfile,
       backLabel: l10n.settingsBack,
       onBack: () {
@@ -193,6 +131,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           state: _state,
           showBio: isDesigner,
           onHydrate: _hydrate,
+          wide: wide,
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
         AsyncError() => AppLoadFailed(
@@ -214,7 +153,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           children: const <Widget>[SkeletonForm()],
         ),
       },
-      actions: <Widget>[
+      // An iPad window: Save at the end at its designed size.
+      actions: youActions(context, <Widget>[
         if (profile == null && state.isLoading)
           const SkeletonButton()
         else if (profile != null)
@@ -224,8 +164,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             expand: true,
             onPressed: canSave ? _save : null,
           ),
-      ],
+      ]),
     );
+    // An iPad window (C84): the phone page itself, its fields in columns
+    // across the page, on the region's margins (the Settings pane already
+    // places it).
+    return wide && !PaneBack.inPane(context)
+        // The form's own sides are 20.
+        ? YouInset(partSide: AppSpaceTokens.s20, child: page)
+        : page;
   }
 }
 
@@ -241,7 +188,7 @@ class _EditForm extends StatelessWidget {
     this.wide = false,
   });
 
-  /// The whole-screen iPad form: the fields alone, the page scrolls them.
+  /// An iPad window: the fields in columns.
   final bool wide;
 
   final Profile profile;
@@ -293,12 +240,6 @@ class _EditForm extends StatelessWidget {
         textInputAction: TextInputAction.done,
       ),
     ];
-    if (wide) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: fields,
-      );
-    }
     return ListView(
       padding: appScrollPadding(
         context,
@@ -309,7 +250,19 @@ class _EditForm extends StatelessWidget {
           AppSpaceTokens.s24,
         ),
       ),
-      children: fields,
+      children: wide
+          // An iPad window: the fields side by side, as many as fit.
+          ? <Widget>[
+              YouColumns(
+                maxColumns: 2,
+                runGap: AppSpaceTokens.s16,
+                children: <Widget>[
+                  for (final field in fields)
+                    if (field is! SizedBox) field,
+                ],
+              ),
+            ]
+          : fields,
     );
   }
 }

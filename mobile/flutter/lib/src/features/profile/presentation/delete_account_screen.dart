@@ -1,15 +1,14 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
-import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
-import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/profile/presentation/delete_confirm_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
@@ -46,45 +45,47 @@ class DeleteAccountScreen extends ConsumerWidget {
     final failed = account.hasError && !account.hasValue;
     final loading = !failed && account.isLoading && !account.hasValue;
 
+    final wide = isYouWide(context);
+    final rows = <Widget>[
+      AppInfoRow(
+        icon: AppIcons.user,
+        title: l10n.deleteAccountProfileTitle,
+        detail: l10n.deleteAccountProfileDetail,
+      ),
+      AppInfoRow(
+        icon: AppIcons.image,
+        title: l10n.deleteAccountPhotosTitle,
+        detail: l10n.deleteAccountPhotosDetail,
+      ),
+      AppInfoRow(
+        icon: AppIcons.heart,
+        title: l10n.deleteAccountActivityTitle,
+        detail: l10n.deleteAccountActivityDetail,
+      ),
+      AppInfoRow(
+        icon: AppIcons.bag,
+        title: l10n.deleteAccountWishTitle,
+        detail: l10n.deleteAccountWishDetail,
+      ),
+    ];
     final list = <Widget>[
       Semantics(
         header: true,
         child: Text(
           l10n.deleteAccountListLabel,
-          style: typography.label.copyWith(
-            color: colors.textSecondary,
-          ),
+          style: typography.label.copyWith(color: colors.textSecondary),
         ),
       ),
       if (loading)
         for (var i = 0; i < 4; i++) const _SkeletonRow()
-      else ...<Widget>[
-        AppInfoRow(
-          icon: AppIcons.user,
-          title: l10n.deleteAccountProfileTitle,
-          detail: l10n.deleteAccountProfileDetail,
-        ),
-        AppInfoRow(
-          icon: AppIcons.image,
-          title: l10n.deleteAccountPhotosTitle,
-          detail: l10n.deleteAccountPhotosDetail,
-        ),
-        AppInfoRow(
-          icon: AppIcons.heart,
-          title: l10n.deleteAccountActivityTitle,
-          detail: l10n.deleteAccountActivityDetail,
-        ),
-        AppInfoRow(
-          icon: AppIcons.bag,
-          title: l10n.deleteAccountWishTitle,
-          detail: l10n.deleteAccountWishDetail,
-        ),
-      ],
+      // An iPad window: the four rows in two columns where they fit.
+      else if (wide)
+        YouColumns(maxColumns: 2, runGap: AppSpaceTokens.s8, children: rows)
+      else
+        ...rows,
       Text(
         l10n.deleteAccountRetentionNote,
-        style: typography.caption.copyWith(
-          color: colors.textSecondary,
-        ),
+        style: typography.caption.copyWith(color: colors.textSecondary),
       ),
     ];
     final actions = <Widget>[
@@ -102,40 +103,7 @@ class DeleteAccountScreen extends ConsumerWidget {
         onPressed: () => Navigator.of(context).pop(false),
       ),
     ];
-    // An iPad window: the page beside the account's own photo (C84).
-    if (isYouFormWide(context)) {
-      return YouFormPage(
-        media: switch (account.value) {
-          final profile? => YouAccountMedia(
-            name: profile.displayName,
-            username: profile.username,
-            image: seedMediaImageOrNull(profile.avatarUrl),
-          ),
-          null => const SizedBox.expand(),
-        },
-        title: l10n.deleteAccountHeading,
-        backLabel: l10n.settingsBack,
-        onBack: () => Navigator.of(context).pop(false),
-        lead: AppPageLead(subtitle: l10n.deleteAccountSubtitle),
-        fields: failed
-            ? StateMessage(
-                kind: StateMessageKind.error,
-                icon: AppIcons.alertCircle,
-                title: l10n.deleteAccountLoadFailedTitle,
-                body: l10n.deleteAccountLoadFailedBody,
-                actionLabel: l10n.settingsLoadFailedRetry,
-                onAction: () => ref.invalidate(settingsViewModelProvider),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpaceTokens.s8,
-                children: list,
-              ),
-        actions: actions,
-      );
-    }
-
-    return AppHeaderPage(
+    final page = AppHeaderPage(
       heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
       onBack: () => Navigator.of(context).pop(false),
@@ -164,18 +132,30 @@ class DeleteAccountScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppSpaceTokens.s8,
                 children: <Widget>[
-                  Text(
-                    l10n.deleteAccountSubtitle,
-                    style: typography.body.copyWith(
-                      color: colors.textSecondary,
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AdaptiveMetrics.readableWidth,
+                      ),
+                      child: Text(
+                        l10n.deleteAccountSubtitle,
+                        style: typography.body.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
                   ...list,
                 ],
               ),
             ),
-      actions: actions,
+      // An iPad window: one line at the end, each at its designed size.
+      actions: youActions(context, actions),
     );
+    // An iPad window (C84): the Figma iPad page (1005:15781), plain, on the
+    // region's margins.
+    return wide ? YouInset(child: page) : page;
   }
 }
 

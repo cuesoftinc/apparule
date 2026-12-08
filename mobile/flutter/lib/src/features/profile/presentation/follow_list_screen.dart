@@ -162,9 +162,10 @@ class _FollowList extends ConsumerWidget {
     // frame (`overlay[username] ?? serverValue`, D19), the reconciled
     // graph lands behind it.
     final overlay = ref.watch(followGraphControllerProvider);
-    // On an iPad the rows run in as many columns as the width holds.
-    return YouColumnList(
-      gap: AppSpaceTokens.s16,
+    // One list across the page on an iPad too (C84): a person's row keeps
+    // their name, line and Follow together, and a short list never leaves
+    // a column of space beside it.
+    return ListView.builder(
       padding: appScrollPadding(
         context,
         const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),

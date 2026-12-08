@@ -1,13 +1,12 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
-import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,33 +104,8 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
         },
       ),
     ];
-    // An iPad window: the page beside the account's own photo (C84).
-    if (isYouFormWide(context)) {
-      return YouFormPage(
-        media: switch (ref.watch(settingsViewModelProvider).value) {
-          final profile? => YouAccountMedia(
-            name: profile.displayName,
-            username: profile.username,
-            image: seedMediaImageOrNull(profile.avatarUrl),
-          ),
-          null => const SizedBox.expand(),
-        },
-        title: l10n.deleteAccountHeading,
-        backLabel: l10n.settingsBack,
-        onBack: () {
-          if (!_deleting) Navigator.of(context).pop();
-        },
-        lead: AppPageLead(subtitle: l10n.deleteConfirmLead),
-        fields: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpaceTokens.s12,
-          children: form,
-        ),
-        actions: actions,
-      );
-    }
-
-    return AppHeaderPage(
+    final wide = isYouWide(context);
+    final page = AppHeaderPage(
       heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
       onBack: () {
@@ -147,19 +121,31 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
             AppSpaceTokens.s12,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Text(
-              l10n.deleteConfirmLead,
-              style: typography.body.copyWith(color: colors.textSecondary),
+        // An iPad window: the lead and the field at the readable width,
+        // from the page's start (Figma 1005:16034).
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: wide ? AdaptiveMetrics.readableWidth : double.infinity,
             ),
-            ...form,
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Text(
+                  l10n.deleteConfirmLead,
+                  style: typography.body.copyWith(color: colors.textSecondary),
+                ),
+                ...form,
+              ],
+            ),
+          ),
         ),
       ),
-      actions: actions,
+      // An iPad window: one line at the end, each at its designed size.
+      actions: youActions(context, actions),
     );
+    return wide ? YouInset(child: page) : page;
   }
 }

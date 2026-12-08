@@ -2,7 +2,6 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -115,7 +114,7 @@ class YouColumns extends StatelessWidget {
         spacing: runGap,
         children: <Widget>[
           for (var i = 0; i < children.length; i += columns)
-            youLine(
+            _youLine(
               <Widget>[
                 for (var j = i; j < i + columns && j < children.length; j++)
                   children[j],
@@ -131,7 +130,7 @@ class YouColumns extends StatelessWidget {
 
 /// One line of [columns] equal cells holding [cells], tops aligned (the
 /// last line may be short; its empty cells keep the column widths).
-Widget youLine(
+Widget _youLine(
   List<Widget> cells, {
   required int columns,
   double gap = AppSpaceTokens.s24,
@@ -144,64 +143,11 @@ Widget youLine(
   ],
 );
 
-/// A long list in the columns of [YouColumns], built line by line as it
-/// scrolls. On a phone it is the plain list.
-class YouColumnList extends StatelessWidget {
-  const YouColumnList({
-    required this.itemCount,
-    required this.itemBuilder,
-    this.padding,
-    this.minColumn = 300,
-    this.maxColumns = 3,
-    this.gap = AppSpaceTokens.s24,
-    super.key,
-  });
-
-  final int itemCount;
-  final IndexedWidgetBuilder itemBuilder;
-  final EdgeInsetsGeometry? padding;
-  final double minColumn;
-  final int maxColumns;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final resolved = padding?.resolve(Directionality.of(context));
-      final inner = constraints.maxWidth - (resolved?.horizontal ?? 0);
-      final columns = YouMetrics.columnsFor(
-        inner,
-        min: YouMetrics.scaledMin(context, minColumn),
-        max: maxColumns,
-      );
-      final lines = (itemCount / columns).ceil();
-      return ListView.builder(
-        padding: padding,
-        itemCount: columns == 1 ? itemCount : lines,
-        itemBuilder: (context, line) => columns == 1
-            ? itemBuilder(context, line)
-            : youLine(
-                <Widget>[
-                  for (
-                    var j = line * columns;
-                    j < (line + 1) * columns && j < itemCount;
-                    j++
-                  )
-                    itemBuilder(context, j),
-                ],
-                columns: columns,
-                gap: gap,
-              ),
-      );
-    },
-  );
-}
-
 /// A You page form on an iPad window (C84), the family's [AdaptiveFormPage]:
 /// a picture that belongs to the form ([media]: the account's photo, the
 /// campaign's creative, the designer photo) beside the form in landscape
 /// and as a band above it in portrait, the bar with [title] and Back, the
-/// [lead] (an AppPageLead or [YouLead]) beside the [fields], and the
+/// [lead] (an AppPageLead) beside the [fields], and the
 /// [actions] stacked under them (pinned at the foot of the landscape pane).
 class YouFormPage extends StatelessWidget {
   const YouFormPage({
@@ -243,50 +189,13 @@ class YouFormPage extends StatelessWidget {
     ),
     lead: lead,
     body: fields,
+    // The buttons on one line at the end, each at its designed size, never
+    // stretched across the pane.
     actions: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s8,
-      children: actions,
+      children: youActions(context, actions),
     ),
   );
-}
-
-/// A lead with a heading over an optional line, for the forms whose phone
-/// page has no lead line (16 px sides, as AppPageLead).
-class YouLead extends StatelessWidget {
-  const YouLead({required this.heading, this.line, super.key});
-
-  final String heading;
-  final String? line;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s4,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s12,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s4,
-        children: <Widget>[
-          Text(
-            heading,
-            style: type.heading.copyWith(color: colors.textPrimary),
-          ),
-          if (line != null)
-            Text(
-              line!,
-              style: type.body.copyWith(color: colors.textSecondary),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 /// A picture that fills its box around its centre (a face stays in a wide
@@ -423,59 +332,6 @@ class YouMediaScaffold extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The account the page acts on, as the picture of an account form (Edit
-/// Profile, Delete Account): the profile photo large and round, the name and
-/// the @handle, centred on the Raised fill, so the page never blows a small
-/// avatar up into a full-bleed photo.
-class YouAccountMedia extends StatelessWidget {
-  const YouAccountMedia({
-    required this.name,
-    required this.username,
-    required this.image,
-    super.key,
-  });
-
-  final String name;
-  final String username;
-  final ImageProvider<Object>? image;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return ColoredBox(
-      color: colors.bgRaised,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpaceTokens.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              SizedBox.square(
-                dimension: 160,
-                child: FittedBox(
-                  child: Avatar(name: name, size: AvatarSize.s96, image: image),
-                ),
-              ),
-              Text(
-                name,
-                textAlign: TextAlign.center,
-                style: type.title.copyWith(color: colors.textPrimary),
-              ),
-              Text(
-                '@$username',
-                textAlign: TextAlign.center,
-                style: type.body.copyWith(color: colors.textSecondary),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -174,8 +174,6 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = campaign;
     final report = ref.watch(adsReportProvider(c.id)).value;
-    final colors = context.appColors;
-    final type = context.appType;
     final fraction = c.spendFraction.clamp(0, 1).toDouble();
     final percent = '${(fraction * 100).round()}%';
     final days = _lastSeven(report);
@@ -190,13 +188,101 @@ class _Body extends ConsumerWidget {
       }
     }
     final day = days[selected].day;
+    // A medium iPad window (portrait, not in the Ads Manager pane): the
+    // chart takes the page's spare height, the spend and totals sit beside
+    // the details above it (C84).
+    final portraitPage = isYouWide(context) && !PaneBack.inPane(context);
+    return LayoutBuilder(
+      builder: (context, box) => _list(
+        context,
+        c,
+        report: report,
+        fraction: fraction,
+        percent: percent,
+        days: days,
+        values: values,
+        hasData: hasData,
+        selected: selected,
+        day: day,
+        chartHeight: portraitPage
+            ? (box.maxHeight * 0.42).clamp(160.0, 560.0)
+            : null,
+      ),
+    );
+  }
+
+  Widget _list(
+    BuildContext context,
+    Campaign c, {
+    required CampaignReport? report,
+    required double fraction,
+    required String percent,
+    required List<ReportDay> days,
+    required List<int> values,
+    required bool hasData,
+    required int selected,
+    required DateTime day,
+    required double? chartHeight,
+  }) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final page = chartHeight != null;
+    final spent =
+        '${formatMoney(c.spentMinor, currency: c.currency)} of '
+        '${formatMoney(c.budgetMinor, currency: c.currency)} spent';
+    final chart = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: DailyChart(
+        title: 'Reach per Day',
+        caption: hasData
+            ? '${_weekday(day)} ${formatDayMonth(day)} · '
+                  '${formatCount(values[selected])} people'
+            : 'Data appears once the ad runs',
+        values: values,
+        labels: <String>[for (final d in days) _initial(d.day)],
+        selected: hasData ? selected : -1,
+        height: chartHeight ?? 160,
+      ),
+    );
+    final noReach = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Text(
+        'No reach yet. Numbers appear once your ad starts running.',
+        textAlign: TextAlign.center,
+        style: type.caption.copyWith(color: colors.textSecondary),
+      ),
+    );
+    final details = <Widget>[
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Text(
+          'Details',
+          style: type.label.copyWith(color: colors.textPrimary),
+        ),
+      ),
+      const SizedBox(height: AppSpaceTokens.s8),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: AppInfoRow(
+          icon: AppIcons.megaphone,
+          title: 'Placement',
+          detail: placementsText(c.placements),
+        ),
+      ),
+      if (c.startsAt != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: AppInfoRow(
+            icon: AppIcons.calendar,
+            title: 'Dates',
+            detail: campaignDates(c),
+          ),
+        ),
+    ];
     return ListView(
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
-        CampaignHeaderRow(
-          campaign: c,
-          onPressed: campaignRowTap(context, c),
-        ),
+        CampaignHeaderRow(campaign: c, onPressed: campaignRowTap(context, c)),
         if (c.status == CampaignStatus.paused)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -207,121 +293,139 @@ class _Body extends ConsumerWidget {
               tone: BannerTone.warn,
             ),
           ),
-        // An iPad window: the spend and totals beside the reach chart.
-        YouColumns(
-          maxColumns: 2,
-          gap: 0,
-          children: <Widget>[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: SpendBar(
-                    spentLabel:
-                        '${formatMoney(c.spentMinor, currency: c.currency)} of '
-                        '${formatMoney(c.budgetMinor, currency: c.currency)}'
-                        ' spent',
-                    percentLabel: percent,
-                    fraction: fraction,
-                    state: switch (c.status) {
-                      CampaignStatus.paused => SpendBarState.paused,
-                      CampaignStatus.budgetUsed => SpendBarState.used,
-                      _ when fraction >= 0.9 => SpendBarState.nearLimit,
-                      _ => SpendBarState.active,
-                    },
-                  ),
-                ),
-                const SizedBox(height: AppSpaceTokens.s20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: AppStat(
-                          label: 'Reached',
-                          value: formatCount(report?.reach ?? 0),
-                        ),
-                      ),
-                      Expanded(
-                        child: AppStat(
-                          label: 'Clicks',
-                          value: formatCount(report?.clicks ?? 0),
-                        ),
-                      ),
-                      Expanded(
-                        child: c.postId == null
-                            ? AppStat(
-                                label: 'Impressions',
-                                value: formatCount(report?.impressions ?? 0),
-                              )
-                            : AppStat(
-                                label: 'Saves',
-                                value: formatCount(report?.saves ?? 0),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpaceTokens.s20),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: DailyChart(
-                    title: 'Reach per Day',
-                    caption: hasData
-                        ? '${_weekday(day)} ${formatDayMonth(day)} · '
-                              '${formatCount(values[selected])} people'
-                        : 'Data appears once the ad runs',
-                    values: values,
-                    labels: <String>[for (final d in days) _initial(d.day)],
-                    selected: hasData ? selected : -1,
-                  ),
-                ),
-                if (!hasData)
+        if (page) ...<Widget>[
+          // The spend and totals beside the details, then the chart across.
+          YouColumns(
+            maxColumns: 2,
+            gap: 0,
+            children: <Widget>[
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                    child: Text(
-                      'No reach yet. Numbers appear once your ad starts '
-                      'running.',
-                      textAlign: TextAlign.center,
-                      style: type.caption.copyWith(color: colors.textSecondary),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SpendBar(
+                      spentLabel: spent,
+                      percentLabel: percent,
+                      fraction: fraction,
+                      state: switch (c.status) {
+                        CampaignStatus.paused => SpendBarState.paused,
+                        CampaignStatus.budgetUsed => SpendBarState.used,
+                        _ when fraction >= 0.9 => SpendBarState.nearLimit,
+                        _ => SpendBarState.active,
+                      },
                     ),
                   ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpaceTokens.s20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Details',
-            style: type.label.copyWith(color: colors.textPrimary),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: AppStat(
+                            label: 'Reached',
+                            value: formatCount(report?.reach ?? 0),
+                          ),
+                        ),
+                        Expanded(
+                          child: AppStat(
+                            label: 'Clicks',
+                            value: formatCount(report?.clicks ?? 0),
+                          ),
+                        ),
+                        Expanded(
+                          child: c.postId == null
+                              ? AppStat(
+                                  label: 'Impressions',
+                                  value: formatCount(report?.impressions ?? 0),
+                                )
+                              : AppStat(
+                                  label: 'Saves',
+                                  value: formatCount(report?.saves ?? 0),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: details,
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: AppInfoRow(
-            icon: AppIcons.megaphone,
-            title: 'Placement',
-            detail: placementsText(c.placements),
+          const SizedBox(height: AppSpaceTokens.s12),
+          chart,
+          if (!hasData) noReach,
+        ] else ...<Widget>[
+          // The pane and the phone: the spend and totals beside the chart
+          // where they fit, the details under them.
+          YouColumns(
+            maxColumns: 2,
+            gap: 0,
+            children: <Widget>[
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SpendBar(
+                      spentLabel: spent,
+                      percentLabel: percent,
+                      fraction: fraction,
+                      state: switch (c.status) {
+                        CampaignStatus.paused => SpendBarState.paused,
+                        CampaignStatus.budgetUsed => SpendBarState.used,
+                        _ when fraction >= 0.9 => SpendBarState.nearLimit,
+                        _ => SpendBarState.active,
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: AppStat(
+                            label: 'Reached',
+                            value: formatCount(report?.reach ?? 0),
+                          ),
+                        ),
+                        Expanded(
+                          child: AppStat(
+                            label: 'Clicks',
+                            value: formatCount(report?.clicks ?? 0),
+                          ),
+                        ),
+                        Expanded(
+                          child: c.postId == null
+                              ? AppStat(
+                                  label: 'Impressions',
+                                  value: formatCount(report?.impressions ?? 0),
+                                )
+                              : AppStat(
+                                  label: 'Saves',
+                                  value: formatCount(report?.saves ?? 0),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[chart, if (!hasData) noReach],
+              ),
+            ],
           ),
-        ),
-        if (c.startsAt != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: AppInfoRow(
-              icon: AppIcons.calendar,
-              title: 'Dates',
-              detail: campaignDates(c),
-            ),
-          ),
+          const SizedBox(height: AppSpaceTokens.s20),
+          ...details,
+        ],
       ],
     );
   }

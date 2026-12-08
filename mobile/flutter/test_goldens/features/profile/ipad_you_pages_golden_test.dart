@@ -4,9 +4,13 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
+import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
+import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,13 +24,17 @@ const Size _landscape = Size(1133, 744);
 
 /// One You page on the iPad (C84): the whole window in portrait and in
 /// landscape (Settings beside its page, the forms beside their picture, the
-/// earnings in two columns); both themes.
+/// earnings in two columns, the vault with its 3D body, Delete Account plain
+/// on the margins, Appearance's choices side by side); both themes.
 void _ipadGolden(
   String name,
   String fileName,
   Widget screen, {
   required String viewer,
 }) {
+  final measurements = MeasurementRepositoryFake(
+    now: () => DateTime.utc(2026, 7, 22, 12),
+  );
   final pinned = DateTime.utc(2026, 7, 22, 12);
   GoldenTestScenario scenario(String label, Size size) => GoldenTestScenario(
     name: label,
@@ -34,6 +42,7 @@ void _ipadGolden(
       screen,
       size: size,
       profileRepository: ProfileRepositoryFake(now: () => pinned),
+      measurementRepository: measurements,
       earningsRepository: EarningsRepositoryFake(
         viewer: viewer,
         now: () => pinned,
@@ -96,5 +105,23 @@ void main() {
     'ipad_payout_account_screen',
     const PayoutAccountScreen(),
     viewer: 'maisonadaora',
+  );
+  _ipadGolden(
+    'VaultScreen iPad',
+    'ipad_vault_screen',
+    const VaultScreen(),
+    viewer: 'temi.adeyemi',
+  );
+  _ipadGolden(
+    'DeleteAccountScreen iPad',
+    'ipad_delete_account_screen',
+    const DeleteAccountScreen(),
+    viewer: 'temi.adeyemi',
+  );
+  _ipadGolden(
+    'AppearanceScreen iPad',
+    'ipad_appearance_screen',
+    const SettingsEntry(page: SettingsPage.appearance),
+    viewer: 'temi.adeyemi',
   );
 }

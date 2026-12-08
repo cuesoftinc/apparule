@@ -1,19 +1,31 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_shell.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/body/presentation/your_body_stage.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show ListView;
+import 'package:material_ui/material_ui.dart' show ListView, TextField;
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
@@ -25,7 +37,9 @@ import 'whole_screen.dart';
 /// rail to the window's right edge within the page margin, never a phone
 /// column with bands either side; the pages whose content fills the window
 /// also leave no blank band ([expectWholeScreen]); and every page lays out
-/// at 2x text with no exception. Phones keep the phone layout.
+/// at 2x text with no exception. Phones keep the phone layout. The real
+/// faces are loaded, so a band is measured on the glyphs the device draws
+/// (the test font's square em fills a row and hid real bands).
 class YouPage {
   const YouPage(
     this.name,
@@ -35,7 +49,10 @@ class YouPage {
     this.before,
     this.ads,
     this.vault,
+    this.overrides = const <Override>[],
   });
+
+  final List<Override> overrides;
 
   final String name;
   final String path;
@@ -75,6 +92,56 @@ Future<void> Function(WidgetTester) _tap(List<String> labels) =>
       }
     };
 
+/// New Campaign up to step [step] (2 Audience, 3 Budget and Dates, 4 Review
+/// and Pay): a post chosen, a budget typed.
+Future<void> Function(WidgetTester) _campaignStep(int step) => (tester) async {
+  await tester.tap(find.byType(ReelGridTile).first);
+  await tester.pumpAndSettle();
+  for (var i = 1; i < step; i++) {
+    final money = find.byType(MoneyInput);
+    if (money.evaluate().isNotEmpty) {
+      await tester.enterText(
+        find.descendant(of: money, matching: find.byType(TextField)).first,
+        '12000',
+      );
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    }
+    await tester.tap(find.text('Continue').last);
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+  }
+  expect(
+    find.textContaining('Step $step of 4'),
+    findsOneWidget,
+    reason: 'New Campaign did not reach step $step',
+  );
+};
+
+Future<void> _boost(WidgetTester tester) async {
+  unawaited(
+    showBoostSheet(
+      tester.element(find.byType(AppShell)),
+      postId: 'post-adaora-ivory-mermaid',
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(find.text('Boost Post'), findsWidgets);
+}
+
+class _ProfileMode extends ProfileViewModel {
+  _ProfileMode(this.mode);
+
+  /// loading, empty or error.
+  final String mode;
+
+  @override
+  Future<OwnProfileState?> build() async {
+    if (mode == 'loading') return Completer<OwnProfileState?>().future;
+    if (mode == 'error') throw StateError('offline');
+    final own = await super.build();
+    return own?.copyWith(looks: const <Post>[]);
+  }
+}
+
 class _NoCampaigns extends AdsRepositoryFake {
   @override
   Future<List<Campaign>> campaigns({CampaignStatus? status}) async =>
@@ -95,6 +162,16 @@ class _EmptyVault extends MeasurementRepositoryFake {
 
 final List<YouPage> youPages = <YouPage>[
   const YouPage('own profile', '/profile', filled: false),
+  for (final mode in <String>['loading', 'empty', 'error'])
+    YouPage(
+      'own profile $mode',
+      '/profile',
+      filled: false,
+      overrides: <Override>[
+        profileViewModelProvider.overrideWith(() => _ProfileMode(mode)),
+      ],
+    ),
+  const YouPage('boost post', '/profile', designer: true, before: _boost),
   const YouPage('designer own profile', '/profile', designer: true),
   const YouPage('edit profile', '/profile/edit'),
   const YouPage('public profile', '/profile/iyabo.asooke', filled: false),
@@ -117,12 +194,7 @@ final List<YouPage> youPages = <YouPage>[
   const YouPage('appearance', '/settings/appearance'),
   const YouPage('help', '/settings/help'),
   const YouPage('vault', '/vault'),
-  const YouPage(
-    'empty vault',
-    '/vault',
-    filled: false,
-    vault: _EmptyVault.new,
-  ),
+  const YouPage('empty vault', '/vault', filled: false, vault: _EmptyVault.new),
   const YouPage('earnings', '/earnings', designer: true),
   const YouPage('designer onboarding', '/designer/onboarding'),
   const YouPage(
@@ -146,6 +218,17 @@ final List<YouPage> youPages = <YouPage>[
     ads: _FailingCampaigns.new,
   ),
   const YouPage('new campaign', '/ads/new', designer: true),
+  for (final (step, name) in <(int, String)>[
+    (2, 'audience'),
+    (3, 'budget and dates'),
+    (4, 'review and pay'),
+  ])
+    YouPage(
+      'new campaign $name',
+      '/ads/new',
+      designer: true,
+      before: _campaignStep(step),
+    ),
   const YouPage('ad receipts', '/ads/receipts', designer: true),
   const YouPage('campaign detail', '/ads/cmp-adaora-mermaid', designer: true),
   const YouPage(
@@ -192,6 +275,7 @@ Future<void> _open(
       resolveDelay: Duration.zero,
     ),
     measurementRepository: page.vault?.call(),
+    overrides: page.overrides,
   );
   routerOf(tester).go(page.path);
   await tester.pumpAndSettle();
@@ -228,6 +312,24 @@ void _expectNoError(WidgetTester tester, String name) {
   expect(error, isNull, reason: '$name: $error');
 }
 
+/// The widest a button may be on an iPad page: the phone's full-width
+/// button (343 at 375) and a little; a button stretched across a pane or a
+/// region is the phone page lifted (C84).
+const double _buttonMax = 360;
+
+void _expectDesignedButtons(WidgetTester tester, String name) {
+  for (final element in find.byType(Button).evaluate()) {
+    final box = element.renderObject;
+    if (box is! RenderBox || !box.hasSize) continue;
+    final label = (element.widget as Button).label;
+    expect(
+      box.size.width,
+      lessThanOrEqualTo(_buttonMax),
+      reason: '$name: "$label" is ${box.size.width} px wide',
+    );
+  }
+}
+
 double _railRight(WidgetTester tester) {
   final rails = find.byType(AppSideRail);
   if (rails.evaluate().isEmpty) return 0;
@@ -236,6 +338,27 @@ double _railRight(WidgetTester tester) {
 }
 
 void main() {
+  setUpAll(() async {
+    const faces = <String, List<String>>{
+      'Space Grotesk': <String>[
+        'assets/fonts/SpaceGrotesk-Medium.ttf',
+        'assets/fonts/SpaceGrotesk-Bold.ttf',
+      ],
+      'Plus Jakarta Sans': <String>[
+        'assets/fonts/PlusJakartaSans-Regular.ttf',
+        'assets/fonts/PlusJakartaSans-SemiBold.ttf',
+        'assets/fonts/PlusJakartaSans-Bold.ttf',
+      ],
+    };
+    for (final MapEntry(:key, :value) in faces.entries) {
+      final loader = FontLoader(key);
+      for (final asset in value) {
+        loader.addFont(rootBundle.load(asset));
+      }
+      await loader.load();
+    }
+  });
+
   for (final size in _sizes) {
     group(size.name, () {
       for (final page in youPages) {
@@ -262,6 +385,7 @@ void main() {
           if (page.filled) {
             await expectWholeScreen(tester, reason: page.name);
           }
+          _expectDesignedButtons(tester, page.name);
         });
 
         testWidgets('${page.name} lays out at 2x text', (tester) async {
@@ -269,6 +393,16 @@ void main() {
           _expectNoError(tester, page.name);
         });
       }
+    });
+  }
+
+  for (final size in _sizes) {
+    testWidgets('${size.name} the vault shows the 3D body', (tester) async {
+      await _open(tester, const YouPage('vault', '/vault'), size.size);
+      expect(find.byType(YourBodyStage), findsOneWidget);
+      expect(find.text('No 3D body yet'), findsNothing);
+      expect(find.text('Bust'), findsOneWidget);
+      expect(find.text('Waist'), findsOneWidget);
     });
   }
 

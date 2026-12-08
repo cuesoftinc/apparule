@@ -11,7 +11,9 @@ import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/stat.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
@@ -85,12 +87,17 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
     const ExploreRoute().go(context);
   }
 
-  Widget _header(BuildContext context, {required bool withRetake}) {
+  Widget _header(
+    BuildContext context, {
+    required bool withRetake,
+    bool withEyebrow = true,
+  }) {
     final l10n = context.l10n;
     return AppHeader(
       style: AppHeaderStyle.largeTitle,
       title: l10n.yourBodyTitle,
-      eyebrow: l10n.yourBodyEyebrow(2),
+      // "Built from Your 2 Photos" only over a body that was built.
+      eyebrow: withEyebrow ? l10n.yourBodyEyebrow(2) : null,
       heading: l10n.yourBodyHeading,
       onBack: _back,
       backLabel: l10n.bodyBack,
@@ -121,7 +128,7 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
         children: const <Widget>[_YourBodyBones()],
       ),
       error: (error, stackTrace) => FitScreenFrame(
-        header: _header(context, withRetake: false),
+        header: _header(context, withRetake: false, withEyebrow: false),
         children: <Widget>[
           FitStateMessage(
             line: l10n.yourBodyErrorLine,
@@ -133,7 +140,7 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
       data: (profile) {
         if (profile == null) {
           return FitScreenFrame(
-            header: _header(context, withRetake: false),
+            header: _header(context, withRetake: false, withEyebrow: false),
             children: <Widget>[
               const Spacer(),
               EmptyState(kind: EmptyStateKind.yourBody, onCta: _retake),
@@ -143,11 +150,14 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
         return FitScreenFrame(
           header: _header(context, withRetake: true),
           bottom: widget.showTryLooks
-              ? Button(
-                  label: l10n.yourBodyTryLooks,
-                  expand: true,
-                  onPressed: _tryLooks,
-                  platform: widget.platform,
+              ? _designedWidth(
+                  context,
+                  Button(
+                    label: l10n.yourBodyTryLooks,
+                    expand: true,
+                    onPressed: _tryLooks,
+                    platform: widget.platform,
+                  ),
                 )
               : null,
           children: <Widget>[
@@ -178,6 +188,19 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
     );
   }
 }
+
+/// [button] as on a phone, or at its designed width from the page's start
+/// on an iPad window (C84), never stretched across the pane.
+Widget _designedWidth(BuildContext context, Widget button) =>
+    context.windowClass.isCompact
+    ? button
+    : Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: button,
+        ),
+      );
 
 /// Figma `Key Measurements` (29:344): height, shoulder and trouser length.
 class _KeyMeasurements extends ConsumerWidget {
@@ -371,6 +394,228 @@ class _YourBodyBones extends StatelessWidget {
           child: FitBone(height: 28, radius: 100),
         ),
       ],
+    );
+  }
+}
+
+/// Your Body as the top band of the Measurement Vault on a medium iPad
+/// window (portrait; C84): the 3D stage at its designed size on the left
+/// and, beside it, the heading, the key measurements stacked, the accuracy
+/// note and "Try Looks on Your Body". The vault's own header and Retake
+/// carry the way back and the retake. Loading draws the stage and the
+/// read-outs as blocks; an error offers Try Again; no body yet says so.
+class YourBodyBand extends ConsumerStatefulWidget {
+  const YourBodyBand({
+    this.onTryLooks,
+    this.platform,
+    this.surfaceBuilder = modelViewerSurface,
+    super.key,
+  });
+
+  final VoidCallback? onTryLooks;
+  final AppPlatform? platform;
+  final BodyViewerSurfaceBuilder surfaceBuilder;
+
+  @override
+  ConsumerState<YourBodyBand> createState() => _YourBodyBandState();
+}
+
+class _YourBodyBandState extends ConsumerState<YourBodyBand> {
+  bool _viewerFailed = false;
+  int _viewerAttempt = 0;
+
+  void _tryLooks() {
+    if (widget.onTryLooks != null) return widget.onTryLooks!();
+    const ExploreRoute().go(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final heightUnit = ref.watch(heightUnitControllerProvider);
+    final state = ref.watch(yourBodyViewModelProvider);
+    final platform = AppPlatform.resolve(context, widget.platform);
+    final stageSize = platform.isIos
+        ? const Size(353, 440)
+        : const Size(372, 520);
+    final body = state.value;
+
+    Widget heading({required bool built}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s4,
+      children: <Widget>[
+        Text(
+          l10n.yourBodyHeading,
+          style: type.heading.copyWith(color: colors.textPrimary),
+        ),
+        if (built)
+          Text(
+            l10n.yourBodyEyebrow(body?.photoCount ?? 2),
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
+      ],
+    );
+
+    final Widget stage;
+    final List<Widget> side;
+    if (body != null) {
+      stage = YourBodyStage(
+        key: ValueKey<int>(_viewerAttempt),
+        body: body,
+        platform: widget.platform,
+        surfaceBuilder: widget.surfaceBuilder,
+        onViewerFailed: () => setState(() => _viewerFailed = true),
+      );
+      final accuracy = body.accuracyCm;
+      side = <Widget>[
+        heading(built: true),
+        AppStat(
+          label: l10n.yourBodyHeight,
+          value: formatHeight(body.heightCm, heightUnit),
+        ),
+        AppStat(label: l10n.yourBodyShoulder, value: formatCm(body.shoulderCm)),
+        AppStat(
+          label: l10n.yourBodyTrouserLength,
+          value: formatCm(body.trouserLengthCm),
+        ),
+        if (accuracy != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppBadge(
+              label: l10n.yourBodyAccuracy(formatCm(accuracy)),
+              kind: AppBadgeKind.fitsYou,
+            ),
+          ),
+        Text(
+          l10n.yourBodyAccuracyNote,
+          style: type.caption.copyWith(color: colors.textSecondary),
+        ),
+        if (_viewerFailed)
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l10n.yourBodyViewerFailed,
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+              ),
+              Button(
+                label: l10n.yourBodyViewerRetry,
+                kind: ButtonKind.ghost,
+                size: ButtonSize.sm,
+                onPressed: () => setState(() {
+                  _viewerFailed = false;
+                  _viewerAttempt++;
+                }),
+              ),
+            ],
+          ),
+        const SizedBox(height: AppSpaceTokens.s4),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: Button(
+            label: l10n.yourBodyTryLooks,
+            expand: true,
+            onPressed: _tryLooks,
+            platform: widget.platform,
+          ),
+        ),
+      ];
+    } else if (state.hasError) {
+      stage = _BandStageBox(size: stageSize);
+      side = <Widget>[
+        heading(built: false),
+        Text(
+          l10n.yourBodyErrorLine,
+          style: type.body.copyWith(color: colors.textSecondary),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Button(
+            label: l10n.yourBodyErrorCta,
+            kind: ButtonKind.secondary,
+            onPressed: () => ref.invalidate(yourBodyViewModelProvider),
+          ),
+        ),
+      ];
+    } else if (state.isLoading) {
+      stage = _BandStageBox(size: stageSize, bone: true);
+      side = const <Widget>[
+        FitBone(height: 28, width: 180),
+        FitBone(height: 40, width: 120),
+        FitBone(height: 40, width: 120),
+        FitBone(height: 40, width: 120),
+        FitBone(height: 28, radius: 100),
+      ];
+    } else {
+      // No scan with photos yet: the body is built by the next scan, which
+      // the vault's Retake starts.
+      stage = _BandStageBox(size: stageSize);
+      side = <Widget>[
+        heading(built: false),
+        Text(
+          EmptyStateKind.yourBody.title,
+          style: type.bodyStrong.copyWith(color: colors.textPrimary),
+        ),
+        Text(
+          EmptyStateKind.yourBody.body,
+          style: type.body.copyWith(color: colors.textSecondary),
+        ),
+      ];
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: stageSize.width,
+          height: stageSize.height,
+          child: FittedBox(fit: BoxFit.scaleDown, child: stage),
+        ),
+        const SizedBox(width: AppSpaceTokens.s24),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s16,
+              children: side,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The stage card's frame with no body in it (a skeleton while loading).
+class _BandStageBox extends StatelessWidget {
+  const _BandStageBox({required this.size, this.bone = false});
+
+  final Size size;
+  final bool bone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radii = context.appRadii;
+    return Container(
+      width: size.width,
+      height: size.height,
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        border: Border.all(color: colors.lineHairline),
+        borderRadius: BorderRadius.circular(radii.xl),
+      ),
+      padding: const EdgeInsets.all(AppSpaceTokens.s16),
+      child: bone
+          ? Skeleton.block(
+              width: double.infinity,
+              height: double.infinity,
+              radius: radii.lg,
+            )
+          : null,
     );
   }
 }

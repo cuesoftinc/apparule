@@ -230,14 +230,18 @@ class _VaultSkeleton extends StatelessWidget {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(
+        Padding(
+          padding: const EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s20,
             vertical: AppSpaceTokens.s8,
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpaceTokens.s8,
-            children: <Widget>[SkeletonButton(), SkeletonButton()],
+            children: youActions(context, const <Widget>[
+              SkeletonButton(),
+              SkeletonButton(),
+            ]),
           ),
         ),
       ],
@@ -337,7 +341,20 @@ class _VaultBody extends ConsumerWidget {
         ? l10n.vaultFreshnessAging
         : l10n.vaultFreshnessStale;
 
+    // A medium iPad window (portrait) has no room for the 3D body pane
+    // beside the list: the body is the list's top band instead (C84).
+    final window = context.windowClass;
+    final bodyBand = !window.isCompact && !window.isExpanded;
     return MeasurementsView(
+      top: bodyBand
+          ? const Padding(
+              padding: EdgeInsets.only(
+                top: AppSpaceTokens.s12,
+                bottom: AppSpaceTokens.s8,
+              ),
+              child: YourBodyBand(),
+            )
+          : null,
       title: l10n.vaultTitle,
       eyebrow: days < 1 ? l10n.vaultEyebrowToday : l10n.vaultEyebrowDays(days),
       heading: l10n.vaultHeading,
@@ -410,7 +427,8 @@ class _VaultBody extends ConsumerWidget {
       actions: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s8,
-        children: <Widget>[
+        // An iPad window: one line at the end, each at its designed size.
+        children: youActions(context, <Widget>[
           Button(
             label: l10n.vaultRetake,
             expand: true,
@@ -431,7 +449,7 @@ class _VaultBody extends ConsumerWidget {
               ),
             ),
           ),
-        ],
+        ]),
       ),
     );
   }

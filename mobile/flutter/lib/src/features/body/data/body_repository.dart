@@ -19,8 +19,9 @@ typedef BodySource = ({
   Map<String, double> measurementsCm,
 });
 
-/// The newest scan that carries a height and every measure the body shows;
-/// a manual session has no photos, so it never builds a body.
+/// The newest scan that carries a height and every measure the body needs
+/// (hip is read when the scan has it: a women's scan made before C24 has
+/// none); a manual session has no photos, so it never builds a body.
 BodyProfile? bodyFromSessions(Iterable<BodySource> newestFirst) {
   for (final source in newestFirst) {
     final height = source.heightCm;
@@ -33,11 +34,7 @@ BodyProfile? bodyFromSessions(Iterable<BodySource> newestFirst) {
     final hip = cm['hip'];
     final shoulder = cm['shoulder'];
     final trouser = cm['trouser_length'];
-    if (torso == null ||
-        waist == null ||
-        hip == null ||
-        shoulder == null ||
-        trouser == null) {
+    if (torso == null || waist == null || shoulder == null || trouser == null) {
       continue;
     }
     return BodyProfile(

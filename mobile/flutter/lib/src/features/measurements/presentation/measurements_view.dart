@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One row of [MeasurementsView]: a measure, its canonical cm value, the
@@ -41,9 +42,14 @@ class MeasurementsView extends StatefulWidget {
     this.onUnitChanged,
     this.footer,
     this.actions,
+    this.top,
     this.animate = false,
     super.key,
   });
+
+  /// Drawn first in the scrolling list, above the read-out and the unit
+  /// switch, which then scroll with it (the iPad portrait vault's 3D body).
+  final Widget? top;
 
   final String title;
 
@@ -86,6 +92,14 @@ class MeasurementsView extends StatefulWidget {
 class _MeasurementsViewState extends State<MeasurementsView> {
   late MeasureUnit _unit = widget.initialUnit;
 
+  /// [child] at the list's 20 px sides, when the list itself has none.
+  Widget _side(Widget child, {bool when = true}) => when
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+          child: child,
+        )
+      : child;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -93,6 +107,64 @@ class _MeasurementsViewState extends State<MeasurementsView> {
     final template = widget.template;
     final onTemplate = widget.onTemplateChanged;
     final entries = widget.entries;
+
+    final readout = widget.readout == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s20,
+              0,
+            ),
+            child: widget.readout,
+          );
+    final switches = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s4,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          if (template != null && onTemplate != null)
+            AppSegmentedControl<MeasurementTemplate>(
+              segments: <(MeasurementTemplate, String)>[
+                (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
+                (MeasurementTemplate.men, l10n.manualTemplateMenShort),
+              ],
+              selected: template,
+              onChanged: onTemplate,
+            )
+          else
+            const SizedBox.shrink(),
+          AppSegmentedControl<MeasureUnit>(
+            segments: <(MeasureUnit, String)>[
+              (MeasureUnit.inch, l10n.resultsUnitIn),
+              (MeasureUnit.cm, l10n.resultsUnitCm),
+            ],
+            selected: _unit,
+            onChanged: (unit) {
+              setState(() => _unit = unit);
+              widget.onUnitChanged?.call(unit);
+            },
+          ),
+        ],
+      ),
+    );
+    final top = widget.top;
+    final rows = <Widget>[
+      for (var i = 0; i < entries.length; i++)
+        if (widget.animate && !reduceMotion)
+          _RiseIn(
+            delay: Duration(milliseconds: 60 * (i < 8 ? i : 8)),
+            child: _Row(entry: entries[i], unit: _unit),
+          )
+        else
+          _Row(entry: entries[i], unit: _unit),
+    ];
 
     return Column(
       children: <Widget>[
@@ -110,66 +182,27 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                   onPressed: widget.onTrailing,
                 ),
         ),
-        if (widget.readout != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s20,
-              0,
-            ),
-            child: widget.readout,
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s4,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              if (template != null && onTemplate != null)
-                AppSegmentedControl<MeasurementTemplate>(
-                  segments: <(MeasurementTemplate, String)>[
-                    (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
-                    (MeasurementTemplate.men, l10n.manualTemplateMenShort),
-                  ],
-                  selected: template,
-                  onChanged: onTemplate,
-                )
-              else
-                const SizedBox.shrink(),
-              AppSegmentedControl<MeasureUnit>(
-                segments: <(MeasureUnit, String)>[
-                  (MeasureUnit.inch, l10n.resultsUnitIn),
-                  (MeasureUnit.cm, l10n.resultsUnitCm),
-                ],
-                selected: _unit,
-                onChanged: (unit) {
-                  setState(() => _unit = unit);
-                  widget.onUnitChanged?.call(unit);
-                },
-              ),
-            ],
-          ),
-        ),
+        if (top == null) ...<Widget>[?readout, switches],
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+            // With [top] the read-out and the switches scroll too, at their
+            // own sides; the other parts keep the list's 20.
+            padding: top == null
+                ? const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20)
+                : EdgeInsets.zero,
             children: <Widget>[
-              for (var i = 0; i < entries.length; i++)
-                if (widget.animate && !reduceMotion)
-                  _RiseIn(
-                    delay: Duration(milliseconds: 60 * (i < 8 ? i : 8)),
-                    child: _Row(entry: entries[i], unit: _unit),
-                  )
-                else
-                  _Row(entry: entries[i], unit: _unit),
+              if (top != null) ...<Widget>[_side(top), ?readout, switches],
+              // An iPad window: the rows in two columns where they fit.
+              if (isYouWide(context))
+                _side(
+                  YouColumns(minColumn: 280, maxColumns: 2, children: rows),
+                  when: top != null,
+                )
+              else
+                for (final row in rows) _side(row, when: top != null),
               if (widget.footer != null) ...<Widget>[
                 const SizedBox(height: AppSpaceTokens.s12),
-                widget.footer!,
+                _side(widget.footer!, when: top != null),
                 const SizedBox(height: AppSpaceTokens.s12),
               ],
             ],
