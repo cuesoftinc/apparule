@@ -53,7 +53,10 @@ test.describe("report and block, desktop", () => {
         "Why are you reporting this post? Your report is private.",
       ),
     ).toBeVisible();
-    await expect(dialog.getByRole("radio")).toHaveCount(6);
+    await expect(dialog.getByRole("radio")).toHaveCount(7);
+    await expect(
+      dialog.getByRole("radio", { name: "Child Safety" }),
+    ).toBeVisible();
     const submit = dialog.getByRole("button", { name: "Submit Report" });
     await expect(submit).toBeDisabled();
     await dialog.getByRole("radio", { name: "Spam or scam" }).click();

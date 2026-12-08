@@ -308,7 +308,10 @@ describe("Apparule Child Safety Standards", () => {
     const messaging = api("service/messaging.go");
     expect(messaging).toContain("if recipient.Minor() && !sender.Minor() {");
     expect(messaging).toContain("if member.Minor() {");
-    expect(messaging).toContain('if q != "" && !me.Minor() && b.Minor() {');
+    expect(api("repository/messaging.go")).toContain(
+      'func (p Peer) Teen() bool { return p.AgeBand == "13_17" }',
+    );
+    expect(messaging).toContain('if q != "" && !me.Teen() && b.Minor() {');
     expect(messaging).toContain(
       "func related(followsSender, sharedOrder bool) bool { return followsSender || sharedOrder }",
     );
