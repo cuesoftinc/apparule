@@ -688,7 +688,7 @@ void main() {
       await tester.pump();
       expect(find.text('Starting the safety check'), findsOneWidget);
       expect(find.text('Measuring…'), findsNothing);
-      // The wait the copy names covers the measured starts (57 to 67 s) and
+      // The wait the copy names covers the measured starts (52 to 67 s) and
       // the app's own bound (120 s).
       expect(find.textContaining('up to two minutes'), findsOneWidget);
       repository.release.complete();

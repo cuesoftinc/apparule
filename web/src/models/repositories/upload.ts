@@ -25,7 +25,7 @@ export function isSafetyCheckUnavailable(error: unknown): boolean {
 
 /**
  * The safety check scales to zero (ruling C50): the first upload after a
- * quiet spell waits for it to start, measured at 57 to 67 s on staging. The
+ * quiet spell waits for it to start, measured at 52 to 67 s on staging. The
  * gateway answers 503 moderation_unavailable at once and the instance keeps
  * starting, so the same files are sent again with the same ticket, every
  * SAFETY_RETRY_MS, until SAFETY_WAIT_MS has passed since the first refusal.

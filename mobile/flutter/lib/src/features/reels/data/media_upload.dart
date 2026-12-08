@@ -76,7 +76,7 @@ class ClipChoices {
 /// accepts it. Returns the ready media id.
 ///
 /// The safety check scales to zero (ruling C50): the first upload after a
-/// quiet spell waits for it to start (57 to 67 s measured on staging). The
+/// quiet spell waits for it to start (52 to 67 s measured on staging). The
 /// gateway answers 503 `moderation_unavailable` at once while the instance
 /// starts, so the same file goes again with the same ticket every
 /// [safetyRetry] until [safetyWait] has passed since the first refusal;

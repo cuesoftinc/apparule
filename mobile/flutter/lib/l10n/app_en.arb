@@ -467,7 +467,7 @@
   },
   "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
   "@captureSafetyStartingBody": {
-    "description": "Measured cold starts on staging took 57 to 67 s; the app waits up to 120 s (flows/upload-gate.md)."
+    "description": "Measured cold starts on staging took 52 to 67 s; the app waits up to 120 s (flows/upload-gate.md)."
   },
   "captureNetworkTitle": "Couldn’t upload your photos",
   "captureNetworkBody": "Check your connection and try again. Your photos stay on this device until they upload.",

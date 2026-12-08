@@ -61,7 +61,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   final Duration processingTimeout;
 
   /// The safety check scales to zero (ruling C50) and its first answer after
-  /// a quiet spell waits for it to start (measured 52 to 62 s on staging).
+  /// a quiet spell waits for it to start (measured 52 to 67 s on staging).
   /// The gateway answers 503 `moderation_unavailable` at once while the
   /// instance keeps starting, so the same photos go again with the same
   /// ticket every [safetyRetry] until [safetyWait] has passed since the
