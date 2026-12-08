@@ -83,16 +83,37 @@ void main() {
     expect(tabs(tester), contains(AppTab.reels));
   });
 
-  testWidgets('a slow read with nothing kept says so once the wait is up', (
+  testWidgets('a slow read with nothing kept keeps the splash until it fails', (
     tester,
   ) async {
     final source = await boot(tester);
     await tester.pump(kCapabilitiesWait);
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    // Nothing has failed yet: the waiting splash, never a false "couldn't".
+    expect(find.byType(BootScreen), findsOneWidget);
     expect(find.byType(AppShell), findsNothing);
-    expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
+    expect(find.text('Couldn’t reach Apparule'), findsNothing);
     source.reads.single.complete(off);
     await tester.pumpAndSettle();
+    expect(tabs(tester), isNot(contains(AppTab.reels)));
+  });
+
+  testWidgets('a read that never answers fails in time, and Try Again reads '
+      'again with the waiting splash', (tester) async {
+    final source = await boot(tester);
+    await tester.pump(CapabilitiesController.readTimeout);
+    await tester.pump();
+    expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
+
+    await tester.tap(find.text('Try Again'));
+    await tester.pump();
+    expect(source.reads, hasLength(2));
+    expect(find.text('Couldn’t reach Apparule'), findsNothing);
+    expect(find.byType(BootScreen), findsOneWidget);
+
+    source.reads.last.complete(off);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppShell), findsOneWidget);
     expect(tabs(tester), isNot(contains(AppTab.reels)));
   });
 }

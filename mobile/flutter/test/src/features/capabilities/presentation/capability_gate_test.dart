@@ -14,6 +14,7 @@ Future<void> _pump(
   bool create = false,
   bool confirmed = true,
   bool settled = true,
+  bool reading = false,
 }) => tester.pumpApp(
   CapabilityGate(
     capability: capability,
@@ -21,9 +22,16 @@ Future<void> _pump(
     create: create,
     child: const Text('the screen'),
   ),
-  overrides: report == null && confirmed && settled
+  overrides: report == null && confirmed && settled && !reading
       ? const []
-      : [capabilitiesAre(report, confirmed: confirmed, settled: settled)],
+      : [
+          capabilitiesAre(
+            report,
+            confirmed: confirmed,
+            settled: settled,
+            reading: reading,
+          ),
+        ],
 );
 
 void main() {
@@ -38,12 +46,7 @@ void main() {
     testWidgets('a reading gate draws its child while nothing is known', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        Capability.live,
-        confirmed: false,
-        settled: false,
-      );
+      await _pump(tester, Capability.live, confirmed: false, settled: false);
       expect(find.text('the screen'), findsOneWidget);
     });
 
@@ -88,6 +91,39 @@ void main() {
       expect(find.text('the screen'), findsNothing);
       expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
       expect(find.text('Try Again'), findsOneWidget);
+    });
+
+    testWidgets('a create gate waits again while Try Again reads', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        Capability.live,
+        report: Capabilities.all,
+        create: true,
+        confirmed: false,
+        reading: true,
+      );
+      await tester.pump();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Couldn’t reach Apparule'), findsNothing);
+      expect(find.text('Live isn’t available yet'), findsNothing);
+    });
+
+    testWidgets('a create gate never says off on a cached answer alone', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        Capability.live,
+        report: const Capabilities(live: false),
+        create: true,
+        confirmed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Live isn’t available yet'), findsNothing);
+      expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
     });
 
     testWidgets('a create gate opens once the server says the part is on', (

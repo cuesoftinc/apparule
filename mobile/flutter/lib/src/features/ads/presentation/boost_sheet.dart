@@ -38,9 +38,12 @@ Future<void> showBoostSheet(
   context,
   title: 'Boost Post',
   // Without the ad checks no campaign can be submitted: say so, load nothing.
+  // Boosting makes an ad, so it waits for this session's answer like the Ads
+  // Manager's New Campaign.
   child: CapabilityGate(
     capability: Capability.adsMedia,
     surface: CapabilitySurface.sheet,
+    create: true,
     child: _BoostBody(postId: postId, outer: context),
   ),
 );

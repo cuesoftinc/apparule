@@ -17,6 +17,7 @@ import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
@@ -140,6 +141,8 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         viewer != null &&
         viewer.isDesigner &&
         viewer.username == post.designer.username;
+    // Boost Post only where the server said this session that ads are on.
+    final boost = own && ref.capabilityAllows(Capability.adsMedia);
     final city = ref
         .watch(designerLocalityProvider(post.designer.username))
         .value;
@@ -213,7 +216,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                 authorUsername: post.designer.username,
                 authorName: post.designer.displayName,
                 onRequest: widget.onRequest,
-                onBoost: own
+                onBoost: boost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,
               )
@@ -255,9 +258,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     switch (ad.cta) {
       case 'view_profile':
         unawaited(
-          PublicProfileRoute(username: ad.advertiserUsername).push<void>(
-            context,
-          ),
+          PublicProfileRoute(
+            username: ad.advertiserUsername,
+          ).push<void>(context),
         );
       default:
         unawaited(PostDetailRoute(id: post.id).push<void>(context));

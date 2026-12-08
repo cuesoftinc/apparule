@@ -139,8 +139,10 @@ class CapabilityUnavailable extends StatelessWidget {
 /// where it does not. [child] is not built while the part is off, so a screen
 /// behind the gate loads nothing. A gate that reads what exists fails open
 /// (see [CapabilityReport.shows]); a [create] gate, in front of a screen that
-/// makes something new, fails closed and draws the bare ground until the
-/// server's first answer of the session lands.
+/// makes something new, fails closed: the bare ground while the server's
+/// first answer of the session is on its way, the retry state when it could
+/// not be read, and the quiet state only once the server says the part is
+/// off ([CapabilityReport.answer]).
 class CapabilityGate extends ConsumerWidget {
   const CapabilityGate({
     required this.capability,
@@ -158,24 +160,30 @@ class CapabilityGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final report = ref.watch(capabilitiesProvider);
-    if (create ? report.allows(capability) : report.shows(capability)) {
-      return child;
+    if (!create) {
+      return report.shows(capability)
+          ? child
+          : CapabilityUnavailable(capability: capability, surface: surface);
     }
-    if (create && (report.known?.has(capability) ?? true)) {
-      // Not answered this session: the bare ground while the first read
-      // runs, then a way to try again if it failed.
-      if (!report.settled) {
-        return ColoredBox(color: context.appColors.bgSurface);
-      }
-      return _Unreachable(surface: surface);
-    }
-    return CapabilityUnavailable(capability: capability, surface: surface);
+    return switch (report.answer(capability)) {
+      CapabilityAnswer.on => child,
+      CapabilityAnswer.off => CapabilityUnavailable(
+        capability: capability,
+        surface: surface,
+      ),
+      CapabilityAnswer.pending => ColoredBox(
+        color: context.appColors.bgSurface,
+      ),
+      CapabilityAnswer.unreachable => _Unreachable(surface: surface),
+    };
   }
 }
 
 /// The server could not be reached to say which parts are on: one Try Again
-/// that reads the report once more. A create screen, the Create menu and the
-/// splash with no answer kept from an earlier run all draw it.
+/// that reads the report once more. A create screen, the Create menu, the
+/// Ads Manager and the splash with no answer kept from an earlier run all
+/// draw it, only once a read has failed; while the new read runs they draw
+/// their waiting state again.
 class CapabilityRetryMessage extends ConsumerWidget {
   const CapabilityRetryMessage({super.key});
 
@@ -200,14 +208,7 @@ class _Unreachable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const body = Center(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: CapabilityRetryMessage(),
-        ),
-      ),
-    );
+    const body = CapabilityRetryBody();
     if (surface == CapabilitySurface.sheet) return body;
     return AppScreen(
       onBack: surface == CapabilitySurface.screen
@@ -221,14 +222,30 @@ class _Unreachable extends StatelessWidget {
 }
 
 /// What a menu of things to make draws while the server has not answered
-/// this session: [rows] skeleton rows in the menu's place while the read
-/// runs, then the [CapabilityRetryMessage]; null once the server has
+/// this session: [rows] skeleton rows in the menu's place while a read
+/// runs, the [CapabilityRetryMessage] once it failed; null once the server has
 /// answered, so the menu draws its rows. A menu never says a part is off
 /// before the server says so.
 Widget? capabilityMenuPending(CapabilityReport report, {int rows = 1}) {
   if (report.confirmed) return null;
-  if (!report.settled) return _MenuSkeleton(rows: rows);
+  if (report.answering) return _MenuSkeleton(rows: rows);
   return const CapabilityRetryMessage();
+}
+
+/// [CapabilityRetryMessage] centred in a screen's body, scrolling when the
+/// text is scaled past the space.
+class CapabilityRetryBody extends StatelessWidget {
+  const CapabilityRetryBody({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: CapabilityRetryMessage(),
+      ),
+    ),
+  );
 }
 
 /// The Menu Item rows as skeletons: the icon, the label and its detail line.

@@ -28,6 +28,7 @@ import 'package:apparule/src/core/video/reel_video_pool.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
@@ -210,7 +211,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         .setFollow(reel.designer, follow: true);
   }
 
-  /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel.
+  /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel where the
+  /// server said this session that ads are on (with ads off an own Reel has
+  /// no ⋯, see [_ownWithoutMenu]).
   Future<void> _menu(Reel reel) async {
     AdViewer? viewer;
     try {
@@ -222,6 +225,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final own =
         viewer != null && viewer.isDesigner && viewer.username == reel.designer;
     if (own) {
+      if (!ref.read(capabilitiesProvider).allows(Capability.adsMedia)) return;
       final boost = await Sheet.show<bool>(
         context,
         title: 'Reel Options',
@@ -495,8 +499,18 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (!_held) unawaited(_play.repeat());
   }
 
+  /// A designer's own Reel offers only Boost Reel, so where boosting is not
+  /// offered it has no ⋯ at all.
+  bool _ownWithoutMenu(Reel reel, AdViewer? viewer, {required bool boost}) =>
+      !boost &&
+      viewer != null &&
+      viewer.isDesigner &&
+      viewer.username == reel.designer;
+
   Widget _pager(BuildContext context, List<Reel> reels) {
     final l10n = context.l10n;
+    final viewer = ref.watch(adsViewerProvider).value;
+    final boost = ref.capabilityAllows(Capability.adsMedia);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncDuration(reels);
@@ -598,7 +612,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
-            onMenu: () => unawaited(_menu(reel)),
+            onMenu: _ownWithoutMenu(reel, viewer, boost: boost)
+                ? null
+                : () => unawaited(_menu(reel)),
             onToggleSound: () => setState(() => _muted = !_muted),
           ),
         );

@@ -29,10 +29,11 @@ import 'package:material_ui/material_ui.dart';
 /// persisted first-run onboarding flag (C36) is read behind the same gate,
 /// so the first Flutter frame stays the splash until the router knows
 /// whether to open onboarding, sign-in or home. The splash also waits for
-/// the server's capabilities report, at most [kCapabilitiesWait], so the
-/// shell opens on the server's answer; past that it opens on the answer kept
-/// from the last run, and with none kept it draws the retry state until the
-/// server answers.
+/// the server's capabilities report, at most [kCapabilitiesWait] when an
+/// answer is kept from the last run (then it opens on that), so the shell
+/// opens on the server's answer. With none kept it waits for the read itself,
+/// which fails after [CapabilitiesController.readTimeout], and only then draws
+/// the retry state; Try Again shows the waiting splash again while it reads.
 ///
 /// Splash hand-over (Figma Splash · Motion 450:1887): the splash holds for the
 /// whole 720 ms animation even when the restore is faster, then the router
@@ -48,7 +49,8 @@ class ApparuleApp extends ConsumerStatefulWidget {
 const Duration kSplashHandOver = Duration(milliseconds: 200);
 
 /// How long the splash waits for the server's capabilities report before
-/// it opens on the answer kept from the last run.
+/// it opens on the answer kept from the last run (none kept: it waits for
+/// the read to answer or fail).
 const Duration kCapabilitiesWait = Duration(seconds: 3);
 
 class _ApparuleAppState extends ConsumerState<ApparuleApp> {
@@ -101,7 +103,8 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
     final restoring = session.isLoading || onboardingSeen.isLoading;
     final answered = capabilities.settled || _capabilitiesWaited;
     if (answered && capabilities.known != null) _capabilitiesReady = true;
-    final unreachable = !_capabilitiesReady && answered;
+    // Only a read that failed, with no new one running, admits the retry.
+    final unreachable = !_capabilitiesReady && !capabilities.answering;
     final Widget app;
     if (restoring || !_splashSettled || !_capabilitiesReady) {
       app = MaterialApp(
