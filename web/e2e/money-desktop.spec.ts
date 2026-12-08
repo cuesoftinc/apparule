@@ -476,7 +476,21 @@ for (const [width, route, card] of [
     await page.goto(route);
     const price = await box(page, `${card} .tnum`);
     const chip = await box(page, `${card} [data-status]`);
-    expect(chip.x - right(price)).toBeLessThanOrEqual(24);
+    // the badge's column starts right after the price
+    const slot = await page
+      .locator(`${card} [data-status]`)
+      .first()
+      .evaluate((el) => el.parentElement!.getBoundingClientRect().left);
+    expect(slot - right(price)).toBeLessThanOrEqual(24);
+    if (route === "/dashboard/orders") {
+      // a list of rows: the prices end on one line
+      const ends = await page
+        .locator(`${card} .tnum`)
+        .evaluateAll((els) =>
+          els.map((el) => Math.round(el.getBoundingClientRect().right)),
+        );
+      expect(new Set(ends).size).toBe(1);
+    }
     expect(
       Math.abs(right(chip) - right(await box(page, card)) + 16),
     ).toBeLessThanOrEqual(1);

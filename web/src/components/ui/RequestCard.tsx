@@ -77,7 +77,10 @@ export function RequestCard({
           ) : (
             <span className="text-micro text-text-2">Quote on request</span>
           )}
-          <StatusPill status={order.status} />
+          {/* one badge column in a row layout, so the prices line up */}
+          <span className="flex shrink-0 justify-end @md:w-28">
+            <StatusPill status={order.status} />
+          </span>
         </span>
       </span>
     </>
