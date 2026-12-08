@@ -266,6 +266,50 @@ describe("LandingPage", () => {
         /^\/landing\/(phone-|clips\/)/,
       );
   });
+
+  it("Get the App reads header, badges, then the iPhone recording and the Android, with Page Dots", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    const get = container.querySelector("#get-the-app") as HTMLElement;
+    const header = get.querySelector("header[data-header='centred']")!;
+    const badges = get.querySelector("[data-get-badges]")!;
+    const devices = [...get.querySelectorAll<HTMLElement>("[data-device]")];
+    expect(header).not.toBeNull();
+    expect(badges).not.toBeNull();
+    expect(devices.map((d) => d.dataset.deviceKind)).toEqual([
+      "iphone",
+      "android",
+    ]);
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(header, badges)).toBe(true);
+    expect(follows(badges, devices[0])).toBe(true);
+    expect(within(badges as HTMLElement).getAllByRole("img")).toHaveLength(2);
+    // the iPhone plays the Reels recording first; the Android keeps its still
+    expect(GET_PHONES.map((clip) => clip.id)).toEqual([
+      "reels-ios",
+      "feed-android",
+    ]);
+    expect(CLIPS["reels-ios"].stage).toBe("recording");
+    expect(devices[0].querySelector("[data-recording-screen]")).toHaveAttribute(
+      "data-recording-screen",
+      "recording",
+    );
+    expect(devices[0].querySelectorAll("video[data-clip-video]")).toHaveLength(
+      2,
+    );
+    expect(devices[1].querySelector("[data-recording-screen]")).toHaveAttribute(
+      "data-recording-screen",
+      "picture",
+    );
+    // one dot per device, the first lit; display only
+    const dots = get.querySelector<HTMLElement>("[data-page-dots]")!;
+    expect(dots).toHaveAttribute("aria-hidden", "true");
+    expect(dots.querySelectorAll("[data-page-dot]")).toHaveLength(2);
+    expect(dots.querySelector("[data-page-dot='on']")).toBe(
+      dots.firstElementChild,
+    );
+    expect(dots.querySelector("a, button, [tabindex]")).toBeNull();
+  });
 });
 
 describe("scene assets", () => {

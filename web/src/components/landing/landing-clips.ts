@@ -116,8 +116,8 @@ export const CLIPS: Record<ClipId, Clip> = {
     id: "reels-ios",
     device: "iphone",
     alt: "A Reel of a man in an Ankara suit with the Follow button and look tag",
-    stage: "picture",
-    picture: "reels",
+    stage: "recording",
+    picture: null,
     seconds: 6,
   },
   "feed-android": {
