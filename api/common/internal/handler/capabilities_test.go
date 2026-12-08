@@ -77,3 +77,32 @@ func TestCapabilitiesSellPromotionOnlyWhereTheStoreAllowsIt(t *testing.T) {
 		t.Fatalf("a store build with no services = %s", got)
 	}
 }
+
+func TestPayAdCampaignRefusesAStoreThatMayNotSellPromotion(t *testing.T) {
+	report := capability.All()
+	h := &Handlers{S: &service.Services{Capabilities: &report, Config: &config.Config{
+		Capabilities: config.Capabilities{PromotionStores: []string{"play"}},
+	}}}
+	for _, store := range []string{"app_store", "somewhere"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/ads/campaigns/cmp-1/pay", nil)
+		req.SetPathValue("id", "cmp-1")
+		req.Header.Set(capability.StoreHeader, store)
+		h.PayAdCampaign(rec, req)
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("%s status = %d: %s", store, rec.Code, rec.Body)
+		}
+		if body := rec.Body.String(); !strings.Contains(body, `"capability_unavailable"`) || !strings.Contains(body, `"buy_promotion"`) {
+			t.Fatalf("%s body = %s", store, body)
+		}
+	}
+	if err := h.S.RequireBuyingFor("play"); err != nil {
+		t.Fatalf("a listed store = %v", err)
+	}
+	if err := h.S.RequireBuyingFor(""); err != nil {
+		t.Fatalf("a browser = %v", err)
+	}
+	if err := (&service.Services{}).RequireBuyingFor("play"); err == nil {
+		t.Fatal("a store build with no list may buy")
+	}
+}

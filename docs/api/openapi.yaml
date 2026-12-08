@@ -1110,9 +1110,10 @@ paths:
       tags: ["ads"]
       summary: "Start the checkout after approval: the whole budget up front, never charged for a rejected creative; routed to Paystack or Stripe by currency"
       x-domain: "ads"
-      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}]
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}, { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build; a store not listed in PROMOTION_PURCHASE_STORES is refused with 503 capability_unavailable (buy_promotion) before any checkout opens" }]
       responses:
         "200": {"description": "Campaign with checkout", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCheckout"}}}}
+        "503": {"description": "capability_unavailable (buy_promotion): a store build whose store may not sell promotion", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "409": {"description": "campaign_not_approved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "502": {"description": "provider_unavailable (a Stripe-only currency until Stripe keys exist)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}

@@ -167,8 +167,8 @@ Dio _socialDio(Ref ref) {
 /// [postRepository]/[orderRepository]/[notificationRepository] let tests
 /// pin the fake's clock, empty its bundle, or switch the seeded viewer
 /// role (the feed/orders wave's seams). [store] is the app store a store
-/// build names on the capability and notification reads (`storeFor`); null
-/// everywhere else.
+/// build names on the capability and notification reads and the ad checkout
+/// (`storeFor`); null everywhere else.
 List<Override> fakeRepositoryOverrides({
   AuthRepository? authRepository,
   bool apiAuth = false,
@@ -360,7 +360,7 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         adsRepository ??
         (apiSocial
-            ? AdsRepositoryApi(dio: _socialDio(ref))
+            ? AdsRepositoryApi(dio: _socialDio(ref), store: store)
             : AdsRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
               )),
