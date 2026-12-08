@@ -38,7 +38,24 @@ abstract class MeasurementRepository {
     /// A-10b: a scan maps the customer's FULL tailor template — the fake
     /// speaks the recalibrated-pipeline contract ahead of the backend.
     required MeasurementTemplate template,
+
+    /// Called each time the safety check is found starting (it scales to
+    /// zero) and the photos are about to be sent again.
+    void Function()? onSafetyCheckStarting,
+
+    /// The capture attempt's key (flows/vault.md §1): the same photos sent
+    /// again carry it, so the API answers the same session. A fresh one is
+    /// made when null.
+    String? idempotencyKey,
   });
+
+  /// Waits again on the session a submit stopped waiting for (its
+  /// [CaptureUnavailableException.sessionId]) and resolves to its result the
+  /// way [submitCapture] does. A `pipeline_busy` session is late, not
+  /// failed: it is kept and waited on again. A session that failed otherwise
+  /// or is gone is discarded and throws [CaptureUnavailableException]
+  /// without a session, so the capture sends the photos again.
+  Future<MeasurementSession> resumeCapture(String sessionId);
 
   /// "Save to vault": flips a pending session `complete` so C7 lists it.
   Future<MeasurementSession> saveSession(String sessionId);

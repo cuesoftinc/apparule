@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
@@ -16,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
+import 'whole_screen.dart';
 
 /// Story viewer extras and the story creator on the iPad frames: the Own
 /// story with its neighbours, the Viewers card, the camera card, the Edit
@@ -374,7 +376,7 @@ void main() {
         expect(find.text('Ready in five days'), findsOneWidget);
       });
 
-      _ipadTest('Posting is a centred column with the button under the note', (
+      _ipadTest('Posting fills the window: the photo beside the card (C84)', (
         tester,
       ) async {
         await _open(tester, window, '/create/story', states: 'post-uploading');
@@ -383,14 +385,22 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Posting'), findsOneWidget);
         expect(find.text('Uploading · 42%'), findsOneWidget);
-        final column = window.width >= 840
-            ? 561.0
-            : (468 + (window.width - 744) * 2 / 3).roundToDouble();
+        final media = tester.getRect(find.byKey(AdaptiveMediaPage.mediaKey));
+        final copy = tester.getRect(find.byKey(AdaptiveMediaPage.copyKey));
         final done = tester.getRect(find.widgetWithText(Button, 'Done'));
-        expect(done.width, closeTo(column - 32, 2));
-        expect(done.center.dx, closeTo(centre.dx, 1));
-        final note = tester.getRect(find.textContaining('You can leave'));
-        expect(done.top - note.bottom, closeTo(24, 6));
+        if (window.width >= window.height) {
+          // The photo fills the left edge to edge; the card stands beside.
+          expect(media.left, 0);
+          expect(media.height, closeTo(window.height, 1));
+          expect(copy.left, greaterThanOrEqualTo(media.right));
+        } else {
+          // The photo runs the full width; the card and Done sit under it.
+          expect(media.width, closeTo(window.width, 1));
+          expect(copy.top, greaterThanOrEqualTo(media.bottom));
+          expect(done.top, greaterThanOrEqualTo(media.bottom));
+        }
+        expect(tester.takeException(), isNull);
+        await expectWholeScreen(tester);
         await tester.tap(find.text('Done'));
         await _settle(tester);
       });

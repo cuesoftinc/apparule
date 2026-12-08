@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/coming_soon_screen.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -29,6 +30,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
+import 'whole_screen.dart';
 
 /// The Reel creator on an iPad: the camera card, the details column with
 /// the trim bar, cover, caption, look and price, and the posting column,
@@ -353,12 +355,7 @@ void main() {
       '/create/reel/details',
       '/create/reel/posting',
     ]) {
-      await _open(
-        tester,
-        const Size(393, 852),
-        path,
-        draft: const ReelDraft(),
-      );
+      await _open(tester, const Size(393, 852), path, draft: const ReelDraft());
       expect(find.byType(CameraChrome), findsOneWidget, reason: path);
       expect(find.byType(TrimBar), findsNothing, reason: path);
       expect(find.text('Posting'), findsNothing, reason: path);
@@ -693,8 +690,18 @@ void main() {
         expect(find.text('Posting'), findsOneWidget);
         expect(find.text('Uploading · 42%'), findsOneWidget);
         expect(find.text('Your Reel'), findsOneWidget);
-        final done = tester.getRect(find.text('Done'));
-        expect(done.center.dx, closeTo(centre.dx, 1));
+        // C84: the poster fills the media side and the card stands beside
+        // or under it, never a centred phone column.
+        final media = tester.getRect(find.byKey(AdaptiveMediaPage.mediaKey));
+        expect(
+          window.width >= window.height ? media.height : media.width,
+          closeTo(
+            window.width >= window.height ? window.height : window.width,
+            1,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        await expectWholeScreen(tester);
         await tester.tap(find.text('Done'));
         await _settle(tester);
         expect(find.text('Posting'), findsNothing);

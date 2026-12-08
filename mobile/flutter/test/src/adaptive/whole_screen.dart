@@ -32,11 +32,12 @@ bool _blankColumn(
   int width,
   int height,
   int x,
-  List<int> grounds,
-) {
+  List<int> grounds, {
+  int top = 0,
+}) {
   var samples = 0;
   var other = 0;
-  for (var y = 0; y < height; y += 2) {
+  for (var y = top; y < height; y += 2) {
     final i = (y * width + x) * 4;
     samples++;
     var ground = false;
@@ -88,17 +89,16 @@ int _edgeGround(
   return best;
 }
 
+/// The rows the debug banner can cover at the window's top right corner.
+const int _bannerRows = 80;
+
 /// Reads the window's pixels and measures its blank bands: the runs of
 /// columns at each edge showing only the ground that edge stands on, so a
-/// card of another ground reaching the edge counts as content. The debug
-/// banner must be off ([WidgetsApp.debugAllowBannerOverride]): it draws
-/// over the top right corner and hid every right band.
+/// card of another ground reaching the edge counts as content. While the
+/// debug banner shows ([WidgetsApp.debugAllowBannerOverride]) the top
+/// [_bannerRows] rows are not read: the banner there hid every right band.
 Future<BlankBands> measureBlankBands(WidgetTester tester) async {
-  expect(
-    WidgetsApp.debugAllowBannerOverride,
-    isFalse,
-    reason: 'the debug banner draws over the top right corner',
-  );
+  final top = WidgetsApp.debugAllowBannerOverride ? _bannerRows : 0;
   final colors = Theme.of(
     tester.element(find.byType(Scaffold).first),
   ).extension<AppColors>()!;
@@ -128,7 +128,7 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
   final leftGround = <int>[_edgeGround(rgba, width, height, start, grounds)];
   var left = 0;
   for (var x = start; x < width; x++) {
-    if (!_blankColumn(rgba, width, height, x, leftGround)) break;
+    if (!_blankColumn(rgba, width, height, x, leftGround, top: top)) break;
     left++;
   }
   final rightGround = <int>[
@@ -136,7 +136,7 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
   ];
   var right = 0;
   for (var x = width - 1; x >= start; x--) {
-    if (!_blankColumn(rgba, width, height, x, rightGround)) break;
+    if (!_blankColumn(rgba, width, height, x, rightGround, top: top)) break;
     right++;
   }
   return (left: left, right: right, start: start);

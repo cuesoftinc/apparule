@@ -58,7 +58,7 @@ def test_an_invalid_verdict_is_a_server_error_never_sent(client, monkeypatch):
 def test_error_envelopes(client):
     cases = {
         "missing fields": (client.post("/v1/moderate", data={"kind": "post"}), 422, "validation_failed"),
-        "unknown kind": (post(client, "capture", image("fashion")), 422, "validation_failed"),
+        "unknown kind": (post(client, "nonsense", image("fashion")), 422, "validation_failed"),
         "not an image": (post(client, "post", b"hello"), 415, "unsupported_type"),
         "video as post": (post(client, "post", video(["fashion"])), 415, "unsupported_type"),
     }

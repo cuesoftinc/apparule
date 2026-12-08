@@ -191,11 +191,12 @@ export function useCreatorFlow({
     setPostingOpen(true);
     setPosition({ kind: position.kind, stage: "posting" });
     if (position.kind === "story") {
-      void posting.start("story", async ({ progress, checking }) => {
+      void posting.start("story", async ({ progress, starting, checking }) => {
         const uploaded = await postsRepo.uploadMedia(media.file, {
           kind: "story",
           durationMs: media.durationMs,
           onProgress: progress,
+          onSafetyCheckStarting: starting,
           onChecking: checking,
         });
         const story = await storiesRepo.create({
@@ -209,11 +210,12 @@ export function useCreatorFlow({
       return;
     }
     const keptMs = trim.endMs - trim.startMs;
-    void posting.start("reel", async ({ progress, checking }) => {
+    void posting.start("reel", async ({ progress, starting, checking }) => {
       const uploaded = await postsRepo.uploadMedia(media.file, {
         kind: "reel",
         durationMs: keptMs,
         onProgress: progress,
+        onSafetyCheckStarting: starting,
         onChecking: checking,
       });
       const reel = await reelsRepo.create({

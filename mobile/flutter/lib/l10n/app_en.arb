@@ -393,6 +393,10 @@
   "guideStep2Title": "Get Ready",
   "guideStep2Body1": "Wear fitted clothes — loose fabric hides your shape. Tie long hair back.",
   "guideStep2Body2": "Bare feet on the floor — socks are fine.",
+  "guideStep2Body3": "Keep your clothes on — a photo that shows nudity can’t be used.",
+  "@guideStep2Body3": {
+    "description": "GuidePage step=ready clothing bullet: the upload gate's safety check refuses a measurement photo showing nudity (refused_unsafe)."
+  },
   "guideStep3Title": "Set Your Phone Up",
   "guideStep3Body1": "Stand your phone upright on a flat surface, camera facing you, and step 5–6 feet back.",
   "guideStep3Body2": "Make sure no one else is in the frame.",
@@ -413,6 +417,14 @@
   "captureHeightBody": "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
   "@captureHeightBody": {
     "description": "Height-step explainer (capture-qc.md §3 scale; flows/vault.md §1) — unit-neutral canvas copy (typographic apostrophes are canvas-exact); the pipeline stays canonical cm internally."
+  },
+  "captureStillMeasuring": "Your photos are still being measured. Continue to check again.",
+  "@captureStillMeasuring": {
+    "description": "Height-step line in place of the explainer when the wait for a result ran out and the session is kept (CaptureNotice.stillMeasuring): Continue reads the same session again."
+  },
+  "captureNotMeasured": "We couldn’t measure your photos. Continue to send them again.",
+  "@captureNotMeasured": {
+    "description": "Height-step line in place of the explainer when the capture failed or the network was away (CaptureNotice.notMeasured): Continue sends both kept photos again."
   },
   "heightFieldLabel": "Height",
   "heightHelper": "Enter a height from {range}.",
@@ -456,6 +468,53 @@
   "captureResultsPrivacyNote": "Measurements stay private — shared only when you commission a designer",
   "@captureResultsPrivacyNote": {
     "description": "C6 results footer (canvas 173:597) — the APP-005 privacy line under Save/Retake."
+  },
+  "captureSafetyStartingTitle": "Starting the safety check",
+  "@captureSafetyStartingTitle": {
+    "description": "C6 processing title while the photo safety check starts after a quiet spell (it scales to zero, ruling C50)."
+  },
+  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
+  "@captureSafetyStartingBody": {
+    "description": "Measured cold starts on staging took 52 to 67 s; the app waits up to 120 s (flows/upload-gate.md)."
+  },
+  "captureNetworkTitle": "Couldn’t upload your photos",
+  "captureNetworkBody": "Check your connection and try again. Your photos stay on this device, so you can send them again later.",
+  "captureMeasuringFailedTitle": "Couldn’t measure your photos",
+  "@captureMeasuringFailedTitle": {
+    "description": "Capture state: the photos uploaded but the measuring failed or took too long (pipeline_busy)."
+  },
+  "captureMeasuringFailedBody": "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+  "captureResultsUnreachableTitle": "Couldn’t get your results",
+  "@captureResultsUnreachableTitle": {
+    "description": "Capture state: the photos uploaded but reading their result kept failing."
+  },
+  "captureResultsUnreachableBody": "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+  "captureServerErrorTitle": "Something went wrong",
+  "@captureServerErrorTitle": {
+    "description": "Capture state: the API answered with an error no other capture state names."
+  },
+  "captureServerErrorBody": "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
+  "captureSafetyUnavailableTitle": "The safety check isn’t answering",
+  "captureSafetyUnavailableBody": "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+  "capturePausedTitle": "Photo uploads are paused",
+  "capturePausedBody": "Several of your uploads were turned away, so uploads are paused for now. Try again later.",
+  "@capturePausedBody": {
+    "description": "Shown only when the API's own pause sentence (which names when it ends) is missing."
+  },
+  "vaultUnsavedCapture": "1 unsaved capture",
+  "@vaultUnsavedCapture": {
+    "description": "C7 chip for the capture kept on the phone because its photos were never measured (flows/vault.md §1); opens the capture, which sends them again."
+  },
+  "captureLimitedTitle": "You’ve reached the photo limit",
+  "captureLimitedBody": "You’ve sent a lot of measurement photos. Try again later.",
+  "@captureLimitedBody": {
+    "description": "Shown only when the API's own limit sentence (which names when to try again) is missing."
+  },
+  "captureTryAgain": "Try Again",
+  "photoCheckSubtitleGatewayFront": "Retake the front photo. We check both photos for quality once it can be used.",
+  "photoCheckSubtitleGatewaySide": "Retake the side photo. We check both photos for quality once it can be used.",
+  "@photoCheckSubtitleGatewaySide": {
+    "description": "Photo Check subtitle when the upload gateway refused a photo before the quality check ran, so nothing passed."
   },
   "captureEnterManually": "Enter Manually Instead",
   "@captureEnterManually": {
@@ -2486,6 +2545,10 @@
     "placeholders": {
       "percent": {"type": "int"}
     }
+  },
+  "uploadSafetyStarting": "Starting the safety check, up to two minutes",
+  "@uploadSafetyStarting": {
+    "description": "A posting's stage line while the safety check starts after a quiet spell (it scales to zero, ruling C50; the app waits up to 120 s)."
   },
   "storyChecking": "Checking it follows our rules",
   "@storyChecking": {

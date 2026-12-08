@@ -3,6 +3,8 @@
 // Figma file A, Web pages 07 "Take Measurements": upload two photos or type
 // the values; guided capture stays in the app (M-12, upload-only on the web).
 import { Bell, ChevronRight, User } from "lucide-react";
+import { useCapability } from "@/controllers/use-capabilities";
+import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { VaultDialog } from "./VaultDialog";
 
 const OPTIONS = [
@@ -29,6 +31,12 @@ export function CaptureOptionsDialog({
   onOpenChange: (open: boolean) => void;
   onPick: (mode: CaptureMode) => void;
 }) {
+  // Photos are stored only through the upload gate: where the deployment
+  // runs none, the photo option is not drawn and tape entry stays.
+  const uploads = useCapability("uploads_images");
+  const options = OPTIONS.filter(
+    (option) => uploads || option.mode !== "photo-upload",
+  );
   return (
     <VaultDialog
       open={open}
@@ -36,8 +44,22 @@ export function CaptureOptionsDialog({
       title="Take Measurements"
       testId="capture-options-dialog"
     >
+      {uploads ? null : (
+        <div
+          role="status"
+          data-testid="capture-uploads-unavailable"
+          className="mx-4 mt-3 flex flex-col gap-1 rounded-card bg-border/30 px-4 py-3"
+        >
+          <span className="text-body font-semibold text-text">
+            {CAPABILITY_COPY.uploads_images.title}
+          </span>
+          <span className="text-caption text-text-2">
+            {CAPABILITY_COPY.uploads_images.body}
+          </span>
+        </div>
+      )}
       <ul className="flex flex-col px-4 py-2">
-        {OPTIONS.map((option) => (
+        {options.map((option) => (
           <li key={option.mode}>
             <button
               type="button"
@@ -63,12 +85,14 @@ export function CaptureOptionsDialog({
           </li>
         ))}
       </ul>
-      <div className="mx-4 mb-4 flex items-center gap-3 border-b border-border px-2 pb-4 pt-2">
-        <Bell size={22} aria-hidden className="shrink-0 text-accent-start" />
-        <p className="text-body font-semibold text-text">
-          For the best fit, use guided capture in the Apparule app.
-        </p>
-      </div>
+      {uploads ? (
+        <div className="mx-4 mb-4 flex items-center gap-3 border-b border-border px-2 pb-4 pt-2">
+          <Bell size={22} aria-hidden className="shrink-0 text-accent-start" />
+          <p className="text-body font-semibold text-text">
+            For the best fit, use guided capture in the Apparule app.
+          </p>
+        </div>
+      ) : null}
     </VaultDialog>
   );
 }

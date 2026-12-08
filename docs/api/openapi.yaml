@@ -1500,6 +1500,7 @@ components:
           properties:
             upload:
               type: object
+              description: "Absent on a retried create (same Idempotency-Key) of a session that is no longer awaiting_upload"
               properties:
                 ticket: { type: string }
                 url: { type: string, description: "POST /api/v1/uploads" }

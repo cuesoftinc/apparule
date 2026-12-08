@@ -74,25 +74,39 @@ class ClipChoices {
 /// `POST /media/tickets`, send the file to the ticket's upload URL with the
 /// `Upload-Ticket` header, then poll `GET /media/batches/{id}` until the gate
 /// accepts it. Returns the ready media id.
+///
+/// The safety check scales to zero (ruling C50): the first upload after a
+/// quiet spell waits for it to start (52 to 67 s measured on staging). The
+/// gateway answers 503 `moderation_unavailable` at once while the instance
+/// starts, so the same file goes again with the same ticket every
+/// [safetyRetry] until [safetyWait] has passed since the first refusal;
+/// after that the 503 stands.
 class MediaUploader {
   MediaUploader(
     this._dio, {
     this.pollEvery = const Duration(seconds: 1),
+    this.safetyWait = const Duration(seconds: 120),
+    this.safetyRetry = const Duration(seconds: 15),
     Dio? uploadDio,
   }) : _uploadDio = uploadDio ?? Dio();
 
   final Dio _dio;
   final Dio _uploadDio;
   final Duration pollEvery;
+  final Duration safetyWait;
+  final Duration safetyRetry;
 
   static const int _maxPolls = 60;
 
   /// [onProgress] gets the sent share (0 to 1) while the file goes up;
-  /// [onChecking] fires once it is up and the gate is judging it.
+  /// [onSafetyCheckStarting] fires each time the safety check is found
+  /// starting and the file is about to go again; [onChecking] fires once it
+  /// is up and the gate is judging it.
   Future<String> upload(
     UploadSource source, {
     required String kind,
     void Function(double fraction)? onProgress,
+    void Function()? onSafetyCheckStarting,
     void Function()? onChecking,
     ClipChoices? choices,
   }) async {
@@ -107,35 +121,52 @@ class MediaUploader {
     final fields = (upload['fields'] as List<dynamic>? ?? <dynamic>['images'])
         .cast<String>();
     final field = fields.isEmpty ? 'images' : fields.first;
-    // The upload service is a separate origin: no bearer, only the ticket.
-    await _uploadDio.post<void>(
-      upload['url']! as String,
-      data: FormData.fromMap(<String, Object?>{
-        ...?choices?.fields,
-        field: MultipartFile.fromBytes(
-          await source.bytes(),
-          filename: source.filename,
-          contentType: DioMediaType.parse(source.mimeType),
-        ),
-        if (choices?.coverPath != null)
-          'cover': MultipartFile.fromBytes(
-            await UploadSource(choices!.coverPath!).bytes(),
-            filename: UploadSource(choices.coverPath!).filename,
-            contentType: DioMediaType.parse(
-              UploadSource(choices.coverPath!).mimeType,
-            ),
-          ),
-      }),
-      options: Options(
-        headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
-        validateStatus: (status) => status != null && status < 300,
+    final bytes = await source.bytes();
+    final cover = choices?.coverPath == null
+        ? null
+        : UploadSource(choices!.coverPath!);
+    final coverBytes = cover == null ? null : await cover.bytes();
+    // A multipart body is read once, so each send builds its own.
+    FormData body() => FormData.fromMap(<String, Object?>{
+      ...?choices?.fields,
+      field: MultipartFile.fromBytes(
+        bytes,
+        filename: source.filename,
+        contentType: DioMediaType.parse(source.mimeType),
       ),
-      onSendProgress: onProgress == null
-          ? null
-          : (sent, total) {
-              if (total > 0) onProgress(sent / total);
-            },
-    );
+      if (cover != null)
+        'cover': MultipartFile.fromBytes(
+          coverBytes!,
+          filename: cover.filename,
+          contentType: DioMediaType.parse(cover.mimeType),
+        ),
+    });
+    DateTime? deadline;
+    for (;;) {
+      try {
+        // The upload service is a separate origin: no bearer, only the ticket.
+        await _uploadDio.post<void>(
+          upload['url']! as String,
+          data: body(),
+          options: Options(
+            headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+            validateStatus: (status) => status != null && status < 300,
+          ),
+          onSendProgress: onProgress == null
+              ? null
+              : (sent, total) {
+                  if (total > 0) onProgress(sent / total);
+                },
+        );
+        break;
+      } on DioException catch (error) {
+        if (!_safetyCheckStarting(error)) rethrow;
+        deadline ??= DateTime.now().add(safetyWait);
+        if (DateTime.now().add(safetyRetry).isAfter(deadline)) rethrow;
+        onSafetyCheckStarting?.call();
+        await Future<void>.delayed(safetyRetry);
+      }
+    }
     onChecking?.call();
     return _ready(batch['id']! as String);
   }
@@ -227,6 +258,18 @@ class MediaUploader {
       await Future<void>.delayed(pollEvery);
     }
     throw ApiFailure('Upload still processing', status: 202, code: 'timeout');
+  }
+
+  /// The gateway's 503 when the safety check did not answer (it fails
+  /// closed, and answers at once while the instance starts).
+  static bool _safetyCheckStarting(DioException error) {
+    if (error.response?.statusCode != 503) return false;
+    final data = error.response?.data;
+    if (data is! Map) return false;
+    final envelope = data['error'];
+    if (envelope is! Map) return false;
+    final details = envelope['details'];
+    return details is Map && details['reason'] == 'moderation_unavailable';
   }
 
   Future<String> _ready(String batchId) async {

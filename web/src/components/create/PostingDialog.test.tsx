@@ -56,6 +56,14 @@ describe("PostingDialog", () => {
     ).toBeInTheDocument();
   });
 
+  it("a starting safety check says so and how long it can take", () => {
+    setup({ phase: "starting" });
+    expect(
+      screen.getByText("Starting the safety check, up to two minutes"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Uploading/)).toBeNull();
+  });
+
   it("Done leaves the screen", async () => {
     const props = setup({});
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
