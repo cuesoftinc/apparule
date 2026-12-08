@@ -387,7 +387,7 @@ func TestAStaffDecisionTellsEveryReporter(t *testing.T) {
 	act(first, "hide_post")
 	for _, who := range []*service.Principal{ada, cara} {
 		got := updates(who)
-		if len(got) != 1 || got[0] != "We reviewed the post you reported and took action" {
+		if len(got) != 1 || got[0] != "We acted on the post you reported" {
 			t.Fatalf("%s is told the decision once: %v", who.Username, got)
 		}
 	}
@@ -401,7 +401,7 @@ func TestAStaffDecisionTellsEveryReporter(t *testing.T) {
 	}
 	profile := report(cara, "account", bola.Username)
 	act(profile, "dismiss")
-	if got := updates(cara); len(got) != 2 || got[0] != "We reviewed the profile you reported and it does not go against our guidelines" {
+	if got := updates(cara); len(got) != 2 || got[0] != "The profile you reported broke no rules" {
 		t.Fatalf("the dismissal reaches the reporter: %v", got)
 	}
 	if got := updates(dayo); len(got) != 0 {

@@ -316,9 +316,9 @@ func reportDecisionText(eff, action string) string {
 		noun = "content"
 	}
 	if action == "dismiss" {
-		return "We reviewed the " + noun + " you reported and it does not go against our guidelines"
+		return "The " + noun + " you reported broke no rules"
 	}
-	return "We reviewed the " + noun + " you reported and took action"
+	return "We acted on the " + noun + " you reported"
 }
 
 // tellReporters sends each reporter one report_update notification; the
