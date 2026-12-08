@@ -63,14 +63,13 @@ function Action({ glyph, count }: { glyph: GlyphName; count?: string }) {
   );
 }
 
-/** A feed post of the app, shown as a sample: display only, nothing to tap. */
+/** A feed post of the app, shown as a sample in the one card frame: display only, nothing to tap. */
 export function FeedPost({
   post,
   eager = false,
   sizes,
   className,
   peek = false,
-  span = false,
 }: {
   post: FeedPostContent;
   eager?: boolean;
@@ -78,15 +77,12 @@ export function FeedPost({
   className?: string;
   /** Header and picture only, as the hero shows the post. */
   peek?: boolean;
-  /** Spans more than one grid row (checked by the grid test). */
-  span?: boolean;
 }) {
   return (
     <article
       data-display=""
-      data-span={span || undefined}
       aria-label={`Sample post by ${post.designer}`}
-      className={clsx("flex min-w-0 flex-col bg-ln-surface", className)}
+      className={clsx(CARD, "flex min-w-0 flex-col", className)}
     >
       <header className="flex items-center gap-2 py-0.5 pr-1 pl-3">
         <span className="grid size-11 shrink-0 place-items-center">
@@ -161,16 +157,36 @@ function PostFooter({ post }: { post: FeedPostContent }) {
 /** The text block under a card photo: one height on every card type, so photos side by side are equally tall. */
 const CARD_BODY = "flex min-h-[8.5rem] flex-col items-start gap-1 p-3";
 
-/** The photo of a look or designer card: at least `minHeight`, and it takes whatever height the card has beyond its text, so the text always sits at the bottom. */
+/**
+ * How a card photo takes its height: "fill" takes whatever height the card
+ * has beyond its text (at least `minHeight`), so cards stretched side by side
+ * keep equal pictures; "portrait" is 4:5 at every width; "phone" is 4:5 under
+ * 744 and fills from 744.
+ */
+export type CardPhotoShape = "fill" | "portrait" | "phone";
+
+const PHOTO_SHAPE: Record<CardPhotoShape, string> = {
+  fill: "flex-1",
+  portrait: "aspect-[4/5] flex-none",
+  phone: "aspect-[4/5] flex-none min-[744px]:aspect-auto min-[744px]:flex-1",
+};
+
+/** The photo of a look or designer card, its text always at the bottom. */
 function CardPhoto({
   minHeight,
+  shape,
   children,
 }: {
   minHeight: number;
+  shape: CardPhotoShape;
   children: ReactNode;
 }) {
   return (
-    <div data-photo="" className="relative w-full flex-1" style={{ minHeight }}>
+    <div
+      data-photo=""
+      className={clsx("relative w-full", PHOTO_SHAPE[shape])}
+      style={shape === "portrait" ? undefined : { minHeight }}
+    >
       {children}
     </div>
   );
@@ -181,11 +197,13 @@ export function LookCard({
   look,
   sponsored = false,
   imageHeight = 124,
+  photo = "fill",
   sizes,
 }: {
   look: LookContent;
   sponsored?: boolean;
   imageHeight?: number;
+  photo?: CardPhotoShape;
   sizes: string;
 }) {
   return (
@@ -193,7 +211,7 @@ export function LookCard({
       data-display=""
       className={clsx(CARD, "flex h-full min-w-0 flex-col")}
     >
-      <CardPhoto minHeight={imageHeight}>
+      <CardPhoto minHeight={imageHeight} shape={photo}>
         <LandingImage
           picture={look.picture}
           alt={look.alt}
@@ -225,10 +243,12 @@ export function LookCard({
 export function DesignerCard({
   designer,
   imageHeight = 124,
+  photo = "fill",
   sizes,
 }: {
   designer: DesignerContent;
   imageHeight?: number;
+  photo?: CardPhotoShape;
   sizes: string;
 }) {
   return (
@@ -236,7 +256,7 @@ export function DesignerCard({
       data-display=""
       className={clsx(CARD, "flex h-full min-w-0 flex-col")}
     >
-      <CardPhoto minHeight={imageHeight}>
+      <CardPhoto minHeight={imageHeight} shape={photo}>
         <LandingImage
           picture={designer.picture}
           alt={designer.alt}
