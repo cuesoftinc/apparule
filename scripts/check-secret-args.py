@@ -35,8 +35,22 @@ SECRET_OPTION = re.compile(
     r"(?i)^--?([A-Za-z0-9._-]*?(password|passwd|passphrase|(?<![a-z0-9])pass|(?<=store)pass|(?<=key)pass|token|secret"
     r"|api-?key|app-?key|access-?key|private-?key|oauth2-bearer))(=(.*))?$"
 )
+# A key=value whose key ends in a secret word, in a URL query, a form field or a tool's setting: ?access_token=,
+# -d client_secret=, --set db.password=, -var db_password=, --from-literal=password=. Its value is a variable, a command
+# substitution or a long literal; a bare "key=" is the start of a string the code finishes with +.
+KEY_VALUE = re.compile(
+    r"(?i)(?:^|[?&;,=\s\"'])((?!-)[A-Za-z0-9_.-]*?(?:password|passwd|passphrase|token|secret|api_?key|app_?key"
+    r"|access_?key|private_?key))=(\$|__CMDSUB|[A-Za-z0-9._~+/-]{16,}|$)"
+)
+NOT_SECRET_KEY = re.compile(r"(?i)(page|sync|continuation|resume)[_.-]?token$")
 USER_OPTION = re.compile(r"^(-u|--user|--proxy-user)(=(.*))?$")
-USER_PASSWORD = re.compile(r"^[^:]*:(?!\d*$)")
+# What follows the colon is a password unless it is empty or a group id: digits, $(id -g), $GID, ${UID}.
+SUB_ID = "__CMDSUB_ID__"
+USER_PASSWORD = re.compile(
+    rf"^[^:]*:(?!(\d+|{SUB_ID}|\$\{{?(?i:e?[ug]id|[A-Za-z0-9_]*_[ug]id|(user|group)_?id)\}}?)?$)"
+)
+# Options whose value names a secret rather than holding it, per command.
+NAMES_SECRET = {"gcloud": {"--secret"}}
 # A value that names where the secret is rather than holding it: openssl's env:, file: and fd:, docker's id=,src=.
 SECRET_REFERENCE = re.compile(r"^(env|file|fd):|^stdin$|^id=[^,]+,(src|source|env)=")
 LITERAL_PASS = re.compile(r"^pass:.")
@@ -50,6 +64,7 @@ TOKEN_FIELD = re.compile(
 )
 FUNCTION_DEF = re.compile(r"(?m)^\s*(function\s+)?([A-Za-z_][A-Za-z0-9_-]*)\s*\(\)\s*\{")
 SUB_PLAIN = "__CMDSUB__"
+ID_COMMAND = re.compile(r"^\s*id\s+-[ugGnr]+(\s+[A-Za-z0-9_.-]+)?\s*$")
 SUB_SECRET = "__CMDSUB_SECRET__"
 
 SKIP_PREFIX = {
@@ -212,6 +227,15 @@ def named_reason(word):
     return None
 
 
+def key_value_reason(word, open_end=False):
+    """Why a word holds a secret as key=value, or None; open_end also takes a key= the word ends with."""
+    for m in KEY_VALUE.finditer(word):
+        if NOT_SECRET_KEY.search(m.group(1)) or (not m.group(2) and not open_end):
+            continue
+        return f"carries {m.group(1)}= with a value"
+    return None
+
+
 def secret_reason(word, values_only=False):
     """Why an argument word carries a secret, or None; values_only ignores literal header text."""
     why = named_reason(word) or positional_reason(word)
@@ -221,7 +245,7 @@ def secret_reason(word, values_only=False):
         return "carries a credential header"
     if URL_PASSWORD.search(word):
         return "carries a URL with a password"
-    return None
+    return key_value_reason(word)
 
 
 def text_holds_secret(text):
@@ -502,7 +526,7 @@ def extract(text, findings, line, path, functions):
             end = close_paren(text, i + 2)
             inner = text[i + 2 : end]
             check_statement(inner, findings, line, path, captured=True, functions=functions)
-            out.append(SUB_SECRET if text_holds_secret(inner) else SUB_PLAIN)
+            out.append(SUB_SECRET if text_holds_secret(inner) else SUB_ID if ID_COMMAND.match(inner) else SUB_PLAIN)
             i = end + 1
             continue
         if quote == '"':
@@ -588,6 +612,8 @@ def check_args(cmd, args, findings, path, line):
             findings.append(f"{path}:{line}: {cmd} argument {why}")
             return
         m = SECRET_OPTION.match(w)
+        if m and w.split("=")[0] in NAMES_SECRET.get(os.path.basename(cmd), ()):
+            m = None
         value = (m.group(4) if m.group(3) else args[j + 1] if j + 1 < len(args) else "") if m else ""
         if value and not (m.group(3) is None and value.startswith("-")) and not SECRET_REFERENCE.match(value):
             findings.append(f"{path}:{line}: {cmd} takes a secret through {w.split('=')[0]}")
@@ -653,6 +679,8 @@ def check_statement(text, findings, line, path, captured=False, functions=frozen
         words, external = unwrap(words, findings, path, line)
         if not words:
             continue
+        # A command named by its path is a program, never the builtin: /usr/bin/printf shows its arguments.
+        external = external or "/" in words[0]
         cmd = os.path.basename(words[0])
         if cmd in {"local", "export", "declare", "readonly", "typeset"}:
             for w in words[1:]:
@@ -861,7 +889,7 @@ def split_args(text, lang):
 
 def code_secret(expr, lang):
     """Why an expression handed to a process's arguments carries a secret, or None."""
-    i, code, prev_body = 0, [], ""
+    i, code, prev_body, gcloud = 0, [], "", False
     while i < len(expr):
         c = expr[i]
         if string_start(expr, i, lang):
@@ -877,7 +905,11 @@ def code_secret(expr, lang):
                 return "carries a credential header"
             if URL_PASSWORD.search(body):
                 return "carries a URL with a password"
-            if SECRET_OPTION.match(body):
+            why = key_value_reason(body.replace("${}", "$"), open_end=expr[end:].lstrip().startswith("+"))
+            if why:
+                return why
+            gcloud = gcloud or os.path.basename(body) == "gcloud"
+            if SECRET_OPTION.match(body) and not (gcloud and body.split("=")[0] in NAMES_SECRET["gcloud"]):
                 return f"passes {body.split('=')[0]}"
             m = USER_OPTION.match(prev_body)
             if m and m.group(2) is None and USER_PASSWORD.match(body):

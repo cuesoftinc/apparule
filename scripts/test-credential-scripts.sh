@@ -459,6 +459,100 @@ tool --bypass cache
 tool --password-file pw.txt --token-file token.txt
 printf '%s\n' "$x" | docker login -u me --password-stdin registry.example.invalid
 EOF
+# A printf or echo named by its path is a program of its own, so its arguments show in the process listing.
+plant bad-path-printf.sh <<'EOF'
+/usr/bin/printf '%s' "$ACCESS_TOKEN" | curl --config - https://example.invalid
+EOF
+plant bad-path-echo.sh <<'EOF'
+/bin/echo "header = \"Authorization: Bearer $ACCESS_TOKEN\"" | curl --config - https://example.invalid
+EOF
+# key=value rules alone: every value sits in a variable whose name looks harmless, so only the key catches it.
+plant bad-kv-query.sh <<'EOF'
+curl --silent "https://example.invalid/?access_token=$x"
+EOF
+plant bad-kv-data.sh <<'EOF'
+curl --silent -d "client_secret=$x" https://example.invalid
+EOF
+plant bad-kv-urlencode.sh <<'EOF'
+curl --silent --data-urlencode "refresh_token=$x" https://example.invalid
+EOF
+plant bad-kv-token.sh <<'EOF'
+curl --silent "https://example.invalid/?a=1&token=$(cat tokfile)"
+EOF
+plant bad-kv-api-key.sh <<'EOF'
+curl --silent "https://example.invalid/?api_key=$x"
+EOF
+plant bad-kv-helm.sh <<'EOF'
+helm upgrade app chart --set image.tag=1,db.password="$x"
+EOF
+plant bad-kv-terraform.sh <<'EOF'
+terraform apply -var "db_password=$x"
+EOF
+plant bad-kv-kubectl.sh <<'EOF'
+kubectl create secret generic app --from-literal=password="$x"
+EOF
+plant bad-kv-literal.sh <<'EOF'
+curl --silent "https://example.invalid/?access_token=ya29.a0AfH6SMBx0123456789"
+EOF
+plant bad-kv-url.mjs <<'EOF'
+import { execFileSync } from "node:child_process";
+const x = readFileSync("tokfile", "utf8");
+execFileSync("curl", ["--silent", `https://example.invalid/?access_token=${x}`]);
+EOF
+plant bad-kv-data.py <<'EOF'
+import subprocess
+
+x = open("secretfile").read()
+subprocess.run(["curl", "-d", f"client_secret={x}", "https://example.invalid"], check=True)
+EOF
+plant bad-kv-concat.py <<'EOF'
+import subprocess
+
+x = open("pwfile").read()
+subprocess.run(["curl", "-d", "password=" + x, "https://example.invalid"], check=True)
+EOF
+plant good-kv.sh <<'EOF'
+grep -c "access_token=" requests.log
+curl --silent -d "grant_type=client_credentials" -d "scope=$scope" https://example.invalid
+curl --silent "https://example.invalid/?pageToken=$next&page_token=$next"
+curl --silent --data-urlencode "token_type=bearer" https://example.invalid
+printf 'client_secret=%s\n' "$x" | curl --silent --data @- https://example.invalid
+EOF
+plant good-kv.py <<'EOF'
+import subprocess
+
+subprocess.run(["curl", "-d", "grant_type=client_credentials", f"https://example.invalid/?pageToken={nxt}"], check=True)
+EOF
+# A -u value of uid:gid names a user and group, never a password.
+plant good-docker-user.sh <<'EOF'
+docker run -u "$(id -u):$(id -g)" image
+docker run -u "$UID:$GID" image
+docker run --user "${UID}:${GID}" image
+docker run -u 1000:1000 image
+docker run --user="$(id -u)" image
+EOF
+plant bad-user-substitution.sh <<'EOF'
+curl -u "me:$(cat pwfile)" https://example.invalid
+EOF
+# gcloud's --secret names the Secret Manager secret; the same option on another tool takes the secret itself.
+plant good-gcloud-secret.sh <<'EOF'
+gcloud secrets versions access latest --secret=play-service-account
+gcloud secrets versions access latest --secret play-service-account --project "$PROJECT"
+EOF
+plant good-gcloud-secret.py <<'EOF'
+import subprocess
+
+subprocess.run(["gcloud", "secrets", "versions", "access", "latest", "--secret=play-service-account"], check=True)
+EOF
+plant bad-secret-option.sh <<'EOF'
+vault-cli login --secret "$x"
+EOF
+plant bad-secret-option.py <<'EOF'
+import subprocess
+
+x = open("secretfile").read()
+subprocess.run(["vault-cli", "login", "--secret=" + x], check=True)
+EOF
 for f in "$work/plant"/*; do
   name=$(basename "$f")
   (cd "$work/plant" && python3 "$checker" "$name") >"$work/check.out" 2>&1
