@@ -8,11 +8,11 @@ import torch
 
 from anny_fit import camera as cam
 from anny_fit import overlay
-from anny_fit.body import ARM_BONES, FitModel, rotation_matrices
+from anny_fit.body import ARM_BONES, DOWN_DEG, FitModel, rotation_matrices
 from anny_fit.estimate import pose_and_tape
 from anny_fit.observations import Observation, clean_mask, contour_points
 from anny_fit.refine import RefineConfig, pseudo_huber, vertex_normals
-from anny_fit.tape import FittedBody, tape_measure
+from anny_fit.tape import FittedBody, build_shape, tape_measure
 from benchmark.synth.anny_body import arm_pose
 from benchmark.synth.render import Look
 from benchmark.synth.render import camera as render_camera
@@ -113,9 +113,14 @@ def perfect_observations(model, params, body_mesh) -> dict[str, Observation]:
     return out
 
 
+def hanging(model, params):
+    """The body of `params` with the arms hanging, posed the way the truth is (benchmark.synth.anny_body.arm_pose at DOWN_DEG)."""
+    return model.bodies.build(params, arm_pose(model.bodies, params, DOWN_DEG))
+
+
 def test_the_refinement_poses_the_body_it_is_given_as_the_photos_show_it(model, body):
     params, b = body
-    truth = model.bodies.tape(b).measure("women").cm
+    truth = model.bodies.tape(hanging(model, params)).measure("women").cm
     obs = perfect_observations(model, params, b)
     cfg = RefineConfig(restarts=2, iters_pose=60, threads=2)
     ref, fitted, got = pose_and_tape(model, obs, 165.0, params, "women", cfg)
@@ -123,13 +128,45 @@ def test_the_refinement_poses_the_body_it_is_given_as_the_photos_show_it(model, 
     assert np.ptp(fitted.rest_vertices[:, 2]) == pytest.approx(1.65, abs=0.002)
     assert set(got) == set(truth)
     for name in truth:
-        assert abs(got[name] - truth[name]) < 1.5, name  # the arms are the only thing fitted, so the tape reads what the truth tape reads
+        assert abs(got[name] - truth[name]) < 0.3, name  # the photo's arms do not reach the tape: the body is taped with its arms hanging
 
 
 def test_a_fitted_body_is_taped_with_the_truth_tape(model, body):
     _, b = body
-    fb = FittedBody(b.vertices, b.vertices, b.joints, 1.0)
-    assert tape_measure(model, fb, "women") == model.bodies.tape(b).measure("women").cm
+    fb = FittedBody(b.vertices, b.vertices, b.joints, 1.0, b.vertices, b.joints)
+    assert tape_measure(model, fb, "women", "front") == tape_measure(model, fb, "women", "down") == model.bodies.tape(b).measure("women").cm
+    with pytest.raises(ValueError):
+        tape_measure(model, FittedBody(b.vertices, b.vertices, b.joints, 1.0), "women")  # no arms-down body to tape
+    with pytest.raises(ValueError):
+        tape_measure(model, fb, "women", "sideways")
+
+
+def test_the_fitted_body_is_taped_with_its_arms_hanging_as_the_truth_is(model, body):
+    """build_shape hangs the arms on the bone poses alone; its tape matches the truth's arms-down tape, and differs from the 45 degree one
+    where the arm pose changes a tape (the sleeve most)."""
+    params, b = body
+    fb = build_shape(model, params, 1.65)
+    down, front = tape_measure(model, fb, "women"), model.bodies.tape(b).measure("women").cm
+    truth = model.bodies.tape(hanging(model, params)).measure("women").cm
+    assert set(down) == set(truth)
+    for name in truth:
+        assert down[name] == pytest.approx(truth[name], abs=0.1), name
+    assert down["sleeve_length"] - front["sleeve_length"] > 2.0  # raising the arm brings the elbow towards the shoulder point
+    for name in ("waist", "hip", "thigh", "knee", "trouser_length"):
+        assert down[name] == pytest.approx(front[name], abs=0.05), name
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        for a, c in (("shoulder", "elbow"), ("elbow", "wrist")):
+            d = fb.down_joints[f"{c}_{side}"] - fb.down_joints[f"{a}_{side}"]
+            assert np.degrees(np.arctan2(sign * d[0], -d[2])) == pytest.approx(DOWN_DEG, abs=0.5)
+            assert abs(d[1]) / np.linalg.norm(d) < 0.02  # in the frontal plane
+
+
+def test_a_hanging_arm_that_touches_the_trunk_is_taped_on_its_own(model):
+    """A heavy body's arms-down upper arm meets the trunk; its girth is cut on arm vertices only, so it reads as the raised arm does."""
+    params = model.bodies.fit_height(dict(MIDDLE, weight=2.6, cupsize=0.9), 165.0)
+    down = tape_measure(model, build_shape(model, params, 1.65), "women")
+    raised = model.bodies.tape(model.bodies.build(params, arm_pose(model.bodies, params, 30.0))).measure("women").cm
+    assert down["sleeve_width"] == pytest.approx(raised["sleeve_width"], abs=1.5)
 
 
 def test_the_arm_bones_the_fit_moves_are_the_ones_the_generator_poses(model):

@@ -256,6 +256,53 @@ def test_a_tilted_figure_must_be_as_long_as_the_too_far_limit_to_count_as_a_pers
         assert person_qc.is_figure(_turned(person("front"), degrees, scale=0.6), QC)  # 48% of the frame height
 
 
+def _turned_to(pose: str, tilt_of, target: float, scale: float) -> Detection:
+    """The standard figure turned (in 0.05 degree steps) until `tilt_of(detection)` first reaches `target` degrees."""
+    for degrees in np.arange(0.0, 45.0, 0.05):
+        d = _turned(person(pose), float(degrees), scale)
+        if tilt_of(d) >= target:
+            return d
+    raise AssertionError(f"no turn reaches {target} degrees")
+
+
+def _figure_tilt(d: Detection) -> float:
+    return person_qc.figure_axis(d)[1]
+
+
+def _check_tilt(d: Detection, pose: str) -> float:
+    lm = d.landmarks
+    ankle = (lm[27].x + lm[28].x) / 2, (lm[27].y + lm[28].y) / 2
+    if pose == "side":
+        side = pose_qc.near_side(d)
+        ankle = lm[side["ankle"]].x, lm[side["ankle"]].y
+    return pose_qc.tilt_degrees(d, *ankle)
+
+
+@pytest.mark.parametrize("pose", ["front", "side"])
+def test_the_tilt_cutoff_switches_the_figure_length_limit_at_max_tilt_degrees(pose):
+    """A figure 32% of the frame long (between the 0.2 upright and 0.4 tilted limits) is a person up to QC.max_tilt_degrees and nobody found
+    past it: 0.3 degrees either side of the cutoff."""
+    assert QC.min_figure_height_fraction < 0.32 < QC.min_body_height_fraction
+    below = _turned_to(pose, _figure_tilt, QC.max_tilt_degrees - 0.3, scale=0.4)
+    above = _turned_to(pose, _figure_tilt, QC.max_tilt_degrees + 0.3, scale=0.4)
+    assert QC.max_tilt_degrees - 0.3 <= _figure_tilt(below) < QC.max_tilt_degrees < _figure_tilt(above) < QC.max_tilt_degrees + 0.4
+    assert QC.min_figure_height_fraction < person_qc.figure_axis(above)[0] < QC.min_body_height_fraction
+    assert person_qc.is_figure(below, QC)
+    assert not person_qc.is_figure(above, QC)
+
+
+@pytest.mark.parametrize("pose", ["front", "side"])
+def test_camera_tilt_is_told_only_past_max_tilt_degrees(pose):
+    """The pose check's own tilt axis (nose to the ankles' midpoint, or to the near ankle in profile): 0.3 degrees under the cutoff passes the
+    tilt row, 0.3 degrees over it is camera_tilt; the figure is long enough to be a person either way."""
+    below = _turned_to(pose, lambda d: _check_tilt(d, pose), QC.max_tilt_degrees - 0.3, scale=0.6)
+    above = _turned_to(pose, lambda d: _check_tilt(d, pose), QC.max_tilt_degrees + 0.3, scale=0.6)
+    assert _check_tilt(below, pose) < QC.max_tilt_degrees < _check_tilt(above, pose)
+    assert person_qc.is_figure(below, QC) and person_qc.is_figure(above, QC)
+    assert pose_qc.check(below, pose, QC) != "camera_tilt"
+    assert pose_qc.check(above, pose, QC) == "camera_tilt"
+
+
 def test_the_figure_is_measured_to_the_farther_ankle_so_a_raised_foot_does_not_shorten_it():
     d = person("front", **{"28": (0.42, 0.16)})  # one foot lifted to the nose's height
     assert person_qc.figure_axis(d)[0] == pytest.approx(0.8, abs=0.03) and person_qc.is_figure(d, QC)

@@ -166,8 +166,13 @@ frame (960 by 1280), the body filling 72 to 84% of the frame's height, Lambert s
 a fitted top and shorts in random colours with smooth hems, sensor noise, JPEG. It is a mannequin: no
 hair (the guide asks for it tied back), loose clothing or background clutter, a frame sharper than the
 app's front camera, and it runs on macOS arm64 rather than the production image, so the scores are a
-best case for the photo, not a forecast for real people. The truth is taped on the front-pose mesh, the
-mesh the front photo shows. Generated sets live under `~/work/apparule-ml/synth/`, not in the
+best case for the photo, not a forecast for real people. The truth is taped on the same body with both arms
+hanging 5 degrees from the sides (`anny_fit.body.DOWN_DEG`), the posture a tailor and ANSUR II tape in, whatever
+pose the photos show; sets drawn before 7 Dec 2026 were taped on the front-pose mesh (their sleeve reads about
+3 cm short and men's chest about 1.5 cm wide of the hanging tape) and `benchmark/synth/retape.py` re-tapes them
+from their recorded phenotype. Since 8 Dec 2026 the thigh is taped at the gluteal furrow (1 cm under the
+crotch, was 5 cm) and the sleeve is ANSUR II's outseam over the shoulder (was the chord through the elbow and
+wrist joints); older sets are re-taped the same way. Generated sets live under `~/work/apparule-ml/synth/`, not in the
 repository; `tests/fixtures/benchmark/` holds three small subjects (480 by 640) that CI scores through
 the real estimator.
 
@@ -194,8 +199,9 @@ and the synthetic front photos use 40° to 50°.
 
 **Truth on the mesh** (`benchmark/body_truth.py`). It is tested on shapes of known size in `tests/` and
 on Anny bodies in `tests_anny/` (needs `requirements-benchmark.txt`: `make benchmark-test`). The mesh is in
-metres, z up, and is the arm-posed mesh the front photo shows. A circumference is the convex-hull perimeter
-of a section (a taut tape); a limb is cut square to its axis; arms are left out of trunk sections. Landmarks
+metres, z up, with both arms hanging 5 degrees from the sides. A circumference is the convex-hull perimeter
+of a section (a taut tape); a limb is cut square to its axis, an arm on its own vertices only (a hanging arm can
+touch the trunk); arms are left out of trunk sections. Landmarks
 are found on the surface, none pinned to the edge of its search band (a landmark that lands on a band edge
 fails the body instead), and joints come from the skeleton. Each vault field has one definition below; a
 field that is the same tape as another says so, and no field is a copy of an estimator formula.
@@ -207,11 +213,11 @@ field that is the same tape as another says so, and no field is a copy of an est
 | waist | The natural waist as Anny defines it: the height of `anny.Anthropometry`'s waist ring, taped as trunk girth there; refused when it differs from the ring's own girth by more than 2 cm either way. Without a ring, the narrowest girth between the fold and the hip |
 | hip | Trunk girth at the fullest part of the buttocks: the height, between 46% and 58% of stature, where the trunk reaches furthest back |
 | neck | Narrowest girth between the neck-base joint and the skull-base joint |
-| thigh | Left thigh cut square to the leg 5 cm below the crotch |
+| thigh | Left thigh cut square to the leg at the gluteal furrow, taken 1 cm under the crotch (on Anny meshes the buttock-thigh bend lies at the crotch) |
 | knee | Left leg cut square to the leg at the knee joint |
 | biceps (men), sleeve_width (women) | The same tape: left arm cut square to the arm halfway between the shoulder and elbow joints. A template holds one of the two |
 | shoulder | Straight distance between the two shoulder tips (top of the shoulder cap, 2 cm outboard of each shoulder joint) |
-| sleeve_length | Shoulder tip, elbow joint, wrist joint; both arms averaged |
+| sleeve_length | ANSUR II's sleeve outseam: a tape from the shoulder tip to the wrist that follows the shoulder and deltoid and spans the hollows down the outside of the arm, in three planes through the shoulder tip and the wrist joint (the frontal one and 30 degrees either side), averaged; both arms averaged |
 | shin | Knee joint to ankle joint, both legs averaged |
 | bust_span | Straight distance between the most forward points of the two sides at the bust height |
 | shoulder_to_bust_point, shoulder_to_under_bust, shoulder_to_waist, half_length, top_length | Along the front, from the neck base to the bust apex, the fold, the waist, the hip and the crotch: down a vertical section through the left bust apex for women and down the centre front for men |
@@ -254,14 +260,15 @@ carries its `method`, and common stores it on the session.
 - **Model** (`anny_fit/regress.py`, `anny_fit/train.py`): one small MLP ensemble predicts all 24 measures directly and
   eight Anny shape parameters (age, muscle, weight, proportions, cup size, firmness, two race shares). Weights are a plain
   `net.npz` and `meta.json` in a models folder outside the repository (`ANNY_FIT_MODELS`, default
-  `~/work/apparule-ml/models/anny_fit_v1`); `make anny-fit-train` builds it. Each training capture is shown at its exact
+  `~/work/apparule-ml/models/anny_fit_v1_r3`, the model trained on the arms-down truth under ANSUR's thigh and sleeve); `make anny-fit-train` builds it. Each training capture is shown at its exact
   stature and at two typed heights (off by up to 2 cm, rounded to a cm or an inch), so the model learns the typed height's noise.
 - **Refinement** (`anny_fit/refine.py`, `camera.py`, `observations.py`): the predicted body is held fixed and torch Adam fits,
   per photo, the four arm rotations and the camera (yaw, principal point, distance, height, pitch; one shared field of view) to the
   keypoints, the silhouette distance field and the contour. The arms are free over 15 to 85 degrees; no arm angle is assumed.
 - **Body** (`anny_fit/body.py`, `tape.py`): the shape parameters, the sex's gender value (clipped to the sex's side of the
-  axis) and the height parameter solved from the typed stature give the Anny body, built posed with the refined arms and taped
-  by `benchmark/body_truth.py`, the same tape that measures the truth. A measure is the direct prediction, the tape, or their
+  axis) and the height parameter solved from the typed stature give the Anny body, built with its arms hanging (the refined
+  arms pose it for the residual check only) and taped by `benchmark/body_truth.py`, the same tape in the same pose that
+  measures the truth; a model trained on truth taped another way is not loaded (`truth_pose` in its `meta.json`). A measure is the direct prediction, the tape, or their
   mean, whichever scored lowest on captures held out from training. `CaptureFit.write_body` writes `body.obj`, `body.glb` and the
   parameters (`fit.json`).
 - **Refusal**: a capture the model has not seen the like of is refused, never answered. Five checks, in order:

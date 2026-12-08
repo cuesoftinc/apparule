@@ -95,6 +95,40 @@ def mesh_measures(photos: list[Path], sexes: np.ndarray, params: np.ndarray, hei
     return measures, np.array([res for _, res in rows])
 
 
+def _init_hanging() -> None:
+    import torch
+
+    torch.set_num_threads(1)
+    from anny_fit.body import BodyBuilder
+
+    _STATE["builder"] = BodyBuilder()
+
+
+def _hanging(job):
+    from anny_fit.tape import build_shape, tape_measure
+
+    sex, fitted, stature = job
+    builder = _STATE["builder"]
+    shape = builder.shape(sex, dict(zip(FITTED, fitted, strict=True)), stature)
+    taped = tape_measure(builder.model, build_shape(builder.model, shape, stature / 100.0), sex)
+    return [taped.get(n, np.nan) for n in ALL_NAMES] if taped else [np.nan] * len(ALL_NAMES)
+
+
+def hanging_measures(sexes: np.ndarray, params: np.ndarray, heights: np.ndarray, workers: int = 1) -> np.ndarray:
+    """The tape on the body fitted from `params`, with its arms hanging: what the service's tape reads, needing no photo, since the
+    arms-down body does not depend on the refined arms. (n, 24), NaN rows where the body could not be taped."""
+    jobs = [(SEXES[int(sexes[i])], params[i], float(heights[i])) for i in range(len(sexes))]
+    if workers > 1:
+        import multiprocessing as mp
+
+        with mp.get_context("spawn").Pool(workers, _init_hanging) as pool:
+            rows = pool.map(_hanging, jobs, chunksize=8)
+    else:
+        _init_hanging()
+        rows = [_hanging(j) for j in jobs]
+    return np.array(rows, dtype=float)
+
+
 def mae_table(estimate: np.ndarray, truth: np.ndarray) -> dict[str, tuple[float, float, float, int]]:
     """Per measure: mean absolute error, median absolute error, bias (estimate minus truth), subjects scored; over the rows that have both."""
     out = {}

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from anny_fit import overlay
-from anny_fit.body import BodyBuilder
+from anny_fit.body import DOWN_DEG, BodyBuilder
 from anny_fit.dataset import FITTED, PARAMS, Arrays
 from anny_fit.estimate import CaptureFit
 from anny_fit.export import triangles, write_glb, write_obj
@@ -77,7 +77,7 @@ def test_the_fit_writes_the_obj_glb_and_json(builder, tmp_path):
     params = builder.shape("women", MIDDLE, 165.0)
     rest = builder.bodies.build(params)
     fitted = FittedBody(rest.vertices, rest.vertices, {}, 1.0)
-    taped = builder.bodies.tape(rest).measure("women").cm
+    taped = builder.bodies.tape(builder.bodies.build(params, arm_pose(builder.bodies, params, DOWN_DEG))).measure("women").cm  # the tape needs straight arms
     result = CaptureFit("women", 165.0, taped, {n: 1.0 for n in taped}, {n: "mesh" for n in taped}, taped, taped, {n: 0.0 for n in taped}, 1.0, shape=params, body=fitted)
     paths = result.write_body(tmp_path / "out", builder.bodies.faces)
     assert all(p.is_file() and p.stat().st_size > 0 for p in paths.values())
