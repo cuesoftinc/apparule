@@ -99,8 +99,8 @@ func (n Name) Message() string {
 
 // Settings are the deployment switches a Report derives from.
 type Settings struct {
-	// ModerationURL is api/moderation. Every upload except a measurement photo
-	// passes its gate (ruling C25) and an ad is never approved unchecked, so
+	// ModerationURL is api/moderation. Every upload, measurement photos
+	// included, passes its gate (ruling C25) and an ad is never approved unchecked, so
 	// without it nothing is stored and nothing is submitted: the gate never
 	// fails open.
 	ModerationURL string

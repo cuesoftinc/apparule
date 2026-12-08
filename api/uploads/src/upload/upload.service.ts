@@ -105,10 +105,10 @@ export class UploadService {
     }
 
     // The upload gate (ruling C25) answers before a byte is stored: a refusal
-    // throws here, and nothing reaches tmp/. Measurement photos skip it.
+    // throws here, and nothing reaches tmp/. Measurement photos get safety only.
     const decision = await this.gate.enforce(
       ticket,
-      clean.map(({ result }) => result),
+      clean.map(({ image, result }) => ({ ...result, pose: image.pose })),
     );
 
     const refs: Array<{ image: UploadedImage; ref: ImageRef }> = [];
@@ -142,7 +142,7 @@ export class UploadService {
     }
 
     const capture = ticket.target.kind === "capture";
-    if (decision) await this.gate.record(decision);
+    await this.gate.record(decision);
     try {
       if (capture) {
         await this.kafka.send(CAPTURE_UPLOADED, ticket.target.id, {
@@ -261,7 +261,7 @@ export class UploadService {
       : null;
 
     const ref = await this.storeVideo(ticket, video, frame, cover ?? frame);
-    if (decision) await this.gate.record(decision);
+    await this.gate.record(decision);
     if (coverDecision) await this.gate.record(coverDecision);
     try {
       await this.kafka.send(MEDIA_UPLOADED, ticket.target.id, {

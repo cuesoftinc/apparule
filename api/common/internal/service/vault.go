@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -157,7 +158,8 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 // CreateCapture creates a session awaiting its photos and returns the
 // upload ticket for both poses (system-design.md §6.1). Everything is
 // authorized here, before a byte is stored: consent, template, account
-// state, rate limits and the daily upload quota.
+// state, rate limits, the daily upload quota, and the upload gate the two
+// photos pass for safety (flows/upload-gate.md).
 func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM float64, key string) (*model.CaptureStarted, error) {
 	if math.IsNaN(heightCM) || heightCM < 100 || heightCM > 230 {
 		return nil, invalid("Height must be 100-230 cm")
@@ -165,9 +167,12 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if err := s.require(capability.UploadsImages); err != nil {
+		return nil, err
+	}
 	var out model.CaptureStarted
 	var template *string
-	replayed := false
+	replayID := ""
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		if err := s.requireConsent(ctx, tx, p); err != nil {
 			return err
@@ -186,26 +191,31 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 		}
 		if key != "" {
 			if id, err := repository.SessionByIdempotencyKey(ctx, tx, p.SelfCustomerID, key); err == nil {
-				// A retried create returns the same session and a fresh ticket.
-				replayed = true
-				return s.captureTicket(ctx, tx, p, id, poses, &out)
+				replayID = id
 			}
 		}
 		return nil
 	})
-	if err != nil || replayed {
+	if err != nil {
 		return &out, err
 	}
-	// The rate limit is a Valkey call: it runs between the two transactions so
-	// no connection waits on it.
-	if err := s.take(ctx, p,
+	// A retried create spends the same allowance as a new one: a ticket is a
+	// ticket. The rate limit is a Valkey call: it runs between the two
+	// transactions so no connection waits on it.
+	if ok, wait := s.Limiter.Take(ctx, p.AccountID, 1,
 		ratelimit.Rule{Name: "capture-min", Max: int64(s.Config.Limits.CapturesPerMin), Window: time.Minute},
-		ratelimit.Rule{Name: "capture-day", Max: int64(s.Config.Limits.CapturesPerDay), Window: 24 * time.Hour}); err != nil {
-		return &out, err
+		ratelimit.Rule{Name: "capture-day", Max: int64(s.Config.Limits.CapturesPerDay), Window: 24 * time.Hour}); !ok {
+		return &out, rateLimited(wait, "You've sent a lot of measurement photos. "+tryAgainIn(wait))
 	}
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
+			return err
+		}
 		if err := s.checkQuota(ctx, tx, p); err != nil {
 			return err
+		}
+		if replayID != "" {
+			return s.replayCapture(ctx, tx, p, replayID, &out)
 		}
 		h := round1(heightCM)
 		id, err := repository.InsertSession(ctx, tx, repository.NewSession{
@@ -220,11 +230,29 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 	return &out, err
 }
 
+// replayCapture answers a retried create: the same session, with a fresh
+// ticket only while it still waits for its photos. Past that (uploaded,
+// measured, failed) it is the session as it stands, with no ticket.
+func (s *Services) replayCapture(ctx context.Context, tx pgx.Tx, p *Principal, id string, out *model.CaptureStarted) error {
+	row, err := repository.GetSession(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if row.Status != "awaiting_upload" {
+		*out = model.CaptureStarted{Session: view(row)}
+		return nil
+	}
+	return s.captureTicket(ctx, tx, p, id, poses, out)
+}
+
 // RetakeTicket issues a ticket for one pose of a failed_qc session; the
 // accepted pose is kept (flows/vault.md §1).
 func (s *Services) RetakeTicket(ctx context.Context, p *Principal, sessionID, pose string) (*model.CaptureStarted, error) {
 	if pose != "front" && pose != "side" {
 		return nil, ErrNotFound
+	}
+	if err := s.require(capability.UploadsImages); err != nil {
+		return nil, err
 	}
 	var out model.CaptureStarted
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
@@ -241,6 +269,9 @@ func (s *Services) RetakeTicket(ctx context.Context, p *Principal, sessionID, po
 		if err := s.requirePhotoProcessing(ctx, tx, p); err != nil {
 			return err
 		}
+		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
+			return err
+		}
 		if err := s.checkQuota(ctx, tx, p); err != nil {
 			return err
 		}
@@ -255,7 +286,8 @@ func (s *Services) checkQuota(ctx context.Context, tx pgx.Tx, p *Principal) erro
 		return err
 	}
 	if used >= s.Config.Limits.UploadBytesDay {
-		return rateLimited(time.Until(time.Now().UTC().Truncate(24*time.Hour).Add(24*time.Hour)), "Daily upload limit reached")
+		wait := time.Until(time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour))
+		return rateLimited(wait, "Daily upload limit reached. "+tryAgainIn(wait))
 	}
 	return nil
 }
@@ -272,7 +304,7 @@ func (s *Services) captureTicket(ctx context.Context, tx pgx.Tx, p *Principal, s
 	if err != nil {
 		return err
 	}
-	*out = model.CaptureStarted{Session: view(row), Upload: *upload}
+	*out = model.CaptureStarted{Session: view(row), Upload: upload}
 	return nil
 }
 

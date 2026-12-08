@@ -36,11 +36,11 @@ export interface Config {
   onCloudRun: boolean;
   /**
    * Which parts of uploading this deployment runs (the same switches api/common
-   * reports at GET /api/v1/capabilities). Without api/moderation nothing but a
-   * measurement photo is stored: the gate never fails open.
+   * reports at GET /api/v1/capabilities). Without api/moderation nothing is
+   * stored, measurement photos included: the gate never fails open.
    */
   capabilities: {
-    /** Photos for posts, thread attachments, stories, ads and covers (needs the gate). */
+    /** Photos for posts, thread attachments, stories, ads, covers and measurements (needs the gate). */
     uploadsImages: boolean;
     /** Clips: the gate and the sandbox that re-encodes them. */
     uploadsVideo: boolean;
@@ -60,6 +60,14 @@ export interface Config {
     videoTimeoutMs: number;
     /** How long the copies of an "unsure" upload wait in review/ for an appeal. */
     reviewRetentionHours: number;
+    /**
+     * The upload pause (flows/upload-gate.md section 9): this many refusals
+     * within an hour pause an account's uploads for `refusalPauseMinutes` from
+     * the latest. The same values as api/common's RefusalsPerHour and
+     * RefusalPause.
+     */
+    refusalsPerHour: number;
+    refusalPauseMinutes: number;
   };
   /** Clips (story, Reel, ad creative): what the re-encoder lets through. */
   video: {
@@ -174,6 +182,8 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       timeoutMs,
       videoTimeoutMs,
       reviewRetentionHours: positive(env, "REVIEW_RETENTION_HOURS", 168),
+      refusalsPerHour: positive(env, "REFUSALS_PER_HOUR", 5),
+      refusalPauseMinutes: positive(env, "REFUSAL_PAUSE_MINUTES", 60),
     },
     video: {
       maxSeconds: positive(env, "VIDEO_MAX_SECONDS", 20),

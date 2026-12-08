@@ -1,6 +1,6 @@
 /** api/common/contract/moderation.verdict.schema.json. */
 export type GateKind =
-  "post" | "video" | "show" | "product" | "avatar" | "attachment";
+  "post" | "video" | "show" | "product" | "avatar" | "attachment" | "capture";
 
 export type GateOutcome =
   "allowed" | "refused_not_fashion" | "refused_unsure" | "refused_unsafe";

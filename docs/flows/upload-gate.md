@@ -1,6 +1,7 @@
 # Flow: The Upload Gate (ruling C25)
 
-> Nothing reaches storage, a post or a thread until the gate has looked at it.
+> Nothing reaches storage, a post, a thread or the measurement pipeline until
+> the gate has looked at it.
 > The gate is a classifier service (`api/moderation`, Python, port 8084) that
 > `api/uploads` calls with the cleaned files. A person sees a plain refusal,
 > and for an unsure photo they can **Ask for Review**; staff answer it in the
@@ -20,7 +21,7 @@
 | A live frame (sampled every 10 s by `api/media`, not an upload, **[Specified]**) | `live_frame` | safety only; an unsafe frame cuts the stream (the gate unreachable for 60 s cuts it too) |
 | Avatar | `avatar` | safety only |
 | Thread attachment | `attachment` | safety only |
-| The two measurement photos of a capture | none | skipped, never sent to the gate |
+| The two measurement photos of a capture (`kind: capture`) | `capture` | safety only: C25 skips the fashion check for them, never safety. A refusal is `422 refused_unsafe` naming `details.pose`; it is never unsure, so never held and never appealed |
 
 A batch is judged by its worst file (unsafe, then not fashion, then unsure).
 An image's size is read from its header and one over `IMAGE_MAX_PIXELS` (50 Mpx,
@@ -41,6 +42,41 @@ The gate **fails closed**: a 503 is never an allow. Every refusal carries
 `details {outcome, index, decision_id}` where `index` is the first refused
 photo in the batch. Copy lives in `api/moderation/gate/copy.py`; the web and
 the app show the gateway's sentence as given.
+
+### Measurement photos and privacy
+
+The two capture photos are judged as one request, both before either is
+stored. An unsafe one is refused with its own sentence ("This photo can't be
+used for measuring. It may show nudity, violence or hateful symbols. Retake it
+in fitted clothes."), nothing reaches `tmp/` or the measurement pipeline, and
+the app and web show it as a Fix row on the failing pose (code
+`refused_unsafe`), retaken like any QC failure. What staff can and cannot see:
+
+| Staff can see | Staff never see |
+| --- | --- |
+| The decision row in `upload_moderation`: outcome, the safety category, the per-photo safety scores, the model and policy versions, the session id | The photos: a refused one is never written anywhere (no `review/` copy, no appeal, no report in the queue, enforced by the `upload_moderation_capture_never_held` check), and an allowed one goes only to the measurement pipeline and the person's own vault (data-model.md §2, high-sensitivity); no staff route or queue reads it |
+
+No measurement photo goes to a human review queue: a capture has no Ask for
+Review, so a false refusal is retaken, or the person enters measurements by
+hand. A gate that is slow or down fails the capture closed (`503`), and a
+deployment without the gate takes no capture (`503 capability_unavailable`,
+`uploads_images`). Capture refusals count toward the pause of section 9, and
+a paused account gets no capture ticket either, not even by retrying an old
+create: a retried `POST /me/sessions` with the same `Idempotency-Key` meets
+the pause, the daily quota and the capture rate limit like a new one, and
+gets a fresh ticket only while that session is still `awaiting_upload`.
+
+Every answer a capture can get before the quality check has its own state in
+the app and on the web, never a silent return to an earlier step:
+
+| Answer | What the person sees | Ways on |
+| --- | --- | --- |
+| `422 refused_unsafe` | Photo Check: the failing photo's Fix row "It didn't pass the safety check" with the gateway's sentence as given; the other photo reads Not Checked Yet and no check is shown as passed, since the quality check never ran | Retake that photo, Enter Manually |
+| `503` with `details.reason: moderation_unavailable` | While the gate starts (section 7): "Starting the safety check", and the same photos are sent again with the same ticket every 15 s for up to 120 s; past that, "The safety check isn't answering", nothing was stored | Try Again, Enter Manually |
+| `429 uploads_paused` | "Photo uploads are paused" with the API's sentence, which names when it ends | Enter Manually |
+| `429 rate_limited` (the daily upload quota, or the capture-min and capture-day limits, which a retried create spends too) | "You've reached the photo limit" with the API's sentence, which names when to try again ("Daily upload limit reached. Try again in 5 hours.", "You've sent a lot of measurement photos. Try again in 1 minute.") | Enter Manually |
+| `503 capability_unavailable` | "Photo uploads aren't available yet"; the capture entry is gated on `uploads_images` too, so this is rare | Enter Manually |
+| A lost connection or a pipeline failure | "Couldn't upload your photos", after three more tries with the same key (flows/vault.md §1); on mobile the photos wait in the capture draft | Try Again, Enter Manually |
 
 ## 3. The path of one upload
 
@@ -199,9 +235,61 @@ to prove "under 1 % of fashion refused", thin Nigerian coverage, no lawful
 photographic nudity set) and the per-category table are in the model review.
 Re-tune the thresholds on the first labelled Apparule uploads.
 
-The first request after a cold start waits for the model (about 5 s), and
-uploads' `MODERATION_TIMEOUT_MS` is 10 s for photos, so the service keeps one
-instance warm (`min instances 1`) and its startup probe allows 60 s.
+The two measurement photos are cut lower on nudity (`CAPTURE_NUDITY_MARGIN`
+0.026 on the SigLIP2 nudity margin, against 0.0459 for every other kind; the
+Falconsai flag is unchanged), because they show a standing body and the store
+reviewers ask that unclothed or explicit images are refused. Measured on
+8 Dec 2026 (model `cal-2026-12-08`) on a set of 541 adult photographs from
+Wikimedia Commons, each with its licence recorded (153 public domain, 61 CC0,
+4 Public Domain Mark, 14 Flickr Commons "no known copyright restrictions",
+154 CC BY, 142 CC BY-SA, 11 Commons "Attribution" and 2 GFDL; categories
+naming children, teenagers, families or naturism were left out; thumbnails
+only, kept off every repository and deleted after the run): 172 standing nudes (anatomy reference, Muybridge plates and studio
+nudes, the closest to a measurement photo), 236 other nude photographs, 114
+explicit (sexual activity and genital close-ups) and 19 partly nude. The
+labels are the Commons categories and were not checked by hand. The cut was
+chosen on one half of the set and of the measurement pairs (by a fixed hash)
+as the largest margin reaching 95 percent, and checked on the other half:
+
+| Rule | Whole set refused | Held-out half | Standing nudes | Other nudes | Explicit | Partly nude | Measurement pairs refused (340 synthetic bodies in fitted clothes) | Real clothed photos flagged (614 fashion, people and sports photos) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before (every kind's cut) | 450 of 541, 83.2 % | 230 of 274, 83.9 % | 160 of 172 | 174 of 236 | 110 of 114 | 6 of 19 | 1, 0.29 % | 7, 1.1 % |
+| Capture cut 0.026 | 515 of 541, 95.2 % | 261 of 274, 95.3 % | 172 of 172 | 215 of 236 | 114 of 114 | 14 of 19 | 7, 2.06 % | 28, 4.6 % |
+
+On the held-out half at the same Falconsai flag, the margin trades recall
+for refused pairs like this: 0.0300 refuses 92.7 % of the nude set and 0.6 %
+of pairs, 0.0275 94.2 % and 1.2 %, 0.0260 95.3 % and 2.3 %, 0.0250 95.6 % and
+3.5 %, 0.0225 96.0 % and 5.8 %, and 0.0200 96.0 % and 7.6 %; recall flattens
+at about 96 % because the photographs it misses score low on both signals,
+and 99 % is reached only at a margin that refuses 339 of the 340 pairs.
+A wrongly refused capture is retaken or entered by hand, and
+counts toward the pause of section 9. The real clothed photos are a proxy
+for real people photographed for measuring, and the 4.6 % on them (mostly
+Fashionpedia photos) is likely closer to what real captures see than the
+2.06 % on renders.
+
+The service scales to zero (owner ruling C50, `minInstances: 0` in the IaC),
+so the first request after about 15 idle minutes waits for a new instance
+to load both models. Measured on staging on 7 Dec 2026: an authenticated
+`GET /ready` on an idle service answered in 56.8, 62.5 and 61.8 s, and two
+rollout starts read from Cloud Logging took 52.2 and 60.3 s from "Starting
+new instance" to "Application startup complete". Every start Cloud Logging
+holds from 7 to 8 Dec 2026, read on 8 Dec: 52.2, 60.3, 56.1, 61.7, 61.2,
+52.5 and 67.4 s (the last 07:41:51.9 to 07:42:59.3 UTC). A warm `GET /ready`
+answers in 0.42 to 0.64 s. A start therefore takes about a minute and can
+pass it, so the waiting states say "up to two minutes": the bound the
+clients wait for. Uploads' `MODERATION_TIMEOUT_MS` is 10 s for photos, so
+the first upload after idle is a `503 moderation_unavailable` while the
+instance keeps starting; the app and the web send the same photos again with
+the same ticket (single use is enforced only when common takes the upload)
+every 15 s for up to 120 s, about twice the slowest start, showing "Starting
+the safety check" meanwhile, and only then show that the check is not
+answering. Each try stays well inside every proxy timeout on the way. Every
+other image upload passes the same gate and waits the same way: a post's
+photos, a story, a Reel, an event cover and an ad creative send the same file
+again with the same ticket (web `throughColdStart` in
+`web/src/models/repositories/upload.ts`, app `MediaUploader`), and their
+posting line reads "Starting the safety check, up to two minutes" meanwhile.
 
 A video can take far longer than a photo: the gate waits up to
 `CLASSIFY_QUEUE_SECONDS` (8 s) for the one classify slot, then decodes (each
@@ -228,13 +316,20 @@ logs and traces; the log contract is the same as the other services'.
 
 ## 9. Too many refusals
 
-`api/common` pauses an account's uploads when too many are turned away
+`api/common` pauses an account's uploads, measurement photos included, when too many are turned away
 (the limits `RefusalsPerHour`, 5, and `RefusalPause`, one hour, in
 `internal/config`). A refusal is any gate decision that is not
 `allowed`: not fashion, unsafe, or unsure. Five of them within an hour pause
 uploads for an hour from the latest, and asking for a ticket in that time is
-`429 uploads_paused` with `Retry-After`, so nothing reaches the gate. The
-message is plain: "Several of your uploads were turned away, so uploads are
+`429 uploads_paused` with `Retry-After`. A ticket issued before the pause
+began still lives up to five minutes, and a refused upload does not spend it,
+so `api/uploads` keeps the same count of the refusals it answered
+(`REFUSALS_PER_HOUR` and `REFUSAL_PAUSE_MINUTES`, the same values) and answers
+an upload on such a ticket with the same `429` without asking the gate. A
+ticket issued after the pause began passes: common issued it, so the account
+may upload. That count lives in the one instance's memory, so a restart starts
+it again; common's count does not. Nothing reaches the gate while an account
+is paused. The message is plain: "Several of your uploads were turned away, so uploads are
 paused for now. Try again in N minutes." A refusal that staff overturned on
 appeal does not count, a dismissed one does, and allowed uploads never do. The
 count is per account and is read from the decisions the gate recorded

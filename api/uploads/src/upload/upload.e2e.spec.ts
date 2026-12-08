@@ -63,6 +63,9 @@ const config: Config = {
     timeoutMs: 1000,
     videoTimeoutMs: 105_000,
     reviewRetentionHours: 168,
+    // The suite's refusals all come from one account: they never pause it.
+    refusalsPerHour: 1000,
+    refusalPauseMinutes: 60,
   },
   video: { maxSeconds: 20 },
 };
@@ -245,11 +248,13 @@ describe("POST /api/v1/uploads", () => {
         ),
       ),
     ]);
-    expect(sent).toHaveLength(1);
-    expect(sent[0].topic).toBe("apparule.capture.uploaded");
-    expect(sent[0].key).toBe(SESSION_ID);
-    expect(sent[0].data.account_id).toBe(ACCOUNT_ID);
-    expect(sent[0].data.poses.front).toMatchObject({ width: 600, height: 900 });
+    expect(sent.map((e) => e.topic)).toEqual([
+      "apparule.moderation.decided",
+      "apparule.capture.uploaded",
+    ]);
+    expect(sent[1].key).toBe(SESSION_ID);
+    expect(sent[1].data.account_id).toBe(ACCOUNT_ID);
+    expect(sent[1].data.poses.front).toMatchObject({ width: 600, height: 900 });
   });
 
   it("strips EXIF and GPS before storing", async () => {
@@ -272,7 +277,9 @@ describe("POST /api/v1/uploads", () => {
       .set("Upload-Ticket", signer.issue({ poses: ["side"], max_files: 1 }))
       .attach("image_side", await photo(), "retake.jpg")
       .expect(202);
-    expect(Object.keys(sent[0].data.poses)).toEqual(["side"]);
+    const capture = sent.find((e) => e.topic === "apparule.capture.uploaded");
+    expect(Object.keys(capture?.data.poses ?? {})).toEqual(["side"]);
+    expect(asked).toEqual([{ kind: "capture", files: 1 }]);
   });
 
   it("422s a capture missing a pose its ticket requires", async () => {
@@ -673,16 +680,70 @@ describe("POST /api/v1/uploads", () => {
       expect(sent[0].data).not.toHaveProperty("appeal");
     });
 
-    it("never asks about the two measurement photos", async () => {
-      gate.down = true; // would fail them if it were consulted
+    it("asks about the two measurement photos for safety only and records the decision", async () => {
       await request(app.getHttpServer())
         .post("/api/v1/uploads")
         .set("Upload-Ticket", signer.issue())
         .attach("image_front", await photo(), "a.jpg")
         .attach("image_side", await photo(), "b.jpg")
         .expect(202);
-      expect(asked).toEqual([]);
-      expect(decidedEvents()).toHaveLength(0);
+      expect(asked).toEqual([{ kind: "capture", files: 2 }]);
+      expect(decidedEvents()).toHaveLength(1);
+      expect(decidedEvents()[0].data).toMatchObject({
+        outcome: "allowed",
+        gate_kind: "capture",
+        checks: ["safety"],
+        target: { kind: "capture", id: SESSION_ID },
+      });
+    });
+
+    it("refuses an unsafe measurement photo naming its pose, and stores nothing", async () => {
+      gate = { outcome: "refused_unsafe", index: 1, down: false };
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", signer.issue())
+        .attach("image_front", await photo(), "a.jpg")
+        .attach("image_side", await photo(), "b.jpg")
+        .expect(422);
+      expect(res.body.error).toMatchObject({
+        code: "refused_unsafe",
+        message: MESSAGES.refused_unsafe,
+        details: { outcome: "refused_unsafe", index: 1, pose: "side" },
+      });
+      expect(res.body.error.details).not.toHaveProperty("appeal_token");
+      expect(stored).toHaveLength(0);
+      expect(sent.map((e) => e.topic)).toEqual(["apparule.moderation.decided"]);
+      expect(decidedEvents()[0].data).toMatchObject({
+        outcome: "refused_unsafe",
+        gate_kind: "capture",
+        target: { kind: "capture", id: SESSION_ID },
+      });
+      expect(decidedEvents()[0].data).not.toHaveProperty("appeal");
+    });
+
+    it("never holds a measurement photo for staff, even if the gate answers unsure", async () => {
+      gate = { outcome: "refused_unsure", index: 0, down: false };
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", signer.issue())
+        .attach("image_front", await photo(), "a.jpg")
+        .attach("image_side", await photo(), "b.jpg")
+        .expect(503);
+      expect(res.body.error.details.reason).toBe("moderation_unavailable");
+      expect(stored).toHaveLength(0);
+      expect(sent).toHaveLength(0);
+    });
+
+    it("fails a capture closed while the gate is away", async () => {
+      gate.down = true;
+      await request(app.getHttpServer())
+        .post("/api/v1/uploads")
+        .set("Upload-Ticket", signer.issue())
+        .attach("image_front", await photo(), "a.jpg")
+        .attach("image_side", await photo(), "b.jpg")
+        .expect(503);
+      expect(stored).toHaveLength(0);
+      expect(sent).toHaveLength(0);
     });
 
     it("gives a thread attachment the safety-only route", async () => {
@@ -908,15 +969,18 @@ describe("POST /api/v1/uploads", () => {
       },
     );
 
-    it("still takes the two measurement photos without the gate", async () => {
+    it("takes no measurement photo without the gate, before reading the body", async () => {
       config.capabilities = { uploadsImages: false, uploadsVideo: false };
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
         .post("/api/v1/uploads")
         .set("Upload-Ticket", signer.issue())
         .attach("image_front", await photo(), "a.jpg")
-        .attach("image_side", await photo(), "b.jpg")
-        .expect(202);
-      expect(sent[0].topic).toBe("apparule.capture.uploaded");
+        .attach("image_side", await photo(), "b.jpg");
+      expectUnavailable(
+        res,
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      );
     });
 
     it.each([

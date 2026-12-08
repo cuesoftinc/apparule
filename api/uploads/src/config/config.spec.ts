@@ -17,6 +17,8 @@ describe("loadConfig: the upload gate", () => {
       timeoutMs: 10_000,
       videoTimeoutMs: 105_000,
       reviewRetentionHours: 168,
+      refusalsPerHour: 5,
+      refusalPauseMinutes: 60,
     });
   });
 

@@ -181,6 +181,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
         onSystemChange={units.setSystem}
         initialHeightCm={knownHeight}
         onHeightChosen={units.setHeightCm}
+        onEnterManually={() => setCard("manual")}
       />
       <HistoryDialog
         open={card === "history"}

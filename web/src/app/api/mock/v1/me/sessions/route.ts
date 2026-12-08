@@ -15,6 +15,62 @@ import {
 } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
 
+/**
+ * Designated fixture names for what the gateway and api/common answer before
+ * QC: a capture limit and an upload pause (429), a safety check that is starting (503 on the
+ * first send of a key, then measured) and one that stays down (503), and
+ * photos whose measuring failed ("pipeline_busy": the first key that sends
+ * them gets a failed session, and so does every replay of that key, as
+ * api/common answers it; a new key is measured).
+ */
+const startedOnce = new Set<string>();
+const failedMeasuring = new Map<string, string>();
+const SAFETY_DOWN = {
+  reason: "moderation_unavailable",
+  retry_after: 30,
+};
+
+function gatewayFixture(names: string, key: string | null) {
+  if (names.includes("rate_limited")) {
+    throw new MockApiError(
+      "rate_limited",
+      "Daily upload limit reached. Try again in 5 hours.",
+      429,
+    );
+  }
+  if (names.includes("uploads_paused")) {
+    throw new MockApiError(
+      "uploads_paused",
+      "Several of your uploads were turned away, so uploads are paused for now. Try again in 42 minutes.",
+      429,
+    );
+  }
+  if (names.includes("pipeline_busy")) {
+    const failedKey = failedMeasuring.get(names) ?? key ?? names;
+    failedMeasuring.set(names, failedKey);
+    if ((key ?? names) === failedKey) {
+      throw new MockApiError(
+        "pipeline_busy",
+        "Measuring took too long — try again",
+        503,
+      );
+    }
+  }
+  const starting = names.includes("safety_starting");
+  if (
+    names.includes("safety_down") ||
+    (starting && !startedOnce.has(key ?? names))
+  ) {
+    if (starting) startedOnce.add(key ?? names);
+    throw new MockApiError(
+      "service_unavailable",
+      "Uploads are temporarily unavailable; try again shortly",
+      503,
+      SAFETY_DOWN,
+    );
+  }
+}
+
 export async function GET(request: Request) {
   return handle(() => {
     const sessions = getStore().sessionsFor(actorUsername(request));
@@ -52,6 +108,7 @@ export async function POST(request: Request) {
           422,
         );
       }
+      gatewayFixture(`${imageFront.name} ${imageSide.name}`.toLowerCase(), key);
       const height = Number(form.get("input_height_cm"));
       const session = store.idempotent(
         key ? `${actor}:POST/me/sessions:${key}` : null,
