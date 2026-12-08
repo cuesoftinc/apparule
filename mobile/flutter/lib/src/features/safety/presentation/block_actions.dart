@@ -15,6 +15,7 @@ import 'package:apparule/src/features/profile/presentation/notifications_view_mo
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
+import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -30,7 +31,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// DECLARED fan-out, block and unblock alike:
 ///   · every Home list tab and the story tray,
 ///   · Explore and the Discover Reels,
-///   · Reels (every tab),
+///   · Reels (every tab) and a Reel's author tag in its comments,
 ///   · every post detail, comment list and comment sheet,
 ///   · the story groups and an own story's viewers,
 ///   · profiles (public and own) with their Reels, Reposts and Tagged tabs,
@@ -75,6 +76,7 @@ class BlockActions extends Notifier<void> {
       ..invalidate(exploreViewModelProvider)
       ..invalidate(discoverReelsProvider)
       ..invalidate(reelsListProvider)
+      ..invalidate(reelDesignerProvider)
       ..invalidate(postDetailViewModelProvider)
       ..invalidate(commentsViewModelProvider)
       ..invalidate(commentsForProvider)

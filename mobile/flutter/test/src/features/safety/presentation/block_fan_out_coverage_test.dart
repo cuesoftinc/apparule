@@ -11,7 +11,6 @@ const String _contentRepositories =
 const Map<String, String> _ownOnly = <String, String>{
   'adsOwnPostsProvider': "the viewer's own looks to promote",
   'adsTotalsProvider': "the viewer's own campaign totals",
-  'adsViewerProvider': 'the signed-in advertiser',
   'adsCampaignsProvider': "the viewer's own campaigns",
   'adsCampaignProvider': "one of the viewer's own campaigns",
   'adsReportProvider': "the viewer's own campaign report",
@@ -19,11 +18,11 @@ const Map<String, String> _ownOnly = <String, String>{
   'adsRateCardProvider': 'the price list',
   '_weeksProvider': 'the fashion week calendar',
   'summaryProvider': "the viewer's own live summary",
-  'liveViewerProvider': 'the signed-in account',
   'ownLooksProvider': "the viewer's own looks a live can pin",
   '_storyStillProvider': "the viewer's own story a reply answers",
   'reelLookOptionsProvider': "the viewer's own looks a Reel can tag",
   'ownStoryGroupProvider': "the viewer's own stories",
+  'parentConsentNoticeListProvider': "the viewer's own parent approval notices",
 };
 
 final RegExp _boundary = RegExp(

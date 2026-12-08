@@ -24,6 +24,7 @@ import 'package:apparule/src/features/profile/presentation/notifications_view_mo
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
+import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -411,6 +412,7 @@ void main() {
       'Explore': exploreViewModelProvider(),
       'Discover Reels': discoverReelsProvider(''),
       'Reels': reelsListProvider(ReelsTab.reels),
+      'Reel author tag': reelDesignerProvider(post.id),
       'post detail': postDetailViewModelProvider(post.id),
       'comment list': commentsViewModelProvider(post.id),
       'comment sheet': commentsForProvider(

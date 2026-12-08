@@ -22,7 +22,6 @@ import 'package:apparule/src/features/live_events/presentation/go_live_summary_s
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
-import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:dio/dio.dart';
@@ -357,15 +356,11 @@ void main() {
         const LiveViewerScreen(id: 's1'),
         live: live,
         safety: safety,
-        overrides: <Override>[
-          signedInViewerProvider.overrideWith(
-            (ref) async => const SignedInViewer(
-              id: 'acc-ada',
-              username: 'ada.real',
-              displayName: 'Ada Real',
-            ),
-          ),
-        ],
+        me: <String, Object?>{
+          'id': 'acc-ada',
+          'username': 'ada.real',
+          'display_name': 'Ada Real',
+        },
       );
       // The own line carries no long press at all: no control that does
       // nothing.
