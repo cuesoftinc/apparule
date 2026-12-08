@@ -92,7 +92,8 @@ class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
         title: title,
         onBack: () => setState(() => _page = _Page.order),
         body: _OrderColumns(
-          look: PadOrderLook(order: state.value!.order),
+          look: ({required fill}) =>
+              PadOrderLook(order: state.value!.order, fill: fill),
           story: _Details(order: state.value!.order),
         ),
       );
@@ -136,19 +137,49 @@ class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
 /// narrower page stacks them.
 const double kOrderColumnsMin = 480;
 
-/// An order page's two columns in a page [width] wide: the look (40%, 200
-/// to 400) and, after the gap, the state, progress and actions.
-({double look, double gap}) orderColumns(double width) {
-  final inner = width - 2 * kPadInset;
-  return (
-    look: (inner * 0.4).clamp(200.0, 400.0).roundToDouble(),
-    gap: inner >= 640 ? AppSpaceTokens.s40 : AppSpaceTokens.s24,
-  );
+/// The narrowest the state, progress and actions column gets beside a
+/// full-height look.
+const double kOrderStoryMin = 280;
+
+/// The least width of a full-height look, as a share of the page's
+/// height, so the look still reads from side to side (a 4:5 look then
+/// shows about 40% of its width).
+const double kOrderLookShare = 0.28;
+
+/// How an order page sets its look: [aside] (the 4:5 look beside the
+/// story, a landscape page), [full] (the look the page's full height beside
+/// the story, a portrait page) or [above] (the 4:5 look across a portrait
+/// pane too narrow for both, the story under it).
+enum OrderLookFit { aside, full, above }
+
+/// The layout of an order page whose body is [box]: how the look sits, its
+/// width and the gap to the story.
+({OrderLookFit fit, double look, double gap}) orderColumns(BoxConstraints box) {
+  final inner = box.maxWidth - 2 * kPadInset;
+  final gap = inner >= 640 ? AppSpaceTokens.s40 : AppSpaceTokens.s24;
+  final aside = (inner * 0.4).clamp(200.0, 400.0).roundToDouble();
+  if (inner < kOrderColumnsMin) {
+    return (fit: OrderLookFit.above, look: inner, gap: gap);
+  }
+  // A page taller than wide fills its height: the look runs from the top
+  // to the bottom of the page beside the story (C84), or across the page
+  // above it where the story would get too little room.
+  if (!box.hasBoundedHeight || box.maxHeight <= box.maxWidth) {
+    return (fit: OrderLookFit.aside, look: aside, gap: gap);
+  }
+  final need = (kOrderLookShare * box.maxHeight).roundToDouble();
+  final half = ((inner - gap) / 2).roundToDouble();
+  final look = need > half ? need : half;
+  if (inner - gap - look < kOrderStoryMin) {
+    return (fit: OrderLookFit.above, look: inner, gap: gap);
+  }
+  return (fit: OrderLookFit.full, look: look, gap: gap);
 }
 
-/// An order page's body: the look and, beside it from [kOrderColumnsMin]
-/// (under it when narrower), the [story], then [below] across the page; it
-/// scrolls as one.
+/// An order page's body: the look and the [story] beside it, then [below]
+/// (across the page beside a 4:5 look, under the story beside a
+/// full-height one); a pane too narrow for both stacks them. It scrolls as
+/// one. [look] builds the look to fill its box (`fill`) or at 4:5.
 class _OrderColumns extends StatelessWidget {
   const _OrderColumns({
     required this.look,
@@ -157,43 +188,67 @@ class _OrderColumns extends StatelessWidget {
     this.physics,
   });
 
-  final Widget look;
+  final Widget Function({required bool fill}) look;
   final Widget story;
 
-  /// Under both columns, across the page.
+  /// After the story: under it beside a full-height look, else across the
+  /// page.
   final Widget? below;
   final ScrollPhysics? physics;
+
+  static const EdgeInsets _padding = EdgeInsets.fromLTRB(
+    kPadInset,
+    AppSpaceTokens.s16,
+    kPadInset,
+    AppSpaceTokens.s32,
+  );
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final columns = orderColumns(box.maxWidth);
-        final side = box.maxWidth - 2 * kPadInset >= kOrderColumnsMin;
+        final columns = orderColumns(box);
+        final children = switch (columns.fit) {
+          OrderLookFit.full => <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(
+                  width: columns.look,
+                  height: box.maxHeight - _padding.vertical,
+                  child: look(fill: true),
+                ),
+                SizedBox(width: columns.gap),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpaceTokens.s24,
+                    children: <Widget>[story, ?below],
+                  ),
+                ),
+              ],
+            ),
+          ],
+          OrderLookFit.aside => <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(width: columns.look, child: look(fill: false)),
+                SizedBox(width: columns.gap),
+                Expanded(child: story),
+              ],
+            ),
+            ?below,
+          ],
+          OrderLookFit.above => <Widget>[look(fill: false), story, ?below],
+        };
         return SingleChildScrollView(
           physics: physics,
-          padding: const EdgeInsets.fromLTRB(
-            kPadInset,
-            AppSpaceTokens.s16,
-            kPadInset,
-            AppSpaceTokens.s32,
-          ),
+          padding: _padding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpaceTokens.s24,
-            children: <Widget>[
-              if (side)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    SizedBox(width: columns.look, child: look),
-                    SizedBox(width: columns.gap),
-                    Expanded(child: story),
-                  ],
-                )
-              else ...<Widget>[look, story],
-              ?below,
-            ],
+            children: children,
           ),
         );
       },
@@ -202,30 +257,45 @@ class _OrderColumns extends StatelessWidget {
 }
 
 /// The loading state in the loaded layout: the look's picture and lines
-/// beside the notice, the progress steps and a button, as bones (also the
-/// order pane beside a loading Orders list).
+/// beside (or over) the notice, the progress steps and a button, as bones
+/// (also the order pane beside a loading Orders list).
 class PadOrderDetailSkeleton extends StatelessWidget {
   const PadOrderDetailSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const _OrderColumns(
-      physics: NeverScrollableScrollPhysics(),
-      look: Column(
+    const lines = <Widget>[
+      SizedBox(height: AppSpaceTokens.s4),
+      AppBone(height: 12, width: 180),
+      AppBone(height: 10, width: 120),
+      AppBone(height: 12, width: 80),
+    ];
+    return _OrderColumns(
+      physics: const NeverScrollableScrollPhysics(),
+      // The measurements and delivery cards under the story.
+      below: const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s16,
+        children: <Widget>[
+          AppBone(height: 200),
+          AppBone(height: 96),
+        ],
+      ),
+      look: ({required fill}) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          AspectRatio(
-            aspectRatio: 4 / 5,
-            child: AppBone(height: double.infinity),
-          ),
-          SizedBox(height: AppSpaceTokens.s4),
-          AppBone(height: 12, width: 180),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 12, width: 80),
+          if (fill)
+            const Expanded(child: AppBone(height: double.infinity))
+          else
+            const AspectRatio(
+              aspectRatio: 4 / 5,
+              child: AppBone(height: double.infinity),
+            ),
+          ...lines,
         ],
       ),
-      story: Column(
+      story: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s16,
         children: <Widget>[
@@ -266,7 +336,8 @@ class _OrderPage extends ConsumerWidget {
       // tall window shows the whole order (C84); the look still opens them
       // as their own page.
       below: _Details(order: order),
-      look: PadOrderLook(order: order, onPressed: onDetails),
+      look: ({required fill}) =>
+          PadOrderLook(order: order, fill: fill, onPressed: onDetails),
       story: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -301,13 +372,23 @@ class _OrderPage extends ConsumerWidget {
   }
 }
 
-/// The order's look as the page's picture: the photo whole at 4:5, then
-/// its title, who it is with, the price and the state badge. Tapping it
-/// opens the measurements, delivery and notes.
+/// The order's look as the page's picture: the photo at 4:5 (or, with
+/// [fill], filling the card's height from head to hem), then its title,
+/// who it is with, the price and the state badge. Tapping it opens the
+/// measurements, delivery and notes.
 class PadOrderLook extends StatelessWidget {
-  const PadOrderLook({required this.order, this.onPressed, super.key});
+  const PadOrderLook({
+    required this.order,
+    this.fill = false,
+    this.onPressed,
+    super.key,
+  });
 
   final Order order;
+
+  /// The card fills a bounded height: the photo takes what the lines under
+  /// it leave.
+  final bool fill;
   final VoidCallback? onPressed;
 
   /// The picture's box, for layout tests.
@@ -323,6 +404,22 @@ class PadOrderLook extends StatelessWidget {
         ? l10n.ordersDesignerLine(order.designer.username)
         : l10n.ordersCustomerLine(order.customer.username);
     final amount = order.displayAmountCents;
+    final photo = ColoredBox(
+      color: colors.bgRaised,
+      child: Image(
+        image: seedMediaImage(order.post.thumbUrl),
+        fit: BoxFit.cover,
+        semanticLabel: order.post.caption,
+      ),
+    );
+    final picture = ClipRRect(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(context.appRadii.lg),
+      ),
+      child: fill
+          ? SizedBox(key: mediaKey, width: double.infinity, child: photo)
+          : AspectRatio(key: mediaKey, aspectRatio: 4 / 5, child: photo),
+    );
     return PadCard(
       padding: EdgeInsets.zero,
       onPressed: onPressed,
@@ -330,23 +427,7 @@ class PadOrderLook extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(context.appRadii.lg),
-            ),
-            child: AspectRatio(
-              key: mediaKey,
-              aspectRatio: 4 / 5,
-              child: ColoredBox(
-                color: colors.bgRaised,
-                child: Image(
-                  image: seedMediaImage(order.post.thumbUrl),
-                  fit: BoxFit.cover,
-                  semanticLabel: order.post.caption,
-                ),
-              ),
-            ),
-          ),
+          if (fill) Expanded(child: picture) else picture,
           Padding(
             padding: const EdgeInsets.all(AppSpaceTokens.s16),
             child: Column(
@@ -1250,7 +1331,7 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
       body: order == null
           ? PadScroll(top: AppSpaceTokens.s16, children: <Widget>[form])
           : _OrderColumns(
-              look: PadOrderLook(order: order),
+              look: ({required fill}) => PadOrderLook(order: order, fill: fill),
               story: form,
             ),
     );
