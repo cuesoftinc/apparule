@@ -76,9 +76,13 @@ function scan(path: string, lines: string[]): string[] {
   return findings;
 }
 
+/** Build output, ignored by git (src/generated is written by generate:openapi). */
+const SKIP_DIRS = new Set(["generated"]);
+
 function walk(dir: string, out: string[]) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
+    if (SKIP_DIRS.has(name)) continue;
     if (statSync(full).isDirectory()) walk(full, out);
     else if (/\.(ts|tsx)$/.test(name) && !/\.(test|spec)\./.test(name)) {
       out.push(full);

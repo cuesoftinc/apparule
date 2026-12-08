@@ -448,7 +448,11 @@ describe("Filters card", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Show Results" }),
     );
-    expect(base.setFilters).toHaveBeenCalledWith(DEFAULT_FILTERS);
+    // The defaults, with the band read in the viewer's own currency (NG).
+    expect(base.setFilters).toHaveBeenCalledWith({
+      ...DEFAULT_FILTERS,
+      currency: "NGN",
+    });
   });
 
   it("marks the Filters control when the card narrows or reorders the grid", () => {
