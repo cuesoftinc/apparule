@@ -24,6 +24,7 @@ var KeptReferences = map[string]string{
 	"request.designer_id":              "the order, kept as a transaction record",
 	"payout.designer_id":               "the payout, kept as a transaction record",
 	"thread_message.author_account_id": "the order's thread, pruned 30 days after the order closes",
+	"report.actioned_by":               "the staff member who acted on a report, kept as a safety record",
 }
 
 // KeptCampaignReferences are the money records that point at ad_campaign with
@@ -39,10 +40,36 @@ const campaignHasMoney = `(EXISTS (SELECT 1 FROM ad_charge x WHERE x.campaign_id
 	OR EXISTS (SELECT 1 FROM ad_receipt x WHERE x.campaign_id = c.id)
 	OR EXISTS (SELECT 1 FROM ledger_entry x WHERE x.campaign_id = c.id))`
 
-// hasKeptRecords is true for an account (alias a) that an order or a paid
-// campaign names; such an account is anonymised, never deleted.
+// hasKeptRecords is true for an account (alias a) that an order, a paid
+// campaign or a staff action on a report names; such an account is
+// anonymised, never deleted, so the record keeps who acted.
 const hasKeptRecords = `(EXISTS (SELECT 1 FROM request r WHERE r.customer_account_id = a.id OR r.designer_account_id = a.id)
-	OR EXISTS (SELECT 1 FROM ad_campaign c WHERE c.account_id = a.id AND ` + campaignHasMoney + `))`
+	OR EXISTS (SELECT 1 FROM ad_campaign c WHERE c.account_id = a.id AND ` + campaignHasMoney + `)
+	OR EXISTS (SELECT 1 FROM report r WHERE r.actioned_by = a.id))`
+
+// aboutAccount is true for a report (alias r) someone else made about the
+// account (alias a): its subject is the account or belongs to it, or is an
+// event it made or its designer profile hosts; a report from before 0069 that
+// no subject ties to an account matches on the username.
+const aboutAccount = `r.reporter_id IS DISTINCT FROM a.id AND (r.subject_account_id = a.id
+	OR (r.subject_kind = 'account' AND r.subject_id = a.id::text)
+	OR (r.subject_kind = 'event' AND r.subject_id IN (SELECT e.id::text FROM event e LEFT JOIN designer_profile d ON d.id = e.host_id
+		WHERE e.created_by = a.id OR d.account_id = a.id))
+	OR (r.subject_account_id IS NULL AND lower(r.subject_preview->>'author_username') = lower(a.username)))`
+
+// underReview is true for an account (alias a) that a report about is still
+// open, or whose report's evidence is still held: its purge waits until staff
+// close the report and the hold ends, so a deletion erases no evidence.
+const underReview = `(EXISTS (SELECT 1 FROM report r WHERE r.status = 'open' AND ` + aboutAccount + `)
+	OR EXISTS (SELECT 1 FROM report r JOIN evidence_hold h ON h.report_id = r.id WHERE h.held_until > now() AND ` + aboutAccount + `))`
+
+// heldSubject is true for a row of the kind given (alias x) that an open
+// report names or an evidence hold keeps: a purge step leaves it out, so a
+// report filed while the purge runs keeps its subject.
+func heldSubject(kind string) string {
+	return `(EXISTS (SELECT 1 FROM report r WHERE r.subject_kind = '` + kind + `' AND r.subject_id = x.id::text AND r.status = 'open')
+	OR EXISTS (SELECT 1 FROM evidence_hold h WHERE h.subject_kind = '` + kind + `' AND h.subject_id = x.id::text AND h.held_until > now()))`
+}
 
 // soleWorkspaces are the workspaces whose only member is the account ($1).
 const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm.account_id = $1
@@ -78,7 +105,8 @@ func reelLadder(store storage.Store, postID string) string {
 }
 
 // AnonymousAccount is what each column of a kept account row becomes; the
-// columns KeptAccountColumns names stay. Neither says who the person was.
+// columns KeptAccountColumns names stay. Neither says who the person was, and
+// the suspension that refuses every sign-in carries the account's own date.
 var AnonymousAccount = map[string]string{
 	"email":                      `'deleted+' || a.id || '@invalid'`,
 	"google_sub":                 `'deleted:' || a.id`,
@@ -93,7 +121,7 @@ var AnonymousAccount = map[string]string{
 	"deletion_state":             `'active'`,
 	"deletion_requested_at":      `NULL`,
 	"is_staff":                   `false`,
-	"suspended_at":               `now()`,
+	"suspended_at":               `a.created_at`,
 	"notification_prefs":         `DEFAULT`,
 	"privacy_prefs":              `DEFAULT`,
 	"is_private":                 `DEFAULT`,
@@ -111,8 +139,10 @@ var KeptAccountColumns = map[string]string{
 	"created_at": "the date the account was made",
 }
 
-// AnonymousDesigner is what each column of a kept designer profile becomes.
+// AnonymousDesigner is what each column of a kept designer profile becomes;
+// its date becomes the account's, so the profile keeps no date of its own.
 var AnonymousDesigner = map[string]string{
+	"created_at":        `(SELECT a.created_at FROM account a WHERE a.id = designer_profile.account_id)`,
 	"display_name":      `'Deleted user'`,
 	"bio":               `''`,
 	"verified":          `false`,
@@ -130,7 +160,6 @@ var AnonymousDesigner = map[string]string{
 var KeptDesignerColumns = map[string]string{
 	"id":         "the key the kept orders and payouts point at",
 	"account_id": "the kept account it belongs to",
-	"created_at": "the date the profile was made",
 }
 
 // AnonymousOrder is what each column of an order the deleted account placed
@@ -190,14 +219,18 @@ func setList(columns map[string]string) string {
 func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64) ([]string, error) {
 	settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
 	var due []string
+	var waiting int64
 	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
-		due, err = idList(ctx, tx, `SELECT a.id::text FROM account a WHERE `+settled+` ORDER BY a.id`)
-		return err
+		if due, err = idList(ctx, tx, `SELECT a.id::text FROM account a WHERE `+settled+` ORDER BY a.id`); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT count(*) FROM account a WHERE `+dueDeletion+` AND `+underReview).Scan(&waiting)
 	}); err != nil {
 		return nil, err
 	}
 	counts["accounts_deleted"], counts["accounts_anonymized"], counts["accounts_failed"] = 0, 0, 0
+	counts["accounts_under_review"] = waiting
 	var keys []string
 	var failed []error
 	for _, id := range due {
@@ -236,8 +269,10 @@ func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64)
 // order or a paid campaign names it (flows/auth.md §4). Both ways its vault,
 // posts, stories, uploads, social activity, hosted events and personal
 // workspace go with their files, and the text of the messages it sent is
-// erased. Report previews in other people's records that name it are blanked;
-// notifications naming it as their actor go by their foreign key. It returns the files to delete once the transaction commits,
+// erased. The previews of closed reports about it that hold no evidence are
+// blanked; an event an open report names or a hold keeps stays. Notifications
+// naming it as their actor go by their foreign key. An account under review
+// is not due (settledDeletion), so it waits. It returns the files to delete once the transaction commits,
 // the Reel folders to empty, and the outcome: "deleted", "anonymized", or ""
 // when the account is no longer due.
 func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled string) (keys, ladders []string, outcome string, err error) {
@@ -276,12 +311,13 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 	}{
 		{"messages", `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 			WHERE sender_id = $1::uuid AND deleted_at IS NULL`, []any{id}},
-		{"events", `DELETE FROM event WHERE created_by = $1::uuid OR host_id = $2::uuid`, []any{id, designerID}},
-		// Reports others made stay as safety records, without the account's name or words;
+		{"events", `DELETE FROM event x WHERE (x.created_by = $1::uuid OR x.host_id = $2::uuid) AND NOT ` + heldSubject("event"), []any{id, designerID}},
+		// Closed reports others made stay as safety records, without the account's name or words;
 		// a report from before 0069 that no subject ties to an account matches on the username.
-		{"reports", `UPDATE report SET subject_preview = '{"text": ""}' WHERE subject_account_id = $1::uuid
-			OR (subject_kind = 'account' AND subject_id = $1::text)
-			OR (subject_account_id IS NULL AND lower(subject_preview->>'author_username') = lower($2))`, []any{id, username}},
+		{"reports", `UPDATE report r SET subject_preview = '{"text": ""}' WHERE (r.subject_account_id = $1::uuid
+			OR (r.subject_kind = 'account' AND r.subject_id = $1::text)
+			OR (r.subject_account_id IS NULL AND lower(r.subject_preview->>'author_username') = lower($2)))
+			AND r.status <> 'open' AND NOT EXISTS (SELECT 1 FROM evidence_hold h WHERE h.report_id = r.id AND h.held_until > now())`, []any{id, username}},
 		{"workspaces", `DELETE FROM workspace WHERE id IN (` + soleWorkspaces + `)`, []any{id}},
 	}
 	for _, step := range steps {

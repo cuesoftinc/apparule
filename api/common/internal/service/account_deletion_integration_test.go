@@ -156,7 +156,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 		keyValue string
 	}{
 		"account":          {`SELECT (to_jsonb(a) - 'id' - 'created_at' - 'suspended_at')::text FROM account a WHERE id = $1 AND suspended_at IS NOT NULL`, wantAccount, sweep.AnonymousAccount, []string{"suspended_at"}, d.AccountID},
-		"designer_profile": {`SELECT (to_jsonb(d) - 'id' - 'account_id' - 'created_at')::text FROM designer_profile d WHERE id = $1`, wantDesigner, sweep.AnonymousDesigner, nil, *d.DesignerID},
+		"designer_profile": {`SELECT (to_jsonb(d) - 'id' - 'account_id' - 'created_at')::text FROM designer_profile d WHERE id = $1`, wantDesigner, sweep.AnonymousDesigner, []string{"created_at"}, *d.DesignerID},
 	} {
 		var got map[string]any
 		if err := json.Unmarshal([]byte(a.text(t, rows.sql, rows.keyValue)), &got); err != nil {
@@ -168,6 +168,10 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 		if len(rows.want)+len(rows.skip) != len(rows.reset) {
 			t.Errorf("%s: the test checks %d columns, the purge resets %d", name, len(rows.want)+len(rows.skip), len(rows.reset))
 		}
+	}
+	// The kept rows carry no date but the one the account was made.
+	if got := a.text(t, `SELECT (a.suspended_at = a.created_at) || '|' || (d.created_at = a.created_at) FROM account a JOIN designer_profile d ON d.account_id = a.id WHERE a.id = $1`, d.AccountID); got != "true|true" {
+		t.Fatalf("suspended at the account's date | profile dated as the account = %s, want true|true", got)
 	}
 	if got := a.text(t, `SELECT name FROM ad_campaign WHERE id = $1`, campaign); got != "Deleted campaign" {
 		t.Fatalf("kept campaign named %q", got)
@@ -241,7 +245,8 @@ func TestDeletingAnAccountWithOrdersLeavesOnlyTheOrderRecords(t *testing.T) {
 			friend.AccountID, post, fmt.Sprintf(`{"username": %q}`, username), ada.AccountID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, subject_account_id) VALUES ($1, 'comment', $2, $3, 'spam', $4)`,
+		_, err := tx.Exec(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, subject_account_id, status, action)
+			VALUES ($1, 'comment', $2, $3, 'spam', $4, 'dismissed', 'dismiss')`,
 			friend.AccountID, post, fmt.Sprintf(`{"text": "Lovely", "author_username": %q}`, username), ada.AccountID)
 		return err
 	})
@@ -278,13 +283,17 @@ func TestDeletingAnAccountWithOrdersLeavesOnlyTheOrderRecords(t *testing.T) {
 }
 
 // A staff account that actioned a report and entered a fashion week can be
-// deleted; the report and the week stay.
-func TestDeletingAStaffAccountKeepsTheRecordsItActioned(t *testing.T) {
+// deleted: it stays as an anonymous Deleted user the report still names, so
+// the report keeps who acted, and the week stays without its staff link.
+func TestDeletingAStaffAccountKeepsWhoActedOnAReport(t *testing.T) {
 	e := signinSetup(t)
 	staff := e.signIn(t, "g-staff", "staff@example.com")
 	reporter := e.signIn(t, "g-reporter", "reporter@example.com")
 	var report, week string
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE account SET is_staff = true WHERE id = $1`, staff.AccountID); err != nil {
+			return err
+		}
 		if err := tx.QueryRow(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, status, action, actioned_by, actioned_at)
 			VALUES ($1::uuid, 'account', $1::text, '{}', 'spam', 'actioned', 'dismiss', $2, now()) RETURNING id`, reporter.AccountID, staff.AccountID).Scan(&report); err != nil {
 			return err
@@ -296,14 +305,121 @@ func TestDeletingAStaffAccountKeepsTheRecordsItActioned(t *testing.T) {
 	if err := e.sweeper().Retention(context.Background()); err != nil {
 		t.Fatalf("retention: %v", err)
 	}
-	if n := e.one(t, `SELECT count(*) FROM account WHERE id = $1`, staff.AccountID); n != 0 {
-		t.Fatal("the staff account was not deleted")
+	if n := e.one(t, `SELECT count(*) FROM report WHERE id = $1 AND actioned_by = $2`, report, staff.AccountID); n != 1 {
+		t.Fatal("the actioned report lost who acted on it")
 	}
-	if n := e.one(t, `SELECT count(*) FROM report WHERE id = $1 AND actioned_by IS NULL`, report); n != 1 {
-		t.Fatal("the actioned report did not stay")
+	if got := e.text(t, `SELECT display_name || '|' || is_staff || '|' || (email LIKE 'deleted+%@invalid') FROM account WHERE id = $1`, staff.AccountID); got != "Deleted user|false|true" {
+		t.Fatalf("the staff account = %q, want an anonymous Deleted user with no staff rights", got)
+	}
+	if left := keysOf(e.leftovers(t, staff.AccountID, "")); left != "report.actioned_by" {
+		t.Fatalf("rows still naming the staff account: %s (only the report it actioned may)", left)
 	}
 	if n := e.one(t, `SELECT count(*) FROM fashion_week WHERE id = $1 AND created_by IS NULL`, week); n != 1 {
 		t.Fatal("the fashion week did not stay")
+	}
+}
+
+// insertReport files a report as the system and returns its id.
+func (e *signinEnv) insertReport(t *testing.T, sql string, args ...any) (id string) {
+	t.Helper()
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error { return tx.QueryRow(ctx, sql, args...).Scan(&id) })
+	return id
+}
+
+// A deletion waits while a report about the account or its content is open,
+// or a report's evidence is held, so a reported person can't erase the
+// evidence by deleting their account; once the review is closed and the
+// hold has ended, the purge goes ahead and blanks the reports' previews.
+func TestAReportedAccountsDeletionWaitsForTheReview(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	ada := e.signIn(t, "g-ada", "ada@example.com")
+	friend := e.signIn(t, "g-friend", "friend@example.com")
+	username := e.text(t, `SELECT username FROM account WHERE id = $1`, ada.AccountID)
+	ev := e.insertReport(t, `INSERT INTO event (created_by, kind, title, starts_at, ends_at, timezone, online, status)
+		VALUES ($1, 'popup', 'Ada''s pop-up', now() + interval '1 day', now() + interval '2 days', 'UTC', true, 'published') RETURNING id`, ada.AccountID)
+	preview := fmt.Sprintf(`{"text": "Ada's pop-up", "author_username": %q}`, username)
+	onEvent := e.insertReport(t, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, subject_account_id)
+		VALUES ($1, 'event', $2, $3, 'scam', $4) RETURNING id`, friend.AccountID, ev, preview, ada.AccountID)
+	e.deleteAndAge(t, ada)
+
+	stillThere := func(phase string) {
+		t.Helper()
+		if err := e.sweeper().Retention(ctx); err != nil {
+			t.Fatalf("%s: retention: %v", phase, err)
+		}
+		if n := e.one(t, `SELECT count(*) FROM account WHERE id = $1 AND deletion_state = 'deletion_pending' AND username = $2`, ada.AccountID, username); n != 1 {
+			t.Fatalf("%s: the account under review was purged", phase)
+		}
+		if n := e.one(t, `SELECT count(*) FROM event WHERE id = $1`, ev); n != 1 {
+			t.Fatalf("%s: the reported event was deleted", phase)
+		}
+		if got := e.text(t, `SELECT subject_preview->>'text' FROM report WHERE id = $1`, onEvent); got != "Ada's pop-up" {
+			t.Fatalf("%s: the report's preview was blanked: %q", phase, got)
+		}
+	}
+	stillThere("an open report on the account's event")
+
+	// The event report is closed, but a report on the account holds evidence.
+	onAccount := e.insertReport(t, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, status, action)
+		VALUES ($1, 'account', $2, $3, 'harassment', 'actioned', 'dismiss') RETURNING id`, friend.AccountID, ada.AccountID, preview)
+	e.execAll(t,
+		[]any{`UPDATE report SET status = 'dismissed', action = 'dismiss' WHERE id = $1`, onEvent},
+		[]any{`INSERT INTO evidence_hold (report_id, subject_kind, subject_id, held_until) VALUES ($1, 'account', $2, now() + interval '20 days')`, onAccount, ada.AccountID},
+	)
+	stillThere("evidence held for a closed report")
+
+	// The hold has ended: the purge goes ahead.
+	e.execAll(t, []any{`UPDATE evidence_hold SET held_until = now() - interval '1 minute' WHERE report_id = $1`, onAccount})
+	if err := e.sweeper().Retention(ctx); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := e.one(t, `SELECT count(*) FROM account WHERE id = $1`, ada.AccountID); n != 0 {
+		t.Fatal("the account was not purged once the review closed")
+	}
+	if n := e.one(t, `SELECT count(*) FROM event WHERE id = $1`, ev); n != 0 {
+		t.Fatal("the hosted event survived the purge")
+	}
+	if got := e.text(t, `SELECT string_agg(subject_preview::text, ',') FROM report WHERE id IN ($1, $2)`, onEvent, onAccount); got != `{"text": ""},{"text": ""}` {
+		t.Fatalf("the closed reports still name the deleted account: %s", got)
+	}
+}
+
+// A report filed while the purge runs keeps what it names: the purge blanks
+// no open report and deletes no event an open report names.
+func TestAReportFiledDuringThePurgeKeepsItsSubject(t *testing.T) {
+	e := signinSetup(t)
+	ada := e.signIn(t, "g-ada", "ada@example.com")
+	friend := e.signIn(t, "g-friend", "friend@example.com")
+	username := e.text(t, `SELECT username FROM account WHERE id = $1`, ada.AccountID)
+	ev := e.insertReport(t, `INSERT INTO event (created_by, kind, title, starts_at, ends_at, timezone, online, status)
+		VALUES ($1, 'popup', 'Ada''s pop-up', now() + interval '1 day', now() + interval '2 days', 'UTC', true, 'published') RETURNING id`, ada.AccountID)
+	e.deleteAndAge(t, ada)
+	// The purge's first step tombstones the account's messages; this trigger
+	// files two reports at that moment, after the purge found the account due.
+	e.execAll(t,
+		[]any{fmt.Sprintf(`CREATE FUNCTION test_file_reports() RETURNS trigger LANGUAGE plpgsql AS $$
+			BEGIN
+				-- Once only: the account's deletion updates its messages again.
+				IF EXISTS (SELECT 1 FROM report WHERE reporter_id = '%[1]s') THEN RETURN NULL; END IF;
+				INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, subject_account_id)
+				VALUES ('%[1]s', 'event', '%[2]s', '{"text": "Ada''s pop-up", "author_username": "%[3]s"}', 'scam', '%[4]s'),
+					('%[1]s', 'account', '%[4]s', '{"text": "Ada", "author_username": "%[3]s"}', 'harassment', '%[4]s');
+				RETURN NULL;
+			END $$`, friend.AccountID, ev, username, ada.AccountID)},
+		[]any{`CREATE TRIGGER test_file_reports AFTER UPDATE ON message FOR EACH STATEMENT EXECUTE FUNCTION test_file_reports()`},
+	)
+	if err := e.sweeper().Retention(context.Background()); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := e.one(t, `SELECT count(*) FROM account WHERE id = $1`, ada.AccountID); n != 0 {
+		t.Fatal("the account was not purged: the reports were filed before the purge, not during it")
+	}
+	if n := e.one(t, `SELECT count(*) FROM report WHERE reporter_id = $1 AND subject_preview->>'author_username' = $2`, friend.AccountID, username); n != 2 {
+		t.Fatalf("%d of the 2 open reports still name what they report", n)
+	}
+	if n := e.one(t, `SELECT count(*) FROM event WHERE id = $1`, ev); n != 1 {
+		t.Fatal("the purge deleted an event an open report names")
 	}
 }
 
@@ -519,6 +635,14 @@ func TestDeletingARenamedAccountRemovesWhatNamesItsOldName(t *testing.T) {
 	if n := a.one(t, `SELECT count(*) FROM report WHERE reporter_id = $1 AND subject_preview->>'author_username' = $2`, friend.AccountID, old); n != 2 {
 		t.Fatalf("%d reports name the old username, want 2", n)
 	}
+	// Staff close both reports and their evidence holds end: the purge waits until then.
+	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE report SET status = 'dismissed', action = 'dismiss' WHERE reporter_id = $1`, friend.AccountID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE evidence_hold SET held_until = now() - interval '1 minute'`)
+		return err
+	})
 
 	a.deleteAndAge(t, ada)
 	if err := a.sweeper().Retention(ctx); err != nil {
@@ -550,6 +674,49 @@ func TestDeletingADesignerRemovesTheEventsTheyHost(t *testing.T) {
 	a.deleteAndAge(t, d)
 	if err := a.sweeper().Retention(ctx); err != nil {
 		t.Fatalf("retention: %v", err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM event WHERE id = $1`, ev); n != 0 {
+		t.Fatal("the event the deleted designer hosted survived")
+	}
+}
+
+// An event a designer hosts is their content though someone else made it: a
+// report open on it holds the designer's deletion back until it is closed.
+func TestADesignersDeletionWaitsForAReportOnAnEventTheyHost(t *testing.T) {
+	a := adsSetup(t)
+	ctx := context.Background()
+	d := a.designer(t)
+	organiser := a.viewer(t)
+	friend := a.viewer(t)
+	var ev, report string
+	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `INSERT INTO event (host_id, created_by, kind, title, starts_at, ends_at, timezone, online, status)
+			VALUES ($1, $2, 'runway_show', 'The show', now() + interval '1 day', now() + interval '2 days', 'UTC', true, 'published') RETURNING id`,
+			*d.DesignerID, organiser.AccountID).Scan(&ev); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, subject_account_id)
+			VALUES ($1, 'event', $2, '{"text": "The show"}', 'scam', $3) RETURNING id`, friend.AccountID, ev, organiser.AccountID).Scan(&report)
+	})
+	a.deleteAndAge(t, d)
+	if err := a.sweeper().Retention(ctx); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM account WHERE id = $1 AND deletion_state = 'deletion_pending'`, d.AccountID); n != 1 {
+		t.Fatal("the designer was purged while a report on an event they host was open")
+	}
+	if n := a.one(t, `SELECT count(*) FROM event WHERE id = $1`, ev); n != 1 {
+		t.Fatal("the reported event was deleted")
+	}
+	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE report SET status = 'dismissed', action = 'dismiss' WHERE id = $1`, report)
+		return err
+	})
+	if err := a.sweeper().Retention(ctx); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := a.one(t, `SELECT count(*) FROM account WHERE id = $1`, d.AccountID); n != 0 {
+		t.Fatal("the designer was not purged once the report closed")
 	}
 	if n := a.one(t, `SELECT count(*) FROM event WHERE id = $1`, ev); n != 0 {
 		t.Fatal("the event the deleted designer hosted survived")
