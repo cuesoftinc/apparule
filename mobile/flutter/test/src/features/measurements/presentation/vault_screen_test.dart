@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Your Measurements'), findsOneWidget);
     expect(find.text('Up to Date'), findsOneWidget);
     expect(
-      find.text('Last measured 12 days ago · 17 measurements'),
+      find.text('Last measured 12 days ago · 18 measurements'),
       findsOneWidget,
     );
     expect(find.text('Retake'), findsOneWidget);
@@ -205,7 +205,7 @@ void main() {
     expect(find.text('Measured 58 Days Ago'), findsOneWidget);
     expect(find.text('Aging'), findsOneWidget);
     expect(
-      find.text('Last measured 58 days ago · 17 measurements'),
+      find.text('Last measured 58 days ago · 18 measurements'),
       findsOneWidget,
     );
   });

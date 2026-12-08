@@ -434,10 +434,13 @@ void main() {
       expect(find.byType(YourBodyStage), findsOneWidget);
       expect(find.text('No 3D body yet'), findsNothing);
       final stage = find.byType(YourBodyStage);
-      for (final label in <String>['Bust', 'Waist']) {
+      // The Figma iPad master's three callouts (959:26006), hip included
+      // (C24).
+      for (final label in <String>['Bust', 'Waist', 'Hips']) {
         expect(
           find.descendant(of: stage, matching: find.text(label)),
           findsOneWidget,
+          reason: label,
         );
       }
     });

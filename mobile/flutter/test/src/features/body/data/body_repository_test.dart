@@ -87,7 +87,7 @@ void main() {
       expect(body.accuracyCm, isNull);
     });
 
-    test('a women scan from before hip (C24) builds without hips', () {
+    test('a scan without hip builds no body (C24)', () {
       final body = bodyFromSessions(<BodySource>[
         (
           method: 'mediapipe_2d_v2',
@@ -98,10 +98,7 @@ void main() {
           },
         ),
       ]);
-      expect(body, isNotNull);
-      expect(body!.hipCm, isNull);
-      expect(body.measurementAt(BodyRegion.hips), isNull);
-      expect(body.waistCm, 73.7);
+      expect(body, isNull);
     });
 
     test('a manual session never builds a body', () {
