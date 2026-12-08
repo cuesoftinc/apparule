@@ -4,8 +4,12 @@
 // `[data-row]` share one width, height and picture height, the items on
 // one line share one top (±0.5), and their pictures keep a portrait slot
 // (width to height 0.70 to 0.86, so none is squashed or stretched); the
-// halves of a `[data-ends="match"]` block that sit side by side start on one
-// top and end on one bottom (±0.5); every `[data-device]` is at least its band
+// `[data-end]` parts of a `[data-ends="match"]` block that sit side by side
+// start on one top and end on one bottom (±0.5); a `[data-fit]` frame holds
+// no space below its own content (±1), so a block that ends with another
+// ends because its parts fit it, never because one was stretched; no text
+// is cut short (an ellipsis that shows); no section title or lead leaves one
+// word alone on its last line; every `[data-device]` is at least its band
 // size (§1.7: single 340, 300, 260; pair 300, 280, 260, at desktop
 // min(300, (span - gaps) / n) of its row; never under 260) and no row of
 // devices scrolls at desktop; every child of a `.ln-grid[data-grid]` starts and ends on a column line (±1), centred in its
@@ -52,6 +56,9 @@ function measure(args: {
     rows: 0,
     photoRows: 0,
     endsMatched: 0,
+    fits: 0,
+    textCuts: 0,
+    headerLines: 0,
     devices: 0,
     gridItems: 0,
     centred: 0,
@@ -144,28 +151,101 @@ function measure(args: {
     }
   }
 
-  // the halves of a block that end together: side by side, one top and one
+  // the parts of a block that end together: side by side, one top and one
   // bottom; stacked, nothing to compare
   for (const block of document.querySelectorAll<HTMLElement>(
     '.landing [data-ends="match"]',
   )) {
     if (!shown(block)) continue;
     counts.endsMatched += 1;
-    const halves = ([...block.children].filter(shown) as HTMLElement[]).map(
-      (el) => el.getBoundingClientRect(),
+    const parts = (
+      [...block.querySelectorAll("[data-end]")].filter(shown) as HTMLElement[]
+    ).map((el) => el.getBoundingClientRect());
+    if (parts.length < 2) {
+      out.push(
+        `${name(block)}: holds ${parts.length} [data-end] parts, not 2 or more`,
+      );
+      continue;
+    }
+    const sideBySide = parts.every(
+      (h, i) => i === 0 || h.left >= parts[i - 1].right - 0.5,
     );
-    const sideBySide = halves.every(
-      (h, i) => i === 0 || h.left >= halves[i - 1].right - 0.5,
-    );
-    if (halves.length < 2 || !sideBySide) continue;
+    if (!sideBySide) continue;
     for (const [edge, values] of [
-      ["top", halves.map((h) => h.top)],
-      ["bottom", halves.map((h) => h.bottom)],
+      ["top", parts.map((h) => h.top)],
+      ["bottom", parts.map((h) => h.bottom)],
     ] as const)
       if (Math.max(...values) - Math.min(...values) > 0.5)
         out.push(
-          `${name(block)}: its halves differ in ${edge} (${values.map((v) => v.toFixed(1)).join(", ")})`,
+          `${name(block)}: its parts differ in ${edge} (${values.map((v) => v.toFixed(1)).join(", ")})`,
         );
+  }
+
+  // a frame that fits its content: no space below the lowest thing it holds
+  for (const el of document.querySelectorAll<HTMLElement>(
+    ".landing [data-fit]",
+  )) {
+    if (!shown(el)) continue;
+    counts.fits += 1;
+    const cs = getComputedStyle(el);
+    const inner =
+      el.getBoundingClientRect().bottom -
+      parseFloat(cs.borderBottomWidth) -
+      parseFloat(cs.paddingBottom);
+    let lowest = -Infinity;
+    for (const kid of el.querySelectorAll("*"))
+      if (shown(kid))
+        lowest = Math.max(lowest, kid.getBoundingClientRect().bottom);
+    if (lowest === -Infinity) continue;
+    if (inner - lowest > 1)
+      out.push(
+        `${name(el)} "${(el.textContent ?? "").trim().slice(0, 24)}": ${(inner - lowest).toFixed(1)} px empty below its content`,
+      );
+  }
+
+  // no text cut short: an element that ends in an ellipsis holds its text
+  for (const el of document.querySelectorAll<HTMLElement>(".landing *")) {
+    if (!el.firstChild || !shown(el)) continue;
+    const cs = getComputedStyle(el);
+    const clamped = cs.webkitLineClamp !== "none";
+    if (cs.textOverflow !== "ellipsis" && !clamped) continue;
+    if (!(el.textContent ?? "").trim()) continue;
+    counts.textCuts += 1;
+    if (
+      el.scrollWidth > el.clientWidth ||
+      (clamped && el.scrollHeight > el.clientHeight)
+    )
+      out.push(
+        `${name(el)} "${(el.textContent ?? "").trim().slice(0, 30)}": cut short (${el.scrollWidth} in ${el.clientWidth})`,
+      );
+  }
+
+  // section titles and leads: never one word alone on the last line
+  for (const el of document.querySelectorAll<HTMLElement>(
+    ".landing [data-header] :is(h1, h2, p)",
+  )) {
+    if (!shown(el)) continue;
+    const words: DOMRect[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (const m of text.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        const at = m.index ?? 0;
+        range.setStart(node, at);
+        range.setEnd(node, at + m[0].length);
+        const r = range.getClientRects()[0];
+        if (r) words.push(r);
+      }
+    }
+    if (words.length < 2) continue;
+    counts.headerLines += 1;
+    const lastTop = words[words.length - 1].top;
+    const onLast = words.filter((w) => Math.abs(w.top - lastTop) < 2).length;
+    if (onLast === 1 && Math.abs(words[0].top - lastTop) >= 2)
+      out.push(
+        `${name(el)} "${(el.textContent ?? "").trim().slice(0, 40)}": its last line holds one word`,
+      );
   }
 
   // every device at least its band size: at desktop a device in a row is
