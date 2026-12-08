@@ -2,8 +2,8 @@ import 'dart:async' show unawaited;
 
 import 'dart:math' as math;
 
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/data/signed_in_username.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';

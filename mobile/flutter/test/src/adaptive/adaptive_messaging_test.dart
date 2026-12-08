@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/header.dart' show AppHeaderAction;
@@ -13,7 +14,6 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/group_info_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -549,7 +549,7 @@ void main() {
           (w) => w is Text && (w.data ?? '').startsWith('Block '),
         );
         expect(block, findsWidgets);
-        final label = (tester.widget<Text>(block.first).data)!;
+        final label = tester.widget<Text>(block.first).data!;
         expect(label, isNot(contains('.')));
         expect(label, isNot(matches(RegExp(r'^Block [a-z0-9_]+$'))));
       });
