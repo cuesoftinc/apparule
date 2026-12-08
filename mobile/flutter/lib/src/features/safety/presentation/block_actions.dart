@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
@@ -9,9 +10,11 @@ import 'package:apparule/src/features/feed/presentation/post_detail_view_model.d
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
+import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
@@ -31,14 +34,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 ///   · the curated feeds, Explore and the Discover Reels,
 ///   · Reels (every tab),
 ///   · every post detail, comment list and comment sheet,
-///   · the story groups,
-///   · profiles (public and own), follow lists and the following set,
+///   · the story groups and an own story's viewers,
+///   · profiles (public and own) with their Reels, Reposts and Tagged tabs,
+///     follow lists and the following set, and an ad's advertiser line,
 ///   · notifications and their unread dot,
-///   · the inbox, requests, the unread count, recipients and group info,
+///   · the inbox, requests, the unread count, recipients, group info and a
+///     look shared in a chat,
 ///   · runways, the runway rail, events, event pages, guest lists, fashion
 ///     weeks and the live looks,
 ///   · the Blocked Accounts list.
-/// The fan-out test pins this list; extending it means extending the test.
+/// The fan-out test pins this list, and block_fan_out_coverage_test.dart
+/// fails on any provider that reads other people's content and is neither
+/// here, derived from one here, nor named there as the viewer's own.
 ///
 /// The shell keeps every branch mounted and Riverpod pauses, never disposes,
 /// their providers, so a block that refreshed only its own screen would leave
@@ -76,8 +83,11 @@ class BlockActions extends Notifier<void> {
       ..invalidate(commentsViewModelProvider)
       ..invalidate(commentsForProvider)
       ..invalidate(storyGroupProvider)
+      ..invalidate(storyViewersProvider)
       ..invalidate(publicProfileViewModelProvider)
       ..invalidate(profileViewModelProvider)
+      ..invalidate(profileTilesProvider)
+      ..invalidate(adAdvertiserLineProvider)
       ..invalidate(followListProvider)
       ..invalidate(viewerFollowingSetProvider)
       ..invalidate(notificationsViewModelProvider)
@@ -87,6 +97,7 @@ class BlockActions extends Notifier<void> {
       ..invalidate(messagesUnreadCountProvider)
       ..invalidate(messagePeopleProvider)
       ..invalidate(groupInfoProvider)
+      ..invalidate(sharedPostProvider)
       ..invalidate(runwaysProvider)
       ..invalidate(runwayRailProvider)
       ..invalidate(eventsListProvider)

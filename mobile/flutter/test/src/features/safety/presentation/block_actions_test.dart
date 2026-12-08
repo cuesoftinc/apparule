@@ -2,6 +2,8 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_conversations.dart';
 import 'package:apparule/src/core/sample/sample_events.dart';
+import 'package:apparule/src/core/ui/profile_tabs.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
@@ -15,9 +17,11 @@ import 'package:apparule/src/features/feed/presentation/post_detail_view_model.d
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
+import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
@@ -53,13 +57,11 @@ Future<void> _settle() =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late BlockingServer server;
   late BlockingSafety safety;
   late ProviderContainer container;
 
   setUp(() {
     final world = BlockingWorld();
-    server = world.server;
     safety = world.safety;
     container = ProviderContainer(
       overrides: fakeRepositoryOverrides(
@@ -70,9 +72,58 @@ void main() {
         conversationRepository: world.conversations,
         feedRepository: world.feed,
         safetyRepository: safety,
+        liveRepository: world.live,
+        eventRepository: world.events,
       ),
     );
     addTearDown(container.dispose);
+  });
+
+  test("a blocked host's events and live streams leave Events, Runways and "
+      'the rail, and come back after Unblock', () async {
+    container
+      ..listen(eventsListProvider, (_, _) {})
+      ..listen(runwaysProvider, (_, _) {});
+    final events = await container.read(eventsListProvider.future);
+    final host = events.first.host;
+    final hosted = <String>{
+      for (final e in events)
+        if (e.host == host) e.id,
+    };
+    final runways = await container.read(runwaysProvider.future);
+    final streamHost = runways.streams.first.host;
+    // Read before the block: both lists show the hosts.
+    expect(hosted, isNotEmpty);
+    expect(runways.streams.map((s) => s.host), contains(streamHost));
+
+    final actions = container.read(blockActionsProvider.notifier);
+    await actions.block(host);
+    await actions.block(streamHost);
+    await _settle();
+    expect(
+      (await container.read(
+        eventsListProvider.future,
+      )).map((e) => e.id).toSet().intersection(hosted),
+      isEmpty,
+      reason: "the blocked host's events still list",
+    );
+    expect(
+      (await container.read(
+        runwaysProvider.future,
+      )).streams.map((s) => s.host),
+      isNot(contains(streamHost)),
+    );
+    expect(
+      () => container.read(eventDetailProvider(hosted.first).future),
+      throwsA(isA<NotFoundError>()),
+    );
+
+    await actions.unblock(host);
+    await _settle();
+    expect(
+      (await container.read(eventsListProvider.future)).map((e) => e.id),
+      containsAll(hosted),
+    );
   });
 
   test('a block takes the person off every mounted list at once, and an '
@@ -297,6 +348,47 @@ void main() {
     );
   });
 
+  test("the own profile's Reposts and Tagged tabs drop the blocked "
+      "designer's looks, and get them back after Unblock", () async {
+    const me = 'kiki.adeyemi';
+    ProfileTilesKey key(ProfileTab tab) => (username: me, tab: tab);
+    container
+      ..listen(profileTilesProvider(key(ProfileTab.reposts)), (_, _) {})
+      ..listen(profileTilesProvider(key(ProfileTab.tagged)), (_, _) {});
+    final home = await container.read(homeFeedViewModelProvider.future);
+    final designer = home.posts
+        .firstWhere((p) => p.designer.username != me)
+        .designer
+        .username;
+    final theirs = <String>{
+      for (final p in home.posts)
+        if (p.designer.username == designer) p.id,
+    };
+    Future<Set<String>> ids(ProfileTab tab) async => <String>{
+      for (final t in await container.read(
+        profileTilesProvider(key(tab)).future,
+      ))
+        t.id,
+    };
+    const reposts = ProfileTab.reposts;
+    const tagged = ProfileTab.tagged;
+
+    // Read before the block, so their absence later is the block.
+    expect(await ids(reposts), containsAll(theirs));
+    expect(await ids(tagged), containsAll(theirs));
+
+    final actions = container.read(blockActionsProvider.notifier);
+    await actions.block(designer);
+    await _settle();
+    expect((await ids(reposts)).intersection(theirs), isEmpty);
+    expect((await ids(tagged)).intersection(theirs), isEmpty);
+
+    await actions.unblock(designer);
+    await _settle();
+    expect(await ids(reposts), containsAll(theirs));
+    expect(await ids(tagged), containsAll(theirs));
+  });
+
   test('every surface the post-block step declares re-reads on a block and '
       'on an unblock', () async {
     final home = await container.read(homeFeedViewModelProvider.future);
@@ -324,6 +416,17 @@ void main() {
       'story group': storyGroupProvider(target),
       'public profile': publicProfileViewModelProvider(target),
       'own profile': profileViewModelProvider,
+      'own profile Reels': profileTilesProvider(
+        (username: target, tab: ProfileTab.reels),
+      ),
+      'own profile Reposts': profileTilesProvider(
+        (username: target, tab: ProfileTab.reposts),
+      ),
+      'own profile Tagged': profileTilesProvider(
+        (username: target, tab: ProfileTab.tagged),
+      ),
+      'story viewers': storyViewersProvider(post.id),
+      'ad advertiser line': adAdvertiserLineProvider(target),
       'follow list': followListProvider(
         username: target,
         kind: FollowListKind.followers,
@@ -336,6 +439,7 @@ void main() {
       'unread count': messagesUnreadCountProvider,
       'people': messagePeopleProvider(''),
       'group info': groupInfoProvider(group),
+      'shared look': sharedPostProvider(post.id),
       'runways': runwaysProvider,
       'runway rail': runwayRailProvider,
       'events': eventsListProvider,

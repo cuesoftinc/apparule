@@ -9,6 +9,8 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
@@ -72,6 +74,20 @@ class BlockingPosts extends PostRepositoryFake {
     return all.copyWith(posts: all.posts.where(_shown).toList());
   }
 
+  /// What the API answers for a profile's Reposts and Tagged tabs: other
+  /// designers' looks, less the ones by an account the viewer blocked
+  /// (glue_feed.go). The sample fake lists none, so these stand in.
+  Future<List<Post>> _othersLooks(String username) async => <Post>[
+    for (final p in await super.homeFeed())
+      if (p.designer.username != username && _shown(p)) p,
+  ];
+
+  @override
+  Future<List<Post>> repostsOf(String username) => _othersLooks(username);
+
+  @override
+  Future<List<Post>> taggedIn(String username) => _othersLooks(username);
+
   @override
   Future<List<PostComment>> comments(String postId) async =>
       (await super.comments(
@@ -121,6 +137,46 @@ class BlockingStories extends StoryRepositoryFake {
       (await super.tray()).where((e) => !server.hides(e.username)).toList();
 }
 
+/// Live streams as the API answers them: a blocked host's stream is gone
+/// from Live Now and reads as not found (flows/trust-safety.md §3).
+class BlockingLive extends LiveRepositoryFake {
+  BlockingLive(this.server);
+
+  final BlockingServer server;
+
+  @override
+  Future<List<LiveStream>> liveNow() async =>
+      (await super.liveNow()).where((s) => !server.hides(s.host)).toList();
+
+  @override
+  Future<LiveStream> stream(String id) async {
+    final s = await super.stream(id);
+    if (server.hides(s.host)) throw NotFoundError('Stream not found: $id');
+    return s;
+  }
+}
+
+/// Events as the API answers them: a blocked host's events leave every list
+/// and read as not found.
+class BlockingEvents extends EventRepositoryFake {
+  BlockingEvents(this.server);
+
+  final BlockingServer server;
+
+  @override
+  Future<List<Event>> events({String? fashionWeekId}) async =>
+      (await super.events(
+        fashionWeekId: fashionWeekId,
+      )).where((e) => !server.hides(e.host)).toList();
+
+  @override
+  Future<Event> event(String id) async {
+    final e = await super.event(id);
+    if (server.hides(e.host)) throw NotFoundError('Event not found: $id');
+    return e;
+  }
+}
+
 /// The inbox as the API answers it: a direct chat with a blocked person
 /// disappears for the blocker (flows/trust-safety.md §3).
 class BlockingConversations extends ConversationRepositoryFake {
@@ -149,6 +205,8 @@ class BlockingWorld {
     reels = BlockingReels(server);
     stories = BlockingStories(server);
     conversations = BlockingConversations(server);
+    live = BlockingLive(server);
+    events = BlockingEvents(server);
     feed = FeedRepositoryFake(
       posts: posts,
       reels: reels,
@@ -163,5 +221,7 @@ class BlockingWorld {
   late final BlockingReels reels;
   late final BlockingStories stories;
   late final BlockingConversations conversations;
+  late final BlockingLive live;
+  late final BlockingEvents events;
   late final FeedRepositoryFake feed;
 }
