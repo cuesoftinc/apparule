@@ -28,6 +28,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// A day as the parent's email and the web write it: 13 December 2026, in UTC.
+String consentDay(DateTime day) =>
+    DateFormat('d MMMM y', 'en').format(day.toUtc());
+
 /// The Settings value of a 13 to 17 account's parent approval.
 String parentConsentLabel(BuildContext context, ParentConsentStatus status) {
   final l10n = context.l10n;
@@ -285,8 +289,6 @@ class _ParentConsentBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    String day(DateTime d) => DateFormat.yMMMd(locale).format(d.toLocal());
     final (tone, message) = switch (status.state) {
       ParentConsentState.approved => (
         BannerTone.success,
@@ -312,10 +314,10 @@ class _ParentConsentBody extends StatelessWidget {
     final sentAt = status.sentAt;
     final expiresAt = status.expiresAt;
     final dateLine = status.waiting && !status.expired && expiresAt != null
-        ? l10n.parentConsentExpiresOn(day(expiresAt))
+        ? l10n.parentConsentExpiresOn(consentDay(expiresAt))
         : sentAt == null
         ? null
-        : l10n.parentConsentSentOn(day(sentAt));
+        : l10n.parentConsentSentOn(consentDay(sentAt));
 
     final declinedBy = status.declinedBy;
 
@@ -409,12 +411,12 @@ List<Widget> heldRows(
     AppFlatRow(
       icon: AppIcons.link,
       title: l10n.helpTermsRow,
-      onPressed: () => open('https://terms.cuesoft.io'),
+      onPressed: () => open(kTermsUrl),
     ),
     AppFlatRow(
       icon: AppIcons.lock,
       title: l10n.helpPrivacyRow,
-      onPressed: () => open('https://privacy.cuesoft.io'),
+      onPressed: () => open(kPrivacyUrl),
     ),
     AppSectionHead(l10n.settingsAccountSection),
     AppFlatRow(

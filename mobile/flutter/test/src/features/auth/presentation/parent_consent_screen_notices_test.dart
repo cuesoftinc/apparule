@@ -155,6 +155,7 @@ void main() {
     expect(flat.value, isNull);
     expect(flat.detail, startsWith('$long\n'));
     expect(flat.detail, contains('Sent '));
+    expect(flat.detail, matches(RegExp(r'\nSent \d{1,2} [A-Z][a-z]+ \d{4}$')));
     final text = find.descendant(of: row, matching: find.textContaining(long));
     final shown = tester.widget<Text>(text);
     expect(shown.maxLines, isNull);

@@ -23,6 +23,7 @@ import {
   useParentConsentResend,
 } from "@/controllers/use-parent-consent";
 import { NotificationRow } from "@/components/ui/NotificationRow";
+import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import type { Account } from "@/models";
 import { useToasts } from "../toast-context";
 import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
@@ -214,13 +215,13 @@ export function ParentApprovalView({
               <SettingsRow
                 icon={FileText}
                 title="Terms of Service"
-                href="https://terms.cuesoft.io"
+                href={TERMS_URL}
                 external
               />
               <SettingsRow
                 icon={Lock}
                 title="Privacy Policy"
-                href="https://privacy.cuesoft.io"
+                href={PRIVACY_NOTICE_URL}
                 external
               />
               <SectionHead>Account</SectionHead>

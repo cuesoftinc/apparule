@@ -26,6 +26,15 @@ import '../../../../helpers/pump_app.dart';
 void main() {
   final pinned = DateTime.utc(2026, 12, 7, 12);
 
+  test('a day reads as the email and the web write it, in UTC', () {
+    expect(consentDay(DateTime.utc(2026, 12, 8, 9)), '8 December 2026');
+    expect(consentDay(DateTime.utc(2026, 12, 13, 23, 30)), '13 December 2026');
+    expect(
+      consentDay(DateTime.parse('2026-12-14T00:30:00+01:00')),
+      '13 December 2026',
+    );
+  });
+
   Future<AgeConsentRepositoryFake> pump(
     WidgetTester tester,
     Widget screen, {
@@ -48,7 +57,9 @@ void main() {
       tester.element(find.byType(screen.runtimeType).first),
     );
     final repository =
-        container.read(ageConsentRepositoryProvider)
+        container.read(
+              ageConsentRepositoryProvider,
+            )
             as AgeConsentRepositoryFake;
     if (parent != null) {
       await tester.runAsync(() => repository.requestParentConsent(parent));
@@ -107,7 +118,9 @@ void main() {
       tester.element(find.byType(SettingsScreen).first),
     );
     final repository =
-        container.read(ageConsentRepositoryProvider)
+        container.read(
+              ageConsentRepositoryProvider,
+            )
             as AgeConsentRepositoryFake;
     await tester.runAsync(
       () => repository.requestParentConsent('mum@example.com'),
