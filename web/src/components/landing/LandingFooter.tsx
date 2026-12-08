@@ -57,7 +57,7 @@ export function LandingFooter({
                         }
                         className={clsx(
                           ty("body"),
-                          "block rounded-lg px-2 py-[11.5px] text-pretty",
+                          "block rounded-lg px-2 py-[11.5px] text-balance",
                           MOTION,
                           FOCUS,
                           "hover:bg-ln-accent-tint hover:text-ln-accent-pressed",
@@ -86,7 +86,10 @@ export function LandingFooter({
               href={legal.href}
               target="_blank"
               rel="noreferrer"
-              className={clsx("rounded-sm hover:text-ln-text", FOCUS)}
+              className={clsx(
+                "rounded-sm whitespace-nowrap hover:text-ln-text",
+                FOCUS,
+              )}
             >
               {legal.company}
             </a>
@@ -95,7 +98,10 @@ export function LandingFooter({
               href={legal.href}
               target="_blank"
               rel="noreferrer"
-              className={clsx("rounded-sm hover:text-ln-text", FOCUS)}
+              className={clsx(
+                "rounded-sm whitespace-nowrap hover:text-ln-text",
+                FOCUS,
+              )}
             >
               {legal.company}
             </a>

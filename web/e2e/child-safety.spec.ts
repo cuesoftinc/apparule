@@ -135,7 +135,7 @@ for (const { path, blocks } of PAGES)
             );
             expect(wrap.blocks).toBeGreaterThan(blocks);
             expect(wrap.footer).toBeGreaterThan(15);
-            expect(wrap.wrapped).toBeGreaterThan(3);
+            expect(wrap.wrapped).toBeGreaterThan(0);
             expect(wrap.lone).toEqual([]);
           } finally {
             await ctx.close();
