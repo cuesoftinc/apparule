@@ -7,7 +7,6 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Request an Outfit on an iPad (C84): the requested look fills one side of
@@ -113,7 +112,8 @@ class RequestPadLayout extends StatelessWidget {
 
 /// The confirmation after a request is sent, on an iPad: the requested
 /// look across the picture side of the window as on the steps, and beside
-/// it the check, what happens next, View Order and Back to Feed (C84).
+/// it the check, what happens next, and View Order beside Back to Feed
+/// (C84).
 class RequestSentPad extends StatelessWidget {
   const RequestSentPad({
     required this.title,
@@ -177,29 +177,27 @@ class RequestSentPad extends StatelessWidget {
                 style: type.body.copyWith(color: colors.textSecondary),
               ),
               const SizedBox(height: AppSpaceTokens.s32),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: kPadButtonMax),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: AppSpaceTokens.s12,
-                    children: <Widget>[
-                      Button(
-                        label: l10n.requestViewOrder,
-                        expand: true,
-                        onPressed: onViewOrder,
-                      ),
-                      Button(
-                        label: l10n.requestBackToFeed,
-                        kind: ButtonKind.secondary,
-                        expand: true,
-                        onPressed: onBackToFeed,
-                      ),
-                    ],
+              // The two ways on side by side across the pane, each well
+              // under a phone's full-width button.
+              Row(
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  Expanded(
+                    child: Button(
+                      label: l10n.requestViewOrder,
+                      expand: true,
+                      onPressed: onViewOrder,
+                    ),
                   ),
-                ),
+                  Expanded(
+                    child: Button(
+                      label: l10n.requestBackToFeed,
+                      kind: ButtonKind.secondary,
+                      expand: true,
+                      onPressed: onBackToFeed,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
