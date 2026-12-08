@@ -232,7 +232,7 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "Who Can Use Apparule",
-        body: "Ages, a parent or guardian’s agreement and the protections for ages 13 to 17.",
+        body: "Ages, asking a parent or guardian and the protections for ages 13 to 17.",
         href: `#${CHILD_SAFETY_SECTIONS.who}`,
       },
       {
@@ -280,7 +280,7 @@ export const CHILD_SAFETY_PAGE = {
     eyebrow: "Ages and Protections",
     title: "Who Can Use Apparule",
     subtitle:
-      "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree.",
+      "Apparule is for people 13 and over. Anyone 13 to 17 must confirm they have asked a parent or guardian.",
     ages: {
       title: "Ages",
       facts: [
@@ -290,7 +290,7 @@ export const CHILD_SAFETY_PAGE = {
         },
         {
           title: "13 to 17 confirm they asked a parent or guardian",
-          body: "Choosing “I am 13 to 17” asks them to tick “I have asked my parent or guardian” before they can go on.",
+          body: "Choosing “I am 13 to 17” asks for a parent or guardian’s email and a tick on “I have asked my parent or guardian” before they can go on.",
         },
         {
           title: "An under 18 account stays one",
@@ -333,7 +333,7 @@ export const CHILD_SAFETY_PAGE = {
       {
         icon: "shirt",
         title: "A Post, Story or Reel",
-        body: "In the feed, a story or a Reel:",
+        body: "On a post in the feed, a story, or a Reel in the Reels tab:",
         steps: [
           "Tap More (⋯) on the post, story or Reel.",
           "On a post, choose Report Post.",
@@ -381,7 +381,7 @@ export const CHILD_SAFETY_PAGE = {
         title: "Block Someone",
         body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told. Block them from whichever fits:",
         options: [
-          "After a report, tap Block when the Report sent sheet offers it.",
+          "After a report, tap Block (followed by their name) when the Report sent sheet offers it.",
           "In a one-to-one chat, open More options (⋯) and choose Block.",
         ],
         steps: [],

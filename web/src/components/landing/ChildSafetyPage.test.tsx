@@ -459,8 +459,9 @@ describe("Apparule Child Safety Standards", () => {
   });
 
   it("states the age step as the app and the API take it today", () => {
-    // 13 to 17 ticks that they asked a parent or guardian; the API stores the
-    // band with that tick, keeps no parent address and sends no email.
+    // 13 to 17 gives a parent or guardian's email and ticks that they asked;
+    // the API stores the band with that tick, keeps no parent address and
+    // sends no email, so the page says no parent agrees or is asked by us.
     const arb = ARB();
     expect(arb).toContain(
       '"ageSubtitle": "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree."',
@@ -469,9 +470,14 @@ describe("Apparule Child Safety Standards", () => {
     expect(arb).toContain(
       '"ageAskedParent": "I have asked my parent or guardian"',
     );
-    expect(
-      APP("src/features/auth/presentation/age_consent_screen.dart"),
-    ).toContain("AgeBand.teen => _address.isNotEmpty && _askedParent,");
+    expect(arb).toContain('"ageParentEmailLabel": "Parent or Guardian Email"');
+    const ageScreen = APP(
+      "src/features/auth/presentation/age_consent_screen.dart",
+    );
+    expect(ageScreen).toContain(
+      "AgeBand.teen => _address.isNotEmpty && _askedParent,",
+    );
+    expect(ageScreen).toContain("!_emailShape.hasMatch(_address)");
     const repo = APP("src/features/auth/data/age_consent_repository_api.dart");
     expect(repo).toContain(
       "<String, Object?>{'band': '13_17', 'parent_consent': true},",
@@ -481,11 +487,21 @@ describe("Apparule Child Safety Standards", () => {
       "if in.Band == repository.AgeBand13to17 && !in.ParentConsent {",
     );
     expect(CHILD_SAFETY_PAGE.who.subtitle).toBe(
-      "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree.",
+      "Apparule is for people 13 and over. Anyone 13 to 17 must confirm they have asked a parent or guardian.",
     );
     expect(fact("13 to 17 confirm they asked a parent or guardian")).toBe(
-      "Choosing “I am 13 to 17” asks them to tick “I have asked my parent or guardian” before they can go on.",
+      "Choosing “I am 13 to 17” asks for a parent or guardian’s email and a tick on “I have asked my parent or guardian” before they can go on.",
     );
+    expect(
+      CHILD_SAFETY_PAGE.contents.links.find(
+        (l) => l.title === "Who Can Use Apparule",
+      )?.body,
+    ).toBe(
+      "Ages, asking a parent or guardian and the protections for ages 13 to 17.",
+    );
+    // Nothing gets or checks a parent's agreement today.
+    if (!/parent_email/.test(repo))
+      expect(PAGE_TEXT).not.toMatch(/\bagree|agreement|consent/i);
     // Until the parent or guardian approval by emailed link ships, the page
     // promises no link, approval screen, hold, withdrawal or decline.
     if (!/parent_email/.test(repo))
@@ -529,6 +545,17 @@ describe("Apparule Child Safety Standards", () => {
       "In a chat, press and hold a message and choose Report.",
       "On a tablet, in a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
     ]);
+    // A Reel in the home feed has More (⋯) only when it is an ad; an organic
+    // one is reported from the Reels tab.
+    expect(APP(`${lib}/feed/presentation/home_screen.dart`)).toMatch(
+      /onMenu: ad == null\s+\? null\s+: \(\) => unawaited\(\s+showAdMenu\(/,
+    );
+    expect(APP(`${lib}/reels/presentation/reels_screen.dart`)).toContain(
+      "onMenu: () => unawaited(_menu(reel)),",
+    );
+    expect(way("A Post, Story or Reel")?.body).toBe(
+      "On a post in the feed, a story, or a Reel in the Reels tab:",
+    );
     expect(way("A Comment")?.body).toBe("Under a post or a Reel:");
     expect(way("A Comment")?.kinds).toEqual(["comment"]);
     expect(then("Block Someone")).toBe("");
@@ -567,7 +594,7 @@ describe("Apparule Child Safety Standards", () => {
       /if \(direct\)\s+MessageActionItem<_ChatMore>\(\s+icon: AppIcons\.block,\s+label: l10n\.chatBlockAction,/,
     );
     expect(options("Block Someone")).toEqual([
-      "After a report, tap Block when the Report sent sheet offers it.",
+      "After a report, tap Block (followed by their name) when the Report sent sheet offers it.",
       "In a one-to-one chat, open More options (⋯) and choose Block.",
     ]);
   });
