@@ -106,6 +106,24 @@ describe("NotificationsView", () => {
     expect(screen.queryByTestId("post-dialog")).toBeNull();
   });
 
+  it("with no row that opens a post there is no pane and no dead-end prompt", () => {
+    state = { notifications: [ROWS[1]!], loading: false, error: null };
+    render(<NotificationsView />);
+    expect(screen.queryByTestId("notifications-pane")).toBeNull();
+    expect(screen.queryByText(/select a notification/i)).toBeNull();
+    expect(screen.getByTestId("notifications-frame")).toHaveAttribute(
+      "data-paneless",
+      "true",
+    );
+  });
+
+  it("loading keeps the New head so the rows load in place", () => {
+    state = { notifications: [], loading: true, error: null };
+    render(<NotificationsView />);
+    expect(screen.getByTestId("notifications-list")).toHaveTextContent("New");
+    expect(screen.getByTestId("notifications-pane")).toBeInTheDocument();
+  });
+
   it("under 880 a post row opens the post dialog", async () => {
     wide = false;
     render(<NotificationsView />);

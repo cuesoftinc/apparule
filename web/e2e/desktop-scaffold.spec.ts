@@ -11,7 +11,11 @@
 // (`drillIn`) lacks one, or when an empty, error or no-access state is not
 // centred on both axes in the space left under the
 // header. To add a page: put it on the scaffold, then add its route and its
-// states to PAGES.
+// states to PAGES. Two dashboard pages are deliberately not in PAGES, as
+// their Figma masters are not the scaffold's content column: Home
+// (/dashboard, the 630 px feed column beside the 320 px side column, centred
+// as Instagram's) and Reels (/dashboard/reels, the full-room 9:16 player);
+// their layouts are locked by feed-desktop.spec.ts and reels.spec.ts.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const WIDTHS = [744, 834, 1024, 1280, 1440] as const;

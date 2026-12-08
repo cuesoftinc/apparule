@@ -130,6 +130,13 @@ export function weekCounts(week: FashionWeek): string {
   return `${r} ${r === 1 ? "runway" : "runways"} · ${e} ${e === 1 ? "event" : "events"}`;
 }
 
+/** The week has a runway or an event to show: the counts the card prints. */
+export function weekHasShows(week: FashionWeek): boolean {
+  const r = week.runway_count ?? week.runways?.length ?? 0;
+  const e = week.event_count ?? week.events?.length ?? 0;
+  return r + e > 0;
+}
+
 /** "42:18", or "1:02:18" past an hour. */
 export function liveDuration(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));

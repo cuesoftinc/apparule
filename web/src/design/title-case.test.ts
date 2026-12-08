@@ -2,8 +2,10 @@
 // Interface chrome is Title Case: every button and call to action reads
 // "Get Measured", never "Get measured"; articles, coordinating conjunctions
 // and prepositions stay lowercase unless first or last. Body copy,
-// placeholders, validation and empty-state titles stay sentence case and are
-// not scanned. Until 7 Dec 2026 only StatusPill and the Orders copy had a
+// placeholders, validation and empty-state titles stay sentence case: the
+// second scan below reads every plain title of an EmptyState, ErrorState and
+// the other state parts and fails on a Title Case one ("Select a
+// Notification" passed until 8 Dec 2026). Until 7 Dec 2026 only StatusPill and the Orders copy had a
 // case test, so a label written straight into a prop ("Get measured" on the
 // Vault empty state) or between <Button> tags passed; this scan reads every
 // such label in src. A sheet's or dialog's title is chrome too: "Post
@@ -241,5 +243,109 @@ describe("control labels are Title Case", () => {
     ]) {
       expect(caseFaults(good)).toEqual([]);
     }
+  });
+});
+
+/** The state parts whose title is an empty-state or error title. */
+const STATE_PARTS =
+  /<(EmptyState|ErrorState|StateBlock|StateMessage|AdsStateMessage|CreatorState|CapabilityState)\b/g;
+/** Names that keep their capital inside a sentence. */
+const PROPER = new Set([
+  "Apparule",
+  "Discover",
+  "Reels",
+  "Reel",
+  "Live",
+  "Google",
+  "Apple",
+  "iOS",
+  "Android",
+  "I",
+]);
+
+/** The plain `title="…"` of every state part, with its line. */
+function stateTitles(text: string): { label: string; line: number }[] {
+  const out: { label: string; line: number }[] = [];
+  const lineOf = (index: number) => text.slice(0, index).split("\n").length;
+  for (const m of text.matchAll(STATE_PARTS)) {
+    const tag = openingTag(text, m.index!);
+    const title = tag.match(/\btitle=(?:\{\s*)?(["'])([^"'{}]+)\1/);
+    // a template title reads with each placeholder as one word
+    const template = tag.match(/\btitle=\{\s*`([^`]*)`\s*\}/);
+    const label = title
+      ? title[2]!
+      : template
+        ? template[1]!.replace(/\$\{[^}]*\}/g, "x")
+        : null;
+    if (label) out.push({ label: label.trim(), line: lineOf(m.index!) });
+  }
+  return out;
+}
+
+/** The words after the first that a sentence would not capitalise. */
+function sentenceFaults(label: string): string[] {
+  return label
+    .replace(/[“”"()]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(1)
+    .map((w) => w.replace(/[.,:;!?…]+$/, ""))
+    .filter(
+      (w) =>
+        /^[A-Z][a-z]/.test(w) &&
+        !PROPER.has(w) &&
+        !PROPER.has(w.replace(/[’']s$/, "")),
+    );
+}
+
+describe("empty-state and error titles are sentence case", () => {
+  const titles = sources(SRC).flatMap((file) =>
+    stateTitles(readFileSync(file, "utf8")).map((t) => ({
+      ...t,
+      file: relative(SRC, file),
+    })),
+  );
+
+  it("reads the state titles", () => {
+    expect(titles.length).toBeGreaterThan(40);
+  });
+
+  it("a state title is one short line, never a sentence with a full stop", () => {
+    // the body line carries the sentence ("No events match this filter" over
+    // "Try another city or week.")
+    const faults = titles
+      .filter((t) => /\.\s*$/.test(t.label) && !/…$/.test(t.label))
+      .map((t) => `${t.file}:${t.line}: "${t.label}"`);
+    expect(faults).toEqual([]);
+  });
+
+  it("no state title is Title Case", () => {
+    const faults = titles
+      .map((t) => ({ ...t, words: sentenceFaults(t.label) }))
+      .filter((t) => t.words.length > 0)
+      .map((t) => `${t.file}:${t.line}: "${t.label}" (${t.words.join(", ")})`);
+    expect(faults).toEqual([]);
+  });
+
+  it("the scan catches a Title Case state title and passes a sentence", () => {
+    const probe = [
+      '<EmptyState\n  context="notifications"\n  title="Select a Notification"\n  line="x"\n/>',
+      '<ErrorState title="Couldn’t Load Events" onRetry={retry} />',
+      '<EmptyState context="reels" title="No Reels yet" />',
+      '<EmptyState\n  context="explore"\n  title={`No looks match “${q}”`}\n/>',
+    ].join("\n");
+    const found = stateTitles(probe).map((t) => t.label);
+    expect(found).toEqual([
+      "Select a Notification",
+      "Couldn’t Load Events",
+      "No Reels yet",
+      "No looks match “x”",
+    ]);
+    expect(found.map((l) => sentenceFaults(l))).toEqual([
+      ["Notification"],
+      ["Load", "Events"],
+      [],
+      [],
+    ]);
   });
 });

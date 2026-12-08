@@ -147,6 +147,25 @@ describe("useInbox", () => {
     await waitFor(() => expect(result.current.hasRequests).toBe(false));
   });
 
+  it("an empty Primary stays loading until Requests has answered", async () => {
+    let answerRequests: (v: unknown) => void = () => undefined;
+    repo.inbox.mockImplementation((folder: string) =>
+      folder === "requests"
+        ? new Promise((resolve) => (answerRequests = resolve))
+        : Promise.resolve({ items: [], next_cursor: null }),
+    );
+    const { result } = renderHook(() => useInbox("primary"));
+    await waitFor(() => expect(repo.inbox).toHaveBeenCalledWith("requests"));
+    // Primary has answered empty, Requests has not: nothing is drawn yet
+    expect(result.current.loading).toBe(true);
+    expect(result.current.hasRequests).toBeNull();
+    await act(async () => {
+      answerRequests({ items: [], next_cursor: null });
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.hasRequests).toBe(false);
+  });
+
   it("a Primary with conversations does not ask about Requests", async () => {
     const { result } = renderHook(() => useInbox("primary"));
     await waitFor(() => expect(result.current.loading).toBe(false));

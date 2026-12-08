@@ -107,6 +107,13 @@ export function ReelsScreen() {
   const [reportingReel, setReportingReel] = useState<string | null>(null);
   const commentButtonFocus = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  // The reel's own box: from 744 the comments sheet covers the reel it
+  // belongs to, never the window's centre (the room beside the rail).
+  const reelBoxRef = useRef<HTMLDivElement>(null);
+  const [sheetBox, setSheetBox] = useState<{
+    left: number;
+    width: number;
+  } | null>(null);
   const wheelLock = useRef(0);
   const phone = useMediaQuery("(max-width: 743px)");
   const sheetComments = useMediaQuery("(max-width: 959px)");
@@ -186,6 +193,18 @@ export function ReelsScreen() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [move, sheetComments, commentsOpen, closeComments]);
+
+  const sheetOverReel = commentsOpen && sheetComments && !phone;
+  useLayoutEffect(() => {
+    if (!sheetOverReel) return;
+    const measure = () => {
+      const r = reelBoxRef.current?.getBoundingClientRect();
+      setSheetBox(r && r.width > 0 ? { left: r.left, width: r.width } : null);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [sheetOverReel]);
 
   // Wheel steps once per gesture; the comments list keeps its own scroll.
   useLayoutEffect(() => {
@@ -283,7 +302,9 @@ export function ReelsScreen() {
     if (!phone) {
       stage = (
         <>
-          <div className="h-full min-w-0 shrink aspect-[9/16]">{stage}</div>
+          <div ref={reelBoxRef} className="h-full min-w-0 shrink aspect-[9/16]">
+            {stage}
+          </div>
           <div className="flex h-full shrink-0 flex-col justify-end">
             {actions}
           </div>
@@ -381,7 +402,16 @@ export function ReelsScreen() {
             <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/50" />
             <RadixDialog.Content
               aria-describedby={undefined}
-              className="fixed inset-x-0 bottom-0 z-40 h-[62dvh] md:mx-auto md:max-w-[560px]"
+              data-testid="reel-comments-sheet"
+              className={clsx(
+                "fixed bottom-0 z-40 h-[62dvh]",
+                phone || !sheetBox ? "inset-x-0" : null,
+              )}
+              style={
+                !phone && sheetBox
+                  ? { left: sheetBox.left, width: sheetBox.width }
+                  : undefined
+              }
             >
               <RadixDialog.Title className="sr-only">
                 Comments

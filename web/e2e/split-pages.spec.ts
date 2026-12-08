@@ -93,6 +93,56 @@ for (const width of [1024, 1280, 1440]) {
   }
 }
 
+for (const width of [744, 834, 1024, 1280, 1440]) {
+  test.describe(`${width} events loading`, () => {
+    if (touch(width)) test.use({ hasTouch: true });
+    test(`${width} Events: the row skeletons sit where the rows load`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(sizeFor(width));
+      await signIn(page);
+      const rows = (id: string) =>
+        page.evaluate((testId) => {
+          const pane = document.querySelector(
+            '[data-testid="events-list-pane"]',
+          )!;
+          return [...pane.querySelectorAll(`[data-testid="${testId}"]`)].map(
+            (el) => {
+              const r = el.getBoundingClientRect();
+              return { top: Math.round(r.top), height: Math.round(r.height) };
+            },
+          );
+        }, id);
+      const api = (u: URL) => u.pathname === "/api/mock/v1/events";
+      await page.route(api, () => undefined);
+      await page.goto("/dashboard/events");
+      await expect(page.getByTestId("events-skeleton")).toBeVisible();
+      const bones = await rows("event-row-skeleton");
+      await page.unroute(api);
+      await page.reload();
+      await expect(page.getByTestId("event-row").first()).toBeVisible();
+      const loaded = await rows("event-row");
+      expect(bones.length).toBeGreaterThan(1);
+      expect(loaded.length).toBeGreaterThan(1);
+      // the first row, its height and the pitch to the next line of rows
+      expect(Math.abs(bones[0]!.top - loaded[0]!.top)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(bones[0]!.height - loaded[0]!.height),
+      ).toBeLessThanOrEqual(1);
+      const across = width < 880 ? 2 : 1;
+      if (bones.length > across && loaded.length > across) {
+        expect(
+          Math.abs(
+            bones[across]!.top -
+              bones[0]!.top -
+              (loaded[across]!.top - loaded[0]!.top),
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+    });
+  });
+}
+
 test("1440 x 900: the event's primary action sits whole on the pane's foot", async ({
   page,
 }) => {
@@ -140,6 +190,8 @@ test("1440: a filtered week's counts match its pane, and its empty state leads o
     .getByTestId("fashion-week-card");
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("0 runways · 0 events");
+  // a week with nothing to show offers no View Shows, on the card as in the pane
+  await expect(card).not.toContainText("View Shows");
   const pane = page.getByTestId("fashion-week-pane");
   await expect(pane.getByText("No runways or events yet")).toBeVisible();
   await expect(

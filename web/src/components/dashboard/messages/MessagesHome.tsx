@@ -1,9 +1,10 @@
 "use client";
 
 // The right pane at /dashboard/messages: the "Your messages" prompt, or the
-// chat skeleton while the inbox is still loading. When the inbox beside it
-// shows a state (no requests, no matches, an error), the prompt's state area
-// starts where that state's area starts, so both blocks sit on one line.
+// chat skeleton while the inbox is still loading. The prompt's state area
+// always starts where the inbox's body starts (under its search and tabs),
+// so a state shown in the inbox sits on the prompt's line and the prompt
+// stays put when the inbox changes folder or filter.
 import clsx from "clsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Composer } from "./Composer";
@@ -19,9 +20,7 @@ function useInboxStateTop(listKey: string) {
     const pane = ref.current;
     const frame = pane?.closest("[data-messages-frame]");
     if (!pane || !frame) return;
-    const state = frame.querySelector(
-      "[data-messages-list] [data-messages-state]",
-    );
+    const state = frame.querySelector("[data-messages-list] [data-inbox-body]");
     const measure = () => {
       const own = pane.getBoundingClientRect();
       const r = state?.getBoundingClientRect();

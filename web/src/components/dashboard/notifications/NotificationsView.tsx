@@ -7,12 +7,17 @@
 // marked until the next visit (the mobile read model). From 880 the list
 // sits beside a pane that shows the post a row opened, the first post row
 // until another is chosen (the mobile expanded window); under 880 a post
-// row opens the post dialog. The split fills the content column edge to
-// edge: the pane is the post's own width (at most 470) on the content's
-// right edge, 32 px from the list, and the list takes the rest. Order rows open the order, payouts the
-// earnings, follows the follower's profile.
+// row opens the post dialog. The split is Orders' recipe: the list's rows
+// and the pane each keep a 16 px inset that bleeds past the content edge
+// they touch, 32 px apart, so the list's content ends 64 px from the pane's
+// and the pane's content ends on the content's right edge, as in Orders.
+// The pane is the post's own width (at most 470) and the list takes the
+// rest. With no row that opens a post there is no pane: the list fills the
+// column. Order rows open the order, payouts the earnings, follows the
+// follower's profile.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import clsx from "clsx";
 import type { Notification } from "@/models";
 import { useNotifications } from "@/controllers/use-notifications";
 import { usePost } from "@/controllers/use-post";
@@ -143,6 +148,8 @@ export function NotificationsView() {
   );
 
   const listless = !loading && (Boolean(error) || notifications.length === 0);
+  // Nothing for the pane to show: no pane, and no half-empty page.
+  const paneless = !loading && openPost === null;
 
   return (
     <AppPage fill={!listless}>
@@ -172,15 +179,33 @@ export function NotificationsView() {
       ) : (
         <div
           data-testid="notifications-frame"
-          className="flex min-h-0 w-full flex-1 pb-28 md:mt-6 md:pb-0 min-[880px]:grid min-[880px]:grid-cols-[minmax(320px,1fr)_minmax(0,470px)] min-[880px]:grid-rows-[minmax(0,1fr)] min-[880px]:gap-8"
+          data-paneless={paneless || undefined}
+          className={clsx(
+            "flex min-h-0 w-full flex-1 pb-28 md:mt-6 md:pb-0 min-[880px]:grid min-[880px]:grid-rows-[minmax(0,1fr)] min-[880px]:gap-8",
+            // the pane's track is its 470 post plus the 16 px inset it bleeds
+            paneless
+              ? "min-[880px]:grid-cols-1"
+              : "min-[880px]:grid-cols-[minmax(320px,1fr)_minmax(0,486px)]",
+          )}
         >
           <section
             aria-label="Notifications"
             data-testid="notifications-list"
-            className="w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:min-h-0 min-[880px]:w-[calc(100%+1rem)] min-[880px]:overflow-y-auto"
+            className={clsx(
+              "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:min-h-0 min-[880px]:overflow-y-auto",
+              paneless
+                ? "min-[880px]:w-[calc(100%+2rem)]"
+                : "min-[880px]:w-[calc(100%+1rem)]",
+            )}
           >
             {loading ? (
-              <ListSkeleton rows={8} />
+              <>
+                {/* the loaded list's first head, so its rows load in place */}
+                <div aria-hidden="true">
+                  <SectionHead>New</SectionHead>
+                </div>
+                <ListSkeleton rows={8} />
+              </>
             ) : (
               <>
                 {fresh.length > 0 ? (
@@ -198,25 +223,18 @@ export function NotificationsView() {
               </>
             )}
           </section>
-          <div
-            data-testid="notifications-pane"
-            className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:block"
-          >
-            {loading ? (
-              <PostCard skeleton />
-            ) : openPost ? (
-              <PostPane key={openPost} postId={openPost} />
-            ) : (
-              <div className="grid h-full place-items-center">
-                <EmptyState
-                  context="notifications"
-                  title="Select a Notification"
-                  line="Open a post from the list to see it here."
-                  ctaLabel=""
-                />
-              </div>
-            )}
-          </div>
+          {paneless ? null : (
+            <div
+              data-testid="notifications-pane"
+              className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:-mr-4 min-[880px]:block min-[880px]:px-4"
+            >
+              {loading || !openPost ? (
+                <PostCard skeleton />
+              ) : (
+                <PostPane key={openPost} postId={openPost} />
+              )}
+            </div>
+          )}
         </div>
       )}
       <PostDialog

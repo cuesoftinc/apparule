@@ -72,6 +72,20 @@ export const SPLIT_LIST =
   "min-[880px]:-mx-1 min-[880px]:w-[328px] min-[880px]:shrink-0 min-[880px]:overflow-y-auto min-[880px]:px-1 lg:w-[368px] xl:w-[408px]";
 
 /**
+ * Under 744 a live page that is one state keeps the phone column it had
+ * before the desktop pass (a screen-tall column, 40 px of foot, the state
+ * centred in what is left under the header, with no padding of its own), so
+ * the phone's empty and error blocks sit where the phone design draws them.
+ * From 744 these add nothing: the scaffold's AppPage and PageState rule.
+ */
+export const LIVE_PHONE_COLUMN = "max-md:min-h-screen max-md:pb-10";
+
+/** The scaffold's PageState, on the phone column above under 744. */
+export function LiveState({ children }: { children: ReactNode }) {
+  return <PageState className="max-md:py-0">{children}</PageState>;
+}
+
+/**
  * A page that is one state: the title row with the arrow back, then the
  * state centred in the space left, on every width.
  */
@@ -89,14 +103,14 @@ export function StatePage({
   children: ReactNode;
 }) {
   return (
-    <AppPage>
+    <AppPage className={LIVE_PHONE_COLUMN}>
       <div
         data-testid={testId}
         data-state={state}
         className="flex flex-1 flex-col"
       >
         <LivePageHeader title={title} back={back} />
-        <PageState>{children}</PageState>
+        <LiveState>{children}</LiveState>
       </div>
     </AppPage>
   );

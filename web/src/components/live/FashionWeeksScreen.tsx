@@ -11,11 +11,7 @@ import clsx from "clsx";
 import { Calendar } from "lucide-react";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import {
-  AppPage,
-  PageState,
-  PageToolbar,
-} from "@/components/dashboard/page-scaffold";
+import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useFashionWeek, useFashionWeeks } from "@/controllers/use-events";
@@ -28,7 +24,13 @@ import {
   SectionHead,
   TileGrid,
 } from "./live-parts";
-import { ItemTitleRow, LivePageHeader, SPLIT_LIST } from "./live-page";
+import {
+  ItemTitleRow,
+  LIVE_PHONE_COLUMN,
+  LivePageHeader,
+  LiveState,
+  SPLIT_LIST,
+} from "./live-page";
 
 const HOME = "/dashboard/fashion-weeks";
 
@@ -267,8 +269,13 @@ function WeekPane({
                 />
                 {week.events && week.events.length > 0 ? (
                   <ul
-                    // two rows across where the pane is wide enough
-                    className="mt-2 flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex xl:grid"
+                    // two rows across where the pane is wide enough, and
+                    // only with two or more: one row keeps the whole width
+                    className={clsx(
+                      "mt-2 flex flex-col",
+                      week.events.length > 1 &&
+                        "md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex xl:grid",
+                    )}
                     aria-label="Events"
                   >
                     {week.events.map((event) => (
@@ -319,7 +326,10 @@ export function FashionWeeksScreen({
   const chips = status === "loading" || (weeks !== null && !none);
 
   return (
-    <AppPage fill={!listless}>
+    <AppPage
+      fill={!listless}
+      className={listless ? LIVE_PHONE_COLUMN : undefined}
+    >
       <div
         data-testid="fashion-weeks"
         data-state={weeks ? (none ? "empty" : "ready") : status}
@@ -348,7 +358,7 @@ export function FashionWeeksScreen({
           ) : null}
         </div>
         {listless && status === "error" ? (
-          <PageState>
+          <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind={list.state.offline ? "offline" : "error"}
@@ -357,10 +367,10 @@ export function FashionWeeksScreen({
               actionLabel="Try Again"
               onAction={list.reload}
             />
-          </PageState>
+          </LiveState>
         ) : null}
         {listless && none ? (
-          <PageState>
+          <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind="empty"
@@ -370,10 +380,10 @@ export function FashionWeeksScreen({
               actionLabel="Browse Events"
               actionHref="/dashboard/events"
             />
-          </PageState>
+          </LiveState>
         ) : null}
         {listless && unmatched ? (
-          <PageState>
+          <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind="empty"
@@ -383,7 +393,7 @@ export function FashionWeeksScreen({
               actionLabel="Show All Fashion Weeks"
               onAction={() => setFilter("all")}
             />
-          </PageState>
+          </LiveState>
         ) : null}
         {listless ? null : (
           <div

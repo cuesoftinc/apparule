@@ -5,8 +5,11 @@
 // add the rail's half width, `left-[calc(50%+var(--rail-half))]`
 // (globals.css sets --rail-half to 36 px where the rail is drawn and 0
 // elsewhere); a plain `left-1/2` on a fixed, vertically centred layer is
-// refused everywhere in src. Layers that cover the whole window (the story
-// viewer, the live room) centre with flex and are not affected.
+// refused everywhere in src, and so is a fixed layer spanning the window
+// (`inset-x-0`) that centres itself with `mx-auto` (the Reels comments sheet
+// sat 36 px off the room until 8 Dec 2026). Layers that cover the whole
+// window (the story viewer, the live room) centre with flex and are not
+// affected.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -43,6 +46,12 @@ function windowCentred(files: { name: string; text: string }[]) {
         const fixed = /(^|[\s"'`:])fixed(\s|["'`])/.test(near);
         if (has(/^(md:)?left-1\/2$/) && has(/^(md:)?top-1\/2$/) && fixed) {
           found.push(`${name}:${i + 1}`);
+        } else if (
+          has(/^fixed$/) &&
+          has(/^inset-x-0$/) &&
+          has(/^(\w+:)?mx-auto$/)
+        ) {
+          found.push(`${name}:${i + 1}`);
         }
       }
     });
@@ -71,5 +80,21 @@ describe("dialogs centre beside the rail", () => {
       "left-[calc(50%+var(--rail-half))]",
     );
     expect(windowCentred([{ name: "Sheet.tsx", text: after }])).toEqual([]);
+  });
+
+  it("the scan catches the pre-fix Reels comments sheet", () => {
+    const before =
+      'className="fixed inset-x-0 bottom-0 z-40 h-[62dvh] md:mx-auto md:max-w-[560px]"';
+    expect(windowCentred([{ name: "ReelsScreen.tsx", text: before }])).toEqual([
+      "ReelsScreen.tsx:1",
+    ]);
+    expect(
+      windowCentred([
+        {
+          name: "ReelsScreen.tsx",
+          text: '"fixed bottom-0 z-40 h-[62dvh]",\n"inset-x-0",',
+        },
+      ]),
+    ).toEqual([]);
   });
 });

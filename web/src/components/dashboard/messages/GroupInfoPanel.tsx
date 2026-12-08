@@ -275,9 +275,11 @@ export function GroupInfoPanel({
                     onSelect={() => onRemove(m.account.id)}
                   />
                 </Popover>
-              ) : (
+              ) : viewerIsOwner ? (
+                // the options column only exists for the group's owner, so
+                // for everyone else the rows end on the switch's edge
                 <span className="size-11 shrink-0" aria-hidden="true" />
-              )}
+              ) : null}
             </li>
           ))}
         </ul>

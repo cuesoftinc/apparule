@@ -3,7 +3,8 @@
 // Inbox controller (DM1, DM2): one folder at a time, a quiet refresh every 15 s
 // while the screen is open (api.md §2.5: the poll the app falls back to), the
 // unread counts for the Requests dot, and whether Requests holds anything at
-// all while Primary is empty. A folder's answer that lands after the person
+// all while Primary is empty (an empty Primary waits for that answer, so the
+// page draws its layout once). A folder's answer that lands after the person
 // has switched folders is dropped.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InboxItem, UnreadCounts } from "@/models";
@@ -36,25 +37,43 @@ export function useInbox(folder: InboxFolder) {
 
   const load = useCallback(() => {
     const current = () => shown.current === folder;
-    const probeRequests = (primaryEmpty: boolean) => {
-      if (!primaryEmpty) return Promise.resolve();
-      return messagesRepo.inbox("requests").then(
-        (page) => current() && setHasRequests(page.items.length > 0),
-        () => current() && setHasRequests(null),
-      );
-    };
     return Promise.all([
       messagesRepo.inbox(folder).then(
         (page) => {
           if (!current()) return;
-          setState({
-            folder,
-            items: page.items,
-            failed: false,
-            next: page.next_cursor,
-          });
-          if (folder === "requests") setHasRequests(page.items.length > 0);
-          return probeRequests(folder === "primary" && page.items.length === 0);
+          const commit = () => {
+            if (!current()) return;
+            setState({
+              folder,
+              items: page.items,
+              failed: false,
+              next: page.next_cursor,
+            });
+          };
+          if (folder === "requests") {
+            setHasRequests(page.items.length > 0);
+            commit();
+            return;
+          }
+          if (page.items.length > 0) {
+            commit();
+            return;
+          }
+          // An empty Primary is shown only once Requests has answered (in
+          // one render with it): until then the inbox stays loading, so a
+          // new account never sees the two panes and then the bare page.
+          return messagesRepo.inbox("requests").then(
+            (requests) => {
+              if (!current()) return;
+              setHasRequests(requests.items.length > 0);
+              commit();
+            },
+            () => {
+              if (!current()) return;
+              setHasRequests(null);
+              commit();
+            },
+          );
         },
         () => {
           if (!current()) return;

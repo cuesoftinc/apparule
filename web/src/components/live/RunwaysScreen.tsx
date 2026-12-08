@@ -18,11 +18,10 @@ import { useRunways, type RunwaysData } from "@/controllers/use-live";
 import {
   AppPage,
   PageBody,
-  PageState,
   PageToolbar,
 } from "@/components/dashboard/page-scaffold";
 import { FashionWeekCard, LiveTile, SectionHead, TileGrid } from "./live-parts";
-import { LivePageHeader } from "./live-page";
+import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 
 type Filter = "all" | "live" | "upcoming" | "replays";
 
@@ -255,7 +254,11 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
     state.data.weeks.length === 0;
 
   return (
-    <AppPage>
+    <AppPage
+      className={
+        state.status === "error" || noRunways ? LIVE_PHONE_COLUMN : undefined
+      }
+    >
       <div
         data-testid="runways"
         data-state={noRunways ? "empty" : state.status}
@@ -276,7 +279,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
           </>
         ) : null}
         {state.status === "error" ? (
-          <PageState>
+          <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind={state.offline ? "offline" : "error"}
@@ -285,15 +288,15 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
               actionLabel="Try Again"
               onAction={reload}
             />
-          </PageState>
+          </LiveState>
         ) : null}
         {noRunways && !liveOn ? (
-          <PageState>
+          <LiveState>
             <CapabilityState name="live" className="py-0" />
-          </PageState>
+          </LiveState>
         ) : null}
         {noRunways && liveOn ? (
-          <PageState>
+          <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind="empty"
@@ -303,7 +306,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
               actionLabel="Browse Fashion Weeks"
               actionHref="/dashboard/fashion-weeks"
             />
-          </PageState>
+          </LiveState>
         ) : null}
         {state.status === "ready" && !noRunways ? (
           <Loaded

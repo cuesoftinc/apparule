@@ -89,6 +89,12 @@ function SectionHead({
   );
 }
 
+// Under 744 Discover keeps its phone states where the phone design draws
+// them: the error centred in a 60vh box under the search, an empty state in
+// the flow under the Looks heading. From 744 the scaffold's PageState rules.
+const PHONE_ERROR = "max-md:min-h-[60vh] max-md:flex-none max-md:py-0";
+const PHONE_EMPTY = "max-md:flex-none max-md:justify-start max-md:py-0";
+
 export function ExploreView() {
   const router = useRouter();
   const explore = useExplore();
@@ -211,7 +217,7 @@ export function ExploreView() {
       </PageToolbar>
 
       {failed ? (
-        <PageState>
+        <PageState className={PHONE_ERROR}>
           <ErrorState
             master
             title={offline ? "You are offline" : "Couldn't load Discover"}
@@ -360,16 +366,17 @@ export function ExploreView() {
             </div>
           ) : explore.posts.length === 0 ? (
             searching ? (
-              <PageState>
+              <PageState className={PHONE_EMPTY}>
                 <EmptyState
                   context="explore"
-                  line={`No looks match “${explore.submitted}”. Try a style, a fabric or a city.`}
+                  title={`No looks match “${explore.submitted}”`}
+                  line="Try a style, a fabric or a city."
                   ctaLabel="Clear Search"
                   onCta={explore.clearSearch}
                 />
               </PageState>
             ) : (
-              <PageState>
+              <PageState className={PHONE_EMPTY}>
                 <EmptyState
                   context="explore"
                   line="No looks match these filters"
