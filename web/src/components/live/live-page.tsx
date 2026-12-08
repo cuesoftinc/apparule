@@ -51,15 +51,10 @@ export function LivePageHeader({
         title={title}
         hideOnPhone
         back={{ label: back.label, onBack: () => router.push(back.href) }}
-        actions={action ? <GhostEdge>{action}</GhostEdge> : undefined}
+        actions={action}
       />
     </>
   );
-}
-
-/** A ghost link at a row's right end: its label ends on the content edge. */
-export function GhostEdge({ children }: { children: ReactNode }) {
-  return <span className="-mr-2 flex">{children}</span>;
 }
 
 /**
