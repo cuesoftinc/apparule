@@ -14,9 +14,11 @@ import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useExplore } from "@/controllers/use-explore";
 import { useLiveBoard } from "@/controllers/use-live-board";
+import { useFxRates } from "@/controllers/use-fx-rates";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import {
   bandCurrencyFor,
+  priceCurrencies,
   chipLabel,
   chipSelection,
   CHIP_ORDER,
@@ -92,7 +94,9 @@ export function ExploreView() {
   const sentinel = useRef<HTMLDivElement>(null);
 
   const viewerCity = account?.profile_location?.city || null;
-  const bandCurrency = bandCurrencyFor(useViewerCurrency());
+  const viewerCurrency = useViewerCurrency();
+  const rates = useFxRates();
+  const bandCurrency = bandCurrencyFor(viewerCurrency, rates);
   const lit = chipSelection(explore.filters);
   const searching = explore.submitted !== null;
   const { loadMore, caughtUp, loading, loadingMore } = explore;
@@ -368,6 +372,8 @@ export function ExploreView() {
         cities={cities}
         viewerCity={viewerCity}
         bandCurrency={bandCurrency}
+        currencies={priceCurrencies(rates, viewerCurrency)}
+        rates={rates}
         onApply={explore.setFilters}
       />
 

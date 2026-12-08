@@ -3,6 +3,8 @@
 // grid on the client as the phone app does; Fits You and Near Me rank
 // through `GET /explore?near_me` (never a gate).
 import type { Post } from "@/models";
+import type { FxTable } from "@/models/entities/fx";
+import { currencyExponent } from "./format";
 
 export type ExploreCategory = "all" | "women" | "men" | "ankara" | "asoOke";
 export type PriceBand = "budget" | "mid" | "premium";
@@ -73,21 +75,59 @@ export const CATEGORY_TAGS: Record<
   asoOke: new Set(["asooke"]),
 };
 
-/** The currencies the price band offers, in the order the dialog draws them. */
-export const PRICE_CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS"] as const;
+/**
+ * The currency GET /explore's price bands are read in, and their edges in its
+ * minor units (api.md §5: budget under 25,000, mid up to 100,000, premium
+ * above). A contract fact, never anyone's default: every other currency's
+ * edges are these at the API's exchange rates, as on the phone.
+ */
+const API_BANDS: { currency: string; edges: readonly [number, number] } = {
+  currency: "NGN",
+  edges: [2_500_000, 10_000_000],
+};
+
+/** [value] rounded to two significant figures. */
+function twoFigures(value: number): number {
+  if (value <= 0) return 0;
+  const step = 10 ** (Math.floor(Math.log10(value)) - 1);
+  return Math.round(value / step) * step;
+}
 
 /**
- * Band edges in minor units: below the first is budget, from the first up to
- * the second is mid, above the second is premium. Naira follows the API; the
- * rest are Apparule's own until the C37 rate table lands (D93).
+ * Band edges in [currency]'s minor units: below the first is budget, from the
+ * first up to the second is mid, above the second is premium. The API's edges
+ * at [rates], two significant figures; null while the rates are unknown or
+ * [currency] has none.
  */
-export const BAND_EDGES: Record<string, readonly [number, number]> = {
-  NGN: [2_500_000, 10_000_000],
-  USD: [50_000, 150_000],
-  GBP: [40_000, 120_000],
-  EUR: [100_000, 300_000],
-  GHS: [150_000, 500_000],
-};
+export function bandEdges(
+  currency: string,
+  rates: FxTable | null,
+): readonly [number, number] | null {
+  const code = currency.trim().toUpperCase();
+  const from = rates?.perUnit[API_BANDS.currency];
+  const to = rates?.perUnit[code];
+  if (!from || !to) return null;
+  const convert = (minor: number) =>
+    Math.round(
+      twoFigures(
+        (minor / 10 ** currencyExponent(API_BANDS.currency)) * (from / to),
+      ) *
+        10 ** currencyExponent(code),
+    );
+  return [convert(API_BANDS.edges[0]), convert(API_BANDS.edges[1])];
+}
+
+/** The currencies the price row offers: every one the API's rates price, the viewer's own first. */
+export function priceCurrencies(
+  rates: FxTable | null,
+  viewer: string | null,
+): string[] {
+  const codes = Object.keys(rates?.perUnit ?? {});
+  const own = viewer?.toUpperCase() ?? null;
+  return own && codes.includes(own)
+    ? [own, ...codes.filter((c) => c !== own)]
+    : codes;
+}
 
 export const SORT_LABELS: Record<ExploreSort, string> = {
   bestMatch: "Best Match",
@@ -162,15 +202,21 @@ export function wantsProximity(f: DiscoverFilters): boolean {
   return f.fitsYou || f.nearMe;
 }
 
-/** The band currency the dialog starts on: the viewer's own when the band offers it. */
-export function bandCurrencyFor(viewer: string | null): string | null {
-  return viewer && (PRICE_CURRENCIES as readonly string[]).includes(viewer)
-    ? viewer
-    : null;
+/** The band currency the dialog starts on: the viewer's own when the API's rates price it. */
+export function bandCurrencyFor(
+  viewer: string | null,
+  rates: FxTable | null,
+): string | null {
+  const own = viewer?.toUpperCase() ?? null;
+  return own && rates?.perUnit[own] ? own : null;
 }
 
-function inBand(post: Post, f: DiscoverFilters): boolean {
-  const edges = f.currency ? BAND_EDGES[f.currency] : undefined;
+function inBand(
+  post: Post,
+  f: DiscoverFilters,
+  rates: FxTable | null,
+): boolean {
+  const edges = f.currency ? bandEdges(f.currency, rates) : null;
   if (
     f.band === null ||
     post.base_price_cents === null ||
@@ -189,11 +235,11 @@ function inBand(post: Post, f: DiscoverFilters): boolean {
 const priceKey = (post: Post, high: boolean): number =>
   post.base_price_cents ?? (high ? -1 : Number.MAX_SAFE_INTEGER);
 
-/** The posts the filters keep, ordered by sort; a search skips the category tags. */
+/** The posts the filters keep, ordered by sort; a search skips the category tags, and a band reads its edges at the API's rates. */
 export function applyFilters(
   posts: readonly Post[],
   f: DiscoverFilters,
-  { searching }: { searching: boolean },
+  { searching, rates }: { searching: boolean; rates: FxTable | null },
 ): Post[] {
   const tags = f.category ? CATEGORY_TAGS[f.category] : null;
   const kept = posts.filter(
@@ -202,7 +248,7 @@ export function applyFilters(
         tags === null ||
         post.style_tags.some((t) => tags.has(t))) &&
       (f.city === null || post.designer.city === f.city) &&
-      (f.band === null || inBand(post, f)),
+      (f.band === null || inBand(post, f, rates)),
   );
   switch (f.sort) {
     case "newest":
@@ -228,8 +274,9 @@ export function bandLabel(
   band: PriceBand,
   currency: string,
   money: (minor: number, currency: string) => string,
+  rates: FxTable | null,
 ): string | null {
-  const edges = BAND_EDGES[currency];
+  const edges = bandEdges(currency, rates);
   if (!edges) return null;
   if (band === "budget") return `Under ${money(edges[0], currency)}`;
   if (band === "mid") {

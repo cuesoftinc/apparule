@@ -31,7 +31,6 @@ import type {
 import { canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { CURRENCIES } from "@/lib/currencies.generated";
-import { BAND_EDGES } from "@/lib/discover-filters";
 import { MockApiError } from "./http";
 import { seedChat, type ChatState } from "./messages-store";
 import {
@@ -58,6 +57,15 @@ import {
   seedSaves,
 } from "./seed";
 import { uuid } from "@/lib/uuid";
+
+/** The API's own band table (api/common repository.PriceBandEdges), which this mock stands in for. */
+const API_BAND_EDGES: Record<string, readonly [number, number]> = {
+  NGN: [2_500_000, 10_000_000],
+  USD: [50_000, 150_000],
+  GBP: [40_000, 120_000],
+  EUR: [100_000, 300_000],
+  GHS: [150_000, 500_000],
+};
 
 const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
 
@@ -639,7 +647,7 @@ export class MockStore {
     if (tags && tags.length > 0) {
       posts = posts.filter((p) => tags.some((t) => p.style_tags.includes(t)));
     }
-    const edges = priceCurrency ? BAND_EDGES[priceCurrency] : undefined;
+    const edges = priceCurrency ? API_BAND_EDGES[priceCurrency] : undefined;
     if (priceBand && edges) {
       // A band is read in its own currency and matches only posts priced in
       // it; a band without a currency filters nothing (api.md §5).

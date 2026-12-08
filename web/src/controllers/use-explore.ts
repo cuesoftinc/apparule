@@ -16,6 +16,7 @@ import {
   type DiscoverFilters,
 } from "@/lib/discover-filters";
 import { useFeed } from "./use-feed";
+import { useFxRates } from "./use-fx-rates";
 
 const RECENT_KEY = "apparule.explore.recent";
 const RECENT_MAX = 5;
@@ -75,14 +76,18 @@ function readRecent(): RecentSearch[] {
 }
 
 /**
- * GET /explore's price filter: a band is sent with the currency it is read
- * in, and never without one (C72: none is assumed).
+ * GET /explore's query: the search and the proximity ranking. The price band
+ * narrows the loaded grid at the API's rates, as on the phone, so it is never
+ * sent with edges of its own (C72).
  */
-export function priceQuery(
+export function exploreQuery(
+  submitted: string | null,
   filters: DiscoverFilters,
-): Pick<ExploreFilters, "price_band" | "price_currency"> {
-  if (!filters.band || !filters.currency) return {};
-  return { price_band: filters.band, price_currency: filters.currency };
+): ExploreFilters {
+  return {
+    q: submitted ?? undefined,
+    near_me: wantsProximity(filters) || undefined,
+  };
 }
 
 export function useExplore() {
@@ -97,19 +102,20 @@ export function useExplore() {
   const [designersLoading, setDesignersLoading] = useState(false);
 
   const serverFilters: ExploreFilters = useMemo(
-    () => ({
-      q: submitted ?? undefined,
-      ...priceQuery(filters),
-      near_me: wantsProximity(filters) || undefined,
-    }),
+    () => exploreQuery(submitted, filters),
     [submitted, filters],
   );
 
   const feed = useFeed("explore", serverFilters);
+  const rates = useFxRates();
 
   const posts = useMemo(
-    () => applyFilters(feed.posts, filters, { searching: submitted !== null }),
-    [feed.posts, filters, submitted],
+    () =>
+      applyFilters(feed.posts, filters, {
+        searching: submitted !== null,
+        rates,
+      }),
+    [feed.posts, filters, submitted, rates],
   );
 
   // Designers section of the search-results state. Loading is armed in the

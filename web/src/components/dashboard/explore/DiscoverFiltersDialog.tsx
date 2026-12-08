@@ -12,11 +12,11 @@ import { Chip } from "@/components/ui/Chip";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/Switch";
 import { currencySymbol, formatMoney } from "@/lib/format";
+import type { FxTable } from "@/models/entities/fx";
 import {
   bandLabel,
   CHIP_LABELS,
   DEFAULT_FILTERS,
-  PRICE_CURRENCIES,
   SORT_LABELS,
   type DiscoverFilters,
   type ExploreCategory,
@@ -30,13 +30,14 @@ const CATEGORIES: Exclude<ExploreCategory, "all">[] = [
   "ankara",
   "asoOke",
 ];
-const CURRENCY_NAMES: Record<string, string> = {
-  NGN: "Naira",
-  USD: "Dollar",
-  GBP: "Pound",
-  EUR: "Euro",
-  GHS: "Cedi",
-};
+/** A currency's English name from the browser's own data, else its code. */
+function currencyName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 const BANDS: PriceBand[] = ["budget", "mid", "premium"];
 const SORTS = Object.keys(SORT_LABELS) as ExploreSort[];
 
@@ -67,6 +68,10 @@ export interface DiscoverFiltersDialogProps {
   viewerCity: string | null;
   /** The band currency a fresh draft starts on (the viewer's own); null leaves the pick to the viewer. */
   bandCurrency?: string | null;
+  /** The currencies the price row offers (the API's rates); none leaves the row out. */
+  currencies?: string[];
+  /** The API's rates the band edges are read at. */
+  rates?: FxTable | null;
   onApply: (filters: DiscoverFilters) => void;
 }
 
@@ -77,6 +82,8 @@ export function DiscoverFiltersDialog({
   cities,
   viewerCity,
   bandCurrency = null,
+  currencies = [],
+  rates = null,
   onApply,
 }: DiscoverFiltersDialogProps) {
   return (
@@ -94,6 +101,8 @@ export function DiscoverFiltersDialog({
           cities={cities}
           viewerCity={viewerCity}
           bandCurrency={bandCurrency}
+          currencies={currencies}
+          rates={rates}
           onApply={(next) => {
             onApply(next);
             onOpenChange(false);
@@ -109,12 +118,16 @@ function FiltersBody({
   cities,
   viewerCity,
   bandCurrency,
+  currencies,
+  rates,
   onApply,
 }: {
   initial: DiscoverFilters;
   cities: string[];
   viewerCity: string | null;
   bandCurrency: string | null;
+  currencies: string[];
+  rates: FxTable | null;
   onApply: (filters: DiscoverFilters) => void;
 }) {
   const [draft, setDraft] = useState<DiscoverFilters>(() =>
@@ -162,49 +175,51 @@ function FiltersBody({
         </div>
       </Section>
 
-      <Section title="Price">
-        <div
-          role="group"
-          aria-label="Currency"
-          className="flex flex-wrap gap-x-2 gap-y-5"
-        >
-          {PRICE_CURRENCIES.map((code) => (
-            <button
-              key={code}
-              type="button"
-              aria-label={CURRENCY_NAMES[code] ?? code}
-              aria-pressed={draft.currency === code}
-              onClick={() => set({ currency: code })}
-              className={
-                draft.currency === code
-                  ? "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill bg-accent px-2.5 text-caption font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
-                  : "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill border border-border bg-bg-elev px-2.5 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
-              }
-            >
-              <span aria-hidden>{currencySymbol(code)}</span>
-            </button>
-          ))}
-        </div>
-        {draft.currency ? (
-          <div className="flex flex-wrap gap-x-2 gap-y-5">
-            {BANDS.map((band) => {
-              const label = draft.currency
-                ? bandLabel(band, draft.currency, formatMoney)
-                : null;
-              return label ? (
-                <Chip
-                  key={band}
-                  label={label}
-                  kind={draft.band === band ? "selected" : "default"}
-                  onClick={() =>
-                    set({ band: draft.band === band ? null : band })
-                  }
-                />
-              ) : null;
-            })}
+      {currencies.length > 0 ? (
+        <Section title="Price">
+          <div
+            role="group"
+            aria-label="Currency"
+            className="flex flex-wrap gap-x-2 gap-y-5"
+          >
+            {currencies.map((code) => (
+              <button
+                key={code}
+                type="button"
+                aria-label={currencyName(code)}
+                aria-pressed={draft.currency === code}
+                onClick={() => set({ currency: code })}
+                className={
+                  draft.currency === code
+                    ? "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill bg-accent px-2.5 text-caption font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+                    : "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill border border-border bg-bg-elev px-2.5 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                }
+              >
+                <span aria-hidden>{currencySymbol(code)}</span>
+              </button>
+            ))}
           </div>
-        ) : null}
-      </Section>
+          {draft.currency ? (
+            <div className="flex flex-wrap gap-x-2 gap-y-5">
+              {BANDS.map((band) => {
+                const label = draft.currency
+                  ? bandLabel(band, draft.currency, formatMoney, rates)
+                  : null;
+                return label ? (
+                  <Chip
+                    key={band}
+                    label={label}
+                    kind={draft.band === band ? "selected" : "default"}
+                    onClick={() =>
+                      set({ band: draft.band === band ? null : band })
+                    }
+                  />
+                ) : null;
+              })}
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
 
       {cities.length > 0 ? (
         <Section title="City">

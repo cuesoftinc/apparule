@@ -20,6 +20,7 @@ import {
   useReelComments,
   type CommentAuthorSeed,
 } from "@/controllers/use-reel-comments";
+import { useFxRates } from "@/controllers/use-fx-rates";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { approxIn, formatAgoLong, formatMoney } from "@/lib/format";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
@@ -240,6 +241,7 @@ export function PostDetailView({
   const { showToast } = useToasts();
   const wide = useMediaQuery("(min-width: 768px)");
   const viewerCurrency = useViewerCurrency();
+  const rates = useFxRates();
   const me: CommentAuthorSeed | null = account
     ? {
         id: account.id,
@@ -288,7 +290,7 @@ export function PostDetailView({
     .join(" · ");
   const approx =
     post.base_price_cents !== null
-      ? approxIn(post.base_price_cents, post.currency, viewerCurrency)
+      ? approxIn(post.base_price_cents, post.currency, viewerCurrency, rates)
       : null;
 
   const sendComment = async () => {

@@ -2,6 +2,7 @@
 // numerals (design.md §2 Type); pair these with the `tnum` class.
 
 import { CURRENCIES, type CurrencyInfo } from "@/lib/currencies.generated";
+import type { FxTable } from "@/models/entities/fx";
 
 export interface MoneyOptions {
   /** Two currencies sharing a symbol on one screen: US$, CA$, A$ instead of a bare $. */
@@ -88,33 +89,24 @@ export function formatMoney(
   return `${minor < 0 ? MINUS : ""}${symbol}${number}`;
 }
 
-/** Static display rates to naira for the "about ₦1.2m" hint (not a quote). */
-const NAIRA_PER_UNIT: Record<string, number> = {
-  NGN: 1,
-  USD: 1500,
-  GBP: 1650,
-  EUR: 1750,
-  CAD: 1100,
-  GHS: 100,
-  KES: 12,
-  ZAR: 85,
-};
-
 /**
- * "about ₦1.2m": a price in another currency, in the viewer's own (C72);
- * null when the viewer's currency is unknown or the same, or a rate is missing.
+ * "about ₦1.2m": a price in another currency, in the viewer's own (C72), at
+ * the API's own rates (GET /fx-rates); null when the viewer's currency or the
+ * rates are unknown, both are the same, or a rate is missing, and then the
+ * price shows in its own currency alone.
  */
 export function approxIn(
   minor: number,
   from: string,
   to: string | null,
+  rates: FxTable | null,
 ): string | null {
-  if (!to) return null;
+  if (!to || !rates) return null;
   const source = normalize(from);
   const target = normalize(to);
   if (source === target) return null;
-  const fromRate = NAIRA_PER_UNIT[source];
-  const toRate = NAIRA_PER_UNIT[target];
+  const fromRate = rates.perUnit[source];
+  const toRate = rates.perUnit[target];
   if (!fromRate || !toRate) return null;
   const amount = ((minor / 10 ** currencyExponent(source)) * fromRate) / toRate;
   let symbol = currencySymbol(target);

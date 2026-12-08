@@ -18,14 +18,10 @@ const LIT = `${Q}(?:${CODES})${Q}`;
 const TABLES: Record<string, number> = {
   // The money table and the region table, generated from the contract.
   "src/lib/currencies.generated.ts": -1,
-  // Explore's band currencies and edges.
-  "src/lib/discover-filters.ts": 6,
-  // Static display rates for the "about ₦1.2m" hint.
-  "src/lib/format.ts": 8,
+  // The currency GET /explore's band edges are written in (a contract fact).
+  "src/lib/discover-filters.ts": 1,
   // The names the ads currency picker shows.
   "src/components/ads/ads-format.ts": 4,
-  // The names Discover's currency chips announce.
-  "src/components/dashboard/explore/DiscoverFiltersDialog.tsx": 5,
 };
 
 const SAMPLE = [/^src\/mocks\//, /\/fixtures\.ts$/, /^src\/app\/dev\//];

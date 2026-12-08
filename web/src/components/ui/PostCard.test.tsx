@@ -5,8 +5,16 @@ const viewerCurrency = vi.hoisted(() => ({ code: "NGN" as string | null }));
 vi.mock("@/controllers/use-viewer-currency", () => ({
   useViewerCurrency: () => viewerCurrency.code,
 }));
+const fx = vi.hoisted(() => ({
+  table: null as import("@/models/entities/fx").FxTable | null,
+}));
+vi.mock("@/controllers/use-fx-rates", () => ({ useFxRates: () => fx.table }));
 import { PostCard } from "./PostCard";
 import { fixturePost } from "./fixtures";
+import { readFxTable } from "@/models/entities/fx";
+import { MOCK_FX_RATES } from "@/mocks/fx-rates";
+
+fx.table = readFxTable(MOCK_FX_RATES);
 
 describe("PostCard (§3 anatomy + §8.2)", () => {
   it("renders the full anatomy: header, media, actions, count, caption, CTA, timestamp", () => {
@@ -167,6 +175,21 @@ describe("PostCard (Figma Feed Post)", () => {
     viewerCurrency.code = null;
     render(<PostCard post={post} />);
     expect(screen.queryByText(/^about /)).not.toBeInTheDocument();
+    viewerCurrency.code = "NGN";
+  });
+
+  it("the hint reads the API's own rates, and is absent until they are known", () => {
+    const post = { ...fixturePost, currency: "GBP", base_price_cents: 72000 };
+    viewerCurrency.code = "USD";
+    fx.table = { base: "NGN", perUnit: { NGN: 1, USD: 1500, GBP: 2000 } };
+    const { unmount } = render(<PostCard post={post} />);
+    expect(screen.getByText("about $960")).toBeInTheDocument();
+    unmount();
+    fx.table = null;
+    render(<PostCard post={post} />);
+    expect(screen.getByText("£720")).toBeInTheDocument();
+    expect(screen.queryByText(/^about /)).not.toBeInTheDocument();
+    fx.table = readFxTable(MOCK_FX_RATES);
     viewerCurrency.code = "NGN";
   });
 

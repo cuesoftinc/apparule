@@ -27,8 +27,16 @@ const viewerCurrency = vi.hoisted(() => ({ code: "NGN" as string | null }));
 vi.mock("@/controllers/use-viewer-currency", () => ({
   useViewerCurrency: () => viewerCurrency.code,
 }));
+const fx = vi.hoisted(() => ({
+  table: null as import("@/models/entities/fx").FxTable | null,
+}));
+vi.mock("@/controllers/use-fx-rates", () => ({ useFxRates: () => fx.table }));
 import { PostDetailView } from "./PostDetailView";
+import { readFxTable } from "@/models/entities/fx";
+import { MOCK_FX_RATES } from "@/mocks/fx-rates";
 import { ToastProvider } from "../toast-context";
+
+fx.table = readFxTable(MOCK_FX_RATES);
 
 const post: Post = {
   id: "post-1",
