@@ -2,9 +2,10 @@
 
 // Branded error boundary — the token-styled counterpart to not-found.tsx
 // (system QA: an uncaught render error previously fell through to Next's
-// unstyled default). Retry re-renders the segment; the quiet link goes home.
-import Link from "next/link";
+// unstyled default). Retry re-renders the segment; the quiet link goes home:
+// a signed-in visitor to their feed, anyone else to the landing page.
 import { AlertTriangle } from "lucide-react";
+import { AppHomeLink } from "@/components/auth/AppHomeLink";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
 
@@ -34,12 +35,9 @@ export default function ErrorPage({
         <Button kind="gradient-primary" onClick={() => reset()}>
           Try Again
         </Button>
-        <Link
-          href="/"
-          className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-card border border-border bg-bg-elev px-4 text-[15px] font-bold text-text transition-[background-color,transform] duration-120 ease-standard hover:bg-hover active:scale-[0.98] active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
-        >
+        <AppHomeLink className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-card border border-border bg-bg-elev px-4 text-[15px] font-bold text-text transition-[background-color,transform] duration-120 ease-standard hover:bg-hover active:scale-[0.98] active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100">
           Back Home
-        </Link>
+        </AppHomeLink>
       </div>
     </main>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-// The way home from a page that is not the app's (the 404): a signed-in
+// The way home from the 404 and the error page: a signed-in
 // visitor goes back to their feed, anyone else to the landing page.
 import type { ReactNode } from "react";
 import Link from "next/link";
