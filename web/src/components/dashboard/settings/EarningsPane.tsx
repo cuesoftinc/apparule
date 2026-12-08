@@ -8,9 +8,8 @@ import { BarChart3, Bell, ChevronRight, CircleAlert } from "lucide-react";
 import { payoutsAvailable, type EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
-import { Button } from "@/components/ui/Button";
 import { formatMoney, moneyOptionsFor } from "@/lib/format";
-import { Bone, PaneError, PaneHeader } from "./PaneParts";
+import { Bone, DesignerOnlyState, PaneError, PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 
 const PAYOUT_HREF = "/dashboard/settings/payout";
@@ -187,18 +186,11 @@ export function EarningsPane() {
       {loading ? (
         <EarningsSkeleton />
       ) : errorCode === "designer_profile_required" ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-          <p className="text-body text-text-2">
-            Earnings are for designer profiles. Become a designer to start
-            earning.
-          </p>
-          <Button
-            kind="gradient-primary"
-            onClick={() => router.push("/dashboard/settings/designer")}
-          >
-            Become a Designer
-          </Button>
-        </div>
+        <DesignerOnlyState
+          icon={BarChart3}
+          line="Earnings are for designer profiles. Become a designer to start earning."
+          onBecome={() => router.push("/dashboard/settings/designer")}
+        />
       ) : error || !earnings ? (
         <PaneError
           title="Couldn't load earnings"

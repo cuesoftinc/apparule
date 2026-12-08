@@ -29,11 +29,22 @@ function renderGrid(props: Partial<ProfileGridProps>) {
 }
 
 describe("ProfileGrid states", () => {
-  it("loading draws six skeleton tiles and marks the panel busy", () => {
+  it("loading draws two rows of skeleton tiles at every column count and marks the panel busy", () => {
     renderGrid({ state: { status: "loading" } });
+    const tiles = [
+      ...screen.getByTestId("profile-grid-skeleton").querySelectorAll("li"),
+    ];
+    // 3 columns: tiles 0-5; 4 from 1024: 0-7; 5 from 1280: 0-9
+    expect(tiles).toHaveLength(10);
+    expect(tiles.filter((li) => !li.className.includes("hidden"))).toHaveLength(
+      6,
+    );
     expect(
-      screen.getByTestId("profile-grid-skeleton").querySelectorAll("li"),
-    ).toHaveLength(6);
+      tiles.filter((li) => li.className === "hidden lg:block"),
+    ).toHaveLength(2);
+    expect(
+      tiles.filter((li) => li.className === "hidden xl:block"),
+    ).toHaveLength(2);
     expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-busy", "true");
   });
 

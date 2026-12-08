@@ -181,10 +181,27 @@ describe("SettingsFrame", () => {
         <p>pane body</p>
       </SettingsFrame>,
     );
-    expect(
-      screen.queryByRole("heading", { level: 1, name: "Settings" }),
-    ).not.toBeInTheDocument();
+    // The page title stays for 880 and up (list beside the pane) and is
+    // hidden under 880, where the pane is the page.
+    const title = screen.getByRole("heading", { level: 1, name: "Settings" });
+    expect(title.closest("header")?.parentElement).toHaveClass(
+      "hidden",
+      "min-[880px]:flex",
+    );
     expect(screen.getByText("pane body")).toBeInTheDocument();
+  });
+
+  it("the page title has one h1 and the rail opens it with no back arrow from 744", () => {
+    pathname = "/dashboard/settings";
+    render(
+      <SettingsFrame>
+        <p>pane body</p>
+      </SettingsFrame>,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Back to profile" })).toHaveClass(
+      "md:hidden",
+    );
   });
 
   it("loading at the index shows the Settings placeholder skeleton", () => {

@@ -4,13 +4,20 @@
 // post sees why it is hidden, where its review stands and what happens next.
 // Loading, error and no-access (anyone but the owner) have their own frames.
 import clsx from "clsx";
-import { Bell, ChevronLeft, Eye, Flag, type LucideIcon } from "lucide-react";
+import { Bell, Eye, Flag, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useReviewStatus } from "@/controllers/use-moderation";
 import { formatAgo } from "@/lib/format";
 import type { ReviewStatus } from "@/models";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
 import { DialogAction } from "../vault/DialogAction";
 import { Bone } from "../settings/PaneParts";
 import { BannerRow } from "./BannerRow";
@@ -41,12 +48,12 @@ function Actions({
   loading?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-stretch gap-[18px] pt-12">
+    <div className="flex flex-col items-stretch gap-[18px] pt-12 md:flex-row md:items-center md:gap-4 md:pt-8">
       <DialogAction
         kind={loading ? "secondary" : "primary"}
         size="xl"
         disabled={loading}
-        className="w-full"
+        className="w-full md:w-auto md:min-w-[240px]"
         onClick={onBack}
       >
         Back to Profile
@@ -55,7 +62,7 @@ function Actions({
         href={GUIDELINES_HREF}
         target="_blank"
         rel="noreferrer"
-        className="mx-auto inline-flex h-10 cursor-pointer items-center rounded-card px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
+        className="mx-auto inline-flex h-10 cursor-pointer items-center rounded-card px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:mx-0"
       >
         Read Community Guidelines
       </a>
@@ -69,7 +76,7 @@ function Skeleton() {
       role="status"
       aria-busy="true"
       aria-label="Loading"
-      className="flex flex-col pt-8"
+      className="flex flex-col pt-8 md:pt-0"
     >
       <Bone className="h-[74px] w-[min(353px,100%)] rounded-card" />
       <div className="flex items-center gap-4 pt-4">
@@ -88,74 +95,91 @@ function Skeleton() {
   );
 }
 
-function Status({ review }: { review: ReviewStatus }) {
+function Status({
+  review,
+  children,
+}: {
+  review: ReviewStatus;
+  /** The actions, under What Happens Next. */
+  children: ReactNode;
+}) {
   const stage = STAGES[review.step - 1] ?? STAGES[1];
   return (
-    <>
-      <BannerRow
-        tone="warn"
-        title="Your post is under review"
-        testId="review-banner"
-        className="mt-8"
-      >
-        {review.reason}
-      </BannerRow>
-      <div className="flex items-center gap-3 pt-4">
-        <span className="relative size-14 shrink-0 overflow-hidden rounded-card bg-border/40">
-          {review.thumb_url ? (
-            <Image
-              src={review.thumb_url}
-              alt=""
-              fill
-              sizes="56px"
-              className="object-cover"
-            />
-          ) : null}
-        </span>
-        <div className="flex min-w-0 flex-col">
-          <p className="text-body font-semibold text-text">{review.caption}</p>
-          <p className="text-micro text-text-2">
-            Posted {postedLabel(review.created_at)} · Hidden until reviewed
-          </p>
+    <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-x-12">
+      <div className="flex min-w-0 flex-col">
+        <BannerRow
+          tone="warn"
+          title="Your post is under review"
+          testId="review-banner"
+          className="mt-8 md:mt-0"
+        >
+          {review.reason}
+        </BannerRow>
+        <div className="flex items-center gap-3 pt-4">
+          <span className="relative size-14 shrink-0 overflow-hidden rounded-card bg-border/40 md:size-20">
+            {review.thumb_url ? (
+              <Image
+                src={review.thumb_url}
+                alt=""
+                fill
+                sizes="80px"
+                className="object-cover"
+              />
+            ) : null}
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <p className="text-body font-semibold text-text">
+              {review.caption}
+            </p>
+            <p className="text-micro text-text-2">
+              Posted {postedLabel(review.created_at)} · Hidden until reviewed
+            </p>
+          </div>
         </div>
-      </div>
-      <div
-        aria-hidden
-        className="flex gap-1.5 pt-4"
-        data-testid="review-progress"
-      >
-        {Array.from({ length: review.steps }, (_, i) => (
-          <span
-            key={i}
-            className={clsx(
-              "h-[3px] flex-1 rounded-pill",
-              i < review.step ? "bg-accent-start" : "bg-border",
-            )}
-          />
-        ))}
-      </div>
-      <p className="pt-2.5 text-caption text-text-2">
-        Step {review.step} of {review.steps} · {stage}
-      </p>
-      <h2 className="pt-5 text-body font-semibold text-text">
-        What Happens Next
-      </h2>
-      <ul className="flex flex-col gap-3 pt-3">
-        {NEXT.map(({ icon: Icon, text }) => (
-          <li key={text} className="flex items-center gap-3">
-            <Icon
-              size={20}
-              strokeWidth={1.5}
-              aria-hidden
-              className="shrink-0 text-text"
+        <div
+          aria-hidden
+          className="flex gap-1.5 pt-4"
+          data-testid="review-progress"
+        >
+          {Array.from({ length: review.steps }, (_, i) => (
+            <span
+              key={i}
+              className={clsx(
+                "h-[3px] flex-1 rounded-pill",
+                i < review.step ? "bg-accent-start" : "bg-border",
+              )}
             />
-            <span className="text-body text-text-2">{text}</span>
-          </li>
-        ))}
-      </ul>
-    </>
+          ))}
+        </div>
+        <p className="pt-2.5 text-caption text-text-2">
+          Step {review.step} of {review.steps} · {stage}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <h2 className="pt-5 text-body font-semibold text-text lg:pt-0 lg:font-display lg:text-title">
+          What Happens Next
+        </h2>
+        <ul className="flex flex-col gap-3 pt-3">
+          {NEXT.map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-center gap-3">
+              <Icon
+                size={20}
+                strokeWidth={1.5}
+                aria-hidden
+                className="shrink-0 text-text"
+              />
+              <span className="text-body text-text-2">{text}</span>
+            </li>
+          ))}
+        </ul>
+        {children}
+      </div>
+    </div>
   );
 }
+
+/** Under 744 a state sits where the phone screen drew it, under the header. */
+const PHONE_STATE = "max-md:items-stretch max-md:justify-start max-md:py-0";
 
 export function UnderReviewView({ postId }: { postId: string }) {
   const router = useRouter();
@@ -165,51 +189,52 @@ export function UnderReviewView({ postId }: { postId: string }) {
     router.push(account ? `/dashboard/${account.username}` : "/dashboard");
 
   return (
-    <div
-      data-testid="under-review"
-      className="mx-auto min-h-screen w-full max-w-[640px] px-5 pb-28 min-[640px]:px-0 md:pb-10"
-    >
-      <header className="relative flex h-[67px] items-end justify-center pb-2.5">
-        <button
-          type="button"
-          aria-label="Back to profile"
-          onClick={toProfile}
-          className="absolute left-0 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
-        >
-          <ChevronLeft size={24} aria-hidden />
-        </button>
-        <h1 className="text-body-lg font-semibold text-text">Under Review</h1>
-      </header>
-      {loading ? (
-        <>
-          <Skeleton />
-          <Actions onBack={toProfile} loading />
-        </>
-      ) : forbidden ? (
-        <StatePanel
-          kind="denied"
-          title="You can’t view this review"
-          body="Only the person who posted it can see its review status."
-          actionLabel="Back to Profile"
-          actionKind="tonal"
-          onAction={toProfile}
-          className="pt-[210px]"
-        />
-      ) : error || !review ? (
-        <StatePanel
-          kind="error"
-          title="Couldn’t load this review"
-          body="Check your connection and try again."
-          actionLabel="Try Again"
-          onAction={() => void reload()}
-          className="pt-[205px]"
-        />
-      ) : (
-        <>
-          <Status review={review} />
-          <Actions onBack={toProfile} />
-        </>
-      )}
-    </div>
+    // Under 744 the phone column as before: 20 px sides (none from 640, at
+    // most 640 wide), clear of the tab bar, the arrow at the column's edge.
+    <AppPage className="max-md:mx-auto max-md:min-h-screen max-md:max-w-[640px] max-md:px-5 max-md:pb-28 min-[640px]:max-md:px-0">
+      <div data-testid="under-review" className="contents">
+        <div className="flex shrink-0 flex-col max-md:-mx-3">
+          <PageHeader
+            title="Under Review"
+            back={{ label: "Back to profile", onBack: toProfile }}
+          />
+        </div>
+        {loading ? (
+          <PageBody>
+            <Skeleton />
+            <Actions onBack={toProfile} loading />
+          </PageBody>
+        ) : forbidden ? (
+          <PageState className={PHONE_STATE}>
+            <StatePanel
+              kind="denied"
+              title="You can’t view this review"
+              body="Only the person who posted it can see its review status."
+              actionLabel="Back to Profile"
+              actionKind="tonal"
+              onAction={toProfile}
+              className="max-md:pt-[210px]"
+            />
+          </PageState>
+        ) : error || !review ? (
+          <PageState className={PHONE_STATE}>
+            <StatePanel
+              kind="error"
+              title="Couldn’t load this review"
+              body="Check your connection and try again."
+              actionLabel="Try Again"
+              onAction={() => void reload()}
+              className="max-md:pt-[205px]"
+            />
+          </PageState>
+        ) : (
+          <PageBody>
+            <Status review={review}>
+              <Actions onBack={toProfile} />
+            </Status>
+          </PageBody>
+        )}
+      </div>
+    </AppPage>
   );
 }

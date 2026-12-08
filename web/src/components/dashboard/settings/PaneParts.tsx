@@ -4,7 +4,7 @@
 // state and the underline field used by every settings form (Figma Web 09).
 import { useId, type ReactNode } from "react";
 import clsx from "clsx";
-import { AlertCircle, ChevronLeft } from "lucide-react";
+import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
 export function PaneHeader({
@@ -12,7 +12,7 @@ export function PaneHeader({
   onBack,
   backLabel = "Back",
   hideBackOnWide = false,
-  headingLevel = 1,
+  headingLevel = 2,
 }: {
   title: string;
   onBack?: () => void;
@@ -22,28 +22,74 @@ export function PaneHeader({
   headingLevel?: 1 | 2;
 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
+  // Under 744 the phone header (title centred, arrow at the left); from 744
+  // the pane title (Title/20) sits left at the pane's content edge, the
+  // arrow before it only while the list is not beside the pane (under 880).
   return (
-    <header className="relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5">
+    <header
+      data-pane-header=""
+      className={clsx(
+        "relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5",
+        "md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0",
+      )}
+    >
       {onBack ? (
         <button
           type="button"
           onClick={onBack}
           aria-label={backLabel}
           className={clsx(
-            "absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text",
-            "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
+            "absolute left-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text",
+            "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+            "md:static md:-ml-2",
             hideBackOnWide && "min-[880px]:hidden",
           )}
         >
           <ChevronLeft size={24} aria-hidden />
         </button>
       ) : null}
-      <Heading className="truncate text-body-lg font-semibold text-text">
+      <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title">
         {title}
       </Heading>
     </header>
   );
 }
+
+/**
+ * A designer-only pane (Payout Account, Earnings) for a customer: the line
+ * and Become a Designer, centred in the pane; from 744 the state's glyph
+ * disc above them, as the app's other empty states draw it.
+ */
+export function DesignerOnlyState({
+  icon: Icon,
+  line,
+  onBecome,
+}: {
+  icon: LucideIcon;
+  line: string;
+  onBecome: () => void;
+}) {
+  return (
+    <div
+      data-testid="designer-only"
+      className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center"
+    >
+      <span
+        aria-hidden
+        className="mb-1 hidden size-16 place-items-center rounded-pill bg-accent-tint text-accent md:grid"
+      >
+        <Icon size={24} strokeWidth={1.5} />
+      </span>
+      <p className="text-body text-text-2 md:max-w-[320px]">{line}</p>
+      <Button kind="gradient-primary" onClick={onBecome}>
+        Become a Designer
+      </Button>
+    </div>
+  );
+}
+
+/** Readable width for a pane's form on tablet and desktop. */
+export const PANE_FORM = "md:max-w-[528px]";
 
 /** One skeleton block: same shimmer as Skeleton, sized by the caller. */
 export function Bone({ className }: { className?: string }) {
@@ -61,12 +107,19 @@ export function Bone({ className }: { className?: string }) {
 }
 
 /** Eight rows of circle, two lines and a trailing block (list loading). */
-export function ListSkeleton({ rows = 8 }: { rows?: number }) {
+export function ListSkeleton({
+  rows = 8,
+  bare = false,
+}: {
+  rows?: number;
+  /** Inside a skeleton that already announces the load. */
+  bare?: boolean;
+}) {
   return (
     <div
-      aria-busy="true"
-      aria-label="Loading"
-      role="status"
+      aria-busy={bare ? undefined : "true"}
+      aria-label={bare ? undefined : "Loading"}
+      role={bare ? undefined : "status"}
       className="flex flex-col gap-6 px-4 py-2"
     >
       {Array.from({ length: rows }, (_, i) => (
@@ -79,6 +132,70 @@ export function ListSkeleton({ rows = 8 }: { rows?: number }) {
           <Bone className="size-11 shrink-0 rounded-xl" />
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Settings rows loading, drawn as the loaded rows are (SectionHead, then
+ * SettingsRow: 24 px icon, title and detail lines, chevron or switch), one count per
+ * section. Under 744 the phone keeps its ListSkeleton.
+ */
+export function RowsSkeleton({
+  sections,
+  trailing = "chevron",
+  detail = true,
+}: {
+  sections: number[];
+  /** What each loaded row ends with. */
+  trailing?: "chevron" | "switch";
+  /** The loaded rows carry a detail line under the title. */
+  detail?: boolean;
+}) {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading"
+      role="status"
+      data-testid="rows-skeleton"
+      className="flex flex-col"
+    >
+      <div className="md:hidden">
+        <ListSkeleton bare />
+      </div>
+      <div className="hidden flex-col pb-6 md:flex">
+        {sections.map((rows, s) => (
+          <div key={s} className="flex flex-col">
+            <div
+              data-skeleton-head=""
+              className="box-content flex h-5 items-center px-4 pb-3 pt-4"
+            >
+              <Bone className="h-3.5 w-20 rounded-pill" />
+            </div>
+            {Array.from({ length: rows }, (_, i) => (
+              <div
+                key={i}
+                className="flex min-h-14 items-center gap-3 px-4 py-2"
+              >
+                <Bone className="size-6 shrink-0 rounded-md" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <Bone className="h-3.5 w-36 max-w-full rounded-pill" />
+                  {detail ? (
+                    <Bone className="h-3 w-52 max-w-full rounded-pill" />
+                  ) : null}
+                </div>
+                <Bone
+                  className={
+                    trailing === "switch"
+                      ? "h-6 w-11 shrink-0 rounded-pill"
+                      : "size-5 shrink-0 rounded-md"
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

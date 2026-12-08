@@ -2,6 +2,7 @@
 
 // Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
 // The account is removed after 30 days; signing in before then cancels it.
+import clsx from "clsx";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ import {
   lineInputClass,
   PaneError,
   PaneHeader,
+  PANE_FORM,
 } from "./PaneParts";
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
@@ -104,7 +106,12 @@ export function DeleteAccountView({
           </div>
         </>
       ) : step === "review" ? (
-        <div className="flex flex-1 flex-col gap-2 px-4 pb-8 pt-2">
+        <div
+          className={clsx(
+            "flex flex-1 flex-col gap-2 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
+        >
           <p className="text-body-lg text-text-2">
             Your account is deleted after 30 days, and signing in before then
             cancels it.
@@ -170,7 +177,10 @@ export function DeleteAccountView({
         </div>
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (armed && !deleting) void remove();

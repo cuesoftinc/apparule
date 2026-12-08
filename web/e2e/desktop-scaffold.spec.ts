@@ -25,8 +25,12 @@ const margin = (width: number) =>
 const columnWidth = (width: number) =>
   Math.min(MAX, width - RAIL - 2 * margin(width));
 
-/** no-access: the signed-in persona cannot use the page; the page is its state. */
-type State = "default" | "empty" | "error" | "no-access";
+/**
+ * no-access: the signed-in persona cannot use the page; state: the page draws
+ * a state as it is (a missing profile, a staff-only page). Either way the
+ * page is its state.
+ */
+type State = "default" | "empty" | "error" | "no-access" | "state";
 interface PageSpec {
   route: string;
   /** The API path the page lists from, to draw its empty and error states. */
@@ -128,6 +132,41 @@ const PAGES: PageSpec[] = [
     drillIn: true,
   },
   {
+    route: "/dashboard/profile",
+    api: "**/api/mock/v1/profiles/kiki.adeyemi",
+    states: ["default", "error"],
+  },
+  {
+    route: "/dashboard/amara.designs",
+    api: "**/api/mock/v1/profiles/amara.designs",
+    states: ["default", "error"],
+    drillIn: true,
+  },
+  { route: "/dashboard/ghost.user", states: ["state"], drillIn: true },
+  { route: "/dashboard/settings", states: ["default"] },
+  { route: "/dashboard/settings/profile", states: ["default"] },
+  { route: "/dashboard/settings/notifications", states: ["default"] },
+  { route: "/dashboard/settings/account/delete", states: ["default"] },
+  { route: "/dashboard/settings/account", states: ["default"] },
+  { route: "/dashboard/settings/privacy", states: ["default"] },
+  { route: "/dashboard/settings/location", states: ["default"] },
+  { route: "/dashboard/settings/appearance", states: ["default"] },
+  { route: "/dashboard/settings/designer", states: ["default"] },
+  { route: "/dashboard/settings/payout", states: ["default"] },
+  { route: "/dashboard/earnings", states: ["default"] },
+  {
+    route: "/dashboard/settings/payout",
+    states: ["default"],
+    actor: "amara.designs",
+  },
+  { route: "/dashboard/earnings", states: ["default"], actor: "amara.designs" },
+  {
+    route: "/dashboard/admin/moderation",
+    api: "**/api/mock/v1/moderation/queue*",
+    states: ["default", "empty", "error"],
+    drillIn: true,
+  },
+  {
     route: "/dashboard/fashion-weeks/africa-fashion-week-nigeria",
     states: ["default"],
     drillIn: true,
@@ -144,6 +183,24 @@ const PAGES: PageSpec[] = [
     states: ["error"],
     drillIn: true,
   },
+  {
+    route: "/dashboard/admin/moderation",
+    states: ["state"],
+    actor: "tunde.o",
+    drillIn: true,
+  },
+  {
+    route: "/dashboard/review/post-review-1",
+    api: "**/api/mock/v1/posts/*/review",
+    states: ["default", "error"],
+    drillIn: true,
+  },
+  {
+    route: "/dashboard/review/post-review-1",
+    states: ["state"],
+    actor: "tunde.o",
+    drillIn: true,
+  },
 ];
 
 async function signIn(page: Page, actor?: string) {
@@ -158,7 +215,13 @@ async function signIn(page: Page, actor?: string) {
 }
 
 async function holdState(page: Page, spec: PageSpec, state: State) {
-  if (state === "default" || state === "no-access" || !spec.api) return;
+  if (
+    state === "default" ||
+    state === "no-access" ||
+    state === "state" ||
+    !spec.api
+  )
+    return;
   await page.route(spec.api, (route: Route) =>
     route.request().method() !== "GET"
       ? route.continue()

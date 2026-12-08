@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check } from "lucide-react";
+import { AlertCircle, Check, CreditCard } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
 import {
@@ -22,9 +22,11 @@ import type { PayoutBanks } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import {
   Bone,
+  DesignerOnlyState,
   FormSkeleton,
   LineField,
   lineInputClass,
+  PANE_FORM,
   PaneError,
   PaneHeader,
 } from "./PaneParts";
@@ -166,18 +168,11 @@ export function PayoutAccountPane() {
         hideBackOnWide
       />
       {!designer ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-          <p className="text-body text-text-2">
-            Payouts are for designer profiles. Become a designer to add a bank
-            account.
-          </p>
-          <Button
-            kind="gradient-primary"
-            onClick={() => router.push("/dashboard/settings/designer")}
-          >
-            Become a Designer
-          </Button>
-        </div>
+        <DesignerOnlyState
+          icon={CreditCard}
+          line="Payouts are for designer profiles. Become a designer to add a bank account."
+          onBecome={() => router.push("/dashboard/settings/designer")}
+        />
       ) : neverPaid ? (
         <div
           role="status"
@@ -211,7 +206,10 @@ export function PayoutAccountPane() {
         />
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (resolution.phase === "resolved") void confirm();

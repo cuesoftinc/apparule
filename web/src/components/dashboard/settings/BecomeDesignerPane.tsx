@@ -15,6 +15,7 @@ import {
   LineField,
   lineInputClass,
   ListSkeleton,
+  PANE_FORM,
   PaneHeader,
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
@@ -87,7 +88,10 @@ export function BecomeDesignerPane() {
         />
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (!canSubmit) return;

@@ -294,7 +294,9 @@ export function ReportDetail({
     <article
       aria-label={`Report: ${report.subject_id}`}
       data-testid="report-detail"
-      className="w-full max-w-[720px] px-4 pb-24 pt-[19px] min-[880px]:px-8 min-[880px]:pb-10"
+      // from 744 the section titles and rows meet the pane's content edge,
+      // as the Settings panes do; from 880 the actions stay at the pane foot
+      className="w-full max-w-[720px] px-4 pb-24 pt-[19px] md:px-0 md:pb-10 md:pt-0"
     >
       <SectionTitle>{detailHeading(report)}</SectionTitle>
       <Subject report={report} />
@@ -355,7 +357,7 @@ export function ReportDetail({
       ) : open ? (
         <div
           data-testid="report-actions"
-          className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3"
+          className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3 md:px-4 min-[880px]:sticky min-[880px]:bottom-0 min-[880px]:z-10 min-[880px]:border-t min-[880px]:border-border min-[880px]:bg-bg min-[880px]:py-3"
         >
           {hide && hideAction ? (
             <DialogAction
@@ -381,7 +383,7 @@ export function ReportDetail({
             onClick={() => void run("dismiss", "dismiss")}
             className={clsx(
               "col-span-2 h-11 cursor-pointer rounded-card px-6 text-body font-semibold text-accent-text min-[560px]:col-span-1",
-              "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
+              "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
               "disabled:cursor-not-allowed disabled:opacity-40",
             )}
           >
