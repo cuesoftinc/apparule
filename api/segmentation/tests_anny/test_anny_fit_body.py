@@ -158,3 +158,12 @@ def test_every_training_capture_is_shown_at_its_exact_and_at_typed_heights():
     heights = x[:, -2]  # the height is the last feature before the sex flag
     assert np.allclose(heights[:20], a.height_cm) and (heights[20:40] != a.height_cm).any() and np.abs(heights[20:] - np.tile(a.height_cm, 2)).max() <= 2.0 + 1.3
     assert np.allclose(y[:20], y[20:40])  # the targets stay the truth
+
+
+def test_the_skinning_kernel_cache_key_does_not_depend_on_the_hosts_cpu_features():
+    import warp
+
+    from anny_fit import body  # noqa: F401  # sets the flags on import
+
+    assert "-march=native" not in warp.config.cpu_compiler_flags.split()
+
