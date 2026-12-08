@@ -353,32 +353,52 @@ function sharedLane(a: [Point, Point], b: [Point, Point]) {
       Math.sign(a[1][axis] - a[0][axis]) !== Math.sign(b[1][axis] - b[0][axis]),
   };
 }
+/** Length two parallel segments run one grid lane apart (a quarter unit), where they read as one double stroke. */
+function besideLane(a: [Point, Point], b: [Point, Point]) {
+  const along = (s: [Point, Point]) =>
+    Math.abs(s[0][1] - s[1][1]) < 1e-9 ? 0 : 1;
+  const axis = along(a);
+  if (axis !== along(b)) return 0;
+  const line = 1 - axis;
+  const gap = Math.abs(a[0][line] - b[0][line]);
+  if (gap < 1e-6 || gap > 0.3) return 0;
+  const lo = Math.max(
+    Math.min(a[0][axis], a[1][axis]),
+    Math.min(b[0][axis], b[1][axis]),
+  );
+  const hi = Math.min(
+    Math.max(a[0][axis], a[1][axis]),
+    Math.max(b[0][axis], b[1][axis]),
+  );
+  return Math.max(0, hi - lo);
+}
 const segments = (points: readonly Point[]) =>
   points.slice(1).map((p, i) => [points[i], p] as [Point, Point]);
 
 // The map at the widths it is drawn at (wide at 1280, the iPad bands at 744, the phone bands at 390 and 320), so
 // names are laid at the size they show. The phone bands have too few lanes for every arrow to keep one of its own:
-// their shared lanes (same way) and opposite-way lanes are held to what they measure today, so they never grow.
+// their shared lanes, opposite-way lanes and lanes run one apart (a double stroke) are held to what they measure
+// today, so they never grow.
 const DRAWN = [
   [
     "wide at 1198 px",
     { kind: "wide" as const, widthPx: 1198 },
-    { shared: 0, opposite: 0, captions: 0 },
+    { shared: 0, opposite: 0, beside: 0.5, captions: 0 },
   ],
   [
     "bands of 4 at 680 px",
     { kind: "bands" as const, columns: 4, widthPx: 680 },
-    { shared: 0, opposite: 0, captions: 0 },
+    { shared: 0, opposite: 0, beside: 11.5, captions: 0 },
   ],
   [
     "bands of 2 at 361 px",
     { kind: "bands" as const, columns: 2, widthPx: 361 },
-    { shared: 7.1, opposite: 1.75, captions: 0 },
+    { shared: 7.1, opposite: 1.75, beside: 25, captions: 0 },
   ],
   [
     "bands of 2 at 288 px",
     { kind: "bands" as const, columns: 2, widthPx: 288 },
-    { shared: 14, opposite: 0, captions: 1 },
+    { shared: 10.75, opposite: 0, beside: 40.75, captions: 1 },
   ],
 ] as const;
 
@@ -407,6 +427,7 @@ describe.each(DRAWN)("arrows as drawn: %s", (_name, options, budget) => {
   it("keeps lanes shared with other links within the budget, and links running opposite ways off one lane", () => {
     let shared = 0;
     let opposite = 0;
+    let beside = 0;
     let pairs = 0;
     for (let i = 0; i < routes.length; i++)
       for (let j = i + 1; j < routes.length; j++) {
@@ -417,11 +438,13 @@ describe.each(DRAWN)("arrows as drawn: %s", (_name, options, budget) => {
             const lane = sharedLane(a, b);
             shared += lane.length;
             if (lane.opposite) opposite += lane.length;
+            beside += besideLane(a, b);
           }
       }
     expect(pairs).toBeGreaterThan(LINKS.length);
     expect(shared).toBeLessThanOrEqual(budget.shared);
     expect(opposite).toBeLessThanOrEqual(budget.opposite);
+    expect(beside).toBeLessThanOrEqual(budget.beside);
   });
 
   it("never run along a zone name's or group caption's row beside the words", () => {

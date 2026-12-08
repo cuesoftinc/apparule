@@ -571,11 +571,6 @@ interface Costs {
   /** Lanes taken by arrows of this one's bundle: shared freely, and a little cheaper, so a bundle runs as one trunk. */
   own: Uint16Array | null;
   zCost: number;
-  /** A lane another arrow (not of this bundle) runs along is closed, so two links never merge into one stroke. */
-  exclusive?: boolean;
-  /** Lanes taken per cell and heading; with `opposed` set, a lane another arrow runs the other way is closed. */
-  headings?: Uint16Array;
-  opposed?: boolean;
 }
 
 /** A* over grid cells and headings; returns the cells walked and the sides used. */
@@ -585,8 +580,7 @@ function search(
   spec: Search,
 ): { cells: [number, number][]; from: Side; to: Side } | null {
   const { nx, nz } = grid;
-  const { blocked, usage, own, zCost, alongX, alongZ, exclusive } = costs;
-  const { headings, opposed } = costs;
+  const { blocked, usage, own, zCost, alongX, alongZ } = costs;
   const states = nx * nz * 4;
   const g = new Float64Array(states).fill(Infinity);
   const prev = new Int32Array(states).fill(-1);
@@ -688,14 +682,6 @@ function search(
       const mine = own ? own[ncell * 2 + axis] : 0;
       const minecross = own ? own[ncell * 2 + (1 - axis)] : 0;
       const others = usage[ncell * 2 + axis] - mine;
-      if (exclusive && others > 0) continue;
-      // two arrows on one lane running opposite ways read as one link going both ways
-      if (
-        opposed &&
-        headings &&
-        (headings[cell * 4 + (d ^ 1)] > 0 || headings[ncell * 4 + (d ^ 1)] > 0)
-      )
-        continue;
       const across = usage[ncell * 2 + (1 - axis)] - minecross;
       // another arrow one lane over, running the same way, reads as a double stroke
       let near = 0;
@@ -863,22 +849,16 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
           : "z";
     return (toward > 0.5 ? 0 : 4) + (across === flow ? 0 : 4);
   };
-  // Routing gives way in this order when a strict rule leaves no path: first a lane of its own (shared only with
-  // its bundle), then a lane shared with another arrow running the same way, then the boundaries and caption rows,
-  // then the names wider than their tiles, and last the card's ground; two arrows never share a lane running
-  // opposite ways while the card's ground or the names still hold.
+  // Routing gives way in this order when a strict rule leaves no path: first the boundaries and caption rows, then
+  // the names wider than their tiles, and last the card's ground.
   const tries = [
-    { card: true, edges: true, names: true, exclusive: true, opposed: true },
-    { card: true, edges: true, names: true, exclusive: false, opposed: true },
-    { card: true, edges: true, names: true, exclusive: false, opposed: false },
-    { card: true, edges: false, names: true, exclusive: false, opposed: true },
-    { card: true, edges: false, names: false, exclusive: false, opposed: true },
+    { card: true, edges: true, names: true },
+    { card: true, edges: false, names: true },
+    { card: true, edges: false, names: false },
     {
       card: false,
       edges: false,
       names: false,
-      exclusive: false,
-      opposed: false,
     },
   ];
   const sides = new Map<string, { from: Side; to: Side }>();
@@ -908,7 +888,6 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
     };
     let found = null;
     for (const t of tries) {
-      if (t.exclusive) continue;
       found = search(
         grid,
         {
@@ -1008,7 +987,6 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
   // Second pass: the real routes, shortest first, each avoiding the lanes the earlier ones took (its own bundle's lanes
   // excepted).
   const usage = new Uint16Array(grid.nx * grid.nz * 2);
-  const headings = new Uint16Array(grid.nx * grid.nz * 4);
   const bundleUsage = new Map<string, Uint16Array>();
   const span = (l: ArchLink) =>
     Math.abs(layout.nodes[l.from].x - layout.nodes[l.to].x) +
@@ -1028,13 +1006,11 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
       const b = toCell(route.points[k]);
       const axis = a[1] === b[1] ? 0 : 1;
       const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
-      const heading = axis === 0 ? (b[0] > a[0] ? 0 : 1) : b[1] > a[1] ? 2 : 3;
       for (let t = 0; t <= n; t++) {
         const i = a[0] + Math.sign(b[0] - a[0]) * t;
         const j = a[1] + Math.sign(b[1] - a[1]) * t;
         if (i < 0 || j < 0 || i >= grid.nx || j >= grid.nz) continue;
         usage[(j * grid.nx + i) * 2 + axis] += 1;
-        if (n > 0) headings[(j * grid.nx + i) * 4 + heading] += 1;
         if (own) own[(j * grid.nx + i) * 2 + axis] += 1;
       }
     }
@@ -1068,9 +1044,6 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
           usage,
           own,
           zCost,
-          exclusive: t.exclusive,
-          headings,
-          opposed: t.opposed,
         },
         {
           starts: [
@@ -1103,13 +1076,11 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
       const [i0, j0] = found.cells[k - 1];
       const [i1, j1] = found.cells[k];
       const axis = j0 === j1 ? 0 : 1;
-      const heading = axis === 0 ? (i1 > i0 ? 0 : 1) : j1 > j0 ? 2 : 3;
       for (const [i, j] of [
         [i0, j0],
         [i1, j1],
       ]) {
         usage[(j * grid.nx + i) * 2 + axis] += 1;
-        headings[(j * grid.nx + i) * 4 + heading] += 1;
         if (own) own[(j * grid.nx + i) * 2 + axis] += 1;
       }
     }
