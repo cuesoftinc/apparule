@@ -1,4 +1,7 @@
 import 'package:apparule/src/app/app.dart';
+import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -59,9 +62,7 @@ void main() {
     expect(find.bySemanticsLabel('Back'), findsNothing);
   });
 
-  testWidgets('every route sends a held teen back to the hold', (
-    tester,
-  ) async {
+  testWidgets('every route sends a held teen back to the hold', (tester) async {
     await answerAsTeen(tester);
     final router = routerOf(tester);
     for (final location in <String>[
@@ -102,5 +103,27 @@ void main() {
         expect(find.byType(ParentConsentScreen), findsNothing);
       },
     );
+  }
+
+  // A held account has no way into the app, so its screen shows no rail on
+  // an iPad, as the age step does (the web hold is the same frame).
+  for (final size in <Size>[const Size(744, 1133), const Size(1194, 834)]) {
+    testWidgets('the hold shows no rail at ${size.width.toInt()}', (
+      tester,
+    ) async {
+      await answerAsTeen(tester);
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ParentConsentScreen), findsOneWidget);
+      expect(find.byType(AppSideRail), findsNothing);
+      expect(
+        adaptiveSpecFor(
+          const ParentHoldRoute().location,
+          WindowClass.of(size),
+        ).rail,
+        isFalse,
+      );
+    });
   }
 }
