@@ -18,7 +18,7 @@
 //   at most 361 wide); or the copy's gaps are off the rhythm.
 // It also plays the film to its end (muted, inline, no loop, the last frame
 // held, Replay offered) and checks Reduce Motion keeps the poster and Play.
-// The largest paint (§1.10, the headline) is G5's rule, in
+// The largest paint (§1.10, the film's poster under C94) is G5's rule, in
 // landing-length.spec.ts. It prints what it read and fails when a rule reads
 // nothing.
 import { expect, test } from "@playwright/test";
