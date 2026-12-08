@@ -2092,10 +2092,12 @@ export class MockStore {
   ): Report {
     const reporter = this.accountByUsername(reporterUsername);
     // One open row per subject: a second report joins it, and the same
-    // account reporting again is the same report (api.md §5).
+    // account reporting again is the same report (api.md §5). A block's
+    // staff row is its own and never takes a report in.
     const open = this.reports.find(
       (r) =>
         r.status === "open" &&
+        r.reason !== "blocked" &&
         r.subject_kind === subjectKind &&
         r.subject_id === subjectId,
     );

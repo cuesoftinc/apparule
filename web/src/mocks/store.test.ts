@@ -1298,6 +1298,38 @@ describe("a block, as the API answers it", () => {
     expect(row?.detail).toBe("Blocked");
   });
 
+  it("a report never joins a block's staff row, so dismissing the block leaves the report open", () => {
+    const me = staff();
+    const [other, reporter] = store.accounts.filter(
+      (x) => !x.is_staff && x.username !== me,
+    );
+    store.setBlock(me, other!.username, true, null);
+    store.fileReport(reporter!.username, "account", other!.id, "harassment");
+    const rows = store
+      .moderationQueue(me)
+      .filter((r) => r.status === "open" && r.subject_id === other!.id);
+    expect(rows.map((r) => r.reason).sort()).toEqual(["blocked", "harassment"]);
+    const before = store
+      .notificationsFor(reporter!.username)
+      .filter((n) => n.kind === "report_update").length;
+    store.actOnReport(
+      rows.find((r) => r.reason === "blocked")!.id,
+      me,
+      "dismiss",
+    );
+    expect(
+      store
+        .moderationQueue(me)
+        .filter((r) => r.status === "open" && r.subject_id === other!.id)
+        .map((r) => r.reason),
+    ).toEqual(["harassment"]);
+    expect(
+      store
+        .notificationsFor(reporter!.username)
+        .filter((n) => n.kind === "report_update"),
+    ).toHaveLength(before);
+  });
+
   it("a block with no source the queue can name says only Blocked", () => {
     const me = staff();
     const [a, b] = store.accounts.filter((x) => !x.is_staff);

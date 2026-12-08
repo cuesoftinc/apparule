@@ -270,9 +270,12 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 			return invalid("that action does not apply to a " + eff + " report")
 		}
 		// Read before the rows close: every person whose report this answers.
-		reporters, err := repository.OpenReporters(ctx, tx, r.SubjectKind, r.SubjectID)
-		if err != nil {
-			return err
+		// A block signal answers no one's report.
+		var reporters []string
+		if r.Reason != "blocked" {
+			if reporters, err = repository.OpenReporters(ctx, tx, r.SubjectKind, r.SubjectID); err != nil {
+				return err
+			}
 		}
 		if err := s.applyStaffAction(ctx, tx, r, eff, action, days); err != nil {
 			return err

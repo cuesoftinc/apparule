@@ -407,7 +407,102 @@ func TestAStaffDecisionTellsEveryReporter(t *testing.T) {
 	if got := updates(dayo); len(got) != 0 {
 		t.Fatalf("a block is not a report, so the blocker is not told: %v", got)
 	}
-	if n := g.count(t, `SELECT count(*) FROM report WHERE reason = 'blocked' AND reporter_id = $1 AND status = 'open'`, dayo.AccountID); n != 0 {
-		t.Fatalf("the decision closed the block row too, got %d open", n)
+	if n := g.count(t, `SELECT count(*) FROM report WHERE reason = 'blocked' AND reporter_id = $1 AND status = 'open'`, dayo.AccountID); n != 1 {
+		t.Fatalf("a report's decision leaves the block row open as its own queue row, got %d open", n)
+	}
+}
+
+// subjectRows are the open queue rows on an account, by reason.
+func subjectRows(t *testing.T, g *glue, staff *service.Principal, subject string) map[string]map[string]any {
+	t.Helper()
+	st, q := g.call(t, staff, "GET", "/moderation/queue?subject_kind=account&limit=100", nil)
+	if st != 200 {
+		t.Fatalf("queue: %d %v", st, q)
+	}
+	rows := map[string]map[string]any{}
+	for _, it := range glueItems(t, q) {
+		if it["subject_id"] == subject && it["status"] == "open" {
+			if _, dup := rows[it["reason"].(string)]; dup {
+				t.Fatalf("two open rows read %q on one subject: %v", it["reason"], it)
+			}
+			rows[it["reason"].(string)] = it
+		}
+	}
+	return rows
+}
+
+// TestABlockRowNeverStandsForAReport: the queue shows one row per subject,
+// and a block's staff row is its own. Whichever came first, staff see both
+// the report (with its reporters counted) and who blocked whom from where;
+// dismissing the block settles no one's report and tells the reporter
+// nothing, and a report's decision leaves the block row standing.
+func TestABlockRowNeverStandsForAReport(t *testing.T) {
+	g := glueSetup(t)
+	bola := g.maker(t, "bola")
+	femi := g.maker(t, "femi")
+	cara := g.person(t, "cara")
+	dayo := g.person(t, "dayo")
+	staff := g.staff(t)
+	updates := func(who *service.Principal) int {
+		return g.count(t, `SELECT count(*) FROM notification WHERE account_id = $1 AND kind = 'report_update'`, who.AccountID)
+	}
+	act := func(id, action string) {
+		t.Helper()
+		if st, b := g.call(t, staff, "POST", "/moderation/reports/"+id+"/action", map[string]any{"action": action}); st != 200 {
+			t.Fatalf("%s: %d %v", action, st, b)
+		}
+	}
+	block := func(who, whom *service.Principal) {
+		t.Helper()
+		if st, b := g.call(t, who, "POST", "/blocks/"+whom.Username, map[string]any{"from_kind": "account", "from_id": whom.Username}); st != 204 {
+			t.Fatalf("block: %d %v", st, b)
+		}
+	}
+	report := func(who, whom *service.Principal) {
+		t.Helper()
+		if st, b := g.call(t, who, "POST", "/reports", map[string]any{"subject_kind": "account", "subject_id": whom.Username, "reason": "harassment"}); st != 201 {
+			t.Fatalf("report: %d %v", st, b)
+		}
+	}
+
+	// The block first, then a report: two rows, each counting its own.
+	block(dayo, bola)
+	report(cara, bola)
+	rows := subjectRows(t, g, staff, bola.AccountID)
+	blocked, harassment := rows["blocked"], rows["harassment"]
+	if len(rows) != 2 || blocked == nil || harassment == nil {
+		t.Fatalf("staff see the block and the report as two rows: %v", rows)
+	}
+	if blocked["report_count"] != float64(1) || harassment["report_count"] != float64(1) {
+		t.Fatalf("each row counts its own people: blocked %v, harassment %v", blocked["report_count"], harassment["report_count"])
+	}
+	act(blocked["id"].(string), "dismiss")
+	if n := updates(cara); n != 0 {
+		t.Fatalf("dismissing a block tells the reporter nothing, got %d updates", n)
+	}
+	rows = subjectRows(t, g, staff, bola.AccountID)
+	if len(rows) != 1 || rows["harassment"] == nil || rows["harassment"]["id"] != harassment["id"] {
+		t.Fatalf("the report is still open for staff after the block is dismissed: %v", rows)
+	}
+
+	// A report first, then a block: the block's who, whom and from still show.
+	report(cara, femi)
+	block(dayo, femi)
+	rows = subjectRows(t, g, staff, femi.AccountID)
+	blocked = rows["blocked"]
+	if len(rows) != 2 || blocked == nil || rows["harassment"] == nil {
+		t.Fatalf("a block after a report is its own row: %v", rows)
+	}
+	reporter, _ := blocked["reporter"].(map[string]any)
+	if reporter == nil || reporter["username"] != dayo.Username || blocked["detail"] != "Blocked from the profile" {
+		t.Fatalf("the block row names who blocked whom from where: %v", blocked)
+	}
+	act(rows["harassment"]["id"].(string), "dismiss")
+	if n := updates(cara); n != 1 {
+		t.Fatalf("the reporter hears the decision on her report once, got %d", n)
+	}
+	rows = subjectRows(t, g, staff, femi.AccountID)
+	if len(rows) != 1 || rows["blocked"] == nil {
+		t.Fatalf("the report's decision leaves the block row for staff: %v", rows)
 	}
 }
