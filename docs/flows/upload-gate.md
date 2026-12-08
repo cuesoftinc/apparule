@@ -240,10 +240,11 @@ The two measurement photos are cut lower on nudity (`CAPTURE_NUDITY_MARGIN`
 Falconsai flag is unchanged), because they show a standing body and the store
 reviewers ask that unclothed or explicit images are refused. Measured on
 8 Dec 2026 (model `cal-2026-12-08`) on a set of 541 adult photographs from
-Wikimedia Commons, each with its licence recorded (public domain, CC0, CC BY
-and CC BY-SA; categories naming children, teenagers, families or naturism
-were left out; thumbnails only, kept off every repository and deleted after
-the run): 172 standing nudes (anatomy reference, Muybridge plates and studio
+Wikimedia Commons, each with its licence recorded (153 public domain, 61 CC0,
+4 Public Domain Mark, 14 Flickr Commons "no known copyright restrictions",
+154 CC BY, 142 CC BY-SA, 11 Commons "Attribution" and 2 GFDL; categories
+naming children, teenagers, families or naturism were left out; thumbnails
+only, kept off every repository and deleted after the run): 172 standing nudes (anatomy reference, Muybridge plates and studio
 nudes, the closest to a measurement photo), 236 other nude photographs, 114
 explicit (sexual activity and genital close-ups) and 19 partly nude. The
 labels are the Commons categories and were not checked by hand. The cut was
