@@ -30,7 +30,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// A day as the parent's email and the web write it: 13 December 2026, in UTC.
 String consentDay(DateTime day) =>
-    DateFormat('d MMMM y', 'en').format(day.toUtc());
+    DateFormat('d MMMM y', 'en_US').format(day.toUtc());
 
 /// The Settings value of a 13 to 17 account's parent approval.
 String parentConsentLabel(BuildContext context, ParentConsentStatus status) {
