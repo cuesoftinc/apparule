@@ -203,12 +203,26 @@ describe("useCapture", () => {
       expect(await run()).toBe("qc");
       expect(result.current.problem).toBeNull();
 
+      // Photos that uploaded and were not measured are not a lost connection.
       createCaptureSession.mockRejectedValueOnce(
         new ApiError("pipeline_busy", "Measuring took too long", 503),
       );
       expect(await run()).toBe("error");
-      expect(result.current.problem).toEqual({ kind: "network" });
+      expect(result.current.problem).toEqual({ kind: "measuring" });
       expect(result.current.qcFailure).toBeNull();
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("results_unreachable", "No result", 0),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "results_unreachable" });
+
+      // An answer no state names is the API's error, not the connection.
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("internal", "Something broke", 500),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "server" });
 
       // Each answer a capture can get before QC has its own state.
       createCaptureSession.mockRejectedValueOnce(
@@ -366,6 +380,27 @@ describe("useCapture sending the same photos again", () => {
       const other = new File(["y"], "front2.jpg", { type: "image/jpeg" });
       expect(await run(result, [other, side])).toBe("error");
       expect(createCaptureSession.mock.calls.at(-1)![3]).not.toBe(first);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Try Again after the measuring failed is a new attempt with a new key", async () => {
+    vi.useFakeTimers();
+    try {
+      createCaptureSession
+        .mockRejectedValueOnce(
+          new ApiError("pipeline_busy", "Measuring took too long", 503),
+        )
+        .mockResolvedValueOnce(pendingSession);
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      expect(await run(result)).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "measuring" });
+      const failed = createCaptureSession.mock.calls.at(-1)![3];
+      // The same photos and height: the old key would answer the failed
+      // session with no ticket, so the photos would never be sent.
+      expect(await run(result)).toBe("results");
+      expect(createCaptureSession.mock.calls.at(-1)![3]).not.toBe(failed);
     } finally {
       vi.useRealTimers();
     }

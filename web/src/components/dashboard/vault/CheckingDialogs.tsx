@@ -2,12 +2,15 @@
 
 // Progress and failure cards of Figma file A, Web pages 07: "Checking Your
 // Photos" while the pipeline reads them (and while the safety check starts),
-// and the card for photos that were never read, one per reason.
+// and the card for photos that were not measured, one per reason.
 import {
   CircleAlert,
   CirclePause,
   Clock,
+  CloudOff,
   ImageOff,
+  Ruler,
+  ServerCrash,
   ShieldAlert,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -97,6 +100,24 @@ const PROBLEM_COPY: Record<
     icon: CircleAlert,
     title: "Couldn’t upload your photos",
     body: "Check your connection and try again. Try Again sends the same two photos.",
+    retry: true,
+  },
+  measuring: {
+    icon: Ruler,
+    title: "Couldn’t measure your photos",
+    body: "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+    retry: true,
+  },
+  results_unreachable: {
+    icon: CloudOff,
+    title: "Couldn’t get your results",
+    body: "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+    retry: true,
+  },
+  server: {
+    icon: ServerCrash,
+    title: "Something went wrong",
+    body: "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
     retry: true,
   },
   safety_unavailable: {

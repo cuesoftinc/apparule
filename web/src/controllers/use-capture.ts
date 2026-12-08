@@ -58,7 +58,13 @@ export type CaptureProblem =
   | { kind: "safety_unavailable" }
   /** This deployment takes no photos (503 capability_unavailable). */
   | { kind: "uploads_off" }
-  /** The network or the pipeline was away. */
+  /** The photos uploaded but were not measured: Try Again sends them as a new attempt. */
+  | { kind: "measuring" }
+  /** The photos uploaded but their result could not be read; Try Again reads it. */
+  | { kind: "results_unreachable" }
+  /** The API answered with an error no other state names. */
+  | { kind: "server" }
+  /** The connection dropped before the photos were in. */
   | { kind: "network" };
 
 export function captureProblem(error: unknown): CaptureProblem {
@@ -69,6 +75,10 @@ export function captureProblem(error: unknown): CaptureProblem {
       return { kind: "limited", message: error.message };
     if (error.code === "capability_unavailable") return { kind: "uploads_off" };
     if (isSafetyCheckUnavailable(error)) return { kind: "safety_unavailable" };
+    if (error.code === "pipeline_busy") return { kind: "measuring" };
+    if (error.code === "results_unreachable")
+      return { kind: "results_unreachable" };
+    return { kind: "server" };
   }
   return { kind: "network" };
 }
@@ -105,8 +115,9 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
   const [problem, setProblem] = useState<CaptureProblem | null>(null);
   const [safetyStarting, setSafetyStarting] = useState(false);
   const keyRef = useRef<string>("");
-  // The last attempt that never reached the measuring: Try Again with the same
-  // photos and height keeps its key, so the API answers the same session.
+  // The last attempt that was not measured: Try Again with the same photos
+  // and height keeps its key, so the API answers the same session, unless
+  // the measuring itself failed.
   const lastRef = useRef<{ front: File; side: File; heightCm: number } | null>(
     null,
   );
@@ -155,10 +166,15 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
         return "results";
       }
       const e = outcome.reason;
-      // Anything but a quality-check refusal: the photos were never read, and
-      // the state says why and what the person can do.
+      // Anything but a quality-check refusal: the photos were not measured,
+      // and the state says why and what the person can do.
       if (!(e instanceof ApiError) || !isQcCode(e.code)) {
-        setProblem(captureProblem(e));
+        const problem = captureProblem(e);
+        // Photos that were in but not measured go again as a new attempt
+        // with a new key; the API would answer the old key with the
+        // finished session and take no photos.
+        if (problem.kind === "measuring") lastRef.current = null;
+        setProblem(problem);
         setPhase("idle");
         setPreviewUrl(null);
         return "error";

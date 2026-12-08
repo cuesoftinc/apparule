@@ -172,6 +172,37 @@ test.describe("desktop", () => {
     ).toBeVisible();
   });
 
+  test("capture: photos whose measuring failed say so, and Try Again measures them", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await openVault(page);
+    await toUpload(page);
+    // The fixture fails the measuring for the first key that sends these
+    // photos and for every replay of it, as api/common answers.
+    await page
+      .getByTestId("capture-file-front")
+      .setInputFiles(jpeg("pipeline_busy-front.jpg"));
+    await page
+      .getByTestId("capture-file-side")
+      .setInputFiles(jpeg("pipeline_busy-side.jpg"));
+    await page.getByTestId("measure-me").click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    const card = page.getByTestId("upload-error-dialog");
+    await expect(card).toContainText("Couldn’t measure your photos", {
+      timeout: 15_000,
+    });
+    await expect(card).not.toContainText("connection");
+    await card.getByRole("button", { name: "Try Again" }).click();
+    await expect(page.getByTestId("save-to-vault")).toBeEnabled({
+      timeout: 8_000,
+    });
+    await page.getByTestId("vault-retake").click();
+    await expect(
+      page.getByRole("dialog", { name: "Take Measurements" }),
+    ).toBeVisible();
+  });
+
   test("a wrong file type marks the tile with the rule", async ({ page }) => {
     await signIn(page);
     await openVault(page);

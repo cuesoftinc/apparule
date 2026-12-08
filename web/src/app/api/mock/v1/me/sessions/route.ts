@@ -18,9 +18,13 @@ import { getStore } from "@/mocks/store";
 /**
  * Designated fixture names for what the gateway and api/common answer before
  * QC: a capture limit and an upload pause (429), a safety check that is starting (503 on the
- * first send of a key, then measured) and one that stays down (503).
+ * first send of a key, then measured) and one that stays down (503), and
+ * photos whose measuring failed ("pipeline_busy": the first key that sends
+ * them gets a failed session, and so does every replay of that key, as
+ * api/common answers it; a new key is measured).
  */
 const startedOnce = new Set<string>();
+const failedMeasuring = new Map<string, string>();
 const SAFETY_DOWN = {
   reason: "moderation_unavailable",
   retry_after: 30,
@@ -40,6 +44,17 @@ function gatewayFixture(names: string, key: string | null) {
       "Several of your uploads were turned away, so uploads are paused for now. Try again in 42 minutes.",
       429,
     );
+  }
+  if (names.includes("pipeline_busy")) {
+    const failedKey = failedMeasuring.get(names) ?? key ?? names;
+    failedMeasuring.set(names, failedKey);
+    if ((key ?? names) === failedKey) {
+      throw new MockApiError(
+        "pipeline_busy",
+        "Measuring took too long — try again",
+        503,
+      );
+    }
   }
   const starting = names.includes("safety_starting");
   if (

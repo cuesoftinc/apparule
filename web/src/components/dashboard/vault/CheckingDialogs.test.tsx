@@ -155,3 +155,57 @@ describe("UploadErrorDialog for what the gateway and the API answer", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("UploadErrorDialog for photos that are in but were not measured", () => {
+  it.each([
+    [
+      "measuring",
+      "Couldn’t measure your photos",
+      "measuring them didn’t finish",
+    ],
+    [
+      "results_unreachable",
+      "Couldn’t get your results",
+      "the connection dropped while they were measured",
+    ],
+  ] as const)(
+    "%s says the photos uploaded and offers Try Again",
+    (kind, title, detail) => {
+      const onRetry = vi.fn();
+      render(
+        <UploadErrorDialog
+          open
+          onOpenChange={vi.fn()}
+          problem={{ kind }}
+          onRetry={onRetry}
+          onEnterManually={vi.fn()}
+        />,
+      );
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(title);
+      expect(alert).toHaveTextContent("Your photos uploaded");
+      expect(alert).toHaveTextContent(detail);
+      expect(alert).not.toHaveTextContent("Couldn’t upload");
+      fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+      expect(onRetry).toHaveBeenCalled();
+    },
+  );
+
+  it("an error the API answered names no connection problem", () => {
+    render(
+      <UploadErrorDialog
+        open
+        onOpenChange={vi.fn()}
+        problem={{ kind: "server" }}
+        onRetry={vi.fn()}
+        onEnterManually={vi.fn()}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Something went wrong");
+    expect(alert).not.toHaveTextContent("connection");
+    expect(
+      screen.getByRole("button", { name: "Try Again" }),
+    ).toBeInTheDocument();
+  });
+});

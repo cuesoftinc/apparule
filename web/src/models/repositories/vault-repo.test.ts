@@ -11,7 +11,11 @@ vi.mock("@/lib/api", async (actual) => ({
 vi.mock("@/config/env", () => ({ env: { testMode: false } }));
 
 import { SAFETY_RETRY_MS, SAFETY_WAIT_MS } from "./upload";
-import { vaultRepo } from "./vault-repo";
+import {
+  MEASURING_WAIT_MS,
+  RESULT_READ_FAILURES,
+  vaultRepo,
+} from "./vault-repo";
 
 const ticket = {
   ticket: "t",
@@ -117,6 +121,80 @@ describe("captureOnBackend", () => {
     );
     await expect(capture()).rejects.toMatchObject({ code: "refused_unsafe" });
     expect(uploads).toBe(1);
+  });
+
+  it("a session that failed its measuring is deleted and says so, not as a lost upload", async () => {
+    apiFetch.mockImplementation(
+      async (url: string, init?: { method?: string }) => {
+        if (url === "/v1/me/sessions")
+          return session("awaiting_upload", { upload: ticket });
+        if (url === ticket.url) return {};
+        if (url === "/v1/sessions/sess-1" && init?.method === "DELETE")
+          return undefined;
+        if (url === "/v1/sessions/sess-1")
+          return session("failed", { error_code: "pipeline_busy" });
+        throw new Error("unexpected " + url);
+      },
+    );
+    await expect(capture()).rejects.toMatchObject({ code: "pipeline_busy" });
+    expect(apiFetch).toHaveBeenCalledWith("/v1/sessions/sess-1", {
+      method: "DELETE",
+    });
+  });
+
+  it("waits past common's 180 s fail before calling a capture too slow", async () => {
+    let reads = 0;
+    apiFetch.mockImplementation(
+      async (url: string, init?: { method?: string }) => {
+        if (url === "/v1/me/sessions")
+          return session("awaiting_upload", { upload: ticket });
+        if (url === ticket.url) return {};
+        if (init?.method === "DELETE") return undefined;
+        reads++;
+        return session("processing");
+      },
+    );
+    const done = capture();
+    const settled = expect(done).rejects.toMatchObject({
+      code: "pipeline_busy",
+    });
+    await vi.advanceTimersByTimeAsync(185_000);
+    // Still waiting: common fails a stuck capture at 180 s, not the client.
+    expect(reads).toBeGreaterThan(100);
+    await vi.advanceTimersByTimeAsync(MEASURING_WAIT_MS);
+    await settled;
+  });
+
+  it("a result that can't be read after the photos are in is not a lost upload", async () => {
+    let reads = 0;
+    apiFetch.mockImplementation(async (url: string) => {
+      if (url === "/v1/me/sessions")
+        return session("awaiting_upload", { upload: ticket });
+      if (url === ticket.url) return {};
+      reads++;
+      throw new TypeError("Network request failed");
+    });
+    const done = capture();
+    const settled = expect(done).rejects.toMatchObject({
+      code: "results_unreachable",
+    });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await settled;
+    expect(reads).toBe(RESULT_READ_FAILURES);
+  });
+
+  it("one failed read is read again", async () => {
+    let reads = 0;
+    apiFetch.mockImplementation(async (url: string) => {
+      if (url === "/v1/me/sessions")
+        return session("awaiting_upload", { upload: ticket });
+      if (url === ticket.url) return {};
+      if (reads++ === 0) throw new TypeError("Network request failed");
+      return session("pending_save");
+    });
+    const done = capture();
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(done).resolves.toMatchObject({ status: "pending_save" });
   });
 
   it("a retried create of a session past its upload sends nothing and reads the result", async () => {
