@@ -20,7 +20,6 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
-import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
@@ -435,9 +434,9 @@ class _PostPanes extends ConsumerWidget {
 /// Post Detail in a portrait iPad window (C84): one page that scrolls under
 /// the header. The post's media spans the page, whole at its 4:5 shape over
 /// a soft fill of itself where the window's height caps it, then the
-/// details and the comments across the page; the composer stays at the
-/// foot.
-class _PostPortrait extends ConsumerStatefulWidget {
+/// details and the comments across the page. As in the iPad frames, the
+/// composer is in the comments card (the comments link and Reply open it).
+class _PostPortrait extends StatelessWidget {
   const _PostPortrait({
     required this.post,
     required this.header,
@@ -457,42 +456,15 @@ class _PostPortrait extends ConsumerStatefulWidget {
   static const double mediaCap = 0.62;
 
   @override
-  ConsumerState<_PostPortrait> createState() => _PostPortraitState();
-}
-
-class _PostPortraitState extends ConsumerState<_PostPortrait> {
-  final TextEditingController _composer = TextEditingController();
-
-  @override
-  void dispose() {
-    _composer.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send(String postId) async {
-    final body = _composer.text.trim();
-    if (body.isEmpty) return;
-    final ok = await runAction(
-      context,
-      () =>
-          ref.read(commentsViewModelProvider(postId).notifier).addComment(body),
-    );
-    if (!ok || !mounted) return;
-    _composer.clear();
-    FocusScope.of(context).unfocus();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final colors = context.appColors;
-    final post = widget.post;
+    final post = this.post;
     final page = MediaQuery.sizeOf(context);
     final margin = FeedPageLayout.margin(context);
     final content = page.width - 2 * margin;
     final mediaHeight = <double>[
       content * 1.25,
-      page.height * _PostPortrait.mediaCap,
+      page.height * mediaCap,
     ].reduce((a, b) => a < b ? a : b).floorToDouble();
     final inset = FeedPageLayout.phoneInset(context);
     return Scaffold(
@@ -500,7 +472,7 @@ class _PostPortraitState extends ConsumerState<_PostPortrait> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SafeArea(bottom: false, child: widget.header),
+          SafeArea(bottom: false, child: header),
           Expanded(
             child: CustomScrollView(
               physics: post == null
@@ -508,11 +480,11 @@ class _PostPortraitState extends ConsumerState<_PostPortrait> {
                   : null,
               slivers: <Widget>[
                 SliverToBoxAdapter(
-                  child: SizedBox(height: mediaHeight, child: widget.media),
+                  child: SizedBox(height: mediaHeight, child: media),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: inset),
-                  sliver: SliverToBoxAdapter(child: widget.details),
+                  sliver: SliverToBoxAdapter(child: details),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
@@ -528,13 +500,13 @@ class _PostPortraitState extends ConsumerState<_PostPortrait> {
                     ),
                   ),
                 ),
-                SliverToBoxAdapter(child: widget.commentsTitle),
+                SliverToBoxAdapter(child: commentsTitle),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
                     inset,
                     0,
                     inset,
-                    AppSpaceTokens.s24,
+                    AppSpaceTokens.s24 + MediaQuery.paddingOf(context).bottom,
                   ),
                   sliver: SliverToBoxAdapter(
                     child: post == null
@@ -557,22 +529,6 @@ class _PostPortraitState extends ConsumerState<_PostPortrait> {
               ],
             ),
           ),
-          if (post != null)
-            ColoredBox(
-              color: colors.bgSurface,
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: inset),
-                  child: CommentComposer(
-                    controller: _composer,
-                    hint: l10n.postAddComment,
-                    sendLabel: l10n.commentsSendLabel,
-                    onSend: () => unawaited(_send(post.id)),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

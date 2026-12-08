@@ -97,8 +97,16 @@ void main() {
 
         testWidgets('post: media beside details and comments', (tester) async {
           await _open(tester, size.size, _post, scale: scale);
-          // C84: every iPad window shows the media beside the details with
-          // the comments on the page; the phone keeps its single card.
+          // C84: every iPad window shows the media and the details with the
+          // comments on the page (in portrait under them, in the page's one
+          // scroll); the phone keeps its single card.
+          if (!phone && find.byType(CommentsPanel).evaluate().isEmpty) {
+            await tester.dragUntilVisible(
+              find.byType(CommentsPanel),
+              find.byType(Scrollable).first,
+              const Offset(0, -300),
+            );
+          }
           expect(
             find.byType(CommentsPanel),
             phone ? findsNothing : findsOneWidget,
