@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
@@ -185,7 +186,8 @@ class _Loaded extends StatelessWidget {
                 AppSpaceTokens.s16,
               ),
               child: LiveGrid(
-                columns: 2,
+                columns: runwayWeekColumns(context),
+                runGap: AppSpaceTokens.s24,
                 children: <Widget>[
                   for (final week in data.weeks.take(2))
                     FashionWeekListCard(week: week),
@@ -247,6 +249,13 @@ class _Loaded extends StatelessWidget {
     );
   }
 }
+
+/// The columns of the two fashion weeks under the iPad Runways sections:
+/// side by side in landscape; one under another at the page's width in
+/// portrait, where the sections take one row and the weeks' wide covers
+/// carry the rest of the page.
+int runwayWeekColumns(BuildContext context) =>
+    AdaptiveMetrics.isLandscape(context.windowSize) ? 2 : 1;
 
 /// How a row of Live Tiles fills [width]: two or more across, the row
 /// filled edge to edge; on the iPad each tile keeps at least
@@ -551,9 +560,11 @@ class _WideRunwaysSkeleton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
         child: LayoutBuilder(
           builder: (context, box) {
-            final w = LiveLayout.cell(box.maxWidth, 2);
-            return Row(
-              spacing: LiveLayout.gridGap,
+            final columns = runwayWeekColumns(context);
+            final w = LiveLayout.cell(box.maxWidth, columns);
+            return LiveGrid(
+              columns: columns,
+              runGap: AppSpaceTokens.s24,
               children: <Widget>[
                 for (var i = 0; i < 2; i++)
                   Column(

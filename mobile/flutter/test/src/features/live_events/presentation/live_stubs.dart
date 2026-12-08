@@ -246,6 +246,7 @@ class StubEvents implements EventRepository {
     String timezone = 'UTC',
     String country = '',
     bool online = false,
+    String? coverMediaId,
   }) async {
     calls.add('create $title');
     if (createError != null) throw createError!;
@@ -257,8 +258,19 @@ class StubEvents implements EventRepository {
       'week': fashionWeekId,
       'country': country,
       'online': online,
+      'cover': coverMediaId,
     };
     return event('made');
+  }
+
+  @override
+  Future<String> uploadCover(
+    String source, {
+    void Function(double fraction)? onProgress,
+    void Function()? onSafetyCheckStarting,
+  }) async {
+    calls.add('cover $source');
+    return 'cover-$source';
   }
 
   @override

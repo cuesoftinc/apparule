@@ -260,28 +260,73 @@ class _WeekSkeleton extends StatelessWidget {
       const SizedBox(height: AppSpaceTokens.s8),
       const LiveBar(width: 160, height: 14),
       const SizedBox(height: AppSpaceTokens.s24),
-      LayoutBuilder(
-        builder: (context, box) {
-          if (LiveLayout.wide(context)) {
-            final grid = runwayTileGrid(context, box.maxWidth);
+      // The iPad page as it loads: the Runways and Events chips, then rows
+      // in the loaded page's grid of event rows.
+      if (LiveLayout.wide(context)) ...<Widget>[
+        const Row(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            LiveBar(width: 92, height: 40, radius: 20),
+            LiveBar(width: 76, height: 40, radius: 20),
+          ],
+        ),
+        const SizedBox(height: AppSpaceTokens.s12),
+        LayoutBuilder(
+          builder: (context, box) => LiveGrid(
+            columns: LiveLayout.columns(
+              box.maxWidth,
+              min: LiveLayout.minEventRow,
+              most: 3,
+            ),
+            children: <Widget>[
+              for (var i = 0; i < 2; i++) const _EventRowBar(),
+            ],
+          ),
+        ),
+      ] else
+        LayoutBuilder(
+          builder: (context, box) {
+            final w = (box.maxWidth - AppSpaceTokens.s8) / 2;
             return Row(
-              spacing: grid.gap,
+              spacing: AppSpaceTokens.s8,
               children: <Widget>[
-                for (var i = 0; i < grid.across; i++)
-                  LiveBar(width: grid.width, height: grid.height, radius: 16),
+                LiveBar(width: w, height: 260, radius: 16),
+                LiveBar(width: w, height: 260, radius: 16),
               ],
             );
-          }
-          final w = (box.maxWidth - AppSpaceTokens.s8) / 2;
-          return Row(
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              LiveBar(width: w, height: 260, radius: 16),
-              LiveBar(width: w, height: 260, radius: 16),
-            ],
-          );
-        },
-      ),
+          },
+        ),
     ],
+  );
+}
+
+/// One loading event row: the date block, two lines and the thumbnail, at
+/// the loaded row's size.
+class _EventRowBar extends StatelessWidget {
+  const _EventRowBar();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+    child: Row(
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        const LiveBar(width: 44, height: 48, radius: 12),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, cell) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                LiveBar(width: cell.maxWidth * 0.8, height: 14),
+                LiveBar(width: cell.maxWidth * 0.5, height: 12),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpaceTokens.s4),
+        const LiveBar(width: 56, height: 56, radius: 12),
+      ],
+    ),
   );
 }

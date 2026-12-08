@@ -214,22 +214,29 @@ class _EventsSkeleton extends StatelessWidget {
     physics: const NeverScrollableScrollPhysics(),
     padding: const EdgeInsets.all(AppSpaceTokens.s16),
     children: <Widget>[
-      // The iPad list pane shows the page's All, This Week and two city
-      // chips, running past its edge as the loaded row scrolls; the phone
-      // keeps its drawing.
+      // The iPad list pane shows the page's All, This Week and city chips,
+      // as many as stand whole in the pane (none cut at its edge); the
+      // phone keeps its drawing.
       if (LiveLayout.wide(context))
-        const SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: NeverScrollableScrollPhysics(),
-          child: Row(
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              LiveBar(width: 44, height: 40, radius: 20),
-              LiveBar(width: 92, height: 40, radius: 20),
-              LiveBar(width: 92, height: 40, radius: 20),
-              LiveBar(width: 72, height: 40, radius: 20),
-            ],
-          ),
+        LayoutBuilder(
+          builder: (context, box) {
+            const widths = <double>[44, 92, 92, 72];
+            final shown = <double>[];
+            var used = 0.0;
+            for (final w in widths) {
+              final next = used + (shown.isEmpty ? 0 : AppSpaceTokens.s8) + w;
+              if (next > box.maxWidth) break;
+              shown.add(w);
+              used = next;
+            }
+            return Row(
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                for (final w in shown)
+                  LiveBar(width: w, height: 40, radius: 20),
+              ],
+            );
+          },
         )
       else
         const Row(

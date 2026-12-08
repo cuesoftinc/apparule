@@ -238,6 +238,7 @@ class EventRepositoryFake implements EventRepository {
     String timezone = 'UTC',
     String country = '',
     bool online = false,
+    String? coverMediaId,
   }) async {
     final host = sampleOf(viewer);
     final event = Event(
@@ -245,7 +246,8 @@ class EventRepositoryFake implements EventRepository {
       title: title,
       host: viewer,
       hostName: host.displayName,
-      coverAsset: sampleLookAsset('adaora-ivory-mermaid'),
+      // The fake's upload answers the picked photo itself as its id.
+      coverAsset: coverMediaId ?? sampleLookAsset('adaora-ivory-mermaid'),
       startsAt: startsAt,
       venue: online ? '' : venue,
       city: online ? '' : city,
@@ -261,6 +263,13 @@ class EventRepositoryFake implements EventRepository {
     _events.add(event);
     return event;
   }
+
+  @override
+  Future<String> uploadCover(
+    String source, {
+    void Function(double fraction)? onProgress,
+    void Function()? onSafetyCheckStarting,
+  }) async => source;
 
   @override
   Future<List<String>> attendees(String id) async => <String>[

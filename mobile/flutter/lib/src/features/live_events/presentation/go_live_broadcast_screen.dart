@@ -4,6 +4,8 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
@@ -390,7 +392,33 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
       paneFeed: !_live
           ? const SizedBox.shrink()
           : newest.isEmpty
-          ? Align(alignment: Alignment.bottomLeft, child: empty)
+          // No comment yet: the hint stands centred in the chat's room,
+          // under its icon, rather than one line at the pane's foot.
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  Icon(
+                    AppIcons.comment,
+                    size: 32,
+                    color: colors.textOnMediaSoft,
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AdaptiveMetrics.readableWidth,
+                    ),
+                    child: Text(
+                      l10n.broadcastEmpty,
+                      textAlign: TextAlign.center,
+                      style: context.appType.body.copyWith(
+                        color: colors.textOnMedia,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
           : ListView.separated(
               reverse: true,
               padding: EdgeInsets.zero,

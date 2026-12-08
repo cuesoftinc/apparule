@@ -14,8 +14,14 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/ui/whole_picture.dart';
 import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart'
+    show creativeUploadError;
+import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
@@ -53,6 +59,14 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   bool _saving = false;
   bool _denied = false;
   String? _serverError;
+
+  /// The iPad cover (Figma iPad New Event, Add Cover Photo): the picked
+  /// photo, its media id once uploaded, the upload's progress while it
+  /// goes, and why it did not.
+  String? _coverPath;
+  String? _coverId;
+  double? _coverProgress;
+  String? _coverError;
 
   @override
   void dispose() {
@@ -110,10 +124,6 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         context,
         notice: null,
         fields: const <Widget>[_CreateSkeleton(scrolls: false)],
-        landscapeRows: const <(Widget, Widget?)>[
-          (_FieldBar(), _FieldBar()),
-          (_FieldBar(), _FieldBar()),
-        ],
         action: Button(
           label: l10n.eventCreatePublish,
           kind: ButtonKind.secondary,
@@ -199,12 +209,14 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     final publish = Button(
       label: l10n.eventCreatePublish,
       expand: true,
-      onPressed: () => unawaited(_publish(now)),
+      // A cover on its way up is waited for.
+      onPressed: _coverProgress != null ? null : () => unawaited(_publish(now)),
     );
     if (LiveLayout.wide(context)) {
       final problem = showErrors || _serverError != null;
       return _wide(
         context,
+        coverError: _coverError,
         notice: problem
             ? AppBannerRow(
                 tone: BannerTone.error,
@@ -224,7 +236,6 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
               )
             : null,
         fields: fields,
-        landscapeRows: <(Widget, Widget?)>[(name, where), (when, week)],
         action: publish,
       );
     }
@@ -268,21 +279,132 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     );
   }
 
-  /// New Event across the iPad window: the form across the page, its
-  /// fields two by two in landscape.
+  /// New Event across the iPad window (Figma iPad New Event): the cover
+  /// card beside the form in landscape and across the page above it in
+  /// portrait, the fields one under another as on the phone, at the
+  /// form's readable width.
   Widget _wide(
     BuildContext context, {
     required Widget? notice,
     required List<Widget> fields,
-    required List<(Widget, Widget?)> landscapeRows,
     required Widget action,
-  }) => LiveWideForm(
-    title: context.l10n.eventCreateTitle,
-    notice: notice,
-    fields: fields,
-    landscapeRows: landscapeRows,
-    action: action,
-  );
+    String? coverError,
+  }) {
+    final banners = <Widget>[
+      if (coverError != null)
+        AppBannerRow(
+          tone: BannerTone.error,
+          icon: AppIcons.alertCircle,
+          title: context.l10n.eventCreateCover,
+          message: coverError,
+        ),
+      ?notice,
+    ];
+    return LiveCardFormPage(
+      title: context.l10n.eventCreateTitle,
+      cardAspect: null,
+      card: _cover(context),
+      form: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final banner in banners) ...<Widget>[
+            banner,
+            const SizedBox(height: AppSpaceTokens.s12),
+          ],
+          ...fields,
+        ],
+      ),
+      action: action,
+    );
+  }
+
+  /// The cover card: Add Cover Photo until a photo is picked, then the
+  /// photo shown whole; a tap picks another. A line along its foot shows
+  /// the upload going.
+  Widget _cover(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final path = _coverPath;
+    final progress = _coverProgress;
+    return AppTapArea(
+      onPressed: progress != null || _saving
+          ? null
+          : () => unawaited(_pickCover()),
+      radius: BorderRadius.circular(LiveCardFormPage.radius),
+      semanticLabel: l10n.eventCreateCover,
+      builder: (context, state) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (path != null)
+            WholePicture(image: seedMediaImage(path))
+          else
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Icon(AppIcons.image, size: 32, color: colors.textSecondary),
+                  Text(
+                    l10n.eventCreateCover,
+                    style: context.appType.bodyStrong.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (progress != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 3,
+                color: colors.accentDefault,
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickCover() async {
+    final picked = await ref
+        .read(mediaPickerServiceProvider)
+        .pickImages(limit: 1);
+    if (picked.isEmpty || !mounted) return;
+    final path = picked.first.url;
+    setState(() {
+      _coverPath = path;
+      _coverId = null;
+      _coverProgress = 0;
+      _coverError = null;
+    });
+    try {
+      final id = await ref
+          .read(eventRepositoryProvider)
+          .uploadCover(
+            path,
+            onProgress: (f) {
+              if (mounted) setState(() => _coverProgress = f);
+            },
+          );
+      if (!mounted) return;
+      setState(() {
+        _coverId = id;
+        _coverProgress = null;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _coverPath = null;
+        _coverProgress = null;
+        _coverError = creativeUploadError(error);
+      });
+    }
+  }
 
   Future<void> _pickDay(DateTime now) async {
     final l10n = context.l10n;
@@ -371,6 +493,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
             country: online ? '' : country,
             online: online,
             fashionWeekId: _week?.id,
+            coverMediaId: _coverId,
           );
       ref.invalidate(eventsListProvider);
       if (!mounted) return;
@@ -394,8 +517,8 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
 class _CreateSkeleton extends StatelessWidget {
   const _CreateSkeleton({this.scrolls = true});
 
-  /// False inside the iPad form, which scrolls the body itself and has no
-  /// cover: the four fields alone.
+  /// False inside the iPad form, which scrolls the body itself and draws
+  /// the cover in its own card: the four fields alone.
   final bool scrolls;
 
   @override

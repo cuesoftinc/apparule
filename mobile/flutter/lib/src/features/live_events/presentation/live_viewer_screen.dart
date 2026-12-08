@@ -28,6 +28,7 @@ import 'package:apparule/src/features/live_events/presentation/live_providers.da
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
+import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -498,14 +499,17 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
           ? _LookChip(postId: stream!.lookPostId!)
           : null,
       endedPane: ended
-          ? LiveGateCopy(
-              heading: l10n.liveViewerEnded,
-              body: stream == null || stream.title.isEmpty
-                  ? null
-                  : stream.title,
-              actionLabel: l10n.liveViewerBack,
-              onAction: back,
-              onMedia: true,
+          ? _EndedPane(
+              current: widget.id,
+              copy: LiveGateCopy(
+                heading: l10n.liveViewerEnded,
+                body: stream == null || stream.title.isEmpty
+                    ? null
+                    : stream.title,
+                actionLabel: l10n.liveViewerBack,
+                onAction: back,
+                onMedia: true,
+              ),
             )
           : null,
       // The landscape pane says a finished live has ended; the card keeps
@@ -832,6 +836,81 @@ class _LookChip extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The landscape pane of a finished live: that it has ended, then the
+/// runways live now and coming up (the Runways tiles), so the pane leads on
+/// to the next show; the copy alone, centred, while there are none.
+class _EndedPane extends ConsumerWidget {
+  const _EndedPane({required this.current, required this.copy});
+
+  final String current;
+  final Widget copy;
+
+  /// The most rows of tiles the pane shows.
+  static const int _rows = 2;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(runwaysProvider).value;
+    final next = <LiveStream>[
+      if (data != null)
+        for (final state in <LiveState>[LiveState.live, LiveState.upcoming])
+          for (final s in data.of(state))
+            if (s.id != current) s,
+    ];
+    if (next.isEmpty) return Center(child: copy);
+    final colors = context.appColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const SizedBox(height: AppSpaceTokens.s32),
+        copy,
+        const SizedBox(height: AppSpaceTokens.s32),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+          child: Semantics(
+            header: true,
+            child: Text(
+              context.l10n.runwaysTitle,
+              style: context.appType.heading.copyWith(
+                color: colors.textOnMedia,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final across = LiveLayout.columns(
+                box.maxWidth,
+                min: LiveLayout.minTile,
+                gap: LiveLayout.tileGap,
+                least: 2,
+                most: 4,
+              );
+              final width = LiveLayout.cell(
+                box.maxWidth,
+                across,
+                gap: LiveLayout.tileGap,
+              );
+              final height = LiveLayout.tileHeight(context, width);
+              return SingleChildScrollView(
+                child: Wrap(
+                  spacing: LiveLayout.tileGap,
+                  runSpacing: LiveLayout.tileGap,
+                  children: <Widget>[
+                    for (final s in next.take(across * _rows))
+                      RunwayStreamTile(stream: s, width: width, height: height),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

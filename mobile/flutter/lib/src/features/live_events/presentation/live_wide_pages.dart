@@ -405,12 +405,16 @@ class LiveGatePage extends StatelessWidget {
   );
 }
 
-/// Go Live's setup across the iPad window (C84): the camera preview as the
-/// 9:16 card the viewers will see, as tall as the page allows, beside the
-/// form, in both orientations. The fields run one under another at the
-/// form's full width, as on the phone, and the [action] stands at its
-/// designed size at the foot of the form, level with the card's foot, as
-/// the phone pins it at the foot of the page.
+/// A picture beside its form across the iPad window (C84): Go Live's
+/// camera preview as the 9:16 card the viewers will see, and New Event's
+/// cover. Landscape: the card at the left, as tall as the page allows (at
+/// [cardAspect], or half the width when null), beside the form, the fields
+/// one under another at the form's full width, as on the phone, and the
+/// [action] at its designed size at the foot of the form, level with the
+/// card's foot. Portrait: the card across the page as a band (as the phone
+/// draws the preview), taking all the height the form leaves, then the
+/// form at a readable width with the action beside it at the page's foot,
+/// so the page is filled from top to bottom.
 class LiveCardFormPage extends StatelessWidget {
   const LiveCardFormPage({
     required this.title,
@@ -418,6 +422,7 @@ class LiveCardFormPage extends StatelessWidget {
     required this.form,
     required this.action,
     this.onBack,
+    this.cardAspect = 9 / 16,
     super.key,
   });
 
@@ -430,6 +435,10 @@ class LiveCardFormPage extends StatelessWidget {
   final Widget form;
   final Widget action;
   final VoidCallback? onBack;
+
+  /// The landscape card's width over its height; null takes [cardShare] of
+  /// the width and the whole height (a picture shown whole in it).
+  final double? cardAspect;
 
   /// The card's box, for layout tests.
   @visibleForTesting
@@ -445,17 +454,48 @@ class LiveCardFormPage extends StatelessWidget {
   /// The most of the content width the card takes.
   static const double cardShare = 0.5;
 
-  /// The card's size in a body of [width] by [height].
-  static Size cardSize(double width, double height) {
-    final h = math.min(height, width * cardShare * 16 / 9);
-    return Size((h * 9 / 16).roundToDouble(), h.roundToDouble());
+  /// The most of the body's height the portrait form takes before it
+  /// scrolls, so the band keeps the rest.
+  static const double formShare = 0.45;
+
+  /// The landscape card's size in a body of [width] by [height].
+  static Size cardSize(
+    double width,
+    double height, {
+    double? aspect = 9 / 16,
+  }) {
+    if (aspect == null) {
+      return Size((width * cardShare).roundToDouble(), height.roundToDouble());
+    }
+    final h = math.min(height, width * cardShare / aspect);
+    return Size((h * aspect).roundToDouble(), h.roundToDouble());
   }
+
+  Widget _card(BuildContext context, {Size? size}) {
+    final box = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: ColoredBox(color: context.appColors.bgRaised, child: card),
+    );
+    return size == null
+        ? KeyedSubtree(key: cardKey, child: box)
+        : SizedBox.fromSize(key: cardKey, size: size, child: box);
+  }
+
+  Widget _form() => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+    child: SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: KeyedSubtree(key: formKey, child: form),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final window = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
     final margin = AdaptiveMetrics.pageMargin(window.width);
+    final landscape = AdaptiveMetrics.isLandscape(window);
     return Scaffold(
       backgroundColor: liveGround(context),
       body: Padding(
@@ -474,21 +514,49 @@ class LiveCardFormPage extends StatelessWidget {
                 ),
                 child: LayoutBuilder(
                   builder: (context, box) {
-                    final size = cardSize(box.maxWidth, box.maxHeight);
+                    if (!landscape) {
+                      // The band takes the room the form leaves; the form
+                      // stands at a readable width with the action beside
+                      // it at the foot (the family's media page), keeps
+                      // its own height up to [formShare] of the body and
+                      // scrolls past it (a larger text size).
+                      final actionsWidth = AdaptiveMetrics.actionsColumnWidth(
+                        box.maxWidth,
+                      );
+                      final formWidth = math.min(
+                        AdaptiveMetrics.readableWidth,
+                        box.maxWidth - actionsWidth - AdaptiveMetrics.columnGap,
+                      );
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Expanded(child: _card(context)),
+                          const SizedBox(height: AppSpaceTokens.s24),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: box.maxHeight * formShare,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: <Widget>[
+                                SizedBox(width: formWidth, child: _form()),
+                                const Spacer(),
+                                SizedBox(width: actionsWidth, child: action),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    final size = cardSize(
+                      box.maxWidth,
+                      box.maxHeight,
+                      aspect: cardAspect,
+                    );
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        SizedBox.fromSize(
-                          key: cardKey,
-                          size: size,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(radius),
-                            child: ColoredBox(
-                              color: context.appColors.bgRaised,
-                              child: card,
-                            ),
-                          ),
-                        ),
+                        _card(context, size: size),
                         const SizedBox(width: AdaptiveMetrics.columnGap),
                         Expanded(
                           child: SizedBox(
@@ -496,24 +564,7 @@ class LiveCardFormPage extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
-                                Expanded(
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => FocusManager
-                                        .instance
-                                        .primaryFocus
-                                        ?.unfocus(),
-                                    child: SingleChildScrollView(
-                                      keyboardDismissBehavior:
-                                          ScrollViewKeyboardDismissBehavior
-                                              .onDrag,
-                                      child: KeyedSubtree(
-                                        key: formKey,
-                                        child: form,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                                Expanded(child: _form()),
                                 const SizedBox(height: AppSpaceTokens.s16),
                                 LiveButtonBox(child: action),
                               ],
@@ -523,106 +574,6 @@ class LiveCardFormPage extends StatelessWidget {
                       ],
                     );
                   },
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A form with no picture across the whole iPad window (C84), New Event:
-/// the header across the page and the fields at the page margins, one
-/// under another in portrait as on the phone, and two side by side in
-/// landscape ([landscapeRows]), each keeping the phone's spacing; the
-/// action under them at its designed size.
-class LiveWideForm extends StatelessWidget {
-  const LiveWideForm({
-    required this.title,
-    required this.fields,
-    required this.landscapeRows,
-    required this.action,
-    this.notice,
-    this.onBack,
-    super.key,
-  });
-
-  final String title;
-
-  /// The phone's fields with their spacing, top to bottom.
-  final List<Widget> fields;
-
-  /// The same fields as rows of two for a landscape window.
-  final List<(Widget, Widget?)> landscapeRows;
-  final Widget action;
-
-  /// A banner over the form (what to fix).
-  final Widget? notice;
-  final VoidCallback? onBack;
-
-  /// The form's box, for layout tests.
-  @visibleForTesting
-  static const Key formKey = ValueKey<String>('live-wide-form');
-
-  @override
-  Widget build(BuildContext context) {
-    final window = MediaQuery.sizeOf(context);
-    final padding = MediaQuery.paddingOf(context);
-    final margin = AdaptiveMetrics.pageMargin(window.width);
-    final note = notice;
-    final landscape = AdaptiveMetrics.isLandscape(window);
-    return Scaffold(
-      backgroundColor: liveGround(context),
-      body: Padding(
-        padding: EdgeInsets.only(top: padding.top),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            LiveWideHeader(title: title, margin: margin, onBack: onBack),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    margin,
-                    AppSpaceTokens.s16,
-                    margin,
-                    AppSpaceTokens.s32 + padding.bottom,
-                  ),
-                  child: Column(
-                    key: formKey,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      if (note != null) ...<Widget>[
-                        note,
-                        const SizedBox(height: AppSpaceTokens.s12),
-                      ],
-                      if (landscape)
-                        for (final (i, (first, second))
-                            in landscapeRows.indexed) ...<Widget>[
-                          if (i > 0) const SizedBox(height: AppSpaceTokens.s12),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: AdaptiveMetrics.columnGap,
-                            children: <Widget>[
-                              Expanded(child: first),
-                              Expanded(
-                                child: second ?? const SizedBox.shrink(),
-                              ),
-                            ],
-                          ),
-                        ]
-                      else
-                        ...fields,
-                      const SizedBox(height: AppSpaceTokens.s24),
-                      LiveButtonBox(child: action),
-                    ],
-                  ),
                 ),
               ),
             ),
@@ -681,7 +632,8 @@ class LiveStage extends StatelessWidget {
   /// Reactions rising over the rail, keyed by their id.
   final List<({int id, Widget child})> floating;
 
-  /// What the landscape pane says once the live has finished.
+  /// What the landscape pane holds once the live has finished, filling
+  /// the room under the [top] row.
   final Widget? endedPane;
 
   /// The card's corner radius.
@@ -805,7 +757,7 @@ class LiveStage extends StatelessWidget {
                   children: <Widget>[
                     top,
                     if (endedPane case final state?)
-                      Expanded(child: Center(child: state))
+                      Expanded(child: state)
                     else ...<Widget>[
                       const SizedBox(height: AppSpaceTokens.s12),
                       Expanded(child: paneFeed ?? feed),
