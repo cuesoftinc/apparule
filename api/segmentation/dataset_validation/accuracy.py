@@ -300,7 +300,7 @@ def tune_routes(records: list[dict], truths: dict[str, dict], ids: set[str], bas
     training captures (synthetic, never a benchmark set), is no worse than the base route by more than `margin`: so a route bought on real
     people costs nothing measurable on synthetic bodies. Returns {measure: {route, base, tune_mae by route, synthetic_mae by route}}."""
     out: dict[str, dict] = {}
-    names = sorted({n for sex in TEMPLATES for n in matched(sex)})
+    names = sorted({n for sex in TEMPLATES for n in matched(sex) if MAP[n].tier == DIRECT})  # a proxy's tape is another definition: never tuned to it
     for n in names:
         maes = {}
         for route in SOURCES:
