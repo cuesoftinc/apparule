@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/media_fill.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -688,33 +689,9 @@ class _WideEvent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: <Widget>[
-                  // In the detail pane the cover is a card inside the pane's
-                  // margins, its corners rounded; on its own page it is a
-                  // band from edge to edge.
-                  if (PaneBack.inPane(context))
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        margin,
-                        MediaQuery.paddingOf(context).top + AppSpaceTokens.s16,
-                        margin,
-                        0,
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(
-                          context.appRadii.lg,
-                        ),
-                        child: SizedBox(
-                          height: eventCoverHeight(context),
-                          child: cover,
-                        ),
-                      ),
-                    )
-                  else
-                    SizedBox(height: eventCoverHeight(context), child: cover),
-                  Padding(
+              child: LayoutBuilder(
+                builder: (context, list) {
+                  final body = Padding(
                     padding: EdgeInsets.fromLTRB(
                       margin,
                       AppSpaceTokens.s16,
@@ -722,8 +699,47 @@ class _WideEvent extends StatelessWidget {
                       AppSpaceTokens.s24,
                     ),
                     child: content,
-                  ),
-                ],
+                  );
+                  return ListView(
+                    padding: EdgeInsets.zero,
+                    children: <Widget>[
+                      // In the detail pane the cover is a card inside the
+                      // pane's margins, its corners rounded, over the
+                      // details.
+                      if (PaneBack.inPane(context)) ...<Widget>[
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            margin,
+                            MediaQuery.paddingOf(context).top +
+                                AppSpaceTokens.s16,
+                            margin,
+                            0,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              context.appRadii.lg,
+                            ),
+                            child: SizedBox(
+                              height: eventCoverHeight(context),
+                              child: cover,
+                            ),
+                          ),
+                        ),
+                        body,
+                      ]
+                      // On its own page the cover is a band from edge to
+                      // edge that takes every row the details leave, so a
+                      // tall window has no empty lower half (C84).
+                      else
+                        MediaFillColumn(
+                          media: cover,
+                          content: body,
+                          viewport: list.maxHeight,
+                          minMedia: eventCoverHeight(context),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
             if (!two)
