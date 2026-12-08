@@ -17,6 +17,9 @@ export interface CodeSnippetTab {
   code: string;
 }
 
+/** The inset of the chapter's cards: the code card and the map beside it hold their contents 24 in. */
+export const CARD_INSET = "p-6";
+
 const CHIP = clsx(
   "inline-flex h-8 items-center rounded-full px-3 [-webkit-tap-highlight-color:transparent]",
   TYPE.label,
@@ -97,15 +100,16 @@ export function CodeSnippet({
   return (
     <div
       className={clsx(
-        "flex min-w-0 flex-col rounded-[20px] border border-ln-line bg-ln-raised px-4 pb-5 pt-2",
+        "flex min-w-0 flex-col rounded-[20px] border border-ln-line bg-ln-raised",
+        CARD_INSET,
         className,
       )}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         <div
           role="tablist"
           aria-label={label}
-          className="flex flex-1 flex-wrap"
+          className="flex flex-1 flex-wrap gap-2"
         >
           {tabs.map((tab, index) => (
             <button
@@ -119,11 +123,7 @@ export function CodeSnippet({
               tabIndex={index === active ? 0 : -1}
               onClick={() => select(index)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className={clsx(
-                CHIP,
-                "my-1.5 cursor-pointer",
-                index === active ? CHIP_ON : CHIP_OFF,
-              )}
+              className={clsx(CHIP, index === active ? CHIP_ON : CHIP_OFF)}
             >
               {tab.label}
             </button>
@@ -133,11 +133,7 @@ export function CodeSnippet({
           type="button"
           aria-label={copied ? "Copied" : "Copy commands"}
           onClick={copy}
-          className={clsx(
-            CHIP,
-            "my-1.5 shrink-0 cursor-pointer",
-            copied ? CHIP_ON : CHIP_OFF,
-          )}
+          className={clsx(CHIP, "shrink-0", copied ? CHIP_ON : CHIP_OFF)}
         >
           {copied ? "Copied" : "Copy"}
         </button>
@@ -148,7 +144,7 @@ export function CodeSnippet({
         role="region"
         aria-label={`${tabs[active].label} commands`}
         tabIndex={scrolls ? 0 : undefined}
-        className={clsx("mt-3 overflow-x-auto rounded-md px-1", FOCUS)}
+        className={clsx("mt-4 overflow-x-auto rounded-md", FOCUS)}
       >
         <div className="flex w-max min-w-full flex-col gap-1">
           {tabs[active].code.split("\n").map((line) => (
@@ -164,9 +160,7 @@ export function CodeSnippet({
         </div>
       </div>
       {children ? (
-        <div className="mt-5 flex flex-col items-start gap-3 px-1">
-          {children}
-        </div>
+        <div className="mt-5 flex flex-col items-start gap-3">{children}</div>
       ) : null}
     </div>
   );

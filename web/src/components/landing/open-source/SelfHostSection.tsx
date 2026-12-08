@@ -1,18 +1,21 @@
 "use client";
 
+import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { GITBOOK_DEPLOYMENT_URL, SELF_HOST } from "../open-source-content";
 import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Pill, Section, SectionHeader } from "../parts";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
-import { CodeSnippet } from "./CodeSnippet";
+import { CARD_INSET, CodeSnippet } from "./CodeSnippet";
+import { keepDash } from "./dash";
 
 // Self-Host (spec C85 P11b), header pattern B: the copy in cols 1 to 7, 48
 // below it the code card in cols 1 to 7 and the architecture map in cols 8 to
 // 12, stretched to one height; under 1180 the code card across the content,
 // 32, then the map. The code card holds the tabs, the commands, the note, the
-// ships chips and the guide link.
+// ships chips and the guide link. Both cards hold their contents 24 in from
+// every edge (CARD_INSET), so like parts match.
 export function SelfHostSection() {
   const copy = SELF_HOST;
   return (
@@ -21,8 +24,8 @@ export function SelfHostSection() {
         <div className="col-span-full mb-2 min-[744px]:mb-4 min-[1180px]:col-[1/8]">
           <SectionHeader
             eyebrow={copy.eyebrow}
-            title={copy.title}
-            subtitle={copy.subtitle}
+            title={keepDash(copy.title)}
+            subtitle={keepDash(copy.subtitle)}
             titleId="self-host-heading"
           />
         </div>
@@ -61,7 +64,10 @@ export function SelfHostSection() {
           media
           step={1}
           data-testid="selfhost-map"
-          className="col-span-full flex min-w-0 items-center rounded-[20px] border border-ln-line bg-ln-raised p-6 min-[1180px]:col-[8/13]"
+          className={clsx(
+            "col-span-full flex min-w-0 items-center rounded-[20px] border border-ln-line bg-ln-raised min-[1180px]:col-[8/13]",
+            CARD_INSET,
+          )}
         >
           <ArchitectureDiagram />
         </Reveal>
