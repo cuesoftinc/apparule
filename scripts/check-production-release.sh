@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
 # Fails (exit 3) when a production deploy can run from anything but a published vX.Y.Z release tag on main, when the
-# production workflow names the staging environment or project, or when another workflow names the Production
-# project or any environment but Sandbox. Exit 1 means it read nothing.
+# production workflow names the staging environment or project, runs a script from the tag's tree, signs in before its
+# gate, promotes digests staging did not record or leaves out the web rollout and its read-back, or when another workflow
+# names the Production project or any environment but Sandbox. Exit 1 means it read nothing.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 prod=${PRODUCTION_WORKFLOW:-.github/workflows/release-production.yml}
+staging=${STAGING_WORKFLOW:-.github/workflows/release.yml}
+gate=.github/scripts/assert-production-release.sh
 images=.github/scripts/production-release-images.sh
 target=.github/scripts/assert-production-target.sh
-[ -f "$prod" ] && [ -f "$images" ] && [ -f "$target" ] || { echo "missing $prod or its scripts" >&2; exit 1; }
+web=.github/scripts/app-hosting-release.sh
+for file in "$prod" "$staging" "$gate" "$images" "$target" "$web"; do
+  [ -f "$file" ] || { echo "missing $file" >&2; exit 1; }
+done
 
 bad=0
 problem() { bad=$((bad + 1)); echo "$prod: $*"; }
+problem_in() { bad=$((bad + 1)); echo "$1: $2"; }
 
 # The on: block is the release event alone, published releases only.
 on_block=$(awk '/^on:/ { inside = 1; next } inside && /^[^[:space:]#]/ { exit } inside { print }' "$prod")
@@ -59,18 +66,95 @@ id_tokens=$(grep -cE '^      id-token: write' "$prod")
 grep -qiE 'sandbox|sandbox-e306a' "$prod" && problem "names the staging environment or project: $(grep -niE 'sandbox' "$prod" | head -n 1)"
 grep -qE '^  PRODUCTION_PROJECT: apparule-website$' "$prod" || problem "does not pin PRODUCTION_PROJECT to apparule-website"
 # shellcheck disable=SC2016 # literal text the workflow and script must hold
-grep -qF 'assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT"' "$prod" ||
-  problem "the deploy job does not assert its ref and project"
-first_auth=$(grep -n 'google-github-actions/auth' "$prod" | head -n 1 | cut -d: -f1)
-first_assert=$(grep -n 'assert-production-target.sh' "$prod" | head -n 1 | cut -d: -f1)
-[ -n "$first_auth" ] && [ -n "$first_assert" ] && [ "$first_assert" -lt "$first_auth" ] ||
-  problem "authenticates to Google Cloud before asserting the release target"
+grep -qF 'assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT" "$WEB_PROJECT" "$WEB_BACKEND"' "$prod" ||
+  problem "the deploy job does not assert its ref, project and web variables"
 # shellcheck disable=SC2016 # literal text the workflow and script must hold
-grep -qF 'production-release-images.sh "$RELEASE_TAG"' "$prod" || problem "does not resolve the staging-tested digests"
-grep -qF '^v[0-9]+\.[0-9]+\.[0-9]+$' "$images" || problem "$images does not hold the vX.Y.Z tag pattern"
+grep -qF 'assert-production-release.sh "$RELEASE_TAG"' "$prod" || problem "the promote job does not gate the release tag"
 # shellcheck disable=SC2016 # literal text the workflow and script must hold
-grep -qF 'merge-base --is-ancestor "$commit" refs/remotes/origin/main' "$images" || problem "$images does not require the tag on main"
+grep -qF 'production-release-images.sh "$RELEASE_TAG"' "$prod" || problem "does not read the digests staging recorded"
+grep -qF 'confirm-staging-digests.sh' "$prod" || problem "does not refuse a staging tag moved after the staging run"
+grep -qF '^v[0-9]+\.[0-9]+\.[0-9]+$' "$gate" || problem "$gate does not hold the vX.Y.Z tag pattern"
+# shellcheck disable=SC2016 # literal text the script must hold
+grep -qF 'merge-base --is-ancestor "$commit" refs/remotes/origin/main' "$gate" || problem "$gate does not require the tag on main"
 grep -qF '^v[0-9]+\.[0-9]+\.[0-9]+$' "$target" || problem "$target does not hold the vX.Y.Z tag pattern"
+grep -qF -- '--name staging-digests' "$images" || problem "$images does not take the digests staging recorded"
+grep -qE 'docker (buildx|pull|manifest)|imagetools' "$images" && problem "$images reads a registry; the digests come from the staging record only"
+
+# One line per step: job, position, flags, name. C checkout, M ref: main, S registry or cloud sign-in, G gate, X another
+# repository script, P web preflight, R web rollout, V web read-back, U a Cloud Run deploy, A the release read-back,
+# K a git command that moves the tree.
+steps_of() {
+  awk '
+    function flush() {
+      if (!step) return
+      f = ""
+      if (text ~ /uses: actions\/checkout@/) f = f "C"
+      if (text ~ /\n          ref: main\n/) f = f "M"
+      if (text ~ /uses: (docker\/login-action|google-github-actions\/auth)@/) f = f "S"
+      if (text ~ /\.github\/scripts\/assert-production-(release|target)\.sh/) f = f "G"
+      else if (text ~ /\.github\/scripts\/[a-z-]+\.sh/) f = f "X"
+      if (text ~ /app-hosting-release\.sh preflight/) f = f "P"
+      if (text ~ /app-hosting-release\.sh rollout/) f = f "R"
+      if (text ~ /app-hosting-release\.sh verify/) f = f "V"
+      if (text ~ /gcloud run services update/) f = f "U"
+      if (text ~ /\/ready/) f = f "A"
+      if (text ~ /git (checkout|switch|restore|worktree|reset)/) f = f "K"
+      print job "\t" step "\t" (f == "" ? "-" : f) "\t" name
+      step = 0
+    }
+    /^jobs:/ { inside = 1; next }
+    !inside { next }
+    /^  [a-z][a-z0-9_-]*:$/ { flush(); job = $1; sub(/:$/, "", job); count = 0; next }
+    /^      - / { flush(); count++; step = count; name = $0; sub(/^      - (name: )?/, "", name); text = "\n" $0 "\n"; next }
+    step { text = text $0 "\n" }
+    END { flush() }
+  ' "$1"
+}
+steps=$(steps_of "$prod")
+[ -n "$steps" ] || problem "has no steps"
+checkouts=$(awk -F'\t' '$3 ~ /C/' <<<"$steps" | wc -l | tr -d ' ')
+from_main=$(awk -F'\t' '$3 ~ /C/ && $3 ~ /M/' <<<"$steps" | wc -l | tr -d ' ')
+[ "$checkouts" -gt 0 ] && [ "$checkouts" -eq "$from_main" ] ||
+  problem "$from_main of $checkouts checkouts take main; a step would run a script from the tag's tree"
+while IFS=$'\t' read -r job position _ name; do
+  problem "job $job step $position ($name) moves the checked-out tree with git"
+done < <(awk -F'\t' '$3 ~ /K/' <<<"$steps")
+while IFS= read -r job; do
+  gate_at=$(awk -F'\t' -v j="$job" '$1 == j && $3 ~ /G/ { print $2; exit }' <<<"$steps")
+  if [ -z "$gate_at" ]; then
+    problem "job $job runs no gate script"
+    continue
+  fi
+  while IFS=$'\t' read -r _ position _ name; do
+    problem "job $job step $position ($name) signs in or runs a script before the gate at step $gate_at"
+  done < <(awk -F'\t' -v j="$job" -v g="$gate_at" '$1 == j && $2 < g && ($3 ~ /S/ || $3 ~ /X/)' <<<"$steps")
+done < <(cut -f1 <<<"$steps" | sort -u)
+# The web: preflight before the first service deploy, rollout after the release read-back, its read-back after it.
+at() { awk -F'\t' -v f="$1" '$1 == "deploy" && $3 ~ f { print $2; exit }' <<<"$steps"; }
+preflight_at=$(at P)
+deploy_at=$(at U)
+readback_at=$(at A)
+rollout_at=$(at R)
+web_verify_at=$(at V)
+[ -n "$preflight_at" ] && [ -n "$deploy_at" ] && [ "$preflight_at" -lt "$deploy_at" ] ||
+  problem "the deploy job does not check the web rollout before its first service deploy"
+[ -n "$rollout_at" ] && [ -n "$readback_at" ] && [ "$rollout_at" -gt "$readback_at" ] ||
+  problem "the deploy job does not roll the web out after the API release read-back"
+[ -n "$web_verify_at" ] && [ -n "$rollout_at" ] && [ "$web_verify_at" -gt "$rollout_at" ] ||
+  problem "the deploy job does not read the web rollout back after starting it"
+# shellcheck disable=SC2016 # literal text the workflow must hold
+{ grep -qF '${{ vars.FIREBASE_APPHOSTING_BACKEND_ID }}' "$prod" && grep -qF '${{ vars.FIREBASE_PROJECT_ID }}' "$prod"; } ||
+  problem "does not take FIREBASE_APPHOSTING_BACKEND_ID and FIREBASE_PROJECT_ID from the Production environment"
+
+# Staging records what production promotes: the read-back digests, uploaded as staging-digests after the revisions are Ready.
+staging_steps=$(steps_of "$staging")
+record_at=$(awk -F'\t' '$1 == "deploy" && $4 ~ /^Record the digests staging runs$/ { print $2; exit }' <<<"$staging_steps")
+upload_at=$(awk -F'\t' '$1 == "deploy" && $4 ~ /^Upload the digests staging runs$/ { print $2; exit }' <<<"$staging_steps")
+ready_at=$(awk -F'\t' '$1 == "deploy" && $3 ~ /A/ { print $2; exit }' <<<"$staging_steps")
+[ -n "$record_at" ] && [ -n "$upload_at" ] && [ -n "$ready_at" ] && [ "$ready_at" -lt "$record_at" ] && [ "$record_at" -lt "$upload_at" ] ||
+  problem_in "$staging" "does not record and upload the digests it runs after its revisions are Ready"
+{ grep -qF 'record-staging-digests.sh' "$staging" && grep -qE '^          name: staging-digests$' "$staging"; } ||
+  problem_in "$staging" "does not upload record-staging-digests.sh's lines as the artifact staging-digests"
 
 # Prints line:value for every environment a workflow declares, in scalar, flow or block form; a block with no name prints "".
 environments_of() {
@@ -123,6 +207,6 @@ for file in .github/workflows/*.yml .github/workflows/*.yaml; do
   done < <(environments_of "$file")
 done
 
-echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production) and $others other workflows ($other_environments environments), $bad problems"
+echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production, $(wc -l <<<"$steps" | tr -d ' ') steps, $from_main of $checkouts checkouts from main) and $others other workflows ($other_environments environments), $bad problems"
 [ "$jobs" -gt 0 ] && [ "$others" -gt 0 ] || { echo "read no production jobs or no other workflows" >&2; exit 1; }
 [ "$bad" -eq 0 ] || exit 3

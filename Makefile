@@ -216,10 +216,10 @@ check-deploy-registry: ## Fail when a Cloud Run deploy pulls from anywhere but A
 test-deploy-scripts: ## Run the Artifact Registry copy and deploy retry scripts against stub docker and gcloud
 	@scripts/test-deploy-scripts.sh
 
-check-production-release: ## Fail when a production deploy can run from anything but a vX.Y.Z release on main, or names staging
+check-production-release: ## Fail when a production deploy can run from anything but a vX.Y.Z release on main, runs the tag's scripts, signs in before its gate, or skips the web
 	@scripts/check-production-release.sh
 
-test-production-release-scripts: ## Run the production ref, tested-digest and read-back scripts against stub gh, docker and gcloud
+test-production-release-scripts: ## Run the production gate, staging-digest, web rollout and read-back scripts against stub gh, docker, gcloud, curl and npx
 	@scripts/test-production-release-scripts.sh
 
 check-secret-args: ## Fail (exit 3) when a script, Makefile, workflow or process call in JS, TS, Python or Dart passes a token, password or key as a command argument

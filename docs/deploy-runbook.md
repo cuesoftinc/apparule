@@ -490,44 +490,61 @@ On `cuesoftinc/apparule`:
 3. The WIF provider trusts this repository, and `apparule-deploy` grants it
    `roles/iam.workloadIdentityUser`.
 4. **Environment `Production`** (made by the cuesoft-iac apparule stack, project `apparule-website`) with the same four
-   variables; its deployment policies allow only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`. The deployer
+   variables plus `FIREBASE_APPHOSTING_BACKEND_ID` (`apparule-website`) and `FIREBASE_PROJECT_ID` (`apparule-website`);
+   its deployment policies allow only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`. The deployer
    `apparule-deploy@apparule-website.iam.gserviceaccount.com` holds `roles/run.developer`, `roles/iam.serviceAccountUser`
-   on each of the five runtime accounts and `roles/artifactregistry.writer` on the repository `cuesoft`, and nothing else.
-   The Datadog and Docker Hub secrets are the repository's, shared with staging.
+   on each of the five runtime accounts and `roles/artifactregistry.writer` on the repository `cuesoft`; the web rollout
+   also needs `roles/firebaseapphosting.developer` and `roles/serviceusage.serviceUsageViewer` on the project. Until the
+   stack grants those two roles and publishes the two variables, every production release stops at its first checks,
+   before any service is touched. The Datadog and Docker Hub secrets are the repository's, shared with staging.
 
 ### 8.1 Production release (`release-production.yml`)
 
 A production release is a published GitHub release (not a draft or prerelease) of a tag `vX.Y.Z` on a commit of `main`;
 nothing else starts it: no push, no pull request, no dispatch. Cut one:
 
-1. Let the change reach staging first: its merge to `main` runs `release.yml`, which must succeed.
+1. Let the change reach staging first: its merge to `main` runs `release.yml`, which must succeed. That run records the
+   digest each Cloud Run service runs, read back from the service, as the run artifact `staging-digests` (kept 90 days).
 2. Move the `[Unreleased]` entries of `CHANGELOG.md` under `## [X.Y.Z]` in a release commit on `main`.
 3. `git tag vX.Y.Z <commit on main> && git push origin vX.Y.Z`, then `gh release create vX.Y.Z --title vX.Y.Z` with
    that version's changelog entries as the notes. Publishing the release starts the workflow.
 
-What it does, in order; any failed step stops it, and every service it has not reached keeps its running revision:
+What it does, in order; any failed step stops it, and every service it has not reached keeps its running revision.
+Every script comes from `main`'s checkout, never the tag's (the release commit is read only as git objects), and no
+registry or cloud sign-in comes before the gate:
 
-1. **Ref.** Refuses unless the run is the release event on `refs/tags/vX.Y.Z`, the tag is that commit and the commit is
-   on `main` (`production-release-images.sh`), and, in the job that holds the cloud credential, unless
-   `GCP_PROJECT_ID` is `apparule-website` (`assert-production-target.sh`). `make check-production-release` fails the
-   build if the workflow gains any other trigger, an environment other than `Production`, a staging name, or a job
-   whose `if:` is not exactly the release-tag guard, and if any other workflow declares an environment that is not the
-   literal `Sandbox` (an expression included).
+1. **Gate.** Refuses unless the run is the release event on `refs/tags/vX.Y.Z`, the tag is that commit and the commit is
+   on `main` (`assert-production-release.sh`), and, in the job that holds the cloud credential, unless `GCP_PROJECT_ID`
+   and `FIREBASE_PROJECT_ID` are `apparule-website` and `FIREBASE_APPHOSTING_BACKEND_ID` is set
+   (`assert-production-target.sh`).
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
-   requires `api/` unchanged between that commit and the tag, and reads each service's Docker Hub digest at that run's
-   sha: the digests staging deployed. Nothing is rebuilt. When `api/` changed after the last staging run it refuses:
-   let staging release the change first.
-3. **Copy.** Copies the five digests into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
+   requires `api/` unchanged between that commit and the tag, and downloads that run's `staging-digests`: the digests
+   its services ran, for that commit (`production-release-images.sh`). Nothing is rebuilt. It refuses when `api/` changed
+   after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
+   it never falls back to an older run. Then, signed in to Docker Hub, it refuses when a tag staging deployed
+   (`cuesoft/apparule-api-<svc>:<sha12>`) now resolves to another digest (`confirm-staging-digests.sh`).
+3. **Web check.** The deployer holds every permission the web rollout and its read-back use, and the backend exists
+   (`app-hosting-release.sh preflight`), so a release that could not roll the web out stops before the first service.
+4. **Copy.** Copies the five digests into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
    `vX.Y.Z-<digest12>` and proves the registry serves them. The registry keeps every `v` tag, so each release stays
    restorable.
-4. **Deploy.** `gcloud run services update --image <registry>@<digest>` with `DD_VERSION=vX.Y.Z`, retried only on CPU
+5. **Deploy.** `gcloud run services update --image <registry>@<digest>` with `DD_VERSION=vX.Y.Z`, retried only on CPU
    quota, in the staging order: common (it applies the database migrations on start, under an advisory lock),
    moderation, uploads, segmentation, commerce. Each service is read back before the next starts.
-5. **Read-back.** Every service's newest revision is Ready, takes 100% of traffic, runs the copied digest with
+6. **Read-back.** Every service's newest revision is Ready, takes 100% of traffic, runs the copied digest with
    `DD_VERSION=vX.Y.Z` and keeps zero minimum instances (C50); then all five again together and common's `/ready`.
-6. **Datadog.** Writes each Ready revision and `vX.Y.Z` into the `release_versions` table.
+7. **Web.** `firebase apphosting:rollouts:create apparule-website --git-commit <release commit>` (firebase-tools pinned),
+   then the read-back: the newest rollout of that commit SUCCEEDED, its build takes 100% of the backend's traffic, and
+   the backend's address answers (`app-hosting-release.sh rollout` and `verify`). The stack keeps the backend's
+   rollouts disabled, so `main` never rolls production; only this step does.
+8. **Datadog.** Writes each Ready revision, the web's included, and `vX.Y.Z` into the `release_versions` table.
 
-It does not roll the web app and does not resume the sweeps (§9.2).
+`make check-production-release` fails the build if the workflow gains any other trigger, an environment other than
+`Production`, a staging name, a job whose `if:` is not exactly the release-tag guard, a checkout of anything but
+`main`, a git command that moves the checked-out tree, a sign-in or script before its job's gate, a digest source but the
+staging record, or loses the web check, rollout or read-back or their order; if `release.yml` stops recording and
+uploading `staging-digests` after its revisions are Ready; and if any other workflow declares an environment that is
+not the literal `Sandbox` (an expression included). It does not resume the sweeps (§9.2).
 
 ## 9. First deploy and switching the website over
 
@@ -600,17 +617,17 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
    revisions keep serving.
 2. Publish the release (§8.1). The run must end green; check `apparule-api-common`'s logs for `migration applied` and
    `listening`, then read the new version in Datadog.
-3. The web: the stack creates the App Hosting backend `apparule-website` with rollouts disabled, and the owner starts
-   its first rollout, after the API release. The workflow never starts one.
-4. Resuming the sweeps (`paused: false`) and the backend's rollout switch are IaC changes in the stack, applied after
-   step 2.
+3. The web rolls in the same run, after the five services: the release is green only once the backend
+   `apparule-website` serves a rollout of the release commit. The stack keeps that backend's rollouts disabled; that
+   switch stays as it is.
+4. Resuming the sweeps (`paused: false`) is an IaC change in the stack, applied after step 2.
 
 ## 10. Day-2
 
 | Task                                | How                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Roll back                           | Redeploy the previous image digest (it is in the earlier release run) with `gcloud run services update <name> --image <region>-docker.pkg.dev/<project>/cuesoft/apparule-api-<svc>@sha256:…`. The registry keeps the 10 newest versions per service (about the last 3 releases, since an image index, its linux/amd64 image and its attestation are 3 versions) and anything younger than 7 days; copy an older digest back from Docker Hub first with `.github/scripts/copy-to-artifact-registry.sh rollback <image>@sha256:…`. **Not once an Apple-only or email-code account exists**: migrations 0008 and 0009 drop `NOT NULL` on `account.google_sub` and `account.email`, and a common image from before them fails to scan those rows (`500` on `/me`). From then on restore a database backup (losing every sign-up and write since it) or ship a forward fix |
-| Roll back production                | Re-run every job of the earlier release's `release-production` run (Actions, that run, Re-run all jobs): it redeploys that release's digests, still held as `v<earlier>-<digest12>`, with its `DD_VERSION`, and reads them back. GitHub re-runs a run for 30 days; after that, `gcloud run services update <name> --image us-central1-docker.pkg.dev/apparule-website/cuesoft/apparule-api-<svc>@sha256:…` with that release's digest. The same migration limit applies: once migrations 0008 and 0009 have run with Apple-only or email-code accounts, ship a forward fix instead                                                                                                                                                                                                                                                                                    |
+| Roll back production                | Re-run every job of the earlier release's `release-production` run (Actions, that run, Re-run all jobs): it redeploys that release's digests, still held as `v<earlier>-<digest12>`, with its `DD_VERSION`, rolls the web back to that release's commit, and reads both back. GitHub re-runs a run for 30 days; after that, `gcloud run services update <name> --image us-central1-docker.pkg.dev/apparule-website/cuesoft/apparule-api-<svc>@sha256:…` with that release's digest. The same migration limit applies: once migrations 0008 and 0009 have run with Apple-only or email-code accounts, ship a forward fix instead                                                                                                                                                                                                                                       |
 | Rotate the ticket key               | Generate a new pair with a new kid; **add** its public key to `UPLOAD_TICKET_PUBLIC_KEYS` (comma-separated) and deploy uploads; switch `UPLOAD_TICKET_PRIVATE_KEY` and deploy common; after 5 minutes, drop the old public key                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Check migrations before the sandbox | `make sandbox-migrate-preflight` (read-only) prints applied against pending and exits 3 when an applied migration's file differs from `DEPLOYED_REF` (default `origin/main`; pass the commit the sandbox last ran). Migrations are forward-only and the runner records the file name only, never a checksum. Before applying, confirm the Aiven Backups tab shows a recent daily backup. While the database holds no real accounts, roll back with `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` and let the previous image re-run its migrations; once real accounts exist, restore from backup or ship a forward fix                                                                                                                                                                                                                                          |
 | Run migrations alone                | `make jobs JOB=migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

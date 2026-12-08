@@ -1,9 +1,10 @@
-# Release to production: API services only, in apparule-website (docs/deploy-runbook.md §8).
+# Release to production: the API services and the web app, in apparule-website (docs/deploy-runbook.md §8.1).
 #
 # Fires on a published GitHub release (never a draft or prerelease) whose tag is vX.Y.Z on a commit of main. It builds
-# nothing: it promotes the exact digests the newest staging release (release.yml) built and verified, and refuses when
-# api/ changed after that staging run. The web app is not here: the stack keeps its rollouts disabled and the owner
-# starts the production web rollout (cuesoft-iac stacks/Pulumi.apparule.yaml, backend apparule-website).
+# nothing: it promotes the exact digests the newest staging release (release.yml) read back from its Cloud Run services
+# (artifact staging-digests), and refuses when api/ changed after that staging run. Every step runs main's scripts, never
+# the tag's, and no registry sign-in comes before the gate. Once the five services are verified it starts the App Hosting
+# rollout of the release commit on the backend the stack keeps with rollouts disabled, and reads it back.
 name: release-production
 
 on:
@@ -33,16 +34,32 @@ jobs:
     outputs:
       version: ${{ steps.tested.outputs.version }}
       tested: ${{ steps.tested.outputs.tested }}
+      run: ${{ steps.tested.outputs.run }}
       common: ${{ steps.tested.outputs.common }}
       moderation: ${{ steps.tested.outputs.moderation }}
       uploads: ${{ steps.tested.outputs.uploads }}
       segmentation: ${{ steps.tested.outputs.segmentation }}
       commerce: ${{ steps.tested.outputs.commerce }}
     steps:
-      - name: Checkout
+      # Main's scripts decide, never the tag's; the release commit is read as git objects only.
+      - name: Checkout main
         uses: actions/checkout@v7
         with:
+          ref: main
           fetch-depth: 0
+
+      - name: Check the release is a vX.Y.Z tag on main
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/assert-production-release.sh "$RELEASE_TAG"
+
+      - name: Find the digests staging ran
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/production-release-images.sh "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
@@ -53,14 +70,15 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      # The tag is vX.Y.Z on main and staging ran this api tree; otherwise nothing reaches production.
-      - name: Find the digests staging tested
-        id: tested
+      - name: Confirm the staging tags still hold those digests
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: .github/scripts/production-release-images.sh "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          TESTED: ${{ steps.tested.outputs.tested }}
+          COMMON_DIGEST: ${{ steps.tested.outputs.common }}
+          MODERATION_DIGEST: ${{ steps.tested.outputs.moderation }}
+          UPLOADS_DIGEST: ${{ steps.tested.outputs.uploads }}
+          SEGMENTATION_DIGEST: ${{ steps.tested.outputs.segmentation }}
+          COMMERCE_DIGEST: ${{ steps.tested.outputs.commerce }}
+        run: .github/scripts/confirm-staging-digests.sh "$TESTED" "common=$COMMON_DIGEST" "moderation=$MODERATION_DIGEST" "uploads=$UPLOADS_DIGEST" "segmentation=$SEGMENTATION_DIGEST" "commerce=$COMMERCE_DIGEST"
 
   deploy:
     name: deploy · Cloud Run (Production)
@@ -76,6 +94,8 @@ jobs:
       REGION: ${{ vars.GCP_REGION }}
       PROJECT: ${{ vars.GCP_PROJECT_ID }}
       VERSION: ${{ needs.promote.outputs.version }}
+      WEB_PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+      WEB_BACKEND: ${{ vars.FIREBASE_APPHOSTING_BACKEND_ID }}
       # The production project's Artifact Registry repository (cuesoft-iac artifactRegistry), copied into below.
       COMMON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.promote.outputs.common }}
       MODERATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-moderation@${{ needs.promote.outputs.moderation }}
@@ -83,13 +103,17 @@ jobs:
       SEGMENTATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-segmentation@${{ needs.promote.outputs.segmentation }}
       COMMERCE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-commerce@${{ needs.promote.outputs.commerce }}
     steps:
-      - name: Checkout deploy scripts
+      - name: Checkout main's deploy scripts
         uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/scripts
+          ref: main
+          sparse-checkout: |
+            /.github/scripts/
+            /web/.nvmrc
+          sparse-checkout-cone-mode: false
 
       - name: Check the release targets production
-        run: .github/scripts/assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT"
+        run: .github/scripts/assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT" "$WEB_PROJECT" "$WEB_BACKEND"
 
       - name: Authenticate to Google Cloud
         id: auth
@@ -102,6 +126,10 @@ jobs:
 
       - name: Setup gcloud
         uses: google-github-actions/setup-gcloud@v3
+
+      # Before any service is touched: a deployer that cannot roll the web out would leave the release half shipped.
+      - name: Check the web can be rolled out
+        run: .github/scripts/app-hosting-release.sh preflight "$WEB_PROJECT" "$PRODUCTION_PROJECT" "$WEB_BACKEND"
 
       - name: Log in to Artifact Registry
         uses: docker/login-action@v4
@@ -160,20 +188,35 @@ jobs:
           url=$(gcloud run services describe apparule-api-common --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
           curl -fsS --max-time 30 --retry 5 --retry-all-errors "$url/ready" && echo
 
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+
+      # The web rolls only after the five API services it calls serve the release.
+      - name: Roll out the web from the release commit
+        timeout-minutes: 35
+        run: .github/scripts/app-hosting-release.sh rollout "$WEB_PROJECT" "$PRODUCTION_PROJECT" "$WEB_BACKEND" "$GITHUB_SHA"
+
+      - name: Read back the web
+        run: .github/scripts/app-hosting-release.sh verify "$WEB_PROJECT" "$WEB_BACKEND" "$GITHUB_SHA"
+
       - name: Write the release version to Datadog
         env:
           DATADOG_RELEASE_LOOKUP_API_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_API_KEY }}
           DATADOG_RELEASE_LOOKUP_APP_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_APP_KEY }}
-        run: .github/scripts/datadog-release-version.sh ready "$VERSION" "$PROJECT" apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce
+        run: .github/scripts/datadog-release-version.sh ready "$VERSION" "$PROJECT" apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce "$WEB_BACKEND"
 
       - name: Summarise the release
         env:
           TESTED: ${{ needs.promote.outputs.tested }}
+          TESTED_RUN: ${{ needs.promote.outputs.run }}
         run: |
           {
             echo "### Production release ${VERSION}"
             echo ""
-            echo "- Commit: \`${GITHUB_SHA}\`; images from the staging release of \`${TESTED}\`"
+            echo "- Commit: \`${GITHUB_SHA}\`; images staging ran at \`${TESTED}\` (release run ${TESTED_RUN})"
             echo "- Project: \`${PROJECT}\`; every service Ready on its new revision with DD_VERSION=${VERSION}"
-            echo "- Not done here: the web rollout (backend apparule-website) and resuming the sweeps (docs/deploy-runbook.md §9.2)"
+            echo "- Web: backend \`${WEB_BACKEND}\` serves a rollout of \`${GITHUB_SHA}\`"
+            echo "- Not done here: resuming the sweeps (docs/deploy-runbook.md §9.2)"
           } >> "$GITHUB_STEP_SUMMARY"
