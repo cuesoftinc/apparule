@@ -550,6 +550,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The app hides Reels, live, uploads and ads the server does not run.
+- The splash waits for the server's answer, then offers Try Again.
+- Create menus wait while reading, never claiming a part is off.
+- Ads Manager and Boost say ads are off only once the server says.
+- Event pages say no Live where the server runs no live.
+- Camera, microphone and photo prompts name only what the app offers.
+- The story camera asks for the microphone only where videos are on.
+- Your own Reels show no Follow and no empty options menu.
+- Story and Reel cameras drop Flash, Timer, Effects and Flip, which did nothing.
+- Try Again on your own story reads it again after a failed load.
+- Following or blocking someone refreshes the story tray from the server.
 - Web Campaign Review result titles use Title Case like the app.
 - Ad refund notices in USD, GBP or EUR now reach push and email.
 - Landing hero fills the first screen with the nav floating over it.
