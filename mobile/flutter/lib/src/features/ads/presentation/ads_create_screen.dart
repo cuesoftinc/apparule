@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
@@ -738,54 +739,31 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     ];
   }
 
-  /// Your posts as a grid of three equal columns (4:5 tiles on one gap); the
-  /// chosen one carries the accent frame.
-  Widget _postGrid(BuildContext context, List<Post> posts) {
-    final colors = context.appColors;
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppSpaceTokens.s8,
-      crossAxisSpacing: AppSpaceTokens.s8,
-      childAspectRatio: 4 / 5,
-      children: <Widget>[
-        for (final post in posts)
-          AppTapArea(
-            onPressed: () => setState(() {
-              _postId = post.id;
-              _post = post;
-              if (_headline.text.isEmpty) {
-                _headline.text = _headlineOf(post.caption);
-              }
-            }),
-            radius: BorderRadius.circular(context.appRadii.md),
-            semanticLabel: post.caption,
-            selected: post.id == _postId,
-            builder: (context, state) => Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(context.appRadii.md),
-                border: Border.all(
-                  color: post.id == _postId
-                      ? colors.accentDefault
-                      : Colors.transparent,
-                  width: 3,
-                ),
-                color: colors.bgRaised,
-              ),
-              child: post.media.isEmpty
-                  ? null
-                  : Image(
-                      image: seedMediaImage(post.media.first.url),
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                    ),
-            ),
-          ),
-      ],
-    );
-  }
+  /// Your posts as the picture grid in three columns; the chosen one carries
+  /// the accent frame.
+  Widget _postGrid(BuildContext context, List<Post> posts) => GridView.builder(
+    shrinkWrap: true,
+    padding: EdgeInsets.zero,
+    physics: const NeverScrollableScrollPhysics(),
+    gridDelegate: photoGridDelegate(columns: 3),
+    itemCount: posts.length,
+    itemBuilder: (context, index) {
+      final post = posts[index];
+      return ReelGridTile(
+        kind: ReelGridKind.post,
+        image: post.media.isEmpty ? null : seedMediaImage(post.media.first.url),
+        semanticLabel: post.caption,
+        selected: post.id == _postId,
+        onPressed: () => setState(() {
+          _postId = post.id;
+          _post = post;
+          if (_headline.text.isEmpty) {
+            _headline.text = _headlineOf(post.caption);
+          }
+        }),
+      );
+    },
+  );
 
   Widget _storyPicker(BuildContext context) => Align(
     alignment: Alignment.centerLeft,

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart'
+    show photoGridTileAspect;
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Skeleton` set's `kind` axis (54:464).
@@ -64,9 +66,10 @@ class Skeleton extends StatelessWidget {
       case SkeletonKind.media:
         return const AspectRatio(aspectRatio: 1, child: _Shimmer(radius: 0));
       case SkeletonKind.tile:
-        return AspectRatio(
-          aspectRatio: 118 / 148,
-          child: _Shimmer(radius: radii.sm),
+        // A picture grid cell: the loaded tile's ratio and square corners.
+        return const AspectRatio(
+          aspectRatio: photoGridTileAspect,
+          child: _Shimmer(radius: 0),
         );
       case SkeletonKind.photo:
         return AspectRatio(
