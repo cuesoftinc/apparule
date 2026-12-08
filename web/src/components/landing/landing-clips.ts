@@ -68,16 +68,16 @@ export const CLIPS: Record<ClipId, Clip> = {
     id: "body",
     device: "iphone",
     alt: "Your Body: the 3D body turning from the front to the side and back",
-    stage: "pending",
-    picture: null,
+    stage: "picture",
+    picture: "body",
     seconds: 6,
   },
   "try-on": {
     id: "try-on",
     device: "iphone",
     alt: "Try On: a look placed on the 3D body with the fit of each area",
-    stage: "pending",
-    picture: null,
+    stage: "picture",
+    picture: "try-on",
     seconds: 8,
   },
   request: {
@@ -131,13 +131,14 @@ export const CLIPS: Record<ClipId, Clip> = {
 };
 
 // The devices each section shows, in the spec's order and clips (§1.7, §0.4):
-// How It Works the clips of its five steps that A1 has made (HowItWorks.tsx
-// STEP_CLIPS holds all five; body and try-on are pending), For Designers the
+// How It Works the clips of its five steps in step order, For Designers the
 // profile then the orders, Trust the vault alone, Get the App the iPhone
 // Reels then the Android feed.
 export const HOW_PHONES: readonly Clip[] = [
   CLIPS.capture,
   CLIPS.measurements,
+  CLIPS.body,
+  CLIPS["try-on"],
   CLIPS.request,
 ];
 export const DESIGNER_PHONES: readonly Clip[] = [
