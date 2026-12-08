@@ -434,6 +434,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           displayName: thread.summary.title,
           location: thread.memberCities[username],
           image: seedMediaImageOrNull(thread.summary.avatarAssets.firstOrNull),
+          from: ReportSubject(ReportSubjectKind.conversation, widget.id),
         );
         if (blocked && mounted) _leave();
       case _ChatMore.delete:

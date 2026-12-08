@@ -14,6 +14,9 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/group_info_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -85,6 +88,7 @@ Future<void> _open(
   Size size,
   String route, {
   ConversationRepository? repo,
+  SafetyRepository? safety,
 }) async {
   useWindow(tester, size);
   await pumpBootedApp(
@@ -93,6 +97,7 @@ Future<void> _open(
       initialSession: AuthRepositoryFake.seedSession,
     ),
     conversationRepository: repo,
+    safetyRepository: safety,
     preferences: <String, Object>{'capture_guide_seen': true},
     // The Home feed shimmers while its pictures decode, which never settles.
     settle: false,
@@ -501,9 +506,7 @@ void main() {
       testWidgets(
         'a chat closed by a block leaves a styled empty pane',
         skip: !WindowClass.of(size).isExpanded,
-        (
-          tester,
-        ) async {
+        (tester) async {
           await _open(tester, size, '/messages/conv-obi');
           await tester.tap(find.bySemanticsLabel('More options').last);
           await _settle(tester);
@@ -518,6 +521,9 @@ void main() {
                 )
                 .last,
           );
+          await _settle(tester, 3);
+          // The toast outlives the chat pane the block closed.
+          expect(find.text('You blocked @obi.nnamdi'), findsOneWidget);
           await _settle(tester);
           final empty = find.text('Select a Message');
           expect(empty, findsOneWidget);
@@ -526,6 +532,32 @@ void main() {
             find.ancestor(of: empty, matching: find.byType(Material)),
             findsWidgets,
           );
+        },
+      );
+
+      testWidgets(
+        "a chat's direct Block toasts once the pane closes and tells staff "
+        'it came from the conversation',
+        skip: !WindowClass.of(size).isExpanded,
+        (tester) async {
+          final safety = SafetyRepositoryFake();
+          await _open(tester, size, '/messages/conv-obi', safety: safety);
+          await tester.tap(find.bySemanticsLabel('More options').last);
+          await _settle(tester);
+          await _tapText(tester, 'Block');
+          await tester.tap(
+            find
+                .byWidgetPredicate(
+                  (w) => w is Text && w.data == 'Block Obiageli Nnamdi',
+                )
+                .last,
+          );
+          await _settle(tester, 3);
+          expect(find.text('You blocked @obi.nnamdi'), findsOneWidget);
+          expect(find.text('Select a Message'), findsOneWidget);
+          final from = safety.blockSources.single.from;
+          expect(from?.kind, ReportSubjectKind.conversation);
+          expect(from?.id, 'conv-obi');
         },
       );
 
