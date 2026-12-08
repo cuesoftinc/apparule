@@ -214,9 +214,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       followingLabel: l10n.eventFollowing,
       following: event.isHost || !event.hostIsDesigner ? null : follows,
       onPressed: () => unawaited(
-        PublicProfileRoute(username: event.host).push<void>(
-          context,
-        ),
+        PublicProfileRoute(username: event.host).push<void>(context),
       ),
       onFollowTap: () => unawaited(
         runAction(
@@ -595,7 +593,7 @@ double eventCoverHeight(BuildContext context) => PaneBack.inPane(context)
           .roundToDouble();
 
 /// An event across an iPad page or detail pane: the cover as a band across
-/// the top, then the details, the answer, About and the host in one column
+/// the top (a rounded card inside the margins in the detail pane), then the details, the answer, About and the host in one column
 /// with the action pinned at the foot, or, on a wide body, the details and
 /// the action beside About and the host.
 class _WideEvent extends StatelessWidget {
@@ -690,7 +688,29 @@ class _WideEvent extends StatelessWidget {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: <Widget>[
-                  SizedBox(height: eventCoverHeight(context), child: cover),
+                  // In the detail pane the cover is a card inside the pane's
+                  // margins, its corners rounded; on its own page it is a
+                  // band from edge to edge.
+                  if (PaneBack.inPane(context))
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        margin,
+                        MediaQuery.paddingOf(context).top + AppSpaceTokens.s16,
+                        margin,
+                        0,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          context.appRadii.lg,
+                        ),
+                        child: SizedBox(
+                          height: eventCoverHeight(context),
+                          child: cover,
+                        ),
+                      ),
+                    )
+                  else
+                    SizedBox(height: eventCoverHeight(context), child: cover),
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       margin,
