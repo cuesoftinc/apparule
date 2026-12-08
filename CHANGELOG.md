@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- iPhone and iPad sign in with Apple through the system sheet.
 - Report and Block on profiles, posts, Reels, comments, stories, live and events.
 - Blocked Accounts in Privacy settings lists blocked people with Unblock.
 - A block takes the person's content off every screen at once.

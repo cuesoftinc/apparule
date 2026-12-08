@@ -44,7 +44,8 @@ var (
 )
 
 // AppleConfig is the Apple side of sign-in. ClientID is the Services ID the
-// web flow authorizes as; Audiences adds the bundle ids of native apps.
+// web flow authorizes as; Audiences are the bundle ids of the native apps, the
+// only audiences the native flow accepts.
 type AppleConfig struct {
 	ClientID    string
 	TeamID      string
@@ -169,12 +170,13 @@ func (a *Apple) AuthorizeURL(state, nonce string) string {
 // RedirectURI is the registered return URL.
 func (a *Apple) RedirectURI() string { return a.cfg.RedirectURI }
 
-// clientSecret is the short-lived ES256 JWT Apple takes as the client secret.
-func (a *Apple) clientSecret() (string, error) {
+// clientSecretFor is the short-lived ES256 JWT Apple takes as the client
+// secret of clientID (the Services ID, or a bundle id for a native code).
+func (a *Apple) clientSecretFor(clientID string) (string, error) {
 	now := a.now()
 	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.RegisteredClaims{
 		Issuer:    a.cfg.TeamID,
-		Subject:   a.cfg.ClientID,
+		Subject:   clientID,
 		Audience:  jwt.ClaimStrings{a.cfg.BaseURL},
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(appleClientSecretTTL)),
@@ -189,18 +191,72 @@ type AppleTokens struct {
 	RefreshToken string
 }
 
-// ExchangeCode redeems the authorization code with the client secret.
+// ExchangeCode redeems the web flow's authorization code with the client secret.
 func (a *Apple) ExchangeCode(ctx context.Context, code string) (*AppleTokens, error) {
-	secret, err := a.clientSecret()
+	return a.exchange(ctx, a.cfg.ClientID, code, a.cfg.RedirectURI)
+}
+
+// ExchangeNativeCode redeems an authorization code the app got from the
+// system sheet. Apple issued it to the bundle id, so the bundle id is the
+// client and no redirect URI is sent; the refresh token comes back tagged
+// with that bundle id, so Revoke later names the same client.
+func (a *Apple) ExchangeNativeCode(ctx context.Context, bundleID, code string) (*AppleTokens, error) {
+	if !a.nativeAudience(bundleID) {
+		return nil, fmt.Errorf("%w: %q is not a configured bundle id", ErrAppleExchange, bundleID)
+	}
+	tokens, err := a.exchange(ctx, bundleID, code, "")
+	if err != nil {
+		return nil, err
+	}
+	if tokens.RefreshToken != "" {
+		tokens.RefreshToken = nativeRefreshPrefix + bundleID + ":" + tokens.RefreshToken
+	}
+	return tokens, nil
+}
+
+// nativeRefreshPrefix marks a refresh token issued to a bundle id; untagged
+// tokens were issued to the Services ID.
+const nativeRefreshPrefix = "native:"
+
+// refreshClient splits a stored refresh token into the client it was issued
+// to and the token Apple knows.
+func (a *Apple) refreshClient(stored string) (clientID, token string, err error) {
+	rest, ok := strings.CutPrefix(stored, nativeRefreshPrefix)
+	if !ok {
+		return a.cfg.ClientID, stored, nil
+	}
+	bundleID, token, ok := strings.Cut(rest, ":")
+	if !ok || token == "" || !a.nativeAudience(bundleID) {
+		return "", "", errors.New("apple sso: refresh token names no configured bundle id")
+	}
+	return bundleID, token, nil
+}
+
+// NativeEnabled reports whether the native flow has a bundle id to accept.
+func (a *Apple) NativeEnabled() bool { return len(a.cfg.Audiences) > 0 }
+
+func (a *Apple) nativeAudience(id string) bool {
+	for _, b := range a.cfg.Audiences {
+		if id != "" && id == b {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Apple) exchange(ctx context.Context, clientID, code, redirectURI string) (*AppleTokens, error) {
+	secret, err := a.clientSecretFor(clientID)
 	if err != nil {
 		return nil, fmt.Errorf("apple sso: client secret: %w", err)
 	}
 	form := url.Values{
-		"client_id":     {a.cfg.ClientID},
+		"client_id":     {clientID},
 		"client_secret": {secret},
 		"code":          {code},
 		"grant_type":    {"authorization_code"},
-		"redirect_uri":  {a.cfg.RedirectURI},
+	}
+	if redirectURI != "" {
+		form.Set("redirect_uri", redirectURI)
 	}
 	body, status, err := a.post(ctx, "/auth/token", form)
 	if err != nil {
@@ -222,14 +278,18 @@ func (a *Apple) ExchangeCode(ctx context.Context, code string) (*AppleTokens, er
 // Revoke ends the user's Apple authorization for this app (guideline 5.1.1(v)).
 // A token Apple no longer knows counts as revoked.
 func (a *Apple) Revoke(ctx context.Context, refreshToken string) error {
-	secret, err := a.clientSecret()
+	clientID, token, err := a.refreshClient(refreshToken)
+	if err != nil {
+		return err
+	}
+	secret, err := a.clientSecretFor(clientID)
 	if err != nil {
 		return fmt.Errorf("apple sso: client secret: %w", err)
 	}
 	form := url.Values{
-		"client_id":       {a.cfg.ClientID},
+		"client_id":       {clientID},
 		"client_secret":   {secret},
-		"token":           {refreshToken},
+		"token":           {token},
 		"token_type_hint": {"refresh_token"},
 	}
 	body, status, err := a.post(ctx, "/auth/revoke", form)
@@ -284,14 +344,55 @@ func (b *flexBool) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// VerifyIDToken checks an identity token: RS256 signature against Apple's
-// published keys, issuer, audience, expiry and the nonce this sign-in
-// committed to. Nothing is read from a token that fails any of them.
+// VerifyIDToken checks an identity token from the web flow: RS256 signature
+// against Apple's published keys, issuer, the Services ID as audience, expiry
+// and the nonce this sign-in committed to. Nothing is read from a token that
+// fails any of them.
 func (a *Apple) VerifyIDToken(ctx context.Context, raw, nonce string) (*AppleIdentity, error) {
-	if nonce == "" {
-		return nil, fmt.Errorf("%w: no nonce to check", ErrAppleToken)
+	id, _, err := a.verify(ctx, raw, nonce, []string{a.cfg.ClientID})
+	return id, err
+}
+
+// VerifyNativeIDToken checks an identity token the app got from the system
+// sheet as VerifyIDToken does, with one of the bundle ids as the audience in
+// place of the Services ID; it returns the bundle id the token was issued to.
+func (a *Apple) VerifyNativeIDToken(ctx context.Context, raw, nonce string) (*AppleIdentity, string, error) {
+	if !a.NativeEnabled() {
+		return nil, "", fmt.Errorf("%w: no bundle id is configured", ErrAppleToken)
 	}
-	audiences := append([]string{a.cfg.ClientID}, a.cfg.Audiences...)
+	return a.verify(ctx, raw, nonce, a.cfg.Audiences)
+}
+
+// VerifyExchangedIDToken checks the identity token a native code exchange
+// returned: signature, issuer, expiry and that it names bundleID. Its nonce
+// is not checked; the caller compares its subject with the token it did.
+func (a *Apple) VerifyExchangedIDToken(ctx context.Context, raw, bundleID string) (*AppleIdentity, error) {
+	if !a.nativeAudience(bundleID) {
+		return nil, fmt.Errorf("%w: %q is not a configured bundle id", ErrAppleToken, bundleID)
+	}
+	c, _, err := a.parse(ctx, raw, []string{bundleID})
+	if err != nil {
+		return nil, err
+	}
+	return c.identity()
+}
+
+func (a *Apple) verify(ctx context.Context, raw, nonce string, audiences []string) (*AppleIdentity, string, error) {
+	if nonce == "" {
+		return nil, "", fmt.Errorf("%w: no nonce to check", ErrAppleToken)
+	}
+	c, aud, err := a.parse(ctx, raw, audiences)
+	if err != nil {
+		return nil, "", err
+	}
+	if subtle.ConstantTimeCompare([]byte(c.Nonce), []byte(nonce)) != 1 {
+		return nil, "", fmt.Errorf("%w: nonce mismatch", ErrAppleToken)
+	}
+	id, err := c.identity()
+	return id, aud, err
+}
+
+func (a *Apple) parse(ctx context.Context, raw string, audiences []string) (*appleClaims, string, error) {
 	var c appleClaims
 	_, err := jwt.NewParser(
 		jwt.WithValidMethods([]string{"RS256"}),
@@ -308,14 +409,16 @@ func (a *Apple) VerifyIDToken(ctx context.Context, raw, nonce string) (*AppleIde
 		return a.keyFor(ctx, kid)
 	})
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrAppleToken, err)
+		return nil, "", fmt.Errorf("%w: %v", ErrAppleToken, err)
 	}
-	if !audienceAllowed(c.Audience, audiences) {
-		return nil, fmt.Errorf("%w: wrong audience", ErrAppleToken)
+	aud, ok := audienceAllowed(c.Audience, audiences)
+	if !ok {
+		return nil, "", fmt.Errorf("%w: wrong audience", ErrAppleToken)
 	}
-	if subtle.ConstantTimeCompare([]byte(c.Nonce), []byte(nonce)) != 1 {
-		return nil, fmt.Errorf("%w: nonce mismatch", ErrAppleToken)
-	}
+	return &c, aud, nil
+}
+
+func (c *appleClaims) identity() (*AppleIdentity, error) {
 	if c.Subject == "" {
 		return nil, fmt.Errorf("%w: no subject", ErrAppleToken)
 	}
@@ -327,15 +430,16 @@ func (a *Apple) VerifyIDToken(ctx context.Context, raw, nonce string) (*AppleIde
 	}, nil
 }
 
-func audienceAllowed(got jwt.ClaimStrings, allowed []string) bool {
+// audienceAllowed returns the first audience of the token that is allowed.
+func audienceAllowed(got jwt.ClaimStrings, allowed []string) (string, bool) {
 	for _, g := range got {
 		for _, want := range allowed {
 			if g != "" && g == want {
-				return true
+				return g, true
 			}
 		}
 	}
-	return false
+	return "", false
 }
 
 // keyFor returns Apple's signing key for kid from the cache, refetching the

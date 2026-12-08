@@ -80,6 +80,41 @@ paths:
                 error: { type: string }
       responses:
         "302": { description: "Redirect to /auth/callback?handoff= or /signin?error= (access_denied, invalid_state, sso_failed, account_disabled, account_conflict)" }
+  /api/v1/auth/sso/apple/native/start:
+    post:
+      tags: [auth]
+      summary: Start a native Sign in with Apple (the iOS system sheet); keeps a single-use state with a nonce for the sheet, metered like the web start
+      security: []
+      responses:
+        "200": { description: Started, content: { application/json: { schema: { type: object, required: [state, nonce, expires_in], properties: { state: { type: string }, nonce: { type: string, description: "set as the sheet request's nonce; the identity token must carry it" }, expires_in: { type: integer, description: seconds } } } } } }
+        "403": { description: csrf_rejected, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: the same per-source and overall start limits as the web start; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "apple_native_unavailable (no APPLE_BUNDLE_IDS, or Apple sign-in is off; the app uses the web flow) | sso_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/sso/apple/native:
+    post:
+      tags: [auth]
+      summary: Finish a native Sign in with Apple with what the system sheet returned; takes the state once, verifies the identity token (a bundle id as audience, the state's nonce, expiry), redeems the code as that bundle id, signs in or links by verified email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state, identity_token, authorization_code]
+              properties:
+                state: { type: string }
+                identity_token: { type: string }
+                authorization_code: { type: string }
+                given_name: { type: string, description: "Apple sends the name only on the first authorization" }
+                family_name: { type: string }
+      responses:
+        "200": { description: Signed in; also sets the session cookie, content: { application/json: { schema: { type: object, properties: { access_token: { type: string }, expires_in: { type: integer } } } } } }
+        "400": { description: "invalid_body | invalid_request", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "expired_state (unknown, expired or already used state) | invalid_state | apple_token_invalid (wrong audience, nonce, signature or expired) | sso_failed (the code did not redeem)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "csrf_rejected | account_disabled", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: account_conflict (the address belongs to an account linked to another Apple ID), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "apple_native_unavailable | sso_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/email/code:
     post:
       tags: [auth]

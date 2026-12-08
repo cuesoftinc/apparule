@@ -28,7 +28,7 @@ exit 3:
 
 The release iOS build also drops the local-network keys the dev flavor's LAN
 API needs (`ios/strip_dev_plist_keys.sh`), and the archive step fails if they
-remain or if the App Attest entitlement is missing.
+remain or if the App Attest or Sign in with Apple entitlement is missing.
 
 ## 2. Credentials
 

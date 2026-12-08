@@ -67,6 +67,7 @@ type AuthService interface {
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
 	RevokeSession(ctx context.Context, accountID string, epoch int64) (bool, error)
+	IssueSession(ctx context.Context, accountID string) (string, error)
 }
 
 // GoogleClient is the Google side of the sign-in.
