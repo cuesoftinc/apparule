@@ -5,6 +5,8 @@ export const SUPPORT_PATH = "/support";
 // The address the mobile app and both store listings give: the one live host.
 export const APP_SUPPORT_URL = `${OPEN_SOURCE_URL}${SUPPORT_PATH}`;
 export const DELETE_ACCOUNT_PATH = "/delete-account";
+// The deletion page the app's Delete Account screen opens, on the one live host.
+export const APP_DELETE_ACCOUNT_URL = `${OPEN_SOURCE_URL}${DELETE_ACCOUNT_PATH}`;
 export const DELETE_ACCOUNT_SCREEN = "/dashboard/settings/account/delete";
 // The child safety standards page the Google Play child safety form links to.
 export const CHILD_SAFETY_PATH = "/child-safety";

@@ -17,6 +17,7 @@ import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { DialogAction } from "./DialogAction";
 import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
+import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
@@ -254,7 +255,7 @@ export function MeasurementsPanel({
 
       <p className="text-caption text-text-2">
         Your measurements are private. Only a designer you send a request to
-        sees a snapshot, and capture photos are deleted after processing.
+        sees a snapshot. {CAPTURE_PHOTOS_NOTE}
       </p>
       <div className="flex flex-wrap items-center gap-4">
         <Link

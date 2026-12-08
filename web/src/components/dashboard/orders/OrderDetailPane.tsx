@@ -36,6 +36,7 @@ import {
   type OrderActionKey,
 } from "./orders-copy";
 import { uuid } from "@/lib/uuid";
+import { WITHDRAW_NOTE } from "@/lib/account-deletion";
 
 const TERMINAL: OrderStatus[] = [
   "delivered",
@@ -229,7 +230,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         body={
           order.status === "quoted"
             ? "The order will be cancelled and the designer notified."
-            : "The designer will be notified and your snapshot deleted after 30 days."
+            : WITHDRAW_NOTE
         }
         confirmLabel={
           order.status === "quoted" ? "Decline Quote" : "Cancel Request"

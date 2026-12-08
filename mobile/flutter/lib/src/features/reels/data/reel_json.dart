@@ -13,8 +13,7 @@ Reel reelFromJson(Map<String, dynamic> json) {
   final amount =
       (price['amount_minor'] as num?)?.toInt() ??
       (json['base_price_cents'] as num?)?.toInt();
-  final currency =
-      price['currency'] as String? ?? json['currency'] as String? ?? 'NGN';
+  final currency = price['currency'] as String? ?? json['currency'] as String?;
   return Reel(
     id: json['id'] as String,
     designer: designer.username,
@@ -39,7 +38,9 @@ Reel reelFromJson(Map<String, dynamic> json) {
     liked: json['liked'] as bool? ?? false,
     reposted: json['reposted'] as bool? ?? false,
     saved: json['saved'] as bool? ?? false,
-    lookLabel: amount == null ? null : formatMoney(amount, currency: currency),
+    lookLabel: amount == null || currency == null
+        ? null
+        : formatMoney(amount, currency: currency),
   );
 }
 

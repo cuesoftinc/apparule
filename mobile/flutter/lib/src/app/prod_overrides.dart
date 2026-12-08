@@ -1,0 +1,41 @@
+import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service_haishin.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_files.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
+import 'package:apparule/src/features/stories/data/story_proof.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+/// The prod entrypoint's provider set for the given defines
+/// (`--dart-define-from-file=env/prod.json`).
+///
+/// Auth, posts, measurements, orders and social ride the API when [apiUrl]
+/// is set. [socialFake] (`SOCIAL_FAKE=true`) keeps the sample posts and
+/// social world on a dev phone; [capturePhotos] (`CAPTURE_PHOTOS`) swaps the
+/// viewfinder for stored, sample or proof frames. A store build sets neither
+/// (tool/store/prod_env_policy.dart refuses them).
+List<Override> prodOverrides({
+  required String apiUrl,
+  String socialFake = '',
+  String capturePhotos = '',
+}) {
+  final api = apiUrl.isNotEmpty;
+  final social = api && socialFake != 'true';
+  return fakeRepositoryOverrides(
+    apiAuth: api,
+    apiPosts: social,
+    apiMeasurements: api,
+    apiOrders: api,
+    apiEarnings: api,
+    apiSocial: social,
+    cameraService: switch (capturePhotos) {
+      'files' => CameraServiceFiles(),
+      'sample' => CameraServiceFake(),
+      'proof' => CameraServiceProof(),
+      _ => CameraServiceLive(),
+    },
+    broadcastService: BroadcastServiceHaishin(),
+    mediaPickerService: MediaPickerServiceLive(),
+  );
+}

@@ -1,9 +1,13 @@
-// The public deletion page: reachable without a session, the real paths of the app and the web, and the API's own grace period.
+// The public deletion page: reachable without a session, the real paths of
+// the app and the web read from their own sources, every promise held to the
+// code that keeps it, and only what is deleted wearing the check.
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { ACCOUNT_SECTION } from "@/components/dashboard/settings/settings-nav";
+import { DELETED, KEPT } from "@/lib/account-deletion";
+import { safeReturnPath } from "@/lib/return-path";
 import { DELETE_ACCOUNT_SCREEN, PRIVACY_NOTICE_URL } from "@/lib/support";
 import { DeleteAccountPage } from "./DeleteAccountPage";
 import { DELETE_PAGE } from "./public-pages-content";
@@ -14,74 +18,199 @@ const read = (path: string) => readFileSync(join(REPO, path), "utf8");
 const PLACE_OR_MONEY =
   /\b(Nigeria|Nigerian|Lagos|Ghana|Kenya|Africa|African|United States|America|American|United Kingdom|Britain|British|naira|dollars?|pounds?|euros?)\b/i;
 
+/** One string of app_en.arb, by key. */
+function arb(key: string): string {
+  const value = read("mobile/flutter/lib/l10n/app_en.arb").match(
+    new RegExp(`"${key}": "([^"]*)"`),
+  )?.[1];
+  expect(value, `app_en.arb ${key}`).toBeDefined();
+  return value ?? "";
+}
+
+/** The first capture of a pattern in a web or app source file. */
+function source(path: string, pattern: RegExp): string {
+  const value = read(path).match(pattern)?.[1];
+  expect(value, `${path} ${pattern}`).toBeDefined();
+  return value ?? "";
+}
+
+const text = () => document.body.textContent ?? "";
+
 describe("Delete Your Apparule Account", () => {
   it("names Apparule and Cuesoft in its one heading", () => {
     render(<DeleteAccountPage />);
     expect(
       screen.getByRole("heading", { level: 1, name: DELETE_PAGE.title }),
     ).toBeInTheDocument();
-    expect(document.body.textContent).toContain("Cuesoft Inc.");
+    expect(text()).toContain("Cuesoft Inc.");
   });
 
-  it("shows the app, web and email ways, and links the signed-in delete screen", () => {
+  it("shows the app, web and email ways, each with the steps it lists", () => {
     render(<DeleteAccountPage />);
-    for (const title of ["In the App", "On the Web", "By Email"])
-      expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Open Delete Account" }),
-    ).toHaveAttribute("href", DELETE_ACCOUNT_SCREEN);
+    for (const way of DELETE_PAGE.ways) {
+      const card = screen
+        .getByRole("heading", { name: way.title })
+        .closest("article");
+      expect(card, way.title).not.toBeNull();
+      const items = card
+        ? within(card)
+            .queryAllByRole("listitem")
+            .map((li) => li.textContent?.replace(/^\d+/, ""))
+        : [];
+      expect(items).toEqual(way.steps);
+    }
+  });
+
+  it("gives the app's own path, read from the app's strings", () => {
+    const tab = source(
+      "mobile/flutter/lib/src/core/ui/tab_bar.dart",
+      /you\(AppIcons\.user, '([^']+)'\)/,
+    );
+    const settings = arb("settingsTitle");
+    const accountData = arb("settingsAccountDataRow");
+    const row = arb("accountDataDelete");
+    const confirm = arb("deleteAccountDelete");
+    const typed = arb("deleteConfirmLead").match(/Type (\S+) below/)?.[1];
+    expect(DELETE_PAGE.ways[0].steps).toEqual([
+      `Open Apparule and go to the ${tab} tab.`,
+      `Tap ${settings}, then ${accountData}.`,
+      `Tap ${row}, then ${confirm}.`,
+      `Type ${typed} and tap ${confirm}.`,
+    ]);
+  });
+
+  it("gives the web's own path, read from the web's screens", () => {
+    const settings = source(
+      "web/src/components/ui/NavRail.tsx",
+      /label: "(Settings)"/,
+    );
+    const accountData = ACCOUNT_SECTION.items.find(
+      (item) => item.pane === "account",
+    )?.title;
+    const row = source(
+      "web/src/components/dashboard/settings/AccountDataPane.tsx",
+      /title="(Delete Account)"/,
+    );
+    const pane = read(
+      "web/src/components/dashboard/settings/DeleteAccountPane.tsx",
+    );
+    const typed = source(
+      "web/src/components/dashboard/settings/DeleteAccountPane.tsx",
+      /typed\.trim\(\) === "([A-Z]+)"/,
+    );
+    const confirm = "Delete My Account";
+    expect(pane.match(/>\s*Delete My Account\s*</g)).toHaveLength(2);
+    expect(DELETE_PAGE.ways[1].steps).toEqual([
+      "Sign in to Apparule on this site.",
+      `Open ${settings}, then ${accountData}.`,
+      `Choose ${row}, then ${confirm}.`,
+      `Type ${typed} and choose ${confirm}.`,
+    ]);
+  });
+
+  it("opens the Delete Account pane after sign-in", () => {
+    render(<DeleteAccountPage />);
+    const href =
+      screen
+        .getByRole("link", { name: "Open Delete Account" })
+        .getAttribute("href") ?? "";
+    const url = new URL(href, "https://apparule.test");
+    expect(url.pathname).toBe("/signin");
+    expect(safeReturnPath(url.searchParams.get("redirectTo"))).toBe(
+      DELETE_ACCOUNT_SCREEN,
+    );
+    expect(() =>
+      read(`web/src/app${DELETE_ACCOUNT_SCREEN}/page.tsx`),
+    ).not.toThrow();
     expect(
       screen.getByRole("link", { name: "Read the Privacy Notice" }),
     ).toHaveAttribute("href", PRIVACY_NOTICE_URL);
   });
 
-  it("lists what is deleted beside what is kept", () => {
+  // Each promise the page makes, beside the code that keeps it.
+  const PROMISES: [string, string, RegExp][] = [
+    [
+      "Your account is deleted 30 days after you ask.",
+      "api/common/internal/service/signin.go",
+      /const DeletionGrace = 30 \* 24 \* time\.Hour/,
+    ],
+    [
+      "Signing in before then cancels the deletion.",
+      "api/common/internal/service/signin.go",
+      /repository\.CancelDeletion\(/,
+    ],
+    [
+      "You can’t delete your account while an order is open or a payout is pending.",
+      "api/common/internal/repository/accounts.go",
+      /status NOT IN \('delivered', 'refunded', 'declined', 'cancelled'\)\)\s+OR EXISTS \(SELECT 1 FROM payout p[^`]*p\.state = 'pending'/,
+    ],
+    [
+      "A report about your account or what you posted doesn’t delay the deletion.",
+      "api/common/internal/service/account_deletion_integration_test.go",
+      /func TestAReportedAccountIsPurgedOnTimeAndItsReportsKeepWhatTheyNeed/,
+    ],
+    [
+      "the report keeps your name, what it names and the copies it holds as evidence for no more than 30 days from the report",
+      "api/common/internal/repository/report_subjects.go",
+      /r\.created_at <= now\(\) - make_interval\(days => \$1\)[^`]*`, EvidenceHoldDays\)/,
+    ],
+    [
+      "then stays without them",
+      "api/common/internal/repository/report_subjects.go",
+      /UPDATE report r SET subject_preview = '\{"text": ""\}'\s+WHERE r\.subject_erased/,
+    ],
+    [
+      "we also end Apparule’s access to your Apple ID",
+      "api/common/internal/sweep/sweep.go",
+      /s\.Services\.RevokeAppleOnPurge\(ctx, d\.id, d\.sealed\)/,
+    ],
+    [
+      `choose ${arb("accountDataDownload")} in ${arb("settingsAccountDataRow")}`,
+      "api/common/internal/service/accounts.go",
+      /func \(s \*Services\) ExportData\(/,
+    ],
+    [
+      `Email ${"hello@cuesoft.io"} from the address you sign in with`,
+      "web/src/lib/support.ts",
+      /SUPPORT_EMAIL = "hello@cuesoft\.io"/,
+    ],
+  ];
+
+  it.each(PROMISES)("says %j, which the code keeps", (phrase, path, code) => {
     render(<DeleteAccountPage />);
-    for (const group of [DELETE_PAGE.deleted, DELETE_PAGE.kept]) {
-      const list = screen.getByRole("list", { name: group.title });
-      expect(within(list).getAllByRole("listitem")).toHaveLength(
-        group.facts.length,
-      );
+    expect(text()).toContain(phrase);
+    expect(read(path)).toMatch(code);
+  });
+
+  it("checks only what is deleted; the rules and what is kept wear the neutral mark", () => {
+    render(<DeleteAccountPage />);
+    const marks = (name: string) =>
+      within(screen.getByRole("list", { name }))
+        .getAllByRole("listitem")
+        .map((li) =>
+          li.querySelector("[data-mark]")?.getAttribute("data-mark"),
+        );
+    expect(marks(DELETE_PAGE.deleted.title)).toEqual(
+      DELETE_PAGE.deleted.facts.map(() => "check"),
+    );
+    expect(marks(DELETE_PAGE.kept.title)).toEqual(
+      DELETE_PAGE.kept.facts.map(() => "neutral"),
+    );
+    expect(marks(DELETE_PAGE.next.title)).toEqual(
+      DELETE_PAGE.next.facts.map(() => "neutral"),
+    );
+  });
+
+  it("says every line of what is deleted and kept, in the shared words", () => {
+    render(<DeleteAccountPage />);
+    for (const fact of [...Object.values(DELETED), ...Object.values(KEPT)]) {
+      expect(text()).toContain(fact.title);
+      expect(text()).toContain(fact.body);
     }
-  });
-
-  it("gives the grace period the API enforces", () => {
-    const grace = read("api/common/internal/service/signin.go").match(
-      /const DeletionGrace = (\d+) \* 24 \* time\.Hour/,
-    );
-    expect(grace, "DeletionGrace in signin.go").not.toBeNull();
-    const facts = DELETE_PAGE.next.facts.map((fact) => fact.body).join(" ");
-    expect(facts).toContain(`${grace?.[1]} days after you ask`);
-  });
-
-  it("names the screens the app and the web really show", () => {
-    const arb = read("mobile/flutter/lib/l10n/app_en.arb");
-    const tabs = read("mobile/flutter/lib/src/core/ui/tab_bar.dart");
-    const pane = read(
-      "web/src/components/dashboard/settings/DeleteAccountPane.tsx",
-    );
-    const [app, web] = DELETE_PAGE.ways;
-    expect(tabs).toContain("you(AppIcons.user, 'You')");
-    expect(app.steps[0]).toContain("the You tab");
-    for (const label of [
-      '"settingsTitle": "Settings"',
-      '"settingsAccountDataRow": "Account and Data"',
-      '"accountDataDelete": "Delete Account"',
-      '"deleteAccountDelete": "Delete My Account"',
-    ])
-      expect(arb).toContain(label);
-    expect(arb).toMatch(/"deleteConfirmLead": "[^"]*Type DELETE/);
-    expect(
-      ACCOUNT_SECTION.items.find((item) => item.pane === "account")?.title,
-    ).toBe("Account and Data");
-    expect(pane).toContain("Delete My Account");
-    expect(pane).toContain('typed.trim() === "DELETE"');
-    for (const step of [...app.steps, ...web.steps])
-      expect(step).toMatch(/Settings|Account and Data|Delete|Sign in|Open/);
   });
 
   it("names no country, nationality or currency", () => {
     render(<DeleteAccountPage />);
-    expect(document.body.textContent?.match(PLACE_OR_MONEY) ?? null).toBeNull();
+    expect(text().match(PLACE_OR_MONEY) ?? null).toBeNull();
   });
 });

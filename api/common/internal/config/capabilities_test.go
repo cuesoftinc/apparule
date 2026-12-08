@@ -49,8 +49,11 @@ func TestCapabilityReportFollowsTheSwitches(t *testing.T) {
 		"LIVE_PROVIDER":  "mediamtx",
 		"REALTIME_URL":   "wss://realtime.example/v1/socket",
 	}).CapabilityReport()
-	if got != capability.All() {
-		t.Fatalf("report = %+v, want every capability on", got)
+	// No service stores a try-on render or body views yet: no switch turns them on.
+	want := capability.All()
+	want.TryOnRender, want.BodyViews = false, false
+	if got != want {
+		t.Fatalf("report = %+v, want every switched capability on", got)
 	}
 }
 

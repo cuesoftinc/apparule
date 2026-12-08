@@ -397,7 +397,7 @@ export const FOOTER = {
     {
       heading: "Legal",
       links: [
-        { label: "Privacy notice", href: PRIVACY_NOTICE_URL },
+        { label: "Privacy policy", href: PRIVACY_NOTICE_URL },
         { label: "Terms of use", href: TERMS_URL },
         { label: "Age and parent consent", href: PARENT_CONSENT_URL },
       ],

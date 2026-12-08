@@ -3,6 +3,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -106,6 +107,57 @@ void main() {
 
     expect(find.text('₦82,500'), findsOneWidget);
     expect(find.byIcon(LucideIcons.ellipsis), findsNothing);
+  });
+
+  testWidgets('an account the API never pays is offered no payout setup', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      repository: _NeverPaid(
+        viewer: 'maisonadaora',
+        now: () => pinned,
+        resolveDelay: Duration.zero,
+      ),
+    );
+
+    expect(
+      find.text(
+        'Payouts aren’t available on this account, so its looks don’t take '
+        'requests.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Add Account'), findsNothing);
+    expect(find.textContaining('requests stay locked'), findsNothing);
+  });
+
+  testWidgets('an account the API never pays with no history is promised '
+      'no commissions in the empty ledger', (tester) async {
+    await pump(
+      tester,
+      repository: _NeverPaid(
+        viewer: 'iyabo.asooke',
+        now: () => pinned,
+        resolveDelay: Duration.zero,
+      ),
+    );
+
+    expect(
+      find.text(
+        'Payouts aren’t available on this account, so its looks don’t take '
+        'requests.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'This account doesn’t take requests, so no payouts or escrow holds '
+        'will show up here.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('once you are commissioned'), findsNothing);
   });
 
   testWidgets('non-designers get the become-a-designer empty state '
@@ -225,4 +277,16 @@ class _EnginePayouts extends EarningsRepositoryFake {
 
   @override
   bool get canRequestPayout => false;
+}
+
+/// A designer the API never pays (`GET /me` `designer.payouts_available`
+/// false), so it holds no payout account.
+class _NeverPaid extends EarningsRepositoryFake {
+  _NeverPaid({super.viewer, super.now, super.resolveDelay});
+
+  @override
+  Future<DesignerStatus> status() async => (await super.status()).copyWith(
+    payoutAccount: null,
+    payoutsAvailable: false,
+  );
 }

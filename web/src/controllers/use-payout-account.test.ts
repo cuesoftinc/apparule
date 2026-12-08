@@ -61,6 +61,27 @@ describe("usePayoutAccount", () => {
     expect(result.current.exhausted).toBe(false);
   });
 
+  it("an account the API never pays is unavailable, never a counted failure", async () => {
+    resolveBank.mockRejectedValue(
+      new ApiError(
+        "forbidden",
+        "Payout details can't be added to this account.",
+        403,
+        { reason: "payouts_unavailable" },
+      ),
+    );
+    const { result } = renderHook(() => usePayoutAccount());
+    for (let i = 0; i < MAX_RESOLUTION_FAILS; i += 1) {
+      await act(() => result.current.resolve("058", "0123456789"));
+    }
+    expect(result.current.resolution).toEqual({
+      phase: "unavailable",
+      message: "Payout details can't be added to this account.",
+    });
+    expect(result.current.failCount).toBe(0);
+    expect(result.current.exhausted).toBe(false);
+  });
+
   it("offers support after the third failure", async () => {
     resolveBank.mockRejectedValue(new Error("down"));
     const { result } = renderHook(() => usePayoutAccount());

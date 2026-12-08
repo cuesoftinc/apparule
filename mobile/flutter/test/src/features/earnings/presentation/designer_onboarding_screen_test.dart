@@ -1,7 +1,9 @@
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,11 +18,14 @@ import '../../../../helpers/screen_variants.dart';
 /// fields and every repository failure surfaces through `runAction` —
 /// never a silent loading-flash reset (CLASS 4).
 void main() {
-  Future<EarningsRepositoryFake> bootToOnboarding(WidgetTester tester) async {
+  Future<EarningsRepositoryFake> bootToOnboarding(
+    WidgetTester tester, {
+    EarningsRepositoryFake? repository,
+  }) async {
     tester.view.physicalSize = const Size(390, 1800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final earnings = EarningsRepositoryFake();
+    final earnings = repository ?? EarningsRepositoryFake();
     await pumpBootedApp(
       tester,
       reducedMotion: true,
@@ -79,6 +84,25 @@ void main() {
     expect((await earnings.status()).enabled, isTrue);
   });
 
+  testWidgets('an account the API never pays gets no banking line or form '
+      'and lands on Earnings', (tester) async {
+    final earnings = await bootToOnboarding(
+      tester,
+      repository: _NeverPaid(),
+    );
+
+    expect(
+      find.textContaining('add banking details'),
+      findsNothing,
+    );
+    await tester.tap(find.text('Create Designer Profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PayoutAccountScreen), findsNothing);
+    expect(find.byType(EarningsScreen), findsOneWidget);
+    expect((await earnings.status()).enabled, isTrue);
+  });
+
   for (final variant in screenVariants) {
     testWidgets('draws the ${variant.name} frame', (tester) async {
       tester.view.physicalSize = const Size(390, 1800);
@@ -110,4 +134,14 @@ void main() {
       expectCleanFrame(tester);
     });
   }
+}
+
+/// An account the API never pays (`GET /me` `designer.payouts_available`
+/// false).
+class _NeverPaid extends EarningsRepositoryFake {
+  _NeverPaid() : super(resolveDelay: Duration.zero);
+
+  @override
+  Future<DesignerStatus> status() async =>
+      (await super.status()).copyWith(payoutsAvailable: false);
 }

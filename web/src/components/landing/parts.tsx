@@ -33,6 +33,7 @@ const ICONS = {
   block: "block",
   alert: "alert",
   settings: "settings",
+  phone: "phone",
 } as const satisfies Record<string, GlyphName>;
 export type IconName = keyof typeof ICONS;
 

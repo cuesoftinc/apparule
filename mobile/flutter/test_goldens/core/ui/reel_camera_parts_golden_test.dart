@@ -134,10 +134,16 @@ void main() {
         clip: const Duration(seconds: 30),
         onChanged: (_, _) {},
       ),
-      'cover': () => CoverPicker(
-        frames: const <ImageProvider<Object>?>[null, null, null, null],
-        selected: 1,
-        onSelect: (_) {},
+      // The picker lays its grid out from its width and has no intrinsic
+      // height, so the table cell is a fixed box.
+      'cover': () => SizedBox(
+        width: 361,
+        height: 120,
+        child: CoverPicker(
+          frames: const <ImageProvider<Object>?>[null, null, null, null],
+          selected: 1,
+          onSelect: (_) {},
+        ),
       ),
       for (final stage in ProcessingStage.values)
         'processing ${stage.name}': () => ProcessingCard(

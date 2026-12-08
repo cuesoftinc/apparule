@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Runs .github/scripts/copy-to-artifact-registry.sh and deploy-with-retry.sh against stub docker, gcloud and sleep.
+# Exit 3 when a case fails, 1 when the harness itself cannot run.
+set -uo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
+copy="$root/.github/scripts/copy-to-artifact-registry.sh"
+retry="$root/.github/scripts/deploy-with-retry.sh"
+[ -x "$copy" ] && [ -x "$retry" ] || { echo "missing deploy scripts" >&2; exit 1; }
+command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+
+D1=sha256:$(printf 'a%.0s' {1..64})
+D2=sha256:$(printf 'b%.0s' {1..64})
+CHILD=sha256:$(printf 'c%.0s' {1..64})
+OTHER=sha256:$(printf 'd%.0s' {1..64})
+AR=us-central1-docker.pkg.dev/sandbox-e306a/cuesoft
+NOT_FOUND="ERROR: (gcloud.run.services.update) Image 'mirror.gcr.io/cuesoft/apparule-api-common@sha256:c5caa130b463955cbc1a11696c996bfb55b53eb6a0c41f5998c607ac06eef896' not found."
+IMPORT="ERROR: (gcloud.run.services.update) Container import failed."
+QUOTA="ERROR: (gcloud.run.services.update) Quota exceeded for total allowable CPU per project per region."
+
+mkdir -p "$work/bin"
+# docker: a registry held in $STATE/registry as "<ref> <digest>" lines.
+cat >"$work/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$STATE/docker.calls"
+[ "$1 $2" = "buildx imagetools" ] || exit 2
+op=$3
+shift 3
+case "$op" in
+  create)
+    tag=$2 src=$3
+    left=$(cat "$STATE/create.failures" 2>/dev/null || echo 0)
+    if [ "$left" -gt 0 ]; then echo $((left - 1)) >"$STATE/create.failures"; echo "push failed" >&2; exit 1; fi
+    digest=${FAKE_COPY_DIGEST:-${src#*@}}
+    repo=${tag%:*}
+    printf '%s %s\n%s@%s %s\n%s@%s %s\n' "$tag" "$digest" "$repo" "$digest" "$digest" "$repo" "$FAKE_CHILD" "$FAKE_CHILD" >>"$STATE/registry"
+    ;;
+  inspect)
+    ref=$1
+    digest=$(awk -v r="$ref" '$1 == r { d = $2 } END { print d }' "$STATE/registry" 2>/dev/null)
+    [ -n "$digest" ] || { echo "$ref: not found" >&2; exit 1; }
+    if [ "${2:-}" = "--raw" ]; then
+      printf '{"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[{"digest":"%s","platform":{"os":"%s","architecture":"amd64"}},{"digest":"%s","platform":{"os":"unknown","architecture":"unknown"}}]}\n' "$FAKE_CHILD" "${FAKE_OS:-linux}" "$OTHER"
+    else
+      printf '{"digest":"%s"}\n' "$digest"
+    fi
+    ;;
+  *) exit 2 ;;
+esac
+STUB
+# fakecmd: prints and exits with the next "<status>|<output>" line of $STATE/script.
+cat >"$work/bin/fakecmd" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$STATE/cmd.calls"
+line=$(head -n 1 "$STATE/script")
+tail -n +2 "$STATE/script" >"$STATE/script.next" && mv "$STATE/script.next" "$STATE/script"
+echo "${line#*|}" >&2
+exit "${line%%|*}"
+STUB
+cat >"$work/bin/sleep" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$STATE/sleep.calls"
+STUB
+chmod +x "$work/bin/"*
+
+passed=0
+failed=0
+count() { [ -f "$STATE/$1" ] && wc -l <"$STATE/$1" | tr -d ' ' || echo 0; }
+expect() {
+  local name=$1 want_status=$2 got_status=$3 want_calls=$4 got_calls=$5 want_text=$6
+  if [ "$got_status" -eq "$want_status" ] && [ "$got_calls" -eq "$want_calls" ] && grep -qF -- "$want_text" "$STATE/out"; then
+    passed=$((passed + 1)); echo "ok   $name"
+  else
+    failed=$((failed + 1)); echo "FAIL $name: exit $got_status (want $want_status), calls $got_calls (want $want_calls), output:"; sed 's/^/     /' "$STATE/out"
+  fi
+}
+fresh() { STATE=$(mktemp -d "$work/case.XXXX"); export STATE; : >"$STATE/registry"; }
+run_copy() { env PATH="$work/bin:$PATH" OTHER="$OTHER" FAKE_CHILD="$CHILD" GITHUB_STEP_SUMMARY= "$@" >"$STATE/out" 2>&1; }
+run_retry() { env PATH="$work/bin:$PATH" "$retry" fakecmd run services update >"$STATE/out" 2>&1; }
+
+fresh; run_copy "$copy" sha-b441072 "$AR/apparule-api-common@$D1" "$AR/apparule-api-uploads@$D2"; s=$?
+expect "copy: both digests copied and verified" 0 $s 2 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "verified 2 of 2 images"
+grep -qx "$AR/apparule-api-common:sha-b441072-aaaaaaaaaaaa $D1" "$STATE/registry" || { failed=$((failed + 1)); echo "FAIL copy: tag is not <prefix>-<digest12>"; }
+
+fresh
+printf '%s\n' "$AR/apparule-api-common:sha-b441072-aaaaaaaaaaaa $D1" "$AR/apparule-api-common@$D1 $D1" "$AR/apparule-api-common@$CHILD $CHILD" >>"$STATE/registry"
+run_copy "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
+expect "copy: a re-run finds the immutable tag in place and pushes nothing" 0 $s 0 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "already holds $D1"
+
+fresh; echo 2 >"$STATE/create.failures"; run_copy "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
+expect "copy: two failed pushes are retried, the third lands" 0 $s 3 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "verified 1 of 1 images"
+
+fresh; echo 9 >"$STATE/create.failures"; run_copy "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
+expect "copy: three failed pushes stop the release before any deploy" 1 $s 3 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "failed"
+
+fresh; run_copy env FAKE_COPY_DIGEST="$OTHER" "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
+expect "copy: a registry that does not serve the built digest fails" 1 $s 1 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "not the built digest"
+
+fresh; run_copy env FAKE_OS=windows "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
+expect "copy: an index without linux/amd64 fails" 1 $s 1 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "no linux/amd64 image"
+
+fresh; run_copy "$copy" sha-b441072 "$AR/apparule-api-common:latest"; s=$?
+expect "copy: a reference without a digest fails" 1 $s 0 "$(count docker.calls)" "is not <image>@sha256:<digest>"
+
+fresh; run_copy "$copy" sha-b441072; s=$?
+expect "copy: no images fails" 1 $s 0 "$(count docker.calls)" "no images to copy"
+
+fresh; printf '0|Done.\n' >"$STATE/script"; run_retry; s=$?
+expect "retry: a clean deploy runs once" 0 $s 1 "$(count cmd.calls)" "Done."
+
+fresh; printf '1|%s\n0|Done.\n' "$NOT_FOUND" >"$STATE/script"; run_retry; s=$?
+expect "retry: an image Cloud Run cannot pull fails at once, one revision" 1 $s 1 "$(count cmd.calls)" "not found"
+[ "$(count sleep.calls)" -eq 0 ] || { failed=$((failed + 1)); echo "FAIL retry: slept after a missing image"; }
+
+fresh; printf '1|%s\n0|Done.\n' "$IMPORT" >"$STATE/script"; run_retry; s=$?
+expect "retry: a failed container import fails at once, one revision" 1 $s 1 "$(count cmd.calls)" "Container import failed"
+
+fresh; printf '1|%s\n1|%s\n0|Done.\n' "$QUOTA" "$QUOTA" >"$STATE/script"; run_retry; s=$?
+expect "retry: CPU quota is retried until it frees" 0 $s 3 "$(count cmd.calls)" "out of CPU quota"
+[ "$(count sleep.calls)" -eq 2 ] || { failed=$((failed + 1)); echo "FAIL retry: quota retries did not sleep twice"; }
+
+fresh; printf '2|ERROR: (gcloud.run.services.update) PERMISSION_DENIED\n' >"$STATE/script"; run_retry; s=$?
+expect "retry: any other error fails at once with its status" 2 $s 1 "$(count cmd.calls)" "PERMISSION_DENIED"
+
+total=$((passed + failed))
+echo "ran $total deploy-script cases, $failed failed"
+[ "$total" -gt 0 ] || exit 1
+[ "$failed" -eq 0 ] || exit 3

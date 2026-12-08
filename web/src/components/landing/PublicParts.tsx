@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { Glyph } from "./landing-glyphs";
+import { CheckMark, Glyph } from "./landing-glyphs";
 import { FOCUS, INK, MOTION, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import type { PublicFact, PublicLink } from "./public-pages-content";
@@ -110,14 +110,16 @@ export function Options({ options }: { options: readonly string[] }) {
   );
 }
 
-/** Fact rows: the neutral list mark, a title and its line, hairlines between. */
+/** The Trust check rows: a mark, a title and its line, hairlines between. The check says done; the neutral mark (the neutral Pill's ground and ink) only lists. */
 export function FactList({
   facts,
   labelledBy,
+  mark = "check",
   className,
 }: {
   facts: readonly PublicFact[];
   labelledBy?: string;
+  mark?: "check" | "neutral";
   className?: string;
 }) {
   return (
@@ -140,7 +142,24 @@ export function FactList({
             index > 0 && "border-t border-ln-line",
           )}
         >
-          <ListMark pop className="mt-px" />
+          {mark === "check" ? (
+            <span
+              data-pop=""
+              data-mark="check"
+              className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint"
+            >
+              <CheckMark className="text-ln-fits" />
+            </span>
+          ) : (
+            <span
+              data-pop=""
+              data-mark="neutral"
+              aria-hidden="true"
+              className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-ln-ground"
+            >
+              <span className="size-1.5 rounded-full bg-ln-text-2" />
+            </span>
+          )}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={clsx(ty("bodyStrong"), PROSE)}>{fact.title}</span>
             <span className={clsx(ty("body"), PROSE)}>{fact.body}</span>

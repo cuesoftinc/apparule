@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 type fakeVerifier struct {
@@ -55,5 +56,40 @@ func TestJobsGuard(t *testing.T) {
 				t.Fatalf("verified against %q, want %q", tt.verifier.gotAud, tt.audience)
 			}
 		})
+	}
+}
+
+// A job that would outlast the scheduler's attempt deadline is ended at the handler's deadline and answers,
+// instead of running on after the scheduler has given up and recorded a 504.
+func TestAJobEndsAtItsDeadlineAndAnswers(t *testing.T) {
+	j := &Jobs{Deadline: 100 * time.Millisecond, Run: map[string]func(context.Context) error{
+		"payments": func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() },
+	}}
+	req := httptest.NewRequest(http.MethodPost, "/internal/jobs/payments", nil)
+	req.SetPathValue("name", "payments")
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() { j.Handle(rec, req); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the job ran past its 100ms deadline")
+	}
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d; want 500 for a job its deadline cut short", rec.Code)
+	}
+}
+
+func TestAJobThatFinishesInsideItsDeadlineAnswersOK(t *testing.T) {
+	var left time.Duration
+	j := &Jobs{Deadline: time.Minute, Run: map[string]func(context.Context) error{
+		"stories": func(ctx context.Context) error { dl, _ := ctx.Deadline(); left = time.Until(dl); return nil },
+	}}
+	req := httptest.NewRequest(http.MethodPost, "/internal/jobs/stories", nil)
+	req.SetPathValue("name", "stories")
+	rec := httptest.NewRecorder()
+	j.Handle(rec, req)
+	if rec.Code != http.StatusOK || left <= 0 || left > time.Minute {
+		t.Fatalf("status = %d with %s left; want 200 and the job's context bound to its deadline", rec.Code, left)
 	}
 }

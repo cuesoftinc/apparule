@@ -45,7 +45,17 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
     unawaited(
       Future<void>.microtask(() async {
         if (!mounted) return;
-        if (!draft.draft.hasMedia) draft.draft = ReelDraft.sample();
+        // Opened with nothing to post: back to the camera to record or
+        // pick, or to the details for the caption.
+        if (!draft.draft.canPost &&
+            ref.read(reelPostProvider).phase == ReelPostPhase.idle) {
+          if (draft.draft.hasMedia) {
+            const ReelDetailsRoute().go(context);
+          } else {
+            const ReelRecordRoute().go(context);
+          }
+          return;
+        }
         if (ref.read(reelPostProvider).phase == ReelPostPhase.idle) {
           await post.start();
         }

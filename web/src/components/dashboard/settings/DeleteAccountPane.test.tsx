@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { DELETED, KEPT, KEPT_NOTE } from "@/lib/account-deletion";
 import { push, replace, settingsData } from "./settings-test-utils";
 
 let data = settingsData();
@@ -23,22 +24,39 @@ beforeEach(() => {
 });
 
 describe("DeleteAccountPane", () => {
+  it("says everything that is kept and links the full list", () => {
+    render(<DeleteAccountPane />);
+    expect(
+      screen.getByRole("heading", { name: "What Is Kept" }),
+    ).toBeInTheDocument();
+    const note = screen.getByText(KEPT_NOTE).textContent ?? "";
+    for (const [key, fact] of Object.entries(KEPT))
+      expect(note, key).toContain(fact.short);
+    for (const words of [
+      "Orders, payments, payouts and sponsored post charges",
+      "anonymous Deleted user",
+      "messages stay until 30 days after it closes",
+      "Reports others made about you stay as safety records",
+      "their evidence for no more than 30 days from the report",
+      "Server logs last up to 30 days",
+    ])
+      expect(note).toContain(words);
+    expect(
+      screen.getByRole("link", { name: "Read the Account Deletion Page" }),
+    ).toHaveAttribute("href", "/delete-account#kept-heading");
+  });
+
   it("lists what gets deleted with both buttons", () => {
     render(<DeleteAccountPane />);
     expect(screen.getByText("What Gets Deleted")).toBeInTheDocument();
-    for (const row of [
-      "Profile and sign-in",
-      "Photos and measurements",
-      "Saved looks and activity",
-      "Wish list and cart",
-    ]) {
-      expect(screen.getByText(row)).toBeInTheDocument();
+    for (const row of Object.values(DELETED)) {
+      expect(screen.getByText(row.title)).toBeInTheDocument();
+      expect(screen.getByText(row.short)).toBeInTheDocument();
     }
-    expect(
-      screen.getByText(
-        "Records of paid orders may be kept where the law requires it.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(
+      Object.keys(DELETED).length,
+    );
+    expect(screen.getByText(KEPT_NOTE)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Delete My Account" }),
     ).toBeEnabled();

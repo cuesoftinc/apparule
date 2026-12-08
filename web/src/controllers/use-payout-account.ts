@@ -13,7 +13,10 @@ export type ResolutionState =
   | { phase: "idle" }
   | { phase: "resolving" }
   | { phase: "resolved"; resolution: BankResolution }
-  | { phase: "failed"; message: string };
+  | { phase: "failed"; message: string }
+  /** The API never takes payout details for this account (403
+   * payouts_unavailable): final, so no retry and no fail counted. */
+  | { phase: "unavailable"; message: string };
 
 export const SUPPORT_URL = SUPPORT_PATH;
 /** Retry plus a support link after 3 resolution fails (pages.md B8). */
@@ -30,6 +33,10 @@ export function usePayoutAccount() {
   const [attachError, setAttachError] = useState<string | null>(null);
 
   const failed = useCallback((e: unknown, fallback: string) => {
+    if (e instanceof ApiError && e.details?.reason === "payouts_unavailable") {
+      setResolution({ phase: "unavailable", message: e.message });
+      return;
+    }
     setFailCount((n) => n + 1);
     setResolution({
       phase: "failed",

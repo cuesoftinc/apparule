@@ -15,7 +15,8 @@
   "sign_in_method": "google",
   "designer": {
     "enabled": false,
-    "kyc_complete": false
+    "kyc_complete": false,
+    "payouts_available": true
   },
   "measurement_template": "women",
   "notification_prefs": {

@@ -147,7 +147,7 @@ test.describe("Landing — navigation and calls to action", () => {
     await open(page);
     const footer = page.locator("footer");
     for (const [name, href] of [
-      ["Privacy notice", "https://privacy.cuesoft.io/apparule/"],
+      ["Privacy policy", "https://privacy.cuesoft.io/apparule/"],
       ["Terms of use", "https://terms.cuesoft.io/apparule/"],
       [
         "Age and parent consent",
