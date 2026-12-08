@@ -63,7 +63,9 @@ void main() {
       adsRepository: AdsRepositoryFake(viewer: first.designer),
       signedInViewer: _designer(first.designer),
     );
+    // The Reels load, then who is signed in: no ⋯ is drawn before that.
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('More options').first);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
@@ -89,9 +91,9 @@ void main() {
       signedInViewer: _designer(first.designer, adult: false),
     );
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.bySemanticsLabel('More options').first);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    // Boost Reel is all an own Reel's ⋯ holds, so it has no ⋯ at all.
+    expect(find.bySemanticsLabel('More options'), findsNothing);
     expect(find.text('Boost Reel'), findsNothing);
   });
 

@@ -218,6 +218,25 @@ void main() {
       return (who, first.designer);
     }
 
+    testWidgets('no Follow on any Reel until who is signed in is known', (
+      tester,
+    ) async {
+      final (who, _) = await whileSignedInIsRead(tester);
+      expect(find.text('Follow'), findsNothing);
+      who.complete(_designer('someone.else'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Follow'), findsWidgets);
+    });
+
+    testWidgets('an own Reel never offers Follow', (tester) async {
+      final (who, designer) = await whileSignedInIsRead(tester);
+      who.complete(_designer(designer));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Follow'), findsNothing);
+    });
+
     testWidgets('ads off: no ⋯ until who is signed in is known, own Reel', (
       tester,
     ) async {

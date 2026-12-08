@@ -517,8 +517,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   }
 
   /// Whether [reel] is, or may be, the viewer's own: true while who is signed
-  /// in is still being read, false once that read failed. An own Reel's ⋯
-  /// only boosts it.
+  /// in is still being read, false once that read failed. An own Reel draws
+  /// no Follow (the server refuses following oneself), and its ⋯ only boosts
+  /// it.
   static bool _mineOrUnread(Reel reel, AsyncValue<SignedInViewer> viewer) {
     if (!viewer.hasValue) return !viewer.hasError;
     return viewer.requireValue.owns(reel.designer);
@@ -578,8 +579,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             authorImage: seedMediaImageOrNull(reel.avatarAsset),
             caption: reel.caption,
             audioLabel: l10n.reelsOriginalAudio(reel.displayName),
+            // No Follow on an own Reel, or before it is known whose it is.
             following:
-                _followed.contains(reel.designer) || _tab == ReelsTab.following,
+                _followed.contains(reel.designer) ||
+                _tab == ReelsTab.following ||
+                _mineOrUnread(reel, viewer),
             lookLabel: reel.lookLabel,
             likeCount: formatCount(reel.likes),
             commentCount: formatCount(reel.comments),
