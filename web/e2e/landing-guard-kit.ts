@@ -58,18 +58,17 @@ export const PENDING: Record<string, string> = {
   // G3: no row of like cards with pictures (`[data-row]` items holding a
   // `[data-photo]`) is marked yet: the Marketplace tiles are the first.
   "g3.photoRows": "P3",
-  // G4: stage posters of the scenes and the Fashion Weeks still.
-  "g4.stage.scenes": "P5a",
+  // G4: the Fashion Weeks stage and its still.
   "g4.stage.fashion-weeks": "P7",
   "g4.fashion-weeks.still": "P7",
   "g4.fashion-weeks.gallery-without-motion": "P7",
   // G5: the sticky and pinned tracks, and the locked length (P10 measures it).
   "g5.track.how-it-works": "P4",
-  "g5.track.scene-garment": "P5a",
-  "g5.track.scene-body": "P5a",
-  "g5.track.scene-runway": "P5a",
   "g5.track.fashion-weeks": "P7",
   "g5.length.locked": "P10",
+  // See It First: the runway scene draws its own venue until candidate B's
+  // walk replaces it on the page ground.
+  "scenes.clear.runway": "P5b",
   // G5: the hero headline is the largest paint once the hero drops its cards.
   "g5.lcp-h1": "P2",
 };

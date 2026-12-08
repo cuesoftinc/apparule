@@ -194,7 +194,7 @@ test.describe("Landing — states", () => {
     expect(parseFloat(ring.width)).toBeGreaterThanOrEqual(2);
   });
 
-  test("Reduce Motion freezes each scene on its final frame instead of pinning it", async ({
+  test("Reduce Motion shows each scene's finished poster with no pin and no canvas", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -205,13 +205,27 @@ test.describe("Landing — states", () => {
     await expect(page.getByText("Still frame on phones.")).toHaveCount(0);
     const scenes = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
-        (track) => ({
-          tall: track.offsetHeight > window.innerHeight * 1.5,
-          stage: getComputedStyle(track.firstElementChild!).position,
-        }),
+        (track) => {
+          const stage = track.querySelector<HTMLElement>("[data-stage]")!;
+          return {
+            collapsed: Math.abs(track.offsetHeight - stage.offsetHeight) <= 1,
+            stage: getComputedStyle(stage).position,
+            canvases: track.querySelectorAll("canvas").length,
+            finished: [
+              ...track.querySelectorAll("img[data-scene-poster='end']"),
+            ].filter((img) => img.getClientRects().length > 0).length,
+          };
+        },
       ),
     );
-    expect(scenes).toEqual(Array(3).fill({ tall: false, stage: "static" }));
+    expect(scenes).toEqual(
+      Array(3).fill({
+        collapsed: true,
+        stage: "static",
+        canvases: 0,
+        finished: 1,
+      }),
+    );
     const transitions = await page.evaluate(
       () =>
         [
@@ -229,30 +243,31 @@ test.describe("Landing — states", () => {
     expect(transitions, "no transition runs under Reduce Motion").toBe(0);
   });
 
-  test("without Reduce Motion each scene is a tall scroll track with a pinned stage", async ({
+  test("without Reduce Motion each scene is a 130svh scroll track with a pinned stage and one canvas", async ({
     page,
   }) => {
     await open(page);
     await expect(
       page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
     const scenes = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
-        (track) => ({
-          id: track.dataset.scene,
-          tall:
-            track.offsetHeight -
-              (track.firstElementChild as HTMLElement).offsetHeight >
-            window.innerHeight,
-          stage: getComputedStyle(track.firstElementChild!).position,
-          canvases: track.querySelectorAll("canvas").length,
-        }),
+        (track) => {
+          const stage = track.querySelector<HTMLElement>("[data-stage]")!;
+          return {
+            id: track.dataset.scene,
+            track: Math.round((track.offsetHeight / window.innerHeight) * 100),
+            stage: getComputedStyle(stage).position,
+            canvases: track.querySelectorAll("canvas").length,
+          };
+        },
       ),
     );
     expect(scenes).toEqual(
       ["garment", "body", "runway"].map((id) => ({
         id,
-        tall: true,
+        track: 130,
         stage: "sticky",
         canvases: 1,
       })),
@@ -265,38 +280,29 @@ test.describe("Landing — states", () => {
     { name: "iPad portrait", width: 744, height: 1133 },
     { name: "phone", width: 390, height: 844 },
   ]) {
-    test(`${view.name}: the first scene card starts one section gap under the subtitle, pins below the nav and fits the window`, async ({
+    test(`${view.name}: the first scene starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
       page,
     }) => {
       await open(page, view.width, view.height);
       await page.waitForSelector("[data-scene]");
-      await page.evaluate(() => {
-        const heading = document.getElementById("scenes-heading")!;
-        window.scrollTo(0, heading.getBoundingClientRect().top + scrollY - 200);
-      });
-      const first = await page.evaluate(() => {
+      const gap = await page.evaluate(() => {
         const sub = document
           .getElementById("scenes-heading")!
           .nextElementSibling!.getBoundingClientRect();
-        const stage = document.querySelector("[data-scene]")!
-          .firstElementChild as HTMLElement;
-        const card = stage.firstElementChild!.getBoundingClientRect();
-        return {
-          gap: card.top - sub.bottom,
-          stage: stage.offsetHeight,
-          card: card.height,
-        };
+        const track = document
+          .querySelector("[data-scene]")!
+          .getBoundingClientRect();
+        return track.top - sub.bottom;
       });
-      // the normal section spacing (40 px) separates the subtitle from the card, and the stage is the card
-      expect(first.gap).toBeGreaterThanOrEqual(40);
-      expect(first.gap).toBeLessThanOrEqual(41);
-      expect(Math.abs(first.stage - first.card)).toBeLessThanOrEqual(1);
+      // the header-to-content gap of the band: 64 from 1180, 48 from 744, 40 below
+      const want = view.width >= 1180 ? 64 : view.width >= 744 ? 48 : 40;
+      expect(Math.abs(gap - want)).toBeLessThanOrEqual(1);
       for (const id of ["garment", "body", "runway"]) {
         await page.evaluate((scene) => {
           const track = document.querySelector<HTMLElement>(
             `[data-scene="${scene}"]`,
           )!;
-          const stage = track.firstElementChild as HTMLElement;
+          const stage = track.querySelector<HTMLElement>("[data-stage]")!;
           const travel = track.offsetHeight - stage.offsetHeight;
           window.scrollTo(
             0,
@@ -306,34 +312,45 @@ test.describe("Landing — states", () => {
               travel / 2,
           );
         }, id);
-        const [state] = await page.evaluate((scene) => {
+        const state = await page.evaluate((scene) => {
           const track = document.querySelector<HTMLElement>(
             `[data-scene="${scene}"]`,
           )!;
           const nav = document
             .querySelector("nav[aria-label='Home']")!
             .getBoundingClientRect().bottom;
-          const stage = track.firstElementChild as HTMLElement;
-          const card = stage.firstElementChild!.getBoundingClientRect();
-          return [
-            {
-              nav,
-              top: card.top,
-              bottom: card.bottom,
-              left: card.left,
-              right: card.right,
-              overflowX:
-                document.documentElement.scrollWidth - window.innerWidth,
-              innerWidth: window.innerWidth,
-              innerHeight: window.innerHeight,
-            },
-          ];
+          const stage = track
+            .querySelector<HTMLElement>("[data-stage]")!
+            .getBoundingClientRect();
+          const box = track
+            .querySelector("[data-scene-canvas]")!
+            .getBoundingClientRect();
+          const text = track
+            .querySelector("[data-scene-text]")!
+            .getBoundingClientRect();
+          return {
+            nav,
+            stageTop: stage.top,
+            stageBottom: stage.bottom,
+            top: Math.min(box.top, text.top),
+            bottom: Math.max(box.bottom, text.bottom),
+            left: Math.min(box.left, text.left),
+            right: Math.max(box.right, text.right),
+            overflowX: document.documentElement.scrollWidth - window.innerWidth,
+            innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
+          };
         }, id);
-        // pinned below the nav with room to breathe, fully inside the window, never wider than it
-        expect(state.top, `${id} pinned top`).toBeGreaterThanOrEqual(
-          state.nav + 16,
-        );
-        expect(state.bottom, `${id} pinned bottom`).toBeLessThanOrEqual(
+        // pinned at the nav's foot, the canvas and its text fully inside the window, never wider than it
+        expect(
+          Math.abs(state.stageTop - state.nav),
+          `${id} pinned top`,
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(state.stageBottom - state.innerHeight),
+        ).toBeLessThanOrEqual(1);
+        expect(state.top, `${id} top`).toBeGreaterThanOrEqual(state.nav);
+        expect(state.bottom, `${id} bottom`).toBeLessThanOrEqual(
           state.innerHeight,
         );
         expect(state.left).toBeGreaterThanOrEqual(0);

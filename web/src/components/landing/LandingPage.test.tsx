@@ -4,14 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
 import {
-  SCENE_CARD_CLASS,
-  SCENE_CARD_COLS_CLASS,
-  SCENE_CARD_COLS_FLIP_CLASS,
-  SCENE_PHOTO_CLASS,
-  SCENE_PHOTO_FLIP_CLASS,
-  SCENE_SCRUB_CLASS,
+  POSTER_BANDS,
+  POSTER_FRAMES,
+  POSTER_THEMES,
+  SCENE_CANVAS_CLASS,
+  SCENE_CANVAS_COLS,
+  SCENE_GRID_CLASS,
   SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
+  SCENE_TEXT_COLS,
+  SCENE_TRACK_CLASS,
+  posterFile,
+  type PosterBand,
 } from "./ScrollScenes";
 import {
   FOOTER,
@@ -178,83 +182,100 @@ describe("LandingPage", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("renders three scroll scenes with a title and one sentence each, and no chips, stills or scroll labels", () => {
+  it("renders three scenes with a title and one sentence each, the finished poster before script runs, and no canvas, chips or status text", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     expect(SCENES.map((scene) => scene.id)).toEqual([
       "garment",
       "body",
       "runway",
     ]);
-    const stages = container.querySelectorAll("section[data-scene]");
-    expect(stages).toHaveLength(3);
+    const tracks = container.querySelectorAll("section[data-scene]");
+    expect(tracks).toHaveLength(3);
     SCENES.forEach((scene, index) => {
-      const stage = stages[index] as HTMLElement;
+      const track = tracks[index] as HTMLElement;
+      expect(track.dataset.track).toBe(`scene-${scene.id}`);
+      const stage = track.querySelector<HTMLElement>("[data-stage]")!;
+      expect(stage.dataset.stage).toBe(`scene-${scene.id}`);
       expect(
-        within(stage).getByRole("heading", { name: scene.title }),
+        within(track).getByRole("heading", { name: scene.title }),
       ).toBeTruthy();
-      expect(within(stage).getAllByRole("img")).toHaveLength(1);
-      expect(stage).not.toHaveTextContent(/Loading|cannot draw/);
-      expect(stage.querySelector("canvas")).not.toBeNull();
-      expect(stage.querySelector("img")).toBeNull();
-      expect(stage).toHaveTextContent(scene.description);
+      expect(track).toHaveTextContent(scene.description);
+      expect(within(track).getByRole("img").getAttribute("aria-label")).toBe(
+        scene.description,
+      );
+      const posters = [...track.querySelectorAll("img")];
+      expect(posters.map((img) => img.dataset.scenePoster)).toEqual([
+        "end",
+        "end",
+      ]);
+      for (const img of posters) {
+        expect(img.getAttribute("loading")).toBe("lazy");
+        expect(img.getAttribute("alt")).toBe("");
+      }
+      expect(
+        [...track.querySelectorAll("picture")].map((p) =>
+          p.getAttribute("data-ln-theme"),
+        ),
+      ).toEqual(["light", "dark"]);
+      expect(track.querySelector("canvas")).toBeNull();
+      expect(track).not.toHaveTextContent(/Loading|cannot draw/);
     });
     expect(container.textContent).not.toMatch(
       /Scroll \d+%|Scene \d|Scene Rules/,
     );
   });
 
-  it("a scene card stacks photo over text up to 1023 px, then puts the text beside a bigger photo", () => {
+  it("lays each scene on the grid: canvas in cols 1 to 7 and text in 9 to 12 at 1440, cols 1 to 5 and 6 to 8 at 834, text under the canvas at 393, Scene 2 mirrored", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
-    const stages = container.querySelectorAll("section[data-scene]");
-    stages.forEach((stage, index) => {
-      const card = stage.querySelector("canvas")!.parentElement!.parentElement!;
-      const cols =
-        index === 1 ? SCENE_CARD_COLS_FLIP_CLASS : SCENE_CARD_COLS_CLASS;
-      expect(card.className).toBe(`${SCENE_CARD_CLASS} ${cols}`);
-      const photo = stage.querySelector("canvas")!.parentElement!;
-      const flip = index === 1 ? ` ${SCENE_PHOTO_FLIP_CLASS}` : "";
-      expect(photo.className).toBe(`${SCENE_PHOTO_CLASS}${flip}`);
-      expect(photo.nextElementSibling!.className).toBe(SCENE_TEXT_CLASS);
-    });
-    // Two columns start at 1024, never at 744: the photo (58% of the card) and a text column of at most 28rem.
-    expect(SCENE_CARD_COLS_CLASS).toBe(
-      "min-[1024px]:grid-cols-[var(--scene-photo)_minmax(0,28rem)]",
-    );
-    expect(SCENE_CARD_COLS_FLIP_CLASS).toBe(
-      "min-[1024px]:grid-cols-[minmax(0,28rem)_var(--scene-photo)]",
-    );
-    expect(SCENE_CARD_CLASS).toContain("min-[1024px]:[--scene-photo:min(58%,");
-    expect(SCENE_CARD_CLASS).not.toMatch(/min-\[744px\]:grid-cols/);
-    expect(SCENE_CARD_CLASS).not.toContain("grid-cols-[");
-    expect(SCENE_PHOTO_FLIP_CLASS).toBe("min-[1024px]:order-2");
-    // The stacked photo keeps the master's 520:512 ratio and never outgrows the room under the pinned stage.
-    expect(SCENE_PHOTO_CLASS).toContain("min-[744px]:aspect-[520/512]");
-    expect(SCENE_PHOTO_CLASS).toContain(
-      "min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-16rem)*520/512))]",
-    );
-    expect(SCENE_PHOTO_CLASS).toContain("min-[1024px]:w-full");
-  });
-
-  it("a scene stage hugs its card and pins below the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
-    const stages = container.querySelectorAll("section[data-scene]");
-    stages.forEach((track) => {
-      const stage = track.firstElementChild as HTMLElement;
+    const tracks = container.querySelectorAll("section[data-scene]");
+    tracks.forEach((track, index) => {
+      const side = index === 1 ? "flip" : "start";
+      expect(track.className).toBe(SCENE_TRACK_CLASS);
+      const stage = track.querySelector<HTMLElement>("[data-stage]")!;
       expect(stage.className).toBe(SCENE_STAGE_CLASS);
-      expect(track.className).toBe("relative");
-      const scrub = track.lastElementChild as HTMLElement;
-      expect(scrub.className).toBe(SCENE_SCRUB_CLASS);
-      expect(scrub.getAttribute("aria-hidden")).toBe("true");
+      const grid = stage.firstElementChild as HTMLElement;
+      expect(grid.className).toBe(SCENE_GRID_CLASS);
+      const box = grid.querySelector<HTMLElement>("[data-scene-canvas]")!;
+      expect(box.className).toBe(
+        `${SCENE_CANVAS_CLASS} ${SCENE_CANVAS_COLS[side]}`,
+      );
+      const text = grid.querySelector<HTMLElement>("[data-scene-text]")!;
+      expect(text.className).toBe(
+        `${SCENE_TEXT_CLASS} ${SCENE_TEXT_COLS[side]}`,
+      );
     });
-    expect(SCENE_STAGE_CLASS).toContain(
-      "sticky top-[calc(var(--landing-nav-h)+1rem)]",
+    expect(SCENE_TRACK_CLASS).toBe(
+      "relative h-[120svh] min-[744px]:h-[130svh] motion-reduce:h-auto",
     );
-    expect(SCENE_STAGE_CLASS).toContain(
-      "min-[744px]:top-[calc(var(--landing-nav-h)+1.5rem)]",
+    expect(SCENE_STAGE_CLASS).toBe(
+      "sticky top-(--landing-nav-h) h-[calc(100svh-var(--landing-nav-h))] motion-reduce:static",
     );
-    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
-    expect(SCENE_STAGE_CLASS).not.toMatch(/\bh-|min-h-/);
-    expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");
+    expect(SCENE_GRID_CLASS).toContain("ln-grid");
+    expect(SCENE_CANVAS_CLASS).toContain(
+      "h-[clamp(240px,calc(100svh-var(--landing-nav-h)-280px),451px)]",
+    );
+    expect(SCENE_CANVAS_CLASS).toContain(
+      "min-[744px]:h-[min(580px,calc(100svh-var(--landing-nav-h)-96px))]",
+    );
+    expect(SCENE_CANVAS_CLASS).toContain(
+      "min-[1180px]:h-[calc(100svh-var(--landing-nav-h)-96px)]",
+    );
+    expect(SCENE_CANVAS_COLS).toEqual({
+      start: "min-[744px]:col-[1/6] min-[1180px]:col-[1/8]",
+      flip: "min-[744px]:col-[4/9] min-[1180px]:col-[6/13]",
+    });
+    expect(SCENE_TEXT_COLS).toEqual({
+      start: "min-[744px]:col-[6/9] min-[1180px]:col-[9/13]",
+      flip: "min-[744px]:col-[1/4] min-[1180px]:col-[1/5]",
+    });
+    // no box: nothing on the stage carries a border, a fill or a radius
+    for (const cls of [
+      SCENE_TRACK_CLASS,
+      SCENE_STAGE_CLASS,
+      SCENE_GRID_CLASS,
+      SCENE_CANVAS_CLASS,
+    ])
+      expect(cls).not.toMatch(/\b(border|bg-|rounded|shadow|ring)/);
   });
 
   it("How It Works carries its five steps and only app screens, no scene stills", () => {
@@ -265,6 +286,52 @@ describe("LandingPage", () => {
       expect(img.getAttribute("src") ?? "").toMatch(
         /^\/landing\/(phone-|clips\/)/,
       );
+  });
+});
+
+describe("See It First posters", () => {
+  const SCENES_DIR = join(PUBLIC, "scenes");
+  const bands = Object.keys(POSTER_BANDS) as PosterBand[];
+
+  it("every scene has a start and a finished poster per theme and band, AVIF of 150 KB or less", () => {
+    let read = 0;
+    for (const scene of SCENES)
+      for (const frame of POSTER_FRAMES)
+        for (const theme of POSTER_THEMES)
+          for (const band of bands) {
+            const file = join(
+              PUBLIC,
+              posterFile(scene.id, frame, theme, band).replace(
+                /^\/landing\//,
+                "",
+              ),
+            );
+            expect(existsSync(file), file).toBe(true);
+            const bytes = readFileSync(file);
+            expect(bytes.subarray(4, 12).toString("latin1"), file).toBe(
+              "ftypavif",
+            );
+            expect(bytes.length, file).toBeLessThanOrEqual(150 * 1024);
+            read += 1;
+          }
+    expect(read).toBe(36);
+  });
+
+  it("the posters folder holds only the posters", () => {
+    const expected = new Set(
+      SCENES.flatMap((scene) =>
+        POSTER_FRAMES.flatMap((frame) =>
+          POSTER_THEMES.flatMap((theme) =>
+            bands.map((band) =>
+              posterFile(scene.id, frame, theme, band).split("/").pop(),
+            ),
+          ),
+        ),
+      ),
+    );
+    const found = readdirSync(SCENES_DIR).filter((f) => f.endsWith(".avif"));
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.filter((f) => !expected.has(f))).toEqual([]);
   });
 });
 
