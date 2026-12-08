@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -18,7 +17,10 @@ import 'package:apparule/src/core/ui/trim_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/earnings/domain/payout.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
@@ -58,11 +60,11 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final notifier = ref.read(reelDraftProvider.notifier);
     _caption.text = notifier.draft.caption;
     _syncPrice(notifier.draft.look);
-    // A screen opened without a recording works on the sample Reel.
+    // Opened without a recording: back to the camera to record or pick one.
     unawaited(
       Future<void>.microtask(() {
         if (mounted && !notifier.draft.hasMedia) {
-          notifier.draft = ReelDraft.sample();
+          const ReelRecordRoute().go(context);
         }
       }),
     );
@@ -157,7 +159,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final designer = ref.watch(viewerPersonaProvider).isDesigner;
+    final status = ref.watch(designerStatusProvider);
     final draft = ref.watch(reelDraftProvider);
     final looks = ref.watch(reelLookOptionsProvider);
 
@@ -179,10 +181,28 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final post = Button(
       label: draft.checkFailed ? l10n.homeTryAgain : l10n.reelPostLabel,
       expand: true,
-      onPressed: _post,
+      onPressed: draft.canPost ? _post : null,
     );
 
-    if (!designer) {
+    if (status case AsyncError() when !status.hasValue) {
+      return screen(
+        Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 162),
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: LucideIcons.circleAlert,
+              title: l10n.deleteAccountLoadFailedTitle,
+              body: l10n.homeErrorBody,
+              actionLabel: l10n.homeTryAgain,
+              onAction: () => ref.invalidate(designerStatusProvider),
+            ),
+          ),
+        ),
+      );
+    }
+    if (status.value case DesignerStatus(enabled: false)) {
       return screen(
         Align(
           alignment: Alignment.topCenter,
@@ -201,7 +221,9 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
         ),
       );
     }
-    if (looks.isLoading && !looks.hasValue) {
+    if (!status.hasValue ||
+        !draft.hasMedia ||
+        (looks.isLoading && !looks.hasValue)) {
       return screen(const _FormSkeleton());
     }
 
@@ -274,9 +296,19 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
                   ? null
                   : () => unawaited(_pickLook(options)),
             ),
+            // The tagged look's own price in its currency; before a look is
+            // tagged, or for one with no price (and so no currency), the
+            // empty field reads in the designer's looks' currency, else the
+            // viewer's.
             MoneyInput(
               controller: _price,
-              currency: look?.currency ?? 'NGN',
+              currency: switch (look?.currency) {
+                final String code when code.isNotEmpty => code,
+                _ => switch (options.firstOrNull?.currency) {
+                  final String code when code.isNotEmpty => code,
+                  _ => ref.watch(viewerCurrencyProvider) ?? '',
+                },
+              },
               label: l10n.reelPriceLabel,
               helperText: l10n.reelPriceHelper,
               readOnly: true,

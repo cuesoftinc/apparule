@@ -93,7 +93,7 @@ class _SettingsBody extends ConsumerWidget {
     final l10n = context.l10n;
     final designer =
         ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
-    final payout = ref.watch(designerStatusProvider).value?.payoutAccount;
+    final status = ref.watch(designerStatusProvider).value;
     final themeMode = ref.watch(themeModeControllerProvider);
     final shown = inPanes
         ? ref.watch(selectedSettingsPageProvider) ?? SettingsPage.accountData
@@ -190,16 +190,24 @@ class _SettingsBody extends ConsumerWidget {
                 const DesignerOnboardingRoute().push<void>(context),
           )
         else ...<Widget>[
-          AppFlatRow(
-            icon: AppIcons.sparkles,
-            title: l10n.settingsDesignerActive,
-            detail: switch (payout?.kycState) {
-              KycState.verified => l10n.settingsPayoutVerifiedMeta,
-              KycState.lapsed => l10n.settingsPayoutLapsedMeta,
-              _ => l10n.settingsPayoutPendingMeta,
-            },
-            onPressed: () => const PayoutAccountRoute().push<void>(context),
-          ),
+          if (status?.payoutsAvailable ?? true)
+            AppFlatRow(
+              icon: AppIcons.sparkles,
+              title: l10n.settingsDesignerActive,
+              detail: switch (status?.payoutAccount?.kycState) {
+                KycState.verified => l10n.settingsPayoutVerifiedMeta,
+                KycState.lapsed => l10n.settingsPayoutLapsedMeta,
+                _ => l10n.settingsPayoutPendingMeta,
+              },
+              onPressed: () => const PayoutAccountRoute().push<void>(context),
+            )
+          else
+            AppFlatRow(
+              icon: AppIcons.sparkles,
+              title: l10n.settingsDesignerActive,
+              detail: l10n.settingsPayoutsUnavailableMeta,
+              chevron: false,
+            ),
           AppFlatRow(
             icon: AppIcons.wallet,
             title: l10n.earningsTitle,

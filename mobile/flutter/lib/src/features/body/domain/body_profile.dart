@@ -3,21 +3,21 @@ import 'package:flutter/foundation.dart';
 /// The measured regions the 3D body and the try-on callouts name.
 enum BodyRegion { bust, chest, waist, hips }
 
-/// Where one body view is drawn from: a seed or served image URL per angle.
+/// Where one body view is drawn from: a served image URL per angle; null
+/// draws the figure slot empty.
 @immutable
 class BodyRenders {
   const BodyRenders({this.front, this.side, this.back});
 
-  /// The seeded stand-in set until the owner supplies his own photos (C35).
-  static const BodyRenders seeded = BodyRenders(
-    front: '/demo/body-render-front.jpg',
-    side: '/demo/body-render-side.jpg',
-    back: '/demo/body-render-back.jpg',
-  );
+  /// No rendered views: the API stores none yet.
+  static const BodyRenders none = BodyRenders();
 
   final String? front;
   final String? side;
   final String? back;
+
+  /// Whether no angle has a view to draw.
+  bool get isEmpty => front == null && side == null && back == null;
 }
 
 /// The signed-in person's 3D body: the measurements read from their photos
@@ -34,7 +34,7 @@ class BodyProfile {
     this.torsoRegion = BodyRegion.bust,
     this.photoCount = 2,
     this.accuracyCm,
-    this.renders = BodyRenders.seeded,
+    this.renders = BodyRenders.none,
     this.modelUrl,
   });
 
@@ -58,6 +58,9 @@ class BodyProfile {
 
   /// A .glb for the live viewer; null draws the rendered views only.
   final String? modelUrl;
+
+  /// Whether the body has anything to draw: a rendered view or a model.
+  bool get hasViews => !renders.isEmpty || modelUrl != null;
 
   /// The circumference at [region] in centimetres, or null when the body has
   /// no such region (a men's body has a chest, never a bust).

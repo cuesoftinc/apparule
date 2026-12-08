@@ -4,11 +4,13 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/try_on_stage.dart';
@@ -17,6 +19,7 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_stage_android.dart';
@@ -111,6 +114,11 @@ int _slotOf(BodyRegion region) => switch (region) {
 /// draped on the customer's body with the fit read at each region, the
 /// fabric and colour to choose, and "Order Made to Measure".
 ///
+/// The draped stage is drawn only where the server serves renders
+/// (`try_on_render`) and the look has one; otherwise the fit is read as a
+/// list of read-outs, or a quiet line when the look names no fit point. Save
+/// shows only when the look offers a fabric or colour to choose.
+///
 /// [onBack], [onOrder] and [onTakeMeasurements] default to the router; tests
 /// and the routing owner pass their own.
 class TryOnScreen extends ConsumerStatefulWidget {
@@ -170,8 +178,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           .read(tryOnRepositoryProvider)
           .saveLook(
             postId: widget.postId,
-            fabricId: _fabricId ?? look.fabrics.firstOrNull?.id,
-            colourId: _colourId ?? look.colours.firstOrNull?.id,
+            fabricId: _fabricId ?? look.initialFabricId,
+            colourId: _colourId ?? look.initialColourId,
           ),
     );
     if (saved && mounted) {
@@ -186,11 +194,15 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     return AppHeader(
       style: AppHeaderStyle.largeTitle,
       title: l10n.tryOnTitle,
-      eyebrow: look == null ? ' ' : l10n.tryOnEyebrow(look.designer, look.city),
+      eyebrow: look == null
+          ? ' '
+          : look.city.isEmpty
+          ? look.designer
+          : l10n.tryOnEyebrow(look.designer, look.city),
       heading: look?.title ?? ' ',
       onBack: _back,
       backLabel: l10n.bodyBack,
-      trailing: look == null
+      trailing: look == null || !look.hasOptions
           ? null
           : AppHeaderAction(
               label: l10n.tryOnSave,
@@ -237,8 +249,11 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
             ],
           );
         }
-        final fabricId = _fabricId ?? look.fabrics.firstOrNull?.id;
-        final colourId = _colourId ?? look.colours.firstOrNull?.id;
+        final fabricId = _fabricId ?? look.initialFabricId;
+        final colourId = _colourId ?? look.initialColourId;
+        final drawsRender = look.drawsRender(
+          rendersServed: ref.capabilityOn(Capability.tryOnRender),
+        );
         return FitScreenFrame(
           header: _header(context, look: look),
           bottom: _OrderBar(
@@ -247,10 +262,16 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
             onOrder: _order,
           ),
           children: <Widget>[
-            FitStageBlock(
-              child: _Stage(data: data, platform: widget.platform),
-            ),
-            _FitSummary(look: look),
+            if (drawsRender)
+              FitStageBlock(
+                child: _Stage(data: data, platform: widget.platform),
+              )
+            else if (data.readouts.isNotEmpty)
+              _FitList(readouts: data.readouts)
+            else
+              const _NoFitRead(),
+            if (look.sizeLabel.isNotEmpty || look.sizeNote.isNotEmpty)
+              _FitSummary(look: look),
             _FabricAndColour(
               look: look,
               fabricId: fabricId,
@@ -303,7 +324,7 @@ class _Stage extends StatelessWidget {
         ),
       );
     }
-    final image = seedMediaImage(data.look.renderUrl);
+    final image = seedMediaImageOrNull(data.look.renderUrl);
     if (ios) {
       return SizedBox(
         width: AppTryOnStage.canvas.width,
@@ -320,6 +341,73 @@ class _Stage extends StatelessWidget {
       image: image,
       previewLabel: l10n.tryOnPreviewTag,
       semanticLabel: data.look.title,
+    );
+  }
+}
+
+/// The fit read without a draped render: one read-out per region, the same
+/// read-out the stage's callouts use.
+class _FitList extends StatelessWidget {
+  const _FitList({required this.readouts});
+
+  final List<TryOnReadout> readouts;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          for (final readout in readouts)
+            Builder(
+              builder: (context) {
+                final region = _regionLabel(context, readout.region);
+                final tight = readout.fit == FitVerdict.tight;
+                return AppFitReadout(
+                  title: tight ? l10n.tryOnTightAt(region) : l10n.tryOnFitsYou,
+                  detail: l10n.tryOnRegionDetail(
+                    region,
+                    formatCm(readout.bodyCm),
+                  ),
+                  fit: tight ? AppFit.tight : AppFit.fits,
+                  wrap: true,
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A look with no draped render and no fit point read against the body.
+class _NoFitRead extends StatelessWidget {
+  const _NoFitRead();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
+        AppSpaceTokens.s20,
+        0,
+      ),
+      child: StateMessage(
+        kind: StateMessageKind.empty,
+        icon: AppIcons.tryOn,
+        title: l10n.tryOnNoFitTitle,
+        body: l10n.tryOnNoFitBody,
+      ),
     );
   }
 }
@@ -346,27 +434,29 @@ class _FitSummary extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Flexible(
-            child: Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s12,
-              ),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.bgSurface,
-                border: Border.all(color: colors.lineStrong),
-                borderRadius: BorderRadius.circular(radii.full),
-              ),
-              child: Text(
-                look.sizeLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: typography.label.copyWith(color: colors.textPrimary),
+          if (look.sizeLabel.isNotEmpty) ...<Widget>[
+            Flexible(
+              child: Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s12,
+                ),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.bgSurface,
+                  border: Border.all(color: colors.lineStrong),
+                  borderRadius: BorderRadius.circular(radii.full),
+                ),
+                child: Text(
+                  look.sizeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: typography.label.copyWith(color: colors.textPrimary),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpaceTokens.s12),
+            const SizedBox(width: AppSpaceTokens.s12),
+          ],
           Expanded(
             child: Text(
               look.sizeNote,
@@ -527,16 +617,21 @@ class _OrderBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              l10n.tryOnReadyIn(look.leadDays),
-              maxLines: 1,
-              style: typography.caption.copyWith(color: colors.textSecondary),
-            ),
-            Text(
-              formatMoney(look.priceCents, currency: look.currency),
-              maxLines: 1,
-              style: typography.heading.copyWith(color: colors.textPrimary),
-            ),
+            if (look.leadDays > 0)
+              Text(
+                l10n.tryOnReadyIn(look.leadDays),
+                maxLines: 1,
+                style: typography.caption.copyWith(color: colors.textSecondary),
+              ),
+            if ((look.priceCents, look.currency) case (
+              final int cents,
+              final String currency,
+            ))
+              Text(
+                formatMoney(cents, currency: currency),
+                maxLines: 1,
+                style: typography.heading.copyWith(color: colors.textPrimary),
+              ),
           ],
         ),
         const SizedBox(width: AppSpaceTokens.s16),

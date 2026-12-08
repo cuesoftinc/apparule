@@ -18,6 +18,7 @@ import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/body/presentation/your_body_stage.dart';
 import 'package:apparule/src/features/body/presentation/your_body_view_model.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +27,11 @@ import 'package:material_ui/material_ui.dart';
 /// Your Body — Figma file A frame 27:294 (iOS) and 37:549 (Android): the 3D
 /// body built from the saved scan, with bust, waist and hips read-outs, the
 /// key measurements, the accuracy note and "Try Looks on Your Body".
+///
+/// The 3D stage (the figure, its angle thumbs and the Front, Side, Back
+/// switch) is drawn only where the server serves body views (`body_views`)
+/// and this body has one; otherwise the bust, waist and hips are read out
+/// as stats beside the key measurements.
 ///
 /// [onBack], [onRetake] and [onTryLooks] default to the router; tests and the
 /// routing owner pass their own.
@@ -113,12 +119,14 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
         ? AsyncData<BodyProfile?>(given)
         : ref.watch(yourBodyViewModelProvider);
 
+    final viewsServed = ref.capabilityOn(Capability.bodyViews);
+
     return body.when(
       skipLoadingOnReload: true,
       loading: () => FitScreenFrame(
         header: _header(context, withRetake: false),
         bottom: const FitBone(height: 52, radius: 12),
-        children: const <Widget>[_YourBodyBones()],
+        children: <Widget>[_YourBodyBones(drawStage: viewsServed)],
       ),
       error: (error, stackTrace) => FitScreenFrame(
         header: _header(context, withRetake: false),
@@ -151,18 +159,21 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
                 )
               : null,
           children: <Widget>[
-            FitStageBlock(
-              alignment: context.windowClass.isCompact
-                  ? Alignment.center
-                  : Alignment.centerLeft,
-              child: YourBodyStage(
-                key: ValueKey<int>(_viewerAttempt),
-                body: profile,
-                platform: widget.platform,
-                surfaceBuilder: widget.surfaceBuilder,
-                onViewerFailed: () => setState(() => _viewerFailed = true),
-              ),
-            ),
+            if (viewsServed && profile.hasViews)
+              FitStageBlock(
+                alignment: context.windowClass.isCompact
+                    ? Alignment.center
+                    : Alignment.centerLeft,
+                child: YourBodyStage(
+                  key: ValueKey<int>(_viewerAttempt),
+                  body: profile,
+                  platform: widget.platform,
+                  surfaceBuilder: widget.surfaceBuilder,
+                  onViewerFailed: () => setState(() => _viewerFailed = true),
+                ),
+              )
+            else
+              _RegionMeasurements(body: profile),
             if (_viewerFailed)
               _ViewerFailedNote(
                 onRetry: () => setState(() {
@@ -175,6 +186,51 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+/// The stage's bust (or chest), waist and hips read-outs, as the same stats
+/// the key measurements use, where there is no view to draw them on.
+class _RegionMeasurements extends StatelessWidget {
+  const _RegionMeasurements({required this.body});
+
+  final BodyProfile body;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final torso = body.torsoRegion == BodyRegion.chest
+        ? l10n.yourBodyChest
+        : l10n.yourBodyBust;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s14,
+        AppSpaceTokens.s20,
+        0,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Expanded(
+            child: AppStat(label: torso, value: formatCm(body.torsoCm)),
+          ),
+          Expanded(
+            child: AppStat(
+              label: l10n.yourBodyWaist,
+              value: formatCm(body.waistCm),
+            ),
+          ),
+          Expanded(
+            child: AppStat(
+              label: l10n.yourBodyHips,
+              value: formatCm(body.hipCm),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -305,10 +361,13 @@ class _ViewerFailedNote extends StatelessWidget {
   }
 }
 
-/// The loading layout: the stage card, the three key measurements and the
-/// accuracy line, in the places the loaded screen puts them.
+/// The loading layout: the stage card (or, where the server serves no body
+/// views, the region stats), the three key measurements and the accuracy
+/// line, in the places the loaded screen puts them.
 class _YourBodyBones extends StatelessWidget {
-  const _YourBodyBones();
+  const _YourBodyBones({required this.drawStage});
+
+  final bool drawStage;
 
   @override
   Widget build(BuildContext context) {
@@ -317,50 +376,53 @@ class _YourBodyBones extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
+    const stats = Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s14,
+        AppSpaceTokens.s20,
+        0,
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: FitBone(height: 40)),
+          SizedBox(width: AppSpaceTokens.s12),
+          Expanded(child: FitBone(height: 40)),
+          SizedBox(width: AppSpaceTokens.s12),
+          Expanded(child: FitBone(height: 40)),
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        FitStageBlock(
-          child: Container(
-            width: stage.width,
-            height: stage.height,
-            decoration: BoxDecoration(
-              color: colors.bgSurface,
-              border: Border.all(color: colors.lineHairline),
-              borderRadius: BorderRadius.circular(radii.xl),
-            ),
-            child: Stack(
-              children: <Widget>[
-                Positioned(
-                  left: platform.isIos ? 15 : 17,
-                  top: platform.isIos ? 43 : 61,
-                  child: FitBone(
-                    width: platform.isIos ? 200 : 220,
-                    height: platform.isIos ? 327 : 359,
-                    radius: radii.lg,
+        if (!drawStage) stats,
+        if (drawStage)
+          FitStageBlock(
+            child: Container(
+              width: stage.width,
+              height: stage.height,
+              decoration: BoxDecoration(
+                color: colors.bgSurface,
+                border: Border.all(color: colors.lineHairline),
+                borderRadius: BorderRadius.circular(radii.xl),
+              ),
+              child: Stack(
+                children: <Widget>[
+                  Positioned(
+                    left: platform.isIos ? 15 : 17,
+                    top: platform.isIos ? 43 : 61,
+                    child: FitBone(
+                      width: platform.isIos ? 200 : 220,
+                      height: platform.isIos ? 327 : 359,
+                      radius: radii.lg,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s14,
-            AppSpaceTokens.s20,
-            0,
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(child: FitBone(height: 40)),
-              SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: FitBone(height: 40)),
-              SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: FitBone(height: 40)),
-            ],
-          ),
-        ),
+        stats,
         const Padding(
           padding: EdgeInsets.fromLTRB(
             AppSpaceTokens.s20,

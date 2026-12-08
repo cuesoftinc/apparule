@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -8,6 +9,7 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,15 +52,22 @@ void main() {
           // ignore: lines_longer_than_80_chars
           'Your account is deleted after 30 days, and signing in before then cancels it.',
           'What Gets Deleted',
+          // The words of web/src/lib/account-deletion.ts, which the sweep holds true.
           'Profile and sign-in',
-          'Your name, email and linked Apple or Google account.',
+          // The shared deletion words: one line keeps them greppable.
+          // ignore: lines_longer_than_80_chars
+          'Your name, email, photo and bio, and your linked Apple or Google account.',
           'Photos and measurements',
           'Body photos, measurements and your 3D body model.',
-          'Saved looks and activity',
-          'Likes, saves, comments and who you follow.',
-          'Wish list and cart',
-          'Items you saved to order later.',
-          'Records of paid orders may be kept where the law requires it.',
+          'Posts and activity',
+          'Posts, stories, likes, saves, comments and who you follow.',
+          'Messages you sent',
+          'Their words and photos are erased from every chat.',
+          'What Is Kept',
+          // The shared kept note: one line keeps it greppable.
+          // ignore: lines_longer_than_80_chars
+          'Orders, payments, payouts and sponsored post charges stay as records for as long as the law requires, without your address or measurements. On those records your account is an anonymous Deleted user. An order’s messages stay until 30 days after it closes. Reports others made about you stay as safety records, keeping your name, what they name and their evidence for no more than 30 days from the report. Server logs last up to 30 days, and deleted files stay in a recovery copy for up to 7 more days.',
+          'Read the Account Deletion Page',
           'Delete My Account',
           'Keep My Account',
         ]) {
@@ -93,6 +102,40 @@ void main() {
         );
       });
     }
+  });
+
+  testWidgets('Read the Account Deletion Page opens the kept list', (
+    tester,
+  ) async {
+    final opened = <Object?>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      opened.add((call.arguments as Map<Object?, Object?>)['url']);
+      return true;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    await tester.pumpVariant(
+      const DeleteAccountScreen(),
+      kScreenVariants.first,
+    );
+    final link = find.widgetWithText(Button, 'Read the Account Deletion Page');
+    expect(tester.widget<Button>(link).kind, ButtonKind.ghost);
+    await tester.ensureVisible(link);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+
+    expect(opened, <Object?>[kDeleteAccountKeptUrl]);
+    expect(
+      kDeleteAccountKeptUrl,
+      'https://apparule.cuesoft.io/delete-account#kept-heading',
+    );
   });
 
   testWidgets('Delete My Account opens the typed confirm step', (tester) async {

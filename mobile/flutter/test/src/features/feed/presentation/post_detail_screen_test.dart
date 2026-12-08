@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
@@ -8,6 +9,7 @@ import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart'
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +31,7 @@ void main() {
     WidgetTester tester, {
     PostRepositoryFake? postRepository,
     String postId = 'post-iyabo-agbada-royal',
+    String? region,
   }) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -40,6 +43,9 @@ void main() {
         initialSession: AuthRepositoryFake.seedSession,
       ),
       postRepository: postRepository,
+      overrides: <Override>[
+        if (region != null) deviceRegionProvider.overrideWithValue(region),
+      ],
     );
     routerOf(tester).go(PostDetailRoute(id: postId).location);
     await tester.pumpAndSettle();
@@ -76,12 +82,20 @@ void main() {
   testWidgets('a post priced in pounds also reads in naira, with its counts', (
     tester,
   ) async {
-    await bootToPost(tester, postId: 'post-ifeoma-lace-gown');
+    await bootToPost(tester, postId: 'post-ifeoma-lace-gown', region: 'NG');
 
     expect(find.text('£1,850'), findsOneWidget);
     expect(find.text('about ₦3.1m'), findsOneWidget);
     expect(find.bySemanticsLabel('Repost'), findsOneWidget);
     expect(find.bySemanticsLabel('Share'), findsOneWidget);
+  });
+
+  testWidgets("a converted price follows the phone's region", (tester) async {
+    await bootToPost(tester, postId: 'post-ifeoma-lace-gown', region: 'US');
+
+    expect(find.text('£1,850'), findsOneWidget);
+    expect(find.text(r'about $2k'), findsOneWidget);
+    expect(find.text('about ₦3.1m'), findsNothing);
   });
 
   testWidgets('reposting counts on the post and sharing is counted', (

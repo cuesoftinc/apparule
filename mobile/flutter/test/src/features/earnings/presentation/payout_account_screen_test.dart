@@ -2,6 +2,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/earnings/domain/earnings_exception.dart';
+import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,9 +12,102 @@ import '../../../../helpers/button_state.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
 
+/// Where the profile's country leaves payouts: [answer] is served, or a
+/// throw once when [fails].
+class _Where extends EarningsRepositoryFake {
+  _Where(this.answer, {this.fails = 0})
+    : super(viewer: 'maisonadaora', resolveDelay: Duration.zero);
+
+  final PayoutBanks answer;
+  int fails;
+  int reads = 0;
+
+  @override
+  Future<PayoutBanks> banks() async {
+    reads++;
+    if (fails > 0) {
+      fails--;
+      throw StateError('offline');
+    }
+    return answer;
+  }
+}
+
 /// Payout account: the bank select is a designed sheet (never a native
 /// select) and the Paystack resolution states read in the Figma surfaces.
 void main() {
+  Future<void> pumpWith(WidgetTester tester, _Where earnings) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const PayoutAccountScreen(),
+      earningsRepository: earnings,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  void expectNoForm() {
+    expect(find.byType(AppSelectField), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Save Payout Account'), findsNothing);
+  }
+
+  testWidgets('a profile with no country asks for it instead of offering a '
+      'bank list', (tester) async {
+    await pumpWith(
+      tester,
+      _Where(
+        const PayoutBanks(
+          country: null,
+          available: false,
+          banks: <BankOption>[],
+        ),
+      ),
+    );
+    expectNoForm();
+    expect(find.text('Add your country to set up payouts'), findsOneWidget);
+    expect(find.text('Edit Profile'), findsOneWidget);
+  });
+
+  testWidgets('a country payouts do not reach yet says so, with no bank '
+      'list that could never be submitted', (tester) async {
+    await pumpWith(
+      tester,
+      _Where(
+        const PayoutBanks(
+          country: 'GH',
+          available: false,
+          banks: <BankOption>[],
+        ),
+      ),
+    );
+    expectNoForm();
+    expect(find.text('Payouts aren’t available in Ghana yet'), findsOneWidget);
+  });
+
+  testWidgets('a list that failed to load offers Try Again, which reads it '
+      'again', (tester) async {
+    final earnings = _Where(
+      const PayoutBanks(
+        country: 'NG',
+        available: true,
+        banks: EarningsRepositoryFake.bankOptions,
+      ),
+      fails: 1,
+    );
+    await pumpWith(tester, earnings);
+    expectNoForm();
+    expect(find.text('Your banks couldn’t be loaded'), findsOneWidget);
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+    expect(earnings.reads, 2);
+    expect(find.byType(AppSelectField), findsOneWidget);
+    await tester.tap(find.byType(AppSelectField));
+    await tester.pumpAndSettle();
+    expect(find.text('GTBank'), findsOneWidget);
+  });
+
   Future<void> pump(WidgetTester tester, {ScreenVariant? variant}) async {
     tester.view.physicalSize = const Size(390, 1800);
     tester.view.devicePixelRatio = 1.0;
@@ -78,6 +173,55 @@ void main() {
     expect(buttonEnabled(tester, 'Save Payout Account'), isFalse);
   });
 
+  void expectOnlyUnavailable(WidgetTester tester) {
+    expect(
+      find.text('Payout details can’t be added to this account.'),
+      findsOneWidget,
+    );
+    expect(find.text('Payout Account'), findsWidgets);
+    expect(
+      find.textContaining('Requests pay out to this account'),
+      findsNothing,
+    );
+    expect(find.byType(AppSelectField), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Paystack'), findsNothing);
+    expect(find.text('Checking with your bank…'), findsNothing);
+    expect(find.text('Retry Verification'), findsNothing);
+    expect(find.text('Save Payout Account'), findsNothing);
+  }
+
+  testWidgets('opened by its address, an account the API never pays sees '
+      'only the unavailable sentence', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const PayoutAccountScreen(),
+      earningsRepository: _NeverPaidStatus(),
+    );
+    await tester.pumpAndSettle();
+
+    expectOnlyUnavailable(tester);
+  });
+
+  testWidgets('a refused submit leaves only the unavailable sentence, with '
+      'no inputs, Retry or Save', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const PayoutAccountScreen(),
+      earningsRepository: _NeverPaid(),
+    );
+    await tester.pumpAndSettle();
+    await pickGtBank(tester);
+    await tester.enterText(find.byType(TextField), '0123456789');
+    await tester.pumpAndSettle();
+
+    expectOnlyUnavailable(tester);
+  });
+
   for (final variant in screenVariants) {
     testWidgets('draws the ${variant.name} frame', (tester) async {
       await pump(tester, variant: variant);
@@ -92,4 +236,28 @@ void main() {
       expectCleanFrame(tester);
     });
   }
+}
+
+/// The store review account's payout form: the API refuses every payout
+/// detail (403 payouts_unavailable), which the repository maps to this.
+class _NeverPaid extends EarningsRepositoryFake {
+  _NeverPaid() : super(viewer: 'maisonadaora', resolveDelay: Duration.zero);
+
+  @override
+  Future<BankResolution> resolveBank(String bankCode, String accountNumber) =>
+      Future<BankResolution>.error(
+        const EarningsException(EarningsErrorCode.payoutsUnavailable),
+      );
+}
+
+/// The store review account as `GET /me` reads it: designer, never paid.
+class _NeverPaidStatus extends EarningsRepositoryFake {
+  _NeverPaidStatus()
+    : super(viewer: 'maisonadaora', resolveDelay: Duration.zero);
+
+  @override
+  Future<DesignerStatus> status() async => (await super.status()).copyWith(
+    payoutAccount: null,
+    payoutsAvailable: false,
+  );
 }

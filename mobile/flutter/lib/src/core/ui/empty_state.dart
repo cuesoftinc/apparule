@@ -111,6 +111,12 @@ enum EmptyStateKind {
     'No activity yet',
     'Payouts and escrow holds will show up here once you are commissioned.',
   ),
+  earningsLedgerUnpaid(
+    AppIcons.wallet,
+    'No activity yet',
+    'This account doesn’t take requests, so no payouts or escrow holds will '
+        'show up here.',
+  ),
   yourBody(
     AppIcons.user,
     'No 3D body yet',

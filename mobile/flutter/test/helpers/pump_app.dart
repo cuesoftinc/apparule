@@ -21,6 +21,7 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +62,7 @@ extension PumpApp on WidgetTester {
     AdsRepository? adsRepository,
     LiveRepository? liveRepository,
     EventRepository? eventRepository,
+    TryOnRepository? tryOnRepository,
     BroadcastService? broadcastService,
     ViewerPersona? viewerPersona,
     SignedInViewer? signedInViewer,
@@ -94,6 +96,7 @@ extension PumpApp on WidgetTester {
             adsRepository: adsRepository,
             liveRepository: liveRepository,
             eventRepository: eventRepository,
+            tryOnRepository: tryOnRepository,
             broadcastService: broadcastService,
             viewerPersona: viewerPersona,
             signedInViewer: signedInViewer,

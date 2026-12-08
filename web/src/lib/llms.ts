@@ -22,10 +22,15 @@ import {
 } from "@/data/seo";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { absoluteUrl, siteUrl } from "@/lib/site";
+import {
+  DELETE_ACCOUNT_PATH,
+  HELP_CENTRE_URL,
+  SUPPORT_EMAIL,
+  SUPPORT_PATH,
+} from "@/lib/support";
 
-const HELP_URL = "https://cuesoft.gitbook.io/apparule";
 const STANDARD_URL = "https://github.com/cuesoftinc/oss-engineering-standards";
-const CONTACT_URL = "https://clients.cuesoft.io";
+const CLIENTS_URL = "https://clients.cuesoft.io";
 const CUELABS_EMAIL = "cuelabs@cuesoft.io";
 
 type Entry = readonly [label: string, url: string, summary: string];
@@ -90,6 +95,16 @@ function pages(): Entry[] {
       absoluteUrl("/docs/api"),
       "every endpoint, schema and error envelope of the Apparule API",
     ],
+    [
+      "Support",
+      absoluteUrl(SUPPORT_PATH),
+      "email and phone for help with an account, an order or the app",
+    ],
+    [
+      "Delete Your Account",
+      absoluteUrl(DELETE_ACCOUNT_PATH),
+      "how to delete an account and its data, and what is kept",
+    ],
   ];
   return [...common, ...openSource, ...rest];
 }
@@ -152,7 +167,7 @@ const ESTATE: readonly Entry[] = [
     "https://cuelearn.cuesoft.io",
     "AI-powered learning for institutions",
   ],
-  ["Clients", CONTACT_URL, "client case studies"],
+  ["Clients", CLIENTS_URL, "client case studies"],
   ["The CueShow(TM)", "https://cueshow.cuesoft.io", "the Cuesoft podcast"],
   ["The CueBlog(TM)", "https://blog.cuesoft.io", "the Cuesoft blog"],
 ];
@@ -202,14 +217,14 @@ export function llmsTxt(): string {
     ...(openSource ? [section("Open Source", list(openSourceLinks()))] : []),
     section(
       "Help",
-      list([["Help Centre", HELP_URL, "the Apparule documentation"]]),
+      list([["Help Centre", HELP_CENTRE_URL, "the Apparule documentation"]]),
     ),
     section("Legal", list(legalLinks())),
     ...about,
-    section(
-      "Contact",
-      openSource ? [`- ${CUELABS_EMAIL}`] : [`- ${CONTACT_URL}`],
-    ),
+    section("Contact", [
+      `- Support: ${absoluteUrl(SUPPORT_PATH)}, ${SUPPORT_EMAIL}`,
+      ...(openSource ? [`- Contributors: ${CUELABS_EMAIL}`] : []),
+    ]),
     section("The Rest of the Estate", list(ESTATE)),
     section("Terms", [
       "Attribution is expected when this content is quoted or summarised. Please cite",

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useAuth } from "@/auth/AuthContext";
+import { safeReturnPath } from "@/lib/return-path";
 import { EMAIL_CODE_PATTERN, looksLikeEmail } from "@/auth/email-code";
 import { env } from "@/config/env";
 import { Button } from "@/components/ui/Button";
@@ -125,7 +126,7 @@ export function EmailCodeForm({
     setError(null);
     const result = await verifyEmailCode(email.trim(), code);
     if (result.ok) {
-      router.push(redirectTo);
+      router.push(safeReturnPath(redirectTo));
       return; // keep the busy state through the navigation
     }
     setBusy(false);

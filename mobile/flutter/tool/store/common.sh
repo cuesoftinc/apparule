@@ -30,5 +30,11 @@ require_env() {
   fi
 }
 
+# Prints the curl config line that carries a bearer token; feed it to `curl --config -` so the token never sits in a command's arguments.
+bearer_config() {
+  [[ "${1:-}" =~ ^[A-Za-z0-9._~+/=-]+$ ]] || { echo "the access token is empty or carries characters a bearer token never has" >&2; return 1; }
+  printf 'header = "Authorization: Bearer %s"\n' "$1"
+}
+
 # shellcheck disable=SC2034
 BUILD_ARGS=(--release --flavor prod --dart-define-from-file="$ENV_FILE" --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER")

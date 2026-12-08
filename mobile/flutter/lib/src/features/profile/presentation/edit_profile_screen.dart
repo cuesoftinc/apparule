@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
@@ -21,7 +28,10 @@ import 'package:material_ui/material_ui.dart';
 /// account-level bio edit, the bio is the C9 designer meta line), and
 /// the optional X-10 tier-1 profile location ("used to recommend nearby
 /// designers", pages.md B7) — the same label + field + helper form
-/// idiom as the C13 create-designer frame. Username and email are
+/// idiom as the C13 create-designer frame. The country is the person's
+/// own pick from `GET /countries` (the account's, when it has one; a first
+/// city or state takes the phone's region), and a city or state waits for
+/// one before Save. Username and email are
 /// Google-identity facts and not editable here.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -35,8 +45,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final TextEditingController _bio = TextEditingController();
   final TextEditingController _city = TextEditingController();
   final TextEditingController _state = TextEditingController();
+  String? _country;
+  bool _countryChosen = false;
   bool _hydrated = false;
   bool _saving = false;
+  bool _picking = false;
 
   @override
   void initState() {
@@ -44,11 +57,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // The display-name gate (D54) re-evaluates per keystroke. Deferred a
     // frame because hydration writes the controller during the first
     // build (setState mid-build is illegal there).
-    _displayName.addListener(() {
+    void rebuild() {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });
-    });
+    }
+
+    _displayName.addListener(rebuild);
+    // A city or state needs a country before Save.
+    _city.addListener(rebuild);
+    _state.addListener(rebuild);
   }
 
   @override
@@ -67,6 +85,61 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _bio.text = profile.bio ?? '';
     _city.text = profile.location?.city ?? '';
     _state.text = profile.location?.state ?? '';
+    final country = profile.location?.country.trim() ?? '';
+    _country = country.isEmpty ? null : country.toUpperCase();
+    _countryChosen = _country != null;
+  }
+
+  bool get _locationNamed =>
+      _city.text.trim().isNotEmpty || _state.text.trim().isNotEmpty;
+
+  /// The picked or saved country; a first city or state takes the phone's
+  /// region until the person picks one, and none is assumed without it.
+  String? _countryFor(String? region) {
+    if (_country != null || _countryChosen || !_locationNamed) return _country;
+    final code = region?.trim().toUpperCase() ?? '';
+    return code.isEmpty ? null : code;
+  }
+
+  Future<void> _pickCountry() async {
+    if (_picking) return;
+    _picking = true;
+    try {
+      final countries = await readReference(ref, countriesProvider);
+      if (!mounted) return;
+      if (countries == null || countries.isEmpty) {
+        // A failed read is asked again now, not on the backoff.
+        ref.invalidate(countriesProvider);
+        showAppToast(
+          context,
+          context.l10n.screenLoadFailed,
+          kind: ToastKind.error,
+        );
+        return;
+      }
+      final picked = await showAppSelectSheet<String>(
+        context,
+        title: context.l10n.editProfileCountry,
+        selected: _countryFor(ref.read(deviceRegionProvider)) ?? '',
+        options: <AppSelectOption<String>>[
+          // No country: with no city or state either, the location goes.
+          AppSelectOption<String>(
+            value: '',
+            label: context.l10n.editProfileCountryNone,
+          ),
+          for (final country in countries)
+            AppSelectOption<String>(value: country.code, label: country.name),
+        ],
+      );
+      if (picked != null && mounted) {
+        setState(() {
+          _country = picked.isEmpty ? null : picked;
+          _countryChosen = true;
+        });
+      }
+    } finally {
+      _picking = false;
+    }
   }
 
   Future<void> _save() async {
@@ -82,6 +155,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             bio: _bio.text,
             city: _city.text,
             state: _state.text,
+            country: _countryFor(ref.read(deviceRegionProvider)),
           ),
     );
     if (!mounted) return;
@@ -108,7 +182,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final profile = state.value;
     // D54: a cleared display name never persists — the CTA disarms (web
     // "Display name is required" parity).
-    final canSave = _displayName.text.trim().isNotEmpty || !_hydrated;
+    final country = _countryFor(ref.watch(deviceRegionProvider));
+    final canSave =
+        !_hydrated ||
+        (_displayName.text.trim().isNotEmpty &&
+            (!_locationNamed || country != null));
 
     return AppHeaderPage(
       heading: l10n.profileEditProfile,
@@ -128,6 +206,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           bio: _bio,
           city: _city,
           state: _state,
+          countryName: country == null
+              ? null
+              : countryByCode(
+                      ref.watch(countriesProvider).value,
+                      country,
+                    )?.name ??
+                    country,
+          onCountry: () => unawaited(_pickCountry()),
           showBio: isDesigner,
           onHydrate: _hydrate,
         ),
@@ -173,6 +259,8 @@ class _EditForm extends StatelessWidget {
     required this.bio,
     required this.city,
     required this.state,
+    required this.countryName,
+    required this.onCountry,
     required this.showBio,
     required this.onHydrate,
   });
@@ -182,6 +270,10 @@ class _EditForm extends StatelessWidget {
   final TextEditingController bio;
   final TextEditingController city;
   final TextEditingController state;
+
+  /// The picked country's name; null shows the select's hint.
+  final String? countryName;
+  final VoidCallback onCountry;
 
   /// Designer accounts only — non-designers save their hydrated bio
   /// back unchanged.
@@ -232,8 +324,15 @@ class _EditForm extends StatelessWidget {
         AppTextField(
           label: l10n.editProfileState,
           controller: state,
-          helperText: l10n.editProfileLocationHelper,
           textInputAction: TextInputAction.done,
+        ),
+        gap,
+        AppSelectField(
+          label: l10n.editProfileCountry,
+          value: countryName,
+          hintText: l10n.editProfileCountryHint,
+          helperText: l10n.editProfileLocationHelper,
+          onPressed: onCountry,
         ),
       ],
     );

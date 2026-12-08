@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_view_model.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,8 +19,9 @@ import 'package:material_ui/material_ui.dart';
 /// name, username with the page URL helper, bio) on the Surface fill, with
 /// Create pinned in the Actions block. Creating hands off to the payout form
 /// ("Post right away — add banking details when you're ready to accept
-/// requests"). The Figma fields with no backend (location, link, cover
-/// photo, terms) are not drawn.
+/// requests"); an account the API never pays gets neither that line nor the
+/// form and lands on Earnings. The Figma fields with no backend (location,
+/// link, cover photo, terms) are not drawn.
 class DesignerOnboardingScreen extends ConsumerStatefulWidget {
   const DesignerOnboardingScreen({super.key});
 
@@ -62,9 +64,15 @@ class _DesignerOnboardingScreenState
               bio: _bio.text,
             ),
       );
-      if (created && mounted) {
+      if (!created || !mounted) return;
+      final status = await ref.read(designerStatusProvider.future);
+      if (!mounted) return;
+      if (status.payoutsAvailable) {
         // B8: intro → banking form. replace() keeps back = the gear.
         const PayoutAccountRoute().pushReplacement(context);
+      } else {
+        // An account the API never pays gets no banking form.
+        const EarningsRoute().pushReplacement(context);
       }
     } finally {
       if (mounted) setState(() => _creating = false);
@@ -78,6 +86,8 @@ class _DesignerOnboardingScreenState
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final prefill = ref.watch(designerOnboardingViewModelProvider);
+    final payoutsAvailable =
+        ref.watch(designerStatusProvider).value?.payoutsAvailable ?? true;
 
     if (prefill case AsyncData(:final value) when !_hydrated) {
       _hydrated = true;
@@ -153,12 +163,13 @@ class _DesignerOnboardingScreenState
                     hintText: l10n.designerOnboardingBioHint,
                     helperText: l10n.designerOnboardingBioHelper,
                   ),
-                  Text(
-                    l10n.designerOnboardingFooter,
-                    style: typography.caption.copyWith(
-                      color: colors.textSecondary,
+                  if (payoutsAvailable)
+                    Text(
+                      l10n.designerOnboardingFooter,
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

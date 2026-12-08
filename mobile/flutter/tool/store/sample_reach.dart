@@ -20,7 +20,8 @@ final RegExp _rateRow = RegExp(
 );
 final RegExp _localId = RegExp(r"\bid:\s*'([a-z]+)-\$");
 final RegExp _codeDefault = RegExp(
-  r"(?:\?\?\s*|@Default\(\s*|(?:[cC]urrency|[cC]ountry)\s*=\s*|\bcountry:\s*)'([A-Z]{2,3})'",
+  r"(?:\?\?\s*|@Default\(\s*|(?:[cC]urrency|[cC]ountry|[rR]egion)\s*=\s*|"
+  r"\b(?:country|region):\s*|CurrencyChoice\(\s*currency:\s*)'([A-Z]{2,3})'",
 );
 final RegExp _countryList = RegExp(r"\(\s*'[A-Z]{2}',\s*'[A-Z][a-z]");
 
@@ -40,8 +41,9 @@ const String _seedResolver = 'lib/src/core/utils/seed_media.dart';
 /// built anywhere but as the default of a provider di.dart overrides, a dev
 /// seed path (`/demo/`, `/social/`) or dev bundle path (`assets/seed/dev`),
 /// a row the screen keeps without the server (a client id that is not
-/// `optimistic-` or `pending-`), and a hard-coded currency or country
-/// default, country list or per-currency table (rates, price bands).
+/// `optimistic-` or `pending-`), and a hard-coded currency, country or region
+/// default, fixed currency choice, country list or per-currency table (rates,
+/// price bands).
 ///
 /// di.dart, prod_overrides.dart and the `_states.dart` files are the dev seam
 /// and are not read:

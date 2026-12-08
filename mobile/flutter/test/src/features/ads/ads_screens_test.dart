@@ -9,6 +9,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show EditableText, ListView;
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../helpers/boot_app.dart';
 import '../../adaptive/adaptive_helpers.dart' show useWindow;
@@ -21,6 +22,7 @@ Future<AdsRepositoryFake> open(
   AdsRepositoryFake? ads,
   ViewerPersona persona = ViewerPersona.designer,
   SignedInViewer? viewer,
+  List<Override> overrides = const <Override>[],
 }) async {
   useWindow(tester, const Size(393, 852));
   final fake = ads ?? AdsRepositoryFake(viewer: persona.username);
@@ -38,6 +40,7 @@ Future<AdsRepositoryFake> open(
       viewer: persona.username,
       resolveDelay: Duration.zero,
     ),
+    overrides: overrides,
   );
   routerOf(tester).go(path);
   await tester.pumpAndSettle();
@@ -148,9 +151,7 @@ void main() {
   group('Add Budget', () {
     testWidgets(
       'an extra budget shows the VAT on top and pays through checkout',
-      (
-        tester,
-      ) async {
+      (tester) async {
         final ads = await open(tester, '/ads/cmp-adaora-mermaid/add-budget');
         expect(find.text('Extra Budget'), findsOneWidget);
         await tester.enterText(find.byType(EditableText).first, '10,000');

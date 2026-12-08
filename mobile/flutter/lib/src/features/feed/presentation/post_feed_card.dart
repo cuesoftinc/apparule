@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -150,6 +151,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
             post.basePriceCents!,
             from: post.currency,
             to: ref.watch(viewerCurrencyProvider),
+            rates: ref.watch(fxRatesProvider).value,
           );
     final card = FeedPost(
       kind: ad == null ? FeedPostKind.organic : FeedPostKind.sponsored,
