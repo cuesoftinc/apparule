@@ -93,7 +93,12 @@ attribution and license.
 
 The body preview fixtures of the vault's 3D Body panel, copied unchanged from
 `mobile/flutter/assets/seed/dev/demo/` so the web and the app show the same
-render in TEST_MODE.
+render in TEST_MODE: rendered in Blender Cycles from the Apparule body3d
+export (Anny, NAVER Labs, code Apache-2.0, assets CC0) wearing the default
+look (C83): the skin colours and face of Microsoft Rocketbox
+Business_Female_01, MIT licence, Copyright (c) 2020 Microsoft
+(https://github.com/microsoft/Microsoft-Rocketbox), with a sleek low bun. The
+MIT licence text is in `LICENSE-Rocketbox.md` beside this file.
 
 ## welcome-hero.jpg
 
