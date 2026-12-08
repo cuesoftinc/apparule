@@ -1,7 +1,9 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notification_route.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
@@ -49,6 +51,9 @@ final Provider<String?> openNotificationPostProvider = Provider<String?>((ref) {
 /// beside the rail (300 at the least); the post stands centred in the pane
 /// beside it, sized so the whole post (picture, actions, price, caption and
 /// comments) shows on one screen (Figma 958:24964), with no line between.
+/// A pane taller than the whole post (portrait) carries the post's comments
+/// under it to the pane's foot, as the iPad post page does beside its
+/// picture, so the pane never stops half way down the screen.
 /// While the list loads both panes show their bones; with nothing in it
 /// (Empty, Error) the list's header runs across the region and the state is
 /// centred below (C84).
@@ -77,6 +82,15 @@ class NotificationsSplit extends ConsumerWidget {
   /// line, two caption lines, the comments link and the time (290 of the
   /// Figma frame's 744, under its 24 status bar).
   static const double postChrome = 290;
+
+  /// The least room under the post that takes its comments: the Comments
+  /// title and two comment rows.
+  static const double commentsMin = 200;
+
+  /// The height of the whole post [width] wide, under the window's top
+  /// inset: its 4:5 picture and [postChrome].
+  static double postHeight(double width) =>
+      (width * 5 / 4).ceilToDouble() + postChrome;
 
   /// The list pane's width in a pair [width] wide: the Figma share, never
   /// under 300, wide enough that the post pane holds no more than the post
@@ -129,28 +143,70 @@ class NotificationsSplit extends ConsumerWidget {
               final top = MediaQuery.paddingOf(context).top;
               final width = postWidth(box.maxWidth, box.maxHeight - top);
               final inner = MediaQuery.of(context);
+              final post = top + postHeight(width);
+              final comments =
+                  open != null && box.maxHeight - post >= commentsMin;
+              Widget column = MediaQuery(
+                data: inner.copyWith(size: Size(width, inner.size.height)),
+                child: open == null
+                    ? const _PostSkeleton()
+                    : PostDetailScreen(
+                        key: ValueKey<String>(open),
+                        postId: open,
+                        embedded: true,
+                      ),
+              );
+              if (comments) {
+                column = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    SizedBox(height: post, child: column),
+                    Expanded(child: _PostComments(postId: open)),
+                  ],
+                );
+              }
               return Align(
                 alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: width,
-                  child: MediaQuery(
-                    data: inner.copyWith(
-                      size: Size(width, inner.size.height),
-                    ),
-                    child: open == null
-                        ? const _PostSkeleton()
-                        : PostDetailScreen(
-                            key: ValueKey<String>(open),
-                            postId: open,
-                            embedded: true,
-                          ),
-                  ),
-                ),
+                child: SizedBox(width: width, child: column),
               );
             },
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The comments under the post in a tall pane: the Comments title and the
+/// list to the pane's foot, with no composer (Reply and the comments link
+/// open the card, which has one).
+class _PostComments extends StatelessWidget {
+  const _PostComments({required this.postId});
+
+  final String postId;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Container(
+          height: 44,
+          alignment: Alignment.center,
+          child: Text(
+            context.l10n.commentsSheetTitle,
+            style: context.appType.heading.copyWith(color: colors.textPrimary),
+          ),
+        ),
+        Expanded(
+          child: CommentsPanel(
+            postId: postId,
+            showComposer: false,
+            bottomInset: MediaQuery.paddingOf(context).bottom,
+          ),
+        ),
+      ],
     );
   }
 }
