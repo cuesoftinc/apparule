@@ -432,6 +432,36 @@ def score_synthetic(estimates: dict[str, list[dict]], truths: dict[str, dict], t
     return out
 
 
+def paired_change(before: list[dict], after: list[dict], truths: dict[str, dict]) -> dict:
+    """Per height, sex and measure, on the subjects both answered: the change in MAE from `before` (scored on the truth it was built for,
+    `meta.measures_front`) to `after` (on the arms-down truth), with a 95% interval from a paired bootstrap over subjects; `worse` when the
+    whole interval lies above zero, `better` when below."""
+    out: dict = {}
+    by_before = {(r.get("heights", "exact"), r["id"]): r for r in before if r["status"] == "measured" and r["cm"]}
+    for r in after:
+        if r["status"] != "measured" or not r["cm"]:
+            continue
+        b = by_before.get((r.get("heights", "exact"), r["id"]))
+        if b is None:
+            continue
+        t = truths[r["id"]]
+        key = f"{r.get('heights', 'exact')}/{r['sex']}"
+        for n in TEMPLATES[r["sex"]]:
+            if n in r["cm"] and n in b["cm"]:
+                old = abs(b["cm"][n] - t["meta"]["measures_front"][n])
+                new = abs(r["cm"][n] - t["measures"][n])
+                out.setdefault(key, {}).setdefault(n, []).append(new - old)
+    res: dict = {}
+    for key, by_name in out.items():
+        res[key] = {}
+        for n, d in by_name.items():
+            d = np.array(d)
+            idx = np.random.default_rng(SEED).integers(0, len(d), (BOOT, len(d)))
+            ci = interval(d[idx].mean(axis=1))
+            res[key][n] = {"n": len(d), "change": float(d.mean()), "ci": ci, "verdict": "worse" if ci[0] > 0 else "better" if ci[1] < 0 else "no clear change"}
+    return res
+
+
 def counts(block: dict, field: str = "estimate_vs_tape") -> dict[str, int]:
     out = {"meets": 0, "unresolved": 0, "misses": 0}
     for m in block["measures"].values():
@@ -490,6 +520,7 @@ def compare(args) -> dict:
         sd = standins[key]
         out["before"][key] = score_ansur({"before": read_jsonl(Path(path))}, sd["truths"], tables, sd["ids"]["score"], sd["down"])["estimators"]["before"]
     synth_truths = {s: read_truths(args.sets / "synth-down" / s) for s in SYNTHETIC if (args.sets / "synth-down" / s).is_dir()}
+    before_synth_records: dict[str, list[dict]] = {}
     if args.before_synth:
         out["before_synth"] = {}
         for s, truths in synth_truths.items():
@@ -497,6 +528,7 @@ def compare(args) -> dict:
             recs = []
             for mode, csv_name in (("exact", "subjects.csv"), ("typed", "subjects_typed.csv")):
                 recs += [r | {"heights": mode} for r in read_subjects_csv(folder / csv_name)] if (folder / csv_name).exists() else []
+            before_synth_records[s] = recs
             out["before_synth"][s] = {
                 "old_truth": score_synthetic({"b": recs}, truths, "measures_front")["estimators"]["b"],
                 "new_truth": score_synthetic({"b": recs}, truths)["estimators"]["b"],
@@ -522,6 +554,9 @@ def compare(args) -> dict:
             if path.exists():
                 r = read_jsonl(path)
                 model_out["synthetic"][s] = score_synthetic({"training routes": as_estimates(r, base), "tuned routes": as_estimates(r, tuned)}, truths)
+                if s in before_synth_records:
+                    variants = (("training routes", base), ("tuned routes", tuned))
+                    model_out["synthetic"][s]["change"] = {v: paired_change(before_synth_records[s], as_estimates(r, src), truths) for v, src in variants}
         out["models"][tag] = model_out
     return out
 
@@ -604,6 +639,53 @@ def within(block: dict, field: str | None = "estimate_vs_tape") -> tuple[int, in
     return sum(v["mae"]["value"] <= v["target"] for v in vals), len(vals)
 
 
+HEIGHT_LABEL = {"exact": "measured height", "self": "typed (reported) height", "self_corrected": "typed height less the mean over-report", "typed": "typed height"}
+
+
+def counts_table(res: dict, tags: list[str]) -> str:
+    """Meets / unresolved / misses per stand-in set, height and sex: before, then each model's tuned routes and with a typed weight."""
+    head = ["Stand-ins", "Height", "Sex", "Before"] + [f"{t}" for t in tags] + [f"{tags[-1]} with typed weight"]
+    rows = []
+    for key in STANDINS:
+        for mode in ("exact", "self"):
+            for sex in TEMPLATES:
+                k = f"{mode}/{sex}"
+                b = res["before"].get(key, {}).get(k)
+                row = [key, HEIGHT_LABEL[mode], sex, fmt_counts(counts(b)) if b else "not run"]
+                for t in tags:
+                    row.append(fmt_counts(counts(res["models"][t]["standins"][key]["estimators"]["tuned routes"][k])))
+                wblock = res["models"][tags[-1]]["standins"][key]["estimators"][f"typed weight ({mode})"].get(k)
+                row.append(fmt_counts(counts(wblock)) + f", {len(wblock['measures'])} released" if wblock else "")
+                rows.append(row)
+    return md(head, rows)
+
+
+def fmt_counts(c: dict[str, int]) -> str:
+    return f"{c['meets']} / {c['unresolved']} / {c['misses']}"
+
+
+def render(res: dict, tag: str, tags: list[str]) -> str:
+    """Every table of the round-2 report from a `compare` result."""
+    out = ["<!-- written by `python -m dataset_validation.accuracy tables` -->", "", "Meets / unresolved / misses (tuned routes):", "", counts_table(res, tags), ""]
+    m = res["models"][tag]
+    for key in STANDINS:
+        for mode in ("exact", "self"):
+            for sex in TEMPLATES:
+                k = f"{mode}/{sex}"
+                est = m["standins"][key]["estimators"]
+                blk = est["tuned routes"][k]
+                out += [f"#### {key} stand-ins, {HEIGHT_LABEL[mode]}, {sex} (answered {blk['answered']} of {blk['subjects']})", ""]
+                out += [standin_table(blk, res["before"].get(key, {}).get(k), est[f"typed weight ({mode})"].get(k)), ""]
+    for s, block in m["synthetic"].items():
+        for k, after in block["estimators"]["tuned routes"].items():
+            mode, sex = k.split("/")
+            bs = res.get("before_synth", {}).get(s, {})
+            got, scored = within(after, None)
+            out += [f"#### {s}, {HEIGHT_LABEL[mode]}, {sex} (answered {after['answered']} of {after['subjects']}; {got} of {scored} measures' MAE within target)", ""]
+            out += [synthetic_table(after, bs.get("old_truth", {}).get(k), bs.get("new_truth", {}).get(k)), ""]
+    return "\n".join(out) + "\n"
+
+
 # ---- main --------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -627,6 +709,11 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--before", nargs="*", help="STANDIN=FILE.jsonl: the full-pipeline estimates of the estimator before (dataset_validation.photos estimate)")
     c.add_argument("--before-synth", type=Path, help="the folder of the benchmark runs before, <set>-anny_fit_v1/subjects.csv")
     c.add_argument("--out", type=Path, required=True)
+    r = sub.add_parser("tables")
+    r.add_argument("results", type=Path)
+    r.add_argument("--tag", required=True, help="the model whose per-measure tables are written")
+    r.add_argument("--tags", nargs="+", help="models shown side by side in the counts table (default: the one)")
+    r.add_argument("--out", type=Path, required=True)
     t = sub.add_parser("tune")
     t.add_argument("results", type=Path)
     t.add_argument("--tag", required=True)
@@ -646,6 +733,11 @@ def main(argv: list[str] | None = None) -> int:
             print("no model scored", file=sys.stderr)
             return 1
         args.out.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote {args.out}", file=sys.stderr)
+        return 0
+    if args.stage == "tables":
+        res = json.loads(args.results.read_text(encoding="utf-8"))
+        args.out.write_text(render(res, args.tag, args.tags or [args.tag]), encoding="utf-8")
         print(f"wrote {args.out}", file=sys.stderr)
         return 0
     if args.stage == "tune":

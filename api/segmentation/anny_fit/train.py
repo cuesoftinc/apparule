@@ -5,7 +5,7 @@
 Each TRAIN.npz is `python -m anny_fit.dataset` on a training set (benchmark.synth.generate --profile train, a seed range that no benchmark set
 uses), PHOTOS_DIR the folder it came from. Every training capture is shown at its exact stature and at two typed heights (the stature off by up
 to 2 cm, rounded to a cm or an inch), so the lengths do not lean on an exact stature. A tenth of the captures is held out: scored with typed
-heights, it picks per measure whether the direct prediction, the tape on the refined body or their mean is used, and it sets the two refusal
+heights, it picks per measure whether the direct prediction, the arms-down tape of the fitted body or their mean is used, and it sets the two refusal
 limits (the ensemble agreement a capture must reach, and the residual the posed body may leave); the envelope (anny_fit/envelope.py: the
 trained arm angles and each view's distance from the training views) is fitted on the training part and its limits set on the held-out part.
 The benchmark sets (v1, the held-out set and the arm sets) are never read here.
@@ -88,6 +88,29 @@ def mismatched(arrays: Arrays, seed: int) -> Arrays:
     return replace(arrays, raw=raw)
 
 
+def rechoose(model_dir: Path, val: Arrays, seed: int, workers: int) -> int:
+    """A trained model's routes chosen again, as training now chooses them: on every held-out capture (the same split and typed heights),
+    the direct prediction against the arms-down tape of the fitted body and their mean. Rewrites `source` and the route scores in meta.json."""
+    from anny_fit.regress import MLPEnsemble
+
+    path = model_dir / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    net = MLPEnsemble.load(model_dir / "net.npz")
+    heights = ev.typed_heights(val.height_cm, np.random.default_rng(seed + 1))
+    pred = ev.predict(net, val, heights)
+    hanging = ev.hanging_measures(val.sex, pred.params, heights, workers=workers)
+    sources, scores = choose_sources(pred.direct, hanging, val.measures)
+    changed = {n: (meta["source"].get(n), sources[n]) for n in sources if meta["source"].get(n) != sources[n]}
+    meta["source"] = sources
+    for n, sc in scores.items():
+        if n in meta["heldout_mae_cm"]:
+            meta["heldout_mae_cm"][n] |= {k: round(v, 3) for k, v in sc.items() if k != "direct"}
+    meta["train"]["tape_route_scored"] = len(val)
+    path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    print(f"routes chosen on {len(val)} held-out captures; changed: {changed}", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--set", nargs=3, action="append", metavar=("NAME", "TRAIN_NPZ", "PHOTOS_DIR"), required=True)
@@ -101,11 +124,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--truth-pose", choices=TRUTH_POSES, default="down", help="the pose the sets' truth was taped in (benchmark/synth/retape.py re-tapes old sets arms down)")
+    ap.add_argument("--rechoose", action="store_true", help="keep the model in --out and choose its routes again on every held-out capture's arms-down tape")
     args = ap.parse_args(argv)
 
     photos = {name: Path(folder) for name, _, folder in args.set}
     arrays = Arrays.join([Arrays.load(Path(npz)).tagged(name) for name, npz, _ in args.set])
     train, val = split(arrays, args.val_fraction, args.seed)
+    if args.rechoose:
+        return rechoose(args.out, val, args.seed, args.workers)
     x, y = augmented(train, args.typed_draws, args.seed)
     print(f"{len(train)} training captures ({len(x)} rows with typed heights) and {len(val)} held-out captures, {arrays.raw.shape[1]} raw features", file=sys.stderr)
 
@@ -128,14 +154,18 @@ def main(argv: list[str] | None = None) -> int:
     direct_exact = ev.mae_table(pred_exact.direct, val.measures)
     direct_typed = ev.mae_table(pred.direct, val.measures)
 
+    # the routes: the arms-down tape needs no photo, so every held-out capture scores them; the refinement, which only sets the residual
+    # ceiling, runs on the first `mesh_val`
+    hanging = ev.hanging_measures(val.sex, pred.params, val_heights, workers=args.workers)
+    sources, scores = choose_sources(pred.direct, hanging, val.measures)
+    unreadable = int(np.isnan(hanging).all(axis=1).sum())
+    print(f"routes chosen on {len(val)} held-out captures; {unreadable} bodies could not be taped", file=sys.stderr)
     n_mesh = min(args.mesh_val, len(val))
     mesh_started = time.perf_counter()
     folders = [photos[i.split("/", 1)[0]] / i.split("/", 1)[1] for i in val.ids[:n_mesh]]
-    mesh, residual = ev.mesh_measures(folders, val.sex[:n_mesh], pred.params[:n_mesh], val_heights[:n_mesh], workers=args.workers)
+    _, residual = ev.mesh_measures(folders, val.sex[:n_mesh], pred.params[:n_mesh], val_heights[:n_mesh], workers=args.workers)
     mesh_seconds = (time.perf_counter() - mesh_started) / n_mesh
-    sources, scores = choose_sources(pred.direct[:n_mesh], mesh, val.measures[:n_mesh])
-    unreadable = int(np.isnan(mesh).all(axis=1).sum())
-    print(f"refine and tape {mesh_seconds:.1f} s per capture (pool of {args.workers}); {unreadable} bodies could not be taped", file=sys.stderr)
+    print(f"refine {mesh_seconds:.1f} s per capture (pool of {args.workers}) on {n_mesh} held-out captures, for the residual ceiling", file=sys.stderr)
 
     agree = agreements(pred.spread, val.sex)
     floor = float(np.percentile(agree, AGREEMENT_PERCENTILE))
@@ -185,7 +215,8 @@ def main(argv: list[str] | None = None) -> int:
             "rows": len(x),
             "typed_draws": args.typed_draws,
             "heldout": len(val),
-            "tape_route_scored": n_mesh,
+            "tape_route_scored": len(val),
+            "residual_scored": n_mesh,
             "members": args.members,
             "epochs": args.epochs,
             "hidden": args.hidden,
