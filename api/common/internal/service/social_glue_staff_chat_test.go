@@ -117,9 +117,11 @@ func TestStaffRemoveAReportedMessageForEveryParticipantAndKeepItForTheReport(t *
 		t.Fatalf("non-staff: %d %v", st, b)
 	}
 	for name, body := range map[string]map[string]any{
-		"message_ids on a message report": {"action": "remove_message", "message_ids": []string{msgs[0]}},
-		"an account on a message report":  {"action": "remove_message", "account": rita.Username},
-		"remove_member on a message":      {"action": "remove_member", "account": rita.Username},
+		"message_ids on a message report":  {"action": "remove_message", "message_ids": []string{msgs[0]}},
+		"an account on a message report":   {"action": "remove_message", "account": rita.Username},
+		"remove_member on a message":       {"action": "remove_member", "account": rita.Username},
+		"an account on a message restrict": {"action": "restrict_messaging", "days": 7, "account": bob.Username},
+		"an account on a message suspend":  {"action": "suspend_account", "account": bob.Username},
 	} {
 		if st, b := g.act(t, staff, rPhoto, body); st != 422 {
 			t.Fatalf("%s: %d %v", name, st, b)
