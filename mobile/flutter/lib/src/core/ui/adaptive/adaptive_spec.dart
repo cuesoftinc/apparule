@@ -166,7 +166,10 @@ AdaptiveSpec adaptiveSpecFor(
   } else if (results) {
     // C84: the measurements fill the region beside the rail.
     kind = AdaptiveFrameKind.region;
-  } else if (_under(path, '/capture')) {
+  } else if (_under(path, '/capture') ||
+      path == '/create/reel/posting' ||
+      _isAdsForm(path)) {
+    // C84: whole-screen pages that draw their own media and panes.
     kind = AdaptiveFrameKind.region;
   }
   return AdaptiveSpec(
@@ -175,6 +178,10 @@ AdaptiveSpec adaptiveSpecFor(
     active: _destinationOf(path, captureResults: results),
     column: column,
     immersive: immersive,
-    grey: (_under(path, '/capture') && !results) || _onGround(path),
+    grey:
+        (_under(path, '/capture') && !results) ||
+        path == '/create/reel/posting' ||
+        _isAdsForm(path) ||
+        _onGround(path),
   );
 }

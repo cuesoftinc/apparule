@@ -8,18 +8,22 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
+import 'whole_screen.dart';
 
 /// Every upload that meets the safety check while it starts after a quiet
 /// spell (ruling C50) says so in words, on the phone and both iPad windows:
 /// the story and the Reel posting card, and the line beside the ad creative
-/// slot. Each shows the photo being posted beside the line.
+/// slot. Each shows the photo being posted beside the line, and on an iPad
+/// window the page fills the screen (C84).
 const List<({String name, Size size})> _windows = <({String name, Size size})>[
   (name: 'phone', size: Size(393, 852)),
   (name: 'iPad 744', size: Size(744, 1133)),
@@ -99,6 +103,7 @@ void main() {
           isNotNull,
         );
         expect(tester.takeException(), isNull);
+        if (window.name != 'phone') await expectWholeScreen(tester);
         await tester.pumpWidget(const SizedBox());
       });
 
@@ -117,12 +122,20 @@ void main() {
           viewerPersona: ViewerPersona.designer,
           preferences: <String, Object>{'capture_guide_seen': true},
         );
+        // Posting opens on a recorded Reel; with nothing to post it goes back.
+        ProviderScope.containerOf(
+          tester.element(find.byType(MaterialApp).first),
+        ).read(reelDraftProvider.notifier).draft = const ReelDraft(
+          poster: 'assets/seed/dev/social/looks/ifeoma-studio-day.jpg',
+          caption: 'Studio day',
+        );
         routerOf(tester).go('/create/reel/posting');
         await _frames(tester);
         expect(find.text('Posting'), findsOneWidget);
         expect(find.text(_postingLine), findsOneWidget);
         expect(find.textContaining('Uploading'), findsNothing);
         expect(tester.takeException(), isNull);
+        if (window.name != 'phone') await expectWholeScreen(tester);
       });
 
       _test('an ad creative says the safety check is starting', (tester) async {
@@ -156,6 +169,7 @@ void main() {
           isNotNull,
         );
         expect(tester.takeException(), isNull);
+        if (window.name != 'phone') await expectWholeScreen(tester);
       });
     });
   }

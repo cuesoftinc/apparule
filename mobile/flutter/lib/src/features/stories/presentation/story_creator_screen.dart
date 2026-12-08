@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/posting_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -910,32 +911,34 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     final type = context.appType;
     final failed = _post == _PostState.failed;
     final wide = !context.windowClass.isCompact;
-    Widget framed(Widget screen) =>
-        wide ? _postingColumn(context, screen) : screen;
     if (_post == _PostState.gone) {
-      return framed(
-        AppScreen(
+      final gone = StateMessage(
+        kind: StateMessageKind.empty,
+        icon: LucideIcons.lock,
+        title: l10n.storyPostingGoneTitle,
+        body: _limitHit
+            ? l10n.storyPostingLimitBody
+            : l10n.storyPostingGoneBody,
+        actionLabel: l10n.storyBackHome,
+        onAction: () => const HomeRoute().go(context),
+      );
+      if (wide) {
+        return AdaptivePostingState(
           title: l10n.storyPostingTitle,
           backLabel: l10n.storyBackLabel,
           onBack: _close,
-          body: Padding(
-            padding: EdgeInsets.only(
-              top: AppPlatform.resolve(context).isIos ? 162 : 219.5,
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: StateMessage(
-                kind: StateMessageKind.empty,
-                icon: LucideIcons.lock,
-                title: l10n.storyPostingGoneTitle,
-                body: _limitHit
-                    ? l10n.storyPostingLimitBody
-                    : l10n.storyPostingGoneBody,
-                actionLabel: l10n.storyBackHome,
-                onAction: () => const HomeRoute().go(context),
-              ),
-            ),
+          child: gone,
+        );
+      }
+      return AppScreen(
+        title: l10n.storyPostingTitle,
+        backLabel: l10n.storyBackLabel,
+        onBack: _close,
+        body: Padding(
+          padding: EdgeInsets.only(
+            top: AppPlatform.resolve(context).isIos ? 162 : 219.5,
           ),
+          child: Align(alignment: Alignment.topCenter, child: gone),
         ),
       );
     }
@@ -952,83 +955,78 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               _close();
             },
     );
-    return framed(
-      AppScreen(
+    final card = ProcessingCard(
+      stage: failed
+          ? ProcessingStage.failed
+          : switch (_post) {
+              _PostState.starting ||
+              _PostState.checking => ProcessingStage.checking,
+              _ => ProcessingStage.uploading,
+            },
+      title: l10n.storyPostingCardTitle,
+      detail: failed
+          ? l10n.storyPostFailedCard
+          : switch (_post) {
+              _PostState.starting => l10n.uploadSafetyStarting,
+              _PostState.checking => l10n.storyChecking,
+              _ => l10n.storyUploading((_fraction * 100).round()),
+            },
+      image: image,
+      progress: _post == _PostState.checking || _post == _PostState.starting
+          ? 1
+          : _fraction,
+      retryLabel: l10n.homeTryAgain,
+      onRetry: () => unawaited(_publish()),
+      onCancel: failed ? null : () => setState(_backToEdit),
+      cancelLabel: l10n.storyPostCancel,
+    );
+    Widget note(TextAlign align) => Text(
+      failed ? l10n.storyPostFailedNote : l10n.storyPostNote,
+      textAlign: align,
+      style: type.caption.copyWith(
+        color: failed ? colors.stateDanger : colors.textSecondary,
+      ),
+    );
+    if (wide) {
+      return AdaptivePostingPage(
         title: l10n.storyPostingTitle,
         backLabel: l10n.storyBackLabel,
         onBack: () => setState(_backToEdit),
-        // The iPad frames put the button 24 under the note, not pinned.
-        actions: wide ? const <Widget>[] : <Widget>[action],
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
-          child: Column(
-            children: <Widget>[
-              Center(
-                child: AppPhoto(
-                  image: image,
-                  width: 118,
-                  height: 148,
-                  radius: context.appRadii.sm,
-                  child: clipOnly ? ClipPreview(path: _path!) : null,
-                ),
+        media: clipOnly
+            ? ClipPreview(path: _path!)
+            : Image(
+                image: image!,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
               ),
-              const SizedBox(height: 24),
-              ProcessingCard(
-                stage: failed
-                    ? ProcessingStage.failed
-                    : switch (_post) {
-                        _PostState.starting ||
-                        _PostState.checking => ProcessingStage.checking,
-                        _ => ProcessingStage.uploading,
-                      },
-                title: l10n.storyPostingCardTitle,
-                detail: failed
-                    ? l10n.storyPostFailedCard
-                    : switch (_post) {
-                        _PostState.starting => l10n.uploadSafetyStarting,
-                        _PostState.checking => l10n.storyChecking,
-                        _ => l10n.storyUploading((_fraction * 100).round()),
-                      },
+        card: card,
+        note: note(TextAlign.start),
+        action: action,
+      );
+    }
+    return AppScreen(
+      title: l10n.storyPostingTitle,
+      backLabel: l10n.storyBackLabel,
+      onBack: () => setState(_backToEdit),
+      actions: <Widget>[action],
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
+        child: Column(
+          children: <Widget>[
+            Center(
+              child: AppPhoto(
                 image: image,
-                progress:
-                    _post == _PostState.checking || _post == _PostState.starting
-                    ? 1
-                    : _fraction,
-                retryLabel: l10n.homeTryAgain,
-                onRetry: () => unawaited(_publish()),
-                onCancel: failed ? null : () => setState(_backToEdit),
-                cancelLabel: l10n.storyPostCancel,
+                width: 118,
+                height: 148,
+                radius: context.appRadii.sm,
+                child: clipOnly ? ClipPreview(path: _path!) : null,
               ),
-              const SizedBox(height: 16),
-              Text(
-                failed ? l10n.storyPostFailedNote : l10n.storyPostNote,
-                textAlign: TextAlign.center,
-                style: type.caption.copyWith(
-                  color: failed ? colors.stateDanger : colors.textSecondary,
-                ),
-              ),
-              if (wide) ...<Widget>[const SizedBox(height: 24), action],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The posting form on an iPad window: a centred column (468, 528 or 561)
-  /// on the page ground, over the creator's dark ground.
-  Widget _postingColumn(BuildContext context, Widget screen) {
-    final media = MediaQuery.of(context);
-    final width = AdaptiveMetrics.columnWidth(context.windowSize.width, 0);
-    return ColoredBox(
-      color: context.pageGround,
-      child: Center(
-        child: SizedBox(
-          width: width,
-          child: MediaQuery(
-            data: media.copyWith(size: Size(width, media.size.height)),
-            child: screen,
-          ),
+            ),
+            const SizedBox(height: 24),
+            card,
+            const SizedBox(height: 16),
+            note(TextAlign.center),
+          ],
         ),
       ),
     );

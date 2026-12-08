@@ -5,6 +5,8 @@ import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/form_page.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -15,6 +17,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
@@ -605,20 +608,55 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final posts = ref.watch(adsOwnPostsProvider);
     final noPosts =
         !_story && _step == 0 && posts.hasValue && posts.value!.isEmpty;
+    final title = widget.editId == null ? AdsText.newCampaign : 'Edit Ad';
+    final next = Button(
+      label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
+      expand: true,
+      loading: _sending,
+      onPressed: _canContinue && !_sending ? _next : null,
+    );
+    final indicator = AppStepIndicator(
+      step: _step + 1,
+      steps: _steps,
+      label: 'Step ${_step + 1} of $_steps · $_stepTitle',
+    );
+    if (!context.windowClass.isCompact &&
+        !denied &&
+        !_editFailed &&
+        !_loadingEdit &&
+        !noPosts) {
+      // C84: the ad's picture fills the media side and the step stands
+      // beside it (landscape) or under it (portrait), on the phone's Ground.
+      final body = _stepBody(context, posts);
+      return AdaptiveFormPage(
+        ground: context.appColors.bgGround,
+        media: _creativeMedia(context),
+        header: AppHeader(title: title, onBack: _back, backLabel: AdsText.back),
+        lead: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AdaptiveFormPage.partInset,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              indicator,
+              const SizedBox(height: AppSpaceTokens.s16),
+              body.first,
+            ],
+          ),
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: body.skip(1).toList(),
+        ),
+        actions: next,
+      );
+    }
     return AppScreen(
-      title: widget.editId == null ? AdsText.newCampaign : 'Edit Ad',
+      title: title,
       onBack: _back,
       backLabel: AdsText.back,
-      actions: denied || noPosts
-          ? const <Widget>[]
-          : <Widget>[
-              Button(
-                label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
-                expand: true,
-                loading: _sending,
-                onPressed: _canContinue && !_sending ? _next : null,
-              ),
-            ],
+      actions: denied || noPosts ? const <Widget>[] : <Widget>[next],
       body: denied
           ? (minor
                 ? const EmptyStateBody(kind: EmptyStateKind.adsMinor)
@@ -659,16 +697,38 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                 const EdgeInsets.fromLTRB(20, 0, 20, 24),
               ),
               children: <Widget>[
-                AppStepIndicator(
-                  step: _step + 1,
-                  steps: _steps,
-                  label: 'Step ${_step + 1} of $_steps · $_stepTitle',
-                ),
+                indicator,
                 const SizedBox(height: AppSpaceTokens.s16),
                 ..._stepBody(context, posts),
               ],
             ),
     );
+  }
+
+  /// The picture the ad shows: the story photo, or the promoted post's first
+  /// picture (the edited ad's while its post is not loaded).
+  ImageProvider? get _creativeImage => _story
+      ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
+      : (_post != null && _post!.media.isNotEmpty
+            ? seedMediaImage(_post!.media.first.url)
+            : (_editing?.mediaUrl == null
+                  ? null
+                  : seedMediaImage(_editing!.mediaUrl!)));
+
+  /// The media side of the iPad form (C84): the ad's picture, or a quiet
+  /// mark until one is chosen.
+  Widget _creativeMedia(BuildContext context) {
+    final image = _creativeImage;
+    if (image == null) {
+      return Center(
+        child: Icon(
+          AppIcons.megaphone,
+          size: 40,
+          color: context.appColors.textSecondary,
+        ),
+      );
+    }
+    return Image(image: image, fit: BoxFit.cover, excludeFromSemantics: true);
   }
 
   bool get _canContinue => switch (_step) {
@@ -1059,13 +1119,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final headline = _headline.text.trim();
     final colors = context.appColors;
     final type = context.appType;
-    final image = _story
-        ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
-        : (_post != null && _post!.media.isNotEmpty
-              ? seedMediaImage(_post!.media.first.url)
-              : (_editing?.mediaUrl == null
-                    ? null
-                    : seedMediaImage(_editing!.mediaUrl!)));
+    final image = _creativeImage;
     final startTime = AppTimeSheet.formatTime(
       TimeOfDay(hour: _start.hour, minute: _start.minute),
     );

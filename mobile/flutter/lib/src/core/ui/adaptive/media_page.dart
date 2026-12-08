@@ -78,6 +78,9 @@ class AdaptiveMediaPage extends StatelessWidget {
   /// The least room the page keeps above the window's bottom edge.
   static const double bottomRoom = 32;
 
+  /// The narrowest copy that keeps grouped actions beside it in portrait.
+  static const double minCopyWidth = 280;
+
   /// The height end-placed actions take in the landscape pane: the page
   /// dots, their gap and one button, so the copy above keeps clear of them.
   static const double endActionsHeight = 80;
@@ -148,7 +151,12 @@ class AdaptiveMediaPage extends StatelessWidget {
     final actionsWidth = AdaptiveMetrics.actionsColumnWidth(content);
     // End-placed actions sit in a footer row under the copy; grouped ones
     // stand in a column beside it.
-    final copyWidth = _atEnd
+    // Grouped actions stand beside the copy while it keeps [minCopyWidth];
+    // in a narrower window (a route leaving for a column) they go under it.
+    final stacked =
+        !_atEnd &&
+        content - actionsWidth - AdaptiveMetrics.columnGap < minCopyWidth;
+    final copyWidth = _atEnd || stacked
         ? content.clamp(0.0, AdaptiveMetrics.readableWidth)
         : (content - actionsWidth - AdaptiveMetrics.columnGap).clamp(
             0.0,
@@ -197,6 +205,15 @@ class AdaptiveMediaPage extends StatelessWidget {
                       ? Align(
                           alignment: AlignmentDirectional.topStart,
                           child: copy,
+                        )
+                      : stacked
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpaceTokens.s24,
+                          children: <Widget>[
+                            copy,
+                            SizedBox(width: copyWidth, child: _actions()),
+                          ],
                         )
                       // The copy and the grouped actions stand centred, side
                       // by side, in the room under the media.
