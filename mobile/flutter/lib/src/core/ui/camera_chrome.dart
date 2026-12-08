@@ -161,8 +161,10 @@ class CameraMode extends StatelessWidget {
 /// (to 20 s). Close top left, the elapsed chip top centre, the tool stack
 /// under the close, the hint, the mode strip, the shutter ([shutter] slot,
 /// an `AppShutterButton`) with the gallery thumb and a flip control either
-/// side. The viewfinder and its scrims are behind it. The bottom controls
-/// sit [bottomInset] above the screen edge (Figma 68 iOS, 131 Android).
+/// side. A tool with no `onPressed`, or the flip with no [onFlip], is not
+/// drawn: a control that does nothing is left out. The viewfinder and its
+/// scrims are behind it. The bottom controls sit [bottomInset] above the
+/// screen edge (Figma 68 iOS, 131 Android).
 class CameraChrome extends StatelessWidget {
   const CameraChrome({
     required this.kind,
@@ -266,7 +268,9 @@ class CameraChrome extends StatelessWidget {
           child: Column(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              for (final tool in tools) CreatorTool(spec: tool),
+              // A tool that does nothing is not drawn.
+              for (final tool in tools)
+                if (tool.onPressed != null) CreatorTool(spec: tool),
             ],
           ),
         ),
@@ -343,25 +347,28 @@ class CameraChrome extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Positioned(
-                      right: 18,
-                      child: SizedBox.square(
-                        dimension: 48,
-                        child: AppTapArea(
-                          onPressed: onFlip,
-                          radius: BorderRadius.circular(context.appRadii.full),
-                          semanticLabel: 'Flip camera',
-                          builder: (context, state) => SizedBox.square(
-                            dimension: 48,
-                            child: Icon(
-                              AppIcons.flip,
-                              size: 22,
-                              color: colors.textOnMedia,
+                    if (onFlip != null)
+                      Positioned(
+                        right: 18,
+                        child: SizedBox.square(
+                          dimension: 48,
+                          child: AppTapArea(
+                            onPressed: onFlip,
+                            radius: BorderRadius.circular(
+                              context.appRadii.full,
+                            ),
+                            semanticLabel: 'Flip camera',
+                            builder: (context, state) => SizedBox.square(
+                              dimension: 48,
+                              child: Icon(
+                                AppIcons.flip,
+                                size: 22,
+                                color: colors.textOnMedia,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

@@ -18,6 +18,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -99,9 +100,11 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
     final state = ref.watch(adsCampaignsProvider);
     // Without the ad checks no campaign can be submitted, and a store build
     // that may not sell promotion starts none: existing campaigns stay
-    // readable with no way to buy.
+    // readable with no way to buy. It says a part is off only once the
+    // server has said so this session.
+    final ads = ref.capabilityAnswer(Capability.adsMedia);
     final buy = ref.capabilityAllows(Capability.buyPromotion);
-    final adsOn = ref.capabilityAllows(Capability.adsMedia) && buy;
+    final adsOn = ads == CapabilityAnswer.on && buy;
     final denied = state.hasError && isNoAccess(state.error!);
     final minor =
         denied &&
@@ -131,18 +134,22 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
               ),
             ],
       body: switch (state) {
-        AsyncData(:final value) when value.isEmpty => EmptyStateBody(
-          kind: EmptyStateKind.adsNoCampaigns,
-          title: buy ? null : 'No campaigns',
-          body: adsOn
-              ? null
-              : buy
-              ? 'Boosting posts isn’t available yet.'
-              : 'Boosting posts isn’t available.',
-          onCta: adsOn
-              ? () => const AdsCreateRoute().push<void>(context)
-              : null,
-        ),
+        AsyncData(:final value) when value.isEmpty => switch (ads) {
+          CapabilityAnswer.pending => const _Skeleton(),
+          CapabilityAnswer.unreachable => const CapabilityRetryBody(),
+          CapabilityAnswer.on || CapabilityAnswer.off => EmptyStateBody(
+            kind: EmptyStateKind.adsNoCampaigns,
+            title: buy ? null : 'No campaigns',
+            body: adsOn
+                ? null
+                : buy
+                ? 'Boosting posts isn’t available yet.'
+                : 'Boosting posts isn’t available.',
+            onCta: adsOn
+                ? () => const AdsCreateRoute().push<void>(context)
+                : null,
+          ),
+        },
         AsyncData(:final value) => _Body(
           campaigns: value.where((c) => _matches(c, buy: buy)).toList(),
           filter: _filter,

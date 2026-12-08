@@ -13,6 +13,7 @@ class StoryTrayItem {
     required this.image,
     required this.kind,
     this.label,
+    this.addBadge = true,
   });
 
   final String id;
@@ -22,6 +23,9 @@ class StoryTrayItem {
 
   /// The caption under the ring; [name] when null.
   final String? label;
+
+  /// Own Add: the plus, drawn only where a story can be made.
+  final bool addBadge;
 }
 
 /// The Figma `Story Tray` State axis (276:975).
@@ -95,6 +99,7 @@ class StoryTray extends StatelessWidget {
                   name: item.name,
                   image: item.image,
                   kind: item.kind,
+                  addBadge: item.addBadge,
                   onPressed: () => onOpen(item),
                 ),
                 const SizedBox(height: AppSpaceTokens.s6),

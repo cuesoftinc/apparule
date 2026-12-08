@@ -41,10 +41,13 @@ Future<void> showBoostSheet(
   context,
   title: 'Boost Post',
   // Without the ad checks no campaign can be submitted, and a store build that
-  // may not sell promotion never opens it: say so, load nothing.
+  // may not sell promotion never opens it: say so, load nothing. Boosting
+  // makes an ad, so it waits for this session's answer like the Ads
+  // Manager's New Campaign.
   child: CapabilityGate(
     capability: Capability.adsMedia,
     surface: CapabilitySurface.sheet,
+    create: true,
     child: CapabilityGate(
       capability: Capability.buyPromotion,
       surface: CapabilitySurface.sheet,

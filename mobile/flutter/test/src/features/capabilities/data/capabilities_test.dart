@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,6 +10,8 @@ import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
+
+import '../../../../helpers/capabilities_override.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this._reply);
@@ -275,9 +278,103 @@ void main() {
       expect(report.allows(Capability.live), isFalse);
       expect(report.allows(Capability.uploadsImages), isTrue);
     });
+
+    test('says a part is off only once the server says so this session', () {
+      const off = Capabilities(adsMedia: false);
+      CapabilityAnswer answer(CapabilityReport report) =>
+          report.answer(Capability.adsMedia);
+
+      expect(answer(const CapabilityReport()), CapabilityAnswer.pending);
+      for (final known in <Capabilities?>[null, Capabilities.all, off]) {
+        expect(
+          answer(CapabilityReport(known: known)),
+          CapabilityAnswer.pending,
+          reason: '$known, first read running',
+        );
+        expect(
+          answer(CapabilityReport(known: known, settled: true)),
+          CapabilityAnswer.unreachable,
+          reason: '$known, read failed',
+        );
+        expect(
+          answer(CapabilityReport(known: known, settled: true, reading: true)),
+          CapabilityAnswer.pending,
+          reason: '$known, Try Again running',
+        );
+      }
+      expect(answer(CapabilityReport.everything), CapabilityAnswer.on);
+      expect(
+        answer(
+          const CapabilityReport(known: off, confirmed: true, settled: true),
+        ),
+        CapabilityAnswer.off,
+      );
+      expect(
+        answer(
+          const CapabilityReport(
+            known: off,
+            confirmed: true,
+            settled: true,
+            reading: true,
+          ),
+        ),
+        CapabilityAnswer.off,
+        reason: 'a refresh under an answer keeps it',
+      );
+    });
   });
 
   group('capabilitiesProvider', () {
+    testWidgets('a read that does not answer in time fails, and Try Again '
+        'reads anew', (tester) async {
+      final source = ScriptedCapabilitiesSource();
+      final container = _container(source);
+      await tester.pump();
+      await tester.pump();
+      expect(source.reads, hasLength(1));
+      var report = container.read(capabilitiesProvider);
+      expect(report.reading, isTrue);
+      expect(report.answer(Capability.reels), CapabilityAnswer.pending);
+
+      await tester.pump(CapabilitiesController.readTimeout);
+      await tester.pump();
+      report = container.read(capabilitiesProvider);
+      expect(report.settled, isTrue);
+      expect(report.reading, isFalse);
+      expect(report.answer(Capability.reels), CapabilityAnswer.unreachable);
+
+      unawaited(container.read(capabilitiesProvider.notifier).refresh());
+      await tester.pump();
+      expect(source.reads, hasLength(2));
+      expect(
+        container.read(capabilitiesProvider).answer(Capability.reels),
+        CapabilityAnswer.pending,
+      );
+      // The first read's late answer is not taken.
+      source.reads.first.complete(const Capabilities(reels: false));
+      source.reads.last.complete(Capabilities.all);
+      await tester.pump();
+      await tester.pump();
+      report = container.read(capabilitiesProvider);
+      expect(report.answer(Capability.reels), CapabilityAnswer.on);
+      expect(report.reading, isFalse);
+      container.dispose();
+    });
+
+    testWidgets('Try Again while a read runs joins it', (tester) async {
+      final source = ScriptedCapabilitiesSource();
+      final container = _container(source);
+      await tester.pump();
+      await tester.pump();
+      unawaited(container.read(capabilitiesProvider.notifier).refresh());
+      await tester.pump();
+      expect(source.reads, hasLength(1));
+      source.reads.single.complete(Capabilities.all);
+      await tester.pump();
+      expect(container.read(capabilitiesProvider).confirmed, isTrue);
+      container.dispose();
+    });
+
     test('every part is on and answered with no source (the fakes)', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);

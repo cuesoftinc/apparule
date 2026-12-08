@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- iPhone and iPad sign in with Apple through the system sheet.
 - Report and Block on profiles, posts, Reels, comments, stories, live and events.
 - Blocked Accounts in Privacy settings lists blocked people with Unblock.
 - A block takes the person's content off every screen at once.
@@ -553,6 +554,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The app hides Reels, live, uploads and ads the server does not run.
+- The splash waits for the server's answer, then offers Try Again.
+- Create menus wait while reading, never claiming a part is off.
+- Ads Manager and Boost say ads are off only once the server says.
+- Event pages say no Live where the server runs no live.
+- Camera, microphone and photo prompts name only what the app offers.
+- The story camera asks for the microphone only where videos are on.
+- Your own Reels show no Follow and no empty options menu.
+- Story and Reel cameras drop Flash, Timer, Effects and Flip, which did nothing.
+- Try Again on your own story reads it again after a failed load.
+- Following or blocking someone refreshes the story tray from the server.
 - Story posting, Reel posting and the ad form fill the iPad screen.
 - An ad photo that did not upload says why, not "pick another".
 - Web Campaign Review result titles use Title Case like the app.

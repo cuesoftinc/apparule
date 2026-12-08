@@ -221,10 +221,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   }
 
   /// A Reel's ⋯: Report on someone else's Reel, and Boost Reel on an
-  /// advertiser's own Reel where promotion can be bought; one's own Reel has
-  /// no ⋯ otherwise (the server refuses a report on one's own content). A
-  /// block from the report's Sent state drops the Reel through the post-block
-  /// step.
+  /// advertiser's own Reel where the server said this session that promotion
+  /// can be bought; one's own Reel has no ⋯ otherwise (the server refuses a
+  /// report on one's own content, see [_mineOrUnread]), and a ⋯ drawn before
+  /// that changed opens nothing. A block from the report's Sent state drops
+  /// the Reel through the post-block step.
   Future<void> _menu(Reel reel) async {
     SignedInViewer? viewer;
     try {
@@ -234,7 +235,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
     if (!mounted) return;
     final mine = viewer != null && viewer.owns(reel.designer);
-    final buy = ref.read(capabilitiesProvider).allows(Capability.buyPromotion);
+    final report = ref.read(capabilitiesProvider);
+    final buy =
+        report.allows(Capability.adsMedia) &&
+        report.allows(Capability.buyPromotion);
     if (mine && (!viewer.canAdvertise || !buy)) return;
     if (mine) {
       final boost = await Sheet.show<bool>(
@@ -306,12 +310,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           AsyncValue(:final value?) when value.isEmpty => onDark(
             Builder(builder: (context) => _stateOf(context, empty: true)),
           ),
-          AsyncValue(:final value?) => _pager(
-            context,
-            value,
-            // The ⋯ of an own Reel only boosts it.
-            menuless: ref.watch(signedInViewerProvider).value,
-          ),
+          AsyncValue(:final value?) => _pager(context, value),
           AsyncError() => onDark(
             Builder(builder: (context) => _stateOf(context, empty: false)),
           ),
@@ -517,12 +516,34 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (!_held) unawaited(_play.repeat());
   }
 
-  Widget _pager(
-    BuildContext context,
-    List<Reel> reels, {
-    SignedInViewer? menuless,
+  /// Whether [reel] is, or may be, the viewer's own: true while who is signed
+  /// in is still being read, false once that read failed. An own Reel draws
+  /// no Follow (the server refuses following oneself), and its ⋯ only boosts
+  /// it.
+  static bool _mineOrUnread(Reel reel, AsyncValue<SignedInViewer> viewer) {
+    if (!viewer.hasValue) return !viewer.hasError;
+    return viewer.requireValue.owns(reel.designer);
+  }
+
+  /// An own Reel's ⋯ offers only Boost Reel, so where the viewer cannot
+  /// boost it has no ⋯ at all, and no Reel has one while who is signed in is
+  /// still being read (it could be the viewer's own).
+  static bool _withoutMenu(
+    Reel reel,
+    AsyncValue<SignedInViewer> viewer, {
+    required bool buy,
   }) {
+    if (!_mineOrUnread(reel, viewer)) return false;
+    final who = viewer.value;
+    return who == null || !(who.canAdvertise && buy);
+  }
+
+  Widget _pager(BuildContext context, List<Reel> reels) {
     final l10n = context.l10n;
+    final viewer = ref.watch(signedInViewerProvider);
+    final buy =
+        ref.capabilityAllows(Capability.adsMedia) &&
+        ref.capabilityAllows(Capability.buyPromotion);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncDuration(reels);
@@ -558,8 +579,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             authorImage: seedMediaImageOrNull(reel.avatarAsset),
             caption: reel.caption,
             audioLabel: l10n.reelsOriginalAudio(reel.displayName),
+            // No Follow on an own Reel, or before it is known whose it is.
             following:
-                _followed.contains(reel.designer) || _tab == ReelsTab.following,
+                _followed.contains(reel.designer) ||
+                _tab == ReelsTab.following ||
+                _mineOrUnread(reel, viewer),
             lookLabel: reel.lookLabel,
             likeCount: formatCount(reel.likes),
             commentCount: formatCount(reel.comments),
@@ -629,12 +653,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
-            // An own Reel has a ⋯ only where it can be boosted.
-            onMenu:
-                menuless != null &&
-                    menuless.owns(reel.designer) &&
-                    !(menuless.canAdvertise &&
-                        ref.capabilityAllows(Capability.buyPromotion))
+            onMenu: _withoutMenu(reel, viewer, buy: buy)
                 ? null
                 : () => unawaited(_menu(reel)),
             onToggleSound: () => setState(() => _muted = !_muted),

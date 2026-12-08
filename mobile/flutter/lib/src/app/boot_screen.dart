@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How long the silent restore may run before the boot frame admits a
@@ -26,11 +27,19 @@ const double _kSpinnerSlot = 20;
 /// frame, so the hand-over shows no flash and a signed-out boot never flashes
 /// C1 chrome.
 class BootScreen extends StatefulWidget {
-  const BootScreen({this.restoring = true, super.key});
+  const BootScreen({
+    this.restoring = true,
+    this.unreachable = false,
+    super.key,
+  });
 
   /// False once the session restore has landed and the splash is only
   /// finishing its animation: the spinner is never admitted then.
   final bool restoring;
+
+  /// The server's capabilities report could not be read and no answer is
+  /// kept from an earlier run: the retry state in place of the mark.
+  final bool unreachable;
 
   @override
   State<BootScreen> createState() => _BootScreenState();
@@ -58,6 +67,21 @@ class _BootScreenState extends State<BootScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
+    if (widget.unreachable) {
+      return Scaffold(
+        backgroundColor: colors.bgGround,
+        body: const SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+                child: CapabilityRetryMessage(),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: colors.bgGround,
       body: Center(
