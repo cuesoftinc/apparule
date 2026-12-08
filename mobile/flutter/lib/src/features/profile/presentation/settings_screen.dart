@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
@@ -89,7 +90,14 @@ class SettingsScreen extends ConsumerWidget {
         ),
       },
     );
-    return wide ? YouInset(child: page) : page;
+    // An iPad window: the page's Surface runs edge to edge behind the
+    // margins, one ground across the region as its sibling pages.
+    return wide
+        ? ColoredBox(
+            color: context.appColors.bgSurface,
+            child: YouInset(child: page),
+          )
+        : page;
   }
 }
 

@@ -195,6 +195,8 @@ void main() {
           expect(find.byType(FitBone), findsWidgets);
           expect(find.text('Your 3D Body'), findsOneWidget);
           expect(find.text('Retake'), findsNothing);
+          // The eyebrow claims a built body: never over the bones.
+          expect(find.text('Built from Your 2 Photos'), findsNothing);
           expect(find.byType(YourBodyStage), findsNothing);
           pending.completer.complete(BodyRepositoryFake.figmaBody);
           await tester.pump();

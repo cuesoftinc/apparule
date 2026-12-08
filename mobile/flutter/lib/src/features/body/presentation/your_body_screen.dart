@@ -130,8 +130,9 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
 
     return body.when(
       skipLoadingOnReload: true,
+      // No body is built yet: no "Built from Your 2 Photos" over bones.
       loading: () => FitScreenFrame(
-        header: _header(context, withRetake: false),
+        header: _header(context, withRetake: false, withEyebrow: false),
         bottom: const FitBone(height: 52, radius: 12),
         children: <Widget>[_YourBodyBones(drawStage: viewsServed)],
       ),
