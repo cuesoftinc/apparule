@@ -153,7 +153,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   Future<void> _post() async {
     final l10n = context.l10n;
     // The toggle's value goes out only where the toggle was drawn.
-    final snapshotOffered = ref.read(postsSnapshotAllowedProvider);
+    final snapshotOffered = ref.read(capabilitiesProvider).allowsPostsSnapshot;
     setState(() => _posting = true);
     // The gate's refusal is an answer, not a failure: it is kept out of
     // the toast and shown on the photo it names.
@@ -234,7 +234,9 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final typography = theme.extension<AppTypography>()!;
 
     // The snapshot toggle waits on the server (docs/pages.md C15).
-    final snapshotOffered = ref.watch(postsSnapshotAllowedProvider);
+    final snapshotOffered = ref.watch(
+      capabilitiesProvider.select((report) => report.allowsPostsSnapshot),
+    );
 
     // A refused photo has to leave before the post can go out.
     final canPost =

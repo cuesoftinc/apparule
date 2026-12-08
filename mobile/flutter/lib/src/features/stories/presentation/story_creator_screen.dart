@@ -143,7 +143,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
 
   /// False where the deployment takes no clips: a story is a photo.
   bool get _videoOn =>
-      ref.read(capabilitiesProvider).value?.uploadsVideo ?? true;
+      ref.read(capabilitiesProvider).allows(Capability.uploadsVideo);
 
   Future<void> _shootIfReady() async {
     if (_camera == _CameraState.ready) await _shoot();
@@ -562,7 +562,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               onPressed: null,
             ),
           ],
-          modes: <String>[l10n.storyModeStory, l10n.storyModeReel],
+          // The Reel mode only where the deployment takes Reels.
+          modes: <String>[
+            l10n.storyModeStory,
+            if (ref.capabilityAllows(Capability.reels)) l10n.storyModeReel,
+          ],
           selectedMode: 0,
           onMode: (i) {
             if (i == 1) {

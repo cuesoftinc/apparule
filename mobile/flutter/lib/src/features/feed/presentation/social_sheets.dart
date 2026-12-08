@@ -30,9 +30,9 @@ Future<void> showCreateMenu(BuildContext context) {
     final designer =
         ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
     // A row is drawn only where the deployment can take what it makes.
-    final photos = ref.capabilityOn(Capability.uploadsImages);
-    final reels = ref.capabilityOn(Capability.reels);
-    final live = ref.capabilityOn(Capability.live);
+    final photos = ref.capabilityAllows(Capability.uploadsImages);
+    final reels = ref.capabilityAllows(Capability.reels);
+    final live = ref.capabilityAllows(Capability.live);
     void go(GoRouteData route) {
       Navigator.of(sheet).pop();
       if (context.mounted) unawaited(route.push<void>(context));

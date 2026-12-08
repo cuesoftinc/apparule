@@ -20,6 +20,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -200,13 +201,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final showRecent =
         _searchFocus.hasFocus && _recent.isNotEmpty && _search.text.isEmpty;
 
+    // The Reels and Live result tabs only where the deployment runs them.
+    final scopes = <_Scope>[
+      for (final scope in _Scope.values)
+        if ((scope != _Scope.reels || ref.capabilityOn(Capability.reels)) &&
+            (scope != _Scope.live || ref.capabilityOn(Capability.live)))
+          scope,
+    ];
+    final scope = scopes.contains(_scope) ? _scope : _Scope.top;
     final labels = searching
         ? <String>[
-            l10n.discoverChipTop,
-            l10n.discoverChipLooks,
-            l10n.discoverChipDesigners,
-            l10n.discoverChipReels,
-            l10n.discoverChipLive,
+            for (final scope in scopes)
+              switch (scope) {
+                _Scope.top => l10n.discoverChipTop,
+                _Scope.looks => l10n.discoverChipLooks,
+                _Scope.designers => l10n.discoverChipDesigners,
+                _Scope.reels => l10n.discoverChipReels,
+                _Scope.live => l10n.discoverChipLive,
+              },
           ]
         : <String>[
             l10n.discoverChipFitsYou,
@@ -217,7 +229,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             l10n.discoverChipAsoOke,
             l10n.discoverChipLagos,
           ];
-    final selected = searching ? <int>{_scope.index} : _filters.chipSelection;
+    final selected = searching
+        ? <int>{scopes.indexOf(scope)}
+        : _filters.chipSelection;
 
     final framed = !context.windowClass.isCompact;
     final failed =
@@ -246,7 +260,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           rail: rail.requireValue,
           query: _query,
           filters: _filters,
-          scope: _scope,
+          scope: scope,
           onClear: _clearFilters,
         ),
       );
@@ -330,7 +344,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   selected: selected,
                   onToggle: (i) => setState(() {
                     if (searching) {
-                      _scope = _Scope.values[i];
+                      _scope = scopes[i];
                     } else {
                       _filters = _filters.tapChip(i);
                     }
@@ -422,9 +436,7 @@ class _DiscoverSkeleton extends StatelessWidget {
 }
 
 /// The phone's three 172 high columns, or the iPad frames' 3 or 4 squarer ones.
-SliverGridDelegate _gridDelegateOf(
-  BuildContext context,
-) {
+SliverGridDelegate _gridDelegateOf(BuildContext context) {
   final windowClass = context.windowClass;
   if (windowClass.isCompact) {
     return photoGridDelegate(columns: 3, tileHeight: 172);
@@ -498,8 +510,12 @@ class _Results extends ConsumerWidget {
     if (!searching) {
       if (posts.isEmpty) return empty();
       return scroll(<Widget>[
-        head(l10n.discoverRunwaysTitle, action: true),
-        SliverToBoxAdapter(child: _Rail(cards: rail)),
+        // The rail closes up when nothing is on (no live on this
+        // deployment and no event ahead).
+        if (rail.isNotEmpty) ...<Widget>[
+          head(l10n.discoverRunwaysTitle, action: true),
+          SliverToBoxAdapter(child: _Rail(cards: rail)),
+        ],
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),

@@ -215,8 +215,8 @@ List<Override> fakeRepositoryOverrides({
               )),
   ),
   if (apiAuth)
-    capabilitiesProvider.overrideWith(
-      (ref) => fetchCapabilities(ref.watch(apiClientProvider)),
+    capabilitiesSourceProvider.overrideWith(
+      (ref) => ApiCapabilitiesSource(ref.watch(apiClientProvider)),
     ),
   if (apiAuth)
     authProvidersProvider.overrideWith(
@@ -225,10 +225,6 @@ List<Override> fakeRepositoryOverrides({
         // ignore: avoid_redundant_argument_values, an unset define hides nothing.
         hidden: const String.fromEnvironment('HIDE_SIGN_IN_PROVIDERS'),
       ),
-    ),
-  if (apiAuth)
-    postsSnapshotAllowedProvider.overrideWith(
-      (ref) => postsSnapshotAllowed(ref.watch(capabilitiesProvider)),
     ),
   ageConsentRepositoryProvider.overrideWith(
     (ref) => apiAuth

@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
@@ -119,6 +120,7 @@ class _RailHost extends ConsumerWidget {
     final persona = ref.watch(viewerPersonaProvider);
     final rail = AppSideRail(
       active: spec.active,
+      items: ref.watch(railDestinationsProvider),
       messagesUnread: ordersBadge > 0 || unreadChats > 0,
       notificationsUnread: unreadNotes,
       youImage: sampleAvatar(persona.username),

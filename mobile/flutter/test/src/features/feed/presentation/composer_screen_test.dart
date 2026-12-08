@@ -16,17 +16,15 @@ import 'package:apparule/src/features/measurements/data/measurement_repository_f
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily, Override;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
+import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/stub_dio.dart';
 
 /// C15 — the designer post composer (canvas 551:2866 / 551:4152 / 552:2):
 /// the empty state disarms Post and voices the media contract; adding
@@ -35,11 +33,6 @@ import '../../../../helpers/stub_dio.dart';
 /// null-locked inputs) through `runAction` — a failed publish toasts and
 /// KEEPS the draft (CLASS 4), a successful one lands the author on the
 /// feed the new post now leads.
-/// The server's capabilities report, read through [fetchCapabilities].
-final FutureProviderFamily<Capabilities, Dio> _report =
-    FutureProvider.family<Capabilities, Dio>(
-      (ref, dio) => fetchCapabilities(dio),
-    );
 
 void main() {
   const caption = 'Agbada set — brocade, relaxed fit.';
@@ -455,49 +448,34 @@ void main() {
       'is absent and the post carries no snapshot (store build)', (
     tester,
   ) async {
-    // The report api/common answers today: no posts_snapshot key.
-    final adapter = StubAdapter(
-      (options, _) => options.path == '/api/v1/capabilities'
-          ? stubJson(200, <String, bool>{
-              'uploads_images': true,
-              'uploads_video': true,
-              'reels': true,
-              'live': true,
-              'ads_media': true,
-              'realtime': true,
-            })
-          : stubJson(404, <String, String>{'error': 'not_found'}),
-    );
-    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
-      ..httpClientAdapter = adapter;
-    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
-    await bootToComposer(
-      tester,
-      postRepository: postRepository,
-      overrides: <Override>[
-        // The capabilities report's answer (its wiring is in
-        // posts_snapshot_capability_test.dart).
-        postsSnapshotAllowedProvider.overrideWith(
-          (ref) => ref.watch(_report(dio)).value?.postsSnapshot ?? false,
-        ),
-      ],
-    );
+    for (final report in <Override>[
+      // The report api/common answers today: no posts_snapshot key.
+      capabilitiesAre(Capabilities.all),
+      // A cached yes the server has not repeated this session.
+      capabilitiesAre(
+        const Capabilities(postsSnapshot: true),
+        confirmed: false,
+      ),
+    ]) {
+      final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
+      await bootToComposer(
+        tester,
+        postRepository: postRepository,
+        overrides: <Override>[report],
+      );
 
-    expect(
-      adapter.requests.map((r) => r.options.path),
-      contains('/api/v1/capabilities'),
-    );
-    expect(find.text('Attach Measurement Snapshot'), findsNothing);
-    expect(find.byType(AppSwitch), findsNothing);
+      expect(find.text('Attach Measurement Snapshot'), findsNothing);
+      expect(find.byType(AppSwitch), findsNothing);
 
-    // The seeded vault has sessions, yet nothing is attached.
-    await addPhotosAndCaption(tester);
-    await tester.tap(find.text('Post'));
-    await tester.pumpAndSettle();
-    expect(find.byType(HomeScreen), findsOneWidget);
-    final feed = await tester.runAsync(postRepository.homeFeed);
-    expect(feed!.first.caption, caption);
-    expect(feed.first.snapshotSessionId, isNull);
+      // The seeded vault has sessions, yet nothing is attached.
+      await addPhotosAndCaption(tester);
+      await tester.tap(find.text('Post'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      final feed = await tester.runAsync(postRepository.homeFeed);
+      expect(feed!.first.caption, caption);
+      expect(feed.first.snapshotSessionId, isNull);
+    }
   });
 
   testWidgets('without a profile name the alt text is left to the server, '
@@ -518,23 +496,29 @@ void main() {
   });
 
   testWidgets('the snapshot toggle appears once the server reports '
-      'posts_snapshot', (tester) async {
-    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
-      ..httpClientAdapter = StubAdapter(
-        (_, _) => stubJson(200, <String, bool>{'posts_snapshot': true}),
-      );
+      'posts_snapshot, and the post carries its value', (tester) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
+    final measurementRepository = MeasurementRepositoryFake();
     await bootToComposer(
       tester,
+      postRepository: postRepository,
+      measurementRepository: measurementRepository,
       overrides: <Override>[
-        // The capabilities report's answer (its wiring is in
-        // posts_snapshot_capability_test.dart).
-        postsSnapshotAllowedProvider.overrideWith(
-          (ref) => ref.watch(_report(dio)).value?.postsSnapshot ?? false,
-        ),
+        capabilitiesAre(const Capabilities(postsSnapshot: true)),
       ],
     );
+    final newestSessionId = await tester.runAsync(() async {
+      final sessions = await measurementRepository.vaultSessions();
+      return sessions.first.id;
+    });
 
     expect(find.text('Attach Measurement Snapshot'), findsOneWidget);
+    await addPhotosAndCaption(tester);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+
+    final feed = await tester.runAsync(postRepository.homeFeed);
+    expect(feed!.first.snapshotSessionId, newestSessionId);
   });
 
   testWidgets('keeps content clear of notch and status-bar top insets', (

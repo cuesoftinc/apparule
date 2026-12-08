@@ -41,7 +41,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    container.listen(postsSnapshotAllowedProvider, (_, _) {});
+    container.listen(capabilitiesProvider, (_, _) {});
     return container;
   }
 
@@ -89,14 +89,46 @@ void main() {
       }
       expect(Capabilities.all.postsSnapshot, isFalse);
     });
+
+    test('the cached answer keeps it', () {
+      const on = Capabilities(postsSnapshot: true);
+      expect(Capabilities.fromJson(on.toJson()), on);
+      expect(
+        Capabilities.fromJson(Capabilities.all.toJson()).postsSnapshot,
+        isFalse,
+      );
+    });
   });
 
-  group('postsSnapshotAllowedProvider', () {
+  group('CapabilityReport.allowsPostsSnapshot', () {
+    test('only an answer this session that says so offers it', () {
+      const on = Capabilities(postsSnapshot: true);
+      expect(
+        const CapabilityReport(known: on, confirmed: true).allowsPostsSnapshot,
+        isTrue,
+      );
+      // A cached answer, no answer, or an answer without it: none.
+      expect(const CapabilityReport(known: on).allowsPostsSnapshot, isFalse);
+      expect(
+        const CapabilityReport(confirmed: true).allowsPostsSnapshot,
+        isFalse,
+      );
+      expect(
+        const CapabilityReport(
+          known: Capabilities.all,
+          confirmed: true,
+        ).allowsPostsSnapshot,
+        isFalse,
+      );
+    });
+  });
+
+  group("the composer's snapshot gate", () {
     test('the fakes keep the toggle', () {
       final container = ProviderContainer(overrides: fakeRepositoryOverrides());
       addTearDown(container.dispose);
 
-      expect(container.read(postsSnapshotAllowedProvider), isTrue);
+      expect(container.read(capabilitiesProvider).allowsPostsSnapshot, isTrue);
     });
 
     test('a store build reads the one capabilities report, which says no '
@@ -105,9 +137,9 @@ void main() {
       final container = store(stub.dio);
 
       // Nothing is offered while the report is read.
-      expect(container.read(postsSnapshotAllowedProvider), isFalse);
+      expect(container.read(capabilitiesProvider).allowsPostsSnapshot, isFalse);
       await answered(stub.adapter);
-      expect(container.read(postsSnapshotAllowedProvider), isFalse);
+      expect(container.read(capabilitiesProvider).allowsPostsSnapshot, isFalse);
       // One read of the report serves every gate: no second request.
       expect(stub.adapter.requests.map((r) => r.options.path), <String>[
         '/api/v1/capabilities',
@@ -124,7 +156,7 @@ void main() {
       final container = store(stub.dio);
 
       await answered(stub.adapter);
-      expect(container.read(postsSnapshotAllowedProvider), isTrue);
+      expect(container.read(capabilitiesProvider).allowsPostsSnapshot, isTrue);
     });
 
     test('a store build that cannot read the report offers none', () async {
@@ -134,7 +166,7 @@ void main() {
       final container = store(stub.dio);
 
       await answered(stub.adapter);
-      expect(container.read(postsSnapshotAllowedProvider), isFalse);
+      expect(container.read(capabilitiesProvider).allowsPostsSnapshot, isFalse);
     });
   });
 }
