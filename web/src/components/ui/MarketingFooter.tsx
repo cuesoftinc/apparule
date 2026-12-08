@@ -5,6 +5,7 @@
 // pages.md A10's privacy/terms/clause links live in the Legal column now.
 import clsx from "clsx";
 import { ShieldCheck } from "lucide-react";
+import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import { BrandWordmark } from "./BrandWordmark";
 import { LanguageSelect } from "./LanguageSelect";
 
@@ -55,8 +56,8 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
   {
     heading: "Legal",
     links: [
-      { label: "Privacy", href: "https://privacy.cuesoft.io" },
-      { label: "Terms", href: "https://terms.cuesoft.io" },
+      { label: "Privacy", href: PRIVACY_NOTICE_URL },
+      { label: "Terms", href: TERMS_URL },
       { label: "Status", href: "https://status.cuesoft.io" },
     ],
   },

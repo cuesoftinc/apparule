@@ -188,16 +188,24 @@ class _SettingsBody extends ConsumerWidget {
                 const DesignerOnboardingRoute().push<void>(context),
           )
         else ...<Widget>[
-          AppFlatRow(
-            icon: AppIcons.sparkles,
-            title: l10n.settingsDesignerActive,
-            detail: switch (designer.payoutAccount?.kycState) {
-              KycState.verified => l10n.settingsPayoutVerifiedMeta,
-              KycState.lapsed => l10n.settingsPayoutLapsedMeta,
-              _ => l10n.settingsPayoutPendingMeta,
-            },
-            onPressed: () => const PayoutAccountRoute().push<void>(context),
-          ),
+          if (designer.payoutsAvailable)
+            AppFlatRow(
+              icon: AppIcons.sparkles,
+              title: l10n.settingsDesignerActive,
+              detail: switch (designer.payoutAccount?.kycState) {
+                KycState.verified => l10n.settingsPayoutVerifiedMeta,
+                KycState.lapsed => l10n.settingsPayoutLapsedMeta,
+                _ => l10n.settingsPayoutPendingMeta,
+              },
+              onPressed: () => const PayoutAccountRoute().push<void>(context),
+            )
+          else
+            AppFlatRow(
+              icon: AppIcons.sparkles,
+              title: l10n.settingsDesignerActive,
+              detail: l10n.settingsPayoutsUnavailableMeta,
+              chevron: false,
+            ),
           AppFlatRow(
             icon: AppIcons.wallet,
             title: l10n.earningsTitle,

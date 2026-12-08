@@ -31,6 +31,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "settings",
   "signin",
   "sitemap.xml",
+  "support",
   "vault",
 ];
 

@@ -388,6 +388,77 @@ the request goes through and is logged.
 Settings: see `api/common/.env.example`. Release order is in the
 [deploy runbook](../deploy-runbook.md#34-human-proof-for-the-emailed-code).
 
+### Store review sign-in
+
+App Review and Play review must reach a working account, but Google and Apple
+sign-in need the reviewer's own account and an emailed code goes to an inbox
+the reviewer cannot read. One address may therefore sign in on the emailed-code
+screen with a fixed code.
+
+- `REVIEW_SIGNIN_EMAIL` (one plain address, not on `apparule.test`) and
+  `REVIEW_SIGNIN_CODE` (six digits, not one digit repeated or a run up or down)
+  on common, both or neither: one alone, or a bad value, stops the server from
+  starting; neither leaves the feature off, and the address is then an ordinary
+  one. The code is held only in the secret store (Doppler `apparule`, delivered
+  to the service as an environment value): the database never holds it in any
+  form, and no log line carries it or the address.
+- The code request for that address passes the same proof check (no
+  exemption: review devices run the store builds, which carry App Attest and
+  Play Integrity), the same address lock and limits, and writes the same row,
+  but the code it stores is 32 random bytes nobody holds, nothing is sent, and
+  the answer waits as long as a send takes on that instance (one of its last 32
+  sends, picked at random; 300 to 500 ms before its first). The answer and its
+  timing are those of any address. One difference stays: while Brevo is
+  failing, other addresses answer `503 email_unavailable` and this one `202`.
+- Verify takes the fixed code, compared in constant time, in place of the code
+  that was never sent: it redeems a live request of that binding as an emailed
+  code does, so it needs a request first and takes the 10-minute expiry, the cap
+  of `EMAIL_CODE_MAX_ATTEMPTS` guesses per request, the daily failure limit of
+  the binding and the verify limits of the source; a wrong guess is counted as
+  any other.
+- It opens only the one account marked `account.review_account`, which only the
+  seed writes (`make seed-sandbox` with `REVIEW_SIGNIN_EMAIL` in its
+  environment, [deploy runbook](../deploy-runbook.md#91-seeding-the-sandbox-ruling-c76)).
+  The database keeps at most one such account (`account_one_review`) and never
+  lets it be staff, an inert seed account, or linked to Google or Apple
+  (`account_review_is_plain`). Store review needs full access (App Store
+  guideline 2.1), so the account is an adult designer from the start: both
+  sides of the app can be walked. It never holds payout details and is never
+  paid out (`review_account_no_payout` refuses payout details on its designer
+  profile, a payout row for it, and marking an account that has payout
+  details); the payout form's calls answer `403 forbidden`, reason
+  `payouts_unavailable`, and `GET /me` says `designer.payouts_available: false`,
+  so the phone and the web offer it no payout setup anywhere and the form, if
+  opened by its address, says only "Payout details can't be added to this
+  account." with nothing to fill, retry or save ([pages.md B8](../pages.md));
+  its looks take no requests, as for any designer without verified payouts. The
+  fixed code never creates an account: with no account at the address, or one
+  the seed did not mark, it is a wrong guess.
+- The server refuses to start while `REVIEW_SIGNIN_EMAIL` is held by an account
+  that is not the marked one, so nobody's emailed codes stop silently; the
+  error names neither the address nor the code.
+- One audit line per use, each with its own `event`: `auth.review_signin.enabled`
+  (at start), `auth.review_signin.requested` (with the source hash),
+  `auth.review_signin.request_refused` (with the source hash; `reason`
+  `resend_gap`, `requester_limit`, `address_limit`, `source_limit`,
+  `global_limit`, `human_proof`, `malformed_binding` or `email_unavailable`),
+  `auth.review_signin.failed` (`reason` `wrong_code`; `no_live_request`, the
+  right code with no live request of that binding, never asked, expired or
+  spent; `malformed_binding`; or `verify_limit`, refused by the source's verify
+  limit before the database), `auth.review_signin.signed_in` (with the
+  account) and `auth.review_signin.refused` (the right code, but the account at
+  the address cannot sign in this way; `reason` is `no_account`, `not_marked`
+  or `suspended`). Suspending the account stops it at once.
+- Its strength is the request limits, since the code is six digits and does not
+  change by itself: the address takes at most `EMAIL_CODE_EMAIL_DAILY_LIMIT`
+  requests a day, each tried at most `EMAIL_CODE_MAX_ATTEMPTS` times, so at most
+  150 guesses a day with the defaults, which needs 8 sources (one source gets
+  about 20): about a 1 in 6,700 chance a day of finding the code. Every guess
+  that does not sign in is one `failed` or `refused` line, which the monitor in
+  the [deploy runbook](../deploy-runbook.md#101-store-review-sign-in) counts. The settings
+  stay set while an app is in review on either store; change the code after
+  each review round.
+
 ### Account deletion
 
 - `POST /api/v1/me/deletion` is the in-app delete, in one transaction: refuse
@@ -398,11 +469,72 @@ Settings: see `api/common/.env.example`. Release order is in the
   (`deletion_cancelled`). A suspended account is still refused
   (`account_disabled`).
 - The retention sweep acts only on a deletion requested 30 or more days ago
-  and settled (last order terminal, payouts settled). It first revokes the
+  and settled (last order terminal, payouts settled). A report never holds
+  it back, whoever filed it: what a review needs is left in place instead
+  (below), so no one can delay another person's deletion by reporting them. It first revokes the
   Apple authorization if the account holds one and clears the stored token;
   an account whose revocation fails, or where Apple is not configured, waits
-  for the next run and the sweep reports it. Then it deletes or anonymises,
-  and clears `apple_sub`.
+  for the next run and the sweep reports it. Then, one account per
+  transaction so an account that cannot go holds back only itself
+  (`api/common/internal/sweep/account_purge.go`):
+  - For every account: its hosted events (by the account or its designer
+    profile), its personal workspace (vault, captures, measurements) and the
+    notifications in other people's records that name it go, and the
+    messages it sent are tombstoned. Notifications name their actor and
+    reports their subject's owner by account id (`actor_account_id`,
+    `subject_account_id`, migration 0075), so a rename hides nothing; rows
+    from before that migration match on the username.
+  - Reports someone else made about the account or its content (its posts,
+    comments, stories, messages, live streams, campaigns, and the events it
+    made or hosts) stay, marked `subject_erased` (migration 0076). For its
+    review each keeps its preview (the person's name and words) and its
+    subject's evidence hold keeps its copies and messages for at most 30 days
+    from the report (`EvidenceHoldDays`), open or closed, though the live row
+    the report names (a post, an event, a stream) goes with the account. The
+    preview is blanked (`ScrubErasedReports`) 30 days after the report even
+    while it is still open, and sooner once the report is closed and no
+    evidence is held on its subject: by the purge for a report already closed,
+    when staff close the report, and by the daily `social_retention` pass once
+    the hold ends.
+    A report filed while the purge runs reads its subject again after its
+    insert holds the account row, so it is refused once the subject is gone
+    and can't store what the purge erased; one filed afterwards finds nothing.
+  - A hold made for a report the account filed passes to another report on
+    the same subject; one no other report needs goes with its copies, as the
+    account's own reports do.
+  - Every file the account owns is deleted from the store once the
+    transaction commits, read before its rows go (`ownedObjects`): capture
+    photos and exports, post images, posters, Reel files and sources,
+    stories, every upload (message photos, event, live and ad covers), live
+    recordings and the copies the upload gate held for its appeal.
+  - An account no order and no paid sponsored post names is deleted, and
+    every row that references it goes with it (`ON DELETE CASCADE`, or the
+    link cleared where the row is someone else's).
+  - An account an order, a paid campaign or a staff action on a report
+    (`report.actioned_by`) names is anonymised, so the report keeps who acted
+    on it: every row a
+    foreign key ties to it or its designer profile goes as a deletion would
+    take it, read from the catalogue; the account, designer profile and paid
+    campaigns stay as Deleted user rows. Every column of the account and the
+    profile is reset (`AnonymousAccount`, `AnonymousDesigner`) except the id
+    and the date the account was made, which the profile and the suspension
+    that refuses every sign-in take too, and
+    `TestEveryAccountColumnIsAnonymisedOrKept` fails on a column in neither
+    list; a paid campaign keeps its money fields and loses its name,
+    creative and audience. An order the account placed keeps its amounts,
+    dates, status and the country it was sent to, and loses the recipient,
+    phone and address, the whole measurement copy (values, method and date),
+    the notes, the tracking number and the dispute's words (`AnonymousOrder`; `KeptOrderColumns` gives why
+    each other column stays, and the same test holds it). An order it sold
+    keeps the customer's details, which are the customer's. Payouts, ad
+    charges, receipts and ledger lines read back unchanged. `KeptReferences`
+    lists the references kept on purpose; a new reference with no delete rule
+    fails `TestEveryReferenceToAnAccountHasADeleteRule`.
+  - Payment provider events (`provider_event`) never hold the payer: a
+    webhook is stored and handed to `commerce` with its money fields only
+    (`repository.ProviderEventFields`), and the daily sweep cuts any older
+    row down to them.
+  - `apple_sub` is cleared either way.
 
 ## 3. Sequences
 
@@ -472,27 +604,27 @@ sequenceDiagram
 
 ## 4. Errors & edge cases
 
-| Case                                                                                                               | Behaviour                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Consent screen dismissed (Google or Apple)                                                                         | redirect to `/signin?error=access_denied`; the sign-in page shows a short notice                                                                                                                                                                                                                                                                                               |
-| Expired or reused state                                                                                            | `/signin?error=` with a retry notice; state records are single use                                                                                                                                                                                                                                                                                                             |
-| Handoff replayed or expired                                                                                        | `401 handoff_invalid`; the callback page offers "Back to sign in"                                                                                                                                                                                                                                                                                                              |
-| Exchange hits a server error or the network drops                                                                  | retried with backoff on the same handoff before an error is shown                                                                                                                                                                                                                                                                                                              |
-| Google account without a verified email                                                                            | rejected at the callback                                                                                                                                                                                                                                                                                                                                                       |
-| Apple shares no verified email and no account is linked                                                            | a new account keyed on the Apple ID, with no email stored                                                                                                                                                                                                                                                                                                                      |
-| Apple ID already linked to a different account                                                                     | `/signin?error=account_conflict`; never merged silently                                                                                                                                                                                                                                                                                                                        |
-| Apple identity token with a bad signature, wrong audience or issuer, expired, or the wrong nonce                   | refused; `/signin?error=sso_failed`                                                                                                                                                                                                                                                                                                                                            |
-| Apple private-relay address                                                                                        | never stored and never used to link an existing account                                                                                                                                                                                                                                                                                                                        |
-| Account is `deletion_pending`                                                                                      | sign-in succeeds and cancels the deletion, with a notice                                                                                                                                                                                                                                                                                                                       |
-| Account is suspended                                                                                               | `/signin?error=account_disabled` (code verify: `403`)                                                                                                                                                                                                                                                                                                                          |
-| Emailed code wrong, expired, replayed, or sent with another binding                                                | `401 code_invalid`; a new code can be requested                                                                                                                                                                                                                                                                                                                                |
-| Too many code requests                                                                                             | `429 rate_limited` with `Retry-After`                                                                                                                                                                                                                                                                                                                                          |
-| Emailed code request with no proof, a wrong or reused one, from an app the platform does not vouch for (`enforce`) | `403 human_proof_required`; web reloads its check, the app is asked to update; Google and Apple sign-in still work                                                                                                                                                                                                                                                             |
-| The proof could not be checked (Google or Cloudflare unreachable)                                                  | `503 human_proof_unavailable`; try again in a few minutes                                                                                                                                                                                                                                                                                                                      |
-| iPhone key or challenge the API does not know                                                                      | `403 human_proof_required` with `details.reason` `key_unknown` or `challenge_expired`; the app registers a new key or asks for a new challenge once                                                                                                                                                                                                                            |
-| Apple cannot be reached at the final sweep                                                                         | the account waits for the next sweep; the sweep reports it                                                                                                                                                                                                                                                                                                                     |
-| In-app browsers blocking popups (IG/Twitter webviews)                                                              | no popup is used: the flow is full-page redirects                                                                                                                                                                                                                                                                                                                              |
-| Account deletion                                                                                                   | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions); signing in within 30 days cancels it; after 30 days the sweep hard-deletes ACCOUNT + vault per retention rules, once the last order is terminal and payouts settle |
+| Case                                                                                                               | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Consent screen dismissed (Google or Apple)                                                                         | redirect to `/signin?error=access_denied`; the sign-in page shows a short notice                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Expired or reused state                                                                                            | `/signin?error=` with a retry notice; state records are single use                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Handoff replayed or expired                                                                                        | `401 handoff_invalid`; the callback page offers "Back to sign in"                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Exchange hits a server error or the network drops                                                                  | retried with backoff on the same handoff before an error is shown                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Google account without a verified email                                                                            | rejected at the callback                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Apple shares no verified email and no account is linked                                                            | a new account keyed on the Apple ID, with no email stored                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Apple ID already linked to a different account                                                                     | `/signin?error=account_conflict`; never merged silently                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Apple identity token with a bad signature, wrong audience or issuer, expired, or the wrong nonce                   | refused; `/signin?error=sso_failed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Apple private-relay address                                                                                        | never stored and never used to link an existing account                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Account is `deletion_pending`                                                                                      | sign-in succeeds and cancels the deletion, with a notice                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Account is suspended                                                                                               | `/signin?error=account_disabled` (code verify: `403`)                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Emailed code wrong, expired, replayed, or sent with another binding                                                | `401 code_invalid`; a new code can be requested                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Too many code requests                                                                                             | `429 rate_limited` with `Retry-After`                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Emailed code request with no proof, a wrong or reused one, from an app the platform does not vouch for (`enforce`) | `403 human_proof_required`; web reloads its check, the app is asked to update; Google and Apple sign-in still work                                                                                                                                                                                                                                                                                                                                                                                      |
+| The proof could not be checked (Google or Cloudflare unreachable)                                                  | `503 human_proof_unavailable`; try again in a few minutes                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| iPhone key or challenge the API does not know                                                                      | `403 human_proof_required` with `details.reason` `key_unknown` or `challenge_expired`; the app registers a new key or asks for a new challenge once                                                                                                                                                                                                                                                                                                                                                     |
+| Apple cannot be reached at the final sweep                                                                         | the account waits for the next sweep; the sweep reports it                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| In-app browsers blocking popups (IG/Twitter webviews)                                                              | no popup is used: the flow is full-page redirects                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Account deletion                                                                                                   | blocked while money is in flight: any non-terminal order (either role) or unsettled payout → `409 account_has_active_orders`; otherwise account enters `deletion_pending` (no new social/commerce actions); signing in within 30 days cancels it; after 30 days, once the last order is terminal and payouts settle, the sweep deletes the account, whatever reports name it, or anonymises it when an order, a paid sponsored post or a staff action on a report names it (see Account deletion above) |
 
 ## 5. Screen inventory impact **[flags removals]**
 
@@ -515,3 +647,5 @@ Events: `auth_signin_completed`, `auth_signin_failed`, `consent_recorded{documen
 - [ ] An emailed code works once, expires after 10 minutes and is spent after too many wrong tries
 - [ ] Code requests are rate limited per address and per source
 - [ ] Deleting the account revokes Apple first and a deleted account cannot sign in
+- [ ] The fixed review code opens only the marked review account, only after a code request, under the limits of any code
+- [ ] The review account is a designer with no payout details, and every refused request or guess at its address is one audit line

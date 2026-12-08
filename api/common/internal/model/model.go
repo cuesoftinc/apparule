@@ -82,6 +82,8 @@ func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
 type DesignerFlags struct {
 	Enabled     bool `json:"enabled"`
 	KYCComplete bool `json:"kyc_complete"`
+	// PayoutsAvailable is false for an account the API never pays (the store review account).
+	PayoutsAvailable bool `json:"payouts_available"`
 }
 
 // Sign-in methods an account is keyed on.
@@ -358,9 +360,10 @@ type SnapshotValue struct {
 	ValueCM float64 `json:"value_cm"`
 }
 
+// SnapshotValues is an order's measurement copy; an erased copy has no method or date.
 type SnapshotValues struct {
-	Method       string          `json:"method"`
-	MeasuredAt   time.Time       `json:"measured_at"`
+	Method       string          `json:"method,omitempty"`
+	MeasuredAt   time.Time       `json:"measured_at,omitzero"`
 	Measurements []SnapshotValue `json:"measurements"`
 }
 
@@ -459,6 +462,8 @@ type ThreadMessage struct {
 type Actor struct {
 	Username  string  `json:"username"`
 	AvatarURL *string `json:"avatar_url"`
+	// AccountID is the account that acted, stored beside the row and never sent.
+	AccountID string `json:"-"`
 }
 
 type Notification struct {

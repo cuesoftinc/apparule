@@ -632,33 +632,44 @@ class _SnapshotCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpaceTokens.s12),
-          for (final measurement in order.snapshot.measurements)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      humanizeMeasureName(measurement.name),
-                      style: typography.body.copyWith(
-                        color: colors.textSecondary,
+          if (order.snapshot.measurements.isEmpty) ...<Widget>[
+            Text(
+              l10n.orderSnapshotEmpty,
+              style: typography.body.copyWith(color: colors.textPrimary),
+            ),
+            Text(
+              l10n.orderSnapshotEmptyDetail,
+              style: typography.caption.copyWith(color: colors.textSecondary),
+            ),
+          ] else ...<Widget>[
+            for (final measurement in order.snapshot.measurements)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        humanizeMeasureName(measurement.name),
+                        style: typography.body.copyWith(
+                          color: colors.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    formatCm(measurement.valueCm),
-                    style: typography.bodyStrong.copyWith(
-                      color: colors.textPrimary,
-                      fontFeatures: tnum,
+                    Text(
+                      formatCm(measurement.valueCm),
+                      style: typography.bodyStrong.copyWith(
+                        color: colors.textPrimary,
+                        fontFeatures: tnum,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+            Text(
+              l10n.orderSnapshotFrozen(formatDayMonth(order.createdAt)),
+              style: typography.caption.copyWith(color: colors.textSecondary),
             ),
-          Text(
-            l10n.orderSnapshotFrozen(formatDayMonth(order.createdAt)),
-            style: typography.caption.copyWith(color: colors.textSecondary),
-          ),
+          ],
         ],
       ),
     );

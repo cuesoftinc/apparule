@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useAuth } from "@/auth/AuthContext";
+import { rememberReturnPath, safeReturnPath } from "@/lib/return-path";
 import { AppleMark } from "@/components/icons/AppleMark";
 import { Spinner } from "@/components/ui/Spinner";
 
@@ -37,9 +38,10 @@ export function AppleAuthButton({
     if (loading || disabled) return;
     setLoading(true);
     setNotice(null);
+    rememberReturnPath(redirectTo);
     const result = await signInWithApple();
     if (result.ok) {
-      router.push(redirectTo);
+      router.push(safeReturnPath(redirectTo));
       return; // keep the loading state through the navigation
     }
     if (result.code === "redirecting") {
