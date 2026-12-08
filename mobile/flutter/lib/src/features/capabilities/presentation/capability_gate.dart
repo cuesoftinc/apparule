@@ -24,6 +24,7 @@ extension CapabilityCopy on Capability {
     Capability.live => AppIcons.radio,
     Capability.adsMedia => AppIcons.megaphone,
     Capability.realtime => AppIcons.radio,
+    Capability.buyPromotion => AppIcons.megaphone,
     Capability.tryOnRender => AppIcons.tryOn,
     Capability.bodyViews => AppIcons.tryOn,
   };
@@ -35,6 +36,7 @@ extension CapabilityCopy on Capability {
     Capability.live => 'Live isn’t available yet',
     Capability.adsMedia => 'Ads aren’t available yet',
     Capability.realtime => 'Live updates aren’t available yet',
+    Capability.buyPromotion => 'Boosting posts isn’t available',
     Capability.tryOnRender => 'Try-on previews aren’t available yet',
     Capability.bodyViews => '3D body views aren’t available yet',
   };
@@ -48,6 +50,7 @@ extension CapabilityCopy on Capability {
     Capability.adsMedia =>
       'Your existing campaigns and receipts stay as they are.',
     Capability.realtime => 'New messages show up when you open them.',
+    Capability.buyPromotion => 'Your existing campaigns stay as they are.',
     Capability.tryOnRender =>
       'The fit read on your measurements works as usual.',
     Capability.bodyViews => 'Your measurements work as usual.',
@@ -146,7 +149,8 @@ class CapabilityUnavailable extends StatelessWidget {
 /// behind the gate loads nothing. A gate that reads what exists fails open
 /// (see [CapabilityReport.shows]); a [create] gate, in front of a screen that
 /// makes something new, fails closed and draws the bare ground until the
-/// server's first answer of the session lands.
+/// server's first answer of the session lands. A part that
+/// [Capability.failsClosed] (buying promotion) is always gated as [create].
 class CapabilityGate extends ConsumerWidget {
   const CapabilityGate({
     required this.capability,
@@ -164,10 +168,11 @@ class CapabilityGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final report = ref.watch(capabilitiesProvider);
-    if (create ? report.allows(capability) : report.shows(capability)) {
+    final closed = create || capability.failsClosed;
+    if (closed ? report.allows(capability) : report.shows(capability)) {
       return child;
     }
-    if (create && (report.known?.has(capability) ?? true)) {
+    if (closed && (report.known?.has(capability) ?? true)) {
       // Not answered this session: the bare ground while the first read
       // runs, then a way to try again if it failed.
       if (!report.settled) {

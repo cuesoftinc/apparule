@@ -147,8 +147,10 @@ paths:
   /api/v1/capabilities:
     get:
       tags: [system]
-      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime, try-on renders, body views), so a client hides an entry point that would answer capability_unavailable
+      summary: Say which optional parts this deployment runs (uploads, video, Reels, live, ad creatives, realtime, buying promotion, try-on renders, body views), so a client hides an entry point that would answer capability_unavailable
       security: []
+      parameters:
+        - { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build of the app; buy_promotion is then true only when PROMOTION_PURCHASE_STORES lists that store. It never turns another part on or off. The response varies on it (Vary: X-Apparule-Store)" }
       responses:
         "200":
           description: "Booleans only, no settings, derived from the deployment's configuration at start and never from a client; cacheable for a minute (Cache-Control public, max-age=60). A part that is off answers 503 capability_unavailable with details.capability naming it."
@@ -156,7 +158,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, try_on_render, body_views]
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views]
                 properties:
                   uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
                   uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
@@ -164,6 +166,7 @@ paths:
                   live: { type: boolean, description: "Going live: a live channel provider answers" }
                   ads_media: { type: boolean, description: "Ad creatives: api/moderation checks them" }
                   realtime: { type: boolean, description: "Sockets: api/realtime is configured; apps poll without it" }
+                  buy_promotion: { type: boolean, description: "Buying a boost or campaign (new campaign, pay, add budget): ads_media, and for a store build its store listed in PROMOTION_PURCHASE_STORES; false hides every buy entry point while existing campaigns show their status and results read-only" }
                   try_on_render: { type: boolean, description: "A look's draped render on Try On (render_url); false on every deployment until a service stores renders" }
                   body_views: { type: boolean, description: "The rendered views of a person's own body (a session's views); false on every deployment until a service stores them" }
   /api/v1/auth/sso/exchange:
@@ -463,7 +466,9 @@ paths:
       tags: ["notifications"]
       summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen"
       x-domain: "safety-feed-glue"
-      parameters: [{"$ref": "#/components/parameters/Cursor"}]
+      parameters:
+        - {"$ref": "#/components/parameters/Cursor"}
+        - { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build; where buy_promotion is off for the client, an approved, unpaid ad's ad_review text has no \"Pay to start it\" and an ad_ended refund text names no amount. The response varies on it (Vary: X-Apparule-Store)" }
       responses:
         "200": {"description": "Page"}
   /api/v1/notifications/read:
@@ -1106,9 +1111,10 @@ paths:
       tags: ["ads"]
       summary: "Start the checkout after approval: the whole budget up front, never charged for a rejected creative; routed to Paystack or Stripe by currency"
       x-domain: "ads"
-      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}]
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}, { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build; a store not listed in PROMOTION_PURCHASE_STORES is refused with 503 capability_unavailable (buy_promotion) before any checkout opens" }]
       responses:
         "200": {"description": "Campaign with checkout", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdCheckout"}}}}
+        "503": {"description": "capability_unavailable (buy_promotion): a store build whose store may not sell promotion", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "409": {"description": "campaign_not_approved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "502": {"description": "provider_unavailable (a Stripe-only currency until Stripe keys exist)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}

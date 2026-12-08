@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -567,8 +568,11 @@ func (h *Handlers) SubmitPayoutAccount(w http.ResponseWriter, r *http.Request) {
 
 // ── Notifications ───────────────────────────────────────────────────────
 
+// Notifications is GET /api/v1/notifications; a store build's
+// X-Apparule-Store reads the list without a prompt to pay for promotion.
 func (h *Handlers) Notifications(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.Notifications(r.Context(), principal(r), paging(r))
+	w.Header().Add("Vary", capability.StoreHeader)
+	out, err := h.S.Notifications(r.Context(), principal(r), paging(r), r.Header.Get(capability.StoreHeader))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

@@ -10,7 +10,9 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the currency picker calls a currency; one it does not name reads
@@ -97,7 +99,7 @@ class AdListRow extends StatelessWidget {
 /// The campaign row on top of the detail screens: picture, name, status and
 /// the spend line. Tapping goes to [onPressed] (the detail from the review
 /// screens), or nothing on the detail itself.
-class CampaignHeaderRow extends StatelessWidget {
+class CampaignHeaderRow extends ConsumerWidget {
   const CampaignHeaderRow({
     required this.campaign,
     this.onPressed,
@@ -110,11 +112,16 @@ class CampaignHeaderRow extends StatelessWidget {
   final String? spendLine;
 
   @override
-  Widget build(BuildContext context) => CampaignRow(
+  Widget build(BuildContext context, WidgetRef ref) => CampaignRow(
     name: campaign.name,
     status: campaignRowStatus(campaign.status),
     statusLabel: campaignStatusLabel(campaign),
-    spendLine: spendLine ?? campaignSpendLine(campaign),
+    spendLine:
+        spendLine ??
+        campaignSpendLine(
+          campaign,
+          buy: ref.capabilityAllows(Capability.buyPromotion),
+        ),
     image: campaignImage(campaign),
     onPressed: onPressed,
   );

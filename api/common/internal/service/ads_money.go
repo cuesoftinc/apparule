@@ -393,7 +393,7 @@ func (s *Services) settleAdRefund(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	}
 	shown := adMoney(m.AdAmount.Amount+vatOf(m.AdVat), m.AdAmount.Currency)
 	return notify(ctx, tx, note{To: c.AccountID, Kind: "ad_ended", PayloadRef: c.ID, RefKind: "campaign", Money: m.AdAmount,
-		Text: fmt.Sprintf("%s of unspent budget was refunded for %s", shown, c.Name), Email: true})
+		Text: ads.Refunded(shown, c.Name), Email: true})
 }
 
 // ── commerce's word on a campaign (ads.campaign_state) ──────────────────

@@ -28,7 +28,8 @@ GoRouteData notificationRoute(AppNotification notification) =>
       NotificationKind.liveStarted => LiveViewerRoute(
         id: notification.payloadRef,
       ),
-      // Ad kinds open the campaign the payload names.
+      // Ad kinds open the campaign the payload names; Campaign Detail shows
+      // Campaign Review while the campaign is still at review.
       NotificationKind.adReview ||
       NotificationKind.adBudgetUsed ||
       NotificationKind.adEnded => AdsCampaignRoute(id: notification.payloadRef),

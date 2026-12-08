@@ -6,6 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -99,14 +101,21 @@ func notify(ctx context.Context, tx pgx.Tx, n note) error {
 		if n.Money != nil {
 			msg["money"] = n.Money
 		}
+		// A push lands on the store builds too: never a prompt to pay for
+		// promotion or an ad amount there; the email keeps the full line.
+		if push := ads.StoreText(n.Kind, n.Text); push != n.Text {
+			msg["push_text"] = push
+		}
 		return repository.Enqueue(ctx, tx, kafka.EventNotificationsCreated, n.To, msg)
 	})
 }
 
-// Notifications is the activity sheet (C10/B-activity). A held account (13
-// to 17, no parent's approval) lists only its parent approval notices, which
-// its Parent Approval screen shows.
-func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging) (any, error) {
+// Notifications is the activity sheet (C10/B-activity) as the client asking
+// reads it: store is its capability.StoreHeader, and a client that may not buy
+// promotion is never told to pay for it or shown an ad amount. A held account
+// (13 to 17, no parent's approval) lists only its parent approval notices,
+// which its Parent Approval screen shows.
+func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging, store string) (any, error) {
 	kinds := repository.VisibleKinds
 	if p != nil && p.AwaitingParent() {
 		kinds = repository.ParentConsentKinds
@@ -117,8 +126,12 @@ func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging) (
 		list, err = repository.ListNotifications(ctx, tx, p.AccountID, kinds, pg.Offset, pg.Limit+1)
 		return err
 	})
+	buy := s.CapabilityReportFor(store).Has(capability.BuyPromotion)
 	for i := range list {
 		list[i].ThumbURL = s.thumb(ctx, list[i].ThumbKey)
+		if !buy {
+			list[i].Text = ads.StoreText(list[i].Kind, list[i].Text)
+		}
 	}
 	return page(list, pg), err
 }

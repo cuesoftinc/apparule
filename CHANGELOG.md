@@ -207,6 +207,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Store builds offer no boost or ad purchase; the web still sells them.
+- Store builds show existing campaigns and results read only.
+- Store build notifications and pushes name no ad amount or payment prompt.
 - The app reads the signed-in account from the API, never a sample persona.
 - Ads, Boost, Go Live and Everyone stories open only to adult designers.
 - Ads and boosts reach the account’s own country, never an assumed one.
@@ -541,6 +544,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Web Campaign Review result titles use Title Case like the app.
+- Ad refund notices in USD, GBP or EUR now reach push and email.
 - Landing hero fills the first screen with the nav floating over it.
 - Landing nav keeps its links and Get the App on screen at large text.
 - Deleting a designer who bought a boost now finishes.

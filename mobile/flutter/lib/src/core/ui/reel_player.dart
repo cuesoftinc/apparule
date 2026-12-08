@@ -105,6 +105,8 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onRepost;
   final VoidCallback? onShare;
   final VoidCallback? onSave;
+
+  /// The ⋯; null leaves it out.
   final VoidCallback? onMenu;
   final VoidCallback? onToggleSound;
   final AppPlatform? platform;
@@ -277,12 +279,13 @@ class ReelPlayer extends StatelessWidget {
                   onPressed: onSave,
                   semanticLabel: saved ? 'Remove from saved' : 'Save',
                 ),
-                MediaAction(
-                  kind: MediaActionKind.menu,
-                  layout: MediaActionLayout.rail,
-                  onPressed: onMenu,
-                  semanticLabel: 'More options',
-                ),
+                if (onMenu != null)
+                  MediaAction(
+                    kind: MediaActionKind.menu,
+                    layout: MediaActionLayout.rail,
+                    onPressed: onMenu,
+                    semanticLabel: 'More options',
+                  ),
               ],
             ),
           ),

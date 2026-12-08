@@ -12,8 +12,10 @@ import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -84,6 +86,18 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Whether Settings lists Ads: for an advertiser (an adult designer), and in
+/// a store build that may
+/// not sell promotion only once the designer has a campaign to look at (the
+/// list there leaves drafts out, so a draft alone does not count).
+bool _showsAds(WidgetRef ref) {
+  if (!(ref.watch(signedInViewerProvider).value?.canAdvertise ?? false)) {
+    return false;
+  }
+  if (ref.capabilityAllows(Capability.buyPromotion)) return true;
+  return ref.watch(adsCampaignsProvider).value?.isNotEmpty ?? false;
 }
 
 class _SettingsBody extends ConsumerWidget {
@@ -229,11 +243,13 @@ class _SettingsBody extends ConsumerWidget {
             onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
-        if (ref.watch(signedInViewerProvider).value?.canAdvertise ?? false)
+        if (_showsAds(ref))
           AppFlatRow(
             icon: AppIcons.megaphone,
             title: 'Ads',
-            detail: 'Campaigns, budgets and receipts',
+            detail: ref.capabilityAllows(Capability.buyPromotion)
+                ? 'Campaigns, budgets and receipts'
+                : 'Your campaigns and their results',
             onPressed: () => const AdsManagerRoute().push<void>(context),
           ),
         AppFlatRow(
