@@ -217,7 +217,7 @@ class MediaUploader {
       DateTime? deadline;
       for (;;) {
         try {
-          // The upload service is a separate origin: no bearer, only the ticket.
+          // The upload service is another origin: no bearer, only the ticket.
           await _uploadDio.post<void>(
             upload['url']! as String,
             data: body(),

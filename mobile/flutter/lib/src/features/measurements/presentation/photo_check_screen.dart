@@ -188,29 +188,12 @@ class PhotoCheckView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 const SizedBox(height: AppSpaceTokens.s4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpaceTokens.s12,
-                  children: <Widget>[
-                    Expanded(
-                      child: _thumb(
-                        context,
-                        label: l10n.photoCheckFrontPhoto,
-                        bytes: frontBytes,
-                        fails: frontFails,
-                        checked: frontChecked,
-                      ),
-                    ),
-                    Expanded(
-                      child: _thumb(
-                        context,
-                        label: l10n.photoCheckSidePhoto,
-                        bytes: sideBytes,
-                        fails: sideFails,
-                        checked: sideFails,
-                      ),
-                    ),
-                  ],
+                _photos(
+                  context,
+                  gap: AppSpaceTokens.s12,
+                  frontFails: frontFails,
+                  frontChecked: frontChecked,
+                  sideFails: sideFails,
                 ),
                 const SizedBox(height: AppSpaceTokens.s12),
                 Text(
@@ -296,31 +279,13 @@ class PhotoCheckView extends StatelessWidget {
         ),
       ],
     );
-    Widget photos(double height) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpaceTokens.s16,
-      children: <Widget>[
-        Expanded(
-          child: _thumb(
-            context,
-            label: l10n.photoCheckFrontPhoto,
-            bytes: frontBytes,
-            fails: frontFails,
-            checked: frontChecked,
-            height: height,
-          ),
-        ),
-        Expanded(
-          child: _thumb(
-            context,
-            label: l10n.photoCheckSidePhoto,
-            bytes: sideBytes,
-            fails: sideFails,
-            checked: sideFails,
-            height: height,
-          ),
-        ),
-      ],
+    Widget photos(double height) => _photos(
+      context,
+      gap: AppSpaceTokens.s16,
+      frontFails: frontFails,
+      frontChecked: frontChecked,
+      sideFails: sideFails,
+      height: height,
     );
     final checkList = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -418,6 +383,44 @@ class PhotoCheckView extends StatelessWidget {
               width: AdaptiveMetrics.actionsColumnWidth(content),
               child: buttons,
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The front and side captures side by side, on every window.
+  Widget _photos(
+    BuildContext context, {
+    required double gap,
+    required bool frontFails,
+    required bool frontChecked,
+    required bool sideFails,
+    double height = 186,
+  }) {
+    final l10n = context.l10n;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: gap,
+      children: <Widget>[
+        Expanded(
+          child: _thumb(
+            context,
+            label: l10n.photoCheckFrontPhoto,
+            bytes: frontBytes,
+            fails: frontFails,
+            checked: frontChecked,
+            height: height,
+          ),
+        ),
+        Expanded(
+          child: _thumb(
+            context,
+            label: l10n.photoCheckSidePhoto,
+            bytes: sideBytes,
+            fails: sideFails,
+            checked: sideFails,
+            height: height,
           ),
         ),
       ],
