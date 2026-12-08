@@ -200,13 +200,14 @@ for (const theme of THEMES) {
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);
       const grids = await measureGrids(page);
-      // three card sets: the hero is its film alone, the scroll scenes are
-      // canvases, and the How It Works steps and the device rows sit on the
-      // columns (G3), not card grids
+      // the card set is the Marketplace tiles: the hero is its film alone,
+      // the scroll scenes are canvases, and the How It Works steps, the device
+      // rows, the For Designers features and its Sponsored tiles sit on the
+      // columns (G3 holds their lines, sizes and pictures), not card grids
       expect(
         grids.length,
         "the page has card sets to measure",
-      ).toBeGreaterThanOrEqual(3);
+      ).toBeGreaterThanOrEqual(1);
       const bad = grids.flatMap(findings);
       expect(bad).toEqual([]);
       const overflow = await page.evaluate(
@@ -229,9 +230,7 @@ test("Reduce Motion: the card grids are perfect grids too", async ({
     const grids = await measureGrids(page);
     const names = grids.map((g) => g.name);
     // the scenes freeze on their final frame: no still-frame grids replace them
-    expect(names).toEqual(
-      expect.arrayContaining(["market", "features", "sponsored"]),
-    );
+    expect(names).toEqual(expect.arrayContaining(["market"]));
     expect(names).not.toContain("stills");
     expect(names).not.toContain("phone-stills");
     expect(names).not.toContain("keyframes");

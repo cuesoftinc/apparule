@@ -1,12 +1,15 @@
 "use client";
 
 import {
+  Children,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import clsx from "clsx";
 import { FOCUS } from "./landing-type";
@@ -25,6 +28,8 @@ export function SnapRow({
   labelledBy,
   centred = false,
   row,
+  gap = "device",
+  dots = false,
   children,
   className,
 }: {
@@ -35,10 +40,15 @@ export function SnapRow({
   centred?: boolean;
   /** The row's `data-row` name: its items are like items (the geometry guard holds them to one size and top). */
   row?: string;
+  /** The space between items: the band's device gap (16, 40, 48) or its card gap (16, 20, 24). */
+  gap?: "device" | "card";
+  /** Page Dots under the row while it scrolls (§1.6: every snap row has them). */
+  dots?: boolean;
   children: ReactNode;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number } | null>(null);
   const [scrolls, setScrolls] = useState(true);
 
@@ -90,7 +100,7 @@ export function SnapRow({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   };
 
-  return (
+  const strip = (
     <div
       ref={ref}
       role={scrolls ? "region" : undefined}
@@ -105,7 +115,8 @@ export function SnapRow({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       className={clsx(
-        "-mx-(--ln-margin) -my-1 flex gap-(--ln-device-gap) px-(--ln-margin) py-1 [&>*]:shrink-0",
+        "-mx-(--ln-margin) -my-1 flex px-(--ln-margin) py-1 [&>*]:shrink-0",
+        gap === "card" ? "gap-(--ln-card-gap)" : "gap-(--ln-device-gap)",
         scrolls
           ? "snap-x snap-mandatory scroll-px-(--ln-margin) overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&>*]:snap-start"
           : "pointer-events-none overflow-visible [&>*]:pointer-events-auto",
@@ -115,6 +126,88 @@ export function SnapRow({
       )}
     >
       {children}
+    </div>
+  );
+  if (!dots) return strip;
+  return (
+    <div ref={wrap}>
+      {strip}
+      <PageDots rowRef={wrap} count={Children.count(children)} />
+    </div>
+  );
+}
+
+/**
+ * Page Dots (Figma Page Dots, as the app's AppPageDots draws it) under a snap
+ * row: one dot per item, the item resting on the margin drawn as a 24 by 8
+ * accent pill and the others as 8 px line-strong dots, 8 apart, 16 below the
+ * row. Display only: never focusable, nothing moves; it shows only while the
+ * row scrolls, and its box is always held under 744, so nothing shifts.
+ * Every snap row that scrolls has them (the geometry guard checks it).
+ */
+function PageDots({
+  rowRef,
+  count,
+}: {
+  /** An element holding the snap row the dots follow. */
+  rowRef: RefObject<HTMLElement | null>;
+  count: number;
+}) {
+  const [page, setPage] = useState(0);
+  const [scrolls, setScrolls] = useState(true);
+
+  useEffect(() => {
+    const row = rowRef.current?.querySelector<HTMLElement>("[data-snap-row]");
+    if (!row) return;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const max = row.scrollWidth - row.clientWidth;
+      setScrolls(max > 1);
+      const item = row.firstElementChild as HTMLElement | null;
+      if (!item || max <= 1) return setPage(0);
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const at =
+        row.scrollLeft >= max - 1
+          ? count - 1
+          : Math.round(row.scrollLeft / (item.offsetWidth + gap));
+      setPage(Math.min(Math.max(at, 0), count - 1));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    row.addEventListener("scroll", onScroll, { passive: true });
+    const watch =
+      typeof ResizeObserver === "function" ? new ResizeObserver(read) : null;
+    watch?.observe(row);
+    return () => {
+      row.removeEventListener("scroll", onScroll);
+      watch?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [rowRef, count]);
+
+  return (
+    <div
+      aria-hidden="true"
+      data-display=""
+      data-page-dots={page + 1}
+      className={clsx(
+        "mt-4 flex justify-center gap-2 min-[744px]:hidden",
+        !scrolls && "invisible",
+      )}
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          data-page-dot={i === page ? "on" : "off"}
+          className={clsx(
+            "block h-2 rounded-full",
+            i === page ? "w-6 bg-ln-accent" : "w-2 bg-ln-line-strong",
+          )}
+        />
+      ))}
     </div>
   );
 }

@@ -6,7 +6,8 @@ import { SnapRow } from "../SnapRow";
 // geometry guard reads it as the `[data-row="devices"]`. At desktop a device
 // in a row is min(300, (span − gaps) / n) wide, never under 260, so a pair
 // fits the columns it is given; where the devices are wider than the row it
-// is a snap row: the first device rests on the margin and the next peeks.
+// is a snap row: the first device rests on the margin, the next peeks, and
+// Page Dots under it show which one rests.
 export function DeviceRow({
   labelledBy,
   children,
@@ -23,7 +24,7 @@ export function DeviceRow({
       className={className}
       style={{ "--ln-row-n": Children.count(children) } as CSSProperties}
     >
-      <SnapRow labelledBy={labelledBy} centred row="devices">
+      <SnapRow labelledBy={labelledBy} centred row="devices" dots>
         {children}
       </SnapRow>
     </div>

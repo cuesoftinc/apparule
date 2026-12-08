@@ -65,7 +65,7 @@ import { Device } from "./device/Recording";
 import { CLIPS } from "./landing-clips";
 import {
   Container,
-  FeatureCard,
+  Feature,
   FitsYou,
   IconWrap,
   LandingButton,
@@ -223,14 +223,12 @@ const PARTS: Record<string, ReactElement> = {
       <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />
     </>
   ),
-  FeatureCard: (
+  Feature: (
     <>
       {DESIGNER_FEATURES.map((f) => (
-        <FeatureCard key={f.title} {...f} />
+        <Feature key={f.title} {...f} />
       ))}
-      <FeatureCard icon="bag" eyebrow="Eyebrow" title="With extras" body="Body">
-        <span>Child</span>
-      </FeatureCard>
+      <Feature as="article" icon="bag" title="Article" body="Body" />
     </>
   ),
   Container: <Container>content</Container>,

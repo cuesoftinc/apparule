@@ -203,38 +203,34 @@ export function SectionHeader({
   );
 }
 
-/** A feature card: tinted icon, title and one line. Display only. */
-export function FeatureCard({
+/**
+ * A feature (§1.3, P6 Block B and C): the tinted 40 px icon, 16, the title
+ * in the item role, 8, the body. No box: it sits on the section ground in
+ * its columns. Display only.
+ */
+export function Feature({
   icon,
   title,
   body,
-  eyebrow,
-  children,
+  as: Tag = "div",
   className,
 }: {
   icon: IconName;
   title: string;
   body: string;
-  eyebrow?: string;
-  children?: ReactNode;
+  as?: "div" | "article";
   className?: string;
 }) {
   return (
-    <article
+    <Tag
       data-display=""
-      className={clsx(
-        "flex min-w-0 flex-col items-start gap-3 rounded-(--ln-radius-card) border border-ln-line bg-ln-surface p-6",
-        className,
-      )}
+      data-feature=""
+      className={clsx("flex min-w-0 flex-col items-start", className)}
     >
       <IconWrap name={icon} />
-      {eyebrow ? (
-        <p className={clsx(ty("eyebrow"), "w-full")}>{eyebrow}</p>
-      ) : null}
-      <h3 className={clsx(ty("item"), "w-full")}>{title}</h3>
-      <p className={clsx(ty("body"), "w-full")}>{body}</p>
-      {children}
-    </article>
+      <h3 className={clsx(ty("item"), "mt-4 w-full")}>{title}</h3>
+      <p className={clsx(ty("body"), MEASURE.body, "mt-2 w-full")}>{body}</p>
+    </Tag>
   );
 }
 
