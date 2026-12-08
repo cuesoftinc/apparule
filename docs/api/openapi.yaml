@@ -299,7 +299,7 @@ paths:
   /api/v1/feed:
     get:
       tags: ["social"]
-      summary: "Ranked home feed (rank frozen per cursor, 24h). Following also carries posts and Reels reposted by followed accounts (reposted_by, C43; For You never does) and a sponsored card for every 5 organic cards, never in the first 3 (D77); a story ad is a tray group"
+      summary: "Ranked home feed (rank frozen per cursor, 24h). Following also carries posts and Reels reposted by followed accounts (reposted_by, C43; For You never does); For You and those reposts follow the D72 discovery rule (api.md §2.3) and a sponsored card for every 5 organic cards, never in the first 3 (D77); a story ad is a tray group"
       x-domain: "safety-feed-glue"
       parameters: [{"name": "tab", "in": "query", "schema": {"enum": ["following", "for_you"], "default": "for_you"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -307,7 +307,7 @@ paths:
   /api/v1/explore:
     get:
       tags: [social]
-      summary: Search/discover
+      summary: "Search/discover; follows the D72 discovery rule (api.md §2.3): a 13 to 17 or unknown-age designer's looks reach an account that answered 18 or older only if it follows them or shares an order with them"
       parameters:
         - { name: q, in: query, schema: { type: string } }
         - { name: tags, in: query, schema: { type: string } }
@@ -591,7 +591,7 @@ paths:
   /api/v1/reels:
     get:
       tags: ["reels"]
-      summary: "For You: ranked Reels from the account's follows and affinity plus a recency floor; frozen 24 h snapshot like /feed; sponsored cards are never placed here"
+      summary: "For You: ranked Reels from the account's follows and affinity plus a recency floor; frozen 24 h snapshot like /feed; sponsored cards are never placed here; follows the D72 discovery rule (api.md §2.3)"
       x-domain: "stories-reels"
       parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -599,7 +599,7 @@ paths:
   /api/v1/reels/following:
     get:
       tags: ["reels"]
-      summary: "Reels from followed designers, newest first, plus Reels reposted by followed accounts with reposted_by (C43)"
+      summary: "Reels from followed designers, newest first, plus Reels reposted by followed accounts with reposted_by (C43); follows the D72 discovery rule (api.md §2.3)"
       x-domain: "stories-reels"
       parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -930,7 +930,7 @@ paths:
   /api/v1/events:
     get:
       tags: ["events"]
-      summary: "Published events, soonest first"
+      summary: "Published events, soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
       x-domain: "live-events"
       parameters: [{"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
@@ -1026,7 +1026,7 @@ paths:
   /api/v1/fashion-weeks/{slug}:
     get:
       tags: ["events"]
-      summary: "One week with its events"
+      summary: "One week with its events; the events follow the D72 discovery rule (api.md §2.3), and a signed-out visitor sees only events with an 18 or older host or none"
       x-domain: "live-events"
       parameters: [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}]
       security: []
@@ -1395,7 +1395,7 @@ paths:
   /api/v1/profiles/{username}/reposts:
     get:
       tags: ["social"]
-      summary: "The Reposts tab: posts and Reels the account reposted, newest repost first, as tiles"
+      summary: "The Reposts tab: posts and Reels the account reposted, newest repost first, as tiles; another viewer sees only looks whose designer the D72 discovery rule lets them find (api.md §2.3)"
       x-domain: "safety-feed-glue"
       parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:

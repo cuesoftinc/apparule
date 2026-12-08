@@ -1332,6 +1332,8 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- Adults no longer find unconnected teen accounts in search, Explore or lists.
+- The app asks each new account its age, not only each device.
 - Emailed code requests and verifies are limited per address, source and overall.
 - Logout from an ended session no longer signs out a newer session.
 - Cloud Run refuses short or equal `JWT_SECRET` and `SESSION_SECRET` values.
