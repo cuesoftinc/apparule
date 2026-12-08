@@ -135,7 +135,7 @@ class AnnyFit:
 
     def warm(self) -> None:
         """Builds the body model and poses it once forward and backward, as the refinement does: warp compiles the skinning kernel on
-        first use, or loads it from its cache (~/.cache/warp, filled by the image build), at the start and not in the first capture."""
+        first use, or loads it from its cache (WARP_CACHE_PATH, filled by the image build), at the start and not in the first capture."""
         import torch
 
         from anny_fit.body import ARM_BONES
