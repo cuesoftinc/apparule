@@ -109,7 +109,6 @@ class CreatorFormPage extends StatelessWidget {
     final margin = AdaptiveMetrics.pageMargin(window.width);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final padding = MediaQuery.paddingOf(context);
-    final motion = context.appMotion;
     final previewHeight = keyboard
         ? 0.0
         : (window.height * portraitPreviewShare).roundToDouble();
@@ -130,21 +129,48 @@ class CreatorFormPage extends StatelessWidget {
           )
         : _fields(<Widget>[...primary, ...secondary]);
 
+    final footer = note != null || act != null
+        ? Padding(
+            padding: EdgeInsets.fromLTRB(
+              margin,
+              AppSpaceTokens.s8,
+              margin,
+              padding.bottom > actionsFloor ? padding.bottom : actionsFloor,
+            ),
+            child: Row(
+              spacing: AdaptiveMetrics.columnGap,
+              children: <Widget>[
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: note ?? const SizedBox.shrink(),
+                  ),
+                ),
+                if (act != null) SizedBox(width: actionsWidth, child: act),
+              ],
+            ),
+          )
+        : null;
+
+    // The preview takes at least [portraitPreviewShare] of the window and
+    // every row the fields and the footer leave, so no blank band sits
+    // between the fields and the actions (C84); it folds away while the
+    // keyboard is up, and the fields scroll when they need more room.
     return Padding(
       padding: EdgeInsets.only(top: padding.top),
-      child: Column(
+      child: CustomMultiChildLayout(
+        delegate: _PortraitFill(minPreview: previewHeight),
         children: <Widget>[
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: margin - partInset),
-            child: header,
+          LayoutId(
+            id: _PortraitPart.header,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: margin - partInset),
+              child: header,
+            ),
           ),
-          AnimatedContainer(
-            duration: context.reduceMotion ? Duration.zero : motion.base,
-            curve: motion.standardEasing,
-            height: previewHeight,
-            child: _preview(context),
-          ),
-          Expanded(
+          LayoutId(id: _PortraitPart.preview, child: _preview(context)),
+          LayoutId(
+            id: _PortraitPart.form,
             child: _dismissKeyboard(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
@@ -159,27 +185,7 @@ class CreatorFormPage extends StatelessWidget {
               ),
             ),
           ),
-          if (note != null || act != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                margin,
-                AppSpaceTokens.s8,
-                margin,
-                padding.bottom > actionsFloor ? padding.bottom : actionsFloor,
-              ),
-              child: Row(
-                spacing: AdaptiveMetrics.columnGap,
-                children: <Widget>[
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: note ?? const SizedBox.shrink(),
-                    ),
-                  ),
-                  if (act != null) SizedBox(width: actionsWidth, child: act),
-                ],
-              ),
-            ),
+          if (footer != null) LayoutId(id: _PortraitPart.footer, child: footer),
         ],
       ),
     );
@@ -406,4 +412,55 @@ class DesignerGatePage extends StatelessWidget {
 /// True on a window that takes the iPad layouts (C84).
 extension CreatorWindow on BuildContext {
   bool get creatorWide => !windowClass.isCompact;
+}
+
+enum _PortraitPart { header, preview, form, footer }
+
+/// Lays out [CreatorFormPage]'s portrait parts top to bottom: the header and
+/// the footer at their own height, the fields at theirs (scrolling past the
+/// room left over a [minPreview] preview), and the preview in every row
+/// left between them.
+class _PortraitFill extends MultiChildLayoutDelegate {
+  _PortraitFill({required this.minPreview});
+
+  final double minPreview;
+
+  @override
+  void performLayout(Size size) {
+    final loose = BoxConstraints(maxWidth: size.width, minWidth: size.width);
+    final header = hasChild(_PortraitPart.header)
+        ? layoutChild(_PortraitPart.header, loose)
+        : Size.zero;
+    final footer = hasChild(_PortraitPart.footer)
+        ? layoutChild(_PortraitPart.footer, loose)
+        : Size.zero;
+    final room = (size.height - header.height - footer.height).clamp(
+      0.0,
+      double.infinity,
+    );
+    final form = layoutChild(
+      _PortraitPart.form,
+      loose.copyWith(maxHeight: (room - minPreview).clamp(0.0, room)),
+    );
+    final preview = minPreview == 0
+        ? 0.0
+        : (room - form.height).clamp(0.0, room);
+    layoutChild(
+      _PortraitPart.preview,
+      BoxConstraints.tightFor(width: size.width, height: preview),
+    );
+    positionChild(_PortraitPart.header, Offset.zero);
+    positionChild(_PortraitPart.preview, Offset(0, header.height));
+    positionChild(_PortraitPart.form, Offset(0, header.height + preview));
+    if (hasChild(_PortraitPart.footer)) {
+      positionChild(
+        _PortraitPart.footer,
+        Offset(0, size.height - footer.height),
+      );
+    }
+  }
+
+  @override
+  bool shouldRelayout(_PortraitFill oldDelegate) =>
+      minPreview != oldDelegate.minPreview;
 }

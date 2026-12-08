@@ -73,7 +73,7 @@ class GuideIllustration extends StatelessWidget {
 
   /// The widest the illustration is drawn, so its labels keep a label's
   /// size on a wide window.
-  static double get maxWidth => GuidePage._designSize.width * 1.6;
+  static double get maxWidth => GuidePage._designSize.width * 1.25;
 
   @override
   Widget build(BuildContext context) => AspectRatio(
