@@ -310,6 +310,23 @@ On `cuesoftinc/apparule`:
         or mocked test transition), shipped, and confirmed delivered by customer.
      g. **Designer**: Payout account submitted/resolved, earnings balance reflects held/released payouts.
 
+9. Push and money email verification (F4-8, Issue #402):
+   - Confirm `apparule-api-commerce` starts with both channels enabled:
+     `{"logger": "commerce", "message": "starting", ..., "push": true, "email": true}`
+     (requires `GOOGLE_CLOUD_PROJECT` + ADC/service account with `roles/firebasecloudmessaging.admin`, plus `BREVO_API_KEY` and verified `BREVO_FROM_EMAIL`).
+   - Sign in on a physical device running the prod mobile flavor (`io.cuesoft.apparule`), grant notification permission, and confirm `POST /api/v1/me/devices` returns `204` and persists a row in `device_token`.
+   - Trigger a money notification (`apparule.notifications.created`, `kind: "payout"`, `money` set) through `outbox` → Kafka `cuelabs.requests` → `commerce`, and confirm both upstream deliveries succeed:
+     - **FCM HTTP v1**: `POST https://fcm.googleapis.com/v1/projects/<project>/messages:send` → `200 OK` (push received on device; tapping routes to C14 `/earnings`).
+     - **Brevo**: `POST https://api.brevo.com/v3/smtp/email` → `201 Created` (payout email delivered to recipient inbox / visible in Brevo Transactional Logs).
+   - **Recorded run (2026-12-08, local Docker `commerce` against live FCM `apparule-test` + live Brevo, physical Android Redmi `MF4HYXPRS4O7PNG6`):**
+     - `commerce` startup: `{"time": "2026-12-08T12:58:15Z", "message": "starting", "payments": false, "push": true, "email": true}`
+     - Device registration: `POST /api/v1/me/devices` → `204` (`platform: android`, 142-char FCM token persisted in `device_token`)
+     - Payout delivery (`notification_id: bc99ee67-8607-4f28-98f6-6497a210bc5f`):
+       - FCM HTTP v1 (`apparule-test/messages:send`) → `HTTP/1.1 200 OK`
+       - Brevo (`/v3/smtp/email`) → `HTTP/1.1 201 Created`
+       - `commerce` log: `"message": "notification delivered", "step": "notify", "kind": "payout"`
+     - Re-run the same checklist on Cloud Run `apparule-api-commerce` once #467 provisions the GCP sandbox secrets.
+
 ## 10. Day-2
 
 | Task                            | How                                                                                                                                                                                                                                                       |
