@@ -632,8 +632,12 @@ class _Results extends ConsumerWidget {
     ),
   );
 
-  Widget _designerList(BuildContext context, List<DesignerSummary> designers) =>
-      SliverPadding(
+  /// The designers found: a list on a phone; on a medium or expanded window
+  /// as many columns as the page takes at [_designerMinWidth], so each
+  /// Follow stays beside its name.
+  Widget _designerList(BuildContext context, List<DesignerSummary> designers) {
+    if (context.windowClass.isCompact) {
+      return SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
@@ -642,6 +646,36 @@ class _Results extends ConsumerWidget {
           ),
         ),
       );
+    }
+    final inset = _pageInset(context);
+    final content = MediaQuery.sizeOf(context).width - 2 * inset;
+    // Larger text needs wider rows: the narrowest grows with it.
+    final least = MediaQuery.textScalerOf(context).scale(_designerMinWidth);
+    final columns =
+        ((content + AppSpaceTokens.s8) / (least + AppSpaceTokens.s8))
+            .floor()
+            .clamp(1, 4);
+    final cell = ((content - (columns - 1) * AppSpaceTokens.s8) / columns)
+        .floorToDouble();
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      sliver: SliverToBoxAdapter(
+        child: Wrap(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            for (final designer in designers)
+              SizedBox(
+                width: cell,
+                child: _DesignerRow(designer: designer),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The narrowest a designer result gets on a medium or expanded window.
+  static const double _designerMinWidth = 280;
 }
 
 /// The Runways and Events rail: 170 x 260 tiles, 8 px apart, 16 px in.

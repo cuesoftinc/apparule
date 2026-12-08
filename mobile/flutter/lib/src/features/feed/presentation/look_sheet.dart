@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -17,6 +18,7 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -35,8 +37,9 @@ final FutureProviderFamily<String, String> _lookTitleProvider = FutureProvider
 
 /// The Look Sheet card of medium and expanded windows (Figma Look Sheet, its
 /// Try On, Loading and Error states): the look's picture, its designer with
-/// Follow, the price, the fit read-out and the two ways on, Request This
-/// Look and Try On. [tryOn] makes Try On the primary button.
+/// Follow, the price, the fit read-out, the two ways on, Request This Look
+/// and Try On, and Message Designer under them. [tryOn] makes Try On the
+/// primary button.
 class LookSheet extends ConsumerStatefulWidget {
   const LookSheet({
     required this.postId,
@@ -71,6 +74,22 @@ class _LookSheetState extends ConsumerState<LookSheet> {
     () =>
         unawaited(RequestRoute(postId: widget.postId).push<void>(widget.outer)),
   );
+
+  /// Message Designer (C80): the card closes and the chat with the look's
+  /// designer opens.
+  void _message(String username) {
+    final conversations = ref.read(conversationRepositoryProvider);
+    _go(
+      () => unawaited(
+        runAction(widget.outer, () async {
+          final summary = await conversations.create(<String>[username]);
+          if (widget.outer.mounted) {
+            await ChatRoute(id: summary.id).push<void>(widget.outer);
+          }
+        }),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,6 +251,14 @@ class _LookSheetState extends ConsumerState<LookSheet> {
               main: widget.tryOn,
             ),
           ],
+        ),
+        const SizedBox(height: AppSpaceTokens.s12),
+        Button(
+          label: l10n.lookSheetMessageDesigner,
+          icon: LucideIcons.send,
+          kind: ButtonKind.ghost,
+          expand: true,
+          onPressed: () => _message(post.designer.username),
         ),
         const SizedBox(height: AppSpaceTokens.s8),
       ],
