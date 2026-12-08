@@ -470,7 +470,7 @@
     "description": "Measured cold starts on staging took 52 to 67 s; the app waits up to 120 s (flows/upload-gate.md)."
   },
   "captureNetworkTitle": "Couldn’t upload your photos",
-  "captureNetworkBody": "Check your connection and try again. Your photos stay on this device until they upload.",
+  "captureNetworkBody": "Check your connection and try again. Your photos stay on this device, so you can send them again later.",
   "captureMeasuringFailedTitle": "Couldn’t measure your photos",
   "@captureMeasuringFailedTitle": {
     "description": "Capture state: the photos uploaded but the measuring failed or took too long (pipeline_busy)."
