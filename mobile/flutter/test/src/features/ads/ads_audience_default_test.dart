@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Image;
 
@@ -20,8 +21,9 @@ class _CardReads extends AdsRepositoryFake {
   }
 }
 
-/// No country is assumed for an ad: a new campaign starts on the viewer's
-/// region, a boost (and any ad that names none) is shown everywhere.
+/// No country is assumed for an ad: a new campaign starts on the account's
+/// own country, else the viewer's region; an ad that names none is shown
+/// everywhere.
 void main() {
   testWidgets("a new campaign's rate card names no currency and asks in the "
       "viewer's region", (tester) async {
@@ -40,7 +42,11 @@ void main() {
     await open(
       tester,
       '/ads/new',
-      overrides: [deviceRegionProvider.overrideWithValue(region)],
+      overrides: [
+        // An account that names no country: the phone's region answers.
+        accountCountryProvider.overrideWithValue(null),
+        deviceRegionProvider.overrideWithValue(region),
+      ],
     );
     await tester.tap(find.byType(Image).first);
     await tester.pumpAndSettle();

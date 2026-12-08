@@ -44,23 +44,6 @@ class AdsRepositoryApi implements AdsRepository {
     return response.data ?? const <String, dynamic>{};
   }
 
-  AdViewer? _viewer;
-
-  @override
-  Future<AdViewer> viewer() async {
-    final cached = _viewer;
-    if (cached != null) return cached;
-    final me = await mapApiErrors(
-      () => _dio.get<Map<String, dynamic>>('/api/v1/me'),
-    );
-    final json = me.data!;
-    final designer = mapOf(json['designer']);
-    return _viewer = AdViewer(
-      username: json['username'] as String,
-      isDesigner: designer['enabled'] as bool? ?? false,
-    );
-  }
-
   @override
   Future<List<Campaign>> campaigns({CampaignStatus? status}) =>
       mapApiErrors(() async {
@@ -204,9 +187,7 @@ class AdsRepositoryApi implements AdsRepository {
   Future<Campaign> submit(String id) => mapApiErrors(() async {
     final json = await _post('$_ads/campaigns/$id/submit');
     final campaign = json['campaign'];
-    return campaignFromJson(
-      campaign is Map<String, dynamic> ? campaign : json,
-    );
+    return campaignFromJson(campaign is Map<String, dynamic> ? campaign : json);
   });
 
   AdCheckout _checkout(Map<String, dynamic> json) {
@@ -241,10 +222,9 @@ class AdsRepositoryApi implements AdsRepository {
         // payment that already settled is not pending, so that answer is fine.
         try {
           await mapApiErrors(
-            () => _post(
-              '$_ads/campaigns/$id/verify-payment',
-              <String, Object?>{'reference': reference},
-            ),
+            () => _post('$_ads/campaigns/$id/verify-payment', <String, Object?>{
+              'reference': reference,
+            }),
           );
         } on Object catch (error) {
           final settled =
@@ -320,9 +300,7 @@ class AdsRepositoryApi implements AdsRepository {
 
   @override
   Future<Receipt> receipt(String id) => mapApiErrors(() async {
-    final response = await _dio.get<Map<String, dynamic>>(
-      '$_ads/receipts/$id',
-    );
+    final response = await _dio.get<Map<String, dynamic>>('$_ads/receipts/$id');
     return receiptFromJson(response.data!);
   });
 
@@ -342,10 +320,9 @@ class AdsRepositoryApi implements AdsRepository {
 
   @override
   Future<void> hide(String serveId, {String? reason}) => mapApiErrors(
-    () async => _post(
-      '$_ads/serves/$serveId/hide',
-      <String, Object?>{'reason': ?reason},
-    ),
+    () async => _post('$_ads/serves/$serveId/hide', <String, Object?>{
+      'reason': ?reason,
+    }),
   );
 
   @override
@@ -365,9 +342,7 @@ class AdsRepositoryApi implements AdsRepository {
 
   @override
   Future<AdControls> controls() => mapApiErrors(() async {
-    final response = await _dio.get<Map<String, dynamic>>(
-      '$_ads/preferences',
-    );
+    final response = await _dio.get<Map<String, dynamic>>('$_ads/preferences');
     return _controlsOf(response.data!);
   });
 

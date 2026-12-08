@@ -377,6 +377,26 @@ void main() {
     expect(earnings.transactions[0].orderNumber, 'APR-1');
   });
 
+  test('earnings read only the currency the server names', () async {
+    final earnings = await build().earnings();
+    expect(earnings.currency, 'NGN');
+    // Each entry keeps the currency the server names for it.
+    expect(earnings.transactions.map((t) => t.currency), [
+      'NGN',
+      'NGN',
+      'NGN',
+    ]);
+
+    dio.httpClientAdapter = StubAdapter(
+      (options, body) => stubJson(200, {
+        'balance_cents': 0,
+        'pending_cents': 0,
+        'transactions': <Object>[],
+      }),
+    );
+    expect((await build().earnings()).currency, isEmpty);
+  });
+
   test('earnings 403 is designerProfileRequired', () async {
     dio.httpClientAdapter = StubAdapter(
       (options, body) => stubJson(403, {'error': 'designer_profile_required'}),

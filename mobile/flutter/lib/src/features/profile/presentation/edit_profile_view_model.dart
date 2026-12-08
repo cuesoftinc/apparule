@@ -1,5 +1,6 @@
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -58,6 +59,7 @@ class EditProfileViewModel extends _$EditProfileViewModel {
     );
     ref
       ..invalidate(profileViewModelProvider)
+      ..invalidate(signedInViewerProvider)
       // Payouts follow the profile's country: a payout screen still open
       // under this one reads its banks again.
       ..invalidate(payoutBanksProvider);

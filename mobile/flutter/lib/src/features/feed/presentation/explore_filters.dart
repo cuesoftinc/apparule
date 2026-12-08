@@ -48,26 +48,28 @@ enum PriceBand { budget, mid, premium }
 /// in minor units (api.md §5: budget under 25,000, mid up to 100,000,
 /// premium above). A contract fact, never a default for anyone: every other
 /// currency's edges are these converted at the API's exchange rates.
-const String _apiBandCurrency = 'NGN';
-const int _apiMidMinor = 2500000;
-const int _apiPremiumMinor = 10000000;
+const ({String currency, int midMinor, int premiumMinor}) _apiBands = (
+  currency: 'NGN',
+  midMinor: 2500000,
+  premiumMinor: 10000000,
+);
 
 /// Band edges in [currency]'s minor units: below the first is budget, from
 /// the first up to the second is mid, above the second is premium. The
 /// API's edges converted at [rates] and rounded to two significant figures;
 /// null while the rates are unknown or [currency] has none.
 (int, int)? bandEdges(String currency, FxTable? rates) {
-  final from = rates?.perUnit[_apiBandCurrency];
+  final from = rates?.perUnit[_apiBands.currency];
   final to = rates?.perUnit[currency.toUpperCase()];
   if (from == null || to == null || to <= 0) return null;
   int convert(int minor) {
     final major =
-        minor / math.pow(10, currencyExponent(_apiBandCurrency)) * from / to;
+        minor / math.pow(10, currencyExponent(_apiBands.currency)) * from / to;
     return (_twoFigures(major) * math.pow(10, currencyExponent(currency)))
         .round();
   }
 
-  return (convert(_apiMidMinor), convert(_apiPremiumMinor));
+  return (convert(_apiBands.midMinor), convert(_apiBands.premiumMinor));
 }
 
 double _twoFigures(double value) {

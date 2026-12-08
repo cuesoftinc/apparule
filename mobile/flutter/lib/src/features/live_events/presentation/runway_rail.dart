@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Which Figma `Live Tile` kind a runway card draws.
@@ -39,7 +41,11 @@ class RunwayCard {
 /// already covers, soonest first.
 final FutureProvider<List<RunwayCard>> runwayRailProvider =
     FutureProvider.autoDispose<List<RunwayCard>>((ref) async {
-      final streams = await ref.watch(liveRepositoryProvider).liveNow();
+      final live = ref.watch(capabilityShownProvider(Capability.live));
+      final streams = shownStreams(
+        await ref.watch(liveRepositoryProvider).liveNow(),
+        live: live,
+      );
       final events = await ref.watch(eventRepositoryProvider).events();
       final covered = <String>{
         for (final s in streams)

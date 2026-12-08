@@ -93,7 +93,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(adsCampaignsProvider);
     // Without the ad checks no campaign can be submitted: no start button.
-    final adsOn = ref.capabilityOn(Capability.adsMedia);
+    final adsOn = ref.capabilityAllows(Capability.adsMedia);
     final denied = state.hasError && isNoAccess(state.error!);
     final minor =
         denied &&

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
@@ -65,6 +66,7 @@ void main() {
           ),
           reducedMotion: true,
           preferences: <String, Object>{'capture_guide_seen': true},
+          viewerPersona: ViewerPersona.designer,
           adsRepository: AdsRepositoryFake(),
         );
         routerOf(tester).go(path);

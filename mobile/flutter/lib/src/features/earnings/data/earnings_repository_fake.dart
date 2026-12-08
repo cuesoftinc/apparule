@@ -66,7 +66,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   DesignerStatus _status = const DesignerStatus();
   String _viewerDisplayName = '';
   int _availableCents = 0;
-  String _currency = 'NGN';
+  String _currency = '';
   final List<EarningsEntry> _transactions = <EarningsEntry>[];
   int _payoutSequence = 0;
 
@@ -116,7 +116,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
           );
         }
         _availableCents = (story['available_cents'] as num).toInt();
-        _currency = story['currency'] as String? ?? 'NGN';
+        _currency = story['currency'] as String? ?? '';
         for (final entry in story['transactions'] as List<dynamic>) {
           final json = entry as Map<String, dynamic>;
           _transactions.add(
@@ -129,7 +129,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
                 final kind => throw StateError('Unknown entry kind: $kind'),
               },
               amountCents: (json['amount_cents'] as num).toInt(),
-              currency: json['currency'] as String? ?? 'NGN',
+              currency: json['currency'] as String? ?? _currency,
               label: json['label'] as String?,
               orderNumber: json['order_number'] as String?,
               providerRef: json['provider_ref'] as String?,

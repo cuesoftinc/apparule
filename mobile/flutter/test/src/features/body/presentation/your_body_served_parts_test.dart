@@ -13,6 +13,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/pump_fit_screen.dart';
 
 /// The body as the API serves it today: the measurements, no views.
@@ -39,9 +40,7 @@ Future<void> _pump(
     overrides: [
       bodyRepositoryProvider.overrideWithValue(BodyRepositoryFake(body: body)),
       deviceRegionProvider.overrideWithValue('US'),
-      capabilitiesProvider.overrideWith(
-        (ref) async => Capabilities(bodyViews: viewsServed),
-      ),
+      capabilitiesAre(Capabilities(bodyViews: viewsServed)),
     ],
   );
   // The figure's picture shimmers while it loads: pump frames, not settle.

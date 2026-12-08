@@ -37,6 +37,8 @@ import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -45,8 +47,8 @@ import 'package:material_ui/material_ui.dart';
 /// The own posts a campaign can promote.
 final FutureProvider<List<Post>> adsOwnPostsProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
-      final viewer = await ref.watch(adsViewerProvider.future);
-      if (!viewer.isDesigner) return const <Post>[];
+      final viewer = await ref.watch(signedInViewerProvider.future);
+      if (!viewer.canAdvertise) return const <Post>[];
       return ref.watch(postRepositoryProvider).postsBy(viewer.username);
     });
 
@@ -118,8 +120,17 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   late AudienceDraft _audience = AudienceDraft(
     kind: AdAudience.interests,
     styleTags: const <String>['Ankara'],
-    country: ref.read(deviceRegionProvider)?.toUpperCase(),
+    country: _ownCountry(ref.read(accountCountryProvider)),
   );
+
+  /// Set once the advertiser picks a Location; the account's country then
+  /// no longer moves it.
+  bool _countryPicked = false;
+
+  /// The account's own country, else the phone's region; null (everywhere)
+  /// when neither is known.
+  String? _ownCountry(String? account) =>
+      account ?? ref.read(deviceRegionProvider)?.toUpperCase();
 
   /// The rate card's currency; empty until the card arrives (the API answers
   /// the advertiser's own currency when ads are priced in it).
@@ -148,6 +159,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     super.initState();
     _headline.addListener(() => setState(() {}));
     if (widget.editId == null) {
+      // The account's own country once it loads, until a Location is picked.
+      ref.listenManual<String?>(accountCountryProvider, (_, account) {
+        final country = _ownCountry(account);
+        if (_countryPicked || _audience.country == country) return;
+        setState(() => _audience = _audience.copyWith(country: country));
+        _scheduleAudienceSize();
+      });
       unawaited(_loadCard(null));
       _scheduleAudienceSize();
     } else {
@@ -493,7 +511,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       ),
     );
     if (picked != null && mounted) {
-      setState(() => _audience = _audience.copyWith(country: picked));
+      setState(() {
+        _countryPicked = true;
+        _audience = _audience.copyWith(country: picked);
+      });
       _scheduleAudienceSize();
     }
   }

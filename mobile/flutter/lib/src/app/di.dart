@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/data/api_client.dart';
-import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/data/reference_repository_api.dart';
@@ -53,6 +52,7 @@ import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_states.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
@@ -67,7 +67,6 @@ import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_api.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'di.g.dart';
@@ -113,14 +112,6 @@ const bool _discoverStates =
 const bool _notificationStates =
     String.fromEnvironment('SAMPLE_NOTIFICATIONS') == 'states';
 
-/// The signed-in account for the social API repositories. It rebuilds when
-/// the session's account changes, so no repository keeps another account's
-/// identity or per-session caches across a sign-out and a sign-in.
-final Provider<ApiViewer> apiViewerProvider = Provider<ApiViewer>((ref) {
-  ref.watch(authSessionProvider);
-  return ApiViewer(ref.watch(apiClientProvider));
-});
-
 /// The client every social API repository shares, bound to the signed-in
 /// account so each repository rebuilds with it.
 Dio _socialDio(Ref ref) {
@@ -152,9 +143,8 @@ Dio _socialDio(Ref ref) {
 /// the vault, the capture upload and its processing, saves and exports.
 ///
 /// [apiPosts] swaps the default post fake for [PostRepositoryApi], which
-/// calls the API for feed, explore, posts, likes, saves, follows, comments
-/// and reports and keeps the fake (same persistence seam) for what the API
-/// has no endpoint for.
+/// calls the API for feed, explore, posts, likes, saves, follows, comments,
+/// reports, the composer publish and the review appeal.
 ///
 /// [persistenceService] swaps the persistence seam — tests pass an
 /// in-memory service (secure storage has no plugin in widget tests);
@@ -206,6 +196,7 @@ List<Override> fakeRepositoryOverrides({
   TryOnRepository? tryOnRepository,
   ReferenceRepository? referenceRepository,
   ViewerPersona? viewerPersona,
+  SignedInViewer? signedInViewer,
 }) => <Override>[
   persistenceServiceProvider.overrideWith(
     (ref) => persistenceService ?? PersistenceService(),
@@ -224,8 +215,8 @@ List<Override> fakeRepositoryOverrides({
               )),
   ),
   if (apiAuth)
-    capabilitiesProvider.overrideWith(
-      (ref) => fetchCapabilities(ref.watch(apiClientProvider)),
+    capabilitiesSourceProvider.overrideWith(
+      (ref) => ApiCapabilitiesSource(ref.watch(apiClientProvider)),
     ),
   if (apiAuth)
     authProvidersProvider.overrideWith(
@@ -253,15 +244,13 @@ List<Override> fakeRepositoryOverrides({
     // The default fake binds the persistence seam: the viewer's like/save
     // sets and follow list survive a relaunch (D01's restart half —
     // engagement truth stays repository-owned, storage just carries it).
-    (ref) {
-      if (postRepository != null) return postRepository;
-      final fake = PostRepositoryFake(
-        persistence: ref.watch(persistenceServiceProvider),
-      );
-      return apiPosts
-          ? PostRepositoryApi(dio: ref.watch(apiClientProvider), fallback: fake)
-          : fake;
-    },
+    (ref) =>
+        postRepository ??
+        (apiPosts
+            ? PostRepositoryApi(dio: ref.watch(apiClientProvider))
+            : PostRepositoryFake(
+                persistence: ref.watch(persistenceServiceProvider),
+              )),
   ),
   measurementRepositoryProvider.overrideWith(
     (ref) =>
@@ -317,6 +306,23 @@ List<Override> fakeRepositoryOverrides({
         viewerPersona ??
         ViewerPersona.parse(const String.fromEnvironment('SAMPLE_VIEWER')),
   ),
+  // Off the API the signed-in account is [signedInViewer], else the persona
+  // the social fakes are seeded for, an adult; a designer turned on in the
+  // earnings fake opens designer screens too.
+  if (!apiAuth)
+    signedInViewerProvider.overrideWith((ref) async {
+      if (signedInViewer != null) return signedInViewer;
+      final persona = ref.watch(viewerPersonaProvider);
+      final status = await ref.watch(earningsRepositoryProvider).status();
+      return SignedInViewer(
+        id: persona.username,
+        username: persona.username,
+        displayName: persona.person.displayName,
+        avatarUrl: persona.person.avatarAsset,
+        isDesigner: persona.isDesigner || status.enabled,
+        isAdult: true,
+      );
+    }),
   storyRepositoryProvider.overrideWith(
     (ref) =>
         storyRepository ??
@@ -429,13 +435,12 @@ List<Override> fakeRepositoryOverrides({
 /// Integrity on Android, App Attest on iPhone); the fake set sends none,
 /// like web's TEST_MODE. [fakeRepositoryOverrides] builds the same
 /// repository when `apiAuth` is set.
-Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
-  (ref) {
-    final dio = ref.watch(apiClientProvider);
-    return AuthRepositoryApi(
-      dio: dio,
-      persistenceService: ref.watch(persistenceServiceProvider),
-      integrity: platformAppIntegrity(dio),
-    );
-  },
-);
+Override apiAuthRepositoryOverride() =>
+    authRepositoryProvider.overrideWith((ref) {
+      final dio = ref.watch(apiClientProvider);
+      return AuthRepositoryApi(
+        dio: dio,
+        persistenceService: ref.watch(persistenceServiceProvider),
+        integrity: platformAppIntegrity(dio),
+      );
+    });

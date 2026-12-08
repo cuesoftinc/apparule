@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
-import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:dio/dio.dart';
@@ -123,10 +122,7 @@ Future<_Api> _pump(WidgetTester tester, {VoidCallback? onCommented}) async {
         onCommented: onCommented,
       ),
     ),
-    postRepository: PostRepositoryApi(
-      dio: api.rig.dio,
-      fallback: PostRepositoryFake(),
-    ),
+    postRepository: PostRepositoryApi(dio: api.rig.dio),
     reelRepository: ReelRepositoryApi(dio: api.rig.dio),
   );
   await tester.pumpAndSettle();

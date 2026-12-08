@@ -13,6 +13,7 @@ import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show photoGridDelegate;
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -30,7 +31,8 @@ import 'package:material_ui/material_ui.dart';
 /// media grid (device picker behind the `MediaPickerService` seam;
 /// remove dots; dashed add affordances), the required caption, the
 /// snapshot-attach toggle (default ON — the M-11 differentiator: posts
-/// carry the fit data this look was tailored for), and the Post CTA
+/// carry the fit data this look was tailored for; drawn and sent only
+/// where the server reports that posts accept a snapshot), and the Post CTA
 /// (disabled until ≥1 photo AND a caption; loading while the publish is
 /// in flight, every input locked behind null handlers).
 ///
@@ -152,6 +154,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
 
   Future<void> _post() async {
     final l10n = context.l10n;
+    // The toggle's value goes out only where the toggle was drawn.
+    final snapshotOffered = ref.read(capabilitiesProvider).allowsPostsSnapshot;
     setState(() => _posting = true);
     // The gate's refusal is an answer, not a failure: it is kept out of
     // the toast and shown on the photo it names.
@@ -160,9 +164,10 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     // grid, caption and toggle stay exactly as the designer left them.
     final ok = await runAction(context, () async {
       final composerContext = await ref.read(composerContextProvider.future);
-      final altText = l10n.composerAltTextDefault(
-        composerContext.designerDisplayName,
-      );
+      // Without a name the alt text is left to the server, which writes
+      // the same default from the designer's own profile.
+      final name = composerContext.designerDisplayName.trim();
+      final altText = name.isEmpty ? '' : l10n.composerAltTextDefault(name);
       try {
         await ref
             .read(engagementActionsProvider.notifier)
@@ -174,7 +179,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                 for (final item in _media)
                   PostMedia(url: item.url, altText: altText),
               ],
-              snapshotSessionId: _attachSnapshot
+              snapshotSessionId: snapshotOffered && _attachSnapshot
                   ? composerContext.latestSnapshotSessionId
                   : null,
             );
@@ -186,10 +191,14 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     setState(() => _posting = false);
     final refusal = refused;
     if (refusal != null) {
-      if (refusal.index >= 0 && refusal.index < _media.length) {
-        setState(() {
-          _refusals[_media[refusal.index]] = _Refused(refusal.refusal);
-        });
+      // A lone photo is the one refused; otherwise the answer must name it.
+      final index = _media.length == 1 ? 0 : refusal.index;
+      if (index != null && index >= 0 && index < _media.length) {
+        setState(() => _refusals[_media[index]] = _Refused(refusal.refusal));
+      } else {
+        // Nothing to pin it on: the gateway's sentence still reaches the
+        // designer, and the draft stays as it was.
+        showAppToast(context, refusal.refusal.message, kind: ToastKind.error);
       }
       return;
     }
@@ -225,6 +234,11 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
+
+    // The snapshot toggle waits on the server (docs/pages.md C15).
+    final snapshotOffered = ref.watch(
+      capabilitiesProvider.select((report) => report.allowsPostsSnapshot),
+    );
 
     // A refused photo has to leave before the post can go out.
     final canPost =
@@ -356,17 +370,19 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               counterText: '',
             ),
           ),
-          const SizedBox(height: AppSpaceTokens.s24),
-          _SnapshotToggleCard(
-            title: l10n.composerSnapshotTitle,
-            helper: l10n.composerSnapshotHelper,
-            value: _attachSnapshot,
-            // Locked while in flight: the payload was read at submit —
-            // a mid-upload flip would silently not apply.
-            onChanged: _posting
-                ? null
-                : (value) => setState(() => _attachSnapshot = value),
-          ),
+          if (snapshotOffered) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s24),
+            _SnapshotToggleCard(
+              title: l10n.composerSnapshotTitle,
+              helper: l10n.composerSnapshotHelper,
+              value: _attachSnapshot,
+              // Locked while in flight: the payload was read at submit —
+              // a mid-upload flip would silently not apply.
+              onChanged: _posting
+                  ? null
+                  : (value) => setState(() => _attachSnapshot = value),
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: SafeArea(
