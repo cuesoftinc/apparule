@@ -68,8 +68,6 @@ class _Posts extends PostRepositoryFake {
   @override
   Future<List<Post>> postsBy(String username) async => const <Post>[];
   @override
-  Future<List<Post>> likedPosts() async => const <Post>[];
-  @override
   Future<List<Post>> savedPosts() async => const <Post>[];
   @override
   Future<List<PostComment>> comments(String postId) async =>

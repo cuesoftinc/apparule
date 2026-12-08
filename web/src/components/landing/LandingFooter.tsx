@@ -14,35 +14,44 @@ import { Container } from "./parts";
 // column edge and their hover fill 8 px past it (EDGE.link). Nothing in the
 // footer moves; its links change colour only.
 
-// The link columns sit in their own subgrid of the landing grid: under 744
-// two to a line on the phone's 4 columns; from 834 two columns each, from the
-// first (cols 1 to 2, 3 to 4, 5 to 6 and 7 to 8), at desktop in cols 7 to 12
-// (open source 5 to 12). From 744 to 833 a two-column span (151 at 744) is
-// narrower than "Age and parent consent", so the columns leave the subgrid
-// for one row across the content: three equal thirds (even-3, 208 at 744),
-// or in open source four columns, each at least its longest link wide.
+// Every link takes one line, so a column is never narrower than its longest
+// link ("Age and parent consent", about 158 px). The bands meet with no gap:
+// each rule starts at a band's first width (min-[N]) and holds until the next.
+// - Phone: two columns to a line (cols 1 to 2 and 3 to 4) from 375; under
+//   375 a two-column span is narrower than the longest link, so each column
+//   takes the line.
+// - Tablet, 744 to 1179: commercial is three equal thirds across the content
+//   (even-3); open source is two columns of four (cols 1 to 4 and 5 to 8)
+//   until 834, where a two-column span holds the longest link, then four
+//   columns on cols 1 to 2, 3 to 4, 5 to 6 and 7 to 8.
+// - Desktop, from 1180: cols 7 to 12 (open source 5 to 12), two each.
 const COLUMNS = {
   commercial: {
-    group: "min-[744px]:max-[833px]:grid-cols-3 min-[1180px]:col-[7/13]",
+    group:
+      "min-[744px]:grid-cols-3 min-[1180px]:col-[7/13] min-[1180px]:grid-cols-subgrid",
     spans: [
-      "col-[1/3] min-[744px]:col-auto min-[834px]:col-[1/3]",
-      "col-[3/5] min-[744px]:col-auto min-[834px]:col-[3/5]",
-      "col-[1/3] min-[744px]:col-auto min-[834px]:col-[5/7]",
+      "min-[375px]:col-[1/3] min-[744px]:col-auto min-[1180px]:col-[1/3]",
+      "min-[375px]:col-[3/5] min-[744px]:col-auto min-[1180px]:col-[3/5]",
+      "min-[375px]:col-[1/3] min-[744px]:col-auto min-[1180px]:col-[5/7]",
     ],
   },
   openSource: {
-    group:
-      "min-[744px]:max-[833px]:grid-cols-[repeat(4,minmax(max-content,1fr))] min-[1180px]:col-[5/13]",
+    group: "min-[1180px]:col-[5/13]",
     spans: [
-      "col-[1/3] min-[744px]:col-auto min-[834px]:col-[1/3]",
-      "col-[3/5] min-[744px]:col-auto min-[834px]:col-[3/5]",
-      "col-[1/3] min-[744px]:col-auto min-[834px]:col-[5/7]",
-      "col-[3/5] min-[744px]:col-auto min-[834px]:col-[7/9]",
+      "min-[375px]:col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[1/3]",
+      "min-[375px]:col-[3/5] min-[744px]:col-[5/9] min-[834px]:col-[3/5]",
+      "min-[375px]:col-[1/3] min-[744px]:col-[1/5] min-[834px]:col-[5/7]",
+      "min-[375px]:col-[3/5] min-[744px]:col-[5/9] min-[834px]:col-[7/9]",
     ],
   },
 } as const;
 
-export function LandingFooter() {
+export function LandingFooter({
+  homeHref = "",
+}: {
+  /** Where the home page lives when the footer sits on another route ("/"). */
+  homeHref?: string;
+} = {}) {
   const { legal } = FOOTER;
   const openSource = isOpenSourceEdition();
   const columns = openSource
@@ -58,20 +67,20 @@ export function LandingFooter() {
             className="col-[1/-1] flex flex-col items-start gap-2 min-[1180px]:col-[1/5]"
           >
             <a
-              href="#top"
+              href={`${homeHref}#top`}
               aria-label="Apparule, back to the top"
               className={clsx("rounded-lg", CONTROL, STATE.ghost)}
             >
               <BrandWordmark className="block h-7 w-auto" />
             </a>
-            <p className={clsx(ty("body"), "max-w-[320px]")}>
+            <p className={clsx(ty("body"), "max-w-[320px] text-balance!")}>
               {FOOTER.tagline}
             </p>
           </div>
           <div
             data-footer-columns=""
             className={clsx(
-              "col-[1/-1] grid grid-cols-subgrid gap-y-8 min-[744px]:max-[833px]:gap-x-5",
+              "col-[1/-1] grid grid-cols-subgrid gap-x-(--ln-gutter) gap-y-8",
               layout.group,
             )}
           >
@@ -80,17 +89,24 @@ export function LandingFooter() {
                 key={column.heading}
                 aria-label={column.heading}
                 data-footer-column={column.heading}
-                className={clsx("flex flex-col gap-1", layout.spans[i])}
+                className={clsx(
+                  "col-[1/-1] flex flex-col gap-1",
+                  layout.spans[i],
+                )}
               >
                 <p className={clsx(ty("label"), "py-1")}>{column.heading}</p>
                 <ul className="m-0 flex list-none flex-col p-0">
                   {column.links.map((link) => (
                     <li key={link.label}>
                       <a
-                        href={link.href}
+                        href={
+                          link.href.startsWith("#")
+                            ? `${homeHref}${link.href}`
+                            : link.href
+                        }
                         className={clsx(
                           ty("footerLink"),
-                          "block rounded-lg px-2 py-3",
+                          "block rounded-lg px-2 py-3 whitespace-nowrap",
                           EDGE.link,
                           CONTROL,
                           STATE.link,

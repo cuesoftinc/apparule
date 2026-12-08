@@ -38,8 +38,9 @@ class EarningsRepositoryApi implements EarningsRepository {
   Future<DesignerStatus> status() async {
     final me = (await _dio.get<Map<String, dynamic>>(_mePath)).data!;
     final designer = me['designer'] as Map<String, dynamic>?;
+    final payoutsAvailable = designer?['payouts_available'] != false;
     if (designer == null || designer['enabled'] != true) {
-      return const DesignerStatus();
+      return DesignerStatus(payoutsAvailable: payoutsAvailable);
     }
     final account = await _payoutAccount();
     return DesignerStatus(
@@ -47,6 +48,7 @@ class EarningsRepositoryApi implements EarningsRepository {
       username: me['username'] as String?,
       displayName: me['display_name'] as String?,
       payoutAccount: account,
+      payoutsAvailable: payoutsAvailable,
     );
   }
 
@@ -140,14 +142,16 @@ class EarningsRepositoryApi implements EarningsRepository {
     if (bankCode.isEmpty || accountNumber.isEmpty) {
       throw const EarningsException(EarningsErrorCode.validationFailed);
     }
-    await _dio.post<Map<String, dynamic>>(
-      '$_payoutPath/resolve',
-      data: <String, Object?>{
-        'bank_code': bankCode,
-        'account_number': accountNumber,
-      },
-    );
-    final json = await _settled();
+    final json = await _payoutCall(() async {
+      await _dio.post<Map<String, dynamic>>(
+        '$_payoutPath/resolve',
+        data: <String, Object?>{
+          'bank_code': bankCode,
+          'account_number': accountNumber,
+        },
+      );
+      return _settled();
+    });
     final name = json['account_name'] as String?;
     if (json['reason'] != null || name == null) {
       throw EarningsException(
@@ -166,7 +170,7 @@ class EarningsRepositoryApi implements EarningsRepository {
   Future<DesignerStatus> attachPayoutAccount(
     String bankCode,
     String accountNumber,
-  ) async {
+  ) => _payoutCall(() async {
     await _dio.post<Map<String, dynamic>>(
       _payoutPath,
       data: <String, Object?>{
@@ -175,6 +179,34 @@ class EarningsRepositoryApi implements EarningsRepository {
       },
     );
     return status();
+  });
+
+  /// Runs a payout-form call and turns every API failure into the form's
+  /// own: a 403 naming `payouts_unavailable` is final, anything else (a
+  /// refusal, a server error, no answer) is a failure the designer can
+  /// retry. Nothing leaves as a raw [DioException], so the form always
+  /// settles.
+  static Future<T> _payoutCall<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      final details = body is Map && body['error'] is Map
+          ? (body['error'] as Map)['details']
+          : null;
+      final reason = details is Map ? details['reason'] : null;
+      if (error.response?.statusCode == 403 &&
+          reason == 'payouts_unavailable') {
+        throw const EarningsException(
+          EarningsErrorCode.payoutsUnavailable,
+          'payouts_unavailable',
+        );
+      }
+      throw EarningsException(
+        EarningsErrorCode.bankResolutionFailed,
+        'HTTP ${error.response?.statusCode ?? 'no answer'}',
+      );
+    }
   }
 
   @override
@@ -193,7 +225,7 @@ class EarningsRepositoryApi implements EarningsRepository {
     return Earnings(
       availableCents: (json['balance_cents'] as num).toInt(),
       pendingCents: (json['pending_cents'] as num).toInt(),
-      currency: json['currency'] as String,
+      currency: json['currency'] as String? ?? '',
       transactions: <EarningsEntry>[
         for (final entry
             in (json['transactions'] as List<dynamic>? ?? <dynamic>[])
@@ -206,7 +238,7 @@ class EarningsRepositoryApi implements EarningsRepository {
               _ => EarningsEntryKind.feeLine,
             },
             amountCents: (entry['amount_cents'] as num).toInt(),
-            currency: entry['currency'] as String,
+            currency: entry['currency'] as String? ?? '',
             orderNumber: entry['order_number'] as String?,
             providerRef: entry['provider_ref'] as String?,
             createdAt: DateTime.parse(entry['created_at'] as String),

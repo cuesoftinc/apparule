@@ -35,6 +35,11 @@ func (r *run) noteOnce(tx pgx.Tx, account, kind, payload, text string, actor *mo
 			account, kind, payload, text).Scan(&id)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
+		if actor != nil && actor.AccountID == "" {
+			if err := tx.QueryRow(r.ctx, `SELECT id::text FROM account WHERE lower(username) = lower($1)`, actor.Username).Scan(&actor.AccountID); err != nil {
+				return fmt.Errorf("actor %s: %w", actor.Username, err)
+			}
+		}
 		id, _, err = repository.InsertNotification(r.ctx, tx, repository.NewNotification{AccountID: account, Kind: kind, PayloadRef: payload,
 			Text: text, Actor: actor, ThumbKey: thumb})
 		if err != nil {
@@ -54,7 +59,7 @@ func (r *run) noteOnce(tx pgx.Tx, account, kind, payload, text string, actor *mo
 }
 
 func (r *run) actor(username string) *model.Actor {
-	return &model.Actor{Username: username, AvatarURL: r.avatar[username]}
+	return &model.Actor{Username: username, AvatarURL: r.avatar[username], AccountID: r.account[username]}
 }
 
 // quoteText is the quote note: the amount in its currency's symbol, written

@@ -27,12 +27,15 @@ vi.mock("@/models/repositories/ads-repo", () => ({
 vi.mock("@/models/repositories/profiles-repo", () => ({
   profilesRepo: { posts: (...a: unknown[]) => posts(...a) },
 }));
+const where = vi.hoisted(() => ({ country: "NG" as string | null }));
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     status: "signed_in",
     account: {
       username: "amara.designs",
-      profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
+      profile_location: where.country
+        ? { city: "City", state: "", country: where.country }
+        : null,
     },
   }),
 }));
@@ -76,6 +79,7 @@ const post: Post = {
 };
 
 beforeEach(() => {
+  where.country = "NG";
   push.mockReset();
   rateCard.mockReset().mockResolvedValue(fixtureRateCard);
   estimate.mockReset().mockResolvedValue({
@@ -89,6 +93,44 @@ beforeEach(() => {
 });
 
 describe("BoostDialog (AD6)", () => {
+  it("a card with no currency of the account's own asks for one, never assuming it", async () => {
+    where.country = null;
+    const language = vi.spyOn(navigator, "language", "get");
+    language.mockReturnValue("en");
+    const user = userEvent.setup();
+    rateCard.mockImplementation((currency?: string) =>
+      Promise.resolve(
+        currency
+          ? { ...fixtureRateCard, currency }
+          : {
+              ...fixtureRateCard,
+              currency: "",
+              placements: [],
+              min_budget_minor: 0,
+            },
+      ),
+    );
+    render(<BoostDialog postId="p1" onClose={vi.fn()} />);
+    const usd = await screen.findByRole("button", { name: /USD/ });
+    expect(rateCard).toHaveBeenCalledWith(undefined, null);
+    expect(screen.queryByRole("button", { name: /GBP/ })).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
+    await user.click(usd);
+    expect(
+      await screen.findByRole("slider", { name: "Total budget" }),
+    ).toBeInTheDocument();
+    expect(rateCard).toHaveBeenLastCalledWith("USD");
+    await waitFor(() =>
+      expect(estimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          currency: "USD",
+          audience: { kind: "everyone", regions: [] },
+        }),
+      ),
+    );
+    language.mockRestore();
+  });
+
   it("shows the post, a budget from the minimum to four times it, and the price", async () => {
     render(<BoostDialog postId="p1" onClose={vi.fn()} />);
     expect(await screen.findByText(post.caption)).toBeInTheDocument();
@@ -137,7 +179,7 @@ describe("BoostDialog (AD6)", () => {
     expect(submit).toHaveBeenCalledWith("camp-boost");
   });
 
-  it("a boost runs everywhere, in the currency the rate card names for the account", async () => {
+  it("a boost reaches the account's own country, in the currency the rate card names for it", async () => {
     const language = vi
       .spyOn(navigator, "language", "get")
       .mockReturnValue("en-GH");
@@ -154,10 +196,13 @@ describe("BoostDialog (AD6)", () => {
       expect(rateCard).toHaveBeenCalledWith(undefined, "GH");
       expect(create.mock.calls[0][0]).toMatchObject({
         currency: "GHS",
-        audience: { kind: "everyone", regions: [] },
+        audience: { kind: "everyone", regions: [{ country: "NG" }] },
       });
       for (const [body] of estimate.mock.calls) {
-        expect(body.audience).toEqual({ kind: "everyone", regions: [] });
+        expect(body.audience).toEqual({
+          kind: "everyone",
+          regions: [{ country: "NG" }],
+        });
       }
     } finally {
       language.mockRestore();

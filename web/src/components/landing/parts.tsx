@@ -23,6 +23,12 @@ const ICONS = {
   bookmark: "hanger",
   camera: "camera",
   card: "credit-card",
+  mail: "mail",
+  flag: "flag",
+  block: "block",
+  alert: "alert",
+  settings: "settings",
+  phone: "phone",
 } as const satisfies Record<string, GlyphName>;
 export type IconName = keyof typeof ICONS;
 
@@ -266,6 +272,7 @@ export function Container({
 export function Section({
   id,
   tint = false,
+  tone = "ground",
   padding = true,
   labelledBy,
   children,
@@ -273,6 +280,8 @@ export function Section({
 }: {
   id?: string;
   tint?: boolean;
+  /** The public pages' alternating grounds; the landing keeps "ground". */
+  tone?: "ground" | "surface";
   padding?: boolean;
   labelledBy?: string;
   children: ReactNode;
@@ -287,7 +296,11 @@ export function Section({
       className={clsx(
         "scroll-mt-(--landing-nav-h)",
         padding && "py-(--ln-section-y)",
-        tint ? "bg-ln-accent-tint" : "bg-ln-ground",
+        tint
+          ? "bg-ln-accent-tint"
+          : tone === "surface"
+            ? "bg-ln-surface"
+            : "bg-ln-ground",
         className,
       )}
     >

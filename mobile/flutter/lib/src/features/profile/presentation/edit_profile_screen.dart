@@ -14,7 +14,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
-import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -177,7 +177,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // Bio is a designer-surface field (C9 designer meta line) — regular
     // accounts carry no bio edit, matching web.
     final isDesigner =
-        ref.watch(designerStatusProvider).value?.enabled ?? false;
+        ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
     final profile = state.value;
     // D54: a cleared display name never persists — the CTA disarms (web
     // "Display name is required" parity).

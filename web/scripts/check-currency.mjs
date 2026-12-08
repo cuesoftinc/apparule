@@ -31,6 +31,7 @@ const SKIP_DIRS = new Set([
 const SKIP_FILES = new Set([
   "scripts/check-currency.mjs",
   "src/lib/check-currency.test.ts",
+  "src/lib/currency-default-guard.test.ts",
 ]);
 const SKIP_PATHS = [/^public\/.*openapi.*\.json$/];
 

@@ -6,6 +6,7 @@ import 'package:apparule/src/features/auth/domain/auth_session.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_api.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -63,5 +64,16 @@ void main() {
       container.read(conversationRepositoryProvider),
       isNot(same(repoOne)),
     );
+  });
+
+  test('the same account with a refreshed session keeps its viewer', () async {
+    build(apiSocial: true);
+    container.listen(authSessionProvider, (_, _) {});
+    sessions.add(const AuthSession(uid: 'one'));
+    await Future<void>.delayed(Duration.zero);
+    final viewer = container.read(apiViewerProvider);
+    sessions.add(const AuthSession(uid: 'one', email: 'one@example.com'));
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(apiViewerProvider), same(viewer));
   });
 }

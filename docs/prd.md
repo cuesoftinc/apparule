@@ -55,7 +55,7 @@ measurement entry must be touch-friendly and responsive. **[PRD §5]**
 | ID | Requirement | Notes |
 | --- | --- | --- |
 | ECO-AUTH | All login/session management via `account.cuesoft.io` *(X-1 hardened: in-app Google-only sign-in handled by `api/common` now; facade later)* | Not blocking (D1 demoted). **[PRD §4.2]** |
-| ECO-SUPPORT | Route active users needing help to `clients.cuesoft.io` | Link-out only in v1. |
+| ECO-SUPPORT | Route active users needing help to the Apparule support page (`/support`: email and phone) | Link-out only in v1. |
 | ECO-ANALYTICS | Track "Demo Starts" and "GitHub Clicks" via the monitoring service | Depends on the monitoring service exposing a generic event-ingestion API (cross-repo dependency D2, the monitoring service currently has none). |
 
 ### 3.3 Implied platform requirements **[Proposed]**

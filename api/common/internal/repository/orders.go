@@ -302,6 +302,16 @@ func DueOrders(ctx context.Context, tx pgx.Tx, status, clock string, age time.Du
 	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND r.`+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
 }
 
+// PruneWithdrawnSnapshots erases the measurement copy of every cancelled or
+// declined order terminal for longer than age (flows/request.md §2); the
+// method and date it was measured stay.
+func PruneWithdrawnSnapshots(ctx context.Context, tx pgx.Tx, age time.Duration) (int64, error) {
+	tag, err := tx.Exec(ctx, `UPDATE request SET snapshot = jsonb_set(snapshot, '{measurements}', '[]')
+		WHERE status IN ('cancelled', 'declined') AND terminal_at < now() - make_interval(secs => $1)
+			AND coalesce(snapshot->'measurements', 'null') <> '[]'`, age.Seconds())
+	return tag.RowsAffected(), err
+}
+
 // PruneThreads deletes messages of orders terminal for longer than age.
 func PruneThreads(ctx context.Context, tx pgx.Tx, age time.Duration) (int64, error) {
 	tag, err := tx.Exec(ctx, `DELETE FROM thread_message t USING request r WHERE r.id = t.request_id

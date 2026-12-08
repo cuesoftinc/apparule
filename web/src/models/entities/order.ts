@@ -60,13 +60,13 @@ export interface DeliveryAddress {
   country: string;
 }
 
-/** Frozen copy of vault values + method + measured_at (data-model §5). */
+/** Frozen copy of vault values + method + measured_at (data-model §5); an erased copy has no method or date. */
 export interface MeasurementSnapshot {
   id: string;
   request_id: string;
   values: {
-    method: string;
-    measured_at: string;
+    method?: string;
+    measured_at?: string;
     measurements: { name: string; value_cm: number }[];
   };
   created_at: string;

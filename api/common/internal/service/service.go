@@ -94,6 +94,10 @@ type Services struct {
 	// Capabilities says which optional parts this deployment runs; nil means
 	// every part is on (tests, fakes), and app.New always sets it.
 	Capabilities *capability.Report
+
+	// pace is how long sign-in emails take to send, which a review code
+	// request waits out (review_signin.go).
+	pace sendPace
 	// banks keeps the provider's payout bank lists for a few hours.
 	banks bankCache
 }

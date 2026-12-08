@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_api.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -390,6 +392,42 @@ void main() {
       expect(rig.requests.first.body, contains('"title":"Pop-up"'));
       expect(rig.requests.last.body, contains('"status":"published"'));
     });
+
+    // events.go checkEventWrite: a host designer under 18 may set no venue,
+    // so their event goes up online with no venue at all.
+    test('an online event sends online and no venue', () async {
+      await repo.create(
+        title: 'Live Fitting',
+        startsAt: DateTime.utc(2026, 12, 20, 18),
+        venue: '',
+        city: '',
+        online: true,
+      );
+      final body = jsonDecode(rig.requests.first.body) as Map<String, Object?>;
+      expect(body['online'], isTrue);
+      expect(body.containsKey('venue'), isFalse);
+    });
+
+    test(
+      'a venue event sends the venue with its country and no online',
+      () async {
+        await repo.create(
+          title: 'Pop-up',
+          startsAt: DateTime.utc(2026, 12, 20, 18),
+          venue: 'Hall',
+          city: 'Accra',
+          country: 'GH',
+        );
+        final body =
+            jsonDecode(rig.requests.first.body) as Map<String, Object?>;
+        expect(body.containsKey('online'), isFalse);
+        expect(body['venue'], <String, Object?>{
+          'name': 'Hall',
+          'city': 'Accra',
+          'country': 'GH',
+        });
+      },
+    );
 
     test('fashion weeks use the slug as the id', () async {
       final weeks = await repo.fashionWeeks();

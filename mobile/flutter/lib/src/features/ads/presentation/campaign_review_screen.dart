@@ -17,6 +17,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -108,11 +109,13 @@ class CampaignReviewScreen extends ConsumerWidget {
         ),
       ],
       CampaignStatus.rejected => <Widget>[
-        Button(
-          label: 'Edit Ad',
-          expand: true,
-          onPressed: () => AdEditRoute(id: c.id).push<void>(context),
-        ),
+        // An ad is edited only where the deployment checks ad creatives.
+        if (ref.capabilityAllows(Capability.adsMedia))
+          Button(
+            label: 'Edit Ad',
+            expand: true,
+            onPressed: () => AdEditRoute(id: c.id).push<void>(context),
+          ),
         Button(
           label: 'Ask for Another Look',
           kind: ButtonKind.secondary,

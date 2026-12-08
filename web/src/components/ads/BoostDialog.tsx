@@ -4,7 +4,7 @@
 // number of days. A centred dialog over the page it was opened from.
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -24,6 +24,7 @@ import { AdsStateMessage } from "./AdsStateMessage";
 import { Bone } from "./AdsSkeleton";
 import { ChoiceChip } from "./ChoiceChip";
 import { EstimateCard } from "./EstimateCard";
+import { currencyRowTitle } from "./ads-format";
 import styles from "./ads.module.css";
 
 const DURATIONS = [3, 7, 14] as const;
@@ -36,11 +37,16 @@ function startsAt(now: number): number {
   return Math.ceil((now + 2 * HOUR) / HOUR) * HOUR;
 }
 
-/** A boost is shown to everyone, everywhere: no country is assumed. */
-const BOOST_AUDIENCE: AdAudience = { kind: "everyone", regions: [] };
+/** A boost reaches the account's own country, or everywhere when it has none. */
+function boostAudience(country: string | null | undefined): AdAudience {
+  const code = country?.trim().toUpperCase();
+  return { kind: "everyone", regions: code ? [{ country: code }] : [] };
+}
 
 function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
   const router = useRouter();
+  const country = useAuth().account?.profile_location?.country;
+  const audience = useMemo(() => boostAudience(country), [country]);
   const feed = rate.placements.find((p) => p.placement === "feed");
   const min = feed?.min_budget_minor ?? rate.min_budget_minor ?? 0;
   const max = min * MAX_FACTOR;
@@ -62,7 +68,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       adsRepo
         .estimate({
           placements: ["feed"],
-          audience: BOOST_AUDIENCE,
+          audience,
           budget_minor: budget,
           currency: rate.currency,
           starts_at: startIso,
@@ -81,7 +87,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [budget, days, rate.currency, startIso, endIso]);
+  }, [audience, budget, days, rate.currency, startIso, endIso]);
 
   const percent = max > min ? ((budget - min) / (max - min)) * 100 : 0;
 
@@ -98,7 +104,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
           media_url: media?.url,
         },
         placements: ["feed"],
-        audience: BOOST_AUDIENCE,
+        audience,
         currency: rate.currency,
         budget_minor: budget,
         starts_at: startIso,
@@ -209,6 +215,50 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
   );
 }
 
+/** No currency is known for this boost: the person picks the one to pay in. */
+function BoostCurrencyChoice({
+  currencies,
+  onPick,
+  onClose,
+}: {
+  currencies: string[];
+  onPick: (currency: string) => void;
+  onClose: () => void;
+}) {
+  if (currencies.length === 0) {
+    return (
+      <div data-testid="boost-dialog" data-state="error">
+        <AdsStateMessage
+          kind="error"
+          title="Couldn’t load the price"
+          body="Ads can’t be paid for right now."
+          actionLabel="Close"
+          onAction={onClose}
+        />
+      </div>
+    );
+  }
+  return (
+    <div
+      data-testid="boost-dialog"
+      data-state="currency"
+      className="flex flex-col gap-4"
+    >
+      <p className="text-body font-semibold text-text">Choose a currency</p>
+      <div role="group" aria-label="Currency" className="flex flex-wrap gap-2">
+        {currencies.map((code) => (
+          <ChoiceChip
+            key={code}
+            label={currencyRowTitle(code)}
+            selected={false}
+            onClick={() => onPick(code)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function BoostSkeleton() {
   return (
     <div
@@ -249,11 +299,16 @@ export function BoostDialog({
   const own = useAdPromotable(account?.username ?? "");
   const [rate, setRate] = useState<AdsLoad<AdRateCard>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // The currency the person picked when the card named none of their own.
+  const [picked, setPicked] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     // The account's own currency, else the viewer's region's: never assumed.
-    adsRepo.rateCard(undefined, browserRegion()).then(
+    (picked
+      ? adsRepo.rateCard(picked)
+      : adsRepo.rateCard(undefined, browserRegion())
+    ).then(
       (data) => {
         if (live) setRate({ status: "ready", data });
       },
@@ -264,7 +319,7 @@ export function BoostDialog({
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [picked, attempt]);
 
   const retry = () => {
     setRate({ status: "loading" });
@@ -299,6 +354,19 @@ export function BoostDialog({
           onAction={retry}
         />
       </div>
+    );
+  } else if (rate.status === "ready" && post && rate.data.currency === "") {
+    body = (
+      <BoostCurrencyChoice
+        currencies={rate.data.supported_currencies
+          .filter((c) => c.available)
+          .map((c) => c.currency)}
+        onPick={(code) => {
+          setRate({ status: "loading" });
+          setPicked(code);
+        }}
+        onClose={onClose}
+      />
     );
   } else if (rate.status === "ready" && post) {
     body = <BoostBody post={post} rate={rate.data} />;

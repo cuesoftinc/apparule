@@ -34,6 +34,7 @@ import {
 import { useTheme } from "@/design/ThemeProvider";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandWordmark";
 import { HomeFilled } from "@/components/icons/HomeFilled";
+import { SUPPORT_PATH } from "@/lib/support";
 
 export interface NavRailItemSpec {
   key: string;
@@ -130,7 +131,7 @@ export function NavRail({
   expanded: pinned = false,
   hoverExpand = false,
   hold = false,
-  supportHref = "https://clients.cuesoft.io",
+  supportHref = SUPPORT_PATH,
   ariaLabel = "Primary",
   className,
 }: NavRailProps) {
