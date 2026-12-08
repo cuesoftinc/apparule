@@ -74,8 +74,9 @@ the app and on the web, never a silent return to an earlier step:
 | `422 refused_unsafe` | Photo Check: the failing photo's Fix row "It didn't pass the safety check" with the gateway's sentence as given; the other photo reads Not Checked Yet and no check is shown as passed, since the quality check never ran | Retake that photo, Enter Manually |
 | `503` with `details.reason: moderation_unavailable` | While the gate starts (section 7): "Starting the safety check", and the same photos are sent again with the same ticket every 15 s for up to 120 s; past that, "The safety check isn't answering", nothing was stored | Try Again, Enter Manually |
 | `429 uploads_paused` | "Photo uploads are paused" with the API's sentence, which names when it ends | Enter Manually |
+| `429 rate_limited` (the daily upload quota, or the capture-min and capture-day limits, which a retried create spends too) | "You've reached the photo limit" with the API's sentence, which names when to try again ("Daily upload limit reached. Try again in 5 hours.", "You've sent a lot of measurement photos. Try again in 1 minute.") | Enter Manually |
 | `503 capability_unavailable` | "Photo uploads aren't available yet"; the capture entry is gated on `uploads_images` too, so this is rare | Enter Manually |
-| A lost connection or a pipeline failure | "Couldn't upload your photos" | Try Again, Enter Manually |
+| A lost connection or a pipeline failure | "Couldn't upload your photos", after three more tries with the same key (flows/vault.md §1); on mobile the photos wait in the capture draft | Try Again, Enter Manually |
 
 ## 3. The path of one upload
 
@@ -271,14 +272,23 @@ so the first request after about 15 idle minutes waits for a new instance
 to load both models. Measured on staging on 7 Dec 2026: an authenticated
 `GET /ready` on an idle service answered in 56.8, 62.5 and 61.8 s, and two
 rollout starts read from Cloud Logging took 52.2 and 60.3 s from "Starting
-new instance" to "Application startup complete"; a warm `GET /ready` answers
-in 0.42 to 0.64 s. Uploads' `MODERATION_TIMEOUT_MS` is 10 s for photos, so
+new instance" to "Application startup complete". Every start Cloud Logging
+holds from 7 to 8 Dec 2026, read on 8 Dec: 52.2, 60.3, 56.1, 61.7, 61.2,
+52.5 and 67.4 s (the last 07:41:51.9 to 07:42:59.3 UTC). A warm `GET /ready`
+answers in 0.42 to 0.64 s. A start therefore takes about a minute and can
+pass it, so the waiting states say "up to two minutes": the bound the
+clients wait for. Uploads' `MODERATION_TIMEOUT_MS` is 10 s for photos, so
 the first upload after idle is a `503 moderation_unavailable` while the
 instance keeps starting; the app and the web send the same photos again with
 the same ticket (single use is enforced only when common takes the upload)
 every 15 s for up to 120 s, about twice the slowest start, showing "Starting
 the safety check" meanwhile, and only then show that the check is not
-answering. Each try stays well inside every proxy timeout on the way.
+answering. Each try stays well inside every proxy timeout on the way. Every
+other image upload passes the same gate and waits the same way: a post's
+photos, a story, a Reel, an event cover and an ad creative send the same file
+again with the same ticket (web `throughColdStart` in
+`web/src/models/repositories/upload.ts`, app `MediaUploader`), and their
+posting line reads "Starting the safety check, up to two minutes" meanwhile.
 
 A video can take far longer than a photo: the gate waits up to
 `CLASSIFY_QUEUE_SECONDS` (8 s) for the one classify slot, then decodes (each
