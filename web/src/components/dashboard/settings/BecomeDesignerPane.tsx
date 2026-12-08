@@ -9,6 +9,7 @@ import clsx from "clsx";
 import { AlertCircle, Check } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { useDesignerApplication } from "@/controllers/use-designer-application";
+import { payoutsAvailable } from "@/models";
 import { Button } from "@/components/ui/Button";
 import {
   LineField,
@@ -67,7 +68,11 @@ export function BecomeDesignerPane() {
         />
       ) : alreadyDesigner ? (
         <Sent
-          line="Your designer profile is active. Add a payout account to accept requests."
+          line={
+            payoutsAvailable(account)
+              ? "Your designer profile is active. Add a payout account to accept requests."
+              : "Your designer profile is active."
+          }
           onBack={back}
         />
       ) : (

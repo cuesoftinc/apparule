@@ -10,7 +10,11 @@ vi.mock("next/navigation", () => ({
 type Account = {
   username: string;
   display_name: string;
-  designer: { enabled: boolean; kyc_complete: boolean };
+  designer: {
+    enabled: boolean;
+    kyc_complete: boolean;
+    payouts_available?: boolean;
+  };
 };
 let auth: { account: Account | null; status: string };
 vi.mock("@/auth/AuthContext", () => ({ useAuth: () => auth }));
@@ -88,6 +92,26 @@ describe("ComposerView", () => {
       screen.getByRole("button", { name: "Finish verification" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/designer/onboarding");
+  });
+
+  it("an account the API never pays gets no verification banner", () => {
+    auth = {
+      account: {
+        ...designer(false),
+        designer: {
+          enabled: true,
+          kyc_complete: false,
+          payouts_available: false,
+        },
+      },
+      status: "ready",
+    };
+    render(<ComposerView />);
+    expect(screen.getByTestId("composer-dropzone")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Finish verification" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/payout account is verified/)).toBeNull();
   });
 
   it("Publish needs a photo, a caption and a turnaround", async () => {

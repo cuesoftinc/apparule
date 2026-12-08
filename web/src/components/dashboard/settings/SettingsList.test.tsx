@@ -11,13 +11,14 @@ import {
 } from "./settings-test-utils";
 
 let data = settingsData();
+let account = baseAccount();
 const signOut = vi.fn();
 vi.mock("./settings-context", () => ({
   useSettingsData: () => data,
   SettingsProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/auth/AuthContext", () => ({
-  useAuth: () => ({ account: baseAccount(), signOut }),
+  useAuth: () => ({ account, signOut }),
 }));
 vi.mock("@/design/ThemeProvider", () => ({
   useTheme: () => ({ preference: "dark", setPreference: vi.fn() }),
@@ -34,6 +35,7 @@ vi.mock("next/navigation", () => ({
 
 beforeEach(() => {
   data = settingsData();
+  account = baseAccount();
   push.mockReset();
   replace.mockReset();
   signOut.mockReset();
@@ -105,6 +107,19 @@ describe("SettingsList", () => {
       "href",
       "/dashboard/earnings",
     );
+  });
+
+  it("hides the Payout Account row from an account the API never pays", () => {
+    account = baseAccount({
+      designer: {
+        enabled: true,
+        kyc_complete: false,
+        payouts_available: false,
+      },
+    });
+    render(<SettingsList active={null} />);
+    expect(screen.queryByTestId("settings-row-payout")).not.toBeInTheDocument();
+    expect(screen.getByTestId("settings-row-earnings")).toBeInTheDocument();
   });
 
   it("opens Help and Support in a new tab", () => {

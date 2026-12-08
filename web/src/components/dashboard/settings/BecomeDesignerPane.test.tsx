@@ -110,7 +110,24 @@ describe("BecomeDesignerPane", () => {
     account = baseAccount({ designer: { enabled: true, kyc_complete: false } });
     render(<BecomeDesignerPane />);
     expect(
-      screen.getByText(/Your designer profile is active/),
+      screen.getByText(
+        "Your designer profile is active. Add a payout account to accept requests.",
+      ),
     ).toBeInTheDocument();
+  });
+
+  it("asks no payout account of a designer the API never pays", () => {
+    account = baseAccount({
+      designer: {
+        enabled: true,
+        kyc_complete: false,
+        payouts_available: false,
+      },
+    });
+    render(<BecomeDesignerPane />);
+    expect(
+      screen.getByText("Your designer profile is active."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/payout account/)).toBeNull();
   });
 });

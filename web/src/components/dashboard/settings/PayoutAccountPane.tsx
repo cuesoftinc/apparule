@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { payoutsAvailable } from "@/models";
 import {
   SUPPORT_URL,
   usePayoutAccount,
@@ -66,6 +67,7 @@ export function PayoutAccountPane() {
   const busy =
     resolution.phase === "resolving" || payout.attaching || unavailable;
   const designer = account?.designer.enabled ?? false;
+  const neverPaid = !payoutsAvailable(account);
 
   const edit = (next: () => void) => {
     if (resolution.phase !== "idle") payout.reset();
@@ -112,6 +114,19 @@ export function PayoutAccountPane() {
           >
             Become a Designer
           </Button>
+        </div>
+      ) : neverPaid ? (
+        <div
+          role="status"
+          data-testid="payouts-unavailable"
+          className="flex items-start gap-3 border-b border-border px-4 py-3 text-body-lg text-text"
+        >
+          <AlertCircle
+            size={20}
+            aria-hidden
+            className="mt-0.5 shrink-0 text-text-2"
+          />
+          Payout details can&apos;t be added to this account.
         </div>
       ) : (
         <form

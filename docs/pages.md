@@ -159,7 +159,14 @@ toggle, support (`clients.cuesoft.io`).
   mismatch error, retry + support link after 3 fails) → done. An account the
   API never pays (`403`, reason `payouts_unavailable`) gets a final
   unavailable state instead: the API's sentence, the inputs off, and no
-  retry, save or support link.
+  retry, save or support link. Such an account carries
+  `designer.payouts_available: false` on `GET /me`, so the form opens on that
+  state and nothing leads to it: no Payout Account row in Settings (the
+  phone's designer row says "Payouts aren't available on this account" and
+  opens nothing), no composer verification banner, no Add Payout Account on
+  Earnings (it says "Payouts aren't available on this account, so its looks
+  don't take requests."), no payout line on Become a Designer, and creating a
+  designer profile lands on Earnings instead of the form.
 - KYC-lapse banner state (Banner warn, design.md §8.2b): posts stop accepting
   requests, payouts queue until re-verification — persistent until resolved.
 

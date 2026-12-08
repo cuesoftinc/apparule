@@ -166,6 +166,33 @@ describe("EarningsPane", () => {
     ).toHaveAttribute("href", "/dashboard/settings/payout");
   });
 
+  it("offers no payout setup to an account the API never pays", () => {
+    account = baseAccount({
+      designer: {
+        enabled: true,
+        kyc_complete: false,
+        payouts_available: false,
+      },
+    });
+    useEarningsMock.mockReturnValue(
+      result({
+        payoutAccount: {
+          provider_ref: null,
+          bank_name: null,
+          account_last4: null,
+          kyc_state: "none",
+        },
+      }),
+    );
+    render(<EarningsPane />);
+    expect(
+      screen.queryByRole("link", { name: "Add Payout Account" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("payouts-unavailable")).toHaveTextContent(
+      "Payouts aren't available on this account, so its looks don't take requests.",
+    );
+  });
+
   it("shows the loading skeleton", () => {
     useEarningsMock.mockReturnValue(result({ earnings: null, loading: true }));
     render(<EarningsPane />);

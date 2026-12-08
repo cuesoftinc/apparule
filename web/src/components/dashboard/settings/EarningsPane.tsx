@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, Bell, ChevronRight, CircleAlert } from "lucide-react";
-import type { EarningsEntry } from "@/models";
+import { payoutsAvailable, type EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
 import { Button } from "@/components/ui/Button";
@@ -113,6 +113,7 @@ export function EarningsPane() {
   );
   const lapsed = payoutAccount?.kyc_state === "lapsed";
   const hasAccount = Boolean(payoutAccount?.provider_ref);
+  const paid = payoutsAvailable(account);
 
   const chip = hasAccount ? (
     <span
@@ -198,14 +199,22 @@ export function EarningsPane() {
               >
                 Verify Now
               </Link>
-            ) : !hasAccount ? (
+            ) : hasAccount ? null : paid ? (
               <Link
                 href={PAYOUT_HREF}
                 className="cursor-pointer text-body-lg font-semibold text-link hover:underline"
               >
                 Add Payout Account
               </Link>
-            ) : null}
+            ) : (
+              <p
+                data-testid="payouts-unavailable"
+                className="text-body text-text-2"
+              >
+                Payouts aren&apos;t available on this account, so its looks
+                don&apos;t take requests.
+              </p>
+            )}
           </div>
           <h2 className="px-3 pt-2 text-body-lg font-semibold text-text">
             Transactions

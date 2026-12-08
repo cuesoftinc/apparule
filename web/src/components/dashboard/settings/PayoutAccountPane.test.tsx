@@ -45,6 +45,24 @@ beforeEach(() => {
 });
 
 describe("PayoutAccountPane", () => {
+  it("opens on the unavailable line, with no form, for an account the API never pays", () => {
+    account = baseAccount({
+      designer: {
+        enabled: true,
+        kyc_complete: false,
+        payouts_available: false,
+      },
+    });
+    render(<PayoutAccountPane />);
+    expect(screen.getByTestId("payouts-unavailable")).toHaveTextContent(
+      "Payout details can't be added to this account.",
+    );
+    expect(screen.queryByLabelText("Account Number")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button").map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Back"]);
+  });
+
   it("starts with Continue off and a 10 digits hint", () => {
     render(<PayoutAccountPane />);
     expect(screen.getByText("10 digits")).toBeInTheDocument();

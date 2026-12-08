@@ -12,6 +12,7 @@ import { useRef } from "react";
 import { CircleAlert, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
+import { payoutsAvailable } from "@/models";
 import { AppBar } from "@/components/ui/AppBar";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -112,7 +113,8 @@ export function ComposerView() {
     );
   }
 
-  const kycPending = !account.designer.kyc_complete;
+  const kycPending =
+    !account.designer.kyc_complete && payoutsAvailable(account);
   const first = composer.photos[0];
   const uploading = composer.phase === "uploading";
   const refused = composer.refused;

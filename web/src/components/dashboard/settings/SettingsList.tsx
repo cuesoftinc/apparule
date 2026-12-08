@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { payoutsAvailable } from "@/models";
 import { useUnits } from "@/controllers/use-units";
 import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
@@ -118,7 +119,11 @@ export function SettingsList({
           external
         />
         <SectionHead>{DESIGNER_SECTION.title}</SectionHead>
-        {DESIGNER_SECTION.items.map(row)}
+        {DESIGNER_SECTION.items
+          .filter(
+            (item) => item.pane !== "payout" || payoutsAvailable(auth.account),
+          )
+          .map(row)}
         <SettingsRow
           icon={ArrowLeft}
           title="Log Out"
