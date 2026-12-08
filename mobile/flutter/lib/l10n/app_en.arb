@@ -3101,6 +3101,7 @@
   "reportReasonNudity": "Nudity or sexual content",
   "reportReasonHate": "Hate or harassment",
   "reportReasonCopied": "Copied or stolen design",
+  "reportReasonChildSafety": "Child Safety",
   "reportReasonSomethingElse": "Something else",
   "reportSheetSubmit": "Submit Report",
   "reportSheetSentTitle": "Report sent",

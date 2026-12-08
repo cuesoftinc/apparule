@@ -138,7 +138,14 @@ toggle, support (`/support`, the Apparule support page).
 ### B7a `/dashboard/admin/moderation` (staff only)
 - Moderation queue (A-6): open reports with subject preview, reporter
   context, actions hide_post / suspend_account / dismiss (api.md §5 T&S);
-  audit trail via `REPORT.actioned_by`.
+  audit trail via `REPORT.actioned_by`. Child Safety (`minor_safety`) rows
+  sit on top. An event report adds Hide Event, a live report End Live
+  Stream, an ad report Pause Ad. A message report shows its held lines and
+  Remove Message, Restrict for 7 Days, Restrict for 30 Days, Suspend Account;
+  a conversation report shows its held lines to pick for Remove Messages and
+  the members they name to pick for Restrict, Suspend Account and, in a
+  group, Remove from Group (ruling C115, flows/trust-safety.md §1). Like the
+  other actions, these take effect on the press, with no confirm step.
 
 ### B7 `/app/settings`
 - Account (Google sign-in per X-1; `account.cuesoft.io` facade later), creator profile toggle,

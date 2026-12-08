@@ -1,6 +1,7 @@
-// The six reasons of the Figma Report Sheet and the wire reason each one
-// sends (the phone app's safety_sheets.dart): "Not fashion" has no wire
-// reason, so it goes as "other" with a note that names it.
+// The reasons of the Figma Report Sheet plus Child Safety (ruling C115), and
+// the wire reason each one sends (the phone app's safety_sheets.dart): "Not
+// fashion" has no wire reason, so it goes as "other" with a note that names
+// it; Child Safety sends minor_safety, which tops the staff queue.
 import type { ReportReason, ReportSubjectKind } from "@/models";
 
 export interface ReasonChoice {
@@ -29,6 +30,7 @@ export const REPORT_CHOICES: ReasonChoice[] = [
     label: "Copied or stolen design",
     reason: "intellectual_property",
   },
+  { key: "child-safety", label: "Child Safety", reason: "minor_safety" },
   { key: "else", label: "Something else", reason: "other" },
 ];
 

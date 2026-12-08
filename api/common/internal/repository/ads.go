@@ -277,10 +277,11 @@ func OpenAdReport(ctx context.Context, tx pgx.Tx, creativeID string, preview map
 }
 
 // CloseAdReports settles the open reports on a creative with a staff decision.
+// Approving the creative never dismisses a child safety report: staff decide it on its own.
 func CloseAdReports(ctx context.Context, tx pgx.Tx, creativeID, staffID, action string) error {
 	_, err := tx.Exec(ctx, `UPDATE report SET status = CASE WHEN $3 = 'dismiss' THEN 'dismissed' ELSE 'actioned' END, action = $3,
 			actioned_by = $2, actioned_at = now()
-		WHERE subject_kind = 'ad' AND subject_id = $1 AND status = 'open'`, creativeID, staffID, action)
+		WHERE subject_kind = 'ad' AND subject_id = $1 AND status = 'open' AND NOT ($3 = 'dismiss' AND reason = 'minor_safety')`, creativeID, staffID, action)
 	return err
 }
 

@@ -25,8 +25,40 @@ export type ReportReason =
   | "misleading_ad"
   /** Staff-only: a block files one, so staff hear of it (Apple 1.2). */
   | "blocked";
+/** Every action POST /moderation/reports/{id}/action takes (api.md §5). */
 export type ModerationAction =
-  "hide_post" | "hide_story" | "suspend_account" | "dismiss";
+  | "hide_post"
+  | "hide_story"
+  | "hide_event"
+  | "cut_live"
+  | "pause_ad"
+  | "restrict_messaging"
+  | "suspend_account"
+  | "remove_message"
+  | "remove_member"
+  | "dismiss"
+  | "approve_upload";
+
+/**
+ * What an action names beyond itself: the days of restrict_messaging and, on
+ * a conversation report, the member it acts on and the held messages it removes.
+ */
+export interface ModerationActionInput {
+  days?: 7 | 30;
+  account?: string;
+  message_ids?: string[];
+}
+
+/** One held message of a message or conversation report (flows/trust-safety.md §2). */
+export interface EvidenceLine {
+  id: string;
+  sender: string | null;
+  kind: string;
+  body: string | null;
+  reported: boolean;
+  created_at: string;
+  shared_ref?: { type: string; id: string } | null;
+}
 
 export interface Report {
   id: string;
@@ -54,8 +86,18 @@ export interface Report {
   status: "open" | "actioned" | "dismissed";
   /** Open reports on the same subject (one queue row per subject). */
   report_count?: number;
+  /** The evidence hold as staff read it: a message or conversation report's held lines. */
+  preview?: {
+    text: string;
+    author_username: string | null;
+    messages?: EvidenceLine[];
+    /** direct or group on a conversation report. */
+    conversation_kind?: "direct" | "group";
+  } | null;
+  evidence_hold_until?: string | null;
   /** Audit trail (B7a queue row): what was done, by whom, when. */
   action: ModerationAction | null;
+  action_days?: number | null;
   actioned_by: { id: string; username: string } | null;
   actioned_at: string | null;
   created_at: string;

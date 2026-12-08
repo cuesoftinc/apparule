@@ -370,7 +370,8 @@ describe("Apparule Child Safety Standards", () => {
       expect(moderation).toContain(action);
     expect(moderation).toContain("Messages: fresh.Messages");
     // Staff act from the console's report detail: Hide Post (posts and Reels),
-    // Hide Comment, Hide Story, Suspend Account and Dismiss, nothing else.
+    // Hide Comment, Hide Story, Hide Event, End Live Stream, the chat actions
+    // (remove, restrict for 7 or 30 days), Suspend Account and Dismiss.
     const detail = read(
       "web/src/components/dashboard/moderation/ReportDetail.tsx",
     );
@@ -378,7 +379,10 @@ describe("Apparule Child Safety Standards", () => {
       'hide: "Hide Post", hideAction: "hide_post"',
       'hide: "Hide Comment", hideAction: "hide_post"',
       'hide: "Hide Story", hideAction: "hide_story"',
-      'onClick={() => void run("suspend_account")}',
+      'hide: "Hide Event", hideAction: "hide_event"',
+      'hide: "End Live Stream", hideAction: "cut_live"',
+      'action: "restrict_messaging",',
+      'onClick={() => void run("suspend_account", "suspend_account")}',
     ])
       expect(detail).toContain(label);
     for (const action of ["cut_live", "hide_event", "restrict_messaging"])
@@ -387,7 +391,7 @@ describe("Apparule Child Safety Standards", () => {
           /end the live stream|hide the [^.]*event|stop (the account|them) from messaging/i,
         );
     expect(fact("We take it down and act on the account")).toBe(
-      "Staff hide the post, Reel, comment or story, or suspend the account behind it. An account that shares child sexual abuse material is suspended for good.",
+      "Staff hide the post, Reel, comment, story or event, end the live stream, stop the account from messaging or suspend it. An account that shares child sexual abuse material is suspended for good.",
     );
     // A chat has no way to send a picture yet, so the page names no picture check in messages.
     if (
@@ -826,7 +830,7 @@ describe("Apparule Child Safety Standards", () => {
     );
     // Only staff read the report queue or act on a report.
     const moderation = API("service/moderation.go");
-    for (const fn of ["ModerationQueueOf", "ActOnReportDays"])
+    for (const fn of ["ModerationQueueOf", "ActOnReportWith"])
       expect(moderation, fn).toMatch(
         new RegExp(
           `func \\(s \\*Services\\) ${fn}\\([^)]*\\)[^{]*\\{\\s+if err := requireStaff\\(p\\); err != nil \\{`,
@@ -862,7 +866,8 @@ describe("Apparule Child Safety Standards", () => {
           action === "dismiss" || !kinds.includes(`"${kind}"`),
       ),
     );
-    expect(onlyDismissed).toEqual(["conversation"]);
+    // Staff act on a conversation or group report (ruling C115).
+    expect(onlyDismissed).toEqual([]);
     // Chat More options and Group Info both offer Report of the whole chat.
     expect(
       APP("src/features/messaging/presentation/chat_screen.dart"),

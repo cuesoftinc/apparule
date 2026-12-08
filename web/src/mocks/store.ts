@@ -15,6 +15,7 @@ import type {
   EarningsEntry,
   MeasurementSession,
   ModerationAction,
+  ModerationActionInput,
   Notification,
   NotificationKind,
   NotificationPrefs,
@@ -247,6 +248,62 @@ const REPORT_NOUNS: Record<string, string> = {
   conversation: "conversation",
   ad: "ad",
 };
+
+/**
+ * Which subjects each staff action applies to, as the API's staffActions;
+ * live_comment is a live report whose id is live_comment:{id}.
+ */
+const STAFF_ACTIONS: Record<string, readonly string[]> = {
+  hide_post: ["post", "reel", "comment", "live_comment"],
+  hide_story: ["story"],
+  hide_event: ["event"],
+  cut_live: ["live"],
+  pause_ad: ["ad"],
+  remove_message: ["message", "conversation"],
+  remove_member: ["conversation"],
+  restrict_messaging: [
+    "message",
+    "conversation",
+    "account",
+    "comment",
+    "story",
+    "post",
+    "reel",
+    "live",
+    "live_comment",
+  ],
+  suspend_account: [
+    "post",
+    "reel",
+    "comment",
+    "account",
+    "story",
+    "live",
+    "live_comment",
+    "event",
+    "message",
+    "conversation",
+    "ad",
+  ],
+  dismiss: [
+    "post",
+    "reel",
+    "comment",
+    "account",
+    "story",
+    "live",
+    "live_comment",
+    "event",
+    "message",
+    "conversation",
+    "ad",
+  ],
+};
+
+const effectiveKind = (kind: string, subjectId: string) =>
+  kind === "live" && subjectId.startsWith("live_comment:")
+    ? "live_comment"
+    : kind;
 
 /** What a reporter is told once staff decide, worded as the API words it. */
 export function reportDecisionText(
@@ -2579,8 +2636,75 @@ export class MockStore {
       actioned_at: null,
       created_at: new Date().toISOString(),
     };
+    const hold = this.chatHold(subjectKind, subjectId);
+    if (hold) {
+      report.preview = hold;
+      report.subject_preview.text = hold.text;
+      report.subject_preview.author_username = hold.author_username;
+    }
     this.reports.unshift(report);
     return deepClone(report);
+  }
+
+  /**
+   * The chat lines a message or conversation report holds, as the API's
+   * evidence hold keeps them: ten lines either side of a reported message, or
+   * a conversation's last twenty.
+   */
+  private chatHold(
+    kind: ReportSubjectKind,
+    subjectId: string,
+  ): Report["preview"] | undefined {
+    const now = Date.now();
+    const live = (conv: string) =>
+      this.chat.messages
+        .filter(
+          (m) =>
+            m.conversation_id === conv && !m.deleted && m.visible_at <= now,
+        )
+        .sort((a, b) => a.created_at - b.created_at);
+    const line = (
+      m: (typeof this.chat.messages)[number],
+      reported: boolean,
+    ) => ({
+      id: m.id,
+      sender: m.sender,
+      kind: m.kind,
+      body: m.body,
+      reported,
+      created_at: new Date(m.created_at).toISOString(),
+      shared_ref: m.shared_ref
+        ? { type: m.shared_ref.type, id: m.shared_ref.id }
+        : null,
+    });
+    if (kind === "message") {
+      const anchor = this.chat.messages.find((m) => m.id === subjectId);
+      if (!anchor) return undefined;
+      const rows = live(anchor.conversation_id);
+      const at = rows.findIndex((m) => m.id === subjectId);
+      if (at < 0) return undefined;
+      return {
+        text: "Message held as evidence",
+        author_username: anchor.sender,
+        messages: rows
+          .slice(Math.max(0, at - 10), at + 11)
+          .map((m) => line(m, m.id === subjectId)),
+      };
+    }
+    if (kind === "conversation") {
+      const conv = this.chat.conversations.find((c) => c.id === subjectId);
+      if (!conv) return undefined;
+      return {
+        text: `Conversation held as evidence (${conv.kind})`,
+        author_username: null,
+        conversation_kind: conv.kind,
+        messages: live(conv.id)
+          .filter((m) => m.kind !== "system")
+          .slice(-20)
+          .map((m) => line(m, false)),
+      };
+    }
+    return undefined;
   }
 
   /**
@@ -2766,6 +2890,7 @@ export class MockStore {
     reportId: string,
     moderatorUsername: string,
     action: ModerationAction,
+    input: ModerationActionInput = {},
   ): Report {
     const moderator = this.requireStaff(moderatorUsername);
     const report = this.reports.find((r) => r.id === reportId);
@@ -2773,6 +2898,60 @@ export class MockStore {
     if (report.status !== "open") {
       throw new MockApiError("already_actioned", "Already actioned", 409);
     }
+    const conversation = report.subject_kind === "conversation";
+    const eff = effectiveKind(report.subject_kind, report.subject_id);
+    if (!STAFF_ACTIONS[action]?.includes(eff)) {
+      throw new MockApiError(
+        "validation_failed",
+        `that action does not apply to a ${eff} report`,
+        422,
+      );
+    }
+    const chat = conversation
+      ? this.chat.conversations.find((c) => c.id === report.subject_id)
+      : undefined;
+    const held = new Set((report.preview?.messages ?? []).map((m) => m.id));
+    const member = input.account
+      ? chat?.members.find(
+          (m) =>
+            m.username === input.account ||
+            `acc-${m.username}` === input.account,
+        )
+      : undefined;
+    if (
+      (conversation &&
+        action === "remove_message" &&
+        !input.message_ids?.length) ||
+      (conversation &&
+        ["restrict_messaging", "suspend_account", "remove_member"].includes(
+          action,
+        ) &&
+        !input.account) ||
+      // The API removes only lines the report's evidence hold keeps,
+      // takes a member out of a group only, and acts on a member only.
+      (conversation &&
+        action === "remove_message" &&
+        input.message_ids!.some((m) => !held.has(m))) ||
+      (action === "remove_member" && chat?.kind !== "group") ||
+      (conversation && input.account !== undefined && !member)
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "that action does not apply to this report",
+        422,
+      );
+    }
+    if (action === "remove_message") {
+      const ids = conversation ? input.message_ids! : [report.subject_id];
+      for (const m of this.chat.messages) {
+        if (!ids.includes(m.id)) continue;
+        m.deleted = true;
+        m.body = null;
+        delete m.image_url;
+        delete m.shared_ref;
+      }
+    }
+    if (action === "restrict_messaging") report.action_days = input.days;
     if (action === "hide_post" && report.subject_kind === "post") {
       this.posts = this.posts.filter((p) => p.id !== report.subject_id);
     }
