@@ -8,7 +8,6 @@ import { NAV_LINKS } from "./landing-content";
 import { FOCUS, MOTION, ty } from "./landing-type";
 import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";
 import { LandingButton } from "./parts";
-import { useHeroFit } from "./useHeroFit";
 
 // Landing Nav Bar (Figma): the wordmark, four text links from 834 px wide,
 // and Get the App (the open-source edition adds four links from 1280 px).
@@ -29,7 +28,6 @@ export function LandingNav({
   const [heroUnder, setHeroUnder] = useState(!solid);
   const scrolled = solid || scrolledBy;
   const overHero = !solid && heroUnder;
-  useHeroFit(!solid);
   const links = [
     ...NAV_LINKS.map((link) => ({ ...link, extra: false })),
     ...(isOpenSourceEdition()

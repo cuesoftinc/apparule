@@ -1,10 +1,12 @@
 // The landing hero is the whole first screen (owner, 8 Dec 2026, C106): it
 // starts at y=0 under the floating nav, is one window tall whenever its
-// content fits the room under the nav (taller only when it does not), nothing
-// of the next section shows under it, the nav is clear over it at the top, its
-// row fits the window, and the hero's text starts below the nav. Each size runs
-// with motion off, with motion on, and the large ones again at 200% text (the
-// browser's default font size at 32 px).
+// content with its breathing room fits the room under the nav (taller only when
+// it does not), nothing of the next section shows under it, the nav is clear
+// over it at the top, its row fits the window, and the hero's text starts below
+// the nav. Each size runs with motion off, with motion on, and the large ones
+// again at 200% text (the browser's default font size at 32 px). The hero's
+// height is CSS alone: the server HTML and the hydrated page give it the same
+// height.
 import { expect, test, type Browser } from "@playwright/test";
 import {
   HIDE_BADGE,
@@ -90,7 +92,7 @@ async function openLanding(
   }
   await page.goto("/");
   await page.addStyleTag({ content: HIDE_BADGE });
-  await page.locator("#top[data-fit]").waitFor();
+  await page.locator(".landing[data-motion]").waitFor({ state: "attached" });
   await page.evaluate(() => document.fonts.ready);
   if (mode === "motion on") {
     // the load reveals run once; looping and scroll-linked effects are left out
@@ -123,12 +125,12 @@ function alpha(colour: string): number {
   return parts.length === 4 ? parseFloat(parts[3]) : 1;
 }
 
-// The hero's gap floor around its content, in rem: none from 744 px (content
-// that fits the room under the nav makes the hero exactly one screen), the
-// phone section padding below. A hero taller than the screen then takes the
-// section's bottom padding (5rem from 744 px, 2.5rem below).
-const floorRem = (width: number) => (width < 744 ? 2.5 : 0);
-const growRem = (width: number) => (width < 744 ? 2.5 : 5);
+// The breathing room above and below the hero's content: the --ap-space-24
+// spacing token from 744 px (read from the page, the token the hero's padding
+// uses), the phone section padding (2.5rem) below.
+const ROOM_TOKEN = "--ap-space-24";
+const roomPx = (width: number, rootPx: number, tokenPx: number) =>
+  width < 744 ? 2.5 * rootPx : tokenPx;
 
 async function measureFirstScreen(
   browser: Browser,
@@ -216,6 +218,15 @@ async function measureFirstScreen(
         winWidth: window.innerWidth,
       };
     }, NAV);
+    const tokenPx = await page.evaluate(
+      (token) =>
+        parseFloat(
+          getComputedStyle(document.getElementById("top")!).getPropertyValue(
+            token,
+          ),
+        ),
+      ROOM_TOKEN,
+    );
     const at = `${mode} ${view.name} ${theme}`;
     const H = m.innerHeight;
     expect(H, `${at}: window height`).toBe(view.height);
@@ -229,14 +240,15 @@ async function measureFirstScreen(
     ).toBeGreaterThanOrEqual(H - 0.5);
     // Read from the content's own box, never the hero's padding: a hero kept
     // taller by padding alone fails here.
-    const floor = floorRem(view.width) * m.rootPx;
+    expect(tokenPx, `${at}: ${ROOM_TOKEN} was read`).toBeGreaterThan(0);
+    const room = roomPx(view.width, m.rootPx, tokenPx);
     const contentH = m.contentBottom - m.contentTop;
     const above = m.contentTop - m.nav.bottom;
     const below = m.heroBottom - m.contentBottom;
-    if (m.nav.bottom + floor + contentH + floor <= H + 0.5) {
+    if (m.nav.bottom + room + contentH + room <= H + 0.5) {
       expect(
         Math.abs(m.heroBottom - H),
-        `${at}: the ${Math.round(contentH)} px of content fit the ${Math.round(H - m.nav.bottom)} px under the nav, so the hero is exactly one screen`,
+        `${at}: the ${Math.round(contentH)} px of content with ${room} px of breathing room above and below fit the ${Math.round(H - m.nav.bottom)} px under the nav, so the hero's bottom is the window bottom`,
       ).toBeLessThanOrEqual(1);
       expect(
         Math.abs(above - below),
@@ -244,12 +256,12 @@ async function measureFirstScreen(
       ).toBeLessThanOrEqual(1);
     } else {
       expect(
-        Math.abs(above - floor),
-        `${at}: taller content starts at its floor under the nav`,
+        Math.abs(above - room),
+        `${at}: taller content starts its breathing room under the nav (${Math.round(above)} px)`,
       ).toBeLessThanOrEqual(1);
       expect(
-        Math.abs(below - growRem(view.width) * m.rootPx),
-        `${at}: taller content grows the hero by its section padding only`,
+        Math.abs(below - room),
+        `${at}: taller content grows the hero by its breathing room only (${Math.round(below)} px below)`,
       ).toBeLessThanOrEqual(1);
     }
     expect(m.nextTop, `${at}: a section follows the hero`).not.toBeNull();
@@ -324,6 +336,60 @@ for (const view of LARGE_TEXT_VIEWS) {
     baseURL,
   }) => {
     await measureFirstScreen(browser, baseURL, view, "200% text");
+  });
+}
+
+const HYDRATION_VIEWS: View[] = [
+  ipad("iPad 744x1133", 744, 1133),
+  ipad("iPad 820x1180", 820, 1180),
+  desk("laptop 1280x720", 1280, 720),
+];
+
+for (const view of HYDRATION_VIEWS) {
+  test(`${view.name}: the hero has the same height before and after hydration`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const heroBox = () => {
+      const hero = document.getElementById("top")!.getBoundingClientRect();
+      return { top: hero.top + window.scrollY, height: hero.height };
+    };
+    const off = await browser.newContext({
+      ...viewOptions(baseURL, view),
+      javaScriptEnabled: false,
+    });
+    const serverPage = await off.newPage();
+    await serverPage.goto("/", { waitUntil: "load" });
+    await serverPage.evaluate(() => document.fonts.ready);
+    await serverPage.waitForTimeout(500);
+    const server = await serverPage.evaluate(heroBox);
+    await off.close();
+
+    const on = await browser.newContext(viewOptions(baseURL, view));
+    const page = await on.newPage();
+    await page.goto("/", { waitUntil: "load" });
+    await page.addStyleTag({ content: HIDE_BADGE });
+    await page.locator(".landing[data-motion]").waitFor({ state: "attached" });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(1500);
+    const hydrated = await page.evaluate(heroBox);
+    await on.close();
+
+    console.log(
+      `hero-first-screen hydration ${view.name}: ${server.height.toFixed(2)} px server, ${hydrated.height.toFixed(2)} px hydrated, window ${view.height}`,
+    );
+    expect(
+      server.height,
+      `${view.name}: the server hero was read`,
+    ).toBeGreaterThan(0);
+    expect(
+      Math.abs(hydrated.top - server.top),
+      `${view.name}: the hero starts where the server HTML put it`,
+    ).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(hydrated.height - server.height),
+      `${view.name}: the hero keeps its server height (${server.height.toFixed(2)} -> ${hydrated.height.toFixed(2)})`,
+    ).toBeLessThanOrEqual(0.5);
   });
 }
 
