@@ -293,7 +293,11 @@ List<Override> fakeRepositoryOverrides({
         earningsRepository ??
         (apiEarnings
             ? EarningsRepositoryApi(dio: ref.watch(apiClientProvider))
-            : EarningsRepositoryFake()),
+            // The designer state follows the TEST_MODE persona, so
+            // `SAMPLE_VIEWER=designer` opens the designer-only screens.
+            : EarningsRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              )),
   ),
   // The social set (D84: specified, not built on the API yet): TEST_MODE
   // fakes over the shared sample world, each behind its repository
