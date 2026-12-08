@@ -362,7 +362,7 @@ erDiagram
 
 | Column | Meaning |
 | --- | --- |
-| `ACCOUNT.age_band` | `13_17` \| `18_plus`, set from the Age and Parent Consent screen; the date of birth itself is not stored. Null until answered, and a null account is held to the `13_17` rules (D72) |
+| `ACCOUNT.age_band` | `13_17` \| `18_plus`, set from the Age and Parent Consent screen; the date of birth itself is not stored. Null until answered, and a null account is held to the `13_17` rules (D72), including the discovery rule (api.md §2.3), and as a viewer finds only what an adult finds. It is the only record of the answer: the apps ask every account whose band is null, whatever the device answered before |
 | `ACCOUNT.age_checked_at` | when the band was last set |
 | `ACCOUNT.parent_consent_state` | `pending` \| `approved` \| `declined` for a `13_17` account, null otherwise (migration 0068); only `approved` lifts the hold (flows/trust-safety.md §3) |
 | `ACCOUNT.parent_held` | generated: `13_17` and not `approved`. Every query that hides a suspended account hides a held one with it, so nothing of a held account is shown to anyone |

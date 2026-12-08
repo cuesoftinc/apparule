@@ -7,7 +7,8 @@ part 'age_consent_repository.g.dart';
 /// account and the engine emails the parent, `AgeConsentRepositoryFake` keeps
 /// it on the device.
 abstract class AgeConsentRepository {
-  /// Whether this device has already passed the age step.
+  /// Whether the signed-in account has answered the age question; throws
+  /// when that cannot be read, so a failed read is never taken as no answer.
   Future<bool> isDone();
 
   /// 18 or older: records the answer and ends the step.

@@ -35,6 +35,7 @@ func TestFollowersOfAUserWithNoFollowersIsAnEmptyList(t *testing.T) {
 	if _, err := e.s.EnableDesigner(ctx, designer, "Designer", ""); err != nil {
 		t.Fatal(err)
 	}
+	everyoneAnswered18(t, e)
 
 	out, err := e.s.Followers(ctx, shopper, shopper.Username, service.Paging{Limit: 20})
 	if items := followerItems(t, out, err); len(items) != 0 {
@@ -82,6 +83,7 @@ func TestExplorePriceBandsStayInTheirOwnCurrency(t *testing.T) {
 	if _, err := e.s.EnableDesigner(ctx, designer, "Maker", ""); err != nil {
 		t.Fatal(err)
 	}
+	everyoneAnswered18(t, e)
 	designer = e.refresh(t, designer)
 
 	type item struct {
@@ -143,4 +145,14 @@ func TestExplorePriceBandsStayInTheirOwnCurrency(t *testing.T) {
 	if got := captions(""); len(got) != len(items) {
 		t.Fatalf("no band returns every post, in every currency: %v", got)
 	}
+}
+
+// everyoneAnswered18 sets every account in the test database to 18 or older,
+// so the D72 discovery rule leaves the walk's lists as they are.
+func everyoneAnswered18(t *testing.T, e *env) {
+	t.Helper()
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET age_band = '18_plus'`)
+		return err
+	})
 }

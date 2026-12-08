@@ -1345,6 +1345,10 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- Adults no longer find unconnected teen accounts in search, Explore or lists.
+- The app asks each new account its age, not only each device.
+- Unanswered accounts no longer find teen accounts in search or lists.
+- Story look cards no longer show an unconnected teen's look.
 - An upload ticket from before an upload pause never reaches the gate.
 - Emailed code requests and verifies are limited per address, source and overall.
 - Logout from an ended session no longer signs out a newer session.

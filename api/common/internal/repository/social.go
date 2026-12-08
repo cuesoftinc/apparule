@@ -110,6 +110,25 @@ const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id J
 const notBlocked = ` AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM block b
 	WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))`
 
+// discoverableFor is D72's discovery rule for the account aliased acct as seen
+// by viewer (a placeholder): an account aged 13 to 17, or with no band, comes up
+// in search, Explore, For You, Reels, events, reposts, tags, story looks and
+// other people's follow lists only for a viewer who answered 13 to 17, follows
+// them or shares an order with them; a viewer who has not answered and a
+// signed-out viewer find adults only. Lookups by name or id and the account's
+// own lists do not use it.
+func discoverableFor(viewer, acct string) string {
+	v := viewer + `::uuid`
+	return ` (` + acct + `.age_band = '18_plus' OR ` + acct + `.id = ` + v + `
+		OR EXISTS (SELECT 1 FROM account dv WHERE dv.id = ` + v + ` AND dv.age_band = '13_17')
+		OR EXISTS (SELECT 1 FROM follow df JOIN designer_profile dd ON dd.id = df.designer_id WHERE df.follower_id = ` + v + ` AND dd.account_id = ` + acct + `.id)
+		OR EXISTS (SELECT 1 FROM request dr WHERE (dr.customer_account_id = ` + v + ` AND dr.designer_account_id = ` + acct + `.id)
+			OR (dr.designer_account_id = ` + v + ` AND dr.customer_account_id = ` + acct + `.id)))`
+}
+
+// discoverable is discoverableFor account a with the viewer in $1.
+var discoverable = discoverableFor("$1", "a")
+
 func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]model.Post, error) {
 	posts, err := collect(rows, func(r pgx.Row) (*model.Post, error) {
 		var p model.Post
@@ -233,7 +252,7 @@ func priceBandCondition(band string) string {
 // ExploreIDs ranks explore: filtered, newest first; near_me orders by
 // proximity tier (same city > state > country > none, X-10), recency within.
 func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter, home *model.Location, max int) ([]string, error) {
-	where := []string{"p.hidden_at IS NULL", "p.kind = 'image'", "p.playback_state = 'ready'"}
+	where := []string{"p.hidden_at IS NULL", "p.kind = 'image'", "p.playback_state = 'ready'", discoverable}
 	args := []any{viewerID, max}
 	add := func(cond string, v any) {
 		args = append(args, v)
@@ -576,7 +595,9 @@ func scanSummaries(rows pgx.Rows) ([]model.UserSummary, error) {
 func FollowersOf(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM follow fo JOIN account a ON a.id = fo.follower_id
 		LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE fo.designer_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
+		WHERE fo.designer_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE
+			AND (EXISTS (SELECT 1 FROM designer_profile od WHERE od.id = $2 AND od.account_id = $1::uuid) OR`+discoverable+`)
+		ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -586,7 +607,8 @@ func FollowersOf(ctx context.Context, tx pgx.Tx, viewerID, designerID string, of
 func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM follow fo JOIN designer_profile d ON d.id = fo.designer_id
 		JOIN account a ON a.id = d.account_id
-		WHERE fo.follower_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, accountID, offset, limit)
+		WHERE fo.follower_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND ($2::uuid = $1::uuid OR`+discoverable+`)
+		ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, accountID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -609,6 +631,7 @@ func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset,
 func SearchDesigners(ctx context.Context, tx pgx.Tx, viewerID, q string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
 		WHERE a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
+			AND`+discoverable+`
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY a.username OFFSET $3 LIMIT $4`, viewerID, "%"+escapeLike(strings.ToLower(q))+"%", offset, limit)
 	if err != nil {

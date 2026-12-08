@@ -1105,7 +1105,8 @@ export class MockStore {
         (p) =>
           p.designer.username !== viewerUsername &&
           p.id !== sponsoredId &&
-          !this.blockedEither(viewerUsername, p.designer.username),
+          !this.blockedEither(viewerUsername, p.designer.username) &&
+          this.authorDiscoverable(viewer, p),
       )
       .sort(
         (a, b) =>
@@ -1149,7 +1150,9 @@ export class MockStore {
   ): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
     let posts = this.posts.filter(
-      (p) => !this.blockedEither(viewerUsername, p.designer.username),
+      (p) =>
+        !this.blockedEither(viewerUsername, p.designer.username) &&
+        this.authorDiscoverable(viewer, p),
     );
     if (q) {
       const needle = q.toLowerCase();
@@ -1479,6 +1482,56 @@ export class MockStore {
     };
   }
 
+  /**
+   * D72 discovery, as the engine applies it: an account aged 13 to 17, or
+   * with no band, comes up in search, Explore, For You, reposts, events and
+   * other people's follow lists only for a viewer who answered 13 to 17,
+   * follows them or shares an order with them; a viewer who has not answered
+   * finds adults only. A seed account that leaves the field out is an adult
+   * that answered.
+   */
+  private discoverable(viewer: Account, target: Account): boolean {
+    const adult = (a: Account) =>
+      a.age_band === "18_plus" || a.age_band === undefined;
+    if (
+      adult(target) ||
+      target.id === viewer.id ||
+      viewer.age_band === "13_17"
+    ) {
+      return true;
+    }
+    if (this.follows.has(`${viewer.id}:${target.username}`)) return true;
+    return this.orders.some(
+      (o) =>
+        (o.customer.id === viewer.id &&
+          o.designer.username === target.username) ||
+        (o.customer.id === target.id &&
+          o.designer.username === viewer.username),
+    );
+  }
+
+  /**
+   * discoverable by username, for the stores beside this one (Reels, events);
+   * a viewer with no account finds adults only.
+   */
+  discoverableBy(viewerUsername: string, username: string): boolean {
+    const target = this.accounts.find((a) => a.username === username);
+    if (target === undefined) return true;
+    const viewer = this.accounts.find((a) => a.username === viewerUsername);
+    if (viewer === undefined) {
+      return target.age_band === "18_plus" || target.age_band === undefined;
+    }
+    return this.discoverable(viewer, target);
+  }
+
+  /** discoverable for the author of a post. */
+  private authorDiscoverable(viewer: Account, post: Post): boolean {
+    const author = this.accounts.find(
+      (a) => a.username === post.designer.username,
+    );
+    return author === undefined || this.discoverable(viewer, author);
+  }
+
   private summaryOf(account: Account, viewer: Account): UserSummary {
     const designer = this.designerByUsername(account.username);
     return {
@@ -1552,6 +1605,9 @@ export class MockStore {
     const subject = this.accountByUsername(username);
     return this.posts
       .filter((p) => this.reposts.has(`${subject.id}:${p.id}`))
+      .filter(
+        (p) => subject.id === viewer.id || this.authorDiscoverable(viewer, p),
+      )
       .map((p) => this.viewPost(p, viewer.id));
   }
 
@@ -1560,17 +1616,19 @@ export class MockStore {
     // Only designers can be followed: a shopper's list is empty (api.md §5).
     if (!this.designerByUsername(designerUsername)) return [];
     const viewer = this.accountByUsername(viewerUsername);
-    return this.followerAccountsOf(designerUsername).map((a) =>
-      this.summaryOf(a, viewer),
-    );
+    const own = designerUsername === viewer.username;
+    return this.followerAccountsOf(designerUsername)
+      .filter((a) => own || this.discoverable(viewer, a))
+      .map((a) => this.summaryOf(a, viewer));
   }
 
   followingOf(username: string, viewerUsername: string): UserSummary[] {
     const subject = this.accountByUsername(username);
     const viewer = this.accountByUsername(viewerUsername);
-    return this.followingAccountsOf(subject.id).map((a) =>
-      this.summaryOf(a, viewer),
-    );
+    const own = subject.id === viewer.id;
+    return this.followingAccountsOf(subject.id)
+      .filter((a) => own || this.discoverable(viewer, a))
+      .map((a) => this.summaryOf(a, viewer));
   }
 
   suggestedDesigners(viewerUsername: string): UserSummary[] {
@@ -1580,7 +1638,11 @@ export class MockStore {
         (d) =>
           d.username !== viewer.username &&
           !this.follows.has(`${viewer.id}:${d.username}`) &&
-          !this.blockedEither(viewer.username, d.username),
+          !this.blockedEither(viewer.username, d.username) &&
+          // Suggestions leave out every account not 18 or older (D72).
+          [this.accountByUsername(d.username).age_band].every(
+            (band) => band === "18_plus" || band === undefined,
+          ),
       )
       .map((d) => this.summaryOf(this.accountByUsername(d.username), viewer));
   }
@@ -1592,6 +1654,7 @@ export class MockStore {
       .filter(
         (d) =>
           !this.blockedEither(viewer.username, d.username) &&
+          this.discoverable(viewer, this.accountByUsername(d.username)) &&
           (d.username.includes(needle) ||
             d.display_name.toLowerCase().includes(needle) ||
             (d.location?.city ?? "").toLowerCase().includes(needle) ||

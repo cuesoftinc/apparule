@@ -238,7 +238,9 @@ List<Override> fakeRepositoryOverrides({
         ageConsentRepository ??
         (apiAuth
             ? AgeConsentRepositoryApi(dio: ref.watch(apiClientProvider))
-            : AgeConsentRepositoryFake()),
+            : AgeConsentRepositoryFake(
+                account: () => ref.read(authSessionProvider).value?.uid,
+              )),
   ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),

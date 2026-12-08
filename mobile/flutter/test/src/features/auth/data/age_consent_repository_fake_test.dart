@@ -19,6 +19,20 @@ void main() {
     expect(repository.parentRequests, isEmpty);
   });
 
+  test('the answer belongs to the account, not the device', () async {
+    var account = 'a';
+    final repository = AgeConsentRepositoryFake(account: () => account);
+    await repository.confirmAdult();
+    expect(await repository.isDone(), isTrue);
+
+    account = 'b';
+    expect(await repository.isDone(), isFalse);
+    expect(await AgeConsentRepositoryFake().isDone(), isFalse);
+
+    account = 'a';
+    expect(await repository.isDone(), isTrue);
+  });
+
   test('asking a parent records the address and ends the step', () async {
     final repository = AgeConsentRepositoryFake();
     await repository.requestParentConsent('parent@example.com');
@@ -42,10 +56,9 @@ void main() {
     repository.approve();
     expect((await repository.parentConsent())?.waiting, isFalse);
     await repository.sendParentConsent('someone@example.com');
-    expect(
-      repository.parentRequests,
-      <String>['parent@example.com', 'aunt@example.com'],
-      reason: 'an approved account sends no new link',
-    );
+    expect(repository.parentRequests, <String>[
+      'parent@example.com',
+      'aunt@example.com',
+    ], reason: 'an approved account sends no new link');
   });
 }

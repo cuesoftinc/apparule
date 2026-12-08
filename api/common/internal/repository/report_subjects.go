@@ -176,7 +176,7 @@ func eventTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*ReportTa
 	t := &ReportTarget{SubjectID: strings.ToLower(id)}
 	err := tx.QueryRow(ctx, `SELECT e.title, a.username, a.id
 		FROM event e`+eventHostJoin+` JOIN account a ON a.id = e.created_by
-		WHERE e.id = $2 AND `+eventListed+` AND NOT app_blocked($1, a.id)`, viewerID, id).
+		WHERE e.id = $2 AND `+eventShown+` AND NOT app_blocked($1, a.id)`, viewerID, id).
 		Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 	return t, translate(err)
 }
