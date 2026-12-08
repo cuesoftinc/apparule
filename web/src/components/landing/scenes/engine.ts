@@ -45,8 +45,22 @@ export interface EngineOptions {
 export interface Engine {
   /** Largest device pixel ratio a surface should use. */
   pixelRatio: number;
-  render(id: SceneId, progress: number, target: HTMLCanvasElement): void;
+  /** Draws the scene into the canvas; false while its shader programs still compile (the poster stays up). */
+  render(id: SceneId, progress: number, target: HTMLCanvasElement): boolean;
   dispose(): void;
+}
+
+/**
+ * Gives the main thread back between the steps of building the scenes, so
+ * entering See It First never runs one long task (§1.10: no task over 50 ms
+ * while scrolling); `scheduler.yield` where the browser has it.
+ */
+function yieldToMain(): Promise<void> {
+  const scheduler = (
+    globalThis as { scheduler?: { yield?: () => Promise<void> } }
+  ).scheduler;
+  if (scheduler?.yield) return scheduler.yield();
+  return new Promise((done) => setTimeout(done, 0));
 }
 
 export async function createEngine(options: EngineOptions): Promise<Engine> {
@@ -81,12 +95,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       loadBody(assets.model, options.signal),
     ]);
     body = loaded;
+    await yieldToMain();
     hdri.mapping = EquirectangularReflectionMapping;
     const pmrem = new PMREMGenerator(renderer);
     const target = pmrem.fromEquirectangular(hdri);
     envTexture = target.texture;
     hdri.dispose();
     pmrem.dispose();
+    await yieldToMain();
     garment = await createGarment({
       body,
       fabricUrl: assets.fabric,
@@ -106,9 +122,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         photoSide: assets.photoSide,
       },
     };
+    await yieldToMain();
     scenes.body = await createBodyScene(kit);
+    await yieldToMain();
     scenes.garment = createGarmentScene(kit);
+    await yieldToMain();
     scenes.runway = createRunwayScene(kit);
+    await yieldToMain();
   } catch (error) {
     disposeAll();
     throw error instanceof Error ? error : new Error(String(error));
@@ -116,6 +136,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
   let disposed = false;
   let activeId: SceneId | null = null;
+  // A scene's programs compile in parallel (KHR_parallel_shader_compile)
+  // before its first frame, instead of inside one blocking first render.
+  const ready = new Set<SceneId>();
+  const compiling = new Set<SceneId>();
   let size = new Vector2(0, 0);
   const themeCache = new WeakMap<Element, { key: string; theme: SceneTheme }>();
   const themeFor = (element: HTMLElement): SceneTheme => {
@@ -133,10 +157,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   return {
     pixelRatio: lite ? 1.5 : 2,
     render(id, progress, target) {
-      if (disposed) return;
+      if (disposed) return false;
       const scene = scenes[id];
       const ctx = target.getContext("2d");
-      if (!scene || !ctx || target.width < 2 || target.height < 2) return;
+      if (!scene || !ctx || target.width < 2 || target.height < 2) return false;
       if (size.x !== target.width || size.y !== target.height) {
         renderer.setSize(target.width, target.height, false);
         size = new Vector2(target.width, target.height);
@@ -149,9 +173,24 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         activeId = id;
       }
       scene.update(progress, target.width / target.height, theme);
+      if (!ready.has(id)) {
+        if (!compiling.has(id)) {
+          compiling.add(id);
+          void renderer
+            .compileAsync(scene.scene, scene.camera)
+            .catch(() => undefined)
+            .then(() => {
+              compiling.delete(id);
+              ready.add(id);
+              if (!disposed) options.onDirty();
+            });
+        }
+        return false;
+      }
       renderer.render(scene.scene, scene.camera);
       ctx.clearRect(0, 0, target.width, target.height);
       ctx.drawImage(renderer.domElement, 0, 0);
+      return true;
     },
     dispose() {
       if (disposed) return;

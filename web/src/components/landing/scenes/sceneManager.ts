@@ -54,7 +54,7 @@ interface Live {
 export const SMOOTHING_S = 0.1;
 /** Phones (under 744) draw at most this often. */
 const PHONE_FRAME_MS = 1000 / 30;
-const PHONE_QUERY = "(max-width: 743px)";
+const PHONE_QUERY = "(width < 744px)";
 
 /**
  * The part of each scene's timeline where the picture changes: the garment
@@ -177,7 +177,12 @@ function frame(now: number) {
     if (!item.dirty) continue;
     item.dirty = false;
     const { canvas } = item.surface;
-    engine.render(item.surface.id, clamp01(item.current), canvas);
+    const drew = engine.render(item.surface.id, clamp01(item.current), canvas);
+    if (!drew) {
+      // its programs still compile: drawn once the engine says it is ready
+      item.dirty = true;
+      continue;
+    }
     if (!item.drawn && canvas.width >= 2 && canvas.height >= 2) {
       item.drawn = true;
       item.surface.onFrame?.();
