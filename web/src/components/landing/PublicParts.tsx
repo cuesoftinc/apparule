@@ -8,6 +8,8 @@ import { IconWrap, type IconName } from "./parts";
 
 // Wrapped text of the public pages never leaves one word alone on its last line.
 export const PROSE = "text-pretty";
+// A title is one or two short lines: balanced, its last line never holds one word, whatever the font metrics.
+const TITLE = "text-balance";
 
 const CARD =
   "flex min-w-0 flex-col items-start gap-3 rounded-[20px] border border-ln-line bg-ln-surface p-6";
@@ -161,7 +163,7 @@ export function FactList({
             </span>
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className={clsx(ty("bodyStrong"), PROSE)}>{fact.title}</span>
+            <span className={clsx(ty("bodyStrong"), TITLE)}>{fact.title}</span>
             <span className={clsx(ty("body"), PROSE)}>{fact.body}</span>
           </span>
         </li>
@@ -221,7 +223,7 @@ export function LinkList({
         const inner = (
           <>
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className={clsx(ty("bodyStrong"), PROSE)}>
+              <span className={clsx(ty("bodyStrong"), TITLE)}>
                 {link.title}
               </span>
               <span className={clsx(ty("body"), PROSE)}>{link.body}</span>
