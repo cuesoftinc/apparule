@@ -1,13 +1,32 @@
 import { expectGlyph } from "@/components/ui/test-glyph";
 import { Calendar } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Load } from "@/controllers/use-load";
 import type { EventItem } from "@/models/entities/live";
 import { ToastProvider } from "@/components/dashboard/toast-context";
 import { EventDetail } from "./EventDetail";
 import { event } from "./fixtures";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+}));
+const fileReport = vi.fn();
+const block = vi.fn();
+vi.mock("@/models/repositories/moderation-repo", () => ({
+  moderationRepo: {
+    fileReport: (...a: unknown[]) => fileReport(...a),
+    block: (...a: unknown[]) => block(...a),
+  },
+}));
 
 const ready = (e: EventItem | null): Load<EventItem | null> => ({
   status: "ready",
@@ -186,6 +205,37 @@ describe("EventDetail", () => {
       "href",
       "/dashboard/events",
     );
+  });
+
+  it("Report then Block on the event leaves for the list, with the event as the block's source", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r1" });
+    block.mockReset().mockResolvedValue(undefined);
+    push.mockReset();
+    const e = event({ starts_at: "2099-12-05T18:00:00Z" });
+    setup(ready(e));
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: `Block ${e.host.display_name}`,
+      }),
+    );
+    await userEvent.click(
+      within(
+        screen.getByRole("dialog", { name: `Block ${e.host.display_name}?` }),
+      ).getByRole("button", { name: `Block ${e.host.display_name}` }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/events"));
+    expect(block).toHaveBeenCalledWith(e.host.username, {
+      kind: "event",
+      id: e.id,
+    });
+    expect(
+      await screen.findByText(`You blocked @${e.host.username}`),
+    ).toBeInTheDocument();
   });
 
   it("the back link on the cover leaves for the list", () => {

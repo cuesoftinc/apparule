@@ -220,8 +220,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         .setFollow(reel.designer, follow: true);
   }
 
-  /// A Reel's ⋯: Report, and Boost Reel on an advertiser's own Reel where
-  /// promotion can be bought (an advertiser's own Reel has no ⋯ otherwise).
+  /// A Reel's ⋯: Report on someone else's Reel, and Boost Reel on an
+  /// advertiser's own Reel where promotion can be bought; one's own Reel has
+  /// no ⋯ otherwise (the server refuses a report on one's own content). A
+  /// block from the report's Sent state drops the Reel through the post-block
+  /// step.
   Future<void> _menu(Reel reel) async {
     SignedInViewer? viewer;
     try {
@@ -230,11 +233,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       viewer = null;
     }
     if (!mounted) return;
-    final own =
-        viewer != null && viewer.canAdvertise && viewer.owns(reel.designer);
+    final mine = viewer != null && viewer.owns(reel.designer);
     final buy = ref.read(capabilitiesProvider).allows(Capability.buyPromotion);
-    if (own && !buy) return;
-    if (own) {
+    if (mine && (!viewer.canAdvertise || !buy)) return;
+    if (mine) {
       final boost = await Sheet.show<bool>(
         context,
         title: 'Reel Options',
@@ -259,6 +261,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       context,
       ReportSubject(ReportSubjectKind.reel, reel.id),
       blockUsername: reel.designer,
+      blockName: reel.displayName,
     );
   }
 
@@ -307,9 +310,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             context,
             value,
             // The ⋯ of an own Reel only boosts it.
-            menuless: ref.capabilityAllows(Capability.buyPromotion)
-                ? null
-                : ref.watch(signedInViewerProvider).value,
+            menuless: ref.watch(signedInViewerProvider).value,
           ),
           AsyncError() => onDark(
             Builder(builder: (context) => _stateOf(context, empty: false)),
@@ -628,10 +629,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
+            // An own Reel has a ⋯ only where it can be boosted.
             onMenu:
                 menuless != null &&
-                    menuless.canAdvertise &&
-                    menuless.owns(reel.designer)
+                    menuless.owns(reel.designer) &&
+                    !(menuless.canAdvertise &&
+                        ref.capabilityAllows(Capability.buyPromotion))
                 ? null
                 : () => unawaited(_menu(reel)),
             onToggleSound: () => setState(() => _muted = !_muted),

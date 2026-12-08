@@ -160,7 +160,7 @@ func (r *run) glueBlock(tx pgx.Tx, blocker, blocked string) error {
 	if exists {
 		return nil
 	}
-	if err := repository.SetBlock(r.ctx, tx, a, b, true); err != nil {
+	if _, err := repository.SetBlock(r.ctx, tx, a, b, true); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(r.ctx, `DELETE FROM follow f USING designer_profile d WHERE f.designer_id = d.id AND

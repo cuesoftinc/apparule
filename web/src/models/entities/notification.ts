@@ -11,7 +11,9 @@ export type NotificationKind =
   // A parent or guardian approved or declined the account, or the link expired.
   | "parent_consent_approved"
   | "parent_consent_declined"
-  | "parent_consent_expired";
+  | "parent_consent_expired"
+  // What staff decided on a report the account filed (flows/trust-safety.md §1).
+  | "report_update";
 
 /** The parent approval notices: they open Parent Approval and read the account again. */
 export const PARENT_CONSENT_NOTICES: readonly NotificationKind[] = [

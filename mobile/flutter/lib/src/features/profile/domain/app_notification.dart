@@ -20,7 +20,11 @@ enum NotificationKind {
   adEnded('ad_ended'),
   parentConsentApproved('parent_consent_approved'),
   parentConsentDeclined('parent_consent_declined'),
-  parentConsentExpired('parent_consent_expired');
+  parentConsentExpired('parent_consent_expired'),
+
+  /// What staff decided on a report the person filed (Report Sent's "let
+  /// you know what we decide").
+  reportUpdate('report_update');
 
   const NotificationKind(this.wireName);
 
@@ -48,7 +52,8 @@ enum NotificationKind {
     NotificationKind.adEnded ||
     NotificationKind.parentConsentApproved ||
     NotificationKind.parentConsentDeclined ||
-    NotificationKind.parentConsentExpired => false,
+    NotificationKind.parentConsentExpired ||
+    NotificationKind.reportUpdate => false,
   };
 
   /// A parent or guardian approved or declined the account, or the link

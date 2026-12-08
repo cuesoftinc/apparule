@@ -116,4 +116,20 @@ void main() {
       'n3',
     ]);
   });
+
+  test("a reporter's report_update reads as a row from Apparule", () async {
+    final server = RecordingDio(
+      (options, body) => jsonReply(200, <String, Object?>{
+        'items': <Object?>[_note('n4', 'report_update')],
+        'next_cursor': null,
+      }),
+    );
+    final list = await NotificationRepositoryApi(
+      dio: server.dio,
+    ).notifications();
+
+    expect(list.single.kind, NotificationKind.reportUpdate);
+    expect(list.single.actorUsername, 'Apparule');
+    expect(list.single.kind.isOrderKind, isFalse);
+  });
 }

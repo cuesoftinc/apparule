@@ -49,6 +49,8 @@ function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}
+        // A blocked author's look reads as unavailable, so the page leaves.
+        onBlocked={() => router.push("/dashboard")}
       />
     </>
   );

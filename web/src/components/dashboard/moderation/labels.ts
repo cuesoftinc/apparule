@@ -14,6 +14,7 @@ const REASON: Record<ReportReason, string> = {
   minor_safety: "Minor safety",
   impersonation: "Impersonation",
   misleading_ad: "Misleading ad",
+  blocked: "Blocked",
 };
 
 /** "Misleading price" from a detail of "Misleading price: …", else the reason's name. */

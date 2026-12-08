@@ -109,39 +109,47 @@ func SetReportPreview(ctx context.Context, tx pgx.Tx, id string, p model.ReportP
 }
 
 // OpenReportBy is the reporter's own open report on a subject, if any: a second
-// report from the same account adds nothing (D81 counts distinct reporters).
+// report from the same account adds nothing (D81 counts distinct reporters). A
+// block's staff row is not a report the account made.
 func OpenReportBy(ctx context.Context, tx pgx.Tx, reporterID, kind, subjectID string) (*model.Report, error) {
 	r, err := scanReport(tx.QueryRow(ctx, `SELECT `+reportCols+reportFrom+`
-		WHERE r.reporter_id = $1 AND r.subject_kind = $2 AND r.subject_id = $3 AND r.status = 'open' LIMIT 1`, reporterID, kind, subjectID))
+		WHERE r.reporter_id = $1 AND r.subject_kind = $2 AND r.subject_id = $3 AND r.status = 'open' AND r.reason <> 'blocked' LIMIT 1`, reporterID, kind, subjectID))
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}
 	return r, err
 }
 
-// DistinctReporters counts the accounts with an open report on a subject. A
-// reporter sees only their own rows, so the count lifts row-level security.
+// DistinctReporters counts the accounts with an open report on a subject; a
+// block signal is not a report. A reporter sees only their own rows, so the
+// count lifts row-level security.
 func DistinctReporters(ctx context.Context, tx pgx.Tx, kind, subjectID string) (int, error) {
 	var n int
 	err := Bypass(ctx, tx, func() error {
 		return tx.QueryRow(ctx, `SELECT count(DISTINCT reporter_id) FROM report
-			WHERE subject_kind = $1 AND subject_id = $2 AND status = 'open' AND reporter_id IS NOT NULL`, kind, subjectID).Scan(&n)
+			WHERE subject_kind = $1 AND subject_id = $2 AND status = 'open' AND reporter_id IS NOT NULL
+			AND reason <> 'blocked'`, kind, subjectID).Scan(&n)
 	})
 	return n, err
 }
 
-// reportQueueCols adds the distinct reporters on the subject and the evidence
-// hold to a report row.
+// reportQueueSQL lists one open row per subject and per kind of row: people's
+// reports on a subject share a row, and the block signals on it share their
+// own, so a block never stands for a report (or a report for a block). Each
+// row carries the distinct reporters (or blockers) in its group and the
+// evidence hold.
 const reportQueueSQL = `WITH open AS (
-		SELECT DISTINCT ON (r.subject_kind, r.subject_id) r.*,
+		SELECT DISTINCT ON (r.subject_kind, r.subject_id, r.reason = 'blocked') r.*,
 			(SELECT count(DISTINCT coalesce(x.reporter_id::text, x.id::text)) FROM report x
-			 WHERE x.status = 'open' AND x.subject_kind = r.subject_kind AND x.subject_id = r.subject_id) AS report_count
+			 WHERE x.status = 'open' AND x.subject_kind = r.subject_kind AND x.subject_id = r.subject_id
+			 AND (x.reason = 'blocked') = (r.reason = 'blocked')) AS report_count
 		FROM report r WHERE r.status = 'open' AND ($1 = '' OR r.subject_kind = $1)
-		ORDER BY r.subject_kind, r.subject_id, r.due_at NULLS LAST, r.created_at, r.id
+		ORDER BY r.subject_kind, r.subject_id, r.reason = 'blocked', r.due_at NULLS LAST, r.created_at, r.id
 	), rows AS (
 		SELECT o.*, 0 AS grp FROM open o
 		UNION ALL
-		SELECT r.*, (SELECT count(*) FROM report x WHERE x.status = 'open' AND x.subject_kind = r.subject_kind AND x.subject_id = r.subject_id), 1
+		SELECT r.*, (SELECT count(*) FROM report x WHERE x.status = 'open' AND x.subject_kind = r.subject_kind AND x.subject_id = r.subject_id
+			AND (x.reason = 'blocked') = (r.reason = 'blocked')), 1
 		FROM report r WHERE r.status = 'actioned' AND ($1 = '' OR r.subject_kind = $1)
 	)
 	SELECT r.id, r.reporter_id, ra.username, r.subject_kind, r.subject_id, r.subject_preview, r.reason, r.detail,
@@ -155,7 +163,8 @@ const reportQueueSQL = `WITH open AS (
 	OFFSET $2 LIMIT $3`
 
 // ModerationQueue lists open reports first, one row per subject (the oldest
-// target, with the distinct reporters counted), sorted by the D86 review target
+// target, with the distinct reporters counted) and one more for its block
+// signals, sorted by the D86 review target
 // and then by report count; actioned ones follow as the audit trail, and
 // dismissed reports leave the queue (pages.md B7a). A message or conversation
 // row shows only the evidence hold, never the message table.
@@ -224,8 +233,22 @@ func ActOnReportDays(ctx context.Context, tx pgx.Tx, id, action string, days int
 	return err
 }
 
-// CloseSiblingReports answers every other open report on the subject the same
-// way, so one staff action settles the subject for all its reporters.
+// OpenReporters are the accounts with an open report on a subject that a
+// staff decision answers: people's own reports, not block signals.
+func OpenReporters(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT reporter_id::text FROM report WHERE subject_kind = $1 AND subject_id = $2
+		AND status = 'open' AND source = 'user' AND reporter_id IS NOT NULL AND reason NOT IN ('blocked', 'appeal')
+		ORDER BY 1`, kind, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// CloseSiblingReports answers every other open row on the subject in the
+// acted row's group the same way, so one staff action settles the subject for
+// all its reporters. A block signal settles only block signals and a report
+// only reports: dismissing a block never dismisses someone's report.
 func CloseSiblingReports(ctx context.Context, tx pgx.Tx, kind, subjectID, exceptID, action string, days int, moderatorID string) error {
 	status := "actioned"
 	if action == "dismiss" {
@@ -236,7 +259,8 @@ func CloseSiblingReports(ctx context.Context, tx pgx.Tx, kind, subjectID, except
 		d = days
 	}
 	_, err := tx.Exec(ctx, `UPDATE report SET status = $4, action = $5, action_days = $7, actioned_by = $6, actioned_at = now()
-		WHERE subject_kind = $1 AND subject_id = $2 AND status = 'open' AND id::text <> $3`,
+		WHERE subject_kind = $1 AND subject_id = $2 AND status = 'open' AND id::text <> $3
+		AND (reason = 'blocked') = (SELECT a.reason = 'blocked' FROM report a WHERE a.id::text = $3)`,
 		kind, subjectID, exceptID, status, action, moderatorID, d)
 	return err
 }

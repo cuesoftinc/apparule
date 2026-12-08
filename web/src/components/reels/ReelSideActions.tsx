@@ -2,9 +2,16 @@
 
 // ReelSideActions — Figma `Reel Side Actions` 1080:20931: Like, Comment,
 // Repost (RP1), Share and Save, 44 px circles with a count below. The sponsored
-// card carries no Repost control (SI-6, RP1).
+// card carries no Repost control (SI-6, RP1). More reports the Reel (D81).
 import clsx from "clsx";
-import { Bookmark, Heart, MessageCircle, Repeat2, Send } from "lucide-react";
+import {
+  Bookmark,
+  Ellipsis,
+  Heart,
+  MessageCircle,
+  Repeat2,
+  Send,
+} from "lucide-react";
 import { formatCount } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
 import { HangerIcon } from "./icons";
@@ -16,6 +23,8 @@ export interface ReelSideActionsProps {
   onRepost: () => void;
   onShare: () => void;
   onSave: () => void;
+  /** Reports the Reel; absent on the viewer's own and on a sponsored one. */
+  onMore?: () => void;
   commentsOpen?: boolean;
   /** `phone` sits over the poster: glass circles and light counts. */
   tone?: "ground" | "media";
@@ -77,6 +86,7 @@ export function ReelSideActions({
   onRepost,
   onShare,
   onSave,
+  onMore,
   commentsOpen,
   tone = "ground",
   className,
@@ -145,6 +155,11 @@ export function ReelSideActions({
           <Bookmark size={22} className={clsx(reel.saved && "fill-current")} />
         )}
       </Action>
+      {onMore ? (
+        <Action tone={tone} label="More" onClick={onMore}>
+          <Ellipsis size={22} />
+        </Action>
+      ) : null}
     </div>
   );
 }

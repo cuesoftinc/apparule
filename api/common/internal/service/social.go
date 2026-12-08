@@ -629,6 +629,26 @@ func (s *Services) SetFollow(ctx context.Context, p *Principal, username string,
 // SetBlock is silent (data-model.md §6.2): no notification. Blocking also
 // drops follows in both directions.
 func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, on bool) error {
+	return s.SetBlockFrom(ctx, p, username, on, nil)
+}
+
+// BlockSource is the content a block was made from, as the Report Sheet names
+// it (`subject_kind` and `subject_id`); it only dresses the staff signal.
+type BlockSource struct {
+	Kind string `json:"from_kind"`
+	ID   string `json:"from_id"`
+}
+
+// SetBlockFrom is SetBlock with where the block was made. A new block also
+// files a `blocked` row in the staff queue (Apple guideline 1.2: a block
+// notifies the developer): the blocker as reporter, the blocked account as
+// subject and [from] as detail, named only when it resolves to content the
+// blocker can see and the blocked account owns. The row shares no allowance
+// with the block itself: an account on its way out, or one past
+// blockSignalsPerHour new signals, still blocks but files nothing. The blocked
+// account is never told, and the row changes nothing the blocker reads
+// (flows/trust-safety.md §3).
+func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username string, on bool, from *BlockSource) error {
 	return s.as(ctx, p, func(tx pgx.Tx) error {
 		id, err := repository.AccountByRef(ctx, tx, username)
 		if err != nil {
@@ -637,13 +657,96 @@ func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, 
 		if id == p.AccountID {
 			return invalid("You can't block yourself")
 		}
-		if err := repository.SetBlock(ctx, tx, p.AccountID, id, on); err != nil || !on {
+		var name, detail string
+		if on {
+			if err := tx.QueryRow(ctx, `SELECT username FROM account WHERE id = $1`, id).Scan(&name); err != nil {
+				return err
+			}
+			// The source is read before the block hides it from the blocker.
+			if detail, err = s.blockDetail(ctx, tx, p, id, from); err != nil {
+				return err
+			}
+		}
+		changed, err := repository.SetBlock(ctx, tx, p.AccountID, id, on)
+		if err != nil || !on {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM follow f USING designer_profile d WHERE f.designer_id = d.id AND
-			((f.follower_id = $1 AND d.account_id = $2) OR (f.follower_id = $2 AND d.account_id = $1))`, p.AccountID, id)
-		return err
+		if _, err = tx.Exec(ctx, `DELETE FROM follow f USING designer_profile d WHERE f.designer_id = d.id AND
+			((f.follower_id = $1 AND d.account_id = $2) OR (f.follower_id = $2 AND d.account_id = $1))`, p.AccountID, id); err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		return s.blockSignal(ctx, tx, p, id, name, detail)
 	})
+}
+
+// blockSignalsPerHour bounds the staff rows one account's blocks file, as
+// reportsPerHour bounds its reports (a dated default, 8 Dec 2026).
+const blockSignalsPerHour = reportsPerHour
+
+// blockSignal files the staff row for a new block, once while one is open.
+func (s *Services) blockSignal(ctx context.Context, tx pgx.Tx, p *Principal, blockedID, blockedName, detail string) error {
+	if active(p) != nil {
+		return nil
+	}
+	var open bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM report WHERE reporter_id = $1 AND subject_kind = 'account'
+		AND subject_id = $2 AND reason = 'blocked' AND status = 'open')`, p.AccountID, blockedID).Scan(&open); err != nil || open {
+		return err
+	}
+	if ok, _ := s.Limiter.Take(ctx, p.AccountID, 1, ratelimit.Rule{Name: "block_signals", Max: blockSignalsPerHour, Window: time.Hour}); !ok {
+		return nil
+	}
+	_, err := repository.InsertReportAt(ctx, tx, repository.NewReport{ReporterID: p.AccountID, Kind: "account", SubjectID: blockedID,
+		Reason: "blocked", Detail: &detail, Preview: model.ReportPreview{Text: blockedName, AuthorUsername: &blockedName},
+		DueAt: repository.DueAt("blocked", s.Now())})
+	return err
+}
+
+// blockDetail names where a block was made. The source is resolved as a
+// report subject is (the blocker must see it) and must be the blocked
+// account's own content or a conversation they are in; anything else reads
+// "Blocked", so the queue never names content the blocker made up.
+func (s *Services) blockDetail(ctx context.Context, tx pgx.Tx, p *Principal, blockedID string, from *BlockSource) (string, error) {
+	if from == nil {
+		return "Blocked", nil
+	}
+	kind, id := strings.TrimSpace(from.Kind), strings.TrimSpace(from.ID)
+	if !reportKinds[kind] || id == "" || len([]rune(id)) > 200 {
+		return "Blocked", nil
+	}
+	// A savepoint: a source that fails to resolve never aborts the block.
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	target, err := s.reportTarget(ctx, sp, p, kind, id)
+	owned := err == nil && target.OwnerID != nil && *target.OwnerID == blockedID
+	if err == nil && !owned && kind == "conversation" {
+		err = sp.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM conversation_member WHERE conversation_id = $1::uuid
+			AND account_id = $2 AND state IN ('active', 'requested'))`, target.SubjectID, blockedID).Scan(&owned)
+	}
+	if err != nil {
+		if rbErr := sp.Rollback(ctx); rbErr != nil {
+			return "", rbErr
+		}
+		return "Blocked", nil
+	}
+	if err := sp.Commit(ctx); err != nil {
+		return "", err
+	}
+	if !owned {
+		return "Blocked", nil
+	}
+	switch {
+	case kind == "account":
+		return "Blocked from the profile", nil
+	case strings.HasPrefix(target.SubjectID, "live_comment:"):
+		return "Blocked from live comment " + strings.TrimPrefix(target.SubjectID, "live_comment:"), nil
+	}
+	return "Blocked from " + kind + " " + target.SubjectID, nil
 }
 
 func (s *Services) actor(ctx context.Context, tx pgx.Tx, p *Principal) *model.Actor {

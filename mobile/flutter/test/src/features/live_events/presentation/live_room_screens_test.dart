@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
@@ -80,6 +82,7 @@ Future<_Rig> _pump(
   SafetyRepositoryFake? safety,
   Map<String, Object?>? me,
   List<Override> overrides = const <Override>[],
+  bool pushed = false,
 }) async {
   disableTestAnimations(tester);
   tester.view
@@ -92,7 +95,12 @@ Future<_Rig> _pump(
   final video = _Video();
   final router = GoRouter(
     routes: <RouteBase>[
-      GoRoute(path: '/', builder: (context, state) => screen),
+      GoRoute(
+        path: '/',
+        builder: (context, state) =>
+            pushed ? const Scaffold(body: Text('HOME')) : screen,
+      ),
+      GoRoute(path: '/room', builder: (context, state) => screen),
       GoRoute(
         path: '/live/go/broadcast/:id',
         builder: (context, state) =>
@@ -158,6 +166,11 @@ Future<_Rig> _pump(
     ),
   );
   if (settle) await tester.pumpAndSettle();
+  if (pushed) {
+    // The push future resolves only when the route pops.
+    unawaited(router.push<void>('/room'));
+    await tester.pumpAndSettle();
+  }
   return _Rig(
     router: router,
     live: stubLive,
@@ -248,6 +261,145 @@ void main() {
       await tester.pumpAndSettle();
       expect(safety.filedReports.single.subject.kind, ReportSubjectKind.live);
       expect(safety.filedReports.single.subject.id, 's1');
+    });
+
+    testWidgets('a long press reports a viewer comment and offers Block', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[aStream('s1')]
+        ..comments0 = <LiveComment>[
+          LiveComment(
+            id: 'c9',
+            author: 'obi.nnamdi',
+            avatarAsset: '',
+            text: 'DM me for a cheaper copy',
+            at: DateTime.utc(2026, 12, 7, 9),
+          ),
+        ];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+      );
+      await tester.longPress(find.text('DM me for a cheaper copy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report Comment'), findsWidgets);
+      await tester.tap(find.text('Spam or scam'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Submit Report'));
+      await tester.pumpAndSettle();
+      final filed = safety.filedReports.single.subject;
+      expect(filed.kind, ReportSubjectKind.liveComment);
+      expect(filed.id, 'c9');
+      await tester.tap(find.text('Block obi.nnamdi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Block obi.nnamdi'));
+      await tester.pumpAndSettle();
+      expect(await safety.isBlocked('obi.nnamdi'), isTrue);
+      // The commenter's lines leave the chat at once and stay gone through
+      // the next read; the toast says so, as after a direct Block.
+      expect(find.text('DM me for a cheaper copy'), findsNothing);
+      expect(find.text('You blocked @obi.nnamdi'), findsOneWidget);
+      expect(
+        safety.blockSources.single.from?.kind,
+        ReportSubjectKind.liveComment,
+      );
+    });
+
+    testWidgets('Report then Block on the stream leaves the room, as Block '
+        'does', (tester) async {
+      final stream = aStream('s1');
+      final live = StubLive()..streams = <LiveStream>[stream];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+        pushed: true,
+      );
+      await tester.tap(find.bySemanticsLabel('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spam or scam'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Submit Report'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Block ${stream.hostName}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Button, 'Block ${stream.hostName}'));
+      await tester.pumpAndSettle();
+      expect(await safety.isBlocked(stream.host), isTrue);
+      expect(find.text('HOME'), findsOneWidget);
+      expect(find.text('You blocked @${stream.host}'), findsOneWidget);
+    });
+
+    testWidgets('the signed-in account sees no Report on its own line or its '
+        'own stream, whatever the sample persona is', (tester) async {
+      final stream = aStream('s1');
+      final live = StubLive()
+        ..streams = <LiveStream>[stream]
+        ..comments0 = <LiveComment>[
+          LiveComment(
+            id: 'c2',
+            author: 'ada.real',
+            avatarAsset: '',
+            text: 'My own line',
+            at: DateTime.utc(2026, 12, 7, 9),
+          ),
+        ];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+        me: <String, Object?>{
+          'id': 'acc-ada',
+          'username': 'ada.real',
+          'display_name': 'Ada Real',
+        },
+      );
+      // The own line carries no long press at all: no control that does
+      // nothing.
+      final line = tester.widget<GestureDetector>(
+        find.byKey(const ValueKey<String>('c2')),
+      );
+      expect(line.onLongPress, isNull);
+      await tester.longPress(find.text('My own line'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report Comment'), findsNothing);
+      expect(safety.filedReports, isEmpty);
+    });
+
+    testWidgets("a long press on the host's own line reports nothing", (
+      tester,
+    ) async {
+      final stream = aStream('s1');
+      final live = StubLive()
+        ..streams = <LiveStream>[stream]
+        ..comments0 = <LiveComment>[
+          LiveComment(
+            id: 'c1',
+            author: stream.host,
+            avatarAsset: '',
+            text: 'Welcome in',
+            at: DateTime.utc(2026, 12, 7, 9),
+            isHost: true,
+          ),
+        ];
+      final safety = SafetyRepositoryFake();
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        safety: safety,
+      );
+      await tester.longPress(find.text('Welcome in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report Comment'), findsNothing);
     });
 
     testWidgets('a host watching their own stream gets no Report control', (

@@ -413,7 +413,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (!mounted || choice == null) return;
     switch (choice) {
       case _ChatMore.report:
-        await showReportSheet(
+        final blocked = await showReportSheet(
           this.context,
           ReportSubject(ReportSubjectKind.conversation, widget.id),
           blockUsername: direct ? _other(thread) : null,
@@ -423,6 +423,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             thread.summary.avatarAssets.firstOrNull,
           ),
         );
+        // A blocked chat disappears for the blocker, as after a direct block.
+        if (blocked && mounted) _leave();
       case _ChatMore.block:
         final username = _other(thread);
         if (username == null) return;
@@ -432,14 +434,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           displayName: thread.summary.title,
           location: thread.memberCities[username],
           image: seedMediaImageOrNull(thread.summary.avatarAssets.firstOrNull),
+          from: ReportSubject(ReportSubjectKind.conversation, widget.id),
         );
-        if (blocked && mounted) {
-          ref
-            ..invalidate(inboxProvider)
-            ..invalidate(requestsProvider)
-            ..invalidate(messagesUnreadCountProvider);
-          _leave();
-        }
+        if (blocked && mounted) _leave();
       case _ChatMore.delete:
         await _repo.delete(widget.id);
         ref
@@ -702,7 +699,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       case MessageAction.report:
         final direct = thread.summary.kind == ConversationKind.direct;
         final other = direct && !message.mine ? _other(thread) : null;
-        await showReportSheet(
+        final blocked = await showReportSheet(
           this.context,
           ReportSubject(ReportSubjectKind.message, message.id),
           blockUsername: other,
@@ -712,6 +709,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             thread.summary.avatarAssets.firstOrNull,
           ),
         );
+        if (blocked && mounted) _leave();
       case MessageAction.delete:
         await _repo.deleteMessage(widget.id, message.id);
         await _load();

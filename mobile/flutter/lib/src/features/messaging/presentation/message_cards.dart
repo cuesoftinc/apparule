@@ -20,9 +20,11 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// A look shared in a chat. The post-block step re-reads it, so a blocked
+/// designer's look turns unavailable at once.
 // The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
-final _postProvider = FutureProvider.autoDispose.family<Post, String>(
+final sharedPostProvider = FutureProvider.autoDispose.family<Post, String>(
   (ref, id) => ref.watch(postRepositoryProvider).post(id),
 );
 
@@ -60,7 +62,7 @@ class SharedLookMessageCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final loaded = ref.watch(_postProvider(postId));
+    final loaded = ref.watch(sharedPostProvider(postId));
     if (loaded.hasError) {
       return _Unavailable(label: l10n.chatLookUnavailable);
     }

@@ -83,6 +83,10 @@ void main() {
         NotificationKind.parentConsentExpired,
       ])
         kind: (route) => expect(route, isA<ParentApprovalRoute>()),
+      // A report decision opens Help and Support.
+      NotificationKind.reportUpdate: (route) {
+        expect(route, isA<HelpSupportRoute>());
+      },
     };
 
     expect(
