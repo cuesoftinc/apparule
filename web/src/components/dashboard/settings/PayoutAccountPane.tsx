@@ -71,15 +71,21 @@ function Unavailable({
   );
 }
 
+/**
+ * Checking the account: the form's two fields and the account-name line in
+ * their loaded places; under 744 the phone's boxed fields. It never grows,
+ * so the Continue button stays under it from 744 and does not jump to the
+ * pane's foot mid-flow.
+ */
 function ResolvingSkeleton() {
   return (
     <div
       role="status"
       aria-busy="true"
       aria-label="Checking this account with Paystack"
-      className="flex flex-1 flex-col gap-4"
+      className="flex flex-col gap-4 max-md:flex-1"
     >
-      <div className="flex max-w-[361px] flex-col gap-5">
+      <div className="flex max-w-[361px] flex-col gap-5 md:hidden">
         <div className="flex flex-col gap-2">
           <Bone className="h-3 w-20 rounded-pill" />
           <div className="h-[52px] rounded-xl border border-border" />
@@ -91,6 +97,24 @@ function ResolvingSkeleton() {
         <div className="flex items-center gap-3">
           <Bone className="size-5 shrink-0 rounded-pill" />
           <Bone className="h-3 w-[200px] rounded-pill" />
+        </div>
+      </div>
+      <div className="hidden flex-col gap-3 md:flex">
+        {["w-20", "w-32"].map((w) => (
+          <div key={w} className="flex flex-col">
+            <span className="flex h-[18px] items-center">
+              <Bone className={`h-3 rounded-pill ${w}`} />
+            </span>
+            <div className="flex h-14 items-center border-b border-border">
+              <Bone className="h-4 w-40 rounded-pill" />
+            </div>
+          </div>
+        ))}
+        <div className="flex items-center gap-3 border-b border-border py-3">
+          <Bone className="size-5 shrink-0 rounded-pill" />
+          <span className="flex h-[22px] items-center">
+            <Bone className="h-3.5 w-[200px] rounded-pill" />
+          </span>
         </div>
       </div>
     </div>
@@ -187,7 +211,7 @@ export function PayoutAccountPane() {
           Payout details can&apos;t be added to this account.
         </div>
       ) : where.phase === "loading" ? (
-        <FormSkeleton fields={2} />
+        <FormSkeleton intro={2} fields={["line", "helper"]} />
       ) : where.phase === "failed" ? (
         <PaneError title="Your banks couldn’t be loaded" onRetry={retryBanks} />
       ) : !where.banks.available && !where.banks.country ? (

@@ -81,7 +81,7 @@ export function LocationPane() {
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton fields={3} />
+        <FormSkeleton intro={2} fields={3} />
       ) : error || !account ? (
         <PaneError
           title="Couldn't load your location"

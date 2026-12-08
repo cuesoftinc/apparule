@@ -56,11 +56,24 @@ export function OrdersListSkeleton() {
 
 export { Bone };
 
+/** A text line's box at its line height, holding a bone of the given width. */
+function LineBone({ line, bone }: { line: string; bone: string }) {
+  return (
+    <span className={clsx("flex items-center", line)}>
+      <Bone className={clsx("h-3 rounded-pill", bone)} />
+    </span>
+  );
+}
+
 /**
  * The order pane's body: summary card, status notice, the Progress heading
- * and six timeline rows, each where OrderDetailPane draws it.
+ * and six timeline rows, each where OrderDetailPane draws it: the notice's
+ * title and line at their line heights (NoticeRow), each row on the loaded
+ * 48 px pitch (OrderTimelineRow: the dot, its 28 px connector, the label and
+ * time lines), the last row with no connector.
  */
 export function OrderDetailSkeleton() {
+  const rows = 6;
   return (
     <div
       role="status"
@@ -75,9 +88,9 @@ export function OrderDetailSkeleton() {
       <div className="px-4 py-1 md:px-0">
         <div className="flex items-center gap-3 border-b border-border px-4 py-2.5 md:px-0">
           <Bone className="size-6 shrink-0 rounded-pill" />
-          <div className="flex flex-1 flex-col gap-2">
-            <Bone className="h-3 w-[120px] max-w-full rounded-pill" />
-            <Bone className="h-3 w-[200px] max-w-full rounded-pill" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <LineBone line="h-5" bone="w-[120px] max-w-full" />
+            <LineBone line="h-4" bone="w-[200px] max-w-full" />
           </div>
         </div>
       </div>
@@ -86,17 +99,27 @@ export function OrderDetailSkeleton() {
           <Bone className="h-3.5 w-20 rounded-pill" />
         </span>
       </div>
-      <div className="flex flex-col gap-5 px-4 md:px-0">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="flex items-start gap-3">
-            <Bone className="mt-1 size-3 shrink-0 rounded-pill" />
-            <div className="flex flex-col gap-2">
-              <Bone className="h-3 w-[90px] rounded-pill" />
-              <Bone className="h-3 w-[60px] rounded-pill" />
+      <div className="flex flex-col px-4 md:px-0">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex gap-3">
+            <div className="flex flex-col items-center gap-1">
+              <Bone className="mt-1 size-3 shrink-0 rounded-pill" />
+              {i < rows - 1 ? (
+                <span className="min-h-7 w-0.5 flex-1 bg-border/40" />
+              ) : null}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-2 pr-4">
+              <LineBone line="h-5" bone="w-[90px]" />
+              <LineBone line="h-4" bone="w-[60px]" />
             </div>
           </div>
         ))}
       </div>
     </div>
   );
+}
+
+/** The order's own action button while it loads (OrderPane's footer). */
+export function OrderActionSkeleton() {
+  return <Bone className="h-[52px] w-full rounded-card" />;
 }

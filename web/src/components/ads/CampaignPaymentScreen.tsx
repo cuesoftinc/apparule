@@ -145,7 +145,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
         <AdsBody
           actions={
             settled ? (
-              <div className="mt-8">
+              <div className="mt-6 md:mt-8">
                 <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
                   View Campaign
                 </ButtonLink>

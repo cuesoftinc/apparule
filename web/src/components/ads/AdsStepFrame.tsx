@@ -21,6 +21,21 @@ const ERROR_TITLES = [
   "Couldn’t load your summary",
 ];
 
+/**
+ * A step's empty, error or no-access message: from 744 centred in the space
+ * the step column leaves under its caption (the phone keeps it in the flow).
+ */
+export function StepState({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-step-state=""
+      className="md:flex md:flex-1 md:flex-col md:items-center md:justify-center"
+    >
+      {children}
+    </div>
+  );
+}
+
 export function AdsStepFrame({
   loading = false,
   error = false,
@@ -49,32 +64,37 @@ export function AdsStepFrame({
     );
   } else if (rate.status === "error" || error) {
     body = (
-      <AdsStateMessage
-        kind={rate.status === "error" && rate.offline ? "offline" : "error"}
-        title={ERROR_TITLES[index]}
-        body="Check your connection and try again."
-        actionLabel="Try Again"
-        onAction={rate.status === "error" ? reloadRate : onRetry}
-      />
+      <StepState>
+        <AdsStateMessage
+          kind={rate.status === "error" && rate.offline ? "offline" : "error"}
+          title={ERROR_TITLES[index]}
+          body="Check your connection and try again."
+          actionLabel="Try Again"
+          onAction={rate.status === "error" ? reloadRate : onRetry}
+        />
+      </StepState>
     );
   } else if (rate.status === "denied") {
-    body =
-      rate.reason === "minor" ? (
-        <AdsStateMessage
-          kind="denied"
-          title="Ads aren’t available for your account"
-          body="Ads are for accounts aged 18 and over."
-        />
-      ) : (
-        <AdsStateMessage
-          kind="denied"
-          icon={Megaphone}
-          title="Ads are for designers and brands"
-          body="Switch to a designer or brand account to promote your work."
-          actionLabel="Switch Account"
-          actionHref="/dashboard/settings"
-        />
-      );
+    body = (
+      <StepState>
+        {rate.reason === "minor" ? (
+          <AdsStateMessage
+            kind="denied"
+            title="Ads aren’t available for your account"
+            body="Ads are for accounts aged 18 and over."
+          />
+        ) : (
+          <AdsStateMessage
+            kind="denied"
+            icon={Megaphone}
+            title="Ads are for designers and brands"
+            body="Switch to a designer or brand account to promote your work."
+            actionLabel="Switch Account"
+            actionHref="/dashboard/settings"
+          />
+        )}
+      </StepState>
+    );
   }
 
   return (
@@ -85,7 +105,7 @@ export function AdsStepFrame({
         backLabel={index === 0 ? "Back to campaigns" : "Back to the last step"}
         className="lg:col-span-2 lg:row-start-1"
       />
-      <div className="flex min-w-0 flex-col md:mt-6 md:max-w-[640px] lg:col-start-2 lg:row-start-2">
+      <div className="flex min-w-0 flex-col md:mt-6 md:flex-1 lg:col-start-2 lg:row-start-2">
         <div className="mt-5 flex gap-2 md:mt-0" aria-hidden>
           {AD_STEPS.map((s, i) => (
             <span
@@ -100,7 +120,9 @@ export function AdsStepFrame({
         <p className="mt-2 text-body text-text-2">
           Step {index + 1} of 4 · {step.caption}
         </p>
-        <div className="max-w-[608px] md:max-w-none">{body}</div>
+        <div className="max-w-[608px] md:flex md:max-w-none md:flex-1 md:flex-col">
+          {body}
+        </div>
       </div>
     </div>
   );

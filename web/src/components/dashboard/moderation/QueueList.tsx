@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { Report } from "@/models";
 import { Bone } from "../settings/PaneParts";
 import { rowMeta, rowTitle } from "./labels";
+import { SELECTED_ROW } from "@/components/ui/selected-row";
 
 export type QueueTab = "open" | "actioned";
 
@@ -84,11 +85,9 @@ export function QueueRows({
               aria-current={selected ? "true" : undefined}
               data-testid="queue-row"
               className={clsx(
-                "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2",
-                "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                selected
-                  ? "bg-accent-start/12 hover:bg-accent-start/16"
-                  : "hover:bg-hover active:bg-pressed",
+                "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2 min-[880px]:rounded-2xl",
+                "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+                selected && SELECTED_ROW,
               )}
             >
               <User

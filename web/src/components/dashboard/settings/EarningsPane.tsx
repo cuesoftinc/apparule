@@ -4,7 +4,7 @@
 // the KYC-lapse banner and the Transactions list. Render-only over useEarnings.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Bell, ChevronRight, CircleAlert } from "lucide-react";
+import { BarChart3, ChevronRight, CircleAlert } from "lucide-react";
 import { payoutsAvailable, type EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
@@ -268,7 +268,7 @@ export function EarningsPane() {
               className="flex flex-col items-center gap-2 px-6 py-10 text-center md:flex-1 md:justify-center"
             >
               <span className="mb-2 grid size-16 place-items-center rounded-pill bg-accent-start/12 text-accent-start">
-                <Bell size={28} strokeWidth={1.5} aria-hidden />
+                <BarChart3 size={28} strokeWidth={1.5} aria-hidden />
               </span>
               <p className="font-display text-body-lg font-semibold text-text">
                 No earnings yet

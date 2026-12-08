@@ -203,7 +203,7 @@ export function CampaignDetailPane({
           </AdsHeaderAction>
         ) : undefined,
       )}
-      <div className="flex flex-1 flex-col gap-4 px-2 pb-4 md:mt-4 md:px-0 min-[880px]:min-h-0 min-[880px]:overflow-y-auto">
+      <div className="flex flex-col gap-4 px-2 pb-4 max-md:flex-1 md:mt-4 md:px-0 min-[880px]:min-h-0 min-[880px]:flex-1 min-[880px]:overflow-y-auto">
         <CampaignRow
           className="md:-mx-3"
           campaign={campaign}
@@ -280,7 +280,7 @@ export function CampaignDetailPane({
           </ul>
         </section>
       </div>
-      <div className="sticky bottom-0 flex shrink-0 flex-col gap-2 bg-bg px-2 pb-4 pt-2 max-md:bottom-24 md:px-0 min-[880px]:static min-[880px]:pb-0 min-[880px]:pt-4">
+      <div className="sticky bottom-0 flex shrink-0 flex-col gap-2 bg-bg px-2 pb-4 pt-2 max-md:bottom-24 md:static md:px-0 md:pb-0 md:pt-4">
         {actionError ? (
           <p role="alert" className="text-center text-caption text-error">
             {actionError}
@@ -316,7 +316,7 @@ function DetailActions({
       href={`${ADS_HOME}/${campaign.id}/budget`}
       className={
         kind === "gradient-primary"
-          ? "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+          ? "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
           : "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
       }
     >
@@ -356,7 +356,7 @@ function DetailActions({
       return (
         <Link
           href={`${ADS_HOME}/${campaign.id}/pay`}
-          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
         >
           Pay Now
         </Link>

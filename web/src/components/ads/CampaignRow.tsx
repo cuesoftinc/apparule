@@ -10,6 +10,7 @@ import Link from "next/link";
 import { ChevronRight, ImageOff } from "lucide-react";
 import type { AdCampaign } from "@/models/entities/ads";
 import { AdsStatusBadge } from "./AdsStatusBadge";
+import { SELECTED_ROW } from "@/components/ui/selected-row";
 import { campaignMeta } from "./ads-format";
 
 export function CampaignThumb({
@@ -65,8 +66,10 @@ export function CampaignRow({
       className={clsx(
         "group flex cursor-pointer items-center gap-3.5 rounded-card py-2 pl-3 pr-2",
         "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
-        selected &&
-          "min-[880px]:bg-accent-tint min-[880px]:hover:bg-accent-tint min-[880px]:active:bg-accent-tint",
+        // in the manager's list the row bleeds 16 px with a 16 px inset, as
+        // the Orders cards and the Settings rows do
+        inList && "md:rounded-2xl md:pl-4 md:pr-4",
+        selected && SELECTED_ROW,
         className,
       )}
     >

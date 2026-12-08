@@ -275,7 +275,17 @@ for (const width of WIDTHS) {
         ),
       ).toEqual([]);
       const form = await box(page, '[data-testid="profile-pane"] form');
-      if (width >= 744) expect(form.width).toBeLessThanOrEqual(528.5);
+      // beside the list a readable 528 px; alone on its route under 880 the
+      // pane is the page, and its form runs to the content column's right
+      // edge like every sibling page at iPad widths
+      if (width >= 880) expect(form.width).toBeLessThanOrEqual(528.5);
+      else if (width >= 744) {
+        const column = await box(page, "[data-page-content]");
+        // the form box carries the pane's 16 px inset past the edge
+        expect(form.x + form.width).toBeGreaterThanOrEqual(
+          column.x + column.width - 1,
+        );
+      }
       expect(
         await paneTitleFaults(
           page,

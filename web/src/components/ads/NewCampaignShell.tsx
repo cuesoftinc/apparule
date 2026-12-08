@@ -24,7 +24,7 @@ export function NewCampaignShell({ children }: { children: ReactNode }) {
       <AppPage className="max-md:px-6 max-md:pb-10">
         <div
           data-testid="new-campaign"
-          className="flex flex-1 flex-col lg:grid lg:grid-cols-[232px_minmax(0,640px)] lg:content-start lg:gap-x-12"
+          className="flex flex-1 flex-col lg:grid lg:grid-cols-[232px_minmax(0,640px)] lg:grid-rows-[auto_1fr] lg:gap-x-12"
         >
           <aside
             aria-label="New campaign progress"

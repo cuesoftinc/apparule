@@ -23,8 +23,10 @@ export function PaneHeader({
 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
   // Under 744 the phone header (title centred, arrow at the left); from 744
-  // the pane title (Title/20) sits left at the pane's content edge, the
-  // arrow before it only while the list is not beside the pane (under 880).
+  // the title sits left at the pane's content edge: the page's Title/24 with
+  // its arrow while the pane is the page (744 to 879), and the pane's
+  // Title/20 beside the list from 880, as Orders and Ads draw them. The
+  // arrow's glyph, not its hit area, starts on the edge.
   return (
     <header
       data-pane-header=""
@@ -41,14 +43,14 @@ export function PaneHeader({
           className={clsx(
             "absolute left-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text",
             "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-            "md:static md:-ml-2",
+            "md:static md:-ml-4",
             hideBackOnWide && "min-[880px]:hidden",
           )}
         >
           <ChevronLeft size={24} aria-hidden />
         </button>
       ) : null}
-      <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title">
+      <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
         {title}
       </Heading>
     </header>
@@ -88,8 +90,12 @@ export function DesignerOnlyState({
   );
 }
 
-/** Readable width for a pane's form on tablet and desktop. */
-export const PANE_FORM = "md:max-w-[528px]";
+/**
+ * Readable width for a pane's form beside the Settings list (from 880);
+ * under 880 the pane is the page and its form takes the content column, as
+ * the other money and console pages do at iPad widths.
+ */
+export const PANE_FORM = "min-[880px]:max-w-[528px]";
 
 /** One skeleton block: same shimmer as Skeleton, sized by the caller. */
 export function Bone({ className }: { className?: string }) {
@@ -200,21 +206,91 @@ export function RowsSkeleton({
   );
 }
 
-/** Field-shaped blocks (form loading). */
-export function FormSkeleton({ fields = 4 }: { fields?: number }) {
+/** A field of a loading form: a plain underline field, one with a helper
+ * line under it, or a two-line one (Bio). */
+export type FormSkeletonField = "line" | "helper" | "tall";
+
+/**
+ * Form loading. Under 744 the phone's field-shaped blocks; from 744 the
+ * loaded form's own boxes, as LineField draws them, at the form's width and
+ * edge: the avatar (Edit Profile), the intro lines, each field's label line,
+ * its 56 px underline (and helper line), and the submit button under them.
+ */
+export function FormSkeleton({
+  fields = 4,
+  avatar = false,
+  intro = 0,
+  action = true,
+}: {
+  /** A count of plain fields, or each field's shape. */
+  fields?: number | FormSkeletonField[];
+  /** The loaded form opens with the avatar (Edit Profile). */
+  avatar?: boolean;
+  /** Lines of intro text above the fields. */
+  intro?: number;
+  /** The loaded form ends with its submit button. */
+  action?: boolean;
+}) {
+  const shapes: FormSkeletonField[] =
+    typeof fields === "number" ? Array(fields).fill("line") : fields;
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading"
-      role="status"
-      className="flex max-w-[361px] flex-col gap-4 px-4 py-2"
-    >
-      {Array.from({ length: fields }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2">
-          <Bone className="h-3 w-20 rounded-pill" />
-          <Bone className="h-[52px] rounded-xl" />
-        </div>
-      ))}
+    <div aria-busy="true" aria-label="Loading" role="status">
+      <div className="flex max-w-[361px] flex-col gap-4 px-4 py-2 md:hidden">
+        {shapes.map((_, i) => (
+          <div key={i} className="flex flex-col gap-2">
+            <Bone className="h-3 w-20 rounded-pill" />
+            <Bone className="h-[52px] rounded-xl" />
+          </div>
+        ))}
+      </div>
+      <div
+        data-testid="form-skeleton-wide"
+        className={clsx(
+          "hidden flex-col gap-3 px-4 pb-8 pt-6 md:flex",
+          PANE_FORM,
+        )}
+      >
+        {avatar ? (
+          <div className="py-2">
+            <Bone className="size-24 rounded-pill" />
+          </div>
+        ) : null}
+        {intro > 0 ? (
+          <div className="flex flex-col">
+            {Array.from({ length: intro }, (_, i) => (
+              <span key={i} className="flex h-[22px] items-center">
+                <Bone
+                  className={clsx(
+                    "h-3.5 rounded-pill",
+                    i === intro - 1 ? "w-3/5" : "w-full",
+                  )}
+                />
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {shapes.map((shape, i) => (
+          <div key={i} className="flex flex-col">
+            <span className="flex h-[18px] items-center">
+              <Bone className="h-3 w-20 rounded-pill" />
+            </span>
+            <div
+              className={clsx(
+                "flex border-b border-border",
+                shape === "tall" ? "min-h-[76px] py-4" : "h-14 items-center",
+              )}
+            >
+              <Bone className="h-4 w-40 max-w-full rounded-pill" />
+            </div>
+            {shape === "helper" ? (
+              <span className="flex h-[22px] items-center pt-1">
+                <Bone className="h-3 w-28 rounded-pill" />
+              </span>
+            ) : null}
+          </div>
+        ))}
+        {action ? <Bone className="h-12 w-full rounded-card" /> : null}
+      </div>
     </div>
   );
 }

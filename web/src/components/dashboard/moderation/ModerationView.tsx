@@ -169,11 +169,11 @@ export function ModerationView() {
                   <Link
                     href={MODERATION_HOME}
                     aria-label="Back to reports"
-                    className="absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-2 min-[880px]:hidden"
+                    className="absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-4 min-[880px]:hidden"
                   >
                     <ChevronLeft size={24} aria-hidden />
                   </Link>
-                  <h2 className="text-body-lg font-semibold text-text md:font-display md:text-title">
+                  <h2 className="text-body-lg font-semibold text-text md:font-display md:text-title-lg min-[880px]:text-title">
                     Report
                   </h2>
                 </div>

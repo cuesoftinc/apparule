@@ -19,15 +19,19 @@ import {
 import { useCountries } from "@/controllers/use-countries";
 import { countryOf, regionName } from "@/models/entities/reference";
 import { ApiError } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
 import { adsRepo } from "@/models/repositories/ads-repo";
 import { AdsContinue } from "./AdsContinue";
 import { AdsStateMessage } from "./AdsStateMessage";
-import { AdsStepFrame } from "./AdsStepFrame";
+import { AdsStepFrame, StepState } from "./AdsStepFrame";
 import { CampaignThumb } from "./CampaignRow";
 import { AD_STEPS, stepHref } from "./StepRail";
 import { SummaryRows, amountRows } from "./AdSummary";
-import { CTA_LABELS, formatClock, formatDateSpan } from "./ads-format";
+import {
+  CTA_LABELS,
+  formatClock,
+  formatDateSpan,
+  formatMoneyExact,
+} from "./ads-format";
 
 const KIND_LABEL = { feed: "Feed Post", story: "Story" } as const;
 const AUDIENCE_LABEL = {
@@ -100,17 +104,23 @@ export function ReviewStep() {
   if (!ready || !amounts) {
     return (
       <AdsStepFrame>
-        <div data-testid="review-step" data-state="empty">
+        <div
+          data-testid="review-step"
+          data-state="empty"
+          className="md:flex md:flex-1 md:flex-col"
+        >
           <h2 className="mt-9 text-title font-bold text-text">
             {AD_STEPS[3].title}
           </h2>
-          <AdsStateMessage
-            kind="empty"
-            title="Nothing to review yet"
-            body="Choose a look and a budget first."
-            actionLabel="Choose a Look"
-            actionHref={stepHref("creative")}
-          />
+          <StepState>
+            <AdsStateMessage
+              kind="empty"
+              title="Nothing to review yet"
+              body="Choose a look and a budget first."
+              actionLabel="Choose a Look"
+              actionHref={stepHref("creative")}
+            />
+          </StepState>
         </div>
       </AdsStepFrame>
     );
@@ -155,7 +165,7 @@ export function ReviewStep() {
           <div className="flex items-baseline justify-between">
             <span className="text-caption font-semibold text-text">Total</span>
             <span className="tnum font-display text-title-lg font-semibold text-text">
-              {formatMoney(amounts.totalMinor, draft.currency)}
+              {formatMoneyExact(amounts.totalMinor, draft.currency)}
             </span>
           </div>
           <p className="text-micro text-text-2">

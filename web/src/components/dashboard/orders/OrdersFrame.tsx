@@ -88,7 +88,9 @@ function OrdersList({
   const money = moneyOptionsFor(all.map((o) => o.currency));
   if (visible.length === 0) {
     return (
-      <p className="px-4 py-12 text-center text-body text-text-2 md:px-0">
+      // From 880 the filter's empty line is the page's: centred across the
+      // whole content area (the pane beside it is empty), as Ads does it.
+      <p className="px-4 py-12 text-center text-body text-text-2 md:px-0 min-[880px]:pointer-events-none min-[880px]:absolute min-[880px]:inset-0 min-[880px]:flex min-[880px]:items-center min-[880px]:justify-center min-[880px]:py-0">
         Nothing here yet.
       </p>
     );
@@ -148,6 +150,37 @@ function FrameBody({ children }: { children: ReactNode }) {
   );
   const toProfile = () =>
     router.push(account ? `/dashboard/${account.username}` : "/dashboard");
+  // The role tabs and filter chips: under the title while there is nothing
+  // to list; otherwise at the top of the list column, so from 880 the open
+  // order's pane title sits level with the list, as Ads and Settings do,
+  // whatever the toolbar holds.
+  const toolbar = (
+    <PageToolbar className={clsx(!listless && "min-[880px]:mt-0")}>
+      {designerEnabled ? (
+        <FeedTabs
+          tabs={ROLE_TABS}
+          value={role}
+          onChange={setRole}
+          label="Orders"
+          className="gap-6 py-1 md:justify-start md:py-0"
+        />
+      ) : null}
+      <div
+        role="group"
+        aria-label="Filter orders"
+        className="flex gap-2 px-4 py-[14px] md:p-0"
+      >
+        {FILTERS.map((f) => (
+          <Chip
+            key={f.key}
+            label={f.label}
+            kind={filter === f.key ? "selected" : "default"}
+            onClick={() => setFilter(f.key)}
+          />
+        ))}
+      </div>
+    </PageToolbar>
+  );
 
   return (
     <FrameContext.Provider value={value}>
@@ -163,31 +196,7 @@ function FrameBody({ children }: { children: ReactNode }) {
             title="Orders"
             phoneBack={{ label: "Back to profile", onBack: toProfile }}
           />
-          <PageToolbar>
-            {designerEnabled ? (
-              <FeedTabs
-                tabs={ROLE_TABS}
-                value={role}
-                onChange={setRole}
-                label="Orders"
-                className="gap-6 py-1 md:justify-start md:py-0"
-              />
-            ) : null}
-            <div
-              role="group"
-              aria-label="Filter orders"
-              className="flex gap-2 px-4 py-[14px] md:p-0"
-            >
-              {FILTERS.map((f) => (
-                <Chip
-                  key={f.key}
-                  label={f.label}
-                  kind={filter === f.key ? "selected" : "default"}
-                  onClick={() => setFilter(f.key)}
-                />
-              ))}
-            </div>
-          </PageToolbar>
+          {listless ? toolbar : null}
         </div>
         {listless ? (
           <PageState>
@@ -224,7 +233,7 @@ function FrameBody({ children }: { children: ReactNode }) {
         ) : (
           <div
             data-testid="orders-frame"
-            className="flex min-h-0 w-full flex-1 pb-28 md:pb-0 min-[880px]:mt-6 min-[880px]:gap-8"
+            className="relative flex min-h-0 w-full flex-1 pb-28 md:pb-0 min-[880px]:mt-6 min-[880px]:gap-8"
           >
             <section
               aria-label="Orders"
@@ -232,20 +241,23 @@ function FrameBody({ children }: { children: ReactNode }) {
               className={clsx(
                 // The cards' own 16 px inset bleeds past the content edge,
                 // so their pictures line up with the title and the chips.
-                "w-full shrink-0 md:-mx-4 md:mt-6 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
+                "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
                 index ? "block" : "hidden",
               )}
             >
-              {loading ? (
-                <OrdersListSkeleton />
-              ) : (
-                <OrdersList
-                  role={role}
-                  all={orders}
-                  visible={visible}
-                  selectedId={openId}
-                />
-              )}
+              <div className="md:px-4">{toolbar}</div>
+              <div className="md:mt-6">
+                {loading ? (
+                  <OrdersListSkeleton />
+                ) : (
+                  <OrdersList
+                    role={role}
+                    all={orders}
+                    visible={visible}
+                    selectedId={openId}
+                  />
+                )}
+              </div>
             </section>
             <div
               data-testid="orders-pane-slot"
@@ -254,7 +266,11 @@ function FrameBody({ children }: { children: ReactNode }) {
                 // far past the page edge it touches: under 880 both edges,
                 // from 880 the right one (the list bleeds the left).
                 "min-w-0 flex-1 md:-mx-4 min-[880px]:ml-0 min-[880px]:-mr-4",
-                index ? "hidden min-[880px]:flex" : "flex",
+                !index
+                  ? "flex"
+                  : !loading && visible.length === 0
+                    ? "hidden"
+                    : "hidden min-[880px]:flex",
               )}
             >
               {index && loading ? (
