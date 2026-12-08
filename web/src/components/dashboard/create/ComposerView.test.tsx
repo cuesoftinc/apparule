@@ -10,7 +10,11 @@ vi.mock("next/navigation", () => ({
 type Account = {
   username: string;
   display_name: string;
-  designer: { enabled: boolean; kyc_complete: boolean };
+  designer: {
+    enabled: boolean;
+    kyc_complete: boolean;
+    payouts_available?: boolean;
+  };
   profile_location?: { city: string; state: string; country: string } | null;
 };
 let auth: { account: Account | null; status: string };
@@ -102,6 +106,41 @@ describe("ComposerView", () => {
       screen.getByRole("button", { name: "Finish verification" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/designer/onboarding");
+  });
+
+  it("an account the API never pays gets no verification banner", () => {
+    auth = {
+      account: {
+        ...designer(false),
+        designer: {
+          enabled: true,
+          kyc_complete: false,
+          payouts_available: false,
+        },
+      },
+      status: "ready",
+    };
+    render(<ComposerView />);
+    expect(screen.getByTestId("composer-dropzone")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Finish verification" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/payout account is verified/)).toBeNull();
+    expect(
+      screen
+        .getByText(
+          "Payouts aren't available on this account, so its looks don't take requests.",
+        )
+        .closest('[data-tone="info"]'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Customers see this price on the look."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/starting price/)).toBeNull();
+    expect(screen.queryByText(/quote each request/)).toBeNull();
+    expect(
+      screen.queryByRole("switch", { name: "Quote on Request" }),
+    ).not.toBeInTheDocument();
   });
 
   it("Publish needs a photo, a caption and a turnaround", async () => {

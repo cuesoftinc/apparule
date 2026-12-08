@@ -16,8 +16,9 @@ part of 'payout_account_view_model.dart';
 /// change while a resolve is in flight starts a fresh resolve owning a
 /// new token, and a completed resolve whose token is stale is simply
 /// dropped (the newer one owns the state). `resolving` therefore always
-/// terminates in resolved/failed/idle; the phase can never wedge with
-/// the spinner up and no Save or Retry in reach.
+/// terminates in resolved/failed/unavailable/idle, whatever the call
+/// throws; the phase can never wedge with the spinner up and no Save or
+/// Retry in reach.
 
 @ProviderFor(PayoutAccountViewModel)
 final payoutAccountViewModelProvider = PayoutAccountViewModelProvider._();
@@ -30,8 +31,9 @@ final payoutAccountViewModelProvider = PayoutAccountViewModelProvider._();
 /// change while a resolve is in flight starts a fresh resolve owning a
 /// new token, and a completed resolve whose token is stale is simply
 /// dropped (the newer one owns the state). `resolving` therefore always
-/// terminates in resolved/failed/idle; the phase can never wedge with
-/// the spinner up and no Save or Retry in reach.
+/// terminates in resolved/failed/unavailable/idle, whatever the call
+/// throws; the phase can never wedge with the spinner up and no Save or
+/// Retry in reach.
 final class PayoutAccountViewModelProvider
     extends $NotifierProvider<PayoutAccountViewModel, PayoutFormState> {
   /// C13 payout form — resolve on a complete (bank, 10-digit) pair;
@@ -42,8 +44,9 @@ final class PayoutAccountViewModelProvider
   /// change while a resolve is in flight starts a fresh resolve owning a
   /// new token, and a completed resolve whose token is stale is simply
   /// dropped (the newer one owns the state). `resolving` therefore always
-  /// terminates in resolved/failed/idle; the phase can never wedge with
-  /// the spinner up and no Save or Retry in reach.
+  /// terminates in resolved/failed/unavailable/idle, whatever the call
+  /// throws; the phase can never wedge with the spinner up and no Save or
+  /// Retry in reach.
   PayoutAccountViewModelProvider._()
     : super(
         from: null,
@@ -82,8 +85,9 @@ String _$payoutAccountViewModelHash() =>
 /// change while a resolve is in flight starts a fresh resolve owning a
 /// new token, and a completed resolve whose token is stale is simply
 /// dropped (the newer one owns the state). `resolving` therefore always
-/// terminates in resolved/failed/idle; the phase can never wedge with
-/// the spinner up and no Save or Retry in reach.
+/// terminates in resolved/failed/unavailable/idle, whatever the call
+/// throws; the phase can never wedge with the spinner up and no Save or
+/// Retry in reach.
 
 abstract class _$PayoutAccountViewModel extends $Notifier<PayoutFormState> {
   PayoutFormState build();

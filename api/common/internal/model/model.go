@@ -82,6 +82,8 @@ func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
 type DesignerFlags struct {
 	Enabled     bool `json:"enabled"`
 	KYCComplete bool `json:"kyc_complete"`
+	// PayoutsAvailable is false for an account the API never pays (the store review account).
+	PayoutsAvailable bool `json:"payouts_available"`
 }
 
 // Sign-in methods an account is keyed on.

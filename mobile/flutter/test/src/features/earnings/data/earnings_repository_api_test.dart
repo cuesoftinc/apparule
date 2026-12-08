@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/stub_dio.dart';
 
+typedef StubReplyOf = ResponseBody Function();
+
 void main() {
   late StubAdapter adapter;
   late Dio dio;
@@ -126,6 +128,34 @@ void main() {
         adapter.requests.where((r) => r.options.path.contains('payout')),
         isEmpty,
       );
+    },
+  );
+
+  test(
+    'status carries payouts_available: false only when /me says so',
+    () async {
+      expect((await build().status()).payoutsAvailable, isTrue);
+
+      payoutReads = [
+        {'kyc_state': 'none'},
+      ];
+      me = {
+        ...me,
+        'designer': {
+          'enabled': true,
+          'kyc_complete': false,
+          'payouts_available': false,
+        },
+      };
+      final status = await build().status();
+      expect(status.enabled, isTrue);
+      expect(status.payoutsAvailable, isFalse);
+
+      me = {
+        'id': 'u-1',
+        'designer': {'enabled': false, 'payouts_available': false},
+      };
+      expect((await build().status()).payoutsAvailable, isFalse);
     },
   );
 
@@ -252,6 +282,60 @@ void main() {
             r.options.path == '/api/v1/designer/payout-account',
       );
       expect(reads, hasLength(3));
+    });
+
+    test('the 403 payouts_unavailable is final; any other refusal or no '
+        'answer is a failure to retry, never a raw DioException', () async {
+      for (final (reply, want) in <(StubReplyOf, EarningsErrorCode)>[
+        (
+          () => stubJson(403, {
+            'error': {
+              'code': 'forbidden',
+              'message': "Payout details can't be added to this account.",
+              'details': {'reason': 'payouts_unavailable'},
+            },
+          }),
+          EarningsErrorCode.payoutsUnavailable,
+        ),
+        (
+          () => stubJson(403, {
+            'error': {
+              'code': 'forbidden',
+              'message': 'Enable a designer profile first',
+              'details': {'reason': 'designer_required'},
+            },
+          }),
+          EarningsErrorCode.bankResolutionFailed,
+        ),
+        (
+          () => stubJson(500, {
+            'error': {'code': 'internal', 'message': 'boom'},
+          }),
+          EarningsErrorCode.bankResolutionFailed,
+        ),
+      ]) {
+        final refusing = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
+          ..httpClientAdapter = StubAdapter((options, body) {
+            if (options.method == 'POST') return reply();
+            return stubJson(200, {'kyc_state': 'none'});
+          });
+        final api = EarningsRepositoryApi(
+          dio: refusing,
+          pollInterval: Duration.zero,
+          pollAttempts: 1,
+        );
+        for (final call in <Future<Object?> Function()>[
+          () => api.resolveBank('058', '0123456789'),
+          () => api.attachPayoutAccount('058', '0123456789'),
+        ]) {
+          await expectLater(
+            call(),
+            throwsA(
+              isA<EarningsException>().having((e) => e.code, 'code', want),
+            ),
+          );
+        }
+      }
     });
 
     test('empty input is a validation failure with no call', () async {

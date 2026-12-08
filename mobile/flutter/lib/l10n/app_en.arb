@@ -1286,6 +1286,10 @@
   "settingsPayoutVerifiedMeta": "Payouts verified with Paystack",
   "settingsPayoutLapsedMeta": "Payout verification lapsed — re-verify",
   "settingsPayoutPendingMeta": "Finish verification to accept requests",
+  "settingsPayoutsUnavailableMeta": "Payouts aren’t available on this account",
+  "@settingsPayoutsUnavailableMeta": {
+    "description": "Settings designer row for an account the API never pays (GET /me designer.payouts_available false); the row opens nothing."
+  },
   "settingsEarningsMeta": "Balance, escrow, payout history",
   "settingsThemeSystem": "System",
   "settingsThemeLight": "Light",
@@ -1407,6 +1411,10 @@
   "payoutFailedTitle": "We couldn’t verify that account",
   "payoutFailedHelper": "Check the bank and account number, then try again.",
   "payoutRetry": "Retry Verification",
+  "payoutUnavailable": "Payout details can’t be added to this account.",
+  "@payoutUnavailable": {
+    "description": "C13 when the API refuses payout details for the account (403 payouts_unavailable); the web pane shows the same sentence."
+  },
   "payoutContactSupport": "Still stuck after a few tries? Contact support",
   "payoutFooter": "Verification is handled by Paystack. Apparule never stores your BVN.",
   "payoutSavedToast": "Payout account saved",
@@ -1426,6 +1434,10 @@
   "earningsChangeAccount": "Change →",
   "earningsAddAccount": "Add Account →",
   "earningsNoAccount": "No payout account yet — requests stay locked until one is verified.",
+  "earningsPayoutsUnavailable": "Payouts aren’t available on this account, so its looks don’t take requests.",
+  "@earningsPayoutsUnavailable": {
+    "description": "C14 payout card for an account the API never pays (GET /me designer.payouts_available false), with no add button; the web Earnings pane shows the same sentence."
+  },
   "earningsProcessing": "Processing",
   "@earningsProcessing": {
     "description": "Ledger meta for a just-requested payout — pending until the provider settles."

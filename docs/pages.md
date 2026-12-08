@@ -156,7 +156,21 @@ toggle, support (`clients.cuesoft.io`).
 - Intro screen (what you get: posts, commissions, payouts; flows/designer.md
   §1) → banking form: bank Select + account number with **Paystack
   resolution states** (resolving spinner → resolved account-name confirm /
-  mismatch error, retry + support link after 3 fails) → done.
+  mismatch error, retry + support link after 3 fails) → done. An account the
+  API never pays (`403`, reason `payouts_unavailable`) gets a final
+  unavailable state instead: only the API's sentence, with no intro, inputs,
+  footer, retry, save or support link. Such an account carries
+  `designer.payouts_available: false` on `GET /me`, so the form opens on that
+  state and nothing leads to it: no Payout Account row in Settings (the
+  designer row reads "Designer profile active" over "Payouts aren't available
+  on this account"; on the phone it opens nothing), no Add Payout Account on
+  Earnings (it says "Payouts aren't available on this account, so its looks
+  don't take requests." and its empty list says no payouts will show there),
+  the composer's info banner says the same sentence in place of the
+  verification banner, with Base Price kept ("Customers see this price on the
+  look.") and no Quote on Request, Become a Designer reads "Designer profile
+  active" with that sentence, and creating a designer profile lands on
+  Earnings instead of the form.
 - KYC-lapse banner state (Banner warn, design.md §8.2b): posts stop accepting
   requests, payouts queue until re-verification — persistent until resolved.
 

@@ -212,6 +212,14 @@ class _EarningsBody extends ConsumerWidget {
               ],
             ),
           )
+        else if (!(status?.payoutsAvailable ?? true))
+          AppSurface(
+            child: AppInfoRow(
+              icon: LucideIcons.landmark,
+              title: l10n.payoutTitle,
+              detail: l10n.earningsPayoutsUnavailable,
+            ),
+          )
         else
           AppSurface(
             child: Column(
@@ -240,7 +248,11 @@ class _EarningsBody extends ConsumerWidget {
         AppSectionLabel(l10n.earningsRecentActivity),
         const SizedBox(height: AppSpaceTokens.s12),
         if (earnings.transactions.isEmpty)
-          const EmptyState(kind: EmptyStateKind.earningsLedger)
+          EmptyState(
+            kind: (status?.payoutsAvailable ?? true)
+                ? EmptyStateKind.earningsLedger
+                : EmptyStateKind.earningsLedgerUnpaid,
+          )
         else
           AppSurface(
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
