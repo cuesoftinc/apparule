@@ -927,7 +927,8 @@ func TestAReportOnAnEventADesignerHostsDoesNotHoldThemBack(t *testing.T) {
 
 // Every column of account, designer_profile and request (an order the
 // account placed) is either reset when a kept account is anonymised or kept
-// for a stated reason: a new column fails here until the purge decides.
+// for a stated reason: a new column fails here until the purge decides. A
+// generated column (account.parent_held) follows the columns it is made from.
 func TestEveryAccountColumnIsAnonymisedOrKept(t *testing.T) {
 	e := signinSetup(t)
 	for table, lists := range map[string][2]map[string]string{
@@ -937,7 +938,7 @@ func TestEveryAccountColumnIsAnonymisedOrKept(t *testing.T) {
 	} {
 		var columns []string
 		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-			rows, err := tx.Query(ctx, `SELECT column_name::text FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1`, table)
+			rows, err := tx.Query(ctx, `SELECT column_name::text FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND is_generated = 'NEVER'`, table)
 			if err != nil {
 				return err
 			}

@@ -125,9 +125,8 @@ var AnonymousAccount = map[string]string{
 
 // KeptAccountColumns stay on a kept account row, with why.
 var KeptAccountColumns = map[string]string{
-	"id":          "the key the kept records point at",
-	"created_at":  "the date the account was made",
-	"parent_held": "generated from age_band and parent_consent_state, so false once they are reset",
+	"id":         "the key the kept records point at",
+	"created_at": "the date the account was made",
 }
 
 // AnonymousDesigner is what each column of a kept designer profile becomes;

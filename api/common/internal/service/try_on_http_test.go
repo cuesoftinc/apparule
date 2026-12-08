@@ -112,15 +112,16 @@ func TestTryOnReadsThePostsGarmentAndSavesTheCallersChoice(t *testing.T) {
 	}
 
 	// The designer's city passes the profile's age gate: nothing for a 13 to 17
-	// designer, to anyone but the designer.
-	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, ada.AccountID)
+	// designer (approved by a parent, so the look is shown at all), to anyone
+	// but the designer.
+	g.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, ada.AccountID)
 	if _, minor := g.call(t, viewer, "GET", "/posts/"+post+"/try-on", nil); minor["city"] != "" {
 		t.Fatalf("a 13 to 17 designer's city reached a stranger: %v", minor["city"])
 	}
 	if _, own := g.call(t, ada, "GET", "/posts/"+post+"/try-on", nil); own["city"] != "Accra" {
 		t.Fatalf("the designer reads their own city: %v", own["city"])
 	}
-	g.exec(t, `UPDATE account SET age_band = NULL WHERE id = $1`, ada.AccountID)
+	g.exec(t, `UPDATE account SET age_band = NULL, parent_consent_state = NULL WHERE id = $1`, ada.AccountID)
 	if _, unanswered := g.call(t, viewer, "GET", "/posts/"+post+"/try-on", nil); unanswered["city"] != "" {
 		t.Fatalf("a designer with no age band shows a city: %v", unanswered["city"])
 	}
