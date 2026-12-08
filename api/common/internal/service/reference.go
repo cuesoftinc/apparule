@@ -41,7 +41,8 @@ func Countries() []model.Country {
 			for b := 'A'; b <= 'Z'; b++ {
 				code := string([]rune{a, b})
 				r, err := language.ParseRegion(code)
-				if err != nil || !r.IsCountry() || r.String() != code {
+				// A retired code (UK, DD, BU) is its successor's alias, never a second entry.
+				if err != nil || !r.IsCountry() || r.String() != code || r.Canonicalize().String() != code {
 					continue
 				}
 				name := names.Name(r)
@@ -68,6 +69,11 @@ func country(code string) (model.Country, bool) {
 	code = strings.TrimSpace(code)
 	if c, ok := countryByCode[strings.ToUpper(code)]; ok {
 		return c, true
+	}
+	if r, err := language.ParseRegion(code); err == nil {
+		if c, ok := countryByCode[r.Canonicalize().String()]; ok {
+			return c, true
+		}
 	}
 	c, ok := countryByName[strings.ToLower(code)]
 	return c, ok
