@@ -467,7 +467,7 @@ paths:
       x-domain: "safety-feed-glue"
       parameters:
         - {"$ref": "#/components/parameters/Cursor"}
-        - { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build; where buy_promotion is off for the client, an approved, unpaid ad's ad_review text has no \"Pay to start it\". The response varies on it (Vary: X-Apparule-Store)" }
+        - { name: X-Apparule-Store, in: header, required: false, schema: { type: string, enum: [app_store, play] }, description: "Sent by a store build; where buy_promotion is off for the client, an approved, unpaid ad's ad_review text has no \"Pay to start it\" and an ad_ended refund text names no amount. The response varies on it (Vary: X-Apparule-Store)" }
       responses:
         "200": {"description": "Page"}
   /api/v1/notifications/read:

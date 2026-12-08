@@ -54,6 +54,16 @@ func TestAdsReviewPathsAndWhatMayBePaid(t *testing.T) {
 	if n := a.count(t, `SELECT count(*) FROM notification WHERE account_id = $1 AND kind = 'ad_review'`, d.AccountID); n != 1 {
 		t.Fatalf("%d review notifications, want 1", n)
 	}
+	// The push says the same line without the prompt.
+	var pushed bool
+	for _, m := range a.outbox(t, kafka.EventNotificationsCreated) {
+		if m["kind"] == "ad_review" && m["account_id"] == d.AccountID {
+			pushed = m["push_text"] == strings.TrimSuffix(m["text"].(string), ads.PayToStart) && m["push_text"] != m["text"]
+		}
+	}
+	if !pushed {
+		t.Fatal("the approval push still asks to pay")
+	}
 	// The web is told to pay; a store build that may not sell promotion reads
 	// the same note without the prompt.
 	web := string(a.must(t, a.call(t, d, "GET", "/notifications", nil), 200).Raw)
@@ -173,6 +183,17 @@ func TestAdsPaymentRoutesByCurrencyAndSettlesOnlyWhatMatches(t *testing.T) {
 
 	id := a.approved(t, d, campaignBody(post, nil))
 	// A pending checkout is idempotent per key and new per attempt otherwise.
+	// A store build whose store may not sell promotion opens no checkout and
+	// leaves nothing to settle.
+	for _, store := range []string{"app_store", "play"} {
+		r := a.call(t, d, "POST", "/ads/campaigns/"+id+"/pay", nil, "Idempotency-Key", "pay-"+store, capability.StoreHeader, store)
+		if r.Status != 503 || r.errCode() != "capability_unavailable" || r.str("error", "details", "capability") != "buy_promotion" {
+			t.Fatalf("%s pay: %d %s", store, r.Status, r.Raw)
+		}
+	}
+	if n := a.count(t, `SELECT count(*) FROM ad_charge WHERE campaign_id = $1`, id); n != 0 {
+		t.Fatalf("%d charges after store builds asked to pay", n)
+	}
 	r1 := a.must(t, a.call(t, d, "POST", "/ads/campaigns/"+id+"/pay", nil, "Idempotency-Key", "pay-1"), 200)
 	r2 := a.must(t, a.call(t, d, "POST", "/ads/campaigns/"+id+"/pay", nil, "Idempotency-Key", "pay-1"), 200)
 	if r1.str("checkout", "reference") != r2.str("checkout", "reference") || r1.str("checkout", "reference")[:4] != "adc_" {
@@ -314,6 +335,28 @@ func TestAdsMixedCurrenciesPayAndRefundInTheirOwn(t *testing.T) {
 		})
 		if state != "partly_refunded" || refunded != refund {
 			t.Fatalf("%s charge: %s %d, want partly_refunded %d", c.cur, state, refunded, refund)
+		}
+		// The refund note names its amount on the web and in the email; a store
+		// build's list and every push read it without one.
+		var note map[string]any
+		for _, m := range a.outbox(t, kafka.EventNotificationsCreated) {
+			if m["kind"] == "ad_ended" && m["account_id"] == d.AccountID {
+				note = m
+			}
+		}
+		want := "Unspent budget was refunded for In " + c.cur
+		text, _ := note["text"].(string)
+		if !strings.HasSuffix(text, " of unspent budget was refunded for In "+c.cur) || note["push_text"] != want {
+			t.Fatalf("%s refund note: %v", c.cur, note)
+		}
+		if web := string(a.must(t, a.call(t, d, "GET", "/notifications", nil), 200).Raw); !strings.Contains(web, text) {
+			t.Fatalf("%s web notifications: %s", c.cur, web)
+		}
+		for _, store := range []string{"app_store", "play"} {
+			got := string(a.must(t, a.call(t, d, "GET", "/notifications", nil, capability.StoreHeader, store), 200).Raw)
+			if !strings.Contains(got, `"`+want+`"`) || strings.Contains(got, text) {
+				t.Fatalf("%s %s notifications: %s", c.cur, store, got)
+			}
 		}
 		// Every ledger line of the campaign is in its own currency and the lines sum to zero.
 		var lines, other, net int64
