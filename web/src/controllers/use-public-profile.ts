@@ -205,6 +205,9 @@ export function useProfileTiles(
     tiles: ProfileTileData[] | null;
   } | null>(null);
   const wanted = enabled && tab !== "looks";
+  // A block or unblock re-reads the tab: the server drops the blocked pair's
+  // Reels and reposted looks.
+  useOnBlockChange(() => setAttempt((n) => n + 1));
 
   useEffect(() => {
     if (!wanted) return;
