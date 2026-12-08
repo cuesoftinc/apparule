@@ -493,30 +493,38 @@ for (const width of [1440, 1180, 834, 744] as const)
     const { context, page } = await newView(browser, view, "light");
     await noWebGL(page);
     await openLanding(page);
-    const { from, to } = await page.evaluate(() => {
+    // from a screen above the section, an eighth of a screen at a time, to
+    // where step 1 is centred (read at each stop: the page above may settle)
+    const step1 = () =>
+      page.evaluate(() => {
+        const how = document.querySelector<HTMLElement>("#how-it-works")!;
+        const first = how.querySelector<HTMLElement>("[data-step]")!;
+        const nav =
+          parseFloat(
+            getComputedStyle(how).getPropertyValue("--landing-nav-h"),
+          ) || 0;
+        const r = first.getBoundingClientRect();
+        return r.top + r.height / 2 - (nav + (innerHeight - nav) / 2);
+      });
+    await page.evaluate(() => {
       const how = document.querySelector<HTMLElement>("#how-it-works")!;
-      const first = how.querySelector<HTMLElement>("[data-step]")!;
-      const nav =
-        parseFloat(getComputedStyle(how).getPropertyValue("--landing-nav-h")) ||
-        0;
-      const r = first.getBoundingClientRect();
-      const centre = nav + (innerHeight - nav) / 2;
-      return {
-        from: Math.max(
+      window.scrollTo({
+        top: Math.max(
           0,
           scrollY + how.getBoundingClientRect().top - innerHeight,
         ),
-        to: scrollY + r.top + r.height / 2 - centre,
-      };
+        behavior: "instant",
+      });
     });
     const out: string[] = [];
     let stops = 0;
     let active = 0;
     let playedInside = false;
-    for (let y = from; y <= to + 1; y += Math.round(view.height / 8)) {
+    for (let left = await step1(); stops < 80; left = await step1()) {
+      const by = Math.min(Math.round(view.height / 8), Math.max(0, left));
       await page.evaluate(
-        (v) => window.scrollTo({ top: v, behavior: "instant" }),
-        Math.min(y, to),
+        (v) => window.scrollBy({ top: v, behavior: "instant" }),
+        by,
       );
       await page.waitForTimeout(450);
       const r = await page.evaluate(() => {
@@ -539,6 +547,7 @@ for (const width of [1440, 1180, 834, 744] as const)
         ].some((v) => !v.paused && !v.ended);
         const marked = how.querySelector("[data-step][data-active]") !== null;
         return {
+          y: scrollY,
           playing,
           marked,
           inside: !!b && b.top >= nav - 0.5 && b.bottom <= innerHeight + 0.5,
@@ -552,10 +561,11 @@ for (const width of [1440, 1180, 834, 744] as const)
         active += 1;
         if (!r.inside)
           out.push(
-            `at ${Math.round(y)}: a step is ${r.playing ? "playing" : "marked"} while the device runs ${r.box}, outside ${r.nav} to ${r.view}`,
+            `at ${Math.round(r.y)}: a step is ${r.playing ? "playing" : "marked"} while the device runs ${r.box}, outside ${r.nav} to ${r.view}`,
           );
         else if (r.playing) playedInside = true;
       }
+      if (by === 0) break;
     }
     // step 1 centred: the device is in and its recording plays
     await page.waitForTimeout(1200);
