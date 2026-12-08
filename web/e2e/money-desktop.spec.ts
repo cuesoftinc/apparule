@@ -309,9 +309,10 @@ test.describe("loading mirrors the loaded page", () => {
     );
     expect(bones).toEqual(loadedDetail);
     // the stats, chips and rows of the list column start where they load
+    // (the rows' list bleeds its 16 px inset past the content edge)
     const listBones = await blocks(page, '[aria-label="Loading campaigns"]');
     expect(listBones.map(([x, y]) => [x, y])).toEqual(
-      loadedList.slice(1, 4).map(([x, y], i) => [i === 2 ? x + 12 : x, y]),
+      loadedList.slice(1, 4).map(([x, y], i) => [i === 2 ? x + 16 : x, y]),
     );
   });
 
@@ -643,4 +644,66 @@ test.describe("the checks fail what they guard", () => {
     const form = await box(page, "form:has(#thread-draft)");
     expect(bottom(form)).toBeGreaterThan(900);
   });
+});
+
+// One selected row for every list beside its pane [8 Dec 2026]: the open
+// order, campaign and Settings row are the same tile (16 px past the content
+// edge, 16 px corners, the accent tint), and the tile still answers hover
+// and press, each unlike the other and unlike rest.
+test("1440: the open item of Orders, Ads and Settings is one tile with states", async ({
+  page,
+}) => {
+  await size(page, 1440);
+  await signIn(page, DESIGNER);
+  const seen: Record<string, unknown> = {};
+  for (const [route, selector] of [
+    ["/dashboard/orders", '[data-testid=orders-list] [aria-current="true"]'],
+    [
+      "/dashboard/ads",
+      'section[aria-label="Your campaigns"] [data-testid=campaign-row][aria-current="true"]',
+    ],
+    [
+      "/dashboard/settings/profile",
+      '[data-testid=settings-list-pane] [aria-current="page"]',
+    ],
+  ] as const) {
+    await page.goto(route);
+    const row = page.locator(selector).first();
+    await expect(row).toBeVisible();
+    const edge = (await pageEdges(page)).left;
+    const paint = () =>
+      row.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return `${s.backgroundColor} ${s.backgroundImage}`;
+      });
+    const b = (await row.boundingBox())!;
+    const rest = await paint();
+    await row.hover();
+    await page.waitForTimeout(200);
+    const hover = await paint();
+    await page.mouse.down();
+    await page.waitForTimeout(200);
+    const pressed = await paint();
+    await page.mouse.up();
+    seen[route] = {
+      bleed: Math.round(edge - b.x),
+      radius: await row.evaluate((el) => getComputedStyle(el).borderRadius),
+      tint: rest.split(" none")[0],
+      states: new Set([rest, hover, pressed]).size,
+    };
+    // leave without following the link the press landed on
+    await page.goto("about:blank");
+  }
+  const values = Object.values(seen) as {
+    bleed: number;
+    radius: string;
+    tint: string;
+    states: number;
+  }[];
+  for (const v of values) {
+    expect(v.bleed, JSON.stringify(seen)).toBe(16);
+    expect(v.radius, JSON.stringify(seen)).toBe("16px");
+    expect(v.states, JSON.stringify(seen)).toBe(3);
+  }
+  expect(new Set(values.map((v) => v.tint)).size, JSON.stringify(seen)).toBe(1);
 });
