@@ -64,7 +64,7 @@ class Gate:
         for index, item in enumerate(decoded):
             chunk = scores[offset : offset + len(item.frames)]
             offset += len(item.frames)
-            results.append(rules.judge_item(index, item.media, chunk, checks, self.policy, item.cuts))
+            results.append(rules.judge_item(index, item.media, chunk, checks, self.policy, item.cuts, capture=kind == "capture"))
 
         decider = rules.overall(results)
         outcome = decider.outcome

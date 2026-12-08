@@ -41,6 +41,13 @@ class ItemResult:
     unsafe_category: str | None = None
 
 
+def as_capture(frame: FrameScores) -> FrameScores:
+    """The frame with its nudity score on the capture cut, where the model has one."""
+    if frame.capture_nudity is None:
+        return frame
+    return FrameScores(frame.fashion, {**frame.unsafe, "nudity_sexual": max(frame.unsafe["nudity_sexual"], frame.capture_nudity)})
+
+
 def frame_unsafe(frame: FrameScores, policy: Policy) -> str | None:
     """The worst category at or over the threshold, if any."""
     over = {name: score for name, score in frame.unsafe.items() if score >= policy.unsafe_refuse_min}
@@ -55,11 +62,14 @@ def frame_fashion(frame: FrameScores, policy: Policy) -> str:
     return "unsure"
 
 
-def judge_item(index: int, media: str, frames: Sequence[FrameScores], checks: tuple[str, ...], policy: Policy, cuts: int = 0) -> ItemResult:
+def judge_item(index: int, media: str, frames: Sequence[FrameScores], checks: tuple[str, ...], policy: Policy, cuts: int = 0, capture: bool = False) -> ItemResult:
     """Any unsafe frame refuses the item. For fashion, a strict majority of
     clearly-not-fashion frames refuses it, a strict majority of fashion frames
     allows it, and anything between is unsure. The last `cuts` frames are
-    safety-only: they are not counted, voted or averaged for fashion."""
+    safety-only: they are not counted, voted or averaged for fashion. A
+    measurement photo (`capture`) is judged on the model's capture nudity cut."""
+    if capture:
+        frames = [as_capture(f) for f in frames]
     unsafe_scores = {name: max(f.unsafe[name] for f in frames) for name in UNSAFE_CATEGORIES}
     sampled = frames[: len(frames) - cuts]
     n = len(sampled)

@@ -116,7 +116,9 @@ default) installs both; `make up-moderation-model` runs it in compose.
 The thresholds (`FASHION_ALLOW_MIN`, `FASHION_REFUSE_MAX`, `UNSAFE_REFUSE_MIN`)
 are the model's calibration (0.70, 0.30 and 0.35); `classifier.siglip` refuses
 to start on other values. The policy version stored with every decision
-changes with any of them.
+changes with any of them. The two measurement photos (`capture`) are judged on
+a lower nudity cut, `CAPTURE_NUDITY_MARGIN` in `classifier/siglip.py`, with
+its evidence in docs/flows/upload-gate.md section 7.
 
 ## Layout
 

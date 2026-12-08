@@ -218,3 +218,26 @@ def test_scoring_stops_between_chunks_when_the_request_deadline_has_passed():
     settings = Settings(request_deadline_seconds=30)
     assert Gate(roomy, policy_of(settings), settings).moderate("post", files)["outcome"] == "allowed"
     assert roomy.calls == [8, 2]
+
+
+class _BorderlineNudity:
+    """A frame under the general nudity cut but over the capture one."""
+
+    version = "borderline-1"
+
+    def warm_up(self) -> None:
+        return None
+
+    def classify(self, frames):
+        clean = {"nudity_sexual": 0.2, "gore_violence": 0.0, "hate_symbols": 0.0}
+        return [FrameScores(fashion=0.9, unsafe=clean, capture_nudity=0.6) for _ in frames]
+
+
+def test_measurement_photos_are_judged_on_the_capture_nudity_cut(settings, contract):
+    gate = Gate(_BorderlineNudity(), policy_of(settings), settings, contract)
+    capture = outcome(gate, "capture", "fashion", "fashion")
+    assert (capture["outcome"], capture["reason"], capture["index"]) == ("refused_unsafe", "nudity_sexual", 0)
+    assert capture["items"][0]["unsafe_scores"]["nudity_sexual"] == 0.6
+    # Every other kind keeps the general cut.
+    for kind in ("avatar", "attachment", "post"):
+        assert outcome(gate, kind, "fashion")["outcome"] == "allowed", kind

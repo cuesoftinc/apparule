@@ -234,6 +234,38 @@ to prove "under 1 % of fashion refused", thin Nigerian coverage, no lawful
 photographic nudity set) and the per-category table are in the model review.
 Re-tune the thresholds on the first labelled Apparule uploads.
 
+The two measurement photos are cut lower on nudity (`CAPTURE_NUDITY_MARGIN`
+0.026 on the SigLIP2 nudity margin, against 0.0459 for every other kind; the
+Falconsai flag is unchanged), because they show a standing body and the store
+reviewers ask that unclothed or explicit images are refused. Measured on
+8 Dec 2026 (model `cal-2026-12-08`) on a set of 541 adult photographs from
+Wikimedia Commons, each with its licence recorded (public domain, CC0, CC BY
+and CC BY-SA; categories naming children, teenagers, families or naturism
+were left out; thumbnails only, kept off every repository and deleted after
+the run): 172 standing nudes (anatomy reference, Muybridge plates and studio
+nudes, the closest to a measurement photo), 236 other nude photographs, 114
+explicit (sexual activity and genital close-ups) and 19 partly nude. The
+labels are the Commons categories and were not checked by hand. The cut was
+chosen on one half of the set and of the measurement pairs (by a fixed hash)
+as the largest margin reaching 95 percent, and checked on the other half:
+
+| Rule | Whole set refused | Held-out half | Standing nudes | Other nudes | Explicit | Partly nude | Measurement pairs refused (340 synthetic bodies in fitted clothes) | Real clothed photos flagged (614 fashion, people and sports photos) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before (every kind's cut) | 450 of 541, 83.2 % | 230 of 274, 83.9 % | 160 of 172 | 174 of 236 | 110 of 114 | 6 of 19 | 1, 0.29 % | 7, 1.1 % |
+| Capture cut 0.026 | 515 of 541, 95.2 % | 261 of 274, 95.3 % | 172 of 172 | 215 of 236 | 114 of 114 | 14 of 19 | 7, 2.06 % | 28, 4.6 % |
+
+On the held-out half at the same Falconsai flag, the margin trades recall
+for refused pairs like this: 0.0300 refuses 92.7 % of the nude set and 0.6 %
+of pairs, 0.0275 94.2 % and 1.2 %, 0.0260 95.3 % and 2.3 %, 0.0250 95.6 % and
+3.5 %, 0.0225 96.0 % and 5.8 %, and 0.0200 96.0 % and 7.6 %; recall flattens
+at about 96 % because the photographs it misses score low on both signals,
+and 99 % is reached only at a margin that refuses 339 of the 340 pairs.
+A wrongly refused capture is retaken or entered by hand, and
+counts toward the pause of section 9. The real clothed photos are a proxy
+for real people photographed for measuring, and the 4.6 % on them (mostly
+Fashionpedia photos) is likely closer to what real captures see than the
+2.06 % on renders.
+
 The service scales to zero (owner ruling C50, `minInstances: 0` in the IaC),
 so the first request after about 15 idle minutes waits for a new instance
 to load both models. Measured on staging on 7 Dec 2026: an authenticated
