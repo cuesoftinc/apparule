@@ -33,7 +33,11 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
   const [failed, setFailed] = useState(false);
 
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
-  if (detail.loading) return <OrderPaneLoading onBack={toOrder} />;
+  if (detail.loading) {
+    return (
+      <OrderPaneLoading onBack={toOrder} drillIn backLabel="Back to order" />
+    );
+  }
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess
@@ -44,7 +48,12 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
   }
   if (detail.error || !order) {
     return (
-      <OrderPaneError onBack={toOrder} onRetry={() => void detail.reload()} />
+      <OrderPaneError
+        onBack={toOrder}
+        onRetry={() => void detail.reload()}
+        drillIn
+        backLabel="Back to order"
+      />
     );
   }
 
@@ -67,6 +76,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
       title="Open a Dispute"
       onBack={toOrder}
       backLabel="Back to order"
+      drillIn
       testId="order-dispute"
       footer={
         <Button
@@ -82,7 +92,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
       }
     >
       <form
-        className="flex flex-col gap-3 px-4"
+        className="flex flex-col gap-3 px-4 md:px-0 md:pt-2"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -95,7 +105,8 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
             role="alert"
             title="Couldn't submit your dispute"
             line="Check your connection and try again."
-            className="-mx-4 py-0"
+            className="-mx-4 py-0 md:mx-0"
+            flush
           />
         ) : null}
         <LineField label="Reason">

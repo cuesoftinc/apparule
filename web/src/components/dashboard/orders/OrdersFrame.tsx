@@ -4,8 +4,9 @@
 // page title "Orders" sits left with no back arrow (the rail opens it), the
 // role tabs and filter chips run along the content edge under it, and the
 // list fills the content column; from 880 the open order sits beside the
-// list in a pane and both scroll inside the viewport-tall page. Loading
-// mirrors that layout; empty and error centre in the space left. Under 744
+// list in a pane (its card marked in the list) and both scroll inside the
+// viewport-tall page. Loading mirrors that layout; empty and error centre
+// in the space left. Under 744
 // the phone layout stands: the list at the index (back goes to the profile)
 // and each pane alone on its own route.
 import {
@@ -33,7 +34,8 @@ import {
   PageToolbar,
 } from "@/components/dashboard/page-scaffold";
 import { moneyOptionsFor } from "@/lib/format";
-import { OrderDetailSkeleton, OrdersListSkeleton } from "./OrdersSkeletons";
+import { OrderPaneLoading } from "./OrderPane";
+import { OrdersListSkeleton } from "./OrdersSkeletons";
 import {
   FILTERS,
   matchesFilter,
@@ -75,10 +77,13 @@ function OrdersList({
   role,
   all,
   visible,
+  selectedId,
 }: {
   role: OrdersRole;
   all: CommissionRequest[];
   visible: CommissionRequest[];
+  /** The order open in the pane beside the list. */
+  selectedId: string | null;
 }) {
   const money = moneyOptionsFor(all.map((o) => o.currency));
   if (visible.length === 0) {
@@ -96,6 +101,7 @@ function OrdersList({
             order={order}
             role={role}
             href={`/dashboard/orders/${order.id}`}
+            selected={order.id === selectedId}
             {...money}
           />
         </li>
@@ -118,6 +124,9 @@ function FrameBody({ children }: { children: ReactNode }) {
     [orders, filter],
   );
   const index = pathname === "/dashboard/orders";
+  const openId = index
+    ? (visible[0]?.id ?? orders[0]?.id ?? null)
+    : (pathname.split("/")[3] ?? null);
   // Nothing to list: the state takes the whole body, no pane beside it.
   const listless = index && !loading && (Boolean(error) || orders.length === 0);
   const openAs = useCallback(
@@ -230,20 +239,26 @@ function FrameBody({ children }: { children: ReactNode }) {
               {loading ? (
                 <OrdersListSkeleton />
               ) : (
-                <OrdersList role={role} all={orders} visible={visible} />
+                <OrdersList
+                  role={role}
+                  all={orders}
+                  visible={visible}
+                  selectedId={openId}
+                />
               )}
             </section>
             <div
               data-testid="orders-pane-slot"
               className={clsx(
-                "min-w-0 flex-1",
+                // The pane insets its content 16 px, so its box bleeds that
+                // far past the page edge it touches: under 880 both edges,
+                // from 880 the right one (the list bleeds the left).
+                "min-w-0 flex-1 md:-mx-4 min-[880px]:ml-0 min-[880px]:-mr-4",
                 index ? "hidden min-[880px]:flex" : "flex",
               )}
             >
               {index && loading ? (
-                <section aria-hidden className="flex min-w-0 flex-1 flex-col">
-                  <OrderDetailSkeleton />
-                </section>
+                <OrderPaneLoading onBack={() => undefined} />
               ) : (
                 children
               )}
