@@ -18,8 +18,8 @@ export const TYPE = {
     "font-ln-display font-bold text-[28px] leading-8 min-[744px]:text-[36px] min-[744px]:leading-10 min-[1180px]:text-[48px] min-[1180px]:leading-[52px]",
   step: "font-ln-display font-bold text-[26px] leading-[30px] min-[744px]:text-[32px] min-[744px]:leading-9 min-[1180px]:text-[40px] min-[1180px]:leading-[44px]",
   item: "font-ln-display font-medium text-[18px] leading-6 min-[744px]:text-[20px] min-[744px]:leading-[26px] min-[1180px]:text-[22px] min-[1180px]:leading-7",
-  lead: "font-ln-body font-normal text-[18px] leading-[27px] min-[744px]:text-[21px] min-[744px]:leading-[31px] min-[1180px]:text-[24px] min-[1180px]:leading-[34px]",
-  body: "font-ln-body font-normal text-base leading-6 min-[744px]:text-[17px] min-[744px]:leading-[26px]",
+  lead: "font-ln-body font-normal text-pretty text-[18px] leading-[27px] min-[744px]:text-[21px] min-[744px]:leading-[31px] min-[1180px]:text-[24px] min-[1180px]:leading-[34px]",
+  body: "font-ln-body font-normal text-pretty text-base leading-6 min-[744px]:text-[17px] min-[744px]:leading-[26px]",
   eyebrow:
     "font-ln-body font-semibold text-[13px] leading-[18px] min-[744px]:text-[14px] min-[744px]:leading-5",
   caption:
