@@ -112,14 +112,15 @@ const notBlocked = ` AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AN
 
 // discoverableFor is D72's discovery rule for the account aliased acct as seen
 // by viewer (a placeholder): an account aged 13 to 17, or with no band, comes up
-// in search, Explore, For You, Reels, events, reposts, tags and other people's
-// follow lists only for a viewer who has not answered 18 or older, follows them
-// or shares an order with them; a signed-out viewer finds adults only. Lookups
-// by name or id and the account's own lists do not use it.
+// in search, Explore, For You, Reels, events, reposts, tags, story looks and
+// other people's follow lists only for a viewer who answered 13 to 17, follows
+// them or shares an order with them; a viewer who has not answered and a
+// signed-out viewer find adults only. Lookups by name or id and the account's
+// own lists do not use it.
 func discoverableFor(viewer, acct string) string {
 	v := viewer + `::uuid`
 	return ` (` + acct + `.age_band = '18_plus' OR ` + acct + `.id = ` + v + `
-		OR EXISTS (SELECT 1 FROM account dv WHERE dv.id = ` + v + ` AND dv.age_band IS DISTINCT FROM '18_plus')
+		OR EXISTS (SELECT 1 FROM account dv WHERE dv.id = ` + v + ` AND dv.age_band = '13_17')
 		OR EXISTS (SELECT 1 FROM follow df JOIN designer_profile dd ON dd.id = df.designer_id WHERE df.follower_id = ` + v + ` AND dd.account_id = ` + acct + `.id)
 		OR EXISTS (SELECT 1 FROM request dr WHERE (dr.customer_account_id = ` + v + ` AND dr.designer_account_id = ` + acct + `.id)
 			OR (dr.designer_account_id = ` + v + ` AND dr.customer_account_id = ` + acct + `.id)))`

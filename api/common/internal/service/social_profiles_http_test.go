@@ -81,6 +81,10 @@ func TestProfileListsShareTheProfileVisibilityRuleOverHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET age_band = '18_plus'`) // everyone here answered 18 or older (D72)
+		return err
+	})
+	p.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE account SET suspended_at = now() WHERE id = ANY($1)`,
 			[]string{suspendedPlain.AccountID, suspendedDesigner.AccountID})
 		return err
