@@ -1,8 +1,11 @@
 // G3, geometry (spec C85 §1.9, extends landing-grid.spec.ts): at 1440, 1180,
 // 834, 744 and 393, Light and Dark, in the edition the server was built for:
 // every content column sits on its band's margins; the items of a
-// `[data-row]` share one width, height and picture height, and the items on
-// one line share one top (±0.5); every `[data-device]` is at least its band
+// `[data-row]` share one width, height and picture height, the items on
+// one line share one top (±0.5), and their pictures keep a portrait slot
+// (width to height 0.70 to 0.86, so none is squashed or stretched); the
+// halves of a `[data-ends="match"]` block that sit side by side start on one
+// top and end on one bottom (±0.5); every `[data-device]` is at least its band
 // size (§1.7: single 340, 300, 260; pair 300, 280, 260, at desktop
 // min(300, (span - gaps) / n) of its row; never under 260) and no row of
 // devices scrolls at desktop; every child of a `.ln-grid[data-grid]` starts and ends on a column line (±1), centred in its
@@ -48,6 +51,7 @@ function measure(args: {
     containers: 0,
     rows: 0,
     photoRows: 0,
+    endsMatched: 0,
     devices: 0,
     gridItems: 0,
     centred: 0,
@@ -100,9 +104,17 @@ function measure(args: {
         h: r.height,
         top: r.top,
         photo: photo?.height ?? null,
+        ratio: photo ? photo.width / photo.height : null,
       };
     });
-    if (boxes.filter((b) => b.photo !== null).length > 1) counts.photoRows += 1;
+    if (boxes.filter((b) => b.photo !== null).length > 1) {
+      counts.photoRows += 1;
+      for (const b of boxes)
+        if (b.ratio !== null && (b.ratio < 0.7 || b.ratio > 0.86))
+          out.push(
+            `${name(row)}: a picture slot is ${b.ratio.toFixed(3)} wide to tall, outside 0.70 to 0.86`,
+          );
+    }
     for (const key of ["w", "h", "photo"] as const) {
       const values = boxes
         .map((b) => b[key])
@@ -130,6 +142,30 @@ function measure(args: {
           `${name(row)}: items on one line differ in top (${tops.map((v) => v.toFixed(1)).join(", ")})`,
         );
     }
+  }
+
+  // the halves of a block that end together: side by side, one top and one
+  // bottom; stacked, nothing to compare
+  for (const block of document.querySelectorAll<HTMLElement>(
+    '.landing [data-ends="match"]',
+  )) {
+    if (!shown(block)) continue;
+    counts.endsMatched += 1;
+    const halves = ([...block.children].filter(shown) as HTMLElement[]).map(
+      (el) => el.getBoundingClientRect(),
+    );
+    const sideBySide = halves.every(
+      (h, i) => i === 0 || h.left >= halves[i - 1].right - 0.5,
+    );
+    if (halves.length < 2 || !sideBySide) continue;
+    for (const [edge, values] of [
+      ["top", halves.map((h) => h.top)],
+      ["bottom", halves.map((h) => h.bottom)],
+    ] as const)
+      if (Math.max(...values) - Math.min(...values) > 0.5)
+        out.push(
+          `${name(block)}: its halves differ in ${edge} (${values.map((v) => v.toFixed(1)).join(", ")})`,
+        );
   }
 
   // every device at least its band size: at desktop a device in a row is
