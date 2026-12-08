@@ -687,7 +687,10 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		if err != nil {
 			return err
 		}
-		if row.Status != "processing" || row.Attempt != msg.Attempt {
+		// pipeline_busy is the sweep's verdict that the result was late, not that the fit failed: a result that lands after it
+		// still reaches the session, which the phone reads again when the person continues.
+		late := row.Status == "failed" && row.ErrorCode != nil && *row.ErrorCode == "pipeline_busy"
+		if (row.Status != "processing" && !late) || row.Attempt != msg.Attempt {
 			return nil // a stale result for an older attempt, or a redelivery
 		}
 		for pose, verdict := range msg.Poses {
@@ -704,7 +707,7 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 			meta[k] = v
 		}
 		metaRaw, _ := json.Marshal(meta)
-		update := repository.SessionUpdate{PipelineMeta: metaRaw, ClearProcessing: true}
+		update := repository.SessionUpdate{PipelineMeta: metaRaw, ClearProcessing: true, ClearError: late && msg.Status != "failed"}
 		switch msg.Status {
 		case "measured":
 			update.Status = "pending_save"

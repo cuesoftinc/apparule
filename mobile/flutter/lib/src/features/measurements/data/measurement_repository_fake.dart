@@ -255,6 +255,13 @@ class MeasurementRepositoryFake
     return saved;
   }
 
+  /// The fake never stops waiting on a session, so there is none to resume.
+  @override
+  Future<MeasurementSession> resumeCapture(String sessionId) async {
+    maybeFailNext();
+    throw const CaptureUnavailableException('gone', CaptureProblem.measuring);
+  }
+
   @override
   Future<void> discardSession(String sessionId) async {
     maybeFailNext();

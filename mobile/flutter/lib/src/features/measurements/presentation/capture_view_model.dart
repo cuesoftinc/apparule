@@ -50,6 +50,11 @@ enum CaptureStep {
   unavailable,
 }
 
+/// Why the height step is showing again after a submit: the session is still
+/// being measured (Continue reads it again), or it could not be measured
+/// (Continue sends the photos again).
+enum CaptureNotice { stillMeasuring, notMeasured }
+
 @freezed
 abstract class CaptureState with _$CaptureState {
   const factory CaptureState({
@@ -82,6 +87,9 @@ abstract class CaptureState with _$CaptureState {
     double? heightCm,
     @Default(MeasureUnit.inch) MeasureUnit unit,
     @Default(false) bool heightInvalid,
+
+    /// Set when a submit came back to the height step without a result.
+    CaptureNotice? notice,
 
     /// The `pending_save` result (results step).
     MeasurementSession? session,
@@ -141,6 +149,9 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// attempt.
   String? _attemptKey;
 
+  /// The session a submit stopped waiting for; Continue reads it again.
+  String? _waitingSessionId;
+
   @override
   CaptureState build() {
     final camera = ref.watch(cameraServiceProvider);
@@ -156,6 +167,9 @@ class CaptureViewModel extends _$CaptureViewModel {
       if (_pendingSessionId case final pending? when !_sessionSaved) {
         unawaited(repository.discardSession(pending));
         unawaited(drafts.clear());
+      }
+      if (_waitingSessionId case final waiting?) {
+        unawaited(repository.discardSession(waiting));
       }
       unawaited(camera.release());
     });
@@ -333,6 +347,13 @@ class CaptureViewModel extends _$CaptureViewModel {
       _capturing = false;
     }
     if (!ref.mounted) return;
+    // New photos: a session still measuring the old ones is not theirs.
+    if (_waitingSessionId case final waiting?) {
+      _waitingSessionId = null;
+      unawaited(
+        ref.read(measurementRepositoryProvider).discardSession(waiting),
+      );
+    }
     switch (pose) {
       case CapturePose.front:
         // A new photo is a new attempt.
@@ -390,25 +411,15 @@ class CaptureViewModel extends _$CaptureViewModel {
       safetyStarting: false,
       problem: null,
       problemMessage: null,
+      notice: null,
     );
-    // The attempt's key goes into the draft before the photos leave, so a
-    // send after a lost connection or a restart is the same attempt.
-    final key = _attemptKey ??= newIdempotencyKey();
-    await _saveDraft();
-    if (!ref.mounted) return;
+    final repository = ref.read(measurementRepositoryProvider);
     try {
-      final session = await ref
-          .read(measurementRepositoryProvider)
-          .submitCapture(
-            front: front,
-            side: side,
-            userHeightCm: state.heightCm!,
-            template: template,
-            onSafetyCheckStarting: () {
-              if (ref.mounted) state = state.copyWith(safetyStarting: true);
-            },
-            idempotencyKey: key,
-          );
+      final session =
+          await _resumeWaiting(repository) ??
+          await _send(repository, front, side, template);
+      if (session == null) return;
+      _waitingSessionId = null;
       _pendingSessionId = session.id;
       if (!ref.mounted) return;
       state = state.copyWith(
@@ -417,6 +428,7 @@ class CaptureViewModel extends _$CaptureViewModel {
         template: template,
       );
     } on CaptureQcException catch (error) {
+      _waitingSessionId = null;
       if (!ref.mounted) return;
       // The photos were read: the retake is a new attempt, and the failing
       // photo leaves the draft (an accepted pose stays).
@@ -447,22 +459,83 @@ class CaptureViewModel extends _$CaptureViewModel {
         safetyStarting: false,
       );
     } on CaptureUnavailableException catch (error) {
+      // A session that can still get its result is kept for Continue (or
+      // Try Again) to read again; the height step says it is still being
+      // measured, unless the reads themselves failed, which has its state.
+      _waitingSessionId = error.sessionId;
       if (!ref.mounted) return;
+      if (error.sessionId != null &&
+          error.problem != CaptureProblem.resultsUnreachable) {
+        state = state.copyWith(
+          step: CaptureStep.height,
+          notice: CaptureNotice.stillMeasuring,
+          safetyStarting: false,
+        );
+        return;
+      }
       // Photos that were in but not measured go again as a new attempt with
       // a new key: the API answers the old key with the finished session and
       // takes no photos (flows/vault.md, pipeline slow or down).
       if (error.problem == CaptureProblem.measuring) {
         _attemptKey = null;
         unawaited(_saveDraft());
+        state = state.copyWith(
+          step: CaptureStep.height,
+          notice: CaptureNotice.notMeasured,
+          safetyStarting: false,
+        );
+        return;
       }
-      // Both photos stay; the state names the reason and, where sending
-      // again can help, offers it.
+      // Both photos stay; every other reason has its own state, which names
+      // it and, where sending again can help, offers it.
       state = state.copyWith(
         step: CaptureStep.unavailable,
         problem: error.problem,
         problemMessage: error.message,
         safetyStarting: false,
       );
+    }
+  }
+
+  /// Sends the photos: the attempt's key goes into the draft before they
+  /// leave, so a send after a lost connection or a restart is the same
+  /// attempt. Null when the capture closed meanwhile.
+  Future<MeasurementSession?> _send(
+    MeasurementRepository repository,
+    CapturePhoto front,
+    CapturePhoto side,
+    MeasurementTemplate template,
+  ) async {
+    final key = _attemptKey ??= newIdempotencyKey();
+    await _saveDraft();
+    if (!ref.mounted) return null;
+    return repository.submitCapture(
+      front: front,
+      side: side,
+      userHeightCm: state.heightCm!,
+      template: template,
+      onSafetyCheckStarting: () {
+        if (ref.mounted) state = state.copyWith(safetyStarting: true);
+      },
+      idempotencyKey: key,
+    );
+  }
+
+  /// The result of the session an earlier submit stopped waiting for, or
+  /// null when that session failed or is gone and the photos go again.
+  Future<MeasurementSession?> _resumeWaiting(
+    MeasurementRepository repository,
+  ) async {
+    final waiting = _waitingSessionId;
+    if (waiting == null) return null;
+    try {
+      return await repository.resumeCapture(waiting);
+    } on CaptureUnavailableException catch (error) {
+      if (error.sessionId != null) rethrow;
+      _waitingSessionId = null;
+      // The kept session is gone: the photos go again as a new attempt.
+      _attemptKey = null;
+      return null;
     }
   }
 

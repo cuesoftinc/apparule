@@ -72,15 +72,21 @@ class AnnyFitEstimator:
 class AnnyFitPipeline(CapturePipeline):
     method = METHOD
 
-    def __init__(self, *args, fit: AnnyFit | None = None, mesh: bool = True, **kwargs):
+    def __init__(self, *args, fit: AnnyFit | None = None, mesh: bool = True, threads: int = 0, **kwargs):
         super().__init__(*args, **kwargs)
         self._fit = fit if fit is not None else AnnyFit()
         self._mesh = mesh
+        self._threads = threads
         self.last_fit: CaptureFit | None = None
         self.last_refusal: str | None = None  # why the last capture was refused (one of estimate.REFUSALS or NO_SILHOUETTE), else None
 
     def warm(self) -> None:
-        _ = self._fit.builder, self._fit.refine_config
+        if self._threads:
+            # torch starts a thread per core the host has, not per vCPU of the service's CPU quota.
+            import torch
+
+            torch.set_num_threads(self._threads)
+        self._fit.warm()
 
     def _estimator(self, views: dict[str, View], msg: dict) -> AnnyFitEstimator:
         self.last_fit = self.last_refusal = None

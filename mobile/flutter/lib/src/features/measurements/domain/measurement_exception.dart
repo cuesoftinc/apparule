@@ -65,11 +65,24 @@ class CaptureUnavailableException implements Exception {
     this.reason,
     this.problem = CaptureProblem.network,
     this.message,
-  ]);
+  ]) : sessionId = null;
+
+  /// The photos are in and the session can still get its result: it is
+  /// kept, and `MeasurementRepository.resumeCapture` reads it again.
+  const CaptureUnavailableException.kept(
+    this.reason,
+    String this.sessionId, [
+    this.problem = CaptureProblem.measuring,
+  ]) : message = null;
 
   final String? reason;
   final CaptureProblem problem;
   final String? message;
+
+  /// Set when the session can still get its result (the wait ran out, the
+  /// network dropped, or common called it `pipeline_busy`): the session is
+  /// kept and `MeasurementRepository.resumeCapture` reads it again.
+  final String? sessionId;
 
   @override
   String toString() => 'CaptureUnavailableException($reason, ${problem.name})';

@@ -283,6 +283,48 @@ void main() {
       expect(find.byType(MeasurementsView), findsOneWidget);
     });
 
+    testWidgets('a wait that ran out says so, and Continue reads the same '
+        'session, whose result landed late', (tester) async {
+      final repository = _LateResultRepository();
+      await bootToCapture(tester, measurementRepository: repository);
+      await shootBothPosesThroughProcessing(tester);
+
+      expect(find.text('Your Height'), findsOneWidget);
+      expect(
+        find.text(
+          'Your photos are still being measured. Continue to check again.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(MeasurementsView), findsOneWidget);
+      expect(repository.submits, 1);
+      expect(repository.resumed, <String>['s-late']);
+    });
+
+    testWidgets('a fit that failed says so, and Continue sends both photos '
+        'again', (tester) async {
+      final repository = _FailedFitRepository();
+      await bootToCapture(tester, measurementRepository: repository);
+      await shootBothPosesThroughProcessing(tester);
+
+      expect(
+        find.text(
+          'We couldn’t measure your photos. Continue to send them again.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(MeasurementsView), findsOneWidget);
+      expect(repository.submits, 2);
+    });
+
     testWidgets('a centimetre region starts on one cm box and submits', (
       tester,
     ) async {
@@ -613,19 +655,23 @@ void main() {
       expect(find.text('Try Again'), findsOneWidget);
     });
 
-    testWidgets('photos that uploaded and were not measured say so, and Try '
-        'Again sends them as a new attempt with a new key', (tester) async {
+    testWidgets('photos that uploaded and were not measured say so on the '
+        'height step, and Continue sends them with a new key', (tester) async {
       final repository = await refuseWith(
         tester,
         const CaptureUnavailableException(
-          'pipeline_busy',
+          'pipeline_error',
           CaptureProblem.measuring,
         ),
       );
-      expect(find.text('Couldn’t measure your photos'), findsOneWidget);
+      expect(
+        find.text(
+          'We couldn’t measure your photos. Continue to send them again.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Couldn’t upload your photos'), findsNothing);
-      expect(find.textContaining('connection'), findsNothing);
-      await tester.tap(find.text('Try Again'));
+      await tester.tap(find.text('Continue'));
       await tester.pump();
       await tester.pump();
       expect(repository.calls, 2);
@@ -634,13 +680,13 @@ void main() {
       expect(repository.keys.last, isNotNull);
     });
 
-    testWidgets('a result that could not be read keeps its key', (
-      tester,
-    ) async {
+    testWidgets('a result that could not be read keeps its session: Try '
+        'Again reads it again and sends nothing', (tester) async {
       final repository = await refuseWith(
         tester,
-        const CaptureUnavailableException(
+        const CaptureUnavailableException.kept(
           'connectionError',
+          's-1',
           CaptureProblem.resultsUnreachable,
         ),
       );
@@ -649,7 +695,8 @@ void main() {
       await tester.tap(find.text('Try Again'));
       await tester.pump();
       await tester.pump();
-      expect(repository.keys.toSet(), hasLength(1), reason: 'one attempt');
+      expect(repository.resumed, <String>['s-1']);
+      expect(repository.calls, 1, reason: 'the photos are not sent again');
     });
 
     testWidgets('an error the API answered names no connection problem', (
@@ -958,6 +1005,71 @@ void main() {
 /// Serves every dev seed EXCEPT the vault sessions — the no-height-on-file
 /// user (first capture ever): the catalog still resolves so QC scenarios
 /// evaluate by rule.
+/// The phone stopped waiting before the fit ended (the session is kept), and
+/// the result was there when the capture read the session again.
+class _LateResultRepository extends MeasurementRepositoryFake {
+  _LateResultRepository() : super(processingDelay: Duration.zero);
+
+  int submits = 0;
+  final List<String> resumed = <String>[];
+  late Future<MeasurementSession> Function() _result;
+
+  @override
+  Future<MeasurementSession> submitCapture({
+    required CapturePhoto front,
+    required CapturePhoto side,
+    required double userHeightCm,
+    required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
+  }) async {
+    submits++;
+    _result = () => super.submitCapture(
+      front: front,
+      side: side,
+      userHeightCm: userHeightCm,
+      template: template,
+    );
+    throw const CaptureUnavailableException.kept('timeout', 's-late');
+  }
+
+  @override
+  Future<MeasurementSession> resumeCapture(String sessionId) {
+    resumed.add(sessionId);
+    return _result();
+  }
+}
+
+/// The first fit failed (`pipeline_error`); the photos sent again measure.
+class _FailedFitRepository extends MeasurementRepositoryFake {
+  _FailedFitRepository() : super(processingDelay: Duration.zero);
+
+  int submits = 0;
+
+  @override
+  Future<MeasurementSession> submitCapture({
+    required CapturePhoto front,
+    required CapturePhoto side,
+    required double userHeightCm,
+    required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
+  }) {
+    if (submits++ == 0) {
+      throw const CaptureUnavailableException(
+        'pipeline_error',
+        CaptureProblem.measuring,
+      );
+    }
+    return super.submitCapture(
+      front: front,
+      side: side,
+      userHeightCm: userHeightCm,
+      template: template,
+    );
+  }
+}
+
 class _NoVaultSeedBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) {
@@ -975,6 +1087,14 @@ class _Refusing extends MeasurementRepositoryFake {
   final Exception error;
   int calls = 0;
   final List<String?> keys = <String?>[];
+  final List<String> resumed = <String>[];
+
+  /// A kept session is read again and is still unreadable.
+  @override
+  Future<MeasurementSession> resumeCapture(String sessionId) async {
+    resumed.add(sessionId);
+    throw error;
+  }
 
   @override
   Future<MeasurementSession> submitCapture({

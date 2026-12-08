@@ -43,8 +43,8 @@ class _State {
   final Exception? answer;
   final String expectText;
 
-  /// The page carries the Body Capture header (the refusal check and the
-  /// measuring page carry their own).
+  /// The page is the capture family's media state page (the refusal check,
+  /// the measuring page and the height step are laid out their own way).
   final bool header;
 }
 
@@ -108,14 +108,23 @@ const List<_State> _states = <_State>[
     'Couldn’t upload your photos',
   ),
   _State(
-    'measuring failed',
-    CaptureUnavailableException('pipeline_busy', CaptureProblem.measuring),
-    'Couldn’t measure your photos',
+    'not measured',
+    CaptureUnavailableException('pipeline_error', CaptureProblem.measuring),
+    'We couldn’t measure your photos. Continue to send them again.',
+    // The height step again, as a form page with the photo beside it.
+    header: false,
+  ),
+  _State(
+    'still measuring',
+    CaptureUnavailableException.kept('timeout', 's-1'),
+    'Your photos are still being measured. Continue to check again.',
+    header: false,
   ),
   _State(
     'results unreachable',
-    CaptureUnavailableException(
+    CaptureUnavailableException.kept(
       'connectionError',
+      's-1',
       CaptureProblem.resultsUnreachable,
     ),
     'Couldn’t get your results',

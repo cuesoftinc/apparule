@@ -768,6 +768,12 @@ class _HeightStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // Why the height step shows again after a submit, else its explainer.
+    final notice = switch (state.notice) {
+      CaptureNotice.stillMeasuring => l10n.captureStillMeasuring,
+      CaptureNotice.notMeasured => l10n.captureNotMeasured,
+      null => l10n.captureHeightBody,
+    };
     if (!context.windowClass.isCompact) {
       // C84: the photo just taken beside or above the height form.
       final colors = context.appColors;
@@ -809,7 +815,7 @@ class _HeightStep extends StatelessWidget {
                 style: type.display.copyWith(color: colors.textPrimary),
               ),
               Text(
-                l10n.captureHeightBody,
+                notice,
                 style: type.body.copyWith(color: colors.textSecondary),
               ),
             ],
@@ -830,7 +836,7 @@ class _HeightStep extends StatelessWidget {
           style: AppHeaderStyle.largeTitle,
           title: l10n.captureHeaderTitle,
           heading: l10n.captureHeightTitle,
-          subtitle: l10n.captureHeightBody,
+          subtitle: notice,
           onBack: onBack,
           backLabel: l10n.captureBack,
         ),

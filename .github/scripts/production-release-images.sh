@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Usage: production-release-images.sh <release tag>
+# After assert-production-release.sh: finds the newest successful staging release run (release.yml, push to main) on the
+# release commit or an ancestor of it whose api/ tree is the release's, downloads the digests that run read back from
+# its Cloud Run services (artifact staging-digests, record-staging-digests.sh) and prints version=, tested=, run= and
+# <service>=<digest> lines. It reads no registry and falls back to no older run. Messages go to stderr.
+# Env: GITHUB_SHA, REPO, GH_TOKEN; SERVICES (the five APIs).
+set -euo pipefail
+tag=${1:-}
+services=${SERVICES:-common moderation uploads segmentation commerce}
+fail() { echo "::error::$*" >&2; exit 1; }
+
+[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "release tag '$tag' is not vX.Y.Z"
+commit=${GITHUB_SHA:-}
+git cat-file -e "${commit}^{commit}" 2>/dev/null || fail "the release commit '$commit' is not in the checkout"
+
+runs=$(timeout 60 gh run list --repo "$REPO" --workflow release.yml --branch main --event push --status success \
+  --limit 100 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"') || fail "cannot list the staging release runs"
+tested=""
+run=""
+while read -r id sha; do
+  [ -n "${sha:-}" ] || continue
+  git cat-file -e "${sha}^{commit}" 2>/dev/null || continue
+  git merge-base --is-ancestor "$sha" "$commit" || continue
+  tested=$sha
+  run=$id
+  break
+done <<<"$runs"
+[ -n "$tested" ] || fail "no successful staging release ran on $tag or an ancestor of it"
+git diff --quiet "$tested" "$commit" -- api .dockerignore ||
+  fail "api/ changed after the staging release of ${tested::12}; let that change reach staging, then cut the release"
+
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+timeout 120 gh run download "$run" --repo "$REPO" --name staging-digests --dir "$dir" >&2 ||
+  fail "staging run $run (${tested::12}) recorded no digests (artifact staging-digests); let a staging release that records them run, then cut the release"
+record="$dir/staging-digests.txt"
+[ -f "$record" ] || fail "staging run $run's artifact staging-digests holds no staging-digests.txt"
+recorded=$(sed -n 's/^commit=//p' "$record")
+[ "$recorded" = "$tested" ] || fail "staging run $run recorded digests for '$recorded', not $tested"
+echo "staging run $run released ${tested::12}, an ancestor of $tag with the same api/ tree" >&2
+
+echo "version=$tag"
+echo "tested=$tested"
+echo "run=$run"
+count=0
+for svc in $services; do
+  digest=$(sed -n "s/^${svc}=//p" "$record")
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "staging run $run recorded no single digest for $svc"
+  echo "${svc}=${digest}"
+  echo "$svc: staging ran $digest" >&2
+  count=$((count + 1))
+done
+[ "$count" -gt 0 ] || fail "no services named"
