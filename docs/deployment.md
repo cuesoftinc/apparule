@@ -127,7 +127,11 @@ runs after a response: no background publisher, consumer loop or timer
   event this code logs as `settle dispatched`) and `commerce`'s request log
   shows that request finishing with 200 after 104.5 s (`settled` at
   05:16:52Z); none of the apparule services has a 499 in 30 days of request
-  logs.
+  logs. `segmentation` does not rely on it for a cold start: on Cloud Run it
+  drains its consumer group (up to 60 s) before it opens its port, while the
+  start still has CPU, so the capture whose settle started it is measured by
+  the start itself; its start-up probe waits up to 600 s (`startupSeconds` in
+  the IaC stack).
 - `common` keeps in the outbox (`settled_at`) which published rows a settle has
   covered: an answer with `caught_up` after the rows were published covers
   them. Every settle pass ends by settling again the target of any row still

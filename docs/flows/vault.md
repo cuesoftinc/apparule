@@ -57,7 +57,7 @@ flowchart TD
 | Network dies mid-upload | client retries ×3 w/ backoff (same idempotency key); then "Saved to drafts, retry from vault" (draft = local images + height, encrypted via the platform keystore, Keychain / Android Keystore through `flutter_secure_storage`) |
 | App killed between poses | the front image persists in the local draft; re-entry resumes at Pose 2 (an accepted pose is never re-shot) |
 | App killed after capture, before save | draft persists locally; vault shows "1 unsaved capture" chip on next open |
-| Pipeline slow or down | the session stays `processing`; after 60 s `common` re-sends it once, after 180 s it turns `failed` with `pipeline_busy` and the client offers a retry with a new key |
+| Pipeline slow or down | the session stays `processing`; after 60 s `common` re-sends it once, after 180 s it turns `failed` with `pipeline_busy`, and a result that lands later still turns it `pending_save`. The client waits 200 s; when the wait runs out or the session is `pipeline_busy` it keeps the session, the height step says "Your photos are still being measured. Continue to check again." and Continue reads the same session again. A session `failed` with any other code, or gone, is discarded: the step says "We couldn’t measure your photos. Continue to send them again." and Continue sends both kept photos with a new key |
 | User with no vault opens request flow | redirected here with "You need measurements first" (flows/request.md §2) |
 | Camera permission denied | inline explainer + settings deep-link + "enter manually instead" |
 | Consent not yet recorded | consent sheet interposes before first upload; declining aborts save (capture stays local draft) |
