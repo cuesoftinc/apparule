@@ -34,6 +34,7 @@ type fakeAuthService struct {
 	verifyBinding string
 	verifyCalls   int
 	dropped       []string
+	issueErr      error
 }
 
 func (f *fakeAuthService) SignInApple(_ context.Context, id *auth.AppleIdentity) (string, error) {
@@ -64,6 +65,9 @@ func (f *fakeAuthService) DropAppleToken(_ context.Context, token string) {
 }
 
 func (f *fakeAuthService) IssueSession(context.Context, string) (string, error) {
+	if f.issueErr != nil {
+		return "", f.issueErr
+	}
 	return "session-token", nil
 }
 
