@@ -10,9 +10,13 @@ import { AlertCircle, Check } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { useDesignerApplication } from "@/controllers/use-designer-application";
 import { Button } from "@/components/ui/Button";
-import { LineField, lineInputClass, ListSkeleton } from "./PaneParts";
+import {
+  LineField,
+  lineInputClass,
+  ListSkeleton,
+  PaneHeader,
+} from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
-import { WidePaneHeader } from "./WidePaneHeader";
 
 function Sent({ line, onBack }: { line: string; onBack: () => void }) {
   return (
@@ -55,7 +59,7 @@ export function BecomeDesignerPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="designer-pane"
     >
-      <WidePaneHeader title="Become a Designer" onBack={back} />
+      <PaneHeader title="Become a Designer" onBack={back} hideBackOnWide />
       {application.phase === "submitted" ? (
         <Sent
           line="We will email you in 2 business days with a decision."
@@ -68,7 +72,7 @@ export function BecomeDesignerPane() {
         />
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:max-w-[528px] md:pt-6"
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (!canSubmit) return;
@@ -173,7 +177,9 @@ export function BecomeDesignerPane() {
               </div>
             </>
           )}
-          <div className="mt-auto pt-6">
+          {/* Under 744 the submit rests at the pane foot; from 744 it sits
+              under the form, as Payout Account's Continue does. */}
+          <div className="mt-auto pt-6 md:mt-0 md:pt-3">
             <Button
               type="submit"
               kind={canSubmit || submitting ? "gradient-primary" : "quiet"}

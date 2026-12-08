@@ -119,10 +119,19 @@ export const DESIGNER_SECTION: SettingsNavSection = {
   ],
 };
 
-/** Which pane a pathname shows; the index shows Account and Data. */
-export function paneForPath(pathname: string): SettingsPane {
+/**
+ * Which pane a pathname shows; the index shows Account and Data. Designer
+ * onboarding shows Payout Account to a designer and Become a Designer to
+ * everyone else, so the list marks the row of the pane on screen.
+ */
+export function paneForPath(
+  pathname: string,
+  designer = false,
+): SettingsPane {
   if (pathname.startsWith("/dashboard/earnings")) return "earnings";
-  if (pathname.startsWith("/dashboard/designer/onboarding")) return "payout";
+  if (pathname.startsWith("/dashboard/designer/onboarding")) {
+    return designer ? "payout" : "designer";
+  }
   const rest = pathname.replace(/^\/dashboard\/settings\/?/, "").split("/")[0];
   const known: SettingsPane[] = [
     "profile",

@@ -116,20 +116,16 @@ export function PaneError({
       role="alert"
       className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center"
     >
-      <span className="mb-2 grid size-16 place-items-center rounded-pill bg-text/5 text-error">
-        <AlertCircle size={28} strokeWidth={1.5} aria-hidden />
+      <span className="mb-1 grid size-[60px] place-items-center rounded-pill bg-raised text-error">
+        <AlertCircle size={24} aria-hidden />
       </span>
-      <p className="font-display text-body-lg font-semibold text-text">
-        {title}
-      </p>
-      <p className="text-body text-text-2">
+      <p className="font-display text-body-lg font-bold text-text">{title}</p>
+      <p className="max-w-80 text-body text-text-2">
         Check your connection and try again.
       </p>
-      <div className="pt-2">
-        <Button kind="gradient-primary" className="min-w-40" onClick={onRetry}>
-          Try Again
-        </Button>
-      </div>
+      <Button size="sm" className="mt-2" onClick={onRetry}>
+        Try Again
+      </Button>
       {extra}
     </div>
   );
