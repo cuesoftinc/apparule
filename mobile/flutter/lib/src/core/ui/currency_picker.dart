@@ -14,21 +14,21 @@ class CurrencyChoice {
   final String name;
 }
 
-/// The names the picker shows for the currencies ads are sold in.
-const Map<String, String> _currencyNames = <String, String>{
-  'NGN': 'Naira',
-  'USD': 'Dollar',
-  'GBP': 'Pound',
-  'EUR': 'Euro',
-  'GHS': 'Cedi',
-  'KES': 'Shilling',
-  'ZAR': 'Rand',
-};
+/// The picker rows of the currencies ads are sold in, with their names.
+const List<CurrencyChoice> kCurrencyChoices = <CurrencyChoice>[
+  CurrencyChoice(currency: 'NGN', name: 'Naira'),
+  CurrencyChoice(currency: 'USD', name: 'Dollar'),
+  CurrencyChoice(currency: 'GBP', name: 'Pound'),
+  CurrencyChoice(currency: 'EUR', name: 'Euro'),
+  CurrencyChoice(currency: 'GHS', name: 'Cedi'),
+  CurrencyChoice(currency: 'KES', name: 'Shilling'),
+  CurrencyChoice(currency: 'ZAR', name: 'Rand'),
+];
 
 /// The picker row for [code]: its name, or its symbol when it has none.
-CurrencyChoice currencyChoiceFor(String code) => CurrencyChoice(
-  currency: code,
-  name: _currencyNames[code] ?? currencySymbol(code),
+CurrencyChoice currencyChoiceFor(String code) => kCurrencyChoices.firstWhere(
+  (choice) => choice.currency == code,
+  orElse: () => CurrencyChoice(currency: code, name: currencySymbol(code)),
 );
 
 /// CurrencyPicker — the Figma `Currency Picker` (285:3238): the currencies

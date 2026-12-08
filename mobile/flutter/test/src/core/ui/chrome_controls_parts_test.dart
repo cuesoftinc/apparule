@@ -380,10 +380,7 @@ void main() {
                 width: 393,
                 child: CurrencyPicker(
                   selected: 'NGN',
-                  options: <CurrencyChoice>[
-                    for (final code in <String>['NGN', 'USD', 'GBP', 'EUR'])
-                      currencyChoiceFor(code),
-                  ],
+                  options: kCurrencyChoices.take(4).toList(),
                   onChanged: (c) => chosen = c,
                 ),
               ),

@@ -260,11 +260,8 @@ void main() {
         label: 'Budget',
       ),
       'currency': () => CurrencyPicker(
-        selected: 'GBP',
-        options: <CurrencyChoice>[
-          for (final code in <String>['NGN', 'USD', 'GBP', 'EUR'])
-            currencyChoiceFor(code),
-        ],
+        selected: kCurrencyChoices[2].currency,
+        options: kCurrencyChoices.take(4).toList(),
         onChanged: (_) {},
       ),
       'buttons': () => Wrap(

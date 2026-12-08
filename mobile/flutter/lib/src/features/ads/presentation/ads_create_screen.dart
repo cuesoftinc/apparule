@@ -967,13 +967,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final minimumText = priced
         ? formatMoney(card.minimumMinor, currency: _currency)
         : null;
+    final name = _currencyName(_currency);
+    final symbol = currencySymbol(_currency);
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
       UnderlineSelect(
         label: 'Currency',
-        value: priced
-            ? '${_currencyName(_currency)} (${currencySymbol(_currency)})'
-            : null,
+        value: priced ? '$name ($symbol)' : null,
         hintText: 'Choose a currency',
         onPressed: _pickCurrency,
       ),
