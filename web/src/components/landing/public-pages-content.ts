@@ -422,7 +422,7 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "We take it down and act on the account",
-        body: "Staff hide the post, Reel, comment or story, or suspend the account behind it. An account that shares child sexual abuse material is suspended for good.",
+        body: "Staff hide the post, Reel, comment, story or event, end the live stream, stop the account from messaging or suspend it. An account that shares child sexual abuse material is suspended for good.",
       },
       {
         title: "We report it to the authorities",

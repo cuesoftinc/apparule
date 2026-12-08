@@ -262,7 +262,7 @@ test.describe("Child safety standards", () => {
       "After a report, tap Block (followed by their name) when the Report sent sheet offers it.",
       "On a post in the feed, a story, or a Reel in the Reels tab:",
       "In a chat, press and hold a message and choose Report.",
-      "Staff hide the post, Reel, comment or story, or suspend the account behind it.",
+      "Staff hide the post, Reel, comment, story or event, end the live stream, stop the account from messaging or suspend it.",
     ])
       await expect(main).toContainText(line);
     for (const gone of [
@@ -271,7 +271,6 @@ test.describe("Child safety standards", () => {
       "Blocked Accounts",
       "Report Profile",
       "live stream’s chat",
-      "end the live stream",
     ])
       await expect(main).not.toContainText(gone);
   });
