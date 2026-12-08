@@ -256,11 +256,11 @@ def test_warm_loads_the_body_before_the_first_capture_and_the_production_pipelin
     touched = []
 
     class Probe(AnnyFit):
-        builder = property(lambda self: touched.append("builder"))
-        refine_config = property(lambda self: touched.append("refine_config"))
+        def warm(self):
+            touched.append("warm")
 
     AnnyFitPipeline(None, None, fit=Probe(fit.dir)).warm()
-    assert touched == ["builder", "refine_config"]
+    assert touched == ["warm"]
     assert CapturePipeline(None, None).warm() is None
 
 
@@ -270,11 +270,11 @@ def test_warm_runs_torch_on_the_threads_it_is_given_before_it_loads_the_body(fit
     monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(set_num_threads=lambda n: order.append(n)))
 
     class Probe(AnnyFit):
-        builder = property(lambda self: order.append("builder"))
-        refine_config = property(lambda self: None)
+        def warm(self):
+            order.append("warm")
 
     build_pipeline(METHOD, None, None, threads=threads, fit=Probe(fit.dir)).warm()
-    assert order == [*set_to, "builder"]
+    assert order == [*set_to, "warm"]
 
 
 def test_the_production_pipeline_is_unchanged_by_the_hook():

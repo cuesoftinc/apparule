@@ -4,8 +4,9 @@ No public ingress. HTTP serves only /health and /ready; the work arrives over
 Kafka as capture.ready and leaves as capture.measured. In cloud the service
 scales to zero on request-based CPU (S-14): common settles it after publishing
 for it and at the end of every captures pass, and it handles what is waiting
-inside POST /internal/settle (shared-messaging.md, "Scale to zero"); after each
-result it settles common in turn (WAKE_COMMON_URL, wake.py).
+inside POST /internal/settle (shared-messaging.md, "Scale to zero") and, on a
+cold start, before it opens its port; after each result it settles common in
+turn (WAKE_COMMON_URL, wake.py).
 """
 
 import asyncio
@@ -30,6 +31,9 @@ from telemetry import configure as configure_logging
 from wake import CommonWaker
 
 log = logging.getLogger("segmentation")
+
+# What a cold start handles before it opens its port: the captures waiting for it, a few fits at 1 vCPU, inside the start-up probe's 600 s.
+START_DRAIN_SECONDS = 60.0
 
 
 @asynccontextmanager
@@ -95,6 +99,11 @@ async def lifespan(app: FastAPI):
         await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
         await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
         app.state.consumers = [consumer]
+        if settings.on_cloud_run:
+            # A cold start has CPU until the port opens; the settle that started it may already have been given up by common.
+            started = time.monotonic()
+            caught_up = await consumer.drain(START_DRAIN_SECONDS)
+            log.info("drained at start", extra={"step": "settle", "caught_up": caught_up, "ms": round((time.monotonic() - started) * 1000)})
         try:
             yield
         finally:

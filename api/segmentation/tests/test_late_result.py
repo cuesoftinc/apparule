@@ -4,7 +4,8 @@ On Cloud Run (K_SERVICE set) the consumer drains only inside POST /internal/sett
 the call as dispatched; a cold start and an Anny fit take longer. These tests run the real lifespan, settle route, Kafka consumer and
 producer (over an in-memory broker), envelope and contract, and CommonWaker against a stand-in for common's /internal/settle: the
 caller gives up before the fit ends, and the result is still published and common is settled after it, so common reads it while the
-phone still polls. A fit that keeps failing ends as a failed result common stores and the app shows.
+phone still polls. A fit that keeps failing ends as a failed result common stores and the app shows. A capture already waiting when a
+cold instance starts is measured during the start, before any settle request can reach it.
 """
 
 import asyncio
@@ -196,17 +197,18 @@ async def publish_capture(service) -> dict:
     return data
 
 
-async def settle_after_the_caller_gave_up(service) -> httpx.Response:
-    """common's settle call: it stops waiting after CALLER_WAIT, and the request runs on, as Cloud Run finishes it."""
+async def settle_after_the_caller_gave_up(service) -> tuple[dict, httpx.Response]:
+    """A warm instance: common publishes a capture and settles; it stops waiting after CALLER_WAIT, and the request runs on."""
     app = FastAPI()
     async with main.lifespan(app):
+        capture = await publish_capture(service)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=SEGMENTATION) as client:
             service.started["at"] = time.monotonic()
             request = asyncio.create_task(client.post("/internal/settle", headers={"Authorization": "Bearer common-token"}))
             done, _ = await asyncio.wait({request}, timeout=CALLER_WAIT)
             assert not done, "the fit must outlast the caller's wait for this test to mean anything"
             assert service.calls == [], "common is settled only once the result exists"
-            return await request
+            return capture, await request
 
 
 async def results(service) -> list[dict]:
@@ -216,8 +218,7 @@ async def results(service) -> list[dict]:
 @hard_timeout
 async def test_a_fit_that_outlasts_commons_wait_is_published_and_common_is_settled_after_it(service):
     service.pipeline.fit = Fit(service.store)
-    capture = await publish_capture(service)
-    response = await settle_after_the_caller_gave_up(service)
+    capture, response = await settle_after_the_caller_gave_up(service)
 
     assert response.status_code == 200 and response.json()["caught_up"] is True
     [result] = await results(service)
@@ -234,8 +235,7 @@ async def test_a_fit_that_outlasts_commons_wait_is_published_and_common_is_settl
 @hard_timeout
 async def test_a_fit_that_keeps_failing_ends_as_a_failed_result_and_common_is_settled_after_it(service):
     service.pipeline.fit = Fit(service.store, broken=True)
-    capture = await publish_capture(service)
-    response = await settle_after_the_caller_gave_up(service)
+    capture, response = await settle_after_the_caller_gave_up(service)
 
     assert response.status_code == 200
     assert service.pipeline.fit.runs == consumer_module.ATTEMPTS
@@ -244,3 +244,17 @@ async def test_a_fit_that_keeps_failing_ends_as_a_failed_result_and_common_is_se
     assert (result["session_id"], result["status"], result["error_code"], result["poses"]) == (capture["session_id"], "failed", "pipeline_error", {})
     [call] = service.calls
     assert call["results"] == [service.broker.topics[TOPIC_RESULTS][0]["data_ref"]["key"]]
+
+
+@hard_timeout
+async def test_a_capture_waiting_for_a_cold_instance_is_measured_before_its_port_opens(service):
+    """common's settle started the instance and gave up long before it was ready: no settle request reaches it, and the start itself
+    measures the capture, publishes the result and settles common."""
+    service.pipeline.fit = Fit(service.store)
+    capture = await publish_capture(service)
+    service.started["at"] = time.monotonic()
+    async with main.lifespan(FastAPI()):
+        [result] = await results(service)
+        assert (result["session_id"], result["status"], result["method"]) == (capture["session_id"], "measured", "anny_fit_v1")
+        [call] = service.calls
+        assert call["at"] >= FIT_SECONDS and call["results"] == [service.broker.topics[TOPIC_RESULTS][0]["data_ref"]["key"]]

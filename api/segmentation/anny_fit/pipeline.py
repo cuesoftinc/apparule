@@ -86,7 +86,7 @@ class AnnyFitPipeline(CapturePipeline):
             import torch
 
             torch.set_num_threads(self._threads)
-        _ = self._fit.builder, self._fit.refine_config
+        self._fit.warm()
 
     def _estimator(self, views: dict[str, View], msg: dict) -> AnnyFitEstimator:
         self.last_fit = self.last_refusal = None
