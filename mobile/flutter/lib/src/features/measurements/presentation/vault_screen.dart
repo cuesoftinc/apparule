@@ -94,7 +94,10 @@ AppHeader _inlineHeader(BuildContext context) => AppHeader(
 /// measured (flows/vault.md §1: "1 unsaved capture"): a chip that opens the
 /// capture, which sends the same photos again. Nothing shows without one.
 class _UnsavedCapture extends ConsumerStatefulWidget {
-  const _UnsavedCapture();
+  const _UnsavedCapture({this.gapBelow = 0});
+
+  /// Space under the chip, kept only while the chip shows.
+  final double gapBelow;
 
   @override
   ConsumerState<_UnsavedCapture> createState() => _UnsavedCaptureState();
@@ -126,7 +129,10 @@ class _UnsavedCaptureState extends ConsumerState<_UnsavedCapture> {
   Widget build(BuildContext context) {
     if (!_pending) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
+      padding: EdgeInsets.only(
+        top: AppSpaceTokens.s4,
+        bottom: AppSpaceTokens.s4 + widget.gapBelow,
+      ),
       child: Center(
         child: AppChip(
           label: context.l10n.vaultUnsavedCapture,
@@ -446,14 +452,14 @@ class _VaultBody extends ConsumerWidget {
       ),
       actions: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          const _UnsavedCapture(),
+          const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
           Button(
             label: l10n.vaultRetake,
             expand: true,
             onPressed: () => unawaited(_showCaptureOptionsSheet(context, ref)),
           ),
+          const SizedBox(height: AppSpaceTokens.s8),
           // A-11: share the latest values; a deliberate tap, nothing shares
           // body data by default.
           Button(
