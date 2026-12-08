@@ -122,7 +122,7 @@ func ReelsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string
 // newer one (api.md §2.7 "follows and affinity plus a recency floor").
 func ForYouReelIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
 	return ids(ctx, tx, `SELECT p.id::text`+reelFrom+`
-		WHERE a.id <> $1 AND p.playback_state = 'ready' AND`+reelVisible+`
+		WHERE a.id <> $1 AND p.playback_state = 'ready' AND`+reelVisible+` AND`+discoverable+`
 		ORDER BY extract(epoch FROM p.created_at)
 			+ CASE WHEN EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id) THEN 172800 ELSE 0 END
 			+ 3600 * ln(1 + p.like_count + 2 * p.repost_count + p.comment_count) DESC, p.id LIMIT $2`, viewerID, max)
@@ -132,7 +132,7 @@ func ForYouReelIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]
 // followed accounts reposted, newest activity first, each once.
 func FollowingReelIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
 	return ids(ctx, tx, `SELECT p.id::text`+reelFrom+`
-		WHERE p.playback_state = 'ready' AND`+reelVisible+` AND (
+		WHERE p.playback_state = 'ready' AND`+reelVisible+` AND`+discoverable+` AND (
 			EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			OR EXISTS (`+followedRepost+`))
 		ORDER BY greatest(
