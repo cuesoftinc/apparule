@@ -42,11 +42,11 @@ LOW_CONFIDENCE, BODY_UNREADABLE, POOR_FIT = "low_confidence", "body_unreadable",
 REFUSALS = (ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, LOW_CONFIDENCE, BODY_UNREADABLE, POOR_FIT)
 
 
-MODEL_FOLDER = f"{METHOD}_r2"  # the model trained on the arms-down truth (7 Dec 2026); the first one's folder holds a front-pose model
+MODEL_FOLDER = f"{METHOD}_r3"  # the model trained on the truth of TRUTH_DEFINITIONS (8 Dec 2026); earlier folders hold models of earlier truths
 
 
 def default_model_dir() -> Path:
-    """ANNY_FIT_MODELS when set, else ~/work/apparule-ml/models/anny_fit_v1_r2 (the weights are never in the repository)."""
+    """ANNY_FIT_MODELS when set, else ~/work/apparule-ml/models/anny_fit_v1_r3 (the weights are never in the repository)."""
     return Path(os.environ.get("ANNY_FIT_MODELS") or Path.home() / "work" / "apparule-ml" / "models" / MODEL_FOLDER)
 
 

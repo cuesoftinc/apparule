@@ -1,6 +1,6 @@
 """Trains anny_fit_v1 on synthetic Anny captures and writes the models folder (net.npz, meta.json) that anny_fit.estimate loads.
 
-    python -m anny_fit.train --set NAME TRAIN.npz PHOTOS_DIR [--set ...] --out ~/work/apparule-ml/models/anny_fit_v1_r2 [--members 5] [--epochs 100]
+    python -m anny_fit.train --set NAME TRAIN.npz PHOTOS_DIR [--set ...] --out ~/work/apparule-ml/models/anny_fit_v1_r3 [--members 5] [--epochs 100]
 
 Each TRAIN.npz is `python -m anny_fit.dataset` on a training set (benchmark.synth.generate --profile train, a seed range that no benchmark set
 uses), PHOTOS_DIR the folder it came from. Every training capture is shown at its exact stature and at two typed heights (the stature off by up

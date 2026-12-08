@@ -246,7 +246,7 @@ benchmark: ## Score the estimator at exact and typed heights: make benchmark DAT
 anny-fit-features: ## Photos to feature arrays for the learned fit: make anny-fit-features DATA=~/work/apparule-ml/synth/train-v2 OUT=~/work/apparule-ml/learned/train-v2.npz
 	cd api/segmentation && $(BENCH_PY) -m anny_fit.dataset $(DATA) $(OUT) --workers $(or $(WORKERS),4)
 
-anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-fit-train SETS="--set NAME TRAIN.npz PHOTOS_DIR [--set ...]" OUT=~/work/apparule-ml/models/anny_fit_v1_r2
+anny-fit-train: ## Train anny_fit_v1 (weights stay outside the repo): make anny-fit-train SETS="--set NAME TRAIN.npz PHOTOS_DIR [--set ...]" OUT=~/work/apparule-ml/models/anny_fit_v1_r3
 	cd api/segmentation && $(BENCH_PY) -m anny_fit.train $(SETS) --out $(OUT) --workers $(or $(WORKERS),4) $(ARGS)
 
 anny-fit-figure: ## Fitted-body outlines over photos: make anny-fit-figure DATA=~/work/apparule-ml/synth/v2-heldout OUT=overlays.png ARGS="--pick 0 11 22 33"
