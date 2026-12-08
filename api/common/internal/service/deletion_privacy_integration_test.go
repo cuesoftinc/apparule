@@ -205,8 +205,8 @@ func TestAWithdrawnOrdersMeasurementsGoAfterThirtyDays(t *testing.T) {
 			a.withOrder(t, p.AccountID, c.status)
 			first = false
 		} else {
-			a.execAll(t, []any{`INSERT INTO request (post_caption, customer_account_id, designer_id, designer_account_id, status, delivery, snapshot)
-				SELECT 'A gown', $1, designer_id, designer_account_id, $2, '{}', '{}' FROM request LIMIT 1`, p.AccountID, c.status})
+			a.execAll(t, []any{`INSERT INTO request (post_caption, customer_account_id, designer_id, designer_account_id, status, delivery, snapshot, currency)
+				SELECT 'A gown', $1, designer_id, designer_account_id, $2, '{}', '{}', currency FROM request LIMIT 1`, p.AccountID, c.status})
 		}
 		a.execAll(t, []any{orderWithPerson, p.AccountID},
 			[]any{`UPDATE request SET terminal_at = now() - make_interval(days => $2) WHERE customer_account_id = $1`, p.AccountID, c.days})
