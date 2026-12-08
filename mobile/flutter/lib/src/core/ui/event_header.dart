@@ -147,9 +147,7 @@ class EventHeader extends StatelessWidget {
                           title,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: type.title.copyWith(
-                            color: colors.textPrimary,
-                          ),
+                          style: type.title.copyWith(color: colors.textPrimary),
                         ),
                         Text(
                           hostedBy,

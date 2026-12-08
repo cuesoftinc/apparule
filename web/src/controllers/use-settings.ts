@@ -12,8 +12,19 @@ import type {
 } from "@/models";
 import { accountRepo } from "@/models/repositories/account-repo";
 
-export function useSettings() {
+/**
+ * `onSaved` receives every account a save returns, so the signed-in copy the
+ * rail and the profile links read follows a rename at once.
+ */
+export function useSettings(onSaved?: (account: Account) => void) {
   const [account, setAccount] = useState<Account | null>(null);
+  const saved = useCallback(
+    (updated: Account) => {
+      setAccount(updated);
+      onSaved?.(updated);
+    },
+    [onSaved],
+  );
   const [consent, setConsent] = useState<ConsentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +74,7 @@ export function useSettings() {
         const updated = await accountRepo.updateMe({
           notification_prefs: { [key]: value },
         });
-        setAccount(updated);
+        saved(updated);
       } catch {
         setAccount((a) =>
           a && previous !== null
@@ -79,7 +90,7 @@ export function useSettings() {
         throw new Error("pref_failed");
       }
     },
-    [],
+    [saved],
   );
 
   /** Optimistic privacy toggle (MI-18) — rolls back on failure. */
@@ -95,7 +106,7 @@ export function useSettings() {
         const updated = await accountRepo.updateMe({
           privacy_prefs: { [key]: value },
         });
-        setAccount(updated);
+        saved(updated);
       } catch {
         setAccount((a) =>
           a && previous !== null
@@ -105,17 +116,17 @@ export function useSettings() {
         throw new Error("pref_failed");
       }
     },
-    [],
+    [saved],
   );
 
   /** Profile location (X-10 tier 1) + display fields via PATCH /me. */
   const updateAccount = useCallback(
     async (patch: Parameters<typeof accountRepo.updateMe>[0]) => {
       const updated = await accountRepo.updateMe(patch);
-      setAccount(updated);
+      saved(updated);
       return updated;
     },
-    [],
+    [saved],
   );
 
   /** "Download my data" — returns the export blob URL for the view. */
@@ -137,11 +148,18 @@ export function useSettings() {
     setDeleting(true);
     try {
       const updated = await accountRepo.requestDeletion();
-      setAccount(updated);
+      saved(updated);
       return updated;
     } finally {
       setDeleting(false);
     }
+  }, [saved]);
+
+  /** A newer signed-in copy read elsewhere (designer onboarding) replaces this one. */
+  const adopt = useCallback((next: Account) => {
+    setAccount((current) =>
+      current !== null && current.id === next.id ? next : current,
+    );
   }, []);
 
   return {
@@ -157,5 +175,6 @@ export function useSettings() {
     exporting,
     requestDeletion,
     deleting,
+    adopt,
   };
 }

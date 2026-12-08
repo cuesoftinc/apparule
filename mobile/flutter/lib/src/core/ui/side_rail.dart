@@ -46,6 +46,7 @@ class AppSideRail extends StatelessWidget {
   const AppSideRail({
     required this.active,
     required this.onSelect,
+    this.items = AdaptiveDestination.values,
     this.messagesUnread = false,
     this.notificationsUnread = false,
     this.youImage,
@@ -57,6 +58,10 @@ class AppSideRail extends StatelessWidget {
 
   final AdaptiveDestination? active;
   final ValueChanged<AdaptiveDestination> onSelect;
+
+  /// The items drawn, in [AdaptiveDestination] order: Reels leaves while the
+  /// deployment runs no Reels, and the pill closes up around the rest.
+  final List<AdaptiveDestination> items;
   final bool messagesUnread;
   final bool notificationsUnread;
   final ImageProvider<Object>? youImage;
@@ -74,6 +79,12 @@ class AppSideRail extends StatelessWidget {
   /// padding.
   static const double height = AdaptiveMetrics.railHeight;
 
+  /// The iOS pill's height around [count] items.
+  static double heightFor(int count) =>
+      2 * AdaptiveMetrics.railPadding +
+      (count - 1) * AdaptiveMetrics.railPitch +
+      AdaptiveMetrics.railItem;
+
   @override
   Widget build(BuildContext context) {
     final ios = AppPlatform.resolve(context, platform).isIos;
@@ -85,19 +96,19 @@ class AppSideRail extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              for (final item in AdaptiveDestination.values)
+              for (final item in items)
                 _AndroidRailItem(rail: this, item: item),
             ],
           ),
         ),
       );
     }
-    final items = Padding(
+    final column = Padding(
       padding: const EdgeInsets.all(AdaptiveMetrics.railPadding),
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
-          for (final (index, item) in AdaptiveDestination.values.indexed)
+          for (final (index, item) in items.indexed)
             Positioned(
               left: 0,
               top: index * AdaptiveMetrics.railPitch,
@@ -106,14 +117,23 @@ class AppSideRail extends StatelessWidget {
         ],
       ),
     );
-    return _IosRail(onMedia: onMedia, child: items);
+    return _IosRail(
+      onMedia: onMedia,
+      height: heightFor(items.length),
+      child: column,
+    );
   }
 }
 
 class _IosRail extends StatelessWidget {
-  const _IosRail({required this.onMedia, required this.child});
+  const _IosRail({
+    required this.onMedia,
+    required this.height,
+    required this.child,
+  });
 
   final bool onMedia;
+  final double height;
   final Widget child;
 
   @override
@@ -125,7 +145,7 @@ class _IosRail extends StatelessWidget {
         PlatformVersion.isIOS26OrLater;
     final sized = SizedBox(
       width: AdaptiveMetrics.railWidth,
-      height: AdaptiveMetrics.railHeight,
+      height: height,
       child: child,
     );
     final pill = native

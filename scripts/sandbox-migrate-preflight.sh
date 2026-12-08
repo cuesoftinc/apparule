@@ -22,14 +22,26 @@ else
 fi
 
 url="$(printf '%s' "$DATABASE_URL" | sed -E 's/([?&])pool_max_conns=[^&]*&?/\1/; s/[?&]$//')"
-q() { PGOPTIONS='-c default_transaction_read_only=on' psql "$url" -X -A -t -v ON_ERROR_STOP=1 -c "$1"; }
+# psql reads the password from PGPASSWORD, so it never sits in psql's arguments.
+urldecode() { local s=${2//\\/\\\\}; printf -v "$1" '%b' "${s//%/\\x}"; }
+[[ "$url" =~ ^([a-z][a-z0-9+.-]*://)(([^:@/?]*)(:([^@/?]*))?@)?(.*)$ ]] \
+  || { echo "DATABASE_URL is not a postgres:// URL" >&2; exit 1; }
+conninfo="${BASH_REMATCH[1]}${BASH_REMATCH[2]:+${BASH_REMATCH[3]}@}${BASH_REMATCH[6]}"
+pgpass=${PGPASSWORD:-}
+[ -z "${BASH_REMATCH[4]}" ] || urldecode pgpass "${BASH_REMATCH[5]}"
+if [[ "$conninfo" =~ ^([^?]*\?(.*&)?)password=([^&]*)(&(.*))?$ ]]; then
+  urldecode pgpass "${BASH_REMATCH[3]}"
+  conninfo="${BASH_REMATCH[1]}${BASH_REMATCH[5]}"
+  conninfo=${conninfo%[?&]}
+fi
+q() { PGPASSWORD="$pgpass" PGOPTIONS='-c default_transaction_read_only=on' psql "$conninfo" -X -A -t -v ON_ERROR_STOP=1 -c "$1"; }
 
 if [ "$(q "select to_regclass('public.schema_migration') is not null")" = "t" ]; then
   q "select version from schema_migration" | LC_ALL=C sort > "$tmp/applied"
 else
   : > "$tmp/applied"
 fi
-(cd "$DIR" && ls *.sql) | LC_ALL=C sort > "$tmp/files"
+(cd "$DIR" && ls -- *.sql) | LC_ALL=C sort > "$tmp/files"
 
 nfiles=$(wc -l < "$tmp/files" | tr -d ' ')
 napplied=$(wc -l < "$tmp/applied" | tr -d ' ')

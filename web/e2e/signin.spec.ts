@@ -51,11 +51,11 @@ test.describe("TEST_MODE auth smoke", () => {
     await page.goto("/signin");
     await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute(
       "href",
-      "https://terms.cuesoft.io",
+      "https://terms.cuesoft.io/apparule/",
     );
     await expect(
       page.getByRole("link", { name: "Privacy Policy" }),
-    ).toHaveAttribute("href", "https://privacy.cuesoft.io");
+    ).toHaveAttribute("href", "https://privacy.cuesoft.io/apparule/");
   });
 
   test("mock server serves the seeded feed", async ({ request }) => {

@@ -1,6 +1,6 @@
 // Settings panes: states and actions for Account and Data, Notifications,
 // Privacy and Consent, Appearance, Profile Location and Edit Profile.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
@@ -18,6 +18,15 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace, back: vi.fn() }),
 }));
 vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
+const countries = vi.fn();
+vi.mock("@/models/repositories/reference-repo", () => ({
+  referenceRepo: { countries: () => countries() },
+}));
+const COUNTRY_LIST = [
+  { code: "GH", name: "Ghana", currency: "GHS" },
+  { code: "JP", name: "Japan", currency: "JPY" },
+  { code: "NG", name: "Nigeria", currency: "NGN" },
+];
 const setPreference = vi.fn();
 let preference = "system";
 vi.mock("@/design/ThemeProvider", () => ({
@@ -30,9 +39,12 @@ import { EditProfilePane } from "./EditProfilePane";
 import { LocationPane } from "./LocationPane";
 import { NotificationsPane } from "./NotificationsPane";
 import { historyRows, PrivacyPane } from "./PrivacyPane";
+import { resetCountriesForTest } from "@/controllers/use-countries";
 
 beforeEach(() => {
   data = settingsData();
+  resetCountriesForTest();
+  countries.mockReset().mockResolvedValue(COUNTRY_LIST);
   preference = "system";
   push.mockReset();
   replace.mockReset();
@@ -233,7 +245,7 @@ describe("PrivacyPane", () => {
     expect(screen.getByText("No consent records yet.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Capture photos are deleted automatically 30 days after a session is saved/,
+        /Capture photos are deleted automatically 30 days after a session is saved\. Measurements stay in your vault/,
       ),
     ).toBeInTheDocument();
   });
@@ -289,6 +301,93 @@ describe("LocationPane", () => {
     );
   });
 
+  it("assumes no country: a city waits for one, then saves the pick", async () => {
+    data = settingsData({
+      account: { ...data.account!, profile_location: null },
+    });
+    render(<LocationPane />);
+    expect(screen.getByLabelText("Country")).toHaveTextContent(
+      "Select your country",
+    );
+    await userEvent.type(screen.getByLabelText("City"), "Accra");
+    const save = screen.getByRole("button", { name: "Save Location" });
+    expect(save).toBeDisabled();
+    await userEvent.click(screen.getByLabelText("Country"));
+    await userEvent.click(await screen.findByRole("option", { name: "Ghana" }));
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    expect(data.updateAccount).toHaveBeenCalledWith({
+      profile_location: { city: "Accra", state: "Accra", country: "GH" },
+    });
+  });
+
+  it("saves a country alone, and Not Set with no city clears it", async () => {
+    render(<LocationPane />);
+    await userEvent.clear(screen.getByLabelText("City"));
+    await userEvent.clear(screen.getByLabelText("State"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save Location" }),
+    );
+    expect(data.updateAccount).toHaveBeenLastCalledWith({
+      profile_location: { city: "", state: "", country: "NG" },
+    });
+    await userEvent.clear(screen.getByLabelText("City"));
+    await userEvent.clear(screen.getByLabelText("State"));
+    await userEvent.click(screen.getByLabelText("Country"));
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Not set" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save Location" }),
+    );
+    expect(data.updateAccount).toHaveBeenLastCalledWith({
+      profile_location: null,
+    });
+  });
+
+  it("offers every country the API lists, and names a saved one outside it", async () => {
+    data = settingsData({
+      account: {
+        ...data.account!,
+        profile_location: { city: "", state: "", country: "JP" },
+      },
+    });
+    render(<LocationPane />);
+    expect(screen.getByLabelText("Country")).toHaveTextContent("Japan");
+    await userEvent.click(screen.getByLabelText("Country"));
+    expect(
+      await screen.findByRole("option", { name: "Ghana" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Canada" })).toBeNull();
+  });
+
+  it("names a saved country while the list is still unread, then reads it again after a failure", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      countries
+        .mockReset()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(COUNTRY_LIST);
+      data = settingsData({
+        account: {
+          ...data.account!,
+          profile_location: { city: "", state: "", country: "KR" },
+        },
+      });
+      render(<LocationPane />);
+      expect(screen.getByLabelText("Country")).toHaveTextContent("South Korea");
+      await waitFor(() => expect(countries).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(1_500);
+      await waitFor(() => expect(countries).toHaveBeenCalledTimes(2));
+      await userEvent.click(screen.getByLabelText("Country"));
+      expect(
+        await screen.findByRole("option", { name: "Japan" }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows a save failure in the pane", async () => {
     data = settingsData({
       updateAccount: vi.fn().mockRejectedValue(new Error()),
@@ -306,6 +405,8 @@ describe("LocationPane", () => {
 });
 
 describe("EditProfilePane", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("hides the bio for a customer", () => {
     render(<EditProfilePane />);
     expect(screen.queryByLabelText("Bio")).not.toBeInTheDocument();
@@ -313,6 +414,7 @@ describe("EditProfilePane", () => {
   });
 
   it("shows the bio and the profile address for a designer", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     data = settingsData({
       account: baseAccount({
         designer: { enabled: true, kyc_complete: true },
@@ -324,6 +426,12 @@ describe("EditProfilePane", () => {
     expect(
       screen.getByText("apparule.cuesoft.io/kiki.adeyemi"),
     ).toBeInTheDocument();
+  });
+
+  it("shows the profile address on this deployment's own host", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
+    render(<EditProfilePane />);
+    expect(screen.getByText("apparule.com/kiki.adeyemi")).toBeInTheDocument();
   });
 
   it("saves only what changed", async () => {

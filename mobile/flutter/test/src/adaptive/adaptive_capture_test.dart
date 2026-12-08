@@ -350,12 +350,10 @@ void main() {
         expect(find.byType(Sheet), findsNothing);
 
         if (window == _landscape) {
-          await tester.tap(find.text('Side').first);
-          await tester.pump();
-          await tester.tap(find.text('Back').first);
-          await tester.pump();
-          await tester.tap(find.text('Front').first);
-          await tester.pump();
+          // The body beside the results has no rendered views yet, so it
+          // draws no Front, Side, Back switch over empty slots.
+          expect(find.text('Side'), findsNothing);
+          expect(find.text('Back'), findsNothing);
         }
         expect(tester.takeException(), isNull);
       });

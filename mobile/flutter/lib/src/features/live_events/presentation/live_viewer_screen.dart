@@ -4,7 +4,6 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -25,6 +24,7 @@ import 'package:apparule/src/features/live_events/presentation/live_format.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -332,9 +332,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                     Button(
                       label: l10n.liveViewerBack,
                       expand: true,
-                      onPressed: () => unawaited(
-                        const RunwaysRoute().push<void>(context),
-                      ),
+                      onPressed: () =>
+                          unawaited(const RunwaysRoute().push<void>(context)),
                     )
                   else ...<Widget>[
                     if (stream?.lookPostId case final look?)
@@ -428,15 +427,12 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ),
         const SizedBox(width: AppSpaceTokens.s8),
         if (_ended)
-          LiveBadge(
-            kind: LiveBadgeKind.replay,
-            label: l10n.liveViewerReplay,
-          )
+          LiveBadge(kind: LiveBadgeKind.replay, label: l10n.liveViewerReplay)
         else
           const LiveBadge(),
         const SizedBox(width: AppSpaceTokens.s8),
         ViewerCountChip(count: formatCount(stream.watching)),
-        if (stream.host != ref.read(viewerPersonaProvider).username)
+        if (ref.watch(signedInViewerProvider).value?.username != stream.host)
           _reportButton(context, stream),
         _closeButton(context),
       ],

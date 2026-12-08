@@ -301,9 +301,8 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
                     },
                     onEnd: _ending || connecting
                         ? null
-                        : () => unawaited(
-                            runAction(context, _end).then((_) {}),
-                          ),
+                        : () =>
+                              unawaited(runAction(context, _end).then((_) {})),
                   ),
                 ],
               ),

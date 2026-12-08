@@ -61,7 +61,7 @@ void main() {
       tester,
     ) async {
       await open(tester, '/ads/cmp-adaora-corset/review');
-      expect(find.text('Needs changes'), findsOneWidget);
+      expect(find.text('Needs Changes'), findsOneWidget);
       expect(find.text('How to Fix It'), findsOneWidget);
       expect(find.text('Edit Ad'), findsOneWidget);
     });

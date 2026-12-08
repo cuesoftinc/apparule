@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,15 +26,29 @@ type Principal struct {
 	KYCVerified     bool
 	// AgeBand is "13_17", "18_plus" or "" until the account answers (D72, FX-9).
 	AgeBand string
+	// ParentConsent is the 13 to 17 account's approval state: "pending",
+	// "approved", "declined", or "" for an account that needs none.
+	ParentConsent string
 	// MessagingRestrictedUntil and LiveSuspendedUntil are the staff and strike
 	// limits of flows/trust-safety.md; nil when none is running.
 	MessagingRestrictedUntil *time.Time
 	LiveSuspendedUntil       *time.Time
+	// ReviewAccount is the one account a store reviewer signs in with
+	// (account.review_account): never staff, never linked, never paid out.
+	ReviewAccount bool
 }
 
 // Minor reports whether the 13_17 rules apply: a declared minor and an account
 // that has not answered are held to them (D72).
 func (p *Principal) Minor() bool { return p.AgeBand != AgeBand18Plus }
+
+// AwaitingParent reports a held account: 13 to 17 and no parent or guardian
+// has approved it (waiting, declined or expired). It reaches only its Parent
+// Approval screen, and account.parent_held hides it from everyone else. A
+// missing state is held too, so the hold fails closed.
+func (p *Principal) AwaitingParent() bool {
+	return p.AgeBand == AgeBand13to17 && p.ParentConsent != ParentConsentApproved
+}
 
 // MessagingRestricted reports a running restrict_messaging action at now.
 func (p *Principal) MessagingRestricted(now time.Time) bool {
@@ -191,13 +206,13 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 	var deletion string
 	err := tx.QueryRow(ctx, `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
 			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
-			coalesce(a.age_band, ''), a.messaging_restricted_until, a.live_suspended_until
+			coalesce(a.age_band, ''), coalesce(a.parent_consent_state, ''), a.messaging_restricted_until, a.live_suspended_until, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
-			&p.AgeBand, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil)
+			&p.AgeBand, &p.ParentConsent, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil, &p.ReviewAccount)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -212,17 +227,18 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var location, prefs, privacy []byte
 	var designerID *string
 	var kyc *string
-	var hasApple bool
-	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
+	var hasApple, review bool
+	// A designer's name and bio are the designer profile's: the ones their profile, posts and search show.
+	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
-			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, a.bio, a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END
+			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -233,13 +249,54 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	}
 	_ = json.Unmarshal(prefs, &a.NotificationPrefs)
 	_ = json.Unmarshal(privacy, &a.PrivacyPrefs)
-	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified"}
+	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified", PayoutsAvailable: !review}
 	consent, err := ListConsent(ctx, tx, accountID)
 	if err != nil {
 		return nil, err
 	}
 	a.Consent = consent
+	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
+		if a.ParentConsent, err = parentConsentOf(ctx, tx, accountID); err != nil {
+			return nil, err
+		}
+	}
 	return &a, nil
+}
+
+// parentConsentOf is GET /me's parent_consent for a 13 to 17 account. It
+// reads the request whose link still works when there is one, so a link that
+// was replaced, used or ran out never shows as waiting.
+func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.ParentConsent, error) {
+	state, err := ParentConsentStateOf(ctx, tx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if state == "" {
+		state = ParentConsentPending
+	}
+	out := &model.ParentConsent{State: state}
+	req, err := CurrentConsentRequest(ctx, tx, accountID)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return out, nil
+	case err != nil:
+		return nil, err
+	}
+	out.SentAt = req.SentAt
+	if req.ParentEmail != "" {
+		// Blank once forgotten (ForgetConsentAddresses): nothing to show.
+		out.ParentEmail = &req.ParentEmail
+	}
+	if declined, err := DeclinedConsentEmail(ctx, tx, accountID); err != nil {
+		return nil, err
+	} else if declined != "" {
+		out.DeclinedBy = &declined
+	}
+	if req.Decision == nil || *req.Decision == "expired" || *req.Decision == "replaced" {
+		out.ExpiresAt = &req.ExpiresAt
+		out.Expired = req.Decision != nil || !req.ExpiresAt.After(time.Now())
+	}
+	return out, nil
 }
 
 // ListConsent returns the latest record per document.
@@ -279,13 +336,20 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 			return translate(err)
 		}
 	}
+	// A designer's profile carries the name and bio everyone else reads, so both rows change together.
 	if p.DisplayName != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET display_name = $2 WHERE id = $1`, accountID, *p.DisplayName); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE designer_profile SET display_name = $2 WHERE account_id = $1`, accountID, *p.DisplayName); err != nil {
 			return err
 		}
 	}
 	if p.Bio != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET bio = $2 WHERE id = $1`, accountID, *p.Bio); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE designer_profile SET bio = $2 WHERE account_id = $1`, accountID, *p.Bio); err != nil {
 			return err
 		}
 	}

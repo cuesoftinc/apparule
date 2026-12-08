@@ -39,6 +39,8 @@ export interface PostCreate {
   caption: string;
   style_tags: string[];
   base_price_cents: number | null;
+  /** The price with its currency: the API never assumes one for a bare amount. */
+  price: { amount_minor: number; currency: string } | null;
   turnaround_days: number;
   /** `media_id` names an uploaded image on the real backend (§6.1). */
   media: { url: string; alt_text: string; media_id?: string }[];

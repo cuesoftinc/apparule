@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -94,7 +95,7 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
             expand: true,
             onPressed: () => unawaited(
               launchUrl(
-                Uri.parse('https://terms.cuesoft.io'),
+                Uri.parse(kTermsUrl),
                 mode: LaunchMode.externalApplication,
               ),
             ),

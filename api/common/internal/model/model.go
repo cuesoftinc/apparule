@@ -22,8 +22,9 @@ type Consent struct {
 	AcceptedAt time.Time `json:"accepted_at"`
 }
 
-// NotificationPrefs are the Settings notification switches. A key missing from
-// the stored row reads as its default, so an older row keeps what it had.
+// NotificationPrefs are the Settings notification switches of both clients:
+// the phone's set and the web's (likes through ads_and_offers). A key missing
+// from the stored row reads as its default, so an older row keeps what it had.
 type NotificationPrefs struct {
 	Quotes             bool `json:"quotes"`
 	OrderStatus        bool `json:"order_status"`
@@ -34,12 +35,19 @@ type NotificationPrefs struct {
 	FreshOutfits       bool `json:"fresh_outfits"`
 	FreshnessReminders bool `json:"freshness_reminders"`
 	EmailDigest        bool `json:"email_digest"`
+	Likes              bool `json:"likes"`
+	Comments           bool `json:"comments"`
+	Messages           bool `json:"messages"`
+	LiveStarted        bool `json:"live_started"`
+	EventReminders     bool `json:"event_reminders"`
+	AdsAndOffers       bool `json:"ads_and_offers"`
 }
 
 // DefaultNotificationPrefs is the state of an account that never opened Settings.
 func DefaultNotificationPrefs() NotificationPrefs {
 	return NotificationPrefs{Quotes: true, OrderStatus: true, Social: true, Payouts: true,
-		NewRequests: true, NewFollowers: true, FreshOutfits: true, FreshnessReminders: true}
+		NewRequests: true, NewFollowers: true, FreshOutfits: true, FreshnessReminders: true,
+		Likes: true, Comments: true, Messages: true, LiveStarted: true, EventReminders: true}
 }
 
 func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
@@ -52,10 +60,13 @@ func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// PrivacyPrefs are the Privacy & Data switches of Settings.
+// PrivacyPrefs are the Privacy switches of both clients. Model training and
+// share links are opt-in: off until the person turns them on.
 type PrivacyPrefs struct {
 	AIProcessing          bool `json:"ai_processing"`
 	NearbyRecommendations bool `json:"nearby_recommendations"`
+	ModelTraining         bool `json:"model_training"`
+	ShareLinks            bool `json:"share_links"`
 }
 
 func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
@@ -71,6 +82,8 @@ func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
 type DesignerFlags struct {
 	Enabled     bool `json:"enabled"`
 	KYCComplete bool `json:"kyc_complete"`
+	// PayoutsAvailable is false for an account the API never pays (the store review account).
+	PayoutsAvailable bool `json:"payouts_available"`
 }
 
 // Sign-in methods an account is keyed on.
@@ -113,8 +126,29 @@ type Account struct {
 	// MessagingRestrictedUntil is null unless staff restricted messaging and the day has not come.
 	MessagingRestrictedUntil *time.Time `json:"messaging_restricted_until"`
 	// AgeBand is null until PUT /me/age-band; null is held to the 13_17 rules (D72).
-	AgeBand   *string   `json:"age_band"`
-	CreatedAt time.Time `json:"created_at"`
+	AgeBand *string `json:"age_band"`
+	// ParentConsent is set only for a 13_17 account: whether a parent or
+	// guardian approved it from the emailed link.
+	ParentConsent *ParentConsent `json:"parent_consent"`
+	CreatedAt     time.Time      `json:"created_at"`
+}
+
+// ParentConsent is a 13 to 17 account's approval (GET /me). State is pending
+// until a parent or guardian opens the emailed link and approves or declines;
+// until it is approved the account is held.
+type ParentConsent struct {
+	State string `json:"state"`
+	// ParentEmail and SentAt are the newest request's; null when none was sent
+	// (ParentEmail also once a replaced or expired address is forgotten).
+	ParentEmail *string    `json:"parent_email"`
+	SentAt      *time.Time `json:"sent_at"`
+	// ExpiresAt is the newest link's expiry; Expired is true once it no longer
+	// works (it ran out, or a newer link that was sent replaced it).
+	ExpiresAt *time.Time `json:"expires_at"`
+	Expired   bool       `json:"expired"`
+	// DeclinedBy is the address of the parent or guardian who declined; once
+	// set, a new link goes only to that address.
+	DeclinedBy *string `json:"declined_by"`
 }
 
 // ── The vault ───────────────────────────────────────────────────────────
@@ -267,7 +301,10 @@ type Comment struct {
 }
 
 type PayoutAccount struct {
-	ProviderRef  *string `json:"provider_ref"`
+	ProviderRef *string `json:"provider_ref"`
+	// BankCode is the provider's code of the bank as submitted; BankName
+	// its name in the provider's list.
+	BankCode     *string `json:"bank_code"`
 	BankName     *string `json:"bank_name"`
 	AccountLast4 *string `json:"account_last4"`
 	// none | pending | verified | lapsed
@@ -345,9 +382,10 @@ type SnapshotValue struct {
 	ValueCM float64 `json:"value_cm"`
 }
 
+// SnapshotValues is an order's measurement copy; an erased copy has no method or date.
 type SnapshotValues struct {
-	Method       string          `json:"method"`
-	MeasuredAt   time.Time       `json:"measured_at"`
+	Method       string          `json:"method,omitempty"`
+	MeasuredAt   time.Time       `json:"measured_at,omitzero"`
 	Measurements []SnapshotValue `json:"measurements"`
 }
 
@@ -446,6 +484,8 @@ type ThreadMessage struct {
 type Actor struct {
 	Username  string  `json:"username"`
 	AvatarURL *string `json:"avatar_url"`
+	// AccountID is the account that acted, stored beside the row and never sent.
+	AccountID string `json:"-"`
 }
 
 type Notification struct {

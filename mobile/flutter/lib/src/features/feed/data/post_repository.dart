@@ -3,7 +3,6 @@ import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
-import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -17,14 +16,6 @@ abstract class PostRepository {
   /// The home-feed posts (C2): followed designers only, newest first
   /// (web store `feed()` parity).
   Future<List<Post>> homeFeed();
-
-  /// The C2 story rail (MI-8): followed designers with published work,
-  /// ring lit while they have <48h posts the viewer hasn't opened
-  /// (web `storyDesignersOf` parity).
-  Future<List<StoryRailEntry>> storyRail();
-
-  /// Opening a story dims its ring until the designer posts again.
-  Future<void> markStorySeen(String username);
 
   /// C3 explore: the recency-ordered browse grid, sectioned search
   /// results when [query] is non-empty, an optional [tag] chip filter,
@@ -75,9 +66,6 @@ abstract class PostRepository {
   /// A designer's published grid, newest first (C9 other; web `postsBy`).
   Future<List<Post>> postsBy(String username);
 
-  /// The viewer's liked grid (C9 own — the non-designer's first tab).
-  Future<List<Post>> likedPosts();
-
   /// The viewer's saved grid — viewer-private (pages.md B6 [Decided
   /// 2026-07-20]; web `savedPosts`).
   Future<List<Post>> savedPosts();
@@ -105,7 +93,9 @@ abstract class PostRepository {
   /// own-profile grid. [media] carries 1–10 items (the caller validated
   /// type/size; the repository re-asserts the count like the web store's
   /// `validation_failed`); [snapshotSessionId] is the vault's frozen
-  /// measurement-snapshot ref when the attach toggle is ON. Throws
+  /// measurement-snapshot ref when the attach toggle is ON (the fake keeps
+  /// it; the toggle is drawn only where the server reports
+  /// `posts_snapshot`, which the API does not yet). Throws
   /// [MediaRefusedException] when the upload gate refuses a photo
   /// (docs/flows/upload-gate.md): nothing is published.
   Future<Post> createPost({

@@ -3,9 +3,12 @@
 // Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
 // The account is removed after 30 days; signing in before then cancels it.
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Image as ImageIcon, ShoppingBag, User } from "lucide-react";
+import { Heart, Image as ImageIcon, Send, User } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
+import { DELETE_ACCOUNT_PATH } from "@/lib/support";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -19,31 +22,50 @@ import {
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
 
+// What the sweep deletes, in the words the public page and the app use (lib/account-deletion.ts).
 const GONE = [
-  {
-    icon: User,
-    title: "Profile and sign-in",
-    detail: "Your name, email and linked Apple or Google account.",
-  },
-  {
-    icon: ImageIcon,
-    title: "Photos and measurements",
-    detail: "Body photos, measurements and your 3D body model.",
-  },
-  {
-    icon: Heart,
-    title: "Saved looks and activity",
-    detail: "Likes, saves, comments and who you follow.",
-  },
-  {
-    icon: ShoppingBag,
-    title: "Wish list and cart",
-    detail: "Items you saved to order later.",
-  },
-];
+  { icon: User, ...DELETED.profile },
+  { icon: ImageIcon, ...DELETED.photos },
+  { icon: Heart, ...DELETED.activity },
+  { icon: Send, ...DELETED.messages },
+].map(({ icon, title, short }) => ({ icon, title, detail: short }));
 
 export function DeleteAccountPane() {
   const settings = useSettingsData();
+  const router = useRouter();
+  return (
+    <DeleteAccountView
+      loading={settings.loading}
+      loadFailed={
+        !settings.loading && Boolean(settings.error || !settings.account)
+      }
+      onReload={() => void settings.reload()}
+      requestDeletion={settings.requestDeletion}
+      deleting={settings.deleting}
+      onKeep={() => router.push(ACCOUNT_HREF)}
+    />
+  );
+}
+
+/**
+ * The Delete Account steps on their own, for Settings and for the Parent
+ * Approval screen of a held account (which has no Settings).
+ */
+export function DeleteAccountView({
+  loading,
+  loadFailed,
+  onReload,
+  requestDeletion,
+  deleting,
+  onKeep,
+}: {
+  loading: boolean;
+  loadFailed: boolean;
+  onReload: () => void;
+  requestDeletion: () => Promise<unknown>;
+  deleting: boolean;
+  onKeep: () => void;
+}) {
   const auth = useAuth();
   const router = useRouter();
   const [step, setStep] = useState<"review" | "confirm">("review");
@@ -54,16 +76,13 @@ export function DeleteAccountPane() {
   const remove = async () => {
     setFailed(false);
     try {
-      await settings.requestDeletion();
+      await requestDeletion();
       await auth.signOut();
       router.replace("/signin");
     } catch {
       setFailed(true);
     }
   };
-
-  const loading = settings.loading;
-  const loadFailed = !loading && (settings.error || !settings.account);
 
   return (
     <section
@@ -73,22 +92,13 @@ export function DeleteAccountPane() {
     >
       <PaneHeader
         title="Delete Account"
-        onBack={() =>
-          step === "confirm" ? setStep("review") : router.push(ACCOUNT_HREF)
-        }
+        onBack={() => (step === "confirm" ? setStep("review") : onKeep())}
       />
       {loadFailed ? (
         <>
-          <PaneError
-            title="Couldn't load your account"
-            onRetry={() => void settings.reload()}
-          />
+          <PaneError title="Couldn't load your account" onRetry={onReload} />
           <div className="px-4 pb-8">
-            <Button
-              kind="quiet"
-              className="w-full"
-              onClick={() => router.push(ACCOUNT_HREF)}
-            >
+            <Button kind="quiet" className="w-full" onClick={onKeep}>
               Keep My Account
             </Button>
           </div>
@@ -133,9 +143,16 @@ export function DeleteAccountPane() {
               ))}
             </ul>
           )}
-          <p className="text-caption text-text-2">
-            Records of paid orders may be kept where the law requires it.
-          </p>
+          <h2 className="pt-1 text-caption font-semibold text-text-2">
+            What Is Kept
+          </h2>
+          <p className="text-caption text-text-2">{KEPT_NOTE}</p>
+          <Link
+            href={`${DELETE_ACCOUNT_PATH}#${KEPT_ANCHOR}`}
+            className="cursor-pointer self-start text-caption font-semibold text-link hover:underline"
+          >
+            Read the Account Deletion Page
+          </Link>
           <div className="mt-auto flex flex-col gap-3 pt-10">
             <Button
               kind="destructive"
@@ -146,11 +163,7 @@ export function DeleteAccountPane() {
             >
               Delete My Account
             </Button>
-            <Button
-              kind="quiet"
-              className="w-full"
-              onClick={() => router.push(ACCOUNT_HREF)}
-            >
+            <Button kind="quiet" className="w-full" onClick={onKeep}>
               Keep My Account
             </Button>
           </div>
@@ -160,7 +173,7 @@ export function DeleteAccountPane() {
           className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (armed && !settings.deleting) void remove();
+            if (armed && !deleting) void remove();
           }}
         >
           <p className="text-body-lg text-text-2">
@@ -183,7 +196,7 @@ export function DeleteAccountPane() {
                 value={typed}
                 autoComplete="off"
                 autoCapitalize="characters"
-                disabled={settings.deleting}
+                disabled={deleting}
                 onChange={(e) => {
                   setTyped(e.target.value);
                   setFailed(false);
@@ -193,7 +206,7 @@ export function DeleteAccountPane() {
               />
             )}
           </LineField>
-          {settings.deleting ? (
+          {deleting ? (
             <div
               role="status"
               className="flex flex-col items-center gap-2 py-4 text-body text-text-2"
@@ -207,7 +220,7 @@ export function DeleteAccountPane() {
               type="submit"
               kind="destructive"
               disabled={!armed}
-              loading={settings.deleting}
+              loading={deleting}
               className="w-full"
               data-testid="confirm-delete-all"
             >
@@ -217,7 +230,7 @@ export function DeleteAccountPane() {
               type="button"
               kind="quiet"
               className="w-full"
-              onClick={() => router.push(ACCOUNT_HREF)}
+              onClick={onKeep}
             >
               Keep My Account
             </Button>

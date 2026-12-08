@@ -70,4 +70,30 @@ describe("AppleAuthButton", () => {
     await userEvent.click(screen.getByRole("button"));
     expect(signInWithApple).not.toHaveBeenCalled();
   });
+
+  it("keeps the return path for the Apple round trip and lands on it", async () => {
+    signInWithApple.mockImplementation(async () => {
+      expect(window.sessionStorage.getItem("apparule_return_to")).toBe(
+        "/dashboard/settings/account/delete",
+      );
+      return { ok: true, session: { account: { username: "kiki" } as never } };
+    });
+    render(<AppleAuthButton redirectTo="/dashboard/settings/account/delete" />);
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/settings/account/delete"),
+    );
+  });
+
+  it("lands on the dashboard, and keeps it, when given another site", async () => {
+    signInWithApple.mockImplementation(async () => {
+      expect(window.sessionStorage.getItem("apparule_return_to")).toBe(
+        "/dashboard",
+      );
+      return { ok: true, session: { account: { username: "kiki" } as never } };
+    });
+    render(<AppleAuthButton redirectTo="//evil.example/steal" />);
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+  });
 });

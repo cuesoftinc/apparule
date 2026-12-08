@@ -237,6 +237,7 @@ class EventRepositoryFake implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool online = false,
   }) async {
     final host = sampleOf(viewer);
     final event = Event(
@@ -246,8 +247,9 @@ class EventRepositoryFake implements EventRepository {
       hostName: host.displayName,
       coverAsset: sampleLookAsset('adaora-ivory-mermaid'),
       startsAt: startsAt,
-      venue: venue,
-      city: city,
+      venue: online ? '' : venue,
+      city: online ? '' : city,
+      online: online,
       going: 0,
       description: description,
       endsAt: endsAt,

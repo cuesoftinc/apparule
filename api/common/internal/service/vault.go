@@ -85,6 +85,19 @@ func (s *Services) requireConsent(ctx context.Context, tx pgx.Tx, p *Principal) 
 	return nil
 }
 
+// requirePhotoProcessing refuses a camera capture while the person has turned
+// off "Process My Photos to Estimate Measurements"; manual entry stays open.
+func (s *Services) requirePhotoProcessing(ctx context.Context, tx pgx.Tx, p *Principal) error {
+	a, err := repository.GetAccount(ctx, tx, p.AccountID)
+	if err != nil {
+		return err
+	}
+	if !a.PrivacyPrefs.AIProcessing {
+		return conflict("ai_processing_off", "Photo processing is off in Privacy settings; turn it on to measure by camera, or enter measurements by hand")
+	}
+	return nil
+}
+
 func validMeasurements(ms []ManualInput) error {
 	if len(ms) == 0 {
 		return invalid("At least one measurement is required")
@@ -162,6 +175,9 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 	replayID := ""
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		if err := s.requireConsent(ctx, tx, p); err != nil {
+			return err
+		}
+		if err := s.requirePhotoProcessing(ctx, tx, p); err != nil {
 			return err
 		}
 		var err error
@@ -249,6 +265,9 @@ func (s *Services) RetakeTicket(ctx context.Context, p *Principal, sessionID, po
 		}
 		if row.Poses[pose] == "accepted" {
 			return conflict("pose_accepted", "That pose was accepted; retake the other one")
+		}
+		if err := s.requirePhotoProcessing(ctx, tx, p); err != nil {
+			return err
 		}
 		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
 			return err

@@ -401,6 +401,21 @@ func TestEventRsvpAndAttendees(t *testing.T) {
 			t.Fatalf("attendee: %v", m)
 		}
 	}
+
+	// An attendee's city is the publicCity rule: an adult's city, nothing for a 13 to 17 account.
+	e.exec(t, `UPDATE account SET profile_location = '{"city":"Ibadan","state":"Oyo","country":"NG"}' WHERE id = ANY($1::uuid[])`,
+		[]string{fans[0].AccountID, fans[1].AccountID})
+	e.band(t, fans[0], "18_plus")
+	e.band(t, fans[1], "13_17")
+	cities := map[string]any{}
+	for _, a := range e.call(t, host, "GET", "/events/"+id+"/attendees", nil).json(t)["items"].([]any) {
+		m := a.(map[string]any)
+		cities[m["account"].(map[string]any)["username"].(string)] = m["city"]
+	}
+	if cities[fans[0].Username] != "Ibadan" || cities[fans[1].Username] != nil {
+		t.Fatalf("attendee cities (adult Ibadan, minor none): %v", cities)
+	}
+	e.exec(t, `UPDATE account SET age_band = NULL WHERE id = ANY($1::uuid[])`, []string{fans[0].AccountID, fans[1].AccountID})
 	interested := e.call(t, host, "GET", "/events/"+id+"/attendees?state=interested", nil).json(t)["items"].([]any)
 	if len(interested) != 1 || interested[0].(map[string]any)["state"] != "interested" {
 		t.Fatalf("interested attendees: %v", interested)

@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:dio/dio.dart';
@@ -10,8 +11,14 @@ import 'package:dio/dio.dart';
 /// The API has no delete: a cleared row is hidden for the session and the
 /// notice stays in the account's history. Kinds the app has no row for
 /// (account notices) are skipped.
+///
+/// A store build names its store ([store], `X-Apparule-Store`), so the server
+/// words each notice for a build that may not sell promotion.
 class NotificationRepositoryApi implements NotificationRepository {
-  NotificationRepositoryApi({required this._dio});
+  NotificationRepositoryApi({required this._dio, this.store});
+
+  /// The app store this build was published through; null on a dev build.
+  final String? store;
 
   static const String _path = '/api/v1/notifications';
   static const String _systemActor = 'Apparule';
@@ -27,6 +34,9 @@ class NotificationRepositoryApi implements NotificationRepository {
       final response = await _dio.get<Map<String, dynamic>>(
         _path,
         queryParameters: <String, Object?>{'limit': 100, 'cursor': ?cursor},
+        options: store == null
+            ? null
+            : Options(headers: <String, String>{storeHeader: store!}),
       );
       final page = response.data!;
       for (final item in page['items'] as List<dynamic>? ?? <dynamic>[]) {

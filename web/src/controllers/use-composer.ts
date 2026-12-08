@@ -11,6 +11,7 @@ import { inputToMinor } from "@/lib/format";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
+import { composerDraftKey } from "@/lib/composer-draft";
 
 /**
  * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
@@ -33,9 +34,6 @@ export interface ComposerPhoto {
   uploaded: { id: string; url: string } | null;
   refusal: ComposerRefusal | null;
 }
-
-// The posts API takes no currency: a new post is priced in NGN.
-export const POST_CURRENCY = "NGN";
 
 /** Style tags of the composer (Figma "Tags"). */
 export const STYLE_TAGS = [
@@ -68,7 +66,7 @@ const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 export const CAPTION_MAX = 380;
 export const FABRIC_MAX = 100;
 
-const draftKey = (username: string) => `apparule.composer.draft.${username}`;
+const draftKey = composerDraftKey;
 
 type SavedDraft = Omit<ComposerDetails, "altText"> & { altText?: string };
 
@@ -84,10 +82,16 @@ function readDraft(username: string): SavedDraft | null {
 export function useComposer({
   username,
   designerName,
+  currency,
   onPublished,
 }: {
   username: string;
   designerName: string;
+  /**
+   * The designer's own currency (their profile country's); null when it is
+   * not known, and then the look can only be quoted on request.
+   */
+  currency: string | null;
   onPublished?: (post: Post) => void;
 }) {
   const router = useRouter();
@@ -283,13 +287,17 @@ export function useComposer({
     if (!live()) return null;
     const alt = details.altText.trim() || defaultAlt;
     const notes = details.fabricNotes.trim();
+    const priceMinor =
+      details.quote || !currency ? null : inputToMinor(details.price, currency);
     try {
       const post = await postsRepo.create({
         caption: [details.caption.trim(), notes].filter(Boolean).join("\n"),
         style_tags: details.styleTags.map((t) => t.toLowerCase()),
-        base_price_cents: details.quote
-          ? null
-          : inputToMinor(details.price, POST_CURRENCY),
+        base_price_cents: priceMinor,
+        price:
+          priceMinor === null
+            ? null
+            : { amount_minor: priceMinor, currency: currency! },
         turnaround_days: turnaroundDays,
         media: photos.map((p) => ({
           url: uploaded.get(p.localId)!.url,
@@ -324,6 +332,7 @@ export function useComposer({
     defaultAlt,
     turnaroundDays,
     username,
+    currency,
     onPublished,
     router,
   ]);

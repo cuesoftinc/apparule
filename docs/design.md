@@ -59,7 +59,8 @@
 - Sources: `web/public/brand/` (`mark`, `mark-dark`, `wordmark-light`,
   `wordmark-dark`, `wordmark-mono`, `social-card`) and `web/src/app/icon.svg`
   (the favicon: the ring-a from 32 px, the a alone at 24 px and below,
-  switching with `prefers-color-scheme`); mobile keeps the same artwork in
+  switching with `prefers-color-scheme`; its paths are written from `mark`
+  by `make brand-assets`); mobile keeps the same artwork in
   `mobile/flutter/assets/brand/src/`. Web renders it with the inline
   `BrandWordmark` / `BrandMark` components (collapsed NavRail shows the mark);
   Flutter with `BrandWordmark` (flutter_svg, Light and Dark by theme).

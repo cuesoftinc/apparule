@@ -41,7 +41,7 @@ final class AgeGateProvider extends $AsyncNotifierProvider<AgeGate, bool> {
   AgeGate create() => AgeGate();
 }
 
-String _$ageGateHash() => r'2d180f3cfb4269a4007ec814aa0d039cf96042f2';
+String _$ageGateHash() => r'bf132fc468e74e31299fc919043f5aae213272e9';
 
 /// Whether this device has passed the age step. The router's first sign-in
 /// redirect branches on it and primes it at boot, so the flag is resolved

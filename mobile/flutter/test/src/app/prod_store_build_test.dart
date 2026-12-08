@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:apparule/src/app/prod_overrides.dart';
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -19,6 +22,7 @@ import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -27,6 +31,32 @@ import '../../../tool/store/prod_env_policy.dart';
 
 // A store build (the prod entrypoint with tool/store/prod_env_policy.dart's
 // env) runs every repository and device seam on the real implementation.
+
+/// Answers every request with buy_promotion false and records it.
+class _Recorder implements HttpClientAdapter {
+  _Recorder(this._seen);
+
+  final void Function(RequestOptions options) _seen;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    _seen(options);
+    return ResponseBody.fromString(
+      '{"buy_promotion":false}',
+      200,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -75,6 +105,61 @@ void main() {
       reason: '$types',
     );
   });
+
+  test(
+    'a store build names its store when it reads the capabilities',
+    () async {
+      for (final (platform, store) in <(TargetPlatform, String)>[
+        (TargetPlatform.iOS, 'app_store'),
+        (TargetPlatform.android, 'play'),
+      ]) {
+        final sent = <Object?>[];
+        final dio = Dio()
+          ..httpClientAdapter = _Recorder((options) {
+            sent.add(options.headers[storeHeader]);
+          });
+        final container = ProviderContainer(
+          overrides: [
+            apiClientProvider.overrideWithValue(dio),
+            ...prodOverrides(apiUrl: storeApiUrl, platform: platform),
+          ],
+        );
+        addTearDown(container.dispose);
+        final report = await container
+            .read(capabilitiesSourceProvider)!
+            .fetch();
+        expect(sent, <Object?>[store], reason: '$platform');
+        expect(report.buyPromotion, isFalse, reason: '$platform');
+      }
+    },
+  );
+
+  test(
+    'a store build names its store when it reads its notifications',
+    () async {
+      for (final (platform, store) in <(TargetPlatform, String)>[
+        (TargetPlatform.iOS, 'app_store'),
+        (TargetPlatform.android, 'play'),
+      ]) {
+        final sent = <String, Object?>{};
+        final dio = Dio()
+          ..httpClientAdapter = _Recorder((options) {
+            sent[options.path] = options.headers[storeHeader];
+          });
+        final container = ProviderContainer(
+          overrides: [
+            apiClientProvider.overrideWithValue(dio),
+            ...prodOverrides(apiUrl: storeApiUrl, platform: platform),
+          ],
+        );
+        addTearDown(container.dispose);
+        await container.read(notificationRepositoryProvider).notifications();
+        expect(sent, <String, Object?>{
+          '/api/v1/notifications': store,
+        }, reason: '$platform');
+      }
+    },
+  );
 
   test('the guard sees a fake when the API is unset', () {
     final types = seams(prodOverrides(apiUrl: ''));

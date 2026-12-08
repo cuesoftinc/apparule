@@ -56,6 +56,26 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     expect(response.headers.get("set-cookie")).toBe("x=1");
   });
 
+  it("passes a store build's store name to common for the capability report", async () => {
+    await GET(
+      new Request("http://web.local/api/v1/capabilities", {
+        headers: { "X-Apparule-Store": "app_store" },
+      }),
+      params(["capabilities"]),
+    );
+    await GET(
+      new Request("http://web.local/api/v1/capabilities"),
+      params(["capabilities"]),
+    );
+    expect(calls).toHaveLength(2);
+    expect((calls[0].init.headers as Headers).get("x-apparule-store")).toBe(
+      "app_store",
+    );
+    expect((calls[1].init.headers as Headers).has("x-apparule-store")).toBe(
+      false,
+    );
+  });
+
   const stubAddressEnv = () => {
     vi.stubEnv("TRUSTED_PROXY_HOPS", "4");
     vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
@@ -150,11 +170,34 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     }
   });
 
-  it("logs when the hop count reads the platform's address and not the caller's", async () => {
+  it("sends no address, and warns, for a request from a Cloudflare edge it cannot prove", async () => {
+    stubAddressEnv();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await POST(
+        codeRequest({
+          "X-Forwarded-For": "198.51.100.200, 203.0.113.7, 172.71.1.1",
+          "CF-Connecting-IP": "198.51.100.200",
+          "X-Fah-Client-Ip": "172.71.1.1",
+        }),
+        params(["auth", "email", "code"]),
+      );
+      expect(sentAddress()).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toMatch(
+        /^web caller not attributed: .*\(no X-Origin-Proof on a request from a Cloudflare address\); 1 such request since the last line$/,
+      );
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("sends no address, and warns, when a stamped request's hop count does not reach the edge's entry", async () => {
     vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
     vi.stubEnv("CLIENT_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
     vi.stubEnv("ORIGIN_PROOF_SECRET", "edge-secret-0123456789");
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       await POST(
         new Request("http://web.local/api/v1/auth/email/code", {
@@ -168,12 +211,13 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
         }),
         params(["auth", "email", "code"]),
       );
-      expect(error).toHaveBeenCalledTimes(1);
-      expect(String(error.mock.calls[0][0])).toContain(
-        "TRUSTED_PROXY_HOPS=1 looks wrong",
+      expect(sentAddress()).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain(
+        "TRUSTED_PROXY_HOPS=1 is not the one the edge appended",
       );
     } finally {
-      error.mockRestore();
+      warn.mockRestore();
       vi.unstubAllEnvs();
     }
   });

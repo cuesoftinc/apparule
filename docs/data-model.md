@@ -194,6 +194,7 @@ erDiagram
         string caption
         json style_tags
         int base_price_cents "nullable = quote on request"
+        string currency "ISO 4217, the designer's own; null with no price, never assumed"
         int turnaround_days
         datetime created_at }
     REQUEST { uuid id PK
@@ -272,7 +273,10 @@ order-essential messages only. Blocks are silent (no notification).
 `REQUEST.delivery` embeds `{recipient_name, phone, line1, line2?, city,
 state, country}` frozen at submit (like the snapshot — later address-book
 edits never mutate an order). Classification: **sensitive PII** — same
-handling row as customer identity (§4); never in logs or events.
+handling row as customer identity (§4); never in logs or events. When the
+customer's account is deleted and the order is kept as a transaction record,
+everything but `country` is cleared, with the snapshot's measurements
+(flows/auth.md, Account deletion).
 
 v1 posture **[Proposed]**: **no stored address book** — the request stepper
 pre-fills from the account's most recent `REQUEST.delivery` (first order:
@@ -357,8 +361,11 @@ erDiagram
 
 | Column | Meaning |
 | --- | --- |
-| `ACCOUNT.age_band` | `13_17` \| `18_plus`, set from the Age and Parent Consent screen; the date of birth itself is not stored. Null until answered, and a null account is held to the `13_17` rules (D72). No such column exists in the code yet |
+| `ACCOUNT.age_band` | `13_17` \| `18_plus`, set from the Age and Parent Consent screen; the date of birth itself is not stored. Null until answered, and a null account is held to the `13_17` rules (D72) |
 | `ACCOUNT.age_checked_at` | when the band was last set |
+| `ACCOUNT.parent_consent_state` | `pending` \| `approved` \| `declined` for a `13_17` account, null otherwise (migration 0068); only `approved` lifts the hold (flows/trust-safety.md §3) |
+| `ACCOUNT.parent_held` | generated: `13_17` and not `approved`. Every query that hides a suspended account hides a held one with it, so nothing of a held account is shown to anyone |
+| `PARENT_CONSENT_REQUEST` | `id`, `account_id`, `parent_email`, `created_at`, `expires_at` (7 days), `sent_at` (set once the email was accepted; an unsent request decides nothing), `reminded_at`, `decided_at`, `decision` (`approved` \| `declined` \| `expired` \| `replaced`; an approval the parent withdraws reads `declined`); the link is the id and expiry signed with the server secret, so no token is stored; the address of every replaced or expired request (the newest included) is blanked 30 days after it closed, and `GET /me` then shows no address; deleted with the account |
 | `ACCOUNT.messaging_restricted_until` | set by the staff action `restrict_messaging` (7 or 30 days): no new conversations, no sends to non-followers; every attempt answers `messaging_unavailable` |
 | `ACCOUNT.live_suspended_until` | set by a stream cut for 7 days (D85); with `ACCOUNT_STRIKE` `{account_id, kind live_cut, reason, subject_id, created_at}`, which a second cut within 90 days sends to staff review |
 
@@ -485,6 +492,10 @@ subject_kind, subject_id, object_key (copied media), messages (the reported
 message and the 20 around it, as JSON), held_until (30 days), created_at}`;
 the hold is the only place staff read message text, and it is deleted at
 `held_until` or when the report is dismissed, whichever is first.
+`REPORT.subject_erased` (migration 0076) marks a report whose subject an
+account deletion erased: its preview stays for at most 30 days from the
+report, while it is open or a hold is live on its subject, then is blanked
+(flows/auth.md §4).
 
 ### 7.9 Reposts (C43)
 

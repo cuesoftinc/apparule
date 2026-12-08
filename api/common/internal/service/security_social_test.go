@@ -165,7 +165,7 @@ func TestSecuritySuggestedDesignersExcludeUnbanded(t *testing.T) {
 	adult := g.maker(t, "adultd")
 	minor := g.maker(t, "minord")
 	none := g.maker(t, "noned")
-	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, minor.AccountID)
+	g.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, minor.AccountID)
 	g.exec(t, `UPDATE account SET age_band = NULL WHERE id = $1`, none.AccountID)
 	st, out := g.call(t, viewer, "GET", "/designers/suggested", nil)
 	if st != 200 {
@@ -195,7 +195,7 @@ func TestSecurityProfileLocation(t *testing.T) {
 	at(adult, abuja)
 	minor := g.maker(t, "minord")
 	at(minor, abuja)
-	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, minor.AccountID)
+	g.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, minor.AccountID)
 	none := g.maker(t, "noned")
 	at(none, abuja)
 	g.exec(t, `UPDATE account SET age_band = NULL WHERE id = $1`, none.AccountID)
@@ -277,7 +277,7 @@ func TestSecurityStoryViewsOnlyVisibleStories(t *testing.T) {
 		t.Fatalf("a follower's view was not recorded")
 	}
 	// A story whose author is a minor, or has no band, is for followers only (D72).
-	e.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, author.AccountID)
+	e.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, author.AccountID)
 	late := stranger
 	if r := e.call(t, late, "GET", "/api/v1/profiles/"+author.Username+"/stories", nil); r.Status != 404 {
 		t.Fatalf("a minor author's public story reached a stranger's profile read: %d", r.Status)

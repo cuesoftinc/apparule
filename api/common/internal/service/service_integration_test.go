@@ -244,8 +244,12 @@ func setup(t *testing.T) *env {
 			t.Errorf("storage %s while %d pooled connection(s) are held (the staging pool has one)", op, n)
 		}
 	}
-	// No test reaches Paystack: a hosted page that cannot be made is skipped.
+	// No test reaches Paystack: a hosted page that cannot be made is skipped,
+	// and the bank list is the fixture of paystackBankList.
 	noPaystack := &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet && r.URL.Path == "/bank" {
+			return paystackBankList(r), nil
+		}
 		return nil, errors.New("Paystack is not reachable in tests")
 	})}
 	return &env{db: db, store: store, contract: contract, s: &service.Services{
@@ -711,7 +715,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 	price := int64(4_500_000)
 	post, err := e.s.CreatePost(ctx, designer, service.PostInput{Caption: "Ankara wrap gown — made to measure", StyleTags: []string{"Ankara"},
-		BasePriceCents: &price, Media: []struct {
+		Price: &service.PriceInput{AmountMinor: price, Currency: "NGN"}, Media: []struct {
 			MediaID string `json:"media_id"`
 			URL     string `json:"url"`
 			AltText string `json:"alt_text"`
@@ -754,6 +758,10 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "post_unavailable" {
 		t.Fatalf("want post_unavailable, got %v", err)
 	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, designer.AccountID)
+		return err
+	})
 	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "058", "0123456789")
 	if err != nil || pa.KYCState != "pending" {
 		t.Fatalf("payout account: %v %+v", err, pa)
@@ -957,11 +965,11 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("delivered transition: %+v", delivered)
 	}
 	// The designer, not the customer who confirmed, hears about delivery.
-	if list, err := e.s.Notifications(ctx, designer, service.Paging{Limit: 50}); err != nil ||
+	if list, err := e.s.Notifications(ctx, designer, service.Paging{Limit: 50}, ""); err != nil ||
 		!strings.Contains(fmt.Sprint(list), "Order #"+order.OrderNumber+" was delivered; your payout is on its way") {
 		t.Fatalf("designer notifications: %v %v", err, list)
 	}
-	if list, _ := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}); strings.Contains(fmt.Sprint(list), "delivered") {
+	if list, _ := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}, ""); strings.Contains(fmt.Sprint(list), "delivered") {
 		t.Fatalf("the customer confirmed delivery and needs no note of it: %v", list)
 	}
 
@@ -1009,7 +1017,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 
 	// Notifications reached both parties and respect the visible kinds.
-	list, err := e.s.Notifications(ctx, customer, service.Paging{Limit: 50})
+	list, err := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}, "")
 	if err != nil || !strings.Contains(fmt.Sprint(list), "Payment received") {
 		t.Fatalf("customer notifications: %v %v", err, list)
 	}

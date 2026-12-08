@@ -1,7 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
-import 'package:apparule/src/core/sample/sample_media.dart';
-import 'package:apparule/src/core/sample/sample_posts.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
@@ -28,11 +26,6 @@ class ReelDraft {
     this.checkFailed = false,
   });
 
-  /// A draft of the sample world's first Reel, for a screen opened without
-  /// a recording.
-  factory ReelDraft.sample() =>
-      ReelDraft(poster: sampleLookAsset(sampleReels.first.poster));
-
   /// The poster still: the shot taken at the end of the recording, or the
   /// picture picked from the gallery.
   final String? poster;
@@ -58,6 +51,10 @@ class ReelDraft {
   final bool checkFailed;
 
   bool get hasMedia => poster != null || video != null;
+
+  /// What the post needs before it can go up: the media and a caption (the
+  /// API takes 1 to 500 characters).
+  bool get canPost => hasMedia && caption.trim().isNotEmpty;
 
   Duration get kept =>
       Duration(milliseconds: (clip.inMilliseconds * (end - start)).round());
@@ -127,13 +124,14 @@ final reelDraftProvider = NotifierProvider<ReelDraftNotifier, ReelDraft>(
   ReelDraftNotifier.new,
 );
 
-/// The looks the viewer can tag a Reel with: their own posts that carry a
-/// price.
+/// The looks the signed-in designer can tag a Reel with: their own posts
+/// that carry a price. The account is the one `GET /me` names.
 final FutureProvider<List<Post>> reelLookOptionsProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
-      final posts = await ref
-          .watch(postRepositoryProvider)
-          .postsBy(ref.watch(viewerPersonaProvider).username);
+      final status = await ref.watch(designerStatusProvider.future);
+      final username = status.username;
+      if (!status.enabled || username == null) return const <Post>[];
+      final posts = await ref.watch(postRepositoryProvider).postsBy(username);
       return <Post>[
         for (final post in posts)
           if (post.basePriceCents != null) post,
@@ -165,7 +163,7 @@ class ReelPostController extends Notifier<ReelPostState> {
 
   Future<void> start() async {
     final draft = ref.read(reelDraftProvider);
-    if (!draft.hasMedia) return;
+    if (!draft.canPost) return;
     final repo = ref.read(reelRepositoryProvider);
     final run = ++_run;
     state = const ReelPostState(phase: ReelPostPhase.uploading);
@@ -174,8 +172,8 @@ class ReelPostController extends Notifier<ReelPostState> {
         posterAsset: draft.poster,
         videoPath: draft.video,
         duration: draft.kept,
-        caption: draft.caption.isEmpty ? null : draft.caption,
-        lookPostId: draft.look?.id,
+        caption: draft.caption.trim(),
+        look: draft.look,
         choices: draft.choices,
         onStage: (stage, fraction) {
           if (run != _run) return;

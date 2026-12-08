@@ -3,6 +3,7 @@ import 'package:apparule/src/features/capabilities/presentation/capability_gate.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/pump_app.dart';
 
 Future<void> _pump(
@@ -10,15 +11,19 @@ Future<void> _pump(
   Capability capability, {
   Capabilities? report,
   CapabilitySurface surface = CapabilitySurface.screen,
+  bool create = false,
+  bool confirmed = true,
+  bool settled = true,
 }) => tester.pumpApp(
   CapabilityGate(
     capability: capability,
     surface: surface,
+    create: create,
     child: const Text('the screen'),
   ),
-  overrides: report == null
+  overrides: report == null && confirmed && settled
       ? const []
-      : [capabilitiesProvider.overrideWith((ref) async => report)],
+      : [capabilitiesAre(report, confirmed: confirmed, settled: settled)],
 );
 
 void main() {
@@ -30,25 +35,126 @@ void main() {
       expect(find.text('Reels aren’t available yet'), findsNothing);
     });
 
-    testWidgets('draws its child while the report is still loading', (
+    testWidgets('a reading gate draws its child while nothing is known', (
       tester,
     ) async {
-      await tester.pumpApp(
-        const CapabilityGate(
-          capability: Capability.live,
-          child: Text('the screen'),
-        ),
-        overrides: [
-          capabilitiesProvider.overrideWith(
-            (ref) => Future<Capabilities>.delayed(
-              const Duration(seconds: 30),
-              () => const Capabilities(live: false),
-            ),
-          ),
-        ],
-      );
+      await _pump(tester, Capability.live, confirmed: false, settled: false);
       expect(find.text('the screen'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 31));
+    });
+
+    testWidgets('a reading gate follows the cached answer', (tester) async {
+      await _pump(
+        tester,
+        Capability.reels,
+        report: const Capabilities(reels: false),
+        confirmed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Reels aren’t available yet'), findsOneWidget);
+    });
+
+    testWidgets('a create gate draws nothing until the server answers', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        Capability.reels,
+        report: Capabilities.all,
+        create: true,
+        confirmed: false,
+        settled: false,
+      );
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Reels aren’t available yet'), findsNothing);
+    });
+
+    testWidgets('a create gate fails closed when the server cannot be read', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        Capability.live,
+        report: Capabilities.all,
+        create: true,
+        confirmed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
+      expect(find.text('Try Again'), findsOneWidget);
+    });
+
+    testWidgets('a create gate opens once the server says the part is on', (
+      tester,
+    ) async {
+      await _pump(tester, Capability.live, create: true);
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsOneWidget);
+    });
+
+    testWidgets('a create gate draws the quiet state where the part is off', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        Capability.live,
+        report: const Capabilities(live: false),
+        create: true,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Live isn’t available yet'), findsOneWidget);
+    });
+
+    testWidgets('a part that fails closed draws nothing while loading', (
+      tester,
+    ) async {
+      // A reading gate (create left off) still waits for this session's yes.
+      await _pump(
+        tester,
+        Capability.buyPromotion,
+        report: Capabilities.all,
+        confirmed: false,
+        settled: false,
+      );
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Boosting posts isn’t available'), findsNothing);
+    });
+
+    testWidgets('a cached yes to buying opens nothing', (tester) async {
+      await _pump(
+        tester,
+        Capability.buyPromotion,
+        report: Capabilities.all,
+        confirmed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
+    });
+
+    testWidgets("this session's yes to buying opens the screen", (
+      tester,
+    ) async {
+      await _pump(tester, Capability.buyPromotion, report: Capabilities.all);
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsOneWidget);
+    });
+
+    testWidgets('buying promotion off draws the quiet state', (tester) async {
+      await _pump(
+        tester,
+        Capability.buyPromotion,
+        report: const Capabilities(buyPromotion: false),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('the screen'), findsNothing);
+      expect(find.text('Boosting posts isn’t available'), findsOneWidget);
+      expect(
+        find.text('Your existing campaigns stay as they are.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('draws the quiet state, not the child, where the part is off', (
@@ -108,7 +214,13 @@ void main() {
                 .toLowerCase();
         expect(text, isNot(contains('soon')), reason: '$capability');
         expect(text, isNot(contains('coming')), reason: '$capability');
-        expect(capability.unavailableTitle, endsWith('yet'));
+        // A part this deployment does not run yet says so; a store build
+        // that may not sell promotion is promised nothing.
+        if (capability == Capability.buyPromotion) {
+          expect(text, isNot(contains('yet')));
+        } else {
+          expect(capability.unavailableTitle, endsWith('yet'));
+        }
       }
     });
   });

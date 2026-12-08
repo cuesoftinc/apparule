@@ -19,6 +19,8 @@ import type {
   NotificationPrefs,
   PrivacyPrefs,
   OrderStatus,
+  ParentConsentLink,
+  PayoutBanks,
   Post,
   PublicProfile,
   Report,
@@ -28,10 +30,18 @@ import type {
   ThreadMessage,
   UserSummary,
 } from "@/models";
-import { canTransition } from "@/models";
+import { PARENT_CONSENT_NOTICES, canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
+import { currencyOfCountry } from "@/models/entities/reference";
+import { MOCK_COUNTRIES } from "./countries";
 import { MockApiError } from "./http";
+import {
+  parentConsentAs,
+  type ParentConsentFixture,
+} from "./parent-consent-fixtures";
+import { clearRenames, recordRename } from "./renames";
 import { seedChat, type ChatState } from "./messages-store";
 import {
   seedStories,
@@ -57,8 +67,34 @@ import {
   seedSaves,
 } from "./seed";
 import { uuid } from "@/lib/uuid";
+import { isReservedUsername } from "@/lib/reserved-usernames";
 
 const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
+const RENAME_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
+// The switches PATCH /me accepts (api.md): the phone's set and the web's.
+const NOTIFICATION_KEYS = new Set([
+  "quotes",
+  "order_status",
+  "social",
+  "payouts",
+  "new_requests",
+  "new_followers",
+  "fresh_outfits",
+  "freshness_reminders",
+  "email_digest",
+  "likes",
+  "comments",
+  "messages",
+  "live_started",
+  "event_reminders",
+  "ads_and_offers",
+]);
+const PRIVACY_KEYS = new Set([
+  "ai_processing",
+  "nearby_recommendations",
+  "model_training",
+  "share_links",
+]);
 
 /**
  * QC failure taxonomy (capture-qc.md §1–2) with the canonical retake copy
@@ -165,15 +201,37 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
   ],
 ];
 
-/** Notification kind → the pref that gates it (pages.md B7 Notifications). */
-const KIND_TO_PREF: Record<NotificationKind, keyof NotificationPrefs> = {
-  quote: "quotes",
-  status_change: "order_status",
-  like: "likes",
-  follow: "new_followers",
-  comment: "comments",
-  payout: "payouts",
+/**
+ * Notification kind → the pref that gates it (pages.md B7 Notifications). The
+ * parent approval notices are about the account itself and always go.
+ */
+/** The notice each parent approval state comes with, worded as the API's. */
+const PARENT_NOTICE_OF: Partial<
+  Record<ParentConsentFixture, { kind: NotificationKind; text: string }>
+> = {
+  approved: {
+    kind: "parent_consent_approved",
+    text: "Your parent or guardian approved your account. You can now post, message, measure and order.",
+  },
+  declined: {
+    kind: "parent_consent_declined",
+    text: "Your parent or guardian declined your account. You can ask them again from Parent Approval.",
+  },
+  expired: {
+    kind: "parent_consent_expired",
+    text: "The link we emailed your parent or guardian expired. Send a new one from Parent Approval.",
+  },
 };
+
+const KIND_TO_PREF: Partial<Record<NotificationKind, keyof NotificationPrefs>> =
+  {
+    quote: "quotes",
+    status_change: "order_status",
+    like: "likes",
+    follow: "new_followers",
+    comment: "comments",
+    payout: "payouts",
+  };
 
 let nextId = 1;
 function id(prefix: string): string {
@@ -253,6 +311,15 @@ const BANK_NAMES: Record<string, string> = {
   "033": "UBA",
 };
 
+// The bank list as the payments provider names it, in the order the Select shows.
+const PAYOUT_BANKS = [
+  { code: "058", name: "Guaranty Trust Bank" },
+  { code: "044", name: "Access Bank" },
+  { code: "057", name: "Zenith Bank" },
+  { code: "011", name: "First Bank" },
+  { code: "033", name: "United Bank for Africa" },
+];
+
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
   designers: DesignerProfile[] = deepClone(seedDesigners);
@@ -269,6 +336,8 @@ export class MockStore {
   saves = new Set<string>(seedSaves.map(([acc, post]) => `${acc}:${post}`));
   /** `${followerAccountId}:${designerUsername}` */
   follows = new Set<string>(seedFollows.map(([a, d]) => `${a}:${d}`));
+  /** When each account last changed its username (once in 30 days). */
+  usernameChangedAt = new Map<string, number>();
   blocks = new Set<string>();
   /** Stories (D67): rows, per-viewer seen keys `${accountId}:${storyId}`, views. */
   stories: StoryRow[] = seedStories();
@@ -339,7 +408,8 @@ export class MockStore {
     const account = this.accounts.find(
       (a) => a.id === (designer?.account_id ?? input.account_id),
     );
-    if (account && !account.notification_prefs[KIND_TO_PREF[input.kind]]) {
+    const pref = KIND_TO_PREF[input.kind];
+    if (account && pref && !account.notification_prefs[pref]) {
       return;
     }
     this.notifications.unshift({
@@ -371,10 +441,15 @@ export class MockStore {
 
   // -- auth & profile -------------------------------------------------------
 
+  /** A designer's name and bio are the designer profile's, as the API reads them. */
   me(username: string): Account {
     const account = this.accountByUsername(username);
     const designer = this.designerByUsername(username);
-    return deepClone({ ...account, bio: account.bio ?? designer?.bio });
+    return deepClone({
+      ...account,
+      display_name: designer?.display_name ?? account.display_name,
+      bio: designer ? (designer.bio ?? account.bio) : account.bio,
+    });
   }
 
   updateMe(
@@ -395,43 +470,108 @@ export class MockStore {
     },
   ): Account {
     const account = this.accountByUsername(username);
-    if (patch.username && patch.username !== account.username) {
-      if (!USERNAME_RE.test(patch.username)) {
+    // Every check runs before the first write, as the API's one transaction
+    // refuses the whole save: a rejected PATCH leaves the account untouched.
+    const renaming =
+      patch.username !== undefined && patch.username !== account.username
+        ? patch.username
+        : null;
+    if (renaming !== null) {
+      if (!USERNAME_RE.test(renaming)) {
         throw new MockApiError(
           "validation_failed",
           "Username must be 3-30 chars of a-z 0-9 . _",
           422,
         );
       }
+      const changed = this.usernameChangedAt.get(account.id);
+      if (changed !== undefined && Date.now() - changed < RENAME_EVERY_MS) {
+        throw new MockApiError(
+          "rename_too_soon",
+          "You can change your username once every 30 days",
+          409,
+        );
+      }
       if (
+        isReservedUsername(renaming) ||
         this.accounts.some(
-          (a) => a.username.toLowerCase() === patch.username!.toLowerCase(),
+          (a) => a.username.toLowerCase() === renaming.toLowerCase(),
         )
       ) {
         throw new MockApiError("name_taken", "That username is taken", 409);
       }
-      account.username = patch.username;
     }
-    if (patch.display_name !== undefined)
-      account.display_name = patch.display_name;
-    if (patch.bio !== undefined) {
-      if (patch.bio.length > 300) {
-        throw new MockApiError(
-          "validation_failed",
-          "Bio is at most 300 characters",
-          422,
-        );
+    // The API trims and counts characters, not UTF-16 units.
+    const name = patch.display_name?.trim();
+    if (name !== undefined && (name === "" || [...name].length > 60)) {
+      throw new MockApiError(
+        "validation_failed",
+        "display_name must be 1-60 characters",
+        422,
+      );
+    }
+    const bio = patch.bio?.trim();
+    if (bio !== undefined && [...bio].length > 300) {
+      throw new MockApiError(
+        "validation_failed",
+        "bio is at most 300 characters",
+        422,
+      );
+    }
+    // The API refuses a switch it does not know (422), as here.
+    const unknown = [
+      ...Object.keys(patch.notification_prefs ?? {}).filter(
+        (k) => !NOTIFICATION_KEYS.has(k),
+      ),
+      ...Object.keys(patch.privacy_prefs ?? {}).filter(
+        (k) => !PRIVACY_KEYS.has(k),
+      ),
+    ];
+    if (unknown.length > 0) {
+      throw new MockApiError(
+        "validation_failed",
+        `unknown preference ${unknown[0]}`,
+        422,
+      );
+    }
+    // A-10: the manual-entry field set (flows/vault.md §2) — settable and
+    // editable, never clearable back to null.
+    if (
+      patch.measurement_template !== undefined &&
+      (patch.measurement_template === null ||
+        !["women", "men"].includes(patch.measurement_template))
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "measurement_template must be women or men",
+        422,
+      );
+    }
+
+    if (renaming !== null) {
+      this.rename(account.username, renaming);
+      this.usernameChangedAt.set(account.id, Date.now());
+    }
+    const designer = this.designerByUsername(account.username);
+    if (name !== undefined) {
+      account.display_name = name;
+      if (designer) {
+        designer.display_name = name;
+        for (const post of this.posts) {
+          if (post.designer.id === designer.id)
+            post.designer.display_name = name;
+        }
       }
-      account.bio = patch.bio;
-      const designer = this.designerByUsername(account.username);
-      if (designer) designer.bio = patch.bio;
+    }
+    if (bio !== undefined) {
+      account.bio = bio;
+      if (designer) designer.bio = bio;
     }
     if (patch.profile_location !== undefined) {
       account.profile_location = patch.profile_location;
       // The designer profile's cached location mirrors the account's —
       // settings B7 is the single write path (X-10 tier 1), and near-me
       // must rank against the CURRENT value (PR #103 review).
-      const designer = this.designerByUsername(account.username);
       if (designer) designer.location = patch.profile_location;
     }
     if (patch.notification_prefs !== undefined) {
@@ -447,21 +587,31 @@ export class MockStore {
       };
     }
     if (patch.measurement_template !== undefined) {
-      // A-10: the manual-entry field set (flows/vault.md §2) — settable and
-      // editable, never clearable back to null.
-      if (
-        patch.measurement_template === null ||
-        !["women", "men"].includes(patch.measurement_template)
-      ) {
-        throw new MockApiError(
-          "validation_failed",
-          "measurement_template must be women or men",
-          422,
-        );
-      }
       account.measurement_template = patch.measurement_template;
     }
     return deepClone(account);
+  }
+
+  /**
+   * The API joins every row to the account by id, so a rename moves the
+   * designer profile, the posts and the follows with it, and the old name
+   * finds nothing; the caller's session keeps working (mocks/renames.ts).
+   */
+  private rename(from: string, to: string) {
+    const account = this.accountByUsername(from);
+    const designer = this.designerByUsername(from);
+    account.username = to;
+    if (designer) designer.username = to;
+    for (const post of this.posts) {
+      if (post.designer.username === from) post.designer.username = to;
+    }
+    const suffix = `:${from}`;
+    this.follows = new Set(
+      [...this.follows].map((k) =>
+        k.endsWith(suffix) ? `${k.slice(0, -suffix.length)}:${to}` : k,
+      ),
+    );
+    recordRename(from, to);
   }
 
   /** GDPR-parity data export (pages.md B7 Account & data; data-model §4). */
@@ -484,6 +634,230 @@ export class MockStore {
     const account = this.accountByUsername(username);
     account.deletion_state = "deletion_pending";
     return deepClone(account);
+  }
+
+  // -- age band and parent consent (api.md parent consent) ------------------
+
+  setAgeBand(
+    username: string,
+    input: { band?: string; parent_consent?: boolean; parent_email?: string },
+  ): Account {
+    const account = this.accountByUsername(username);
+    if (input.band !== "13_17" && input.band !== "18_plus") {
+      throw new MockApiError(
+        "validation_failed",
+        "band must be 13_17 or 18_plus",
+        422,
+      );
+    }
+    if (account.age_band === "13_17" && input.band === "18_plus") {
+      throw new MockApiError(
+        "age_band_locked",
+        "This band can't be raised from the account; contact support",
+        409,
+      );
+    }
+    if (input.band === "18_plus") {
+      account.age_band = "18_plus";
+      account.parent_consent = null;
+      return deepClone(account);
+    }
+    if (!input.parent_consent) {
+      throw new MockApiError(
+        "parent_consent_required",
+        "An account of 13 to 17 needs a parent's consent",
+        422,
+      );
+    }
+    const sent = this.queueParentConsent(account, input.parent_email ?? "");
+    account.age_band = "13_17";
+    if (account.parent_consent?.state !== "approved")
+      account.parent_consent = sent;
+    return deepClone(account);
+  }
+
+  /**
+   * TEST_MODE: put a 13 to 17 account in one parent approval state, shaped
+   * as GET /me sends it (parent-consent-fixtures), for pictures and journeys.
+   */
+  setParentConsentAs(
+    username: string,
+    kind: ParentConsentFixture,
+    opts: { email?: string; sentAt?: string } = {},
+  ): Account {
+    const account = this.accountByUsername(username);
+    account.age_band = "13_17";
+    account.parent_consent = parentConsentAs(kind, opts);
+    // The notice the API writes with the answer or the expiry
+    // (glue_agebands.go DecideParentConsent and the sweep).
+    const notice = PARENT_NOTICE_OF[kind];
+    if (notice) {
+      this.notify({
+        account_id: account.id,
+        kind: notice.kind,
+        payload_ref: account.username,
+        text: notice.text,
+        actor: null,
+        thumb_url: null,
+      });
+    }
+    return deepClone(account);
+  }
+
+  sendParentConsent(username: string, parentEmail: string): Account {
+    const account = this.accountByUsername(username);
+    if (
+      account.age_band !== "13_17" ||
+      account.parent_consent?.state === "approved"
+    ) {
+      throw new MockApiError(
+        "parent_consent_not_needed",
+        "Only an account of 13 to 17 needs a parent's approval",
+        409,
+      );
+    }
+    const declinedBy = account.parent_consent?.declined_by ?? null;
+    if (declinedBy && parentEmail.trim().toLowerCase() !== declinedBy) {
+      throw new MockApiError(
+        "parent_consent_declined",
+        "Your parent or guardian declined. Only they can be asked again; to ask someone else, contact support",
+        409,
+        { declined_by: declinedBy },
+      );
+    }
+    account.parent_consent = {
+      ...this.queueParentConsent(account, parentEmail),
+      declined_by: declinedBy,
+    };
+    return deepClone(account);
+  }
+
+  private queueParentConsent(account: Account, raw: string) {
+    const email = raw.trim().toLowerCase();
+    if (!email) {
+      throw new MockApiError(
+        "parent_email_required",
+        "Enter your parent or guardian's email",
+        422,
+      );
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new MockApiError(
+        "validation_failed",
+        "A valid parent or guardian email is required",
+        422,
+      );
+    }
+    if (email === account.email.toLowerCase()) {
+      throw new MockApiError(
+        "parent_email_own",
+        "Use your parent or guardian's email, not your own",
+        422,
+      );
+    }
+    const now = Date.now();
+    return {
+      state: "pending" as const,
+      parent_email: email,
+      sent_at: new Date(now).toISOString(),
+      expires_at: new Date(now + 7 * 86_400_000).toISOString(),
+      expired: false,
+    };
+  }
+
+  /** The parent's page in TEST_MODE: one link per state, `demo-pending` answerable. */
+  consentLinks: Record<string, ParentConsentLink> = (() => {
+    const child = { display_name: "Tobi Adeyemi", username: "tobi.makes" };
+    const expires = new Date(Date.now() + 6 * 86_400_000).toISOString();
+    const allows = [
+      "See looks, designers and events",
+      "Post looks, stories and comments",
+      "Message other people",
+      "Measure their body with the phone camera",
+      "Order clothes from designers",
+    ];
+    const link = (state: ParentConsentLink["state"]): ParentConsentLink => ({
+      state,
+      child,
+      expires_at: expires,
+      decided_at:
+        state === "approved" || state === "declined"
+          ? new Date().toISOString()
+          : null,
+      allows,
+      product: { name: "Apparule", maker: "Cuesoft" },
+    });
+    return {
+      "demo-pending": link("pending"),
+      "demo-approved": link("approved"),
+      "demo-declined": link("declined"),
+      "demo-expired": link("expired"),
+      "demo-replaced": link("replaced"),
+    };
+  })();
+
+  consentLink(token: string): ParentConsentLink {
+    if (token === "demo-self") {
+      throw new MockApiError(
+        "forbidden",
+        "Only your parent or guardian can open this link",
+        403,
+        { reason: "consent_self" },
+      );
+    }
+    const link = this.consentLinks[token];
+    if (!link) throw new MockApiError("not_found", "Not found", 404);
+    return deepClone(link);
+  }
+
+  decideConsentLink(token: string, decision: string): ParentConsentLink {
+    const link = this.consentLinks[token];
+    if (!link) throw new MockApiError("not_found", "Not found", 404);
+    if (decision === "withdraw") {
+      if (link.state !== "approved") {
+        throw new MockApiError(
+          "consent_not_approved",
+          "Only an approval given from this link can be withdrawn",
+          409,
+          { state: link.state },
+        );
+      }
+      link.state = "declined";
+      link.decided_at = new Date().toISOString();
+      return deepClone(link);
+    }
+    if (decision !== "approve" && decision !== "decline") {
+      throw new MockApiError(
+        "validation_failed",
+        "decision must be approve, decline or withdraw",
+        422,
+      );
+    }
+    if (link.state === "approved" || link.state === "declined") {
+      throw new MockApiError(
+        "consent_already_decided",
+        "This link has already been used",
+        409,
+        { state: link.state },
+      );
+    }
+    if (link.state === "expired") {
+      throw new MockApiError(
+        "consent_link_expired",
+        "This link has expired",
+        410,
+      );
+    }
+    if (link.state === "replaced") {
+      throw new MockApiError(
+        "consent_link_replaced",
+        "A newer link was sent; use the newest email",
+        410,
+      );
+    }
+    link.state = decision === "approve" ? "approved" : "declined";
+    link.decided_at = new Date().toISOString();
+    return deepClone(link);
   }
 
   // -- social ---------------------------------------------------------------
@@ -697,11 +1071,39 @@ export class MockStore {
       caption: string;
       style_tags: string[];
       base_price_cents: number | null;
+      /**
+       * The ISO 4217 code `price` names; absent for a bare base_price_cents,
+       * which is in the designer's profile country's currency.
+       */
+      currency?: string;
       turnaround_days: number;
       media: { url: string; alt_text: string }[];
     },
   ): Post {
     const account = this.accountByUsername(designerUsername);
+    // Like the API (api.md §5): `price` names its currency, a bare
+    // base_price_cents is in the profile country's, none is assumed, and a
+    // post with no price carries none.
+    const currency =
+      input.currency === undefined
+        ? (currencyOfCountry(
+            MOCK_COUNTRIES,
+            account.profile_location?.country,
+          ) ?? "")
+        : input.currency.trim().toUpperCase();
+    if (input.base_price_cents !== null && !CURRENCIES[currency]) {
+      throw input.currency === undefined
+        ? new MockApiError(
+            "price_currency_missing",
+            "Give the price its currency, or add your country to your profile",
+            422,
+          )
+        : new MockApiError(
+            "validation_failed",
+            "price must be a positive amount in a supported currency",
+            422,
+          );
+    }
     const designer = this.designerByUsername(designerUsername);
     // Posting is allowed pre-KYC; accepting requests is not (flows/designer.md
     // §1 — the A-2 gate lives on createRequest as `post_unavailable`).
@@ -732,7 +1134,7 @@ export class MockStore {
       caption: input.caption,
       style_tags: input.style_tags,
       base_price_cents: input.base_price_cents,
-      currency: "NGN",
+      currency: input.base_price_cents === null ? "" : currency,
       turnaround_days: input.turnaround_days,
       media: input.media.map((m, i) => ({
         id: `${postId}-m${i}`,
@@ -1773,6 +2175,11 @@ export class MockStore {
 
   notificationsFor(username: string): Notification[] {
     const account = this.accountByUsername(username);
+    // A held account (13 to 17, no parent's approval) lists only its parent
+    // approval notices, as the API does.
+    const held =
+      account.age_band === "13_17" &&
+      account.parent_consent?.state !== "approved";
     return deepClone(
       this.notifications
         .filter(
@@ -1780,6 +2187,7 @@ export class MockStore {
             n.account_id === account.id ||
             n.account_id === this.designerByUsername(username)?.id,
         )
+        .filter((n) => !held || PARENT_CONSENT_NOTICES.includes(n.kind))
         .sort(
           (a, b) =>
             new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
@@ -1870,6 +2278,31 @@ export class MockStore {
       account_name: account.display_name.toUpperCase(),
       bank_code: bankCode,
       account_number: accountNumber,
+    };
+  }
+
+  /**
+   * GET /designer/banks: payouts follow the profile's own country and reach
+   * Nigeria only today (the API's rule); anywhere else, or with no country,
+   * there is no bank list to submit.
+   */
+  payoutBanks(username: string): PayoutBanks {
+    const account = this.accountByUsername(username);
+    if (!this.designerByUsername(username)) {
+      throw new MockApiError(
+        "designer_profile_required",
+        "Enable a designer profile first",
+        403,
+      );
+    }
+    const country = (account.profile_location?.country ?? "").toUpperCase();
+    const available = country === "NG";
+    return {
+      country,
+      available,
+      items: available
+        ? PAYOUT_BANKS.map(({ code, name }) => ({ code, name, country }))
+        : [],
     };
   }
 
@@ -2163,6 +2596,7 @@ export function getStore(): MockStore {
 /** Test hook: reset to the seeded state. */
 export function resetStore(): MockStore {
   const g = globalThis as GlobalWithStore;
+  clearRenames();
   g[globalKey] = new MockStore();
   return g[globalKey];
 }
