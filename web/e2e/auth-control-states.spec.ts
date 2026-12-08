@@ -1,7 +1,9 @@
 // Every control on the lane's pages says it is clickable [owner, 9 Nov 2026]:
 // the pointer cursor, a hover state, a pressed state and a visible focus
-// ring. This fails when one of the sign-in legal links, the 404 and error
-// page ways home, a notification row or Follow Back loses any of the four.
+// ring. This fails when one of the sign-in legal links, the 404 page's way
+// home, the error page's Try Again and Back Home, the interrupted sign-in's
+// Start Sign-In Again and Back to Sign In, a notification row, Follow Back,
+// a toast's Undo or a sheet's Close loses any of the four.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { withFollowRow } from "./notification-rows";
 
@@ -39,14 +41,27 @@ const painted = (l: Look) =>
  * `target` is the control; `surface` is what paints its hover and pressed
  * states when that is an ancestor (a notification row paints the row).
  */
-async function expectStates(page: Page, target: Locator, surface = target) {
+async function expectStates(
+  page: Page,
+  target: Locator,
+  surface = target,
+  /** "focus": a control that leaves on a timer (a toast's action) is
+   *  focused straight after a key press, which :focus-visible also takes
+   *  for keyboard focus, instead of tabbing through the page to it. */
+  reach: "tab" | "focus" = "tab",
+) {
   await target.scrollIntoViewIfNeeded();
   // reach it with the keyboard, so :focus-visible applies
   const handle = await target.elementHandle();
-  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
-  for (let i = 0; i < 80; i += 1) {
-    await page.keyboard.press("Tab");
-    if (await handle!.evaluate((el) => el === document.activeElement)) break;
+  if (reach === "focus") {
+    await page.keyboard.press("Shift");
+    await handle!.evaluate((el) => (el as HTMLElement).focus());
+  } else {
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    for (let i = 0; i < 80; i += 1) {
+      await page.keyboard.press("Tab");
+      if (await handle!.evaluate((el) => el === document.activeElement)) break;
+    }
   }
   expect(
     await handle!.evaluate((el) => el === document.activeElement),
@@ -106,4 +121,55 @@ test("a notification row and Follow Back", async ({ page }) => {
     page,
     list.getByRole("button", { name: "Follow Back" }).first(),
   );
+});
+
+async function signIn(page: Page) {
+  await page.goto("/signin");
+  await page.getByRole("button", { name: /continue with google/i }).click();
+  await page.waitForURL("**/dashboard");
+}
+
+test("the error page's Try Again and Back Home", async ({ page }) => {
+  await signIn(page);
+  // a list the page cannot draw throws while rendering, so the branded
+  // error boundary (app/error.tsx) takes the screen, in dev and in a build
+  await page.route("**/api/mock/v1/notifications", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { items: null, next_cursor: null } })
+      : route.continue(),
+  );
+  await page.goto("/dashboard/notifications");
+  await page.getByRole("heading", { name: "Something went wrong" }).waitFor();
+  // the dev error badge is not part of the page
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await expectStates(page, page.getByRole("button", { name: "Try Again" }));
+  await expectStates(page, page.getByRole("link", { name: "Back Home" }));
+});
+
+test("the interrupted sign-in's Start Sign-In Again and Back to Sign In", async ({
+  page,
+}) => {
+  await page.goto("/auth/callback?error=access_denied");
+  await page
+    .getByRole("heading", { name: "Sign-in was interrupted" })
+    .waitFor();
+  await expectStates(
+    page,
+    page.getByRole("button", { name: "Start Sign-In Again" }),
+  );
+  await expectStates(page, page.getByRole("link", { name: "Back to Sign In" }));
+});
+
+test("a toast's Undo and a sheet's Close", async ({ page }) => {
+  await signIn(page);
+  const card = page.getByTestId("post-card").first();
+  await card.getByRole("button", { name: "Repost" }).click();
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.waitFor();
+  await expectStates(page, undo, undo, "focus");
+  await undo.click();
+  await card.getByRole("button", { name: "More options" }).click();
+  const close = page.getByRole("dialog").getByRole("button", { name: "Close" });
+  await close.waitFor();
+  await expectStates(page, close);
 });
