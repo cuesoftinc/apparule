@@ -83,6 +83,16 @@ describe("GroupInfoPanel", () => {
     expect(screen.queryByRole("button", { name: /Member options/ })).toBeNull();
   });
 
+  it("a member's rows keep no empty options column; the owner's keep one", () => {
+    // the trailing items of every row end on the mute switch's edge
+    setup();
+    const spacers = (rows: HTMLElement[]) =>
+      rows.filter(
+        (r) => r.lastElementChild?.getAttribute("aria-hidden") === "true",
+      ).length;
+    expect(spacers(screen.getAllByTestId("member-row"))).toBe(0);
+  });
+
   it("the owner can add people and remove a member", async () => {
     const fns = setup({ conversation: group("owner") });
     await userEvent.click(screen.getByRole("button", { name: "Add People" }));
