@@ -203,6 +203,12 @@ func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "tayo-mum@example.com"), "decision": "decline"}); st != 200 {
 		t.Fatalf("decline: %d %v", st, body)
 	}
+	// Asked again, the same parent lets that link run out: the decline is no
+	// longer the newest request, and must still bind.
+	g.clock.advance(11 * time.Minute)
+	if st, body := g.call(t, dec, "POST", "/me/parent-consent", map[string]any{"parent_email": "tayo-mum@example.com"}); st != 200 {
+		t.Fatalf("ask the declining parent again: %d %v", st, body)
+	}
 	// Expired: the account's only, newest link ran out.
 	exp := g.teen(t, "wale", "wale-mum@example.com")
 	// Approved after an earlier link was replaced.
@@ -214,6 +220,12 @@ func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "yemi-dad@example.com"), "decision": "approve"}); st != 200 {
 		t.Fatalf("approve: %d %v", st, body)
 	}
+
+	// A later row behind the approval (support's doing): the approving address
+	// stays even when it is not the newest.
+	later := g.clock.now().Add(time.Minute)
+	g.exec(t, `INSERT INTO parent_consent_request (account_id, parent_email, created_at, expires_at, sent_at, decided_at, decision)
+		VALUES ($1, 'yemi-later@example.com', $2, $3, $2, $2, 'replaced')`, app.AccountID, later, later.Add(service.ParentConsentTTL))
 
 	g.clock.advance(service.ParentConsentTTL + time.Hour)
 	if err := g.s.ParentConsentSweep(ctx); err != nil {
