@@ -1,8 +1,13 @@
 package service_test
 
 import (
+	"fmt"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -244,5 +249,165 @@ func TestABlockTellsStaffAndNotTheBlockedAccount(t *testing.T) {
 	}
 	if n := g.count(t, `SELECT count(*) FROM report WHERE reason = 'blocked' AND detail = 'Blocked'`); n != 2 {
 		t.Fatalf("two blocks with no source the queue can name, got %d", n)
+	}
+}
+
+// TestABlockNamesOnlyContentTheBlockedAccountOwns: the staff row's "from
+// which content" is the blocked account's own content the blocker could see,
+// never a source the blocker typed. A made-up id, a third person's look or
+// another account reads "Blocked", and the block itself always goes through.
+func TestABlockNamesOnlyContentTheBlockedAccountOwns(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.maker(t, "ada")
+	bola := g.maker(t, "bola")
+	cara := g.maker(t, "cara")
+	staff := g.staff(t)
+	bolaLook := g.post(t, bola, "bola look", 1)
+	caraLook := g.post(t, cara, "cara look", 1)
+	bolaLine := g.comment(t, bola, caraLook, "bola on cara's look", nil)
+
+	detail := func(blocker *service.Principal, from map[string]any) string {
+		t.Helper()
+		if st, b := g.call(t, blocker, "POST", "/blocks/"+bola.Username, from); st != 204 {
+			t.Fatalf("block from %v: %d %v", from, st, b)
+		}
+		rows := blockRows(t, g, staff, bola.AccountID)
+		var got string
+		for _, r := range rows {
+			if rep, _ := r["reporter"].(map[string]any); rep != nil && rep["username"] == blocker.Username {
+				got, _ = r["detail"].(string)
+			}
+		}
+		g.call(t, blocker, "DELETE", "/blocks/"+bola.Username, nil)
+		g.exec(t, `DELETE FROM report WHERE reason = 'blocked'`)
+		return got
+	}
+
+	cases := []struct {
+		name string
+		from map[string]any
+		want string
+	}{
+		{"bola's own look", map[string]any{"from_kind": "post", "from_id": bolaLook}, "Blocked from post " + bolaLook},
+		{"bola's comment", map[string]any{"from_kind": "comment", "from_id": bolaLine}, "Blocked from comment " + bolaLine},
+		{"bola's profile", map[string]any{"from_kind": "account", "from_id": bola.Username}, "Blocked from the profile"},
+		{"cara's look, not bola's", map[string]any{"from_kind": "post", "from_id": caraLook}, "Blocked"},
+		{"cara's profile, not bola's", map[string]any{"from_kind": "account", "from_id": cara.Username}, "Blocked"},
+		{"a look that does not exist", map[string]any{"from_kind": "post", "from_id": "0b6d2b7e-6f5e-4b8e-9a43-5d2f1c0e9a11"}, "Blocked"},
+		{"free text", map[string]any{"from_kind": "post", "from_id": "staff, this person is a scammer"}, "Blocked"},
+		{"a live line that does not exist", map[string]any{"from_kind": "live", "from_id": "live_comment:0b6d2b7e-6f5e-4b8e-9a43-5d2f1c0e9a11"}, "Blocked"},
+	}
+	for _, c := range cases {
+		if got := detail(ada, c.from); got != c.want {
+			t.Errorf("%s: the staff row reads %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// TestBlockSignalsAreBoundedAndSkipDepartingAccounts: blocking never stops,
+// but one account files at most blockSignalsPerHour staff rows an hour, as it
+// may file reportsPerHour reports, and an account on its way out files none,
+// so blocks cannot flood the 24-hour queue past what reports may.
+func TestBlockSignalsAreBoundedAndSkipDepartingAccounts(t *testing.T) {
+	g := glueSetup(t)
+	mr := miniredis.RunT(t)
+	g.s.Limiter = ratelimit.New(config.Redis{Host: mr.Host(), Port: mr.Port()})
+	ada := g.person(t, "ada")
+	const limit = 20
+	for i := 0; i < limit+5; i++ {
+		other := g.person(t, fmt.Sprintf("other%02d", i))
+		if st, b := g.call(t, ada, "POST", "/blocks/"+other.Username, nil); st != 204 {
+			t.Fatalf("block %d refused: %d %v", i, st, b)
+		}
+	}
+	if n := g.count(t, `SELECT count(*) FROM block WHERE blocker_id = $1`, ada.AccountID); n != limit+5 {
+		t.Fatalf("every block lands, got %d of %d", n, limit+5)
+	}
+	if n := g.count(t, `SELECT count(*) FROM report WHERE reason = 'blocked' AND reporter_id = $1`, ada.AccountID); n != limit {
+		t.Fatalf("staff rows are bounded at %d an hour, got %d", limit, n)
+	}
+
+	leaving := g.person(t, "leaving")
+	g.exec(t, `UPDATE account SET deletion_state = 'deletion_pending', deletion_requested_at = now() WHERE id = $1`, leaving.AccountID)
+	target := g.person(t, "target")
+	if st, b := g.call(t, leaving, "POST", "/blocks/"+target.Username, nil); st != 204 {
+		t.Fatalf("an account on its way out still blocks: %d %v", st, b)
+	}
+	if n := g.count(t, `SELECT count(*) FROM block WHERE blocker_id = $1`, leaving.AccountID); n != 1 {
+		t.Fatalf("the departing account's block lands, got %d", n)
+	}
+	if n := g.count(t, `SELECT count(*) FROM report WHERE reason = 'blocked' AND reporter_id = $1`, leaving.AccountID); n != 0 {
+		t.Fatalf("an account on its way out files no staff row, got %d", n)
+	}
+}
+
+// TestAStaffDecisionTellsEveryReporter: Report Sent promises "We will review
+// this ... and let you know what we decide". Once staff act, every person
+// whose report the decision answers gets one report_update; the reported
+// account and a blocker whose row the decision closed are told nothing.
+func TestAStaffDecisionTellsEveryReporter(t *testing.T) {
+	g := glueSetup(t)
+	bola := g.maker(t, "bola")
+	ada := g.person(t, "ada")
+	cara := g.person(t, "cara")
+	dayo := g.person(t, "dayo")
+	staff := g.staff(t)
+	look := g.post(t, bola, "bola look", 1)
+	updates := func(who *service.Principal) []string {
+		t.Helper()
+		_, list := g.call(t, who, "GET", "/notifications", nil)
+		var out []string
+		for _, n := range glueItems(t, list) {
+			if n["kind"] == "report_update" {
+				out = append(out, n["text"].(string))
+			}
+		}
+		return out
+	}
+	report := func(who *service.Principal, kind, id string) string {
+		t.Helper()
+		st, b := g.call(t, who, "POST", "/reports", map[string]any{"subject_kind": kind, "subject_id": id, "reason": "inappropriate"})
+		if st != 201 {
+			t.Fatalf("report: %d %v", st, b)
+		}
+		return b["id"].(string)
+	}
+	act := func(id, action string) {
+		t.Helper()
+		if st, b := g.call(t, staff, "POST", "/moderation/reports/"+id+"/action", map[string]any{"action": action}); st != 200 {
+			t.Fatalf("%s: %d %v", action, st, b)
+		}
+	}
+
+	first := report(ada, "post", look)
+	report(cara, "post", look)
+	if got := updates(ada); len(got) != 0 {
+		t.Fatalf("nothing is decided yet: %v", got)
+	}
+	act(first, "hide_post")
+	for _, who := range []*service.Principal{ada, cara} {
+		got := updates(who)
+		if len(got) != 1 || got[0] != "We reviewed the post you reported and took action" {
+			t.Fatalf("%s is told the decision once: %v", who.Username, got)
+		}
+	}
+	if got := updates(bola); len(got) != 0 {
+		t.Fatalf("the reported account is not sent a reporter's update: %v", got)
+	}
+
+	// A dismissal says so; a blocker whose staff row it closes was never a reporter.
+	if st, b := g.call(t, dayo, "POST", "/blocks/"+bola.Username, nil); st != 204 {
+		t.Fatalf("block: %d %v", st, b)
+	}
+	profile := report(cara, "account", bola.Username)
+	act(profile, "dismiss")
+	if got := updates(cara); len(got) != 2 || got[0] != "We reviewed the profile you reported and it does not go against our guidelines" {
+		t.Fatalf("the dismissal reaches the reporter: %v", got)
+	}
+	if got := updates(dayo); len(got) != 0 {
+		t.Fatalf("a block is not a report, so the blocker is not told: %v", got)
+	}
+	if n := g.count(t, `SELECT count(*) FROM report WHERE reason = 'blocked' AND reporter_id = $1 AND status = 'open'`, dayo.AccountID); n != 0 {
+		t.Fatalf("the decision closed the block row too, got %d open", n)
 	}
 }

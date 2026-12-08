@@ -217,6 +217,18 @@ func ActOnReportDays(ctx context.Context, tx pgx.Tx, id, action string, days int
 
 // CloseSiblingReports answers every other open report on the subject the same
 // way, so one staff action settles the subject for all its reporters.
+// OpenReporters are the accounts with an open report on a subject that a
+// staff decision answers: people's own reports, not block signals.
+func OpenReporters(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT reporter_id::text FROM report WHERE subject_kind = $1 AND subject_id = $2
+		AND status = 'open' AND source = 'user' AND reporter_id IS NOT NULL AND reason NOT IN ('blocked', 'appeal')
+		ORDER BY 1`, kind, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 func CloseSiblingReports(ctx context.Context, tx pgx.Tx, kind, subjectID, exceptID, action string, days int, moderatorID string) error {
 	status := "actioned"
 	if action == "dismiss" {

@@ -269,6 +269,11 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 		if !contains(staffActions[action], eff) {
 			return invalid("that action does not apply to a " + eff + " report")
 		}
+		// Read before the rows close: every person whose report this answers.
+		reporters, err := repository.OpenReporters(ctx, tx, r.SubjectKind, r.SubjectID)
+		if err != nil {
+			return err
+		}
 		if err := s.applyStaffAction(ctx, tx, r, eff, action, days); err != nil {
 			return err
 		}
@@ -276,6 +281,9 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 			return err
 		}
 		if err := repository.CloseSiblingReports(ctx, tx, r.SubjectKind, r.SubjectID, id, action, days, p.AccountID); err != nil {
+			return err
+		}
+		if err := tellReporters(ctx, tx, reporters, eff, action, id); err != nil {
 			return err
 		}
 		if action == "dismiss" {
@@ -293,6 +301,36 @@ func (s *Services) ActOnReportDays(ctx context.Context, p *Principal, id, action
 		_ = s.Store.Delete(ctx, k)
 	}
 	return s.reportOut(ctx, out), nil
+}
+
+// reportNouns name a report subject the way the Report Sheet does.
+var reportNouns = map[string]string{"post": "post", "comment": "comment", "reel": "Reel", "story": "story", "account": "profile",
+	"message": "message", "live": "live stream", "live_comment": "comment", "event": "event", "conversation": "conversation", "ad": "ad"}
+
+// reportDecisionText is what a reporter is told once staff decide, as Report
+// Sent promised ("We will review this ... and let you know what we decide").
+// It names the decision, never the action taken on the other account.
+func reportDecisionText(eff, action string) string {
+	noun := reportNouns[eff]
+	if noun == "" {
+		noun = "content"
+	}
+	if action == "dismiss" {
+		return "We reviewed the " + noun + " you reported and it does not go against our guidelines"
+	}
+	return "We reviewed the " + noun + " you reported and took action"
+}
+
+// tellReporters sends each reporter one report_update notification; the
+// reported account is never named to them and never learns who reported.
+func tellReporters(ctx context.Context, tx pgx.Tx, reporters []string, eff, action, reportID string) error {
+	text := reportDecisionText(eff, action)
+	for _, to := range reporters {
+		if err := notify(ctx, tx, note{To: to, Kind: "report_update", PayloadRef: reportID, RefKind: "report", Text: text}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func contains(list []string, v string) bool {
