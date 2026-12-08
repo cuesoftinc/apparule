@@ -4,6 +4,8 @@ import {
   assertKindAvailable,
   assertVideoAvailable,
   capabilityUnavailable,
+  capabilityWarning,
+  TARGET_KINDS,
 } from "./capability";
 
 const off = { capabilities: { uploadsImages: false, uploadsVideo: false } };
@@ -92,5 +94,24 @@ describe("assertVideoAvailable", () => {
 
   it("lets a clip through where videos are on", () => {
     expect(refusal(() => assertVideoAvailable(on, "story"))).toBeUndefined();
+  });
+});
+
+describe("capabilityWarning", () => {
+  it("says no upload is accepted without the gate, and that is what is refused", () => {
+    expect(capabilityWarning(off)).toMatch(/no upload is accepted/);
+    for (const kind of TARGET_KINDS) {
+      expect(refusal(() => assertKindAvailable(off, kind))?.getStatus()).toBe(
+        503,
+      );
+    }
+  });
+
+  it("names clips alone when only video is off, and nothing when all is on", () => {
+    expect(capabilityWarning(imagesOnly)).toMatch(/^VIDEO_UPLOADS_ENABLED/);
+    expect(
+      refusal(() => assertKindAvailable(imagesOnly, "capture")),
+    ).toBeUndefined();
+    expect(capabilityWarning(on)).toBeNull();
   });
 });
