@@ -28,6 +28,7 @@ class PersistenceService {
   static const String _fakeLikedPostIdsKey = 'fake_liked_post_ids';
   static const String _fakeSavedPostIdsKey = 'fake_saved_post_ids';
   static const String _fakeFollowsKey = 'fake_follows';
+  static const String _parentClearedKey = 'parent_consent_cleared_uid';
 
   Future<String?> readSessionToken() =>
       _secureStorage.read(key: _sessionTokenKey);
@@ -125,6 +126,24 @@ class PersistenceService {
   Future<void> writeRecentSearches(List<String> terms) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_recentSearchesKey, terms);
+  }
+
+  /// The account this device last read as needing no parent approval (18 or
+  /// older, or approved); null when none. While a cold start has not read
+  /// the approval yet, only this account goes into the app: any other is
+  /// held on Parent Approval until the read lands (the hold fails closed).
+  Future<String?> readParentClearedUid() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_parentClearedKey);
+  }
+
+  Future<void> writeParentClearedUid(String? uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (uid == null) {
+      await prefs.remove(_parentClearedKey);
+    } else {
+      await prefs.setString(_parentClearedKey, uid);
+    }
   }
 
   // -- seed-fake engagement overlay (CLASS 1, D01's restart half) ------------

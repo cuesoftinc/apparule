@@ -173,6 +173,7 @@ Dio _socialDio(Ref ref) {
 /// role (the feed/orders wave's seams).
 List<Override> fakeRepositoryOverrides({
   AuthRepository? authRepository,
+  AgeConsentRepository? ageConsentRepository,
   bool apiAuth = false,
   bool apiPosts = false,
   bool apiOrders = false,
@@ -228,9 +229,11 @@ List<Override> fakeRepositoryOverrides({
       ),
     ),
   ageConsentRepositoryProvider.overrideWith(
-    (ref) => apiAuth
-        ? AgeConsentRepositoryApi(dio: ref.watch(apiClientProvider))
-        : AgeConsentRepositoryFake(),
+    (ref) =>
+        ageConsentRepository ??
+        (apiAuth
+            ? AgeConsentRepositoryApi(dio: ref.watch(apiClientProvider))
+            : AgeConsentRepositoryFake()),
   ),
   cameraServiceProvider.overrideWith(
     (ref) => cameraService ?? CameraServiceFake(),
@@ -403,13 +406,12 @@ List<Override> fakeRepositoryOverrides({
 /// Integrity on Android, App Attest on iPhone); the fake set sends none,
 /// like web's TEST_MODE. [fakeRepositoryOverrides] builds the same
 /// repository when `apiAuth` is set.
-Override apiAuthRepositoryOverride() => authRepositoryProvider.overrideWith(
-  (ref) {
-    final dio = ref.watch(apiClientProvider);
-    return AuthRepositoryApi(
-      dio: dio,
-      persistenceService: ref.watch(persistenceServiceProvider),
-      integrity: platformAppIntegrity(dio),
-    );
-  },
-);
+Override apiAuthRepositoryOverride() =>
+    authRepositoryProvider.overrideWith((ref) {
+      final dio = ref.watch(apiClientProvider);
+      return AuthRepositoryApi(
+        dio: dio,
+        persistenceService: ref.watch(persistenceServiceProvider),
+        integrity: platformAppIntegrity(dio),
+      );
+    });

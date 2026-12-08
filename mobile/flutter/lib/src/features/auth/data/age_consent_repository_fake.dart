@@ -75,6 +75,20 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
     );
   }
 
+  /// The newest link ran out before anyone answered (tests and goldens).
+  void expire() {
+    final current = _status;
+    if (current == null) return;
+    _status = ParentConsentStatus(
+      state: current.state,
+      parentEmail: current.parentEmail,
+      sentAt: current.sentAt,
+      expiresAt: current.expiresAt,
+      expired: true,
+      declinedBy: current.declinedBy,
+    );
+  }
+
   void _refuse() {
     final error = refuseWith;
     if (error == null) return;

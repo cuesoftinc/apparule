@@ -81,11 +81,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
           _updated[raw.id] ?? raw,
     ];
     final chips = ChipRow.filter(
-      labels: <String>[
-        l10n.eventsFilterAll,
-        l10n.eventsFilterWeek,
-        ...cities,
-      ],
+      labels: <String>[l10n.eventsFilterAll, l10n.eventsFilterWeek, ...cities],
       selected: <int>{index},
       onToggle: (i) => setState(() => _filter = i),
     );

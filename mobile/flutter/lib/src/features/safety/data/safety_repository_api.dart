@@ -89,7 +89,6 @@ class SafetyRepositoryApi implements SafetyRepository {
   });
 
   @override
-  Future<void> askForReview() => mapApiErrors(
-    () => _dio.post<void>('/api/v1/me/restriction/review'),
-  );
+  Future<void> askForReview() =>
+      mapApiErrors(() => _dio.post<void>('/api/v1/me/restriction/review'));
 }

@@ -23,10 +23,7 @@ import 'package:material_ui/material_ui.dart';
 typedef LiveSummaryData = ({LiveStream stream, LiveSummary summary});
 
 final FutureProviderFamily<LiveSummaryData, String> summaryProvider =
-    FutureProvider.autoDispose.family<LiveSummaryData, String>((
-      ref,
-      id,
-    ) async {
+    FutureProvider.autoDispose.family<LiveSummaryData, String>((ref, id) async {
       final repo = ref.watch(liveRepositoryProvider);
       final summary = await repo.summary(id);
       final stream = await repo
@@ -249,15 +246,10 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
                       ),
                     ),
                     Text(
-                      l10n.summaryMeta(
-                        stream.title,
-                        formatCount(s.unique),
-                      ),
+                      l10n.summaryMeta(stream.title, formatCount(s.unique)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: type.caption.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                      style: type.caption.copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ),
@@ -295,9 +287,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
                 children: <Widget>[
                   Text(
                     l10n.summaryReplay,
-                    style: type.bodyStrong.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
                   ),
                   Text(
                     replayText,

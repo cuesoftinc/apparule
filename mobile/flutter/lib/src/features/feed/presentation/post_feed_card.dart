@@ -255,9 +255,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     switch (ad.cta) {
       case 'view_profile':
         unawaited(
-          PublicProfileRoute(username: ad.advertiserUsername).push<void>(
-            context,
-          ),
+          PublicProfileRoute(
+            username: ad.advertiserUsername,
+          ).push<void>(context),
         );
       default:
         unawaited(PostDetailRoute(id: post.id).push<void>(context));

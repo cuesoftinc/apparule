@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
@@ -44,12 +46,30 @@ GoRouter router(Ref ref) {
     // sign-in lands — the redirect itself must not await.
     ..listen(firstActionFlagProvider, (previous, next) {})
     ..listen(ageGateProvider, (previous, next) {})
-    // The hold follows the account's approval as it is read again.
+    // The hold follows the account's approval as it is read again, and the
+    // device remembers an account it read as needing no approval, so a cold
+    // start that cannot read it yet lets in only that account.
+    ..listen(parentClearedAccountProvider, (previous, next) {
+      sessionRefresh.value++;
+    })
+    // The boot gate already waited for the first read, so it lands before
+    // this router exists: fireImmediately records it too (after this build).
     ..listen(parentConsentStatusProvider, (previous, next) {
-      if (previous?.value?.waiting != next.value?.waiting) {
+      final uid = ref.read(authSessionProvider).value?.uid;
+      if (next case AsyncData(:final value) when uid != null) {
+        unawaited(
+          Future<void>.microtask(
+            () => ref
+                .read(parentClearedAccountProvider.notifier)
+                .record(uid, held: value?.waiting ?? false),
+          ),
+        );
+      }
+      if (previous?.hasValue != next.hasValue ||
+          previous?.value?.waiting != next.value?.waiting) {
         sessionRefresh.value++;
       }
-    })
+    }, fireImmediately: true)
     // The onboarding flag is resolved by the boot gate; flipping it (Skip,
     // Get Started) re-evaluates the redirect.
     ..listen(onboardingSeenProvider, (previous, next) {
@@ -94,13 +114,12 @@ GoRouter router(Ref ref) {
         }
         return signingIn ? null : signInLocation;
       }
-      final held =
-          ref.read(parentConsentStatusProvider).value?.waiting ?? false;
-      if (held) {
+      // Held, or not read yet for an account this device has not seen
+      // cleared: Parent Approval only (parentHeld fails closed).
+      if (parentHeld(ref)) {
         return state.matchedLocation == holdLocation ? null : holdLocation;
       }
-      if (state.matchedLocation == holdLocation) return homeLocation;
-      if (signingIn) {
+      if (signingIn || state.matchedLocation == holdLocation) {
         // First sign-in hands off to the C1b interstitial (pages.md
         // C1b); an unresolved flag reads as seen — never strand a
         // sign-in on an extra screen it may already have dismissed.

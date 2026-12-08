@@ -742,10 +742,7 @@ class GoLiveRoute extends GoRouteData with $GoLiveRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const CapabilityGate(
-        capability: Capability.live,
-        child: GoLiveScreen(),
-      );
+      const CapabilityGate(capability: Capability.live, child: GoLiveScreen());
 }
 
 @TypedGoRoute<GoLiveBroadcastRoute>(path: '/live/go/broadcast/:id')

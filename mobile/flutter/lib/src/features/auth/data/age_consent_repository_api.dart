@@ -51,7 +51,6 @@ class AgeConsentRepositoryApi implements AgeConsentRepository {
         return ParentConsentStatus.fromJson(response.data?['parent_consent']);
       });
 
-  Future<void> _put(Map<String, Object?> body) => mapApiErrors(
-    () => _dio.put<void>('/api/v1/me/age-band', data: body),
-  );
+  Future<void> _put(Map<String, Object?> body) =>
+      mapApiErrors(() => _dio.put<void>('/api/v1/me/age-band', data: body));
 }

@@ -6,6 +6,7 @@ import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
@@ -52,6 +53,7 @@ import 'reduced_motion.dart';
 Future<void> pumpBootedApp(
   WidgetTester tester, {
   AuthRepository? authRepository,
+  AgeConsentRepository? ageConsentRepository,
   PersistenceService? persistenceService,
   bool settle = true,
   bool reducedMotion = false,
@@ -87,6 +89,7 @@ Future<void> pumpBootedApp(
       overrides: <Override>[
         ...fakeRepositoryOverrides(
           authRepository: authRepository,
+          ageConsentRepository: ageConsentRepository,
           // The secure-storage seam has no plugin in widget tests — the
           // in-memory stand-in keeps the fake auth lifecycle hermetic.
           persistenceService:

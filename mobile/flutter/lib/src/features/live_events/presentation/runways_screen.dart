@@ -45,9 +45,8 @@ class _RunwaysScreenState extends ConsumerState<RunwaysScreen> {
                   title: l10n.runwaysEmptyTitle,
                   body: l10n.runwaysEmptyBody,
                   actionLabel: l10n.runwaysEmptyAction,
-                  onAction: () => unawaited(
-                    const FashionWeeksRoute().push<void>(context),
-                  ),
+                  onAction: () =>
+                      unawaited(const FashionWeeksRoute().push<void>(context)),
                 )
               : _Loaded(
                   data: value,
@@ -120,11 +119,7 @@ class _Loaded extends StatelessWidget {
           ),
         ),
         if (show(RunwaysFilter.live) && live.isNotEmpty)
-          section(
-            l10n.runwaysSectionLive,
-            live,
-            target: RunwaysFilter.live,
-          ),
+          section(l10n.runwaysSectionLive, live, target: RunwaysFilter.live),
         if (show(RunwaysFilter.upcoming) && upcoming.isNotEmpty)
           section(
             l10n.runwaysSectionUpcoming,

@@ -14,9 +14,11 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/auth/domain/parent_consent.dart';
+import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -45,8 +47,10 @@ String parentConsentLabel(BuildContext context, ParentConsentStatus status) {
 /// [held] is the only screen of an account no parent has approved yet (the
 /// router keeps it here): no way back into the app, and Help, Log Out and
 /// Delete Account below. Otherwise it is the Settings page, in the detail
-/// pane on an expanded window. It reads the approval again on pull, and when
-/// the app comes back to the front.
+/// pane on an expanded window. It lists the parent's answers (the approved,
+/// declined and expired notices, which a held account can still load), and
+/// reads the approval and the notices again on pull and when the app comes
+/// back to the front; a new notice reads the approval again.
 class ParentConsentScreen extends ConsumerStatefulWidget {
   const ParentConsentScreen({this.held = false, super.key});
 
@@ -75,7 +79,9 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      ref.invalidate(parentConsentStatusProvider);
+      ref
+        ..invalidate(parentConsentStatusProvider)
+        ..invalidate(parentConsentNoticeListProvider);
     }
   }
 
@@ -87,7 +93,9 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
   }
 
   Future<void> _refresh() async {
-    ref.invalidate(parentConsentStatusProvider);
+    ref
+      ..invalidate(parentConsentStatusProvider)
+      ..invalidate(parentConsentNoticeListProvider);
     await ref.read(parentConsentStatusProvider.future).catchError((_) => null);
   }
 
@@ -160,6 +168,9 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final status = ref.watch(parentConsentStatusProvider);
+    final notices =
+        ref.watch(parentConsentNoticeListProvider).value ??
+        const <AppNotification>[];
     final value = status.value;
     final seed = value?.declinedBy ?? value?.parentEmail;
     if (!_seeded && seed != null) {
@@ -178,6 +189,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
           onRefresh: _refresh,
           child: _ParentConsentBody(
             status: status,
+            notices: notices,
             email: _email,
             error: _error,
             held: widget.held,
@@ -195,6 +207,29 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
             title: l10n.parentConsentRow,
             body: l10n.parentConsentBannerApproved,
           ),
+        ),
+        AsyncError() when widget.held => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: appScrollPadding(context, EdgeInsets.zero),
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s24),
+              child: StateMessage(
+                kind: StateMessageKind.error,
+                icon: AppIcons.alertCircle,
+                title: l10n.settingsLoadFailedTitle,
+                body: l10n.settingsLoadFailedBody,
+                actionLabel: l10n.settingsLoadFailedRetry,
+                onAction: () => ref.invalidate(parentConsentStatusProvider),
+              ),
+            ),
+            ...heldRows(
+              context,
+              onSignOut: () =>
+                  ref.read(settingsViewModelProvider.notifier).signOut(),
+              onDelete: _delete,
+            ),
+          ],
         ),
         AsyncError() => Center(
           child: StateMessage(
@@ -227,6 +262,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
 class _ParentConsentBody extends StatelessWidget {
   const _ParentConsentBody({
     required this.status,
+    required this.notices,
     required this.email,
     required this.error,
     required this.held,
@@ -237,6 +273,7 @@ class _ParentConsentBody extends StatelessWidget {
   });
 
   final ParentConsentStatus status;
+  final List<AppNotification> notices;
   final TextEditingController email;
   final String? error;
   final bool held;
@@ -274,10 +311,13 @@ class _ParentConsentBody extends StatelessWidget {
     };
     final sentAt = status.sentAt;
     final expiresAt = status.expiresAt;
+    final dateLine = status.waiting && !status.expired && expiresAt != null
+        ? l10n.parentConsentExpiresOn(day(expiresAt))
+        : sentAt == null
+        ? null
+        : l10n.parentConsentSentOn(day(sentAt));
 
     final declinedBy = status.declinedBy;
-    Future<bool> open(String url) =>
-        launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -292,16 +332,31 @@ class _ParentConsentBody extends StatelessWidget {
           ),
           child: AppBanner(tone: tone, message: message),
         ),
-        if (status.parentEmail != null && sentAt != null)
+        if (status.parentEmail case final address? when sentAt != null)
+          // The address is the one fact the teen needs here: shown whole,
+          // with the date on its own line under it, never squeezed.
           AppFlatRow(
+            key: const ValueKey<String>('parent-consent-sent-to'),
             icon: AppIcons.mail,
             title: l10n.parentConsentSentTo,
-            detail: status.parentEmail,
-            value: status.waiting && !status.expired && expiresAt != null
-                ? l10n.parentConsentExpiresOn(day(expiresAt))
-                : l10n.parentConsentSentOn(day(sentAt)),
+            detail: '$address\n$dateLine',
             chevron: false,
           ),
+        if (notices.isNotEmpty) ...<Widget>[
+          AppSectionHead(l10n.parentConsentNoticesSection),
+          for (final note in notices.take(5))
+            AppFlatRow(
+              key: ValueKey<String>('parent-consent-notice-${note.id}'),
+              icon: switch (note.kind) {
+                NotificationKind.parentConsentApproved => AppIcons.shieldCheck,
+                NotificationKind.parentConsentDeclined => AppIcons.alertCircle,
+                _ => AppIcons.clock,
+              },
+              title: note.text,
+              detail: formatAgo(note.createdAt),
+              chevron: false,
+            ),
+        ],
         if (status.waiting) ...<Widget>[
           AppSectionHead(l10n.parentConsentResendSection),
           Padding(
@@ -326,40 +381,55 @@ class _ParentConsentBody extends StatelessWidget {
             ),
           ),
         ],
-        if (held) ...<Widget>[
-          AppSectionHead(l10n.settingsHelpRow),
-          AppFlatRow(
-            icon: AppIcons.help,
-            title: l10n.parentConsentContactSupport,
-            onPressed: () => open(kSupportUrl),
-          ),
-          AppFlatRow(
-            icon: AppIcons.link,
-            title: l10n.helpTermsRow,
-            onPressed: () => open('https://terms.cuesoft.io'),
-          ),
-          AppFlatRow(
-            icon: AppIcons.lock,
-            title: l10n.helpPrivacyRow,
-            onPressed: () => open('https://privacy.cuesoft.io'),
-          ),
-          AppSectionHead(l10n.settingsAccountSection),
-          AppFlatRow(
-            icon: AppIcons.arrowBack,
-            title: l10n.accountDataLogOut,
-            chevron: false,
-            onPressed: onSignOut,
-          ),
-          AppFlatRow(
-            icon: AppIcons.block,
-            title: l10n.accountDataDelete,
-            detail: l10n.accountDataDeleteMeta,
-            destructive: true,
-            plainIcon: true,
-            onPressed: onDelete,
-          ),
-        ],
+        if (held)
+          ...heldRows(context, onSignOut: onSignOut, onDelete: onDelete),
       ],
     );
   }
+}
+
+/// Help, Log Out and Delete Account: the held screen always offers them, even
+/// when the approval cannot be read (offline), so a held account is never
+/// stranded.
+List<Widget> heldRows(
+  BuildContext context, {
+  required VoidCallback onSignOut,
+  required VoidCallback onDelete,
+}) {
+  final l10n = context.l10n;
+  Future<bool> open(String url) =>
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  return <Widget>[
+    AppSectionHead(l10n.settingsHelpRow),
+    AppFlatRow(
+      icon: AppIcons.help,
+      title: l10n.parentConsentContactSupport,
+      onPressed: () => open(kSupportUrl),
+    ),
+    AppFlatRow(
+      icon: AppIcons.link,
+      title: l10n.helpTermsRow,
+      onPressed: () => open('https://terms.cuesoft.io'),
+    ),
+    AppFlatRow(
+      icon: AppIcons.lock,
+      title: l10n.helpPrivacyRow,
+      onPressed: () => open('https://privacy.cuesoft.io'),
+    ),
+    AppSectionHead(l10n.settingsAccountSection),
+    AppFlatRow(
+      icon: AppIcons.arrowBack,
+      title: l10n.accountDataLogOut,
+      chevron: false,
+      onPressed: onSignOut,
+    ),
+    AppFlatRow(
+      icon: AppIcons.block,
+      title: l10n.accountDataDelete,
+      detail: l10n.accountDataDeleteMeta,
+      destructive: true,
+      plainIcon: true,
+      onPressed: onDelete,
+    ),
+  ];
 }

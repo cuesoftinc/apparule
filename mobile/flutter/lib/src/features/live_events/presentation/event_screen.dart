@@ -262,9 +262,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                         ? null
                         : follows,
                     onPressed: () => unawaited(
-                      PublicProfileRoute(username: event.host).push<void>(
-                        context,
-                      ),
+                      PublicProfileRoute(
+                        username: event.host,
+                      ).push<void>(context),
                     ),
                     onFollowTap: () => unawaited(
                       runAction(

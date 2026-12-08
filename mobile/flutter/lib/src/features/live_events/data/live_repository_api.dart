@@ -154,9 +154,8 @@ class LiveRepositoryApi implements LiveRepository {
   );
 
   @override
-  Future<void> publishReplay(String id) => mapApiErrors(
-    () => _dio.post<void>('/api/v1/live/$id/replay'),
-  );
+  Future<void> publishReplay(String id) =>
+      mapApiErrors(() => _dio.post<void>('/api/v1/live/$id/replay'));
 }
 
 /// The real event calls over `/api/v1` (api.md §2.9): the events list, one
