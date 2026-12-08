@@ -38,6 +38,11 @@ const Duration kCaptureAlignDelay = Duration(milliseconds: 1200);
 /// retry, and an accepted pose is never discarded.
 enum CaptureStep { camera, height, processing, qcFail, results, permission }
 
+/// Why the height step is showing again after a submit: the session is still
+/// being measured (Continue reads it again), or it could not be measured
+/// (Continue sends the photos again).
+enum CaptureNotice { stillMeasuring, notMeasured }
+
 @freezed
 abstract class CaptureState with _$CaptureState {
   const factory CaptureState({
@@ -70,6 +75,9 @@ abstract class CaptureState with _$CaptureState {
     double? heightCm,
     @Default(MeasureUnit.inch) MeasureUnit unit,
     @Default(false) bool heightInvalid,
+
+    /// Set when a submit came back to the height step without a result.
+    CaptureNotice? notice,
 
     /// The `pending_save` result (results step).
     MeasurementSession? session,
@@ -112,6 +120,9 @@ class CaptureViewModel extends _$CaptureViewModel {
   String? _pendingSessionId;
   bool _sessionSaved = false;
 
+  /// The session a submit stopped waiting for; Continue reads it again.
+  String? _waitingSessionId;
+
   @override
   CaptureState build() {
     final camera = ref.watch(cameraServiceProvider);
@@ -123,6 +134,9 @@ class CaptureViewModel extends _$CaptureViewModel {
       // discards" semantics, flows/vault.md §1) and releases the camera.
       if (_pendingSessionId case final pending? when !_sessionSaved) {
         unawaited(repository.discardSession(pending));
+      }
+      if (_waitingSessionId case final waiting?) {
+        unawaited(repository.discardSession(waiting));
       }
       unawaited(camera.release());
     });
@@ -245,6 +259,13 @@ class CaptureViewModel extends _$CaptureViewModel {
       _capturing = false;
     }
     if (!ref.mounted) return;
+    // New photos: a session still measuring the old ones is not theirs.
+    if (_waitingSessionId case final waiting?) {
+      _waitingSessionId = null;
+      unawaited(
+        ref.read(measurementRepositoryProvider).discardSession(waiting),
+      );
+    }
     switch (pose) {
       case CapturePose.front:
         state = state.copyWith(
@@ -291,16 +312,18 @@ class CaptureViewModel extends _$CaptureViewModel {
       throw StateError('capture submitted without a measurement template');
     }
     if (!ref.mounted) return;
-    state = state.copyWith(step: CaptureStep.processing);
+    state = state.copyWith(step: CaptureStep.processing, notice: null);
+    final repository = ref.read(measurementRepositoryProvider);
     try {
-      final session = await ref
-          .read(measurementRepositoryProvider)
-          .submitCapture(
+      final session =
+          await _resumeWaiting(repository) ??
+          await repository.submitCapture(
             front: front,
             side: side,
             userHeightCm: state.heightCm!,
             template: template,
           );
+      _waitingSessionId = null;
       _pendingSessionId = session.id;
       if (!ref.mounted) return;
       state = state.copyWith(
@@ -309,6 +332,7 @@ class CaptureViewModel extends _$CaptureViewModel {
         template: template,
       );
     } on CaptureQcException catch (error) {
+      _waitingSessionId = null;
       if (!ref.mounted) return;
       // Per-pose, first-failure-only — the repository already reports
       // exactly one code naming the failing pose (capture-qc.md §2).
@@ -317,11 +341,33 @@ class CaptureViewModel extends _$CaptureViewModel {
         qcFailCode: error.code,
         qcFailPose: error.pose,
       );
-    } on CaptureUnavailableException {
+    } on CaptureUnavailableException catch (error) {
+      // A session that can still get its result is kept for Continue to
+      // read again; otherwise both photos stay and Continue sends them again.
+      _waitingSessionId = error.sessionId;
       if (!ref.mounted) return;
-      // The network or the pipeline was away: both photos stay and the
-      // height step's Continue sends them again.
-      state = state.copyWith(step: CaptureStep.height);
+      state = state.copyWith(
+        step: CaptureStep.height,
+        notice: error.sessionId == null
+            ? CaptureNotice.notMeasured
+            : CaptureNotice.stillMeasuring,
+      );
+    }
+  }
+
+  /// The result of the session an earlier submit stopped waiting for, or
+  /// null when that session failed or is gone and the photos go again.
+  Future<MeasurementSession?> _resumeWaiting(
+    MeasurementRepository repository,
+  ) async {
+    final waiting = _waitingSessionId;
+    if (waiting == null) return null;
+    try {
+      return await repository.resumeCapture(waiting);
+    } on CaptureUnavailableException catch (error) {
+      if (error.sessionId != null) rethrow;
+      _waitingSessionId = null;
+      return null;
     }
   }
 

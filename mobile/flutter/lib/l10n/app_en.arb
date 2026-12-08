@@ -352,6 +352,14 @@
   "@captureHeightBody": {
     "description": "Height-step explainer (capture-qc.md §3 scale; flows/vault.md §1) — unit-neutral canvas copy (typographic apostrophes are canvas-exact); the pipeline stays canonical cm internally."
   },
+  "captureStillMeasuring": "Your photos are still being measured. Continue to check again.",
+  "@captureStillMeasuring": {
+    "description": "Height-step line in place of the explainer when the wait for a result ran out and the session is kept (CaptureNotice.stillMeasuring): Continue reads the same session again."
+  },
+  "captureNotMeasured": "We couldn’t measure your photos. Continue to send them again.",
+  "@captureNotMeasured": {
+    "description": "Height-step line in place of the explainer when the capture failed or the network was away (CaptureNotice.notMeasured): Continue sends both kept photos again."
+  },
   "heightFieldLabel": "Height",
   "heightHelper": "Enter a height from {range}.",
   "@heightHelper": {

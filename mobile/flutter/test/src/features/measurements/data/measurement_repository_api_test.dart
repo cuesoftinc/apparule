@@ -265,6 +265,82 @@ void main() {
     );
   });
 
+  /// Whether a DELETE went out, after the turns the unawaited discard takes.
+  Future<bool> deleted() async {
+    for (var turn = 0; turn < 20; turn++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    return api.requests.any((r) => r.options.method == 'DELETE');
+  }
+
+  test('a wait that runs out keeps the session, and its late result reaches '
+      'the phone on resume', () async {
+    sessionReads = [_session(status: 'processing')];
+    final repository = MeasurementRepositoryApi(
+      dio: dio,
+      uploadDio: uploads,
+      pollInterval: Duration.zero,
+      processingTimeout: Duration.zero,
+    );
+    await expectLater(
+      repository.submitCapture(
+        front: _photo,
+        side: _photo,
+        userHeightCm: 159.1,
+        template: MeasurementTemplate.women,
+      ),
+      throwsA(
+        isA<CaptureUnavailableException>()
+            .having((e) => e.reason, 'reason', 'timeout')
+            .having((e) => e.sessionId, 'sessionId', 's-1'),
+      ),
+    );
+    expect(await deleted(), isFalse);
+
+    sessionReads = [_session(status: 'processing'), _session()];
+    final session = await build().resumeCapture('s-1');
+    expect(session.status, SessionStatus.pendingSave);
+    expect(await deleted(), isFalse);
+  });
+
+  test('pipeline_busy keeps the session for a late result; a failed fit is '
+      'discarded and resume says to send the photos again', () async {
+    sessionReads = [_session(status: 'failed', errorCode: 'pipeline_busy')];
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureUnavailableException>().having(
+          (e) => e.sessionId,
+          'sessionId',
+          's-1',
+        ),
+      ),
+    );
+    expect(await deleted(), isFalse);
+
+    sessionReads = [_session(status: 'failed', errorCode: 'pipeline_error')];
+    await expectLater(
+      submit(),
+      throwsA(
+        isA<CaptureUnavailableException>()
+            .having((e) => e.reason, 'reason', 'pipeline_error')
+            .having((e) => e.sessionId, 'sessionId', isNull),
+      ),
+    );
+    expect(await deleted(), isTrue);
+
+    await expectLater(
+      build().resumeCapture('s-1'),
+      throwsA(
+        isA<CaptureUnavailableException>().having(
+          (e) => e.sessionId,
+          'sessionId',
+          isNull,
+        ),
+      ),
+    );
+  });
+
   test('the vault lists complete sessions with corrections applied', () async {
     api = StubAdapter((options, body) {
       return stubJson(200, {

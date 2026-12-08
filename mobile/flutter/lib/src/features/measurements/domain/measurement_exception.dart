@@ -25,9 +25,14 @@ class CaptureQcException implements Exception {
 /// network or the pipeline was away. The photos stay on the phone and the
 /// capture offers the retry.
 class CaptureUnavailableException implements Exception {
-  const CaptureUnavailableException([this.reason]);
+  const CaptureUnavailableException([this.reason, this.sessionId]);
 
   final String? reason;
+
+  /// Set when the session can still get its result (the wait ran out, the
+  /// network dropped, or common called it `pipeline_busy`): the session is
+  /// kept and `MeasurementRepository.resumeCapture` reads it again.
+  final String? sessionId;
 
   @override
   String toString() => 'CaptureUnavailableException($reason)';
