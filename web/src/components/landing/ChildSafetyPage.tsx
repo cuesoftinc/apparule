@@ -19,6 +19,10 @@ import { Section, SectionHeader } from "./parts";
 
 const SIDE = "grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]";
 const PAIR = "grid grid-cols-1 gap-3 min-[744px]:grid-cols-2 min-[744px]:gap-4";
+// The Ages and Protections columns share their rows, so both lists start on
+// one line however their titles wrap.
+const WHO = "grid grid-cols-1 gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-4";
+const WHO_COLUMN = "row-span-2 grid min-w-0 grid-rows-subgrid gap-4";
 
 // Apparule Child Safety Standards: the standards against CSAE, who can use
 // Apparule, how to report in the app, what happens to a report, the contact.
@@ -73,28 +77,18 @@ export function ChildSafetyPage() {
             subtitle={page.who.subtitle}
             titleId="who-heading"
           />
-          <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-4">
-            <div className="flex min-w-0 flex-col gap-4">
-              <h3 id="ages-heading" className={ty("heading")}>
-                {page.who.ages.title}
-              </h3>
-              <FactList
-                facts={page.who.ages.facts}
-                labelledBy="ages-heading"
-                className="flex-1"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-4">
-              <h3 id="protections-heading" className={ty("heading")}>
-                {page.who.protections.title}
-              </h3>
-              <p className={ty("body")}>{page.who.protections.body}</p>
-              <FactList
-                facts={page.who.protections.facts}
-                labelledBy="protections-heading"
-                className="flex-1"
-              />
-            </div>
+          <div data-grid="who-lists" className={WHO}>
+            {[
+              { id: "ages-heading", ...page.who.ages },
+              { id: "protections-heading", ...page.who.protections },
+            ].map((list) => (
+              <div key={list.id} className={WHO_COLUMN}>
+                <h3 id={list.id} className={ty("heading")}>
+                  {list.title}
+                </h3>
+                <FactList facts={list.facts} labelledBy={list.id} />
+              </div>
+            ))}
           </div>
         </div>
       </Section>

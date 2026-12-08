@@ -299,6 +299,10 @@ export const CHILD_SAFETY_PAGE = {
           body: "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
         },
         {
+          title: "They can withdraw their approval",
+          body: "A parent or guardian who approved can withdraw it at any time from the same link. The account goes back to its Parent Approval screen, and a new link can go only to them.",
+        },
+        {
           title: "If they decline or the link runs out",
           body: "The account stays on its Parent Approval screen, and a new link can be sent from there. After a decline, it can go only to the parent or guardian who declined.",
         },
@@ -310,11 +314,10 @@ export const CHILD_SAFETY_PAGE = {
     },
     protections: {
       title: "Protections for Ages 13 to 17",
-      body: "These apply to every account of 13 to 17.",
       facts: [
         {
-          title: "No messages from adults they don’t follow",
-          body: "An adult can’t start a chat with them unless they follow that adult or share an order with them.",
+          title: "No chats from 18 or older accounts they don’t follow",
+          body: "An account that answered 18 or older can’t start a chat with them unless they follow that account or share an order with them.",
         },
         {
           title: "No group chats from strangers",
@@ -322,7 +325,7 @@ export const CHILD_SAFETY_PAGE = {
         },
         {
           title: "Left out of message search and suggestions",
-          body: "Adults can’t find them by name when starting a message, and they never appear in suggested designers.",
+          body: "An account that answered 18 or older can’t find them by name when starting a message, and they never appear in suggested designers.",
         },
         {
           title: "Stories for followers only",
@@ -428,7 +431,7 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "What you report is kept",
-        body: "When you report something, a copy of what staff need to review it is kept, even if it is deleted afterwards: the reported message and the ones around it, a story’s photo or video, a live stream’s recording when there is one, and the first picture of a post or Reel.",
+        body: "When you report something, a copy of what staff need to review it is kept for up to 30 days, even if it is deleted afterwards: the reported message and the ones around it, a story’s photo or video, a live stream’s recording when there is one, and the first picture of a post or Reel.",
       },
       {
         title: "Every report is reviewed",
@@ -440,7 +443,7 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "We report it to the authorities",
-        body: "We report apparent child sexual abuse material and exploitation to the relevant authorities and child protection organisations as the law requires, and keep what the law asks us to keep.",
+        body: "We report apparent child sexual abuse material and exploitation to the relevant authorities and child protection organisations as the law requires.",
       },
     ] satisfies PublicFact[],
   },

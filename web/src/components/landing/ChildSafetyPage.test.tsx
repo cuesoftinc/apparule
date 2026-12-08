@@ -189,7 +189,8 @@ describe("Apparule Child Safety Standards", () => {
       "reels/presentation/reel_comments_sheet.dart",
     ])
       expect(read(`${lib}/${file}`), file).toMatch(
-        /onLongPress: \(\) => unawaited\(\s+reportComment\(/,
+        // A line the person just sent (content safety branch) has no Report.
+        /onLongPress: (_mine\.contains\(row\)\s+\? null\s+: )?\(\) => unawaited\(\s+reportComment\(/,
       );
     expect(
       read(`${lib}/messaging/presentation/group_info_screen.dart`),
@@ -333,6 +334,19 @@ describe("Apparule Child Safety Standards", () => {
     expect(api("service/glue_agebands.go")).toContain(
       "current == repository.AgeBand13to17 && in.Band == repository.AgeBand18Plus",
     );
+    // The chat and search rules spare only a sender or searcher whose band is
+    // 18_plus, so the page names that answer and never "adults" (an adult who
+    // gave no answer is not held to them).
+    const protections = CHILD_SAFETY_PAGE.who.protections.facts;
+    expect(protections.length).toBe(5);
+    for (const f of protections)
+      expect(`${f.title} ${f.body}`, f.title).not.toMatch(/\badults?\b/i);
+    expect(protections[0].body).toBe(
+      "An account that answered 18 or older can’t start a chat with them unless they follow that account or share an order with them.",
+    );
+    expect(protections[2].body).toMatch(
+      /^An account that answered 18 or older can’t find them by name when starting a message,/,
+    );
   });
 
   it("states the upload check and the staff actions the code has", () => {
@@ -406,7 +420,25 @@ describe("Apparule Child Safety Standards", () => {
       "func (p *Principal) Minor() bool { return p.AgeBand != AgeBand18Plus }",
     );
     expect(PAGE_TEXT).not.toMatch(
-      /(never|not|n[’']t|without|no)\s+(\w+\s+){0,2}answer|unanswered|skip\w* the age|(treated|held|counted) (as|to)( if)?( the)? (under 18|13 to 17)|second account|first sign-in|once per device|this device|every protection for under 18s/i,
+      /(never|not|n[’']t|without|no|until|before)\s+(\w+\s+){0,2}answer|unanswered|skip\w* the age|(treated|held|counted) (as|to)( if)?( the)? (under 18|13 to 17)|second account|first sign-in|once per device|this device|every protection for under 18s/i,
+    );
+    // Only these sentences speak of the age question or an answer to it, and
+    // nothing says whom the protections apply to beyond their title.
+    const asked = PAGE_SENTENCES.filter((line) =>
+      /answer(?!s questions)|age question|\bappl(y|ies) to\b/i.test(line),
+    );
+    expect(asked).toEqual([
+      "The age question has no choice below 13.",
+      "An account that answered 13 to 17 can’t change itself to 18 or older.",
+      "An account that answered 18 or older can’t start a chat with them unless they follow that account or share an order with them.",
+      "An account that answered 18 or older can’t find them by name when starting a message, and they never appear in suggested designers.",
+    ]);
+    expect(Object.keys(CHILD_SAFETY_PAGE.who.protections).sort()).toEqual([
+      "facts",
+      "title",
+    ]);
+    expect(CHILD_SAFETY_PAGE.who.protections.title).toBe(
+      "Protections for Ages 13 to 17",
     );
   });
 
@@ -472,6 +504,17 @@ describe("Apparule Child Safety Standards", () => {
     );
     expect(fact("If they decline or the link runs out")).toContain(
       "it can go only to the parent or guardian who declined",
+    );
+    // The approving link can withdraw the approval at any time: the account is
+    // held again as declined, and only that parent can be asked again.
+    expect(ages).toContain(
+      "If you approve, you can withdraw your approval at any time from the same link.",
+    );
+    expect(ages).toMatch(
+      /func \(s \*Services\) withdrawParentConsent[\s\S]*?SetParentConsentState\(ctx, tx, req\.AccountID, repository\.ParentConsentDeclined\)/,
+    );
+    expect(fact("They can withdraw their approval")).toBe(
+      "A parent or guardian who approved can withdraw it at any time from the same link. The account goes back to its Parent Approval screen, and a new link can go only to them.",
     );
     expect(PAGE_TEXT).not.toMatch(/look around|browse|can’t post, comment/i);
   });
@@ -608,20 +651,54 @@ describe("Apparule Child Safety Standards", () => {
           !/press and hold a message|next to the person/.test(line)),
     );
     expect(whole).toEqual([]);
+    // Only these sentences speak of a chat, a group or a conversation, so no
+    // line can offer a report or a flag of the whole chat or group.
+    const chats = PAGE_SENTENCES.filter((line) =>
+      /\b(chats?|groups?|conversations?|threads?)\b/i.test(line),
+    );
+    expect(chats).toEqual([
+      "No chats from 18 or older accounts they don’t follow",
+      "An account that answered 18 or older can’t start a chat with them unless they follow that account or share an order with them.",
+      "No group chats from strangers",
+      "No one they don’t follow or share an order with can add them to a group chat.",
+      "Under a post or a Reel, or in a live stream’s chat:",
+      "In a chat, press and hold a message and choose Report.",
+      "In a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
+      "In a one-to-one chat, open More options (⋯) and choose Block.",
+    ]);
+    expect(PAGE_TEXT).not.toMatch(
+      /\b(flag|report|send|escalate|raise)\w*\s+(\S+\s+){0,3}(whole|entire|the) (chat|group|conversation)/i,
+    );
   });
 
   it("gives the report's evidence copy no time the hold can't keep", () => {
-    // A dismissal drops the hold, and a later report on the same subject joins
-    // the hold already running, so no report is promised its own days.
+    // A dismissal drops the hold, a later report on the same subject joins the
+    // hold already running, and the sweep deletes every hold at its end with
+    // no way to keep one longer: the page promises at most the hold's days.
     expect(API("service/moderation.go")).toContain(
       "a dismissal also drops the evidence hold",
     );
-    expect(API("repository/report_subjects.go")).toContain(
-      "AND held_until > now())",
+    const subjects = API("repository/report_subjects.go");
+    expect(subjects).toContain("AND held_until > now())");
+    expect(subjects).toContain(
+      "DELETE FROM evidence_hold WHERE held_until < now() RETURNING object_keys",
     );
+    expect(API("sweep/social_retention.go")).toContain(
+      "repository.ExpireEvidence(ctx, tx)",
+    );
+    const days = subjects.match(/const EvidenceHoldDays = (\d+)/)?.[1];
+    expect(days).toBe("30");
     const kept = fact("What you report is kept");
-    expect(kept).toContain("a copy of what staff need to review it is kept");
-    expect(kept).not.toMatch(/\b\d+\s*days?\b|month|week/i);
+    expect(kept).toContain(
+      `a copy of what staff need to review it is kept for up to ${days} days,`,
+    );
+    expect(kept.match(/\b\d+\s*days?\b|month|week|year/gi)).toEqual([
+      `${days} days`,
+    ]);
+    if (!/legal_hold|held_until = .*greatest|extend/i.test(subjects))
+      expect(PAGE_TEXT).not.toMatch(
+        /\bkeep(s|ing)? (what|whatever|everything|it|them|records?|evidence)\b|preserv|retain|as long as (the )?law|the law (asks|requires) us to keep/i,
+      );
   });
 
   it("titles every On This Page row as the section heading it opens", () => {
@@ -750,6 +827,49 @@ describe("Apparule Child Safety Standards", () => {
       expect(title.className, title.textContent ?? "").toContain(
         "text-balance",
       );
+  });
+
+  it("starts the Ages and Protections lists on one shared row", () => {
+    const { container } = render(<ChildSafetyPage />);
+    const grid = container.querySelector('[data-grid="who-lists"]');
+    expect(grid?.className).toContain("min-[744px]:grid-cols-2");
+    const columns = [...(grid?.children ?? [])];
+    expect(columns.length).toBe(2);
+    for (const column of columns) {
+      // A title and its list only: a lead line in one column alone would push
+      // its list below the other's.
+      expect(
+        [...column.children].map((child) => child.tagName),
+        column.textContent ?? "",
+      ).toEqual(["H3", "UL"]);
+      expect(column.className).toContain("grid-rows-subgrid");
+      expect(column.className).toContain("row-span-2");
+    }
+  });
+
+  it("puts the green check on no fact row of the three public pages", () => {
+    // Fact rows hold prohibitions, deleted data and kept records: the neutral
+    // mark, never the check that means granted or done.
+    let rows = 0;
+    for (const Page of [ChildSafetyPage, SupportPage, DeleteAccountPage]) {
+      const { container, unmount } = render(<Page />);
+      expect(
+        container.querySelectorAll(
+          'svg[data-glyph="check-14"], .bg-ln-fits-tint, .text-ln-fits',
+        ).length,
+      ).toBe(0);
+      for (const item of container.querySelectorAll(
+        'ul[data-list="facts"] > li',
+      )) {
+        rows += 1;
+        expect(
+          item.querySelector(':scope > [data-mark="dot"]'),
+          item.textContent ?? "",
+        ).not.toBeNull();
+      }
+      unmount();
+    }
+    expect(rows).toBeGreaterThan(20);
   });
 
   it("names no country, nationality or currency", () => {

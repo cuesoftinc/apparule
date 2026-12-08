@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { CheckMark, Glyph } from "./landing-glyphs";
+import { Glyph } from "./landing-glyphs";
 import { FOCUS, INK, MOTION, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import type { PublicFact, PublicLink } from "./public-pages-content";
@@ -66,6 +66,29 @@ export function Steps({ steps }: { steps: readonly string[] }) {
   );
 }
 
+/** The neutral list mark: a tinted dot. The green check is kept for what is granted or done. */
+function ListMark({
+  pop = false,
+  className,
+}: {
+  pop?: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-mark="dot"
+      data-pop={pop ? "" : undefined}
+      className={clsx(
+        "grid size-6 shrink-0 place-items-center rounded-full bg-ln-accent-tint",
+        className,
+      )}
+    >
+      <span className="size-1.5 rounded-full bg-ln-accent" />
+    </span>
+  );
+}
+
 /** Other places to start inside a card, any one of which is taken: never numbered. */
 export function Options({ options }: { options: readonly string[] }) {
   return (
@@ -75,12 +98,7 @@ export function Options({ options }: { options: readonly string[] }) {
     >
       {options.map((option) => (
         <li key={option} className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="grid size-6 shrink-0 place-items-center rounded-full bg-ln-accent-tint"
-          >
-            <span className="size-1.5 rounded-full bg-ln-accent" />
-          </span>
+          <ListMark />
           <span
             className={clsx(ty("bodyPrimary"), "min-w-0 flex-1 pt-0.5", PROSE)}
           >
@@ -92,7 +110,7 @@ export function Options({ options }: { options: readonly string[] }) {
   );
 }
 
-/** The Trust check rows: a tinted check, a title and its line, hairlines between. */
+/** Fact rows: the neutral list mark, a title and its line, hairlines between. */
 export function FactList({
   facts,
   labelledBy,
@@ -107,6 +125,7 @@ export function FactList({
       as="ul"
       from="left"
       stagger
+      data-list="facts"
       aria-labelledby={labelledBy}
       className={clsx(
         "m-0 flex list-none flex-col rounded-[20px] border border-ln-line bg-ln-raised px-4 py-1",
@@ -121,12 +140,7 @@ export function FactList({
             index > 0 && "border-t border-ln-line",
           )}
         >
-          <span
-            data-pop=""
-            className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-ln-fits-tint"
-          >
-            <CheckMark className="text-ln-fits" />
-          </span>
+          <ListMark pop className="mt-px" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={clsx(ty("bodyStrong"), PROSE)}>{fact.title}</span>
             <span className={clsx(ty("body"), PROSE)}>{fact.body}</span>
