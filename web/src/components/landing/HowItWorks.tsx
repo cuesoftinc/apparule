@@ -19,7 +19,7 @@ import {
   type Phase,
   type Player,
 } from "./device/Recording";
-import { CLIPS, type Clip } from "./landing-clips";
+import { HOW_PHONES, type Clip } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
 import { MEASURE, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
@@ -33,32 +33,12 @@ import { Section, SectionHeader } from "./parts";
 // the centre of the viewport below the nav. A step change cross-fades the
 // screen in 300 ms and turns the step's 2 px rule from the hairline to the
 // accent in 200 ms; no step text is ever dimmed. Under 744 the steps stack,
-// each with its own device under its text. A step whose clip A1 has not
-// recorded yet (stage "pending") keeps the screen of the step before it, and
-// has no device of its own under 744.
+// each with its own device under its text. Every step has its own screen
+// (§1.7 clips 1 to 5, or the clip's picture until A1 records it): five steps,
+// five screens.
 
 /** The clip of each step, in step order (§1.7, clips 1 to 5). */
-export const STEP_CLIPS: readonly Clip[] = [
-  CLIPS.capture,
-  CLIPS.measurements,
-  CLIPS.body,
-  CLIPS["try-on"],
-  CLIPS.request,
-];
-
-const shows = (clip: Clip) => clip.stage !== "pending";
-
-/** The screens the sticky device holds: every step clip with something to show. */
-const SCREENS = STEP_CLIPS.filter(shows);
-
-/** The screen a step shows: its own clip, or the nearest earlier step's while its clip is pending. */
-export function screenOf(step: number): number {
-  for (let s = step; s >= 0; s -= 1) {
-    const index = SCREENS.indexOf(STEP_CLIPS[s]);
-    if (index >= 0) return index;
-  }
-  return 0;
-}
+export const STEP_CLIPS: readonly Clip[] = HOW_PHONES;
 
 /** The height of the sticky device: the frame at the band's single size, plus its 56 px control row. */
 const DEVICE_H = `(var(--ln-device-single) * ${FRAME.height} / ${FRAME.width} + 56px)`;
@@ -127,18 +107,28 @@ interface LayerState {
   press: () => void;
 }
 
-/** One screen of the sticky device: its recording, shown or faded out, playing only while shown. */
+/**
+ * A screen's place in the cross-fade: the incoming screen fades in over the
+ * outgoing one, which stays opaque under it until the fade is done, so the
+ * screen never shows the black behind it mid-fade.
+ */
+type LayerMode = "shown" | "leaving" | "hidden";
+
+const FADE_MS = 300;
+
+/** One screen of the sticky device: its recording or picture, playing only while shown. */
 function Layer({
   clip,
   index,
-  shown,
+  mode,
   report,
 }: {
   clip: Clip;
   index: number;
-  shown: boolean;
+  mode: LayerMode;
   report: (index: number, state: LayerState) => void;
 }) {
+  const shown = mode === "shown";
   const player = useRecording(clip, { active: shown });
   const { phase, press } = player;
   useEffect(() => {
@@ -146,12 +136,15 @@ function Layer({
   }, [report, index, phase, press]);
   return (
     <div
-      data-layer={shown ? "shown" : "hidden"}
+      data-layer={mode}
       data-layer-clip={clip.id ?? undefined}
       aria-hidden={shown ? undefined : true}
       className={clsx(
-        "absolute inset-0 transition-opacity duration-300 ease-standard motion-reduce:transition-none",
-        shown ? "opacity-100" : "opacity-0",
+        "absolute inset-0",
+        shown &&
+          "z-2 opacity-100 transition-opacity duration-300 ease-standard motion-reduce:transition-none",
+        mode === "leaving" && "z-1 opacity-100",
+        mode === "hidden" && "z-0 opacity-0",
       )}
     >
       <Recording player={player} sizes={DEVICE_SIZES.single} />
@@ -159,12 +152,36 @@ function Layer({
   );
 }
 
+/** Which screen shows and which one it is fading in over: set in the render the step changes, so no frame shows the incoming screen alone. */
+function useCrossFade(shownIndex: number) {
+  const [fade, setFade] = useState<{ shown: number; leaving: number | null }>({
+    shown: shownIndex,
+    leaving: null,
+  });
+  if (fade.shown !== shownIndex)
+    setFade({ shown: shownIndex, leaving: fade.shown });
+  useEffect(() => {
+    if (fade.leaving === null) return;
+    const done = window.setTimeout(
+      () => setFade((now) => ({ ...now, leaving: null })),
+      FADE_MS,
+    );
+    return () => window.clearTimeout(done);
+  }, [fade]);
+  return (index: number): LayerMode =>
+    index === shownIndex
+      ? "shown"
+      : index === fade.leaving
+        ? "leaving"
+        : "hidden";
+}
+
 /** The sticky iPhone from 744: one frame, the five steps' screens cross-fading in it, one control for the screen shown. */
 function StepDevice({ active }: { active: number }) {
-  const shownIndex = screenOf(active);
-  const shownClip = SCREENS[shownIndex];
+  const shownClip = STEP_CLIPS[active];
+  const modeOf = useCrossFade(active);
   const [layers, setLayers] = useState<(LayerState | null)[]>(() =>
-    SCREENS.map(() => null),
+    STEP_CLIPS.map(() => null),
   );
   const report = useCallback((index: number, state: LayerState) => {
     setLayers((now) => {
@@ -176,7 +193,7 @@ function StepDevice({ active }: { active: number }) {
       return next;
     });
   }, []);
-  const current = layers[shownIndex];
+  const current = layers[active];
   const screenRef = useRef<HTMLDivElement | null>(null);
   const recorded = shownClip.stage === "recording" && shownClip.id !== null;
   const control: Player | null =
@@ -199,14 +216,14 @@ function StepDevice({ active }: { active: number }) {
       <div
         data-step-screens=""
         data-showing={shownClip.id ?? undefined}
-        className="absolute inset-0"
+        className="absolute inset-0 isolate"
       >
-        {SCREENS.map((clip, index) => (
+        {STEP_CLIPS.map((clip, index) => (
           <Layer
             key={clip.id ?? clip.alt}
             clip={clip}
             index={index}
-            shown={index === shownIndex}
+            mode={modeOf(index)}
             report={report}
           />
         ))}
@@ -243,7 +260,6 @@ export function HowItWorks() {
                   }}
                   data-step={index + 1}
                   data-step-clip={clip.id ?? undefined}
-                  data-step-shows={SCREENS[screenOf(index)].id ?? undefined}
                   data-active={index === active ? "" : undefined}
                   className="flex flex-col min-[744px]:min-h-(--how-step) min-[744px]:justify-center"
                 >
@@ -272,15 +288,13 @@ export function HowItWorks() {
                       {step.body}
                     </p>
                   </Reveal>
-                  {shows(clip) ? (
-                    <Reveal
-                      media
-                      data-step-device=""
-                      className="mt-6 flex justify-center min-[744px]:hidden"
-                    >
-                      <Device clip={clip} size="single" />
-                    </Reveal>
-                  ) : null}
+                  <Reveal
+                    media
+                    data-step-device=""
+                    className="mt-6 flex justify-center min-[744px]:hidden"
+                  >
+                    <Device clip={clip} size="single" />
+                  </Reveal>
                 </li>
               );
             })}
