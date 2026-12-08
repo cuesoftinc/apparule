@@ -24,6 +24,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
@@ -127,6 +128,8 @@ class _HomeList extends ConsumerWidget {
     final feed = ref.watch(homeFeedListProvider(tab));
     final trayEntries = ref.watch(homeStoryTrayProvider).value;
     final tray = <StoryTrayEntry>[...?trayEntries];
+    // Your Story carries the plus only where a story can be made.
+    final addStory = ref.capabilityAllows(Capability.uploadsImages);
     final items = tray
         .map(
           (e) => StoryTrayItem(
@@ -140,6 +143,7 @@ class _HomeList extends ConsumerWidget {
               StoryTrayKind.unseen => StoryRingKind.unseen,
               StoryTrayKind.seen => StoryRingKind.seen,
             },
+            addBadge: addStory,
           ),
         )
         .toList();

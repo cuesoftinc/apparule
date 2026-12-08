@@ -114,6 +114,24 @@ function person(username: string): Person | undefined {
   return PEOPLE.find((x) => x.username === username);
 }
 
+/** A chat member the messages seed knows and the main store has no account
+ * for, as the block route needs them (they can be blocked from a chat). */
+export function messagePerson(
+  username: string,
+):
+  | { id: string; username: string; display_name: string; avatar_url: string }
+  | undefined {
+  const known = person(username);
+  return known
+    ? {
+        id: `acc-${known.username}`,
+        username: known.username,
+        display_name: known.display_name,
+        avatar_url: known.avatar,
+      }
+    : undefined;
+}
+
 function refOf(store: MockStore, username: string): AccountRef {
   const known = person(username);
   if (known) {
@@ -463,6 +481,16 @@ export function inbox(
   const rows = store.chat.conversations
     .filter((c) => viewerMember(c) !== undefined && !c.declined)
     .filter((c) => c.incoming_request === wantRequests)
+    // A direct chat with a blocked account disappears for the pair
+    // (flows/trust-safety.md §3); a group survives.
+    .filter(
+      (c) =>
+        c.kind !== "direct" ||
+        !c.members.some(
+          (m) =>
+            m.username !== VIEWER && store.blockedEither(VIEWER, m.username),
+        ),
+    )
     .map((c) => inboxItem(store, c))
     .filter((x): x is InboxItem => x !== null);
   const all = wantRequests ? rows : [...rows, ...orderRows(store, viewer)];

@@ -344,6 +344,8 @@ func (s *Services) WhyAd(ctx context.Context, p *Principal, serveID string) (*mo
 	return out, nil
 }
 
+// countryNames are how an ad's reason names these countries; every other
+// country reads as CLDR's name (GET /countries), never as a bare code.
 var countryNames = map[string]string{
 	"NG": "Nigeria", "GH": "Ghana", "KE": "Kenya", "ZA": "South Africa", "SN": "Senegal", "CI": "Côte d'Ivoire",
 	"GB": "the United Kingdom", "US": "the United States", "CA": "Canada", "FR": "France", "DE": "Germany",
@@ -360,6 +362,9 @@ func regionName(r model.AdRegion) string {
 	}
 	if n, ok := countryNames[strings.ToUpper(r.Country)]; ok {
 		return n
+	}
+	if c, ok := country(r.Country); ok {
+		return c.Name
 	}
 	return strings.ToUpper(r.Country)
 }

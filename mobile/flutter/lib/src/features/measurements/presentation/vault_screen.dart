@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -21,6 +22,7 @@ import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
@@ -87,6 +89,59 @@ AppHeader _inlineHeader(BuildContext context) => AppHeader(
   onBack: () => _goBack(context),
   backLabel: context.l10n.captureBack,
 );
+
+/// The capture the app kept on the phone because its photos were never
+/// measured (flows/vault.md §1: "1 unsaved capture"): a chip that opens the
+/// capture, which sends the same photos again. Nothing shows without one.
+class _UnsavedCapture extends ConsumerStatefulWidget {
+  const _UnsavedCapture({this.gapBelow = 0});
+
+  /// Space under the chip, kept only while the chip shows.
+  final double gapBelow;
+
+  @override
+  ConsumerState<_UnsavedCapture> createState() => _UnsavedCaptureState();
+}
+
+class _UnsavedCaptureState extends ConsumerState<_UnsavedCapture> {
+  late final CaptureDraftStore _drafts = ref.read(captureDraftStoreProvider);
+  bool _pending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _drafts.revision.addListener(_read);
+    unawaited(_read());
+  }
+
+  @override
+  void dispose() {
+    _drafts.revision.removeListener(_read);
+    super.dispose();
+  }
+
+  Future<void> _read() async {
+    final pending = await _drafts.read() != null;
+    if (mounted && pending != _pending) setState(() => _pending = pending);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_pending) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(
+        top: AppSpaceTokens.s4,
+        bottom: AppSpaceTokens.s4 + widget.gapBelow,
+      ),
+      child: Center(
+        child: AppChip(
+          label: context.l10n.vaultUnsavedCapture,
+          onPressed: () => unawaited(const CaptureRoute().push<void>(context)),
+        ),
+      ),
+    );
+  }
+}
 
 /// The C7 load-error state: recovery copy and a Retry that re-derives the
 /// list (MI-19: errors land on a recovery state).
@@ -303,6 +358,7 @@ class _VaultBody extends ConsumerWidget {
       return Column(
         children: <Widget>[
           _inlineHeader(context),
+          const _UnsavedCapture(),
           Expanded(
             child: EmptyStateBody(
               kind: EmptyStateKind.vault,
@@ -396,13 +452,14 @@ class _VaultBody extends ConsumerWidget {
       ),
       actions: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s8,
         children: <Widget>[
+          const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
           Button(
             label: l10n.vaultRetake,
             expand: true,
             onPressed: () => unawaited(_showCaptureOptionsSheet(context, ref)),
           ),
+          const SizedBox(height: AppSpaceTokens.s8),
           // A-11: share the latest values; a deliberate tap, nothing shares
           // body data by default.
           Button(

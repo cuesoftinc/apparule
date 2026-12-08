@@ -40,7 +40,11 @@ services:
     ports:
       - "9094:9094"
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1",
+        ]
       interval: 10s
       timeout: 10s
       retries: 12
@@ -109,6 +113,9 @@ services:
       BREVO_FROM_NAME: ${BREVO_FROM_NAME:-Apparule}
       # Off unless .env sets it: a stack that logs sign-in codes is local only.
       MAIL_LOG_ONLY: ${MAIL_LOG_ONLY:-}
+      # The store review sign-in, off unless .env sets both (flows/auth.md).
+      REVIEW_SIGNIN_EMAIL: ${REVIEW_SIGNIN_EMAIL:-}
+      REVIEW_SIGNIN_CODE: ${REVIEW_SIGNIN_CODE:-}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
       # Proxies in front of common, so the sign-in limits read the real caller.
       # 0 here: this stack has no proxy and its callers are one machine (every
@@ -189,7 +196,7 @@ services:
     image: cuesoft/apparule-api-segmentation:latest
     ports:
       - "8081:8081"
-    # The trained Anny fit stays outside the image and the repository (ANNY_FIT_MODELS_DIR on the host).
+    # The host's trained Anny fit (ANNY_FIT_MODELS_DIR) is mounted over the pinned files the Anny image carries.
     volumes:
       - ${ANNY_FIT_MODELS_DIR:-${HOME}/work/apparule-ml/models/anny_fit_v1_r3}:/models/anny_fit_v1:ro
     environment:
@@ -234,7 +241,11 @@ services:
       FASHION_REFUSE_MAX: ${FASHION_REFUSE_MAX:-0.30}
       UNSAFE_REFUSE_MIN: ${UNSAFE_REFUSE_MIN:-0.35}
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8084/ready').status==200 else 1)\""]
+      test:
+        [
+          "CMD-SHELL",
+          'python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen(''http://127.0.0.1:8084/ready'').status==200 else 1)"',
+        ]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -367,7 +378,7 @@ services:
           ./jobs stories
           [ $$((i % 5)) -eq 0 ] && ./jobs payments && ./jobs ads_schedule
           [ $$((i % 5)) -eq 0 ] && ./jobs event_reminders
-          [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile
+          [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile && ./jobs parent_consent
           [ $$((i % 1440)) -eq 0 ] && ./jobs retention
           i=$$((i + 1)); sleep 60
         done

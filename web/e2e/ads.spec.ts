@@ -298,7 +298,7 @@ test.describe("new campaign at 1440", () => {
     await page.getByRole("button", { name: "Submit for Review" }).click();
     await page.waitForURL(/\/dashboard\/ads\/camp-\d+\/review/);
     await expect(
-      page.getByRole("heading", { name: "Under review" }),
+      page.getByRole("heading", { name: "Under Review" }),
     ).toBeVisible();
     // The review lands about three seconds after the submit.
     await expect(page.getByRole("heading", { name: "Approved" })).toBeVisible({
@@ -332,7 +332,7 @@ test.describe("new campaign at 1440", () => {
     await page.getByRole("button", { name: "Submit for Review" }).click();
     await page.waitForURL(/\/review/);
     await expect(
-      page.getByRole("heading", { name: "Needs changes" }),
+      page.getByRole("heading", { name: "Needs Changes" }),
     ).toBeVisible({
       timeout: 15_000,
     });
@@ -486,7 +486,7 @@ test.describe("campaign screens at 1440", () => {
     await dialog.getByRole("button", { name: /^Boost for/ }).click();
     await page.waitForURL(/\/dashboard\/ads\/camp-\d+\/review/);
     await expect(
-      page.getByRole("heading", { name: "Under review" }),
+      page.getByRole("heading", { name: "Under Review" }),
     ).toBeVisible();
   });
 
@@ -513,7 +513,7 @@ test.describe("campaign screens at 1440", () => {
     );
     await openAs(page, "/dashboard/ads/camp-ankara-suit/review");
     await expect(
-      page.getByRole("heading", { name: "Under review" }),
+      page.getByRole("heading", { name: "Under Review" }),
     ).toBeVisible();
     expect(await docOverflow(page)).toBeLessThanOrEqual(0);
   });

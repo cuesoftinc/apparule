@@ -165,12 +165,12 @@ func RecipientRows(ctx context.Context, tx pgx.Tx, me, q string, offset, limit i
 	if q == "" {
 		rows, err = tx.Query(ctx, `SELECT `+peerCols+` FROM follow f JOIN designer_profile d ON d.id = f.designer_id
 			JOIN account a ON a.id = d.account_id
-			WHERE f.follower_id = $1::uuid AND a.id <> $1::uuid AND a.suspended_at IS NULL AND a.deletion_state = 'active'
+			WHERE f.follower_id = $1::uuid AND a.id <> $1::uuid AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active'
 				AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1::uuid AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1::uuid))
 			ORDER BY f.created_at DESC, a.id OFFSET $2 LIMIT $3`, me, offset, limit)
 	} else {
 		rows, err = tx.Query(ctx, `SELECT `+peerCols+` FROM account a LEFT JOIN designer_profile d ON d.account_id = a.id
-			WHERE a.id <> $1::uuid AND a.suspended_at IS NULL AND a.deletion_state = 'active'
+			WHERE a.id <> $1::uuid AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active'
 				AND (a.username ILIKE $4 OR a.display_name ILIKE $4 OR d.display_name ILIKE $4)
 				AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1::uuid AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1::uuid))
 			ORDER BY a.username, a.id OFFSET $2 LIMIT $3`, me, offset, limit, "%"+escapeLike(q)+"%")

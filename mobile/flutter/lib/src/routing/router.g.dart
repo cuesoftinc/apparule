@@ -17,6 +17,9 @@ part of 'router.dart';
 /// `refreshListenable` is bound to the session provider, so sign-in and
 /// sign-out re-evaluate the redirect without manual navigation.
 ///
+/// A held account (13 to 17, no parent's approval yet) is kept on its Parent
+/// Approval screen from every route, and leaves it once a parent approves.
+///
 /// A signed-out launch that has not yet left the first-run onboarding
 /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
 /// and the redirect then lands on `/signin`. A signed-in user is never
@@ -34,6 +37,9 @@ final routerProvider = RouterProvider._();
 /// `refreshListenable` is bound to the session provider, so sign-in and
 /// sign-out re-evaluate the redirect without manual navigation.
 ///
+/// A held account (13 to 17, no parent's approval yet) is kept on its Parent
+/// Approval screen from every route, and leaves it once a parent approves.
+///
 /// A signed-out launch that has not yet left the first-run onboarding
 /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
 /// and the redirect then lands on `/signin`. A signed-in user is never
@@ -50,6 +56,9 @@ final class RouterProvider
   /// replacing the legacy push-only Navigator 1.0 chains (CV-7).
   /// `refreshListenable` is bound to the session provider, so sign-in and
   /// sign-out re-evaluate the redirect without manual navigation.
+  ///
+  /// A held account (13 to 17, no parent's approval yet) is kept on its Parent
+  /// Approval screen from every route, and leaves it once a parent approves.
   ///
   /// A signed-out launch that has not yet left the first-run onboarding
   /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
@@ -88,4 +97,4 @@ final class RouterProvider
   }
 }
 
-String _$routerHash() => r'd3b5d5b22b9d4a549687e1f335c2e69a397b0887';
+String _$routerHash() => r'e9387ff963cf32a92f78c81ccd301b28365f1106';

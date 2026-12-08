@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { StoryTrayItem } from "@/models";
 import { storiesRepo } from "@/models/repositories/stories-repo";
 import { onPosted } from "./creator-events";
+import { useOnBlockChange } from "./block-events";
 
 export interface StoryTrayState {
   items: StoryTrayItem[];
@@ -46,6 +47,9 @@ export function useStoryTray() {
     setState((s) => ({ ...s, loading: true, error: false }));
     return load();
   }, [load]);
+
+  // The post-block step: the blocked person's ring leaves at once.
+  useOnBlockChange(() => void load());
 
   /** The viewer finished (or opened) an account's stories: its ring turns grey. */
   const markAccountSeen = useCallback((username: string) => {

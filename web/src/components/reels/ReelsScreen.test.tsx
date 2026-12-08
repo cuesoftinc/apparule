@@ -31,6 +31,13 @@ vi.mock("@/models/repositories/reels-repo", () => ({
     unlikeComment: vi.fn(),
   },
 }));
+const fileReport = vi.fn();
+vi.mock("@/models/repositories/moderation-repo", () => ({
+  moderationRepo: {
+    fileReport: (...a: unknown[]) => fileReport(...a),
+    block: vi.fn(),
+  },
+}));
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     account: { id: "acc-me", username: "kiki.adeyemi", avatar_url: null },
@@ -338,5 +345,39 @@ describe("ReelsScreen actions", () => {
     expect(
       screen.getByRole("group", { name: "Reel actions" }),
     ).toBeInTheDocument();
+  });
+  it("More reports the Reel and offers Block of its designer", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r1" });
+    render(<ReelsScreen />);
+    await screen.findByRole("link", { name: /First Look/ });
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(
+      screen.getByRole("dialog", { name: "Report Reel" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    expect(fileReport).toHaveBeenCalledWith("reel", "r1", "spam", undefined);
+    expect(
+      await screen.findByRole("button", {
+        name: `Block ${fixtureReel.designer.display_name}`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("your own Reel has no More", async () => {
+    list.mockResolvedValue({
+      items: [
+        {
+          ...reel("r1", "First Look"),
+          designer: { ...fixtureReel.designer, username: "kiki.adeyemi" },
+        },
+      ],
+      next_cursor: null,
+    });
+    render(<ReelsScreen />);
+    await screen.findByRole("link", { name: /First Look/ });
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
   });
 });

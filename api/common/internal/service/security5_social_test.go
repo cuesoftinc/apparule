@@ -82,7 +82,7 @@ func TestSecurity5StoryAudienceHoldsOnEveryRoute(t *testing.T) {
 	story := e.story(t, ada, "everyone", 0)
 	e.follow(t, follower, ada)
 	// The designer posted for everyone as an adult and has since set a younger band.
-	e.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, ada.AccountID)
+	e.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, ada.AccountID)
 
 	if got := e.call(t, adult, "GET", "/api/v1/profiles/"+ada.Username+"/stories", nil); got.Status != 404 {
 		t.Fatalf("the surface itself answers %d for a non-follower, the test's premise is wrong", got.Status)

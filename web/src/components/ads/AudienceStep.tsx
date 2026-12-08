@@ -8,11 +8,12 @@ import { useRouter } from "next/navigation";
 import { Select } from "@/components/ui/Select";
 import {
   AGE_RANGES,
-  COUNTRIES,
   STYLE_TAGS,
   useAdDraft,
   useAdEstimate,
 } from "@/controllers/use-ad-draft";
+import { useCountries } from "@/controllers/use-countries";
+import { countryOptions } from "@/models/entities/reference";
 import type { AdAudienceKind } from "@/models/entities/ads";
 import { AdsContinue } from "./AdsContinue";
 import { FieldShell } from "./AdsFields";
@@ -21,6 +22,9 @@ import { Bone } from "./AdsSkeleton";
 import { ChoiceChip } from "./ChoiceChip";
 import { formatReach } from "./ads-format";
 import { stepHref } from "./StepRail";
+
+/** The Location option that names no country: the ad runs everywhere. */
+const EVERYWHERE = "everywhere";
 
 const KINDS: { kind: AdAudienceKind; title: string; body: string }[] = [
   {
@@ -43,6 +47,7 @@ const KINDS: { kind: AdAudienceKind; title: string; body: string }[] = [
 export function AudienceStep() {
   const router = useRouter();
   const { draft, update } = useAdDraft();
+  const countries = useCountries();
   const { state, retry } = useAdEstimate(draft, { needBudget: false });
   const interests = draft.audienceKind === "interests";
   const valid = !interests || draft.styleTags.length > 0;
@@ -129,9 +134,14 @@ export function AudienceStep() {
             <Select
               variant="line"
               aria-label="Location"
-              options={COUNTRIES}
-              value={draft.country}
-              onValueChange={(v) => update({ country: v })}
+              options={[
+                { value: EVERYWHERE, label: "Everywhere" },
+                ...countryOptions(countries, draft.country),
+              ]}
+              value={draft.country || EVERYWHERE}
+              onValueChange={(v) =>
+                update({ country: v === EVERYWHERE ? "" : v })
+              }
             />
           </FieldShell>
           <FieldShell label="Age Range">

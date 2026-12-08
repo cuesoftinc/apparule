@@ -25,12 +25,12 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/reel_video_pool.dart';
-import 'package:apparule/src/features/ads/domain/ads_models.dart';
-import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
@@ -149,6 +149,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   Reel _of(Reel base) => _changed[base.id] ?? base;
 
+  /// Reads the Reel back after a comment, so the rail shows its new count;
+  /// a failed read keeps the count it had.
+  Future<void> _recount(String id) async {
+    try {
+      await _apply((r) => r.reel(id));
+    } on Object {
+      return;
+    }
+  }
+
   Future<Reel> _apply(Future<Reel> Function(ReelRepository r) call) async {
     final updated = await call(ref.read(reelRepositoryProvider));
     if (mounted) setState(() => _changed[updated.id] = updated);
@@ -210,18 +220,27 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         .setFollow(reel.designer, follow: true);
   }
 
-  /// A Reel's ⋯: Report, and Boost Reel on a designer's own Reel.
+  /// A Reel's ⋯: Report on someone else's Reel, and Boost Reel on an
+  /// advertiser's own Reel where the server said this session that promotion
+  /// can be bought; one's own Reel has no ⋯ otherwise (the server refuses a
+  /// report on one's own content, see [_mineOrUnread]), and a ⋯ drawn before
+  /// that changed opens nothing. A block from the report's Sent state drops
+  /// the Reel through the post-block step.
   Future<void> _menu(Reel reel) async {
-    AdViewer? viewer;
+    SignedInViewer? viewer;
     try {
-      viewer = await ref.read(adsViewerProvider.future);
+      viewer = await ref.read(signedInViewerProvider.future);
     } on Object {
       viewer = null;
     }
     if (!mounted) return;
-    final own =
-        viewer != null && viewer.isDesigner && viewer.username == reel.designer;
-    if (own) {
+    final mine = viewer != null && viewer.owns(reel.designer);
+    final report = ref.read(capabilitiesProvider);
+    final buy =
+        report.allows(Capability.adsMedia) &&
+        report.allows(Capability.buyPromotion);
+    if (mine && (!viewer.canAdvertise || !buy)) return;
+    if (mine) {
       final boost = await Sheet.show<bool>(
         context,
         title: 'Reel Options',
@@ -246,6 +265,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       context,
       ReportSubject(ReportSubjectKind.reel, reel.id),
       blockUsername: reel.designer,
+      blockName: reel.displayName,
     );
   }
 
@@ -405,6 +425,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                     reelId: current.id,
                     now: ref.read(clockProvider)(),
                     panel: true,
+                    onCommented: () => unawaited(_recount(current.id)),
                   ),
                 ),
               ),
@@ -495,8 +516,34 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (!_held) unawaited(_play.repeat());
   }
 
+  /// Whether [reel] is, or may be, the viewer's own: true while who is signed
+  /// in is still being read, false once that read failed. An own Reel draws
+  /// no Follow (the server refuses following oneself), and its ⋯ only boosts
+  /// it.
+  static bool _mineOrUnread(Reel reel, AsyncValue<SignedInViewer> viewer) {
+    if (!viewer.hasValue) return !viewer.hasError;
+    return viewer.requireValue.owns(reel.designer);
+  }
+
+  /// An own Reel's ⋯ offers only Boost Reel, so where the viewer cannot
+  /// boost it has no ⋯ at all, and no Reel has one while who is signed in is
+  /// still being read (it could be the viewer's own).
+  static bool _withoutMenu(
+    Reel reel,
+    AsyncValue<SignedInViewer> viewer, {
+    required bool buy,
+  }) {
+    if (!_mineOrUnread(reel, viewer)) return false;
+    final who = viewer.value;
+    return who == null || !(who.canAdvertise && buy);
+  }
+
   Widget _pager(BuildContext context, List<Reel> reels) {
     final l10n = context.l10n;
+    final viewer = ref.watch(signedInViewerProvider);
+    final buy =
+        ref.capabilityAllows(Capability.adsMedia) &&
+        ref.capabilityAllows(Capability.buyPromotion);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncDuration(reels);
@@ -532,8 +579,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             authorImage: seedMediaImageOrNull(reel.avatarAsset),
             caption: reel.caption,
             audioLabel: l10n.reelsOriginalAudio(reel.displayName),
+            // No Follow on an own Reel, or before it is known whose it is.
             following:
-                _followed.contains(reel.designer) || _tab == ReelsTab.following,
+                _followed.contains(reel.designer) ||
+                _tab == ReelsTab.following ||
+                _mineOrUnread(reel, viewer),
             lookLabel: reel.lookLabel,
             likeCount: formatCount(reel.likes),
             commentCount: formatCount(reel.comments),
@@ -590,7 +640,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 return;
               }
               unawaited(
-                showReelCommentsSheet(context, reelId: reel.id, now: now),
+                showReelCommentsSheet(
+                  context,
+                  reelId: reel.id,
+                  now: now,
+                  onCommented: () => unawaited(_recount(reel.id)),
+                ),
               );
             },
             onRepost: () => unawaited(_repost(reel)),
@@ -598,7 +653,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
-            onMenu: () => unawaited(_menu(reel)),
+            onMenu: _withoutMenu(reel, viewer, buy: buy)
+                ? null
+                : () => unawaited(_menu(reel)),
             onToggleSound: () => setState(() => _muted = !_muted),
           ),
         );

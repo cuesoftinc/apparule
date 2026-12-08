@@ -241,7 +241,18 @@ topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists 
 
 The service runs it when `MEASURE_METHOD=anny_fit_v1` (default `mediapipe_2d_v2`): `make up-measure` builds the image with torch and
 Anny (`SEGMENTATION_WITH_ANNY=true`, `requirements-anny.txt`) and mounts the weights from `ANNY_FIT_MODELS_DIR`; the service loads the
-body at start and stops there when the weights are missing. A measured result carries its `method`, and common stores it on the session.
+body at start and stops there when the weights are missing. An image built with `WITH_ANNY=true` (the release image) carries the weights
+pinned by SHA-256 in `anny_fit/weights.py`, fetched at build into `ANNY_FIT_MODELS` and refused on any other hash, and Anny's model cache
+built at build time (`ANNY_CACHE_DIR`). `MODEL_THREADS` sets torch's threads to the service's vCPUs: torch otherwise starts a thread
+per core the host has, not per vCPU of the CPU quota. warp compiles Anny's skinning kernel for a generic x86-64 target, so the kernel the
+image build compiled is the one every host loads (`anny_fit/body.py`). Measured on one amd64 host (homebox, lightly loaded, 8 Dec 2026,
+image of eedcaa61) at staging's size (1 vCPU, 2 GiB, `MODEL_THREADS=1`) on the Cloud Run code path (the fit inside
+`POST /internal/settle`): 4.6 to 5.9 s of service time per capture on a warm instance (84 captures: the 64 held-out synthetic subjects
+and 20 repeats), 5.9 to 8.2 s for a capture measured inside a cold start (20 starts), 4.6 to 8.2 s over all 104; 5.7 to 14.6 s from
+publish to result on a warm instance, 653 MiB peak; a start with the image's files out of the page cache measured its waiting capture and
+opened its port 53 to 100 s after `docker run` (20 starts). Over the 63 of 64 subjects the fit measured, once each, the way the old estimator was
+measured, the fit's mean error is 0.50 cm and 2.7 % of measures are off by more than 2 cm (synthetic Anny bodies, not people). Cloud Run's own vCPU, disk and image pull are not in these figures. A measured result
+carries its `method`, and common stores it on the session.
 
 - **Features** (`anny_fit/features.py`): from each photo's 33 landmarks and person mask, in units of the person's own mask
   height: the landmarks, and the first, central and last run of mask pixels on 56 rows spread over the body and on 54 rows anchored between

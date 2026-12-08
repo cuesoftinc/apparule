@@ -1,8 +1,11 @@
+import 'package:apparule/src/core/data/height_unit_controller.dart'
+    show deviceRegionProvider;
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
@@ -12,12 +15,14 @@ import 'package:apparule/src/features/live_events/presentation/events_screen.dar
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/pump_app.dart';
 import 'live_stubs.dart';
 
@@ -30,6 +35,9 @@ Future<void> _pump(
   bool settle = true,
   DateTime? now,
   SafetyRepositoryFake? safety,
+  Capabilities? capabilities,
+  SignedInViewer? viewer,
+  String? region,
 }) async {
   tester.view
     ..physicalSize = const Size(393, 1400)
@@ -48,7 +56,10 @@ Future<void> _pump(
     liveRepository: live,
     eventRepository: events,
     safetyRepository: safety,
+    signedInViewer: viewer,
     overrides: <Override>[
+      if (capabilities != null) capabilitiesAre(capabilities),
+      if (region != null) deviceRegionProvider.overrideWithValue(region),
       if (now != null)
         clockProvider.overrideWith(
           (ref) =>
@@ -79,6 +90,29 @@ void main() {
       expect(find.text('Fashion Weeks'), findsOneWidget);
       expect(find.text('Africa Fashion Week one'), findsOneWidget);
       expect(find.text('Ankara Fittings Live'), findsNWidgets(3));
+    });
+
+    testWidgets('with live off there is no Live Now or Upcoming chip', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[
+          aStream('a'),
+          aStream('b', state: LiveState.upcoming, startsAt: day),
+          aStream('c', state: LiveState.replay),
+        ];
+      await _pump(
+        tester,
+        const RunwaysScreen(),
+        live,
+        StubEvents(),
+        capabilities: const Capabilities(live: false),
+      );
+      expect(tester.widget<ChipRow>(find.byType(ChipRow)).labels, <String>[
+        'All',
+        'Replays',
+      ]);
+      expect(find.text('Ankara Fittings Live'), findsOneWidget);
     });
 
     testWidgets('a chip narrows the page to one kind of stream', (
@@ -246,6 +280,19 @@ void main() {
       expect(find.text('Host'), findsOneWidget);
     });
 
+    // events.go eventStaffOrDesigner: staff host events without a designer
+    // profile.
+    testWidgets('a staff account sees Host', (tester) async {
+      await _pump(
+        tester,
+        const EventsScreen(),
+        StubLive(),
+        StubEvents()..list = <Event>[event('e1')],
+        viewer: _viewer(designer: false, staff: true),
+      );
+      expect(find.text('Host'), findsOneWidget);
+    });
+
     testWidgets('a city chip filters and an empty filter can be cleared', (
       tester,
     ) async {
@@ -315,6 +362,24 @@ void main() {
       final own = StubEvents()..list = <Event>[event('e2', isHost: true)];
       await _pump(tester, const EventScreen(id: 'e2'), StubLive(), own);
       expect(find.bySemanticsLabel('More'), findsNothing);
+    });
+
+    testWidgets('with live off a live event offers the other events', (
+      tester,
+    ) async {
+      final events = StubEvents()
+        ..list = <Event>[event('e1', status: EventStatus.live, liveId: 's1')];
+      await _pump(
+        tester,
+        const EventScreen(id: 'e1'),
+        StubLive(),
+        events,
+        capabilities: const Capabilities(live: false),
+      );
+      expect(find.text('Watch Live'), findsNothing);
+      expect(find.text('Live now'), findsNothing);
+      expect(find.textContaining('Live now'), findsNothing);
+      expect(find.text('Find Other Events'), findsOneWidget);
     });
 
     testWidgets('a live event offers Watch Live', (tester) async {
@@ -404,6 +469,150 @@ void main() {
       expect(events.calls.where((c) => c.startsWith('create')), isEmpty);
     });
 
+    testWidgets('a staff account with no designer profile gets the form', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        StubEvents(),
+        viewer: _viewer(designer: false, staff: true),
+      );
+      expect(find.text('Events are for designers'), findsNothing);
+      expect(find.text('Publish Event'), findsOneWidget);
+      expect(find.text('Location'), findsOneWidget);
+    });
+
+    // events.go checkEventWrite (D72): a host designer under 18 sets no
+    // venue, so the event is online.
+    testWidgets('a designer under 18 publishes an online event', (
+      tester,
+    ) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        events,
+        viewer: _viewer(designer: true, adult: false),
+        now: DateTime(2026, 12, 6, 12),
+      );
+      expect(
+        find.text(
+          'Events by accounts under 18 are held online, with no venue.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(EditableText), findsOneWidget);
+      await tester.enterText(find.byType(EditableText).at(0), 'Ankara Night');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish Event'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(events.calls, contains('create Ankara Night'));
+      expect(events.created!['online'], isTrue);
+      expect(events.created!['venue'], '');
+      expect(events.created!['country'], '');
+    });
+
+    testWidgets('a venue with no city says what to fix and keeps the form', (
+      tester,
+    ) async {
+      final events = StubEvents();
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        events,
+        viewer: _viewer(designer: true),
+        now: DateTime(2026, 12, 6, 12),
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Ankara Night');
+      await tester.enterText(find.byType(EditableText).at(1), 'Landmark');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish Event'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Add the venue and city, as Venue, City.'),
+        findsWidgets,
+      );
+      expect(events.calls.where((c) => c.startsWith('create')), isEmpty);
+      expect(find.text('Landmark'), findsOneWidget);
+    });
+
+    testWidgets("an adult's venue carries the account's own country", (
+      tester,
+    ) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        events,
+        viewer: _viewer(designer: true),
+        now: DateTime(2026, 12, 6, 12),
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Kente Night');
+      await tester.enterText(find.byType(EditableText).at(1), 'Hall 2, Accra');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish Event'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(events.created!['online'], isFalse);
+      expect(events.created!['venue'], 'Hall 2');
+      expect(events.created!['city'], 'Accra');
+      expect(events.created!['country'], 'GH');
+    });
+
+    testWidgets("with no profile country the venue takes the phone's region", (
+      tester,
+    ) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        events,
+        viewer: _viewer(designer: true, country: ''),
+        region: 'KE',
+        now: DateTime(2026, 12, 6, 12),
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Kitenge Night');
+      await tester.enterText(
+        find.byType(EditableText).at(1),
+        'Sarit Centre, Nairobi',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish Event'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(events.created!['online'], isFalse);
+      expect(events.created!['country'], 'KE');
+    });
+
+    testWidgets("the account's own country wins over the phone's region", (
+      tester,
+    ) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        events,
+        viewer: _viewer(designer: true),
+        region: 'KE',
+        now: DateTime(2026, 12, 6, 12),
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Kente Night');
+      await tester.enterText(find.byType(EditableText).at(1), 'Hall 2, Accra');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish Event'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(events.created!['country'], 'GH');
+    });
+
     testWidgets('a valid form publishes the event', (tester) async {
       final events = StubEvents()..list = <Event>[event('made')];
       await _pump(
@@ -478,3 +687,19 @@ void main() {
     });
   });
 }
+
+/// A signed-in account from `/me`, in Ghana unless [country] says otherwise.
+SignedInViewer _viewer({
+  required bool designer,
+  bool adult = true,
+  bool staff = false,
+  String country = 'GH',
+}) => SignedInViewer(
+  id: 'acct-kofi',
+  username: 'kofi.mensah',
+  displayName: 'Kofi Mensah',
+  isDesigner: designer,
+  isAdult: adult,
+  isStaff: staff,
+  country: country,
+);

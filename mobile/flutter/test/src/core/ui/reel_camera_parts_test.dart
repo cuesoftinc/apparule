@@ -333,6 +333,47 @@ void main() {
           expect(find.text('0:07 / 1:30'), findsOneWidget);
         });
 
+        testWidgets(
+          'CameraChrome leaves out a tool or flip that does nothing',
+          (tester) async {
+            await pump(
+              tester,
+              SizedBox(
+                width: 393,
+                height: 852,
+                child: CameraChrome(
+                  kind: CameraChromeKind.story,
+                  shutter: AppShutterButton(
+                    onPressed: () {},
+                    semanticLabel: 'Record',
+                  ),
+                  tools: <CreatorToolSpec>[
+                    const CreatorToolSpec(
+                      icon: Icons.timer,
+                      label: 'Timer',
+                      onPressed: null,
+                    ),
+                    CreatorToolSpec(
+                      icon: Icons.flash_on,
+                      label: 'Flash',
+                      onPressed: () {},
+                    ),
+                  ],
+                  modes: const <String>['Story'],
+                  selectedMode: 0,
+                  onMode: (_) {},
+                  onClose: () {},
+                  onFlip: null,
+                  onGallery: () {},
+                ),
+              ),
+            );
+            expect(find.bySemanticsLabel('Flash'), findsOneWidget);
+            expect(find.bySemanticsLabel('Timer'), findsNothing);
+            expect(find.bySemanticsLabel('Flip camera'), findsNothing);
+          },
+        );
+
         testWidgets('Shutter kinds draw', (tester) async {
           for (final kind in ShutterKind.values) {
             await pump(

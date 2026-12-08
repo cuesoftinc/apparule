@@ -22,6 +22,19 @@ vi.mock("@/models/repositories/live-repo", () => ({
   },
   followRepo: { follow: (...a: unknown[]) => follow(...a), unfollow: vi.fn() },
 }));
+const fileReport = vi.fn();
+vi.mock("@/models/repositories/moderation-repo", () => ({
+  moderationRepo: {
+    fileReport: (...a: unknown[]) => fileReport(...a),
+    block: vi.fn(),
+  },
+}));
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({
+    status: "signed_in",
+    account: { username: "kiki.adeyemi", display_name: "Kiki Adeyemi" },
+  }),
+}));
 const back = vi.fn();
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -280,5 +293,114 @@ describe("LiveViewerScreen", () => {
     expect(await screen.findByText("Couldn't load this live")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Try Again" }));
     expect(await screen.findByTestId("live-card")).toBeVisible();
+  });
+  it("More reports the live stream, then offers Block of the host", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r1" });
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(
+      screen.getByRole("dialog", { name: "Report Live Stream" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    expect(fileReport).toHaveBeenCalledWith(
+      "live",
+      "live-1",
+      "spam",
+      undefined,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Block Atelier Zainab" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a viewer's chat line is reported as a live comment; the host's is not", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r2" });
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    expect(
+      screen.queryByRole("button", { name: "Report Atelier Zainab's comment" }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Report House of Adé's comment" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Report Comment" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Hate or harassment" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    expect(fileReport).toHaveBeenCalledWith(
+      "live",
+      "live_comment:c1",
+      "harassment",
+      undefined,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Block House of Adé" }),
+    ).toBeInTheDocument();
+  });
+
+  it("Report then Block on the stream leaves the room, as Block does", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r3" });
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Block Atelier Zainab" }),
+    );
+    await userEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Block Atelier Zainab?" }),
+      ).getByRole("button", { name: "Block Atelier Zainab" }),
+    );
+    await waitFor(() =>
+      expect(back.mock.calls.length + push.mock.calls.length).toBe(1),
+    );
+  });
+
+  it("blocking a commenter takes their lines out of the chat at once", async () => {
+    fileReport.mockReset().mockResolvedValue({ id: "r4" });
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    expect(
+      screen.getByRole("button", { name: "Report House of Adé's comment" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Report House of Adé's comment" }),
+    );
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Hate or harassment" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Block House of Adé" }),
+    );
+    await userEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Block House of Adé?" }),
+      ).getByRole("button", { name: "Block House of Adé" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", {
+          name: "Report House of Adé's comment",
+        }),
+      ).toBeNull(),
+    );
+    expect(back).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 });

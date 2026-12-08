@@ -150,6 +150,19 @@ class AnnyFit:
             self._cfg = RefineConfig()
         return self._cfg
 
+    def warm(self) -> None:
+        """Builds the body model and poses it once forward and backward, as the refinement does: warp compiles the skinning kernel on
+        first use, or loads it from its cache (WARP_CACHE_PATH, filled by the image build), at the start and not in the first capture."""
+        import torch
+
+        from anny_fit.body import ARM_BONES
+        from anny_fit.tape import shape_kwargs
+
+        shape = shape_kwargs(self.builder.phenotype("women", {k: 0.5 for k in FITTED}))
+        arms = torch.zeros(1, 1, len(ARM_BONES), 3, requires_grad=True)
+        self.model.forward(shape, arms)["vertices"].sum().backward()
+        _ = self.refine_config
+
     # -- the learned part ---------------------------------------------------
 
     def predict(self, raw: np.ndarray, height_cm: float, sex: str) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:

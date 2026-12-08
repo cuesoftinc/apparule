@@ -1,7 +1,9 @@
+import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -121,25 +123,27 @@ void main() {
         final title = tester.getRect(find.text('Body Capture'));
         expect(title.center.dx, closeTo(window.width / 2, 1));
 
+        // C84: the camera reaches the page margin; in landscape the step,
+        // tips and controls stand in the pane beside it.
+        final margin = AdaptiveMetrics.pageMargin(window.width);
         final card = tester.getRect(find.byType(CaptureOverlay));
-        expect(card.width / card.height, closeTo(0.77, 0.005));
-        if (window == _mini) {
-          expect(card.width, closeTo(560, 0.5));
-          expect(card.height, closeTo(727, 1));
-          expect(card.center.dx, closeTo(window.width / 2, 0.5));
-        } else if (window == _eleven) {
-          expect(card.width, closeTo(600, 0.5));
-          expect(card.height, closeTo(778, 2));
-          expect(card.center.dx, closeTo(window.width / 2, 0.5));
+        expect(card.left, closeTo(margin, 0.5));
+        final timer = tester.getRect(find.text('Timer 5s'));
+        expect(timer.right, greaterThan(window.width - margin - 16));
+        if (window.height > window.width) {
+          expect(card.width, closeTo(window.width - 2 * margin, 0.5));
+          expect(card.height, greaterThan(card.width * 0.9));
+          final tips = tester.getRect(find.text('Use a plain wall'));
+          expect(tips.top, greaterThan(card.bottom));
         } else {
-          expect(card.right, lessThan(window.width - 340 + 1));
-          expect(card.center.dx, closeTo((window.width - 340) / 2, 1));
+          final pane = AdaptiveMetrics.sidePaneWidth(window.width);
+          expect(card.right, closeTo(window.width - pane, 0.5));
           final step = tester.getRect(find.text('Step 1 of 2 · Front Photo'));
-          expect(step.left, greaterThan(window.width - 340));
+          expect(step.left, greaterThan(window.width - pane));
           final tips = tester.getRect(find.text('Stand 2–3 m away'));
-          expect(tips.left, greaterThan(window.width - 340));
+          expect(tips.left, greaterThan(window.width - pane));
           final shutter = tester.getRect(find.bySemanticsLabel('Take Photo'));
-          expect(shutter.center.dx, closeTo(window.width - 170, 1));
+          expect(shutter.left, greaterThan(window.width - pane));
         }
         expect(tester.takeException(), isNull);
       });
@@ -190,7 +194,9 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      _ipad('the height page is one centred column', (tester) async {
+      _ipad('the height page is the photo beside or above the form', (
+        tester,
+      ) async {
         await _open(
           tester,
           window,
@@ -203,14 +209,17 @@ void main() {
         await _shoot(tester);
         expect(find.text('Your Height'), findsOneWidget);
         expect(find.byType(AppSideRail), findsNothing);
-        final width = AdaptiveMetrics.columnWidth(window.width, 0);
-        final header = tester.getRect(find.byType(AppHeader));
-        expect(header.width, closeTo(width, 0.5));
-        expect(header.center.dx, closeTo(window.width / 2, 0.5));
+        final media = tester.getRect(find.byKey(AdaptiveFormPage.mediaKey));
+        if (window.height > window.width) {
+          expect(media.width, closeTo(window.width, 0.5));
+        } else {
+          expect(media.left, 0);
+          expect(media.height, closeTo(window.height, 0.5));
+        }
         expect(tester.takeException(), isNull);
       });
 
-      _ipad('the photo check is one centred column, retake and swipe', (
+      _ipad('the photo check fills the window, retake and swipe', (
         tester,
       ) async {
         await _open(
@@ -221,11 +230,12 @@ void main() {
         await _toPhotoCheck(tester);
         expect(find.byType(PhotoCheckView), findsOneWidget);
         expect(find.byType(AppSideRail), findsNothing);
-        final header = tester.getRect(find.byType(AppHeader));
-        expect(
-          header.width,
-          closeTo(AdaptiveMetrics.columnWidth(window.width, 0), 0.5),
-        );
+        // The two photos large: across the width in portrait, the left of
+        // the window in landscape.
+        final margin = AdaptiveMetrics.pageMargin(window.width);
+        final photo = tester.getRect(find.byType(AppPhotoSlot).first);
+        expect(photo.left, closeTo(margin, 0.5));
+        expect(photo.height, greaterThan(186));
         await tester.drag(
           find.descendant(
             of: find.byType(PhotoCheckView),
@@ -268,9 +278,10 @@ void main() {
         } else {
           expect(find.text('Your 3D Body'), findsNothing);
           expect(find.text('From Your 2 Photos'), findsOneWidget);
-          final width = AdaptiveMetrics.columnWidth(window.width, 95);
-          expect(header.width, closeTo(width, 0.5));
-          expect(header.center.dx, closeTo(window.width / 2, 0.5));
+          // The list fills the region beside the rail to the page margin.
+          final margin = AdaptiveMetrics.pageMargin(window.width);
+          expect(header.right, closeTo(window.width - margin + 20, 0.5));
+          expect(header.left, closeTo(95 + margin - 20, 0.5));
         }
         expect(tester.takeException(), isNull);
       });
@@ -339,12 +350,10 @@ void main() {
         expect(find.byType(Sheet), findsNothing);
 
         if (window == _landscape) {
-          await tester.tap(find.text('Side').first);
-          await tester.pump();
-          await tester.tap(find.text('Back').first);
-          await tester.pump();
-          await tester.tap(find.text('Front').first);
-          await tester.pump();
+          // The body beside the results has no rendered views yet, so it
+          // draws no Front, Side, Back switch over empty slots.
+          expect(find.text('Side'), findsNothing);
+          expect(find.text('Back'), findsNothing);
         }
         expect(tester.takeException(), isNull);
       });

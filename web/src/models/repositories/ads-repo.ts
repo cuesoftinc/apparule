@@ -19,11 +19,17 @@ const idempotencyKey = () =>
   `ads-${Date.now().toString(36)}-${(keyCounter += 1).toString(36)}`;
 
 export const adsRepo = {
-  /** GET /ads/rate-card */
-  rateCard: (currency?: string) =>
-    apiFetch<AdRateCard>(
-      `/v1/ads/rate-card${currency ? `?currency=${currency}` : ""}`,
-    ),
+  /**
+   * GET /ads/rate-card. With no currency the card is in the account's own
+   * currency, else that of `region` (the viewer's own); none is assumed.
+   */
+  rateCard: (currency?: string, region?: string | null) => {
+    const query = new URLSearchParams();
+    if (currency) query.set("currency", currency);
+    else if (region) query.set("region", region);
+    const text = query.toString();
+    return apiFetch<AdRateCard>(`/v1/ads/rate-card${text ? `?${text}` : ""}`);
+  },
 
   /** POST /ads/estimate */
   estimate: (body: AdEstimateRequest) =>

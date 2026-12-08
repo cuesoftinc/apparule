@@ -185,6 +185,8 @@ class MeasurementRepositoryFake
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
   }) async {
     maybeFailNext();
     await _ensureVault();
@@ -251,6 +253,13 @@ class MeasurementRepositoryFake
     final saved = pending.copyWith(status: SessionStatus.complete);
     vault.insert(0, saved);
     return saved;
+  }
+
+  /// The fake never stops waiting on a session, so there is none to resume.
+  @override
+  Future<MeasurementSession> resumeCapture(String sessionId) async {
+    maybeFailNext();
+    throw const CaptureUnavailableException('gone', CaptureProblem.measuring);
   }
 
   @override

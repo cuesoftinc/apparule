@@ -17,6 +17,7 @@ import type {
 import { ApiError } from "@/lib/api";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
+import { useOnBlockChange } from "./block-events";
 
 export type ProfileLoadError = "not_found" | "failed";
 
@@ -107,6 +108,9 @@ export function usePublicProfile(username: string) {
     setLooksFailed(false);
     setAttempt((n) => n + 1);
   }, []);
+
+  // The post-block step: a blocked profile reads as unavailable.
+  useOnBlockChange(() => setAttempt((n) => n + 1));
 
   /** Re-read the header counts without a loading state (after a list follow). */
   const refresh = useCallback(async () => {
@@ -201,6 +205,9 @@ export function useProfileTiles(
     tiles: ProfileTileData[] | null;
   } | null>(null);
   const wanted = enabled && tab !== "looks";
+  // A block or unblock re-reads the tab: the server drops the blocked pair's
+  // Reels and reposted looks.
+  useOnBlockChange(() => setAttempt((n) => n + 1));
 
   useEffect(() => {
     if (!wanted) return;

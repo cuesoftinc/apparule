@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
+import { profileAddress } from "@/lib/profile-address";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
@@ -19,7 +20,6 @@ import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 
 const BIO_MAX = 300;
-const PROFILE_HOST = "apparule.cuesoft.io";
 
 export function EditProfilePane() {
   const { account, loading, error, reload, updateAccount } = useSettingsData();
@@ -120,7 +120,7 @@ export function EditProfilePane() {
           </LineField>
           <LineField
             label="Username"
-            helper={`${PROFILE_HOST}/${shownUsername}`}
+            helper={profileAddress(shownUsername)}
             error={problem?.includes("username") ? problem : undefined}
           >
             {({ id, describedBy }) => (

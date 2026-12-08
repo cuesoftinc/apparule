@@ -7,8 +7,14 @@ the default topology only (ruling C5): never smplx or smpl.
 import anny
 import numpy as np
 import torch
+import warp
 
 from benchmark.synth.anny_body import JOINT_BONES, AnnyBodies
+
+# Under warp's default -march=native its CPU kernel cache is keyed by the host's CPU features, so the skinning kernel the image build
+# compiles would be compiled again on Cloud Run's CPU at every cold start. Without it the key is only LLVM's version and the target
+# triple, the same on every x86-64 host (20 skinning passes: 0.71 s against 0.68 s native).
+warp.config.cpu_compiler_flags = " ".join(f for f in (warp.config.cpu_compiler_flags or "").split() if f != "-march=native")
 
 PHENOTYPES = ("gender", "age", "muscle", "weight", "height", "proportions", "cupsize", "firmness")
 RACES = ("african", "asian", "caucasian")

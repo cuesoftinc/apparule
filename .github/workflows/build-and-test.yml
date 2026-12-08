@@ -39,6 +39,8 @@ jobs:
           filters: |
             mobile:
               - 'mobile/**'
+              # The store feature graphic's words (test/store/store_graphics_test.dart).
+              - 'web/src/components/landing/landing-content.ts'
               - '.github/workflows/build-and-test.yml'
             body3d:
               - 'api/segmentation/body3d/**'
@@ -54,7 +56,7 @@ jobs:
               - '.github/workflows/build-and-test.yml'
 
   release-identity:
-    name: release · DD_VERSION on every deploy
+    name: release · DD_VERSION and Artifact Registry on every deploy
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -63,6 +65,32 @@ jobs:
 
       - name: Check deploy statements
         run: make check-dd-version
+
+      - name: Check deploy images
+        run: make check-deploy-registry
+
+      - name: Test deploy scripts
+        run: make test-deploy-scripts
+
+      - name: Check the production release trigger
+        run: make check-production-release
+
+      - name: Test production release scripts
+        run: make test-production-release-scripts
+
+  credential-scripts:
+    name: scripts · no secret in a command's arguments
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check scripts pass no secret as an argument
+        run: make check-secret-args
+
+      - name: Run the credential scripts against stub curl, gcloud and psql
+        run: make test-credential-scripts
 
   common:
     name: api/common · vet + test + build

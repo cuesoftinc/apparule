@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider, themeInitScript } from "@/design/ThemeProvider";
 import { AuthProvider } from "@/auth/AuthContext";
 import SkipLink from "@/components/ui/SkipLink";
+import { ToastProvider } from "@/components/dashboard/toast-context";
 import {
   CUESOFT_URL,
   SITE_DESCRIPTION,
@@ -97,7 +98,10 @@ export default function RootLayout({
             route's single <main id="main">. */}
         <SkipLink />
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {/* One toast host for every route: a toast survives a route change. */}
+            <ToastProvider>{children}</ToastProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

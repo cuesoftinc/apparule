@@ -24,6 +24,11 @@ import {
 } from "@/auth/sso";
 import { ApiError } from "@/lib/api";
 import { Spinner } from "@/components/ui/Spinner";
+import {
+  clearReturnPath,
+  DEFAULT_RETURN_PATH,
+  readReturnPath,
+} from "@/lib/return-path";
 
 const CONTRACT_ERROR =
   "This sign-in response is invalid or no longer supported. Please start sign-in again.";
@@ -40,6 +45,7 @@ export default function AuthCallbackPage() {
   const startedRef = useRef(false);
   const recoveryRef = useRef<Recovery>({ kind: "restart" });
   const providerRef = useRef<SsoProvider>("google");
+  const returnRef = useRef<string>(DEFAULT_RETURN_PATH);
   const [error, setError] = useState<string | null>(null);
   const [retryLabel, setRetryLabel] = useState("Start sign-in again");
 
@@ -66,7 +72,8 @@ export default function AuthCallbackPage() {
           });
           return;
         }
-        router.replace("/dashboard");
+        clearReturnPath();
+        router.replace(returnRef.current);
       } catch (reason) {
         const retryable =
           (reason instanceof ApiError && reason.status >= 500) ||
@@ -87,6 +94,7 @@ export default function AuthCallbackPage() {
 
     queueMicrotask(() => {
       providerRef.current = readSsoProvider();
+      returnRef.current = readReturnPath();
       const { hash, search, pathname } = window.location;
       try {
         window.history.replaceState(window.history.state, "", pathname);

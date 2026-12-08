@@ -14,7 +14,7 @@ const AnonymousViewer = "00000000-0000-0000-0000-000000000000"
 // publicAuthor is what a designer's account must be for anyone to read its
 // posts without signing in: active, not on its way out, not private. a is the
 // account of the post's designer.
-const publicAuthor = `a.suspended_at IS NULL AND a.deletion_state = 'active' AND NOT a.is_private`
+const publicAuthor = `a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active' AND NOT a.is_private`
 
 // PublicPostKind is the kind of a post anyone may read without signing in
 // (the one rule: ready, not hidden by moderation, a public author), or

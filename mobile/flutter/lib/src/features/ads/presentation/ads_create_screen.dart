@@ -1,7 +1,12 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/form_page.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -12,12 +17,15 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
@@ -30,10 +38,15 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,8 +54,8 @@ import 'package:material_ui/material_ui.dart';
 /// The own posts a campaign can promote.
 final FutureProvider<List<Post>> adsOwnPostsProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
-      final viewer = await ref.watch(adsViewerProvider.future);
-      if (!viewer.isDesigner) return const <Post>[];
+      final viewer = await ref.watch(signedInViewerProvider.future);
+      if (!viewer.canAdvertise) return const <Post>[];
       return ref.watch(postRepositoryProvider).postsBy(viewer.username);
     });
 
@@ -70,38 +83,11 @@ const List<String> _interests = <String>[
   'Streetwear',
 ];
 
-const List<(String, String)> _countries = <(String, String)>[
-  ('NG', 'Nigeria'),
-  ('GH', 'Ghana'),
-  ('KE', 'Kenya'),
-  ('ZA', 'South Africa'),
-  ('GB', 'United Kingdom'),
-  ('US', 'United States'),
-];
-
 const List<(String, String)> _ctas = <(String, String)>[
   ('view_look', 'Shop the Look'),
   ('request_look', 'Request This Look'),
   ('view_profile', 'View Profile'),
 ];
-
-const List<CurrencyChoice> _currencyChoices = <CurrencyChoice>[
-  CurrencyChoice(currency: 'NGN', name: 'Naira'),
-  CurrencyChoice(currency: 'USD', name: 'Dollar'),
-  CurrencyChoice(currency: 'GBP', name: 'Pound'),
-  CurrencyChoice(currency: 'EUR', name: 'Euro'),
-  CurrencyChoice(currency: 'GHS', name: 'Cedi'),
-  CurrencyChoice(currency: 'KES', name: 'Shilling'),
-  CurrencyChoice(currency: 'ZAR', name: 'Rand'),
-];
-
-/// The currency's name as the picker shows it, or its symbol when unnamed.
-String _currencyName(String code) => _currencyChoices
-    .firstWhere(
-      (c) => c.currency == code,
-      orElse: () => CurrencyChoice(currency: code, name: currencySymbol(code)),
-    )
-    .name;
 
 /// New Campaign: four steps in one screen. Creative (a post of yours, or a
 /// photo for a story ad, a headline and a button), Audience (everyone,
@@ -121,6 +107,7 @@ class AdsCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
+  bool _pickingCountry = false;
   static const int _steps = 4;
   static const String _stepLabels =
       'Creative|Audience|Budget and Dates|Review and Pay';
@@ -135,13 +122,29 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   String? _mediaId;
   String? _mediaPath;
   double? _uploadProgress;
+
+  /// The safety check is starting after a quiet spell; the photo goes again.
+  bool _safetyStarting = false;
   final TextEditingController _headline = TextEditingController();
   String _cta = 'view_look';
-  AudienceDraft _audience = const AudienceDraft(
+  late AudienceDraft _audience = AudienceDraft(
     kind: AdAudience.interests,
-    styleTags: <String>['Ankara'],
+    styleTags: const <String>['Ankara'],
+    country: _ownCountry(ref.read(accountCountryProvider)),
   );
-  String _currency = 'NGN';
+
+  /// Set once the advertiser picks a Location; the account's country then
+  /// no longer moves it.
+  bool _countryPicked = false;
+
+  /// The account's own country, else the phone's region; null (everywhere)
+  /// when neither is known.
+  String? _ownCountry(String? account) =>
+      account ?? ref.read(deviceRegionProvider)?.toUpperCase();
+
+  /// The rate card's currency; empty until the card arrives (the API answers
+  /// the advertiser's own currency when ads are priced in it).
+  String _currency = '';
   final TextEditingController _budget = TextEditingController();
   int? _budgetMinor;
   late DateTime _start = _defaultStart();
@@ -166,7 +169,14 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     super.initState();
     _headline.addListener(() => setState(() {}));
     if (widget.editId == null) {
-      unawaited(_loadCard(_currency));
+      // The account's own country once it loads, until a Location is picked.
+      ref.listenManual<String?>(accountCountryProvider, (_, account) {
+        final country = _ownCountry(account);
+        if (_countryPicked || _audience.country == country) return;
+        setState(() => _audience = _audience.copyWith(country: country));
+        _scheduleAudienceSize();
+      });
+      unawaited(_loadCard(null));
       _scheduleAudienceSize();
     } else {
       _loadingEdit = true;
@@ -222,26 +232,37 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     super.dispose();
   }
 
-  Future<void> _loadCard(String currency) async {
+  Future<void> _loadCard(String? currency) async {
     try {
       final card = await ref
           .read(adsRepositoryProvider)
-          .rateCard(currency: currency);
+          .rateCard(currency: currency, region: ref.read(deviceRegionProvider));
       if (!mounted) return;
       setState(() {
         _card = card;
+        _currency = card.currency;
+        // No currency of the advertiser's own: they choose one first.
+        if (card.currency.isEmpty) return;
         if (_budgetMinor == null) {
           _budgetMinor = card.minimumMinor;
-          _budget.text = _fieldAmount(card.minimumMinor, currency);
+          _budget.text = _fieldAmount(card.minimumMinor, card.currency);
         }
       });
-      _scheduleEstimate();
+      if (card.currency.isNotEmpty) _scheduleEstimate();
     } on Object {
       // The Budget step reports a missing rate card.
     }
   }
 
   String get _stepTitle => _stepLabels.split('|')[_step];
+
+  /// The audience country's name, its code until the names arrive, or
+  /// Everywhere when the ad names no country.
+  String _countryName(String? code) {
+    if (code == null) return 'Everywhere';
+    return countryByCode(ref.watch(countriesProvider).value, code)?.name ??
+        code;
+  }
 
   int get _days => _end.difference(_start).inDays.clamp(1, 30);
 
@@ -258,7 +279,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   bool get _budgetReady {
     final minor = _budgetMinor;
     final card = _card;
-    return minor != null && card != null && minor >= card.minimumMinor;
+    return minor != null &&
+        card != null &&
+        card.currency.isNotEmpty &&
+        minor >= card.minimumMinor;
   }
 
   void _scheduleAudienceSize() {
@@ -284,7 +308,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   void _scheduleEstimate() {
     _debounce?.cancel();
     final minor = _budgetMinor;
-    if (minor == null || minor <= 0) {
+    if (minor == null || minor <= 0 || _currency.isEmpty) {
       setState(() => _estimate = null);
       return;
     }
@@ -319,6 +343,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     if (picked.isEmpty || !mounted) return;
     setState(() {
       _uploadProgress = 0;
+      _safetyStarting = false;
       _mediaPath = picked.first.url;
       _error = null;
     });
@@ -330,39 +355,39 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
             onProgress: (f) {
               if (mounted) setState(() => _uploadProgress = f);
             },
+            onSafetyCheckStarting: () {
+              if (mounted) setState(() => _safetyStarting = true);
+            },
           );
       if (!mounted) return;
       setState(() {
         _mediaId = id;
         _uploadProgress = null;
+        _safetyStarting = false;
       });
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _mediaPath = null;
         _uploadProgress = null;
-        _error = 'That photo could not be used. Pick another.';
+        _safetyStarting = false;
+        _error = creativeUploadError(error);
       });
     }
   }
 
   Future<void> _pickCurrency() async {
-    final card = _card;
-    final options = <CurrencyChoice>[
-      for (final c
-          in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
-        CurrencyChoice(currency: c.code, name: _currencyName(c.code)),
-    ];
+    final options = adCurrencyChoices(_card);
+    if (options.isEmpty) {
+      // No rate card yet: ask for it again rather than offer a guess.
+      return _loadCard(_currency.isEmpty ? null : _currency);
+    }
     final picked = await Sheet.show<String>(
       context,
       title: 'Currency',
       child: CurrencyPicker(
         selected: _currency,
-        options: options.isEmpty
-            ? const <CurrencyChoice>[
-                CurrencyChoice(currency: 'NGN', name: 'Naira'),
-              ]
-            : options,
+        options: options,
         onChanged: (c) => Navigator.of(context).pop(c),
       ),
     );
@@ -465,23 +490,44 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   }
 
   Future<void> _pickCountry() async {
+    if (_pickingCountry) return;
+    _pickingCountry = true;
+    try {
+      await _pickCountryOnce();
+    } finally {
+      _pickingCountry = false;
+    }
+  }
+
+  Future<void> _pickCountryOnce() async {
+    final countries = await readReference(ref, countriesProvider);
+    if (!mounted) return;
+    if (countries == null || countries.isEmpty) {
+      // A failed read is asked again now, not on the backoff.
+      ref.invalidate(countriesProvider);
+      showAppToast(context, AdsText.countriesFailed, kind: ToastKind.error);
+      return;
+    }
     final picked = await Sheet.show<String>(
       context,
       title: 'Location',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          for (final (code, name) in _countries)
+          for (final country in countries)
             MenuItem(
               icon: AppIcons.mapPin,
-              label: name,
-              onPressed: () => Navigator.of(context).pop(code),
+              label: country.name,
+              onPressed: () => Navigator.of(context).pop(country.code),
             ),
         ],
       ),
     );
     if (picked != null && mounted) {
-      setState(() => _audience = _audience.copyWith(country: picked));
+      setState(() {
+        _countryPicked = true;
+        _audience = _audience.copyWith(country: picked);
+      });
       _scheduleAudienceSize();
     }
   }
@@ -562,20 +608,55 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final posts = ref.watch(adsOwnPostsProvider);
     final noPosts =
         !_story && _step == 0 && posts.hasValue && posts.value!.isEmpty;
+    final title = widget.editId == null ? AdsText.newCampaign : 'Edit Ad';
+    final next = Button(
+      label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
+      expand: true,
+      loading: _sending,
+      onPressed: _canContinue && !_sending ? _next : null,
+    );
+    final indicator = AppStepIndicator(
+      step: _step + 1,
+      steps: _steps,
+      label: 'Step ${_step + 1} of $_steps · $_stepTitle',
+    );
+    if (!context.windowClass.isCompact &&
+        !denied &&
+        !_editFailed &&
+        !_loadingEdit &&
+        !noPosts) {
+      // C84: the ad's picture fills the media side and the step stands
+      // beside it (landscape) or under it (portrait), on the phone's Ground.
+      final body = _stepBody(context, posts);
+      return AdaptiveFormPage(
+        ground: context.appColors.bgGround,
+        media: _creativeMedia(context),
+        header: AppHeader(title: title, onBack: _back, backLabel: AdsText.back),
+        lead: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AdaptiveFormPage.partInset,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              indicator,
+              const SizedBox(height: AppSpaceTokens.s16),
+              body.first,
+            ],
+          ),
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: body.skip(1).toList(),
+        ),
+        actions: next,
+      );
+    }
     return AppScreen(
-      title: widget.editId == null ? AdsText.newCampaign : 'Edit Ad',
+      title: title,
       onBack: _back,
       backLabel: AdsText.back,
-      actions: denied || noPosts
-          ? const <Widget>[]
-          : <Widget>[
-              Button(
-                label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
-                expand: true,
-                loading: _sending,
-                onPressed: _canContinue && !_sending ? _next : null,
-              ),
-            ],
+      actions: denied || noPosts ? const <Widget>[] : <Widget>[next],
       body: denied
           ? (minor
                 ? const EmptyStateBody(kind: EmptyStateKind.adsMinor)
@@ -616,16 +697,38 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                 const EdgeInsets.fromLTRB(20, 0, 20, 24),
               ),
               children: <Widget>[
-                AppStepIndicator(
-                  step: _step + 1,
-                  steps: _steps,
-                  label: 'Step ${_step + 1} of $_steps · $_stepTitle',
-                ),
+                indicator,
                 const SizedBox(height: AppSpaceTokens.s16),
                 ..._stepBody(context, posts),
               ],
             ),
     );
+  }
+
+  /// The picture the ad shows: the story photo, or the promoted post's first
+  /// picture (the edited ad's while its post is not loaded).
+  ImageProvider? get _creativeImage => _story
+      ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
+      : (_post != null && _post!.media.isNotEmpty
+            ? seedMediaImage(_post!.media.first.url)
+            : (_editing?.mediaUrl == null
+                  ? null
+                  : seedMediaImage(_editing!.mediaUrl!)));
+
+  /// The media side of the iPad form (C84): the ad's picture, or a quiet
+  /// mark until one is chosen.
+  Widget _creativeMedia(BuildContext context) {
+    final image = _creativeImage;
+    if (image == null) {
+      return Center(
+        child: Icon(
+          AppIcons.megaphone,
+          size: 40,
+          color: context.appColors.textSecondary,
+        ),
+      );
+    }
+    return Image(image: image, fit: BoxFit.cover, excludeFromSemantics: true);
   }
 
   bool get _canContinue => switch (_step) {
@@ -738,79 +841,79 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     ];
   }
 
-  /// Your posts as a grid of three equal columns (4:5 tiles on one gap); the
-  /// chosen one carries the accent frame.
-  Widget _postGrid(BuildContext context, List<Post> posts) {
-    final colors = context.appColors;
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppSpaceTokens.s8,
-      crossAxisSpacing: AppSpaceTokens.s8,
-      childAspectRatio: 4 / 5,
+  /// Your posts as the picture grid in three columns; the chosen one carries
+  /// the accent frame.
+  Widget _postGrid(BuildContext context, List<Post> posts) => GridView.builder(
+    shrinkWrap: true,
+    padding: EdgeInsets.zero,
+    physics: const NeverScrollableScrollPhysics(),
+    gridDelegate: photoGridDelegate(columns: 3),
+    itemCount: posts.length,
+    itemBuilder: (context, index) {
+      final post = posts[index];
+      return ReelGridTile(
+        kind: ReelGridKind.post,
+        image: post.media.isEmpty ? null : seedMediaImage(post.media.first.url),
+        semanticLabel: post.caption,
+        selected: post.id == _postId,
+        onPressed: () => setState(() {
+          _postId = post.id;
+          _post = post;
+          if (_headline.text.isEmpty) {
+            _headline.text = _headlineOf(post.caption);
+          }
+        }),
+      );
+    },
+  );
+
+  /// The creative slot; while the photo uploads, the line beside it says how
+  /// far it is, or that the safety check is starting after a quiet spell
+  /// (the slot itself shows only the photo).
+  Widget _storyPicker(BuildContext context) {
+    final progress = _uploadProgress;
+    final l10n = context.l10n;
+    return Row(
+      spacing: AppSpaceTokens.s16,
       children: <Widget>[
-        for (final post in posts)
-          AppTapArea(
-            onPressed: () => setState(() {
-              _postId = post.id;
-              _post = post;
-              if (_headline.text.isEmpty) {
-                _headline.text = _headlineOf(post.caption);
-              }
-            }),
-            radius: BorderRadius.circular(context.appRadii.md),
-            semanticLabel: post.caption,
-            selected: post.id == _postId,
-            builder: (context, state) => Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(context.appRadii.md),
-                border: Border.all(
-                  color: post.id == _postId
-                      ? colors.accentDefault
-                      : Colors.transparent,
-                  width: 3,
+        UploadSlot(
+          label: progress == null
+              ? 'Add Photo'
+              : _safetyStarting
+              ? 'Starting Safety Check'
+              : 'Uploading',
+          image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
+          onPressed: progress == null ? _pickPhoto : null,
+          onRemove: _mediaId == null
+              ? null
+              : () => setState(() {
+                  _mediaId = null;
+                  _mediaPath = null;
+                }),
+        ),
+        if (progress != null)
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                _safetyStarting
+                    ? l10n.uploadSafetyStarting
+                    : l10n.storyUploading((progress * 100).round()),
+                key: const ValueKey<String>('ad-creative-status'),
+                style: context.appType.caption.copyWith(
+                  color: context.appColors.textSecondary,
                 ),
-                color: colors.bgRaised,
               ),
-              child: post.media.isEmpty
-                  ? null
-                  : Image(
-                      image: seedMediaImage(post.media.first.url),
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                    ),
             ),
           ),
       ],
     );
   }
 
-  Widget _storyPicker(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: UploadSlot(
-      label: _uploadProgress == null ? 'Add Photo' : 'Uploading',
-      image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
-      onPressed: _uploadProgress == null ? _pickPhoto : null,
-      onRemove: _mediaId == null
-          ? null
-          : () => setState(() {
-              _mediaId = null;
-              _mediaPath = null;
-            }),
-    ),
-  );
-
   List<Widget> _audienceStep(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    final country = _countries
-        .firstWhere(
-          (c) => c.$1 == _audience.country,
-          orElse: () => _countries.first,
-        )
-        .$2;
+    final country = _countryName(_audience.country);
     return <Widget>[
       _title(
         context,
@@ -929,16 +1032,17 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final card = _card;
     final minor = _budgetMinor;
     final below = minor != null && card != null && minor < card.minimumMinor;
-    final minimumText = card == null
+    final minimumText = card == null || _currency.isEmpty
         ? null
         : formatMoney(card.minimumMinor, currency: _currency);
-    final name = _currencyName(_currency);
+    final name = adCurrencyName(_currency);
     final symbol = currencySymbol(_currency);
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
       UnderlineSelect(
         label: 'Currency',
-        value: '$name ($symbol)',
+        value: _currency.isEmpty ? null : '$name ($symbol)',
+        hintText: AdsText.chooseCurrency,
         onPressed: _pickCurrency,
       ),
       const SizedBox(height: AppSpaceTokens.s16),
@@ -1015,25 +1119,14 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final headline = _headline.text.trim();
     final colors = context.appColors;
     final type = context.appType;
-    final image = _story
-        ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
-        : (_post != null && _post!.media.isNotEmpty
-              ? seedMediaImage(_post!.media.first.url)
-              : (_editing?.mediaUrl == null
-                    ? null
-                    : seedMediaImage(_editing!.mediaUrl!)));
+    final image = _creativeImage;
     final startTime = AppTimeSheet.formatTime(
       TimeOfDay(hour: _start.hour, minute: _start.minute),
     );
     final tags = _audience.kind == AdAudience.interests
         ? _audience.styleTags.join(', ')
         : '';
-    final countryName = _countries
-        .firstWhere(
-          (c) => c.$1 == _audience.country,
-          orElse: () => _countries.first,
-        )
-        .$2;
+    final countryName = _countryName(_audience.country);
     final audience =
         '${switch (_audience.kind) {
           AdAudience.everyone => 'Everyone',
@@ -1118,4 +1211,32 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
     ];
   }
+}
+
+/// What the creative slot says when its photo did not go up. Only a photo the
+/// gate judged is called unusable, in the gate's own sentence; a pause or a
+/// limit gives the API's sentence, which names when to try again; a safety
+/// check that did not answer, a lost connection or any other failure says
+/// what happened.
+String creativeUploadError(Object error) {
+  if (error is RateLimitedError) return error.message;
+  final code = apiErrorCode(error);
+  if (error is ApiFailure) {
+    if (code != null && code.startsWith('refused')) {
+      return code != 'refused' && error.message.isNotEmpty
+          ? error.message
+          : 'That photo could not be used. Pick another.';
+    }
+    if (code == 'capability_unavailable') {
+      return '${Capability.uploadsImages.unavailableTitle}.';
+    }
+    if (error.status == 503) {
+      return 'The safety check isn’t answering, so nothing was stored. '
+          'Try again in a few minutes.';
+    }
+  }
+  if (error is DioException && error.response == null) {
+    return 'The photo didn’t upload. Check your connection and try again.';
+  }
+  return 'The photo didn’t upload. Try again.';
 }

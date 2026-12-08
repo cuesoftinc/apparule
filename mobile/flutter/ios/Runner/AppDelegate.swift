@@ -1,3 +1,4 @@
+import AuthenticationServices
 import DeviceCheck
 import Flutter
 import UIKit
@@ -16,6 +17,102 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppAttestChannel") {
       AppAttestChannel.register(with: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppleSignInChannel") {
+      AppleSignInChannel.register(with: registrar.messenger())
+    }
+  }
+}
+
+// Sign in with Apple for lib/src/features/auth/data/native_apple_sign_in.dart:
+// isAvailable and signIn {nonce} over ASAuthorizationController, the system
+// sheet. Only the store App ID carries the capability, so the dev build
+// answers isAvailable false and keeps the web flow. A closed sheet answers
+// CANCELED; any other failure the ASAuthorizationError name.
+final class AppleSignInChannel: NSObject, ASAuthorizationControllerDelegate,
+  ASAuthorizationControllerPresentationContextProviding
+{
+  static let name = "io.cuesoft.apparule/apple_sign_in"
+  static let storeBundleID = "io.cuesoft.apparule"
+
+  private var pending: FlutterResult?
+  private var controller: ASAuthorizationController?
+
+  static func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: name, binaryMessenger: messenger)
+    let handler = AppleSignInChannel()
+    channel.setMethodCallHandler { call, result in handler.handle(call, result) }
+  }
+
+  private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    switch call.method {
+    case "isAvailable":
+      result(Bundle.main.bundleIdentifier == Self.storeBundleID)
+    case "signIn":
+      guard let args = call.arguments as? [String: Any], let nonce = args["nonce"] as? String,
+        !nonce.isEmpty
+      else {
+        result(FlutterError(code: "BAD_ARGUMENTS", message: nil, details: nil))
+        return
+      }
+      if let earlier = pending {
+        earlier(FlutterError(code: "CANCELED", message: nil, details: nil))
+      }
+      let request = ASAuthorizationAppleIDProvider().createRequest()
+      request.requestedScopes = [.fullName, .email]
+      request.nonce = nonce
+      let controller = ASAuthorizationController(authorizationRequests: [request])
+      controller.delegate = self
+      controller.presentationContextProvider = self
+      pending = result
+      self.controller = controller
+      controller.performRequests()
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let windows = scenes.flatMap { $0.windows }
+    return windows.first(where: { $0.isKeyWindow }) ?? windows.first ?? ASPresentationAnchor()
+  }
+
+  func authorizationController(
+    controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization
+  ) {
+    guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+      let tokenData = credential.identityToken, let token = String(data: tokenData, encoding: .utf8),
+      let codeData = credential.authorizationCode, let code = String(data: codeData, encoding: .utf8)
+    else {
+      finish(FlutterError(code: "NO_CREDENTIAL", message: nil, details: nil))
+      return
+    }
+    var answer: [String: Any] = ["identityToken": token, "authorizationCode": code]
+    if let given = credential.fullName?.givenName { answer["givenName"] = given }
+    if let family = credential.fullName?.familyName { answer["familyName"] = family }
+    finish(answer)
+  }
+
+  func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+    let code = (error as? ASAuthorizationError)?.code
+    let name: String
+    switch code {
+    case .canceled: name = "CANCELED"
+    case .failed: name = "failed"
+    case .invalidResponse: name = "invalidResponse"
+    case .notHandled: name = "notHandled"
+    case .notInteractive: name = "notInteractive"
+    case .unknown: name = "unknown"
+    default: name = "UNKNOWN_ERROR"
+    }
+    finish(FlutterError(code: name, message: nil, details: nil))
+  }
+
+  private func finish(_ value: Any) {
+    let result = pending
+    pending = nil
+    controller = nil
+    result?(value)
   }
 }
 

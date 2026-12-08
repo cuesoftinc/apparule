@@ -16,6 +16,7 @@ import {
 import clsx from "clsx";
 import { CircleAlert, Heart, MessageCircle, Send, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
+import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { Button } from "@/components/ui/Button";
 import { formatAgo } from "@/lib/format";
 import {
@@ -67,9 +68,19 @@ interface RowProps {
   posting: boolean;
   onLike: () => void;
   onReply: () => void;
+  /** Reports the comment; absent on the viewer's own. */
+  onReport?: () => void;
 }
 
-function Row({ comment, isAuthor, reply, posting, onLike, onReply }: RowProps) {
+function Row({
+  comment,
+  isAuthor,
+  reply,
+  posting,
+  onLike,
+  onReply,
+  onReport,
+}: RowProps) {
   return (
     <li
       data-testid="reel-comment"
@@ -99,14 +110,26 @@ function Row({ comment, isAuthor, reply, posting, onLike, onReply }: RowProps) {
           ) : null}
         </div>
         <Body text={comment.body} author={isAuthor} />
-        <button
-          type="button"
-          aria-label={`Reply to ${comment.author.username}`}
-          onClick={onReply}
-          className="mt-2 h-6 text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
-        >
-          Reply
-        </button>
+        <div className="mt-2 flex items-center gap-4">
+          <button
+            type="button"
+            aria-label={`Reply to ${comment.author.username}`}
+            onClick={onReply}
+            className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
+          >
+            Reply
+          </button>
+          {onReport && !posting ? (
+            <button
+              type="button"
+              aria-label={`Report ${comment.author.username}'s comment`}
+              onClick={onReport}
+              className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
+            >
+              Report
+            </button>
+          ) : null}
+        </div>
       </div>
       <button
         type="button"
@@ -192,6 +215,10 @@ export function ReelCommentsPanel({
     inputRef.current?.focus();
   };
 
+  const [reporting, setReporting] = useState<ReelComment | null>(null);
+  const reportFor = (c: ReelComment) =>
+    me && c.author.username !== me.username ? () => setReporting(c) : undefined;
+
   const react = (emoji: string) => {
     setDraft((d) => (d + emoji).slice(0, COMMENT_MAX));
     inputRef.current?.focus();
@@ -272,6 +299,7 @@ export function ReelCommentsPanel({
                     posting={comments.posting.has(comment.id)}
                     onLike={() => comments.toggleLike(comment.id)}
                     onReply={() => startReply(comment)}
+                    onReport={reportFor(comment)}
                   />
                   {replies.map((r) => (
                     <Row
@@ -282,6 +310,7 @@ export function ReelCommentsPanel({
                       posting={comments.posting.has(r.id)}
                       onLike={() => comments.toggleLike(r.id)}
                       onReply={() => startReply(r)}
+                      onReport={reportFor(r)}
                     />
                   ))}
                 </ul>
@@ -295,6 +324,20 @@ export function ReelCommentsPanel({
               Show more comments
             </Button>
           </div>
+        ) : null}
+        {reporting ? (
+          <ReportDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setReporting(null);
+            }}
+            subject={{ kind: "comment", id: reporting.id }}
+            blockTarget={{
+              username: reporting.author.username,
+              name: reporting.author.username,
+              avatarUrl: reporting.author.avatar_url,
+            }}
+          />
         ) : null}
         <div ref={endRef} />
       </div>

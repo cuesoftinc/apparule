@@ -2,10 +2,12 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,11 +17,20 @@ import '../../../../helpers/in_memory_persistence.dart';
 
 /// EngagementActions two-surface contract (CLASS 1 lock): ONE container,
 /// keep-alive listeners on the mutated provider and EVERY declared
-/// derivation — homeFeed, postDetail(id), profile — one mutation, all
+/// derivation — the Home Following list, postDetail(id), profile — one
+/// mutation, all
 /// rebuild with the new state. This is the shape the always-mounted
 /// shell exercises on device (Riverpod 3 pauses, never disposes).
 /// The C15 publish carries its own declared fan-out (feed + explore +
 /// own-profile grid) — pinned by the `createPost` group below.
+/// The posts on the Home list's loaded pages.
+List<Post> _posts(HomeFeedPages pages) => <Post>[
+  for (final item in pages.items)
+    if (item is FeedPostItem) item.post,
+];
+
+final HomeFeedListProvider _following = homeFeedListProvider(FeedTab.following);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -47,7 +58,7 @@ void main() {
     // Keep-alive listeners on every declared fan-out surface — the
     // paused-sibling stand-ins.
     container
-      ..listen(homeFeedViewModelProvider, (previous, next) {
+      ..listen(_following, (previous, next) {
         if (next.hasValue) feedRebuilds++;
       })
       ..listen(postDetailViewModelProvider(postId), (previous, next) {
@@ -58,7 +69,7 @@ void main() {
       });
 
     // Settle the initial derivations.
-    await container.read(homeFeedViewModelProvider.future);
+    await container.read(_following.future);
     await container.read(postDetailViewModelProvider(postId).future);
     await container.read(profileViewModelProvider.future);
     feedRebuilds = 0;
@@ -69,13 +80,13 @@ void main() {
   test('toggleLike: one mutation, all three surfaces re-derive', () async {
     await container.read(engagementActionsProvider.notifier).toggleLike(postId);
 
-    final feed = await container.read(homeFeedViewModelProvider.future);
+    final feed = _posts(await container.read(_following.future));
     final detail = await container.read(
       postDetailViewModelProvider(postId).future,
     );
     await container.read(profileViewModelProvider.future);
 
-    final fromFeed = feed.posts.singleWhere((post) => post.id == postId);
+    final fromFeed = feed.singleWhere((post) => post.id == postId);
     expect(fromFeed.liked, isTrue);
     expect(fromFeed.likeCount, 19);
     expect(detail.liked, isTrue);
@@ -110,14 +121,14 @@ void main() {
           .read(engagementActionsProvider.notifier)
           .addComment(postId, 'Beautiful drape!');
 
-      final feed = await container.read(homeFeedViewModelProvider.future);
+      final feed = _posts(await container.read(_following.future));
       final detail = await container.read(
         postDetailViewModelProvider(postId).future,
       );
 
       expect(detail.commentCount, before.commentCount + 1);
       expect(
-        feed.posts.singleWhere((post) => post.id == postId).commentCount,
+        feed.singleWhere((post) => post.id == postId).commentCount,
         before.commentCount + 1,
       );
       expect(feedRebuilds, greaterThanOrEqualTo(1));
@@ -134,8 +145,8 @@ void main() {
       throwsException,
     );
 
-    final feed = await container.read(homeFeedViewModelProvider.future);
-    expect(feed.posts.singleWhere((post) => post.id == postId).liked, isFalse);
+    final feed = _posts(await container.read(_following.future));
+    expect(feed.singleWhere((post) => post.id == postId).liked, isFalse);
     expect(repository.failNext, isNull);
   });
 
@@ -177,7 +188,7 @@ void main() {
       exploreRebuilds = 0;
       profileRebuilds = 0;
       container
-        ..listen(homeFeedViewModelProvider, (previous, next) {
+        ..listen(_following, (previous, next) {
           if (next.hasValue) feedRebuilds++;
         })
         ..listen(exploreViewModelProvider(), (previous, next) {
@@ -187,7 +198,7 @@ void main() {
           if (next.hasValue) profileRebuilds++;
         });
 
-      await container.read(homeFeedViewModelProvider.future);
+      await container.read(_following.future);
       await container.read(exploreViewModelProvider().future);
       await container.read(profileViewModelProvider.future);
       feedRebuilds = 0;
@@ -205,17 +216,17 @@ void main() {
             snapshotSessionId: 'ms-vault-latest',
           );
 
-      final feed = await container.read(homeFeedViewModelProvider.future);
+      final feed = _posts(await container.read(_following.future));
       final explore = await container.read(exploreViewModelProvider().future);
       final profile = await container.read(profileViewModelProvider.future);
 
       // The two-surface acceptance: feed top + own-profile grid.
-      expect(feed.posts.first.id, created.id);
+      expect(feed.first.id, created.id);
       expect(profile?.looks.map((post) => post.id), contains(created.id));
       // Explore's recency grid gained it too (declared member #3).
       expect(explore.posts.map((post) => post.id), contains(created.id));
       // The publish carries the vault snapshot ref (M-11 differentiator).
-      expect(feed.posts.first.snapshotSessionId, 'ms-vault-latest');
+      expect(feed.first.snapshotSessionId, 'ms-vault-latest');
 
       expect(feedRebuilds, greaterThanOrEqualTo(1));
       expect(exploreRebuilds, greaterThanOrEqualTo(1));
@@ -232,9 +243,9 @@ void main() {
         throwsException,
       );
 
-      final feed = await container.read(homeFeedViewModelProvider.future);
+      final feed = _posts(await container.read(_following.future));
       expect(
-        feed.posts.map((post) => post.caption),
+        feed.map((post) => post.caption),
         isNot(contains('Never lands')),
       );
       expect(repository.failNext, isNull);

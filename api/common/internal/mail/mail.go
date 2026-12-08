@@ -15,11 +15,15 @@ import (
 	"time"
 )
 
-// Message is one plain email.
+// Message is one email: plain text, and HTML when the text alone cannot carry
+// a link.
 type Message struct {
 	To      string
 	Subject string
 	Text    string
+	// HTML replaces the escaped text as the HTML part when set; its caller
+	// escapes every value it puts in.
+	HTML string
 }
 
 // Sender delivers a message or reports why not.
@@ -67,12 +71,16 @@ func (b *Brevo) Send(ctx context.Context, m Message) error {
 		slog.InfoContext(ctx, "mail not sent: reserved address", "step", "mail")
 		return nil
 	}
+	htmlContent := m.HTML
+	if htmlContent == "" {
+		htmlContent = "<p>" + html.EscapeString(m.Text) + "</p>"
+	}
 	body, err := json.Marshal(map[string]any{
 		"sender":      map[string]string{"email": b.from.Email, "name": b.from.Name},
 		"to":          []map[string]string{{"email": m.To}},
 		"subject":     m.Subject,
 		"textContent": m.Text,
-		"htmlContent": "<p>" + html.EscapeString(m.Text) + "</p>",
+		"htmlContent": htmlContent,
 	})
 	if err != nil {
 		return err

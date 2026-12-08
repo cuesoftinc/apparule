@@ -2,6 +2,7 @@ import 'dart:async' show Completer;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -62,8 +63,9 @@ class ReelRepositoryFake implements ReelRepository {
   /// answers, Following fails once and then answers empty.
   final bool states;
 
-  /// Phone pictures of a Reel being posted: `post-uploading` and
-  /// `post-checking` hold the post, `post-error` and `post-noaccess` refuse it.
+  /// Phone pictures of a Reel being posted: `post-uploading`,
+  /// `post-safety-starting` and `post-checking` hold the post, `post-error`
+  /// and `post-noaccess` refuse it.
   final String postStates;
 
   /// Reads the post state on each call instead of [postStates].
@@ -131,7 +133,7 @@ class ReelRepositoryFake implements ReelRepository {
     String? posterAsset,
     String? videoPath,
     String? caption,
-    String? lookPostId,
+    Post? look,
     ClipChoices? choices,
     void Function(ReelPostStage stage, double? fraction)? onStage,
   }) async {
@@ -141,6 +143,10 @@ class ReelRepositoryFake implements ReelRepository {
         return Completer<Reel>().future;
       case 'post-checking':
         onStage?.call(ReelPostStage.checking, null);
+        return Completer<Reel>().future;
+      case 'post-safety-starting':
+        onStage?.call(ReelPostStage.uploading, 1);
+        onStage?.call(ReelPostStage.safetyStarting, null);
         return Completer<Reel>().future;
       case 'post-error':
         onStage?.call(ReelPostStage.checking, null);
@@ -168,7 +174,7 @@ class ReelRepositoryFake implements ReelRepository {
       reposts: 0,
       shares: 0,
       createdAt: sampleNow,
-      lookPostId: lookPostId,
+      lookPostId: look?.id,
       audioLabel: 'Original audio · ${person.displayName}',
     );
     _reels.add(reel);

@@ -28,9 +28,18 @@ function RunwayTile() {
   );
 }
 
+// The whole first screen, sized by CSS alone: from y=0 under the floating nav,
+// at least one screen tall, content centred in the room under the nav with
+// --ap-space-24 above and below from 744 px; taller content grows it by
+// exactly that.
 export function Hero() {
   return (
-    <Section id="top" tone="ground" labelledBy="hero-heading">
+    <Section
+      id="top"
+      tone="ground"
+      labelledBy="hero-heading"
+      className="flex min-h-screen flex-col justify-center pt-[calc(var(--landing-nav-h)+2.5rem)] supports-[height:100svh]:min-h-svh min-[744px]:pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] min-[744px]:pb-(--ap-space-24)"
+    >
       <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[520px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6">
           <Reveal as="p" on="load" index={0} className={ty("eyebrow")}>

@@ -11,6 +11,7 @@ import { inputToMinor } from "@/lib/format";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
+import { composerDraftKey } from "@/lib/composer-draft";
 
 /**
  * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
@@ -33,9 +34,6 @@ export interface ComposerPhoto {
   uploaded: { id: string; url: string } | null;
   refusal: ComposerRefusal | null;
 }
-
-// The posts API takes no currency: a new post is priced in NGN.
-export const POST_CURRENCY = "NGN";
 
 /** Style tags of the composer (Figma "Tags"). */
 export const STYLE_TAGS = [
@@ -68,7 +66,7 @@ const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 export const CAPTION_MAX = 380;
 export const FABRIC_MAX = 100;
 
-const draftKey = (username: string) => `apparule.composer.draft.${username}`;
+const draftKey = composerDraftKey;
 
 type SavedDraft = Omit<ComposerDetails, "altText"> & { altText?: string };
 
@@ -84,10 +82,16 @@ function readDraft(username: string): SavedDraft | null {
 export function useComposer({
   username,
   designerName,
+  currency,
   onPublished,
 }: {
   username: string;
   designerName: string;
+  /**
+   * The designer's own currency (their profile country's); null when it is
+   * not known, and then the look can only be quoted on request.
+   */
+  currency: string | null;
   onPublished?: (post: Post) => void;
 }) {
   const router = useRouter();
@@ -105,6 +109,8 @@ export function useComposer({
   const [dropError, setDropError] = useState<string | null>(null);
   const [phase, setPhase] = useState<PublishPhase>("idle");
   const [fraction, setFraction] = useState(0);
+  // The safety check is starting after a quiet spell; the photo goes again.
+  const [safetyStarting, setSafetyStarting] = useState(false);
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const run = useRef(0);
@@ -223,11 +229,18 @@ export function useComposer({
     for (const photo of photos) {
       if (uploaded.get(photo.localId)) continue;
       try {
-        const result = await postsRepo.uploadMedia(photo.file, {
-          onProgress: (share) => {
-            if (live()) setFraction((done + share * photo.file.size) / total);
-          },
-        });
+        const result = await postsRepo
+          .uploadMedia(photo.file, {
+            onProgress: (share) => {
+              if (live()) setFraction((done + share * photo.file.size) / total);
+            },
+            onSafetyCheckStarting: () => {
+              if (live()) setSafetyStarting(true);
+            },
+          })
+          .finally(() => {
+            if (live()) setSafetyStarting(false);
+          });
         uploaded.set(photo.localId, result);
         done += photo.file.size;
         if (live()) {
@@ -274,13 +287,17 @@ export function useComposer({
     if (!live()) return null;
     const alt = details.altText.trim() || defaultAlt;
     const notes = details.fabricNotes.trim();
+    const priceMinor =
+      details.quote || !currency ? null : inputToMinor(details.price, currency);
     try {
       const post = await postsRepo.create({
         caption: [details.caption.trim(), notes].filter(Boolean).join("\n"),
         style_tags: details.styleTags.map((t) => t.toLowerCase()),
-        base_price_cents: details.quote
-          ? null
-          : inputToMinor(details.price, POST_CURRENCY),
+        base_price_cents: priceMinor,
+        price:
+          priceMinor === null
+            ? null
+            : { amount_minor: priceMinor, currency: currency! },
         turnaround_days: turnaroundDays,
         media: photos.map((p) => ({
           url: uploaded.get(p.localId)!.url,
@@ -315,6 +332,7 @@ export function useComposer({
     defaultAlt,
     turnaroundDays,
     username,
+    currency,
     onPublished,
     router,
   ]);
@@ -369,6 +387,7 @@ export function useComposer({
     dropError,
     canPublish,
     phase,
+    safetyStarting,
     fraction,
     failure,
     refused,

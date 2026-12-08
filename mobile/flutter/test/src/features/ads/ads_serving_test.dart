@@ -53,6 +53,7 @@ final Post post = Post(
   likeCount: 3,
   commentCount: 1,
   createdAt: DateTime(2026, 12),
+  currency: 'GBP',
 );
 
 /// A host with a button that opens [open].

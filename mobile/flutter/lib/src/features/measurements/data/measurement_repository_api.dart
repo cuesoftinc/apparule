@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -29,6 +29,13 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     Dio? uploadDio,
     this.pollInterval = const Duration(seconds: 1),
     this.processingTimeout = const Duration(seconds: 200),
+    this.safetyWait = const Duration(seconds: 120),
+    this.safetyRetry = const Duration(seconds: 15),
+    this.networkRetries = const <Duration>[
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+      Duration(seconds: 4),
+    ],
   }) : _uploadDio =
            uploadDio ??
            Dio(
@@ -49,26 +56,27 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   final Dio _uploadDio;
 
   /// How often a processing session is read; common re-sends a stuck one
-  /// after 60 s and fails it after 180 s, so [processingTimeout] sits above.
+  /// after 60 s and calls it `pipeline_busy` after 180 s, so
+  /// [processingTimeout] sits above. A wait that runs out keeps the session:
+  /// a result that lands later is read by [resumeCapture].
   final Duration pollInterval;
   final Duration processingTimeout;
 
-  final Random _random = Random.secure();
+  /// The safety check scales to zero (ruling C50) and its first answer after
+  /// a quiet spell waits for it to start (measured 52 to 67 s on staging).
+  /// The gateway answers 503 `moderation_unavailable` at once while the
+  /// instance keeps starting, so the same photos go again with the same
+  /// ticket every [safetyRetry] until [safetyWait] has passed since the
+  /// first refusal; after that the 503 stands.
+  final Duration safetyWait;
+  final Duration safetyRetry;
 
-  String _key() {
-    final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    final groups = <String>[
-      hex.substring(0, 8),
-      hex.substring(8, 12),
-      hex.substring(12, 16),
-      hex.substring(16, 20),
-      hex.substring(20),
-    ];
-    return groups.join('-');
-  }
+  /// A lost connection sends the capture again with the same key after each
+  /// of these waits (flows/vault.md §1: three tries with backoff); then the
+  /// network state stands and the draft keeps the photos.
+  final List<Duration> networkRetries;
+
+  String _key() => newIdempotencyKey();
 
   static String? _errorCode(Object error) {
     if (error is! DioException) return null;
@@ -99,8 +107,9 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   Future<Map<String, dynamic>> _create(
     Map<String, Object?> body, {
     MeasurementTemplate? template,
+    String? idempotencyKey,
   }) async {
-    final key = _key();
+    final key = idempotencyKey ?? _key();
     Future<Map<String, dynamic>> post() async {
       final response = await _dio.post<Map<String, dynamic>>(
         _sessionsPath,
@@ -232,45 +241,161 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
   }) async {
-    final String id;
-    try {
-      final started = await _create(<String, Object?>{
-        'input_height_cm': userHeightCm,
-      }, template: template);
-      id = started['id'] as String;
-      final upload = started['upload'] as Map<String, dynamic>;
-      await _uploadDio.postUri<void>(
-        _uploadUri(upload['url'] as String),
-        data: FormData.fromMap(<String, Object?>{
-          'image_front': _part(front, 'image_front'),
-          'image_side': _part(side, 'image_side'),
-        }),
-        options: Options(
-          headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
-        ),
-      );
-    } on DioException catch (error) {
-      throw _uploadFailure(error);
+    final key = idempotencyKey ?? _key();
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final started = await _create(
+          <String, Object?>{'input_height_cm': userHeightCm},
+          template: template,
+          idempotencyKey: key,
+        );
+        final id = started['id'] as String;
+        // A retried create of a session already past its upload carries no
+        // ticket: its photos are in, so only the result is read.
+        if (started['upload'] case final Map<String, dynamic> upload) {
+          await _uploadThroughColdStart(
+            upload,
+            front,
+            side,
+            onSafetyCheckStarting,
+          );
+        }
+        return await _awaitResult(id);
+      } on DioException catch (error) {
+        if (!_lostConnection(error) || attempt >= networkRetries.length) {
+          throw _uploadFailure(error);
+        }
+        await Future<void>.delayed(networkRetries[attempt]);
+      }
     }
-    return _awaitResult(id);
   }
 
-  /// An upload the gateway refused names the pose; what it cannot name is a
-  /// network or service failure the capture retries.
+  /// The request never got an answer: the phone is offline or the line
+  /// dropped, so the same capture can go again.
+  static bool _lostConnection(DioException error) =>
+      error.response == null &&
+      switch (error.type) {
+        DioExceptionType.connectionError ||
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.unknown => true,
+        _ => false,
+      };
+
+  Future<void> _uploadThroughColdStart(
+    Map<String, dynamic> upload,
+    CapturePhoto front,
+    CapturePhoto side,
+    void Function()? onSafetyCheckStarting,
+  ) async {
+    DateTime? deadline;
+    for (;;) {
+      try {
+        await _uploadDio.postUri<void>(
+          _uploadUri(upload['url'] as String),
+          data: FormData.fromMap(<String, Object?>{
+            'image_front': _part(front, 'image_front'),
+            'image_side': _part(side, 'image_side'),
+          }),
+          options: Options(
+            headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+          ),
+        );
+        return;
+      } on DioException catch (error) {
+        if (!_safetyCheckUnavailable(error)) rethrow;
+        deadline ??= DateTime.now().add(safetyWait);
+        if (DateTime.now().add(safetyRetry).isAfter(deadline)) rethrow;
+        onSafetyCheckStarting?.call();
+        await Future<void>.delayed(safetyRetry);
+      }
+    }
+  }
+
+  /// The gateway's 503 when the safety check did not answer (it fails closed).
+  static bool _safetyCheckUnavailable(DioException error) =>
+      error.response?.statusCode == 503 &&
+      _details(error)?['reason'] == 'moderation_unavailable';
+
+  static String? _errorMessage(DioException error) {
+    final data = error.response?.data;
+    if (data is Map<String, dynamic>) {
+      final envelope = data['error'];
+      if (envelope is Map<String, dynamic>) {
+        return envelope['message'] as String?;
+      }
+    }
+    return null;
+  }
+
+  /// An upload the gateway refused names the pose; the answers a capture can
+  /// get before QC each map to their own state; anything else is a network
+  /// or service failure the capture retries. A photo the safety check
+  /// refused is never stored and is retaken like any QC failure, with the
+  /// gateway's sentence.
   Exception _uploadFailure(DioException error) {
     final code = _errorCode(error);
+    final pose = _details(error)?['pose'] as String?;
+    final failing = pose == null
+        ? CapturePose.front
+        : CapturePose.fromWireName(pose);
     if (code == 'undecodable_image' || code == 'unsupported_type') {
-      final pose = _details(error)?['pose'] as String?;
       return CaptureQcException(
         QcFailCode.undecodableImage.wireName,
-        pose: pose == null ? CapturePose.front : CapturePose.fromWireName(pose),
+        pose: failing,
+      );
+    }
+    if (code == QcFailCode.refusedUnsafe.wireName) {
+      return CaptureQcException(
+        code!,
+        pose: failing,
+        message: _errorMessage(error),
+      );
+    }
+    if (code == 'uploads_paused') {
+      return CaptureUnavailableException(
+        code,
+        CaptureProblem.uploadsPaused,
+        _errorMessage(error),
+      );
+    }
+    if (code == 'rate_limited') {
+      return CaptureUnavailableException(
+        code,
+        CaptureProblem.limited,
+        _errorMessage(error),
+      );
+    }
+    if (code == 'capability_unavailable') {
+      return CaptureUnavailableException(code, CaptureProblem.uploadsOff);
+    }
+    if (_safetyCheckUnavailable(error)) {
+      return const CaptureUnavailableException(
+        'moderation_unavailable',
+        CaptureProblem.safetyUnavailable,
+      );
+    }
+    // The API answered, so the connection is not what failed.
+    if (error.response != null) {
+      return CaptureUnavailableException(
+        code ?? 'http_${error.response!.statusCode}',
+        CaptureProblem.server,
       );
     }
     return CaptureUnavailableException(code ?? error.type.name);
   }
 
-  Future<MeasurementSession> _awaitResult(String id) async {
+  /// Polls the session until its result lands. A first wait reports
+  /// `pipeline_busy` at once; a resumed one ([resumed]) keeps polling it,
+  /// since common still stores a result that lands after it.
+  Future<MeasurementSession> _awaitResult(
+    String id, {
+    bool resumed = false,
+  }) async {
     final deadline = DateTime.now().add(processingTimeout);
     var failures = 0;
     while (DateTime.now().isBefore(deadline)) {
@@ -282,7 +407,15 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         json = response.data!;
         failures = 0;
       } on DioException catch (error) {
-        if (++failures >= 5) throw CaptureUnavailableException(error.type.name);
+        // The photos are in: a read that keeps failing loses the result,
+        // not the upload, and the session is kept to read again.
+        if (++failures >= 5) {
+          throw CaptureUnavailableException.kept(
+            error.type.name,
+            id,
+            CaptureProblem.resultsUnreachable,
+          );
+        }
         await Future<void>.delayed(pollInterval);
         continue;
       }
@@ -299,14 +432,50 @@ class MeasurementRepositoryApi implements MeasurementRepository {
                 : QcFailCode.notMeasurable.wireName,
             pose: CapturePose.fromWireName(qc?['pose'] as String? ?? 'front'),
           );
+        case 'failed' when json['error_code'] == 'pipeline_busy':
+          // Late, not failed: common still stores a result that lands now.
+          if (!resumed) {
+            throw CaptureUnavailableException.kept('pipeline_busy', id);
+          }
         case 'failed':
           unawaited(_discardQuietly(id));
-          throw CaptureUnavailableException(json['error_code'] as String?);
+          throw CaptureUnavailableException(
+            json['error_code'] as String?,
+            CaptureProblem.measuring,
+          );
       }
       await Future<void>.delayed(pollInterval);
     }
-    unawaited(_discardQuietly(id));
-    throw const CaptureUnavailableException('timeout');
+    throw CaptureUnavailableException.kept('timeout', id);
+  }
+
+  @override
+  Future<MeasurementSession> resumeCapture(String sessionId) async {
+    final Map<String, dynamic> json;
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '$_sessionPath/$sessionId',
+      );
+      json = response.data!;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) {
+        throw const CaptureUnavailableException(
+          'gone',
+          CaptureProblem.measuring,
+        );
+      }
+      throw CaptureUnavailableException.kept(
+        error.type.name,
+        sessionId,
+        CaptureProblem.resultsUnreachable,
+      );
+    }
+    final errorCode = json['error_code'] as String?;
+    if (json['status'] == 'failed' && errorCode != 'pipeline_busy') {
+      unawaited(_discardQuietly(sessionId));
+      throw CaptureUnavailableException(errorCode, CaptureProblem.measuring);
+    }
+    return _awaitResult(sessionId, resumed: true);
   }
 
   Future<void> _discardQuietly(String id) async {

@@ -2,21 +2,26 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 
-/// The signed-in account as ads see it (its own username, designer or not).
-final FutureProvider<AdViewer> adsViewerProvider =
-    FutureProvider.autoDispose<AdViewer>(
-      (ref) => ref.watch(adsRepositoryProvider).viewer(),
-    );
-
-/// The viewer's campaigns, newest first.
+/// The viewer's campaigns, newest first. A store build that may not sell
+/// promotion leaves drafts out: one cannot be sent from it, and a draft is
+/// not a campaign the designer has (Settings lists Ads only for those).
 final FutureProvider<List<Campaign>> adsCampaignsProvider =
-    FutureProvider.autoDispose<List<Campaign>>(
-      (ref) => ref.watch(adsRepositoryProvider).campaigns(),
-    );
+    FutureProvider.autoDispose<List<Campaign>>((ref) async {
+      // Unknown (loading, unreachable, cached) reads as no buying.
+      final buy = ref.watch(capabilityAllowedProvider(Capability.buyPromotion));
+      final all = await ref.watch(adsRepositoryProvider).campaigns();
+      return buy
+          ? all
+          : <Campaign>[
+              for (final c in all)
+                if (c.status != CampaignStatus.draft) c,
+            ];
+    });
 
 /// One campaign.
 final FutureProviderFamily<Campaign, String> adsCampaignProvider =

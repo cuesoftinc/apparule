@@ -1,9 +1,12 @@
 import 'dart:convert';
 
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
@@ -12,6 +15,7 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
@@ -99,6 +103,50 @@ void main() {
     );
     expect(find.text('Download My Data'), findsOneWidget);
     expect(find.text('Delete All Measurements'), findsOneWidget);
+  });
+
+  testWidgets('an unsaved capture shows its chip above Retake, and takes no '
+      'room when there is none', (tester) async {
+    await bootToVault(tester);
+    final slot = find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == '_UnsavedCapture',
+    );
+    final retake = find.text('Retake');
+    expect(find.text('1 unsaved capture'), findsNothing);
+    expect(tester.getSize(slot).height, 0);
+    final resting = tester.getRect(retake).top;
+    final restingButton = tester.getRect(
+      find.ancestor(of: retake, matching: find.byType(Button)),
+    );
+    expect(tester.getRect(slot).bottom, restingButton.top);
+
+    final drafts = ProviderScope.containerOf(
+      tester.element(slot),
+    ).read(captureDraftStoreProvider);
+    await drafts.write(
+      CaptureDraft(
+        front: Uint8List.fromList(<int>[1]),
+        side: Uint8List.fromList(<int>[2]),
+        heightCm: 170,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final chip = tester.getRect(
+      find.ancestor(
+        of: find.text('1 unsaved capture'),
+        matching: find.byType(AppChip),
+      ),
+    );
+    final button = tester.getRect(
+      find.ancestor(of: retake, matching: find.byType(Button)),
+    );
+    expect(tester.getRect(retake).top, resting);
+    expect(button.top - chip.bottom, 12);
+
+    await drafts.clear();
+    await tester.pumpAndSettle();
+    expect(find.text('1 unsaved capture'), findsNothing);
+    expect(tester.getSize(slot).height, 0);
   });
 
   testWidgets('Retake opens the capture-options sheet; the camera card '

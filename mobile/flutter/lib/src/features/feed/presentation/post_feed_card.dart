@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -15,18 +16,19 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
-import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_screen.dart'
-    show sharePostLink, toggleSaveWithFirstSaveToast;
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
+import 'package:apparule/src/features/feed/presentation/post_share_actions.dart'
+    show sharePostLink, toggleSaveWithFirstSaveToast;
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,6 +66,7 @@ class PostFeedCard extends ConsumerStatefulWidget {
     required this.ring,
     this.repostedBy,
     this.onRequest,
+    this.onAuthorBlocked,
     this.part = FeedPostPart.full,
     this.ad,
     super.key,
@@ -79,6 +82,11 @@ class PostFeedCard extends ConsumerStatefulWidget {
 
   /// Adds Request This Outfit to the post's ⋯ sheet.
   final VoidCallback? onRequest;
+
+  /// Runs once the author was blocked from the ⋯ sheet's report (a screen
+  /// that is only this post leaves; a list drops it through the post-block
+  /// step).
+  final VoidCallback? onAuthorBlocked;
 
   final Post post;
   final String? repostedBy;
@@ -135,11 +143,17 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     final l10n = context.l10n;
     final post = widget.post;
     final ad = widget.ad;
-    final viewer = ref.watch(adsViewerProvider).value;
+    final viewer = ref.watch(signedInViewerProvider).value;
     final own =
         viewer != null &&
-        viewer.isDesigner &&
-        viewer.username == post.designer.username;
+        viewer.canAdvertise &&
+        viewer.owns(post.designer.username);
+    // Boost Post only where the server said this session that ads are on,
+    // and never in a store build that may not sell promotion.
+    final canBoost =
+        own &&
+        ref.capabilityAllows(Capability.adsMedia) &&
+        ref.capabilityAllows(Capability.buyPromotion);
     final city = ref
         .watch(designerLocalityProvider(post.designer.username))
         .value;
@@ -150,6 +164,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
             post.basePriceCents!,
             from: post.currency,
             to: ref.watch(viewerCurrencyProvider),
+            rates: ref.watch(fxRatesProvider).value,
           );
     final card = FeedPost(
       kind: ad == null ? FeedPostKind.organic : FeedPostKind.sponsored,
@@ -213,10 +228,12 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                 authorUsername: post.designer.username,
                 authorName: post.designer.displayName,
                 onRequest: widget.onRequest,
-                onBoost: own
+                onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,
-              )
+              ).then((blocked) {
+                if (blocked) widget.onAuthorBlocked?.call();
+              })
             : showAdMenu(
                 context,
                 serveId: ad.serveId,
@@ -242,7 +259,17 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       onRepost: () => unawaited(_repost(post)),
       onComment: () => showPostComments(context, post.id),
       onOpenComments: () => showPostComments(context, post.id),
-      onShare: () => unawaited(sharePostLink(context, ref, post.id)),
+      onShare: () => unawaited(
+        sharePostLink(
+          context,
+          ref,
+          post.id,
+          authorUsername: post.designer.username,
+          authorName: post.designer.displayName,
+        ).then((blocked) {
+          if (blocked) widget.onAuthorBlocked?.call();
+        }),
+      ),
     );
     return ad == null
         ? card
@@ -255,9 +282,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     switch (ad.cta) {
       case 'view_profile':
         unawaited(
-          PublicProfileRoute(username: ad.advertiserUsername).push<void>(
-            context,
-          ),
+          PublicProfileRoute(
+            username: ad.advertiserUsername,
+          ).push<void>(context),
         );
       default:
         unawaited(PostDetailRoute(id: post.id).push<void>(context));

@@ -53,7 +53,12 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
       (
         step: GuideStep.ready,
         title: l10n.guideStep2Title,
-        bullets: <String>[l10n.guideStep2Body1, l10n.guideStep2Body2],
+        bullets: <String>[
+          l10n.guideStep2Body1,
+          l10n.guideStep2Body2,
+          // The upload gate refuses a measurement photo that shows nudity.
+          l10n.guideStep2Body3,
+        ],
       ),
       (
         step: GuideStep.setup,

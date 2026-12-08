@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -10,7 +11,7 @@ import (
 // The ads domain (docs/api.md §2.10): thin handlers, the rules are the service's.
 
 func (h *Handlers) AdRateCard(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.RateCard(r.Context(), principal(r), r.URL.Query().Get("currency"))
+	out, err := h.S.RateCard(r.Context(), principal(r), r.URL.Query().Get("currency"), r.URL.Query().Get("region"))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
@@ -71,7 +72,14 @@ func (h *Handlers) SubmitAdCampaign(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+// PayAdCampaign opens a campaign's checkout (its budget, or a top-up); a
+// store build whose store may not sell promotion is refused before anything
+// is charged or opened (503 capability_unavailable, buy_promotion).
 func (h *Handlers) PayAdCampaign(w http.ResponseWriter, r *http.Request) {
+	if err := h.S.RequireBuyingFor(r.Header.Get(capability.StoreHeader)); err != nil {
+		fail(w, r, err)
+		return
+	}
 	out, err := h.S.PayAdCampaign(r.Context(), principal(r), r.PathValue("id"), r.Header.Get("Idempotency-Key"))
 	h.respond(w, r, http.StatusOK, out, err)
 }

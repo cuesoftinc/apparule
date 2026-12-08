@@ -144,6 +144,56 @@ func TestRequestsSkipPushButKeepTheInAppRow(t *testing.T) {
 	}
 }
 
+// The Messages switch off writes no in-app row and queues no push for a
+// message or a request; the message itself still arrives.
+func TestMessagesSwitchSilencesMessageRowsAndPushes(t *testing.T) {
+	c := newChat(t)
+	kiki, nneka, tolu := c.user(t, "kiki"), c.user(t, "nneka"), c.user(t, "tolu")
+	designer := c.designer(t, "amara")
+	c.sql(t, `INSERT INTO device_token (token, account_id, platform) VALUES ('tok-nneka', $1, 'ios'), ('tok-tolu', $2, 'ios')`, nneka.AccountID, tolu.AccountID)
+	setMessages := func(u *chatUser, on bool) {
+		t.Helper()
+		if status, out := c.do(t, u, "PATCH", "/me", map[string]any{"notification_prefs": map[string]bool{"messages": on}}); status != http.StatusOK {
+			t.Fatalf("messages %v: %d %v", on, status, out)
+		}
+	}
+	rows := func(u *chatUser) int {
+		t.Helper()
+		var n int
+		c.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM notification WHERE account_id = $1 AND kind IN ('message', 'message_request')`, u.AccountID).Scan(&n)
+		})
+		return n
+	}
+	setMessages(nneka, false)
+	setMessages(tolu, false)
+
+	c.open(t, kiki, nneka, "About a dress")
+	if n := rows(nneka); n != 0 {
+		t.Fatalf("a request wrote %d rows with Messages off", n)
+	}
+	c.follow(t, tolu, designer)
+	conv := c.open(t, designer, tolu, "Your fitting is ready")
+	if n := rows(tolu); n != 0 {
+		t.Fatalf("a message wrote %d rows with Messages off", n)
+	}
+	if got := messagePushes(c.outbox(t, kafka.EventNotificationsCreated)); len(got) != 0 {
+		t.Fatalf("pushed with Messages off: %v", got)
+	}
+	if _, msgs := c.do(t, tolu, "GET", "/conversations/"+conv+"/messages", nil); len(items(t, msgs)) != 1 {
+		t.Fatalf("the message itself must still arrive: %v", msgs)
+	}
+
+	setMessages(tolu, true)
+	c.say(t, designer, conv, "Second message")
+	if n := rows(tolu); n != 1 {
+		t.Fatalf("Messages back on: %d rows", n)
+	}
+	if got := messagePushes(c.outbox(t, kafka.EventNotificationsCreated)); len(got) != 1 || got[0]["account_id"] != tolu.AccountID {
+		t.Fatalf("Messages back on: pushes %v", got)
+	}
+}
+
 func TestFollowedSenderGoesToPrimaryAndOrdersCountAsKnown(t *testing.T) {
 	c := newChat(t)
 	amara, nneka, tolu := c.designer(t, "amara"), c.user(t, "nneka"), c.user(t, "tolu")
@@ -180,7 +230,7 @@ func (c *chat) order(t *testing.T, customer, designer *chatUser, status string) 
 	var id string
 	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		price := int64(4_500_000)
-		post, err := repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *designer.DesignerID, Caption: "Ankara wrap gown", BasePriceCents: &price, TurnaroundDays: 7},
+		post, err := repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *designer.DesignerID, Caption: "Ankara wrap gown", BasePriceCents: &price, Currency: "NGN", TurnaroundDays: 7},
 			[]repository.NewPostMedia{{Key: "apparule/test/media/p/0.jpg", AltText: "gown", Width: 100, Height: 100}})
 		if err != nil {
 			return err
@@ -188,7 +238,7 @@ func (c *chat) order(t *testing.T, customer, designer *chatUser, status string) 
 		id, err = repository.InsertOrder(ctx, tx, repository.NewOrder{PostID: post, PostCaption: "Ankara wrap gown", PostThumbKey: "apparule/test/media/p/0.jpg",
 			CustomerAccountID: customer.AccountID, DesignerID: *designer.DesignerID, DesignerAccountID: designer.AccountID,
 			BudgetCents: &price, Delivery: model.Delivery{RecipientName: "R", Line1: "1 Road", City: "Lagos", State: "Lagos", Country: "NG"},
-			Snapshot: model.SnapshotValues{Method: "manual", MeasuredAt: time.Now()}})
+			Snapshot: model.SnapshotValues{Method: "manual", MeasuredAt: time.Now()}, Currency: "NGN"})
 		if err != nil {
 			return err
 		}
@@ -554,7 +604,7 @@ func TestSendingChecksWhatItCarries(t *testing.T) {
 	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		price := int64(1000)
 		var err error
-		post, err = repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *nneka.DesignerID, Caption: "A look", BasePriceCents: &price, TurnaroundDays: 7}, nil)
+		post, err = repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *nneka.DesignerID, Caption: "A look", BasePriceCents: &price, Currency: "NGN", TurnaroundDays: 7}, nil)
 		return err
 	})
 	send := func(body map[string]any) (int, map[string]any) {
@@ -812,7 +862,7 @@ func TestMinorsRules(t *testing.T) {
 	c := newChat(t)
 	adult, adult2, minor, minor2 := c.user(t, "adult"), c.user(t, "adult2"), c.user(t, "minor"), c.user(t, "minor2")
 	c.adult(t, adult, adult2)
-	c.sql(t, `UPDATE account SET age_band = '13_17' WHERE id = ANY($1::uuid[])`, []string{minor.AccountID, minor2.AccountID})
+	c.sql(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = ANY($1::uuid[])`, []string{minor.AccountID, minor2.AccountID})
 	// Adult to minor non-follower: refused. Minor to adult, minor to minor: a request.
 	if status, out := c.do(t, adult, "POST", "/conversations", map[string]any{"members": []string{minor.AccountID}}); status != 409 || errCode(out) != "messaging_unavailable" {
 		t.Fatalf("adult to minor: %d %v", status, out)

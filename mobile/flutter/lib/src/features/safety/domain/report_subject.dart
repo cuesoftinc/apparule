@@ -7,6 +7,10 @@ enum ReportSubjectKind {
   reel,
   story,
   live,
+
+  /// One comment in a live stream's chat; it goes out as subject `live` with
+  /// the id `live_comment:{id}` (flows/trust-safety.md §5).
+  liveComment,
   event,
   message,
   conversation,
@@ -28,6 +32,24 @@ class ReportSubject {
 
   @override
   int get hashCode => Object.hash(kind, id);
+}
+
+/// One account the viewer blocked, newest first in the Blocked Accounts list.
+@immutable
+class BlockedAccount {
+  const BlockedAccount({
+    required this.username,
+    required this.displayName,
+    required this.blockedAt,
+    this.avatarUrl,
+  });
+
+  final String username;
+  final String displayName;
+  final DateTime blockedAt;
+
+  /// The served avatar; the initials Avatar when null.
+  final String? avatarUrl;
 }
 
 /// A restriction on an account: it may not start conversations or send to

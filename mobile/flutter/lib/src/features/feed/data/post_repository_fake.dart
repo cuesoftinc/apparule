@@ -4,6 +4,10 @@ import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/sample/sample_media.dart'
+    show sampleAvatarAsset;
+import 'package:apparule/src/core/sample/sample_posts.dart'
+    show sampleReelCommentsFor, sampleReels;
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
@@ -11,7 +15,6 @@ import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
-import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:flutter/services.dart';
 
@@ -20,7 +23,7 @@ import 'package:flutter/services.dart';
 /// counts and photography as `web/src/mocks/seed.ts`) and applies the web
 /// store's SEMANTICS over it: viewer-scoped like/save projection, count
 /// mutation on toggle, comment count == comment list, follow-graph-derived
-/// feed and story rail, and explore's near-me tier re-rank. State lives
+/// feed, and explore's near-me tier re-rank. State lives
 /// for the provider's keepAlive lifetime; with a `persistence` seam bound
 /// (di.dart binds the real service) the viewer's like/save sets and
 /// follow list also survive a restart — a like on C2 is still liked on
@@ -43,9 +46,6 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   static const String _designersAsset = 'assets/seed/dev/designers.json';
   static const String _postsAsset = 'assets/seed/dev/posts.json';
   static const String _accountsAsset = 'assets/seed/dev/accounts.json';
-
-  /// MI-8: a story ring is lit while the designer has <48h posts.
-  static const Duration storyFreshWindow = Duration(hours: 48);
 
   final AssetBundle _bundle;
   final DateTime Function() _now;
@@ -78,13 +78,16 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   Future<void>? _loading;
   final List<Post> _posts = <Post>[];
   final List<PostComment> _comments = <PostComment>[];
+
+  /// The sample world's Reels: posts on the API, so their comments read,
+  /// post and like through this repository too.
+  final Set<String> _reelIds = <String>{};
   final List<DesignerSummary> _designers = <DesignerSummary>[];
   final Set<String> _likedPostIds = <String>{};
   final Set<String> _savedPostIds = <String>{};
   final Set<String> _repostedPostIds = <String>{};
   final Set<String> _likedCommentIds = <String>{};
   final Set<String> _follows = <String>{};
-  final Set<String> _seenStories = <String>{};
   ({String city, String state, String country})? _viewerLocation;
   final Map<String, ({String city, String state, String country})>
   _designerLocations =
@@ -108,7 +111,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   /// The full follow graph as `follower→designer` edges, seed order
   /// (accounts.json `follows` — web seedFollows verbatim). The viewer's
   /// edges stay mirrored into [_follows] so every existing derivation
-  /// (feed, story rail, explore morphs) reads the same state C12 mutates.
+  /// (feed, explore morphs) reads the same state C12 mutates.
   final List<(String, String)> _graphEdges = <(String, String)>[];
 
   String _viewerUsername = 'temi.adeyemi';
@@ -204,6 +207,27 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       }
       for (final entry in seed['comments'] as List<dynamic>) {
         _comments.add(_commentFromSeed(entry as Map<String, dynamic>, now));
+      }
+    }
+
+    for (final reel in sampleReels) {
+      _reelIds.add(reel.id);
+      for (final comment in sampleReelCommentsFor(reel.id)) {
+        _comments.add(
+          PostComment(
+            id: comment.id,
+            postId: reel.id,
+            author: CommentAuthor(
+              id: 'acc-${comment.author}',
+              username: comment.author,
+              avatarUrl: sampleAvatarAsset(comment.author),
+            ),
+            body: comment.text,
+            createdAt: comment.createdAt,
+            likeCount: comment.likes,
+            parentId: comment.parentId,
+          ),
+        );
       }
     }
 
@@ -303,7 +327,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       saveCount: (json['like_count'] as num).toInt() ~/ 2,
       shareCount: (json['like_count'] as num).toInt() * 3 ~/ 4,
       basePriceCents: (json['base_price_cents'] as num?)?.toInt(),
-      currency: json['currency'] as String? ?? 'NGN',
+      currency: json['currency'] as String? ?? '',
       turnaroundDays: (json['turnaround_days'] as num?)?.toInt() ?? 0,
       createdAt: seedDaysAgo(now, json['created_days_ago'] as num),
     );
@@ -353,35 +377,6 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
             post.designer.username == _viewerUsername)
           _view(post),
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-  }
-
-  @override
-  Future<List<StoryRailEntry>> storyRail() async {
-    final feed = await homeFeed();
-    final now = _now();
-    final byUsername = <String, StoryRailEntry>{};
-    // Feed is newest-first, so the first post seen per designer is their
-    // newest — the story tap target.
-    for (final post in feed) {
-      final username = post.designer.username;
-      final fresh = now.difference(post.createdAt) < storyFreshWindow;
-      final existing = byUsername[username];
-      byUsername[username] = StoryRailEntry(
-        username: username,
-        avatarUrl: post.designer.avatarUrl,
-        newestPostId: existing?.newestPostId ?? post.id,
-        unseen:
-            ((existing?.unseen ?? false) || fresh) &&
-            !_seenStories.contains(username),
-      );
-    }
-    return byUsername.values.toList();
-  }
-
-  @override
-  Future<void> markStorySeen(String username) async {
-    maybeFailNext();
-    _seenStories.add(username);
   }
 
   @override
@@ -551,7 +546,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }) async {
     await _ensureLoaded();
     maybeFailNext();
-    final post = _postById(postId);
+    final post = _reelIds.contains(postId) ? null : _postById(postId);
     final comment = PostComment(
       id: 'cmt-local-${++_commentSequence}',
       postId: postId,
@@ -563,9 +558,11 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     );
     _comments.add(comment);
     // The web store's unit-gated invariant: count mirrors the list.
-    _posts[_posts.indexOf(post)] = post.copyWith(
-      commentCount: post.commentCount + 1,
-    );
+    if (post != null) {
+      _posts[_posts.indexOf(post)] = post.copyWith(
+        commentCount: post.commentCount + 1,
+      );
+    }
     return comment;
   }
 
@@ -666,15 +663,6 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<List<Post>> likedPosts() async {
-    await _ensureLoaded();
-    return <Post>[
-      for (final post in _posts)
-        if (_likedPostIds.contains(post.id)) _view(post),
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-  }
-
-  @override
   Future<List<Post>> savedPosts() async {
     await _ensureLoaded();
     return <Post>[
@@ -761,6 +749,8 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       likeCount: 0,
       commentCount: 0,
       createdAt: _now(),
+      // The composer sets no price, so the post names no currency.
+      currency: '',
       snapshotSessionId: snapshotSessionId,
     );
     _posts.insert(0, post);

@@ -11,7 +11,7 @@ import (
 
 // reelCols reads a Reel for viewer $1; the first post_media row carries the
 // poster and the ladder prefix.
-const reelCols = `p.id, p.kind, ` + accountRefCols + `, p.caption, p.style_tags, p.base_price_cents, p.currency, p.duration_ms,
+const reelCols = `p.id, p.kind, ` + accountRefCols + `, p.caption, p.style_tags, p.base_price_cents, coalesce(p.currency, ''), p.duration_ms,
 	p.playback_state, p.playback_error_code, p.like_count, p.comment_count, p.repost_count, p.save_count, p.share_count, p.view_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save sv WHERE sv.post_id = p.id AND sv.account_id = $1),
@@ -156,7 +156,7 @@ func RepostedBy(ctx context.Context, tx pgx.Tx, viewerID string, postIDs []strin
 				WHERE r2.post_id = r.post_id AND NOT app_blocked($1, r2.account_id))
 		FROM repost r JOIN account a ON a.id = r.account_id JOIN designer_profile d ON d.account_id = a.id
 		JOIN follow rf ON rf.designer_id = d.id AND rf.follower_id = $1
-		WHERE r.post_id::text = ANY($2) AND a.suspended_at IS NULL AND NOT app_blocked($1, a.id)
+		WHERE r.post_id::text = ANY($2) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
 		ORDER BY r.post_id, r.created_at DESC`, viewerID, postIDs)
 	if err != nil {
 		return nil, err
@@ -201,12 +201,15 @@ type NewReel struct {
 // InsertReel writes the post (processing), its one video row and the
 // transcode job; the job id is returned by the caller's NewReel.
 func InsertReel(ctx context.Context, tx pgx.Tx, r NewReel) error {
+	if r.BasePriceCents != nil && r.Currency == "" {
+		return ErrPriceWithoutCurrency
+	}
 	if r.StyleTags == nil {
 		r.StyleTags = []string{}
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, currency, turnaround_days,
 			kind, duration_ms, playback_state)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, 'reel', $8, 'processing')`,
+		VALUES ($1, $2, $3, $4, $5, nullif($6, ''), $7, 'reel', $8, 'processing')`,
 		r.ID, r.DesignerID, r.Caption, r.StyleTags, r.BasePriceCents, r.Currency, r.TurnaroundDays, r.DurationMS); err != nil {
 		return err
 	}

@@ -1,12 +1,22 @@
 import 'dart:io';
 
+import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:apparule/src/features/stories/data/story_json.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
+import 'package:apparule/src/features/stories/domain/story.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../../../helpers/capabilities_override.dart';
+import '../../../../helpers/in_memory_persistence.dart';
 import '../../../../helpers/recording_dio.dart';
 
 Map<String, Object?> _account(String username, {String? avatar}) => {
@@ -34,6 +44,10 @@ Map<String, Object?> _story(String id, String author, {bool video = false}) => {
   'expires_at': '2026-12-06T08:00:00Z',
 };
 
+/// Whether the tray lists the viewer's own row (`own: true`): a story of
+/// theirs is up.
+var _ownStoryUp = false;
+
 ResponseBody _handle(RequestOptions o, String body) {
   final path = o.path;
   if (path == '/api/v1/me') {
@@ -42,6 +56,13 @@ ResponseBody _handle(RequestOptions o, String body) {
   if (path == '/api/v1/stories/tray') {
     return jsonReply(200, {
       'items': [
+        if (_ownStoryUp)
+          {
+            'account': _account('viewer'),
+            'unseen': false,
+            'own': true,
+            'latest_at': '2026-12-05T08:00:00Z',
+          },
         {
           'account': _account('kente'),
           'unseen': true,
@@ -136,6 +157,7 @@ void main() {
   late StoryRepositoryApi repo;
 
   setUp(() {
+    _ownStoryUp = false;
     rig = RecordingDio(_handle);
     uploads = RecordingDio((o, b) => jsonReply(202, {'ok': true}));
     repo = StoryRepositoryApi(
@@ -159,6 +181,49 @@ void main() {
     expect(tray.first.liveStreamId, 'live-1');
   });
 
+  test('the own ring says whether a story of the viewer is up', () async {
+    StoryTrayEntry own(List<StoryTrayEntry> tray) =>
+        tray.singleWhere((e) => e.kind == StoryTrayKind.own);
+
+    // No own row from the server: the ring stands in, with nothing up.
+    expect(own(await repo.tray()).hasStory, isFalse);
+
+    _ownStoryUp = true;
+    final tray = await repo.tray();
+    expect(tray.map((e) => '${e.username}:${e.kind.name}'), <String>[
+      'kente:live',
+      'viewer:own',
+      'noor:seen',
+    ]);
+    expect(own(tray).hasStory, isTrue);
+  });
+
+  test('with photos off Home keeps the Your Story the server lists', () async {
+    final container = ProviderContainer(
+      overrides: <Override>[
+        ...fakeRepositoryOverrides(
+          persistenceService: InMemoryPersistenceService(),
+          storyRepository: repo,
+        ),
+        capabilitiesAre(const Capabilities(uploadsImages: false)),
+      ],
+    );
+    addTearDown(container.dispose);
+    Future<int> ownRings() async => (await container.read(
+      homeStoryTrayProvider.future,
+    )).where((e) => e.kind == StoryTrayKind.own).length;
+
+    expect(await ownRings(), 0);
+    expect(await container.read(ownStoryUpProvider.future), isFalse);
+
+    _ownStoryUp = true;
+    container
+      ..invalidate(homeStoryTrayProvider)
+      ..invalidate(ownStoryUpProvider);
+    expect(await ownRings(), 1);
+    expect(await container.read(ownStoryUpProvider.future), isTrue);
+  });
+
   test('a group maps photo and video stories to their stills', () async {
     final group = await repo.group('kente');
     expect(group.items.map((i) => i.id), <String>['s1', 's2']);
@@ -172,6 +237,23 @@ void main() {
     expect(group.items.first.caption, 'Fitting day');
     expect(group.items.first.lookPostId, 'post-9');
     expect(group.items.first.isOwn, isFalse);
+  });
+
+  test('a tagged look shows its price only in its own currency', () {
+    String? label(Map<String, Object?> price) =>
+        storyFromJson(<String, dynamic>{
+          ..._story('s9', 'kente'),
+          'look': <String, Object?>{
+            'post_id': 'post-9',
+            'caption': 'Teal Kaftan',
+            'price': price,
+          },
+        }, viewer: 'viewer').lookLabel;
+    expect(
+      label({'amount_minor': 7200, 'currency': 'GBP'}),
+      'Teal Kaftan · £72',
+    );
+    expect(label({'amount_minor': 7200}), 'Teal Kaftan');
   });
 
   test('a group with no allowed stories is a not-found', () async {
@@ -228,4 +310,72 @@ void main() {
       expect(create.body, contains('"text_overlay":"Hi"'));
     },
   );
+
+  test('the first upload after a quiet spell waits for the safety check, '
+      'and says so', () async {
+    var sends = 0;
+    final cold = RecordingDio(
+      (o, b) => ++sends <= 2
+          ? jsonReply(503, {
+              'error': {
+                'code': 'service_unavailable',
+                'message': 'Uploads are temporarily unavailable',
+                'details': {'reason': 'moderation_unavailable'},
+              },
+            })
+          : jsonReply(202, {'ok': true}),
+    );
+    final waiting = StoryRepositoryApi(
+      dio: rig.dio,
+      viewer: ApiViewer(rig.dio),
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        safetyRetry: Duration.zero,
+        uploadDio: cold.dio,
+      ),
+    );
+    final file = File('${Directory.systemTemp.path}/story_cold.jpg')
+      ..writeAsBytesSync(<int>[1, 2, 3]);
+    addTearDown(file.deleteSync);
+    final stages = <StoryPostStage>[];
+    final item = await waiting.post(
+      mediaAsset: file.path,
+      onStage: (stage, _) => stages.add(stage),
+    );
+    expect(item.id, 's-new');
+    expect(cold.requests, hasLength(3), reason: 'the same file, sent again');
+    expect(
+      stages.where((s) => s == StoryPostStage.safetyStarting),
+      hasLength(2),
+    );
+    expect(stages.last, StoryPostStage.checking);
+  });
+
+  test('the wait is bounded; then the 503 stands', () async {
+    final cold = RecordingDio(
+      (o, b) => jsonReply(503, {
+        'error': {
+          'code': 'service_unavailable',
+          'message': 'Uploads are temporarily unavailable',
+          'details': {'reason': 'moderation_unavailable'},
+        },
+      }),
+    );
+    final uploader = MediaUploader(
+      rig.dio,
+      pollEvery: Duration.zero,
+      safetyWait: const Duration(milliseconds: 60),
+      safetyRetry: const Duration(milliseconds: 20),
+      uploadDio: cold.dio,
+    );
+    final file = File('${Directory.systemTemp.path}/story_cold2.jpg')
+      ..writeAsBytesSync(<int>[1, 2, 3]);
+    addTearDown(file.deleteSync);
+    await expectLater(
+      uploader.upload(UploadSource(file.path), kind: 'story'),
+      throwsA(isA<DioException>()),
+    );
+    expect(cold.requests.length, inInclusiveRange(2, 4));
+  });
 }

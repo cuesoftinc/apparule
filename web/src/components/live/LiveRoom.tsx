@@ -6,7 +6,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
-import { Radio } from "lucide-react";
+import { Flag, Radio } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveComment } from "@/models/entities/live";
 import { useNativeHls } from "@/components/reels/use-media-query";
@@ -146,10 +146,13 @@ export function RoomBanner({ children }: { children: ReactNode }) {
 export function RoomComments({
   comments,
   hostUsername,
+  onReport,
   className,
 }: {
   comments: LiveComment[];
   hostUsername: string;
+  /** Reports a line; the host's own and the viewer's own carry none. */
+  onReport?: (comment: LiveComment) => (() => void) | undefined;
   className?: string;
 }) {
   const ref = useRef<HTMLUListElement>(null);
@@ -167,32 +170,46 @@ export function RoomComments({
         className,
       )}
     >
-      {comments.slice(-6).map((c) => (
-        <li key={c.id} className="flex items-start gap-3">
-          <span className="relative mt-0.5 size-6 shrink-0 overflow-hidden rounded-pill bg-border">
-            {c.author.avatar_url ? (
-              <Image
-                src={c.author.avatar_url}
-                alt=""
-                fill
-                sizes="24px"
-                className="object-cover"
-              />
-            ) : null}
-          </span>
-          <div className="min-w-0 text-caption">
-            <p className="flex items-center gap-2 font-display font-medium text-on-media">
-              {c.author.display_name}
-              {c.author.username === hostUsername ? (
-                <span className="rounded-pill bg-accent px-2 text-micro font-semibold text-on-accent">
-                  Host
-                </span>
+      {comments.slice(-6).map((c) => {
+        const report =
+          c.author.username === hostUsername ? undefined : onReport?.(c);
+        return (
+          <li key={c.id} className="group flex items-start gap-3">
+            <span className="relative mt-0.5 size-6 shrink-0 overflow-hidden rounded-pill bg-border">
+              {c.author.avatar_url ? (
+                <Image
+                  src={c.author.avatar_url}
+                  alt=""
+                  fill
+                  sizes="24px"
+                  className="object-cover"
+                />
               ) : null}
-            </p>
-            <p className="text-body text-on-media">{c.body}</p>
-          </div>
-        </li>
-      ))}
+            </span>
+            <div className="min-w-0 text-caption">
+              <p className="flex items-center gap-2 font-display font-medium text-on-media">
+                {c.author.display_name}
+                {c.author.username === hostUsername ? (
+                  <span className="rounded-pill bg-accent px-2 text-micro font-semibold text-on-accent">
+                    Host
+                  </span>
+                ) : null}
+              </p>
+              <p className="text-body text-on-media">{c.body}</p>
+            </div>
+            {report ? (
+              <button
+                type="button"
+                aria-label={`Report ${c.author.display_name}'s comment`}
+                onClick={report}
+                className="ml-auto grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100"
+              >
+                <Flag size={14} aria-hidden />
+              </button>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }

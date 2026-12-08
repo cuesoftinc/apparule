@@ -142,11 +142,102 @@ func TestVerifyIDTokenRejects(t *testing.T) {
 	}
 }
 
-func TestVerifyIDTokenAcceptsNativeBundleAudience(t *testing.T) {
+func TestWebAndNativeTokensKeepToTheirOwnAudience(t *testing.T) {
 	e := newAppleEnv(t)
-	raw := e.token(t, appletest.Code{Audience: "io.cuesoft.apparule"})
-	if _, err := e.apple.VerifyIDToken(context.Background(), raw, testNonce); err != nil {
+	ctx := context.Background()
+	native := e.token(t, appletest.Code{Audience: "io.cuesoft.apparule"})
+	web := e.token(t, appletest.Code{})
+	if _, err := e.apple.VerifyIDToken(ctx, native, testNonce); !errors.Is(err, auth.ErrAppleToken) {
+		t.Fatalf("the web flow accepted a bundle id audience: %v", err)
+	}
+	if _, _, err := e.apple.VerifyNativeIDToken(ctx, web, testNonce); !errors.Is(err, auth.ErrAppleToken) {
+		t.Fatalf("the native flow accepted the services id audience: %v", err)
+	}
+	id, bundle, err := e.apple.VerifyNativeIDToken(ctx, native, testNonce)
+	if err != nil || bundle != "io.cuesoft.apparule" || id.Sub != "001.apple.sub" {
+		t.Fatalf("native: id = %+v bundle = %q err = %v", id, bundle, err)
+	}
+}
+
+func TestVerifyNativeIDTokenRejects(t *testing.T) {
+	e := newAppleEnv(t)
+	native := func(c appletest.Code) string {
+		if c.Audience == "" {
+			c.Audience = "io.cuesoft.apparule"
+		}
+		return e.token(t, c)
+	}
+	for _, tt := range []struct {
+		name  string
+		raw   string
+		nonce string
+	}{
+		{"wrong audience", native(appletest.Code{Audience: "com.someone.else"}), testNonce},
+		{"wrong nonce", native(appletest.Code{}), "another-nonce"},
+		{"no nonce to check", native(appletest.Code{}), ""},
+		{"expired", native(appletest.Code{ExpiresIn: -time.Hour}), testNonce},
+		{"bad signature", native(appletest.Code{OtherKey: true}), testNonce},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, _, err := e.apple.VerifyNativeIDToken(context.Background(), tt.raw, tt.nonce); !errors.Is(err, auth.ErrAppleToken) {
+				t.Fatalf("err = %v, want ErrAppleToken", err)
+			}
+		})
+	}
+}
+
+func TestNativeCodeIsRedeemedAndRevokedAsTheBundleID(t *testing.T) {
+	e := newAppleEnv(t)
+	e.issuer.NativeClientIDs = []string{"io.cuesoft.apparule"}
+	ctx := context.Background()
+	code := e.issuer.NewCode(appletest.Code{User: user(), Nonce: testNonce, ClientID: "io.cuesoft.apparule"})
+	if _, err := e.apple.ExchangeCode(ctx, code); !errors.Is(err, auth.ErrAppleExchange) {
+		t.Fatalf("a native code redeemed as the services id: %v", err)
+	}
+	code = e.issuer.NewCode(appletest.Code{User: user(), Nonce: testNonce, ClientID: "io.cuesoft.apparule"})
+	tokenPosts := e.issuer.Posts("/auth/token")
+	if _, err := e.apple.ExchangeNativeCode(ctx, "com.someone.else", code); !errors.Is(err, auth.ErrAppleExchange) {
+		t.Fatalf("an unconfigured bundle id redeemed a code: %v", err)
+	}
+	if n := e.issuer.Posts("/auth/token") - tokenPosts; n != 0 {
+		t.Fatalf("a code for an unconfigured bundle id reached Apple's token endpoint %d times, want 0", n)
+	}
+	tokens, err := e.apple.ExchangeNativeCode(ctx, "io.cuesoft.apparule", code)
+	if err != nil {
 		t.Fatal(err)
+	}
+	raw, ok := strings.CutPrefix(tokens.RefreshToken, "native:io.cuesoft.apparule:")
+	if !ok {
+		t.Fatalf("refresh token %q is not tagged with its bundle id", tokens.RefreshToken)
+	}
+	if id, err := e.apple.VerifyExchangedIDToken(ctx, tokens.IDToken, "io.cuesoft.apparule"); err != nil || id.Sub != user().Sub {
+		t.Fatalf("exchanged token: id = %+v err = %v", id, err)
+	}
+	// Apple signs tokens for every app; one for a bundle id this deployment
+	// does not list is refused even when the caller names that bundle id.
+	foreign := e.token(t, appletest.Code{Audience: "com.someone.else"})
+	if id, err := e.apple.VerifyExchangedIDToken(ctx, foreign, "com.someone.else"); !errors.Is(err, auth.ErrAppleToken) {
+		t.Fatalf("a token for an unconfigured bundle id verified: id = %+v err = %v", id, err)
+	}
+	if err := e.apple.Revoke(ctx, tokens.RefreshToken); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.issuer.Revoked(); len(got) != 1 || got[0] != raw {
+		t.Fatalf("revoked = %v, want the bundle id's token revoked as the bundle id", got)
+	}
+	for _, stored := range []string{
+		"native:com.someone.else:r.x", // a bundle id that is not configured
+		"native::r.x",                 // no bundle id
+		"native:io.cuesoft.apparule",  // no token after the bundle id
+		"native:io.cuesoft.apparule:", // an empty token
+	} {
+		revokePosts := e.issuer.Posts("/auth/revoke")
+		if err := e.apple.Revoke(ctx, stored); err == nil {
+			t.Fatalf("%q must not count as revoked", stored)
+		}
+		if n := e.issuer.Posts("/auth/revoke") - revokePosts; n != 0 {
+			t.Fatalf("%q was sent to Apple %d times, want 0", stored, n)
+		}
 	}
 }
 

@@ -41,12 +41,15 @@ export class ModerationClient {
   /**
    * `media` is "video" when any file is a clip: the gate may then spend up to
    * its whole request deadline decoding and scoring it, so the call waits
-   * `videoTimeoutMs`, never less than the gate's own deadline.
+   * `videoTimeoutMs`, never less than the gate's own deadline. `budgetMs`
+   * is what is left of that wait after the upload queued for its turn; the
+   * call never waits longer than it.
    */
   async check(
     kind: GateKind,
     files: Buffer[],
     media: "image" | "video" = "image",
+    budgetMs: number = Infinity,
   ): Promise<Verdict> {
     const started = Date.now();
     try {
@@ -68,7 +71,10 @@ export class ModerationClient {
         headers,
         body: form,
         signal: AbortSignal.timeout(
-          media === "video" ? this.videoTimeoutMs : this.timeoutMs,
+          Math.min(
+            media === "video" ? this.videoTimeoutMs : this.timeoutMs,
+            budgetMs,
+          ),
         ),
       });
       if (!res.ok)

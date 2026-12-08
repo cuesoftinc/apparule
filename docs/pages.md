@@ -46,7 +46,7 @@ embedded at the public `/docs/api` route — the footer Docs column's
 
 Desktop adaptation of the mobile IA (design.md §2 layout). Left rail: Home,
 Explore, Create, Orders, Vault, Profile, Settings; bottom of rail: theme
-toggle, support (`clients.cuesoft.io`).
+toggle, support (`/support`, the Apparule support page).
 
 ### B1 `/app` — Feed
 - Story rail (fresh outfits from followed designers, MI-8) above feed.
@@ -156,7 +156,21 @@ toggle, support (`clients.cuesoft.io`).
 - Intro screen (what you get: posts, commissions, payouts; flows/designer.md
   §1) → banking form: bank Select + account number with **Paystack
   resolution states** (resolving spinner → resolved account-name confirm /
-  mismatch error, retry + support link after 3 fails) → done.
+  mismatch error, retry + support link after 3 fails) → done. An account the
+  API never pays (`403`, reason `payouts_unavailable`) gets a final
+  unavailable state instead: only the API's sentence, with no intro, inputs,
+  footer, retry, save or support link. Such an account carries
+  `designer.payouts_available: false` on `GET /me`, so the form opens on that
+  state and nothing leads to it: no Payout Account row in Settings (the
+  designer row reads "Designer profile active" over "Payouts aren't available
+  on this account"; on the phone it opens nothing), no Add Payout Account on
+  Earnings (it says "Payouts aren't available on this account, so its looks
+  don't take requests." and its empty list says no payouts will show there),
+  the composer's info banner says the same sentence in place of the
+  verification banner, with Base Price kept ("Customers see this price on the
+  look.") and no Quote on Request, Become a Designer reads "Designer profile
+  active" with that sentence, and creating a designer profile lands on
+  Earnings instead of the form.
 - KYC-lapse banner state (Banner warn, design.md §8.2b): posts stop accepting
   requests, payouts queue until re-verification — persistent until resolved.
 
@@ -192,7 +206,7 @@ Existing screens (splash/welcome/auth/capture) remain the entry path.
 | C13 | Designer onboarding & KYC **[Specified 2026-07-18]** | = B8: intro → banking form (Paystack resolution states: resolving / resolved-name confirm / mismatch error) → done; KYC-lapse banner state |
 | C14 | Earnings & payouts **[Specified 2026-07-18]** | = B9: EarningsSummary + TransactionRow list; payout push notifications deep-link here |
 | ➕ | Create menu **[Decided 2026-07-22, M-11; revised C43, specified 2026-12-04, not built]** | a plus at the top left of Home and Reels (not a bar slot) opens a menu (pull-down on iOS, anchored menu on Android): **Story** for everyone → ST4; **Look** (a post of images) → C15 and **Reel** → RL2, both for designers (a buyer sees one item; a non-designer's Look or Reel route is become-a-designer, C13). "Take measurements" (C6) leaves the chooser and opens from the vault on You (C7) and the C1b interstitial (dated default 4 Dec 2026, the bar has no centre tab). At 744 pt and wider the plus moves into the left rail |
-| C15 | Post composer **[Decided 2026-07-22, M-11]** | = B5 composer mirrored to mobile, trimmed to the ratified v1 contract: device media picker (≤10, JPEG/PNG/WebP, ≤10 MB), required caption, snapshot-attach toggle **default ON** (the post carries the vault's latest measurement-snapshot ref — buyers request with exact measurements), Post CTA disabled/default/loading with per-tile uploading strips; alt text defaults to "Outfit by {designer}"; style tags / base price / turnaround / fabric notes stay web-B5-only in v1 |
+| C15 | Post composer **[Decided 2026-07-22, M-11]** | = B5 composer mirrored to mobile, trimmed to the ratified v1 contract: device media picker (≤10, JPEG/PNG/WebP, ≤10 MB), required caption, snapshot-attach toggle **default ON** (the post carries the vault's latest measurement-snapshot ref — buyers request with exact measurements; **dated default 2026-12-07**: the toggle is drawn and its value sent (`snapshot_session_id` on `POST /posts`) only once `GET /capabilities` has answered `posts_snapshot: true` in this session, which the API does not offer yet, so builds on the real API show no toggle and the fakes keep it), Post CTA disabled/default/loading with per-tile uploading strips; alt text defaults to "Outfit by {designer}"; style tags / base price / turnaround / fabric notes stay web-B5-only in v1 |
 
 Push notifications **[Proposed]**: quote received, payment confirmed, status
 changes, delivery confirm reminder (customer), new request (designer).
@@ -332,15 +346,15 @@ Rules D75 to D80, flow [flows/ads.md](flows/ads.md): fixed price per 1,000, freq
 | AD2 | `Story Viewer · Sponsored` | **Story Ad Frame**: media, Story Progress Bar, header with the advertiser and the Sponsored Chip, headline, CTA Button | story ad | spinner | n/a | skipped to the next group | n/a |
 | AD3 | `Ad Menu` (sheet) | Menu Items: Why am I seeing this, Hide this ad, Report ad | menu | n/a | n/a | n/a | n/a: one fixed list |
 | AD4 | `Ad Why` (sheet) | plain reasons (advertiser, you follow, you like looks tagged, your region, everyone 18 and over) | reasons | Skeleton | n/a | "Couldn't load" + Retry | n/a |
-| AD5 | `Ads Manager` | Stat tiles (Stat, Style Tile: Spend, Impressions, Reach, Clicks), Segmented status filter, **Campaign Row** list, New campaign button | list | Skeleton | "No campaigns yet" + Boost a look | "Couldn't load your campaigns" + Retry | "Ads are for designer accounts" + Become a designer, or "Ads aren't available for your account" (a minor) |
+| AD5 | `Ads Manager` | Stat tiles (Stat, Style Tile: Spend, Impressions, Reach, Clicks), Segmented status filter, **Campaign Row** list, New campaign button. In a store build that may not sell promotion a row names no amount (a paid ad shows when it starts or its dates) and Scheduled lists only paid ads that will run; a Campaign Row with nothing to open draws no chevron | list | Skeleton | "No campaigns yet" + Boost a look | "Couldn't load your campaigns" + Retry | "Ads are for designer accounts" + Become a designer, or "Ads aren't available for your account" (a minor) |
 | AD6 | `Boost Sheet` | from an own post: audience preset Segmented, budget **Slider** and **Money Input**, duration, **Estimate Card**, Continue | sheet | estimating | n/a | "Budget is too low" with the minimum in the currency | "You can only boost your own looks" |
 | AD7 | `Campaign Create · Creative` | **Step Indicator** (4 steps), promoted post picker or story ad (media, headline, CTA Select), placement Chips | step 1 | Skeleton | "Post a look first" + Create a post | "Not accepted" + reason, Retry | as AD5 |
 | AD8 | `Campaign Create · Audience` | audience kind Segmented, regions, style tag Chips, Estimate Card | step 2 | estimating | n/a | per-field errors | as AD5 |
 | AD9 | `Campaign Create · Budget and Dates` | **Currency Picker**, Money Input, daily cap, Date Pickers, frequency cap Segmented, Estimate Card | step 3 | estimating | n/a | "Budget is too low" per currency, dates in the past | as AD5 |
 | AD10 | `Campaign Create · Review and Pay` | summary, Sponsored previews, total, "Submit for review" | step 4 | submitting | n/a | "Couldn't submit" + Retry | as AD5 |
-| AD11 | `Campaign Review` | **Review Result Card** with variants `· In Review` (waiting, expected time), `· Approved` (Pay now), `· Rejected` (reason in plain words, Edit and resubmit) | in review | checking | n/a | "Couldn't load the review" + Retry | n/a: the advertiser only |
+| AD11 | `Campaign Review` | **Review Result Card** with variants `· In Review` (waiting, expected time), `· Approved` (Pay now), `· Rejected` (reason in plain words, Edit and resubmit). In the app, `· Draft` says the ad was not sent (Edit Ad), an ad not yet paid opens here from AD13's address and its notifications, and a store build that may not sell promotion shows the status only (no Pay, no Edit, no What Happens Next, no amount; a rejected ad reads `Not Approved` with its reason and Ask for Another Look) | in review | checking | n/a | "Couldn't load the review" + Retry | n/a: the advertiser only |
 | AD12 | `Campaign Payment` | **Payment Box** with the Paystack or Stripe checkout, total in the campaign's currency; variants `· Paying`, `· Paid`, `· Error` | checkout | paying | n/a | "Payment didn't go through" or "Payment isn't available for {currency} yet" | n/a |
-| AD13 | `Campaign Detail` | status Badge, **Spend Bar**, Stat tiles, **Daily Chart**, placement split, delivery line, actions (Pause, Resume, End, Add budget); variants `· Paused`, `· Budget Used`, `· Ended` | active | Skeleton | "Your ad hasn't been shown yet" | "Couldn't load this campaign" + Retry | "This campaign isn't available" (not the advertiser) |
+| AD13 | `Campaign Detail` | status Badge, **Spend Bar**, Stat tiles, **Daily Chart**, placement split, delivery line, actions (Pause, Resume, End, Add budget); variants `· Paused`, `· Budget Used`, `· Ended`. In the app, only a scheduled or running ad is told numbers will appear, and a store build's Spend Bar reads "Budget spent" with the percentage, no amount | active | Skeleton | "Your ad hasn't been shown yet" | "Couldn't load this campaign" + Retry | "This campaign isn't available" (not the advertiser) |
 | AD14 | `Campaign End` and `Add Budget` (sheets) | the refund of the remainder in the currency with Confirm; the added amount and Pay | sheet | working | n/a | "Couldn't end the campaign" + Retry | n/a |
 | AD15 | `Ad Receipts` | **Receipt Row** list (date, campaign, amount in its currency, number) | list | Skeleton | "No receipts yet" | Retry | n/a |
 

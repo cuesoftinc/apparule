@@ -82,7 +82,8 @@ func TestSecurity2DeletionRequestEndsTheHostsStreams(t *testing.T) {
 }
 
 // #11: a host flagged for deletion before streams ended with the request has
-// them ended when the retention sweep removes or anonymises the account.
+// them ended when the retention sweep removes or anonymises the account, and
+// the streams then go with it.
 func TestSecurity2RetentionSweepEndsTheLeavingHostsStreams(t *testing.T) {
 	g := glueSetup(t)
 	for name, withOrders := range map[string]bool{"purged": false, "anonymised": true} {
@@ -99,10 +100,13 @@ func TestSecurity2RetentionSweepEndsTheLeavingHostsStreams(t *testing.T) {
 		if asked := g.endRequests(t); !asked[live] {
 			t.Errorf("%s: the provider was not asked to end the stream of the account that left: %v", name, asked)
 		}
-		if withOrders {
-			if got := g.streamStatus(t, live); got != "ended" {
-				t.Errorf("%s: the stream is %q, want ended", name, got)
-			}
+		// Anonymised or purged, the host's streams go with the account once ended.
+		var left int
+		g.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM live_stream WHERE id = $1`, live).Scan(&left)
+		})
+		if left != 0 {
+			t.Errorf("%s: the stream of the account that left is still stored", name)
 		}
 	}
 }
@@ -146,7 +150,7 @@ func TestSecurity2NearMeDoesNotRankByAMinorsLocation(t *testing.T) {
 	}
 
 	// A 13 to 17 designer and an unbanded one rank the same wherever the viewer lives.
-	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, abuja.AccountID)
+	g.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, abuja.AccountID)
 	g.exec(t, `UPDATE account SET age_band = NULL WHERE id = $1`, lagos.AccountID)
 	var orders [][]string
 	for _, home := range [][2]string{{"Abuja", "FCT"}, {"Lagos", "Lagos"}, {"Ibadan", "Oyo"}} {
