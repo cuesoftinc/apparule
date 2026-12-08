@@ -48,14 +48,18 @@ class CampaignReviewScreen extends ConsumerWidget {
             ? context.pop()
             : const AdsManagerRoute().go(context),
         backLabel: AdsText.back,
-        actions: youActions(
-          context,
-          c == null ? const <Widget>[] : _actions(context, ref, c),
-        ),
+        // An iPad window: the buttons directly under the review, never
+        // pinned at the window's foot with a band of ground above them.
+        actions: c == null || isYouWide(context)
+            ? const <Widget>[]
+            : youActions(context, _actions(context, ref, c)),
         body: switch (state) {
           AsyncData(:final value) => _Body(
             campaign: value,
             buy: ref.capabilityAllows(Capability.buyPromotion),
+            actions: isYouWide(context)
+                ? _actions(context, ref, value)
+                : const <Widget>[],
           ),
           AsyncError() => YouLoadFailed(
             message: 'Could not load this campaign',
@@ -174,9 +178,16 @@ class CampaignReviewScreen extends ConsumerWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.campaign, required this.buy});
+  const _Body({
+    required this.campaign,
+    required this.buy,
+    this.actions = const <Widget>[],
+  });
 
   final Campaign campaign;
+
+  /// The page's buttons drawn under the review (an iPad window).
+  final List<Widget> actions;
 
   /// Whether this build may sell promotion; without it an approved ad is not
   /// told to pay.
@@ -242,7 +253,8 @@ class _Body extends StatelessWidget {
         (LucideIcons.chartColumn, 'Results appear here every day'),
       ],
     ];
-    return ListView(
+    final list = ListView(
+      shrinkWrap: actions.isNotEmpty,
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
         CampaignHeaderRow(
@@ -281,5 +293,7 @@ class _Body extends StatelessWidget {
         ],
       ],
     );
+    if (actions.isEmpty) return list;
+    return youActionsUnder(list: list, buttons: actions);
   }
 }

@@ -99,11 +99,30 @@ class CreatorFormPage extends StatelessWidget {
     child: child,
   );
 
-  static Widget _fields(List<Widget> children) => Column(
+  static Widget _fields(List<Widget> children, {bool grow = false}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpaceTokens.s16,
-    children: children,
+    children: <Widget>[
+      for (final child in children)
+        if (child is CreatorGrow)
+          grow
+              ? Expanded(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: child.minHeight),
+                    child: child.child,
+                  ),
+                )
+              : child.child
+        else
+          child,
+    ],
   );
+
+  /// Whether a field takes the room the pane leaves under the others.
+  bool get _grows => <Widget>[
+    ...primary,
+    ...secondary,
+  ].any((child) => child is CreatorGrow);
 
   Widget _portrait(BuildContext context, Size window) {
     final margin = AdaptiveMetrics.pageMargin(window.width);
@@ -215,19 +234,38 @@ class CreatorFormPage extends StatelessWidget {
                 ),
                 Expanded(
                   child: _dismissKeyboard(
-                    child: SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsets.fromLTRB(
-                        margin,
-                        AppSpaceTokens.s16,
-                        margin,
-                        AppSpaceTokens.s16,
-                      ),
-                      child: KeyedSubtree(
-                        key: formKey,
-                        child: _fields(<Widget>[...primary, ...secondary]),
-                      ),
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final fields = _fields(<Widget>[
+                          ...primary,
+                          ...secondary,
+                        ], grow: _grows);
+                        return SingleChildScrollView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpaceTokens.s16,
+                          ).add(EdgeInsets.symmetric(horizontal: margin)),
+                          // A growing field (the caption) takes the rows the
+                          // other fields leave above the actions, so the
+                          // pane has no empty patch (C84); the fields
+                          // scroll when they need more room.
+                          child: KeyedSubtree(
+                            key: formKey,
+                            child: _grows
+                                ? ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight:
+                                          (box.maxHeight -
+                                                  2 * AppSpaceTokens.s16)
+                                              .clamp(0.0, double.infinity),
+                                    ),
+                                    child: IntrinsicHeight(child: fields),
+                                  )
+                                : fields,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -252,6 +290,19 @@ class CreatorFormPage extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Marks the field of a [CreatorFormPage] that grows into the room its
+/// landscape pane leaves under the other fields (the caption): never less
+/// than [minHeight]. Elsewhere it is laid out at its own height.
+class CreatorGrow extends StatelessWidget {
+  const CreatorGrow({required this.child, this.minHeight = 0, super.key});
+
+  final Widget child;
+  final double minHeight;
+
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 /// A portrait picture (a story or Reel poster) shown whole in a box of any

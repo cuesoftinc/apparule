@@ -166,6 +166,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
           _Row(entry: entries[i], unit: _unit),
     ];
 
+    final inline = widget.actions != null && isYouWide(context);
     return Column(
       children: <Widget>[
         AppHeader(
@@ -183,8 +184,13 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                 ),
         ),
         if (top == null) ...<Widget>[?readout, switches],
-        Expanded(
+        // An iPad window: the buttons directly under the list (they stay at
+        // the foot once the rows scroll), never pinned under a band of
+        // ground (C84).
+        Flexible(
+          fit: inline ? FlexFit.loose : FlexFit.tight,
           child: ListView(
+            shrinkWrap: inline,
             // With [top] the read-out and the switches scroll too, at their
             // own sides; the other parts keep the list's 20.
             padding: top == null

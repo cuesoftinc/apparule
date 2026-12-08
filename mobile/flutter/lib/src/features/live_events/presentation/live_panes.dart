@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart';
@@ -38,8 +39,16 @@ void openLiveWeek(BuildContext context, String id) {
   }
 }
 
-/// Events and one event as one page (Figma iPad Events and Event): from the
-/// expanded window the list stands beside the open event; a medium window
+/// Whether Events and Fashion Weeks set the list beside the open item: in a
+/// landscape window wide enough for two panes (the Figma iPad Events and
+/// Fashion Weeks landscape frames). A portrait window shows one page at a
+/// time across the region, as its frames do, so a short detail never leaves
+/// the lower half of a tall pane empty.
+bool _livePanes(BuildContext context) =>
+    hasPanes(context) && AdaptiveMetrics.isLandscape(context.windowSize);
+
+/// Events and one event as one page (Figma iPad Events and Event): in a
+/// landscape window the list stands beside the open event; a portrait window
 /// shows one page at a time, each across the whole region. A list with
 /// nothing to open (loading, empty, error) takes the whole region.
 class EventsHub extends ConsumerStatefulWidget {
@@ -65,7 +74,7 @@ class _EventsHubState extends ConsumerState<EventsHub> {
   @override
   Widget build(BuildContext context) {
     final id = widget.openId;
-    if (!hasPanes(context)) {
+    if (!_livePanes(context)) {
       return id == null ? const EventsScreen() : EventScreen(id: id);
     }
     final events = ref.watch(eventsListProvider);
@@ -131,7 +140,7 @@ class _FashionWeeksHubState extends ConsumerState<FashionWeeksHub> {
   @override
   Widget build(BuildContext context) {
     final id = widget.openId;
-    if (!hasPanes(context)) {
+    if (!_livePanes(context)) {
       return id == null
           ? const FashionWeeksScreen()
           : FashionWeekScreen(id: id);

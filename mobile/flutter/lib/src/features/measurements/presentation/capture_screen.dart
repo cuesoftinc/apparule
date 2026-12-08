@@ -292,6 +292,20 @@ class CaptureScreen extends ConsumerWidget {
                 showTryLooks: false,
                 // One back in the window: the measurements' own.
                 showBack: false,
+                // No 3D view of an unsaved scan yet: the two photos it is
+                // built from fill the pane under the read-outs.
+                photos: <({ImageProvider<Object> image, String label})>[
+                  if (state.frontPhoto case final front?)
+                    (
+                      image: MemoryImage(front.bytes),
+                      label: context.l10n.photoCheckFrontPhoto,
+                    ),
+                  if (state.sidePhoto case final side?)
+                    (
+                      image: MemoryImage(side.bytes),
+                      label: context.l10n.photoCheckSidePhoto,
+                    ),
+                ],
                 onBack: back,
                 onRetake: viewModel.retakeSession,
               ),

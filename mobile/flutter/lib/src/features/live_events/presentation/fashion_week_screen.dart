@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
@@ -31,7 +32,9 @@ class FashionWeekScreen extends ConsumerStatefulWidget {
 }
 
 class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
-  bool _events = false;
+  /// The person's pick of the chips; null shows Runways when the week has
+  /// any, else its Events.
+  bool? _events;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +90,10 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
         ],
       );
     }
-    final showRunways = !_events;
+    // The chip that is on is the list that shows: a week with no runways
+    // opens on its Events.
+    final events = _events ?? detail.runways.isEmpty;
+    final showRunways = !events;
     return ListView(
       padding: appScrollPadding(
         context,
@@ -101,17 +107,24 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
             l10n.fashionWeekTabRunways,
             l10n.fashionWeekTabEvents,
           ],
-          selected: <int>{if (_events) 1 else 0},
+          selected: <int>{if (events) 1 else 0},
           onToggle: (i) => setState(() => _events = i == 1),
         ),
         const SizedBox(height: AppSpaceTokens.s12),
         if (showRunways && detail.runways.isNotEmpty)
           RunwayTiles(streams: detail.runways),
-        if ((!showRunways || detail.runways.isEmpty) &&
-            detail.events.isNotEmpty) ...<Widget>[
-          if (showRunways) AppSectionHead(l10n.fashionWeekEventsHead),
+        if (showRunways && detail.runways.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s32),
+            child: StateMessage(
+              kind: StateMessageKind.empty,
+              icon: AppIcons.calendar,
+              title: l10n.runwaysEmptyTitle,
+              body: l10n.fashionWeekEmptyBody,
+            ),
+          ),
+        if (!showRunways && detail.events.isNotEmpty)
           ...eventRows(context, detail.events),
-        ],
         if (showRunways &&
             detail.runways.isNotEmpty &&
             detail.events.isNotEmpty) ...<Widget>[

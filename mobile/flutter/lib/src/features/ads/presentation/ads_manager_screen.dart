@@ -71,8 +71,10 @@ final FutureProvider<AdsTotals> adsTotalsProvider =
 enum _Filter { all, active, scheduled, ended }
 
 /// Ads Manager: the stat row, the status filter and a row per campaign, with
-/// New Campaign pinned at the bottom. States: loading skeleton, empty, error
-/// with retry, no access (not a designer, or under 18) and populated.
+/// New Campaign pinned at the bottom on a phone and directly under the rows
+/// on an iPad window (the Figma iPad Ads Manager frames). States: loading
+/// skeleton, empty, error with retry, no access (not a designer, or under 18)
+/// and populated.
 ///
 /// On an expanded window the list stands beside the open campaign (Figma
 /// Ads Manager landscape, 127-1097); [openId] is the campaign a Campaign
@@ -136,6 +138,19 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
     final open = !panes
         ? null
         : _selected ?? widget.openId ?? campaigns.firstWhere(_opensDetail).id;
+    final create = denied || !adsOn
+        ? const <Widget>[]
+        : <Widget>[
+            Button(
+              label: AdsText.newCampaign,
+              icon: AppIcons.plus,
+              expand: true,
+              onPressed: () => const AdsCreateRoute().push<void>(context),
+            ),
+          ];
+    // An iPad window: New Campaign directly under the rows, so no band of
+    // ground stands between the list and a button at the window's foot.
+    final inline = isYouWide(context);
     final manager = AppScreen(
       title: AdsText.managerTitle,
       onBack: () =>
@@ -149,19 +164,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
               label: AdsText.receipts,
               onPressed: () => const AdReceiptsRoute().push<void>(context),
             ),
-      actions: youActions(
-        context,
-        denied || !adsOn
-            ? const <Widget>[]
-            : <Widget>[
-                Button(
-                  label: AdsText.newCampaign,
-                  icon: AppIcons.plus,
-                  expand: true,
-                  onPressed: () => const AdsCreateRoute().push<void>(context),
-                ),
-              ],
-      ),
+      actions: inline ? const <Widget>[] : create,
       body: switch (state) {
         AsyncData(:final value) when value.isEmpty => switch (ads) {
           CapabilityAnswer.pending => const _Skeleton(),
@@ -188,6 +191,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           onFilter: (f) => setState(() => _filter = f),
           open: open,
           onOpen: panes ? (id) => setState(() => _selected = id) : null,
+          actions: inline ? create : const <Widget>[],
         ),
         AsyncError() when minor => const EmptyStateBody(
           kind: EmptyStateKind.adsMinor,
@@ -270,9 +274,13 @@ class _Body extends ConsumerWidget {
     required this.onFilter,
     this.open,
     this.onOpen,
+    this.actions = const <Widget>[],
   });
 
   final List<Campaign> campaigns;
+
+  /// The page's buttons drawn under the rows (an iPad window).
+  final List<Widget> actions;
   final _Filter filter;
   final ValueChanged<_Filter> onFilter;
 
@@ -327,7 +335,7 @@ class _Body extends ConsumerWidget {
       );
     }
 
-    return RefreshIndicator(
+    final list = RefreshIndicator(
       onRefresh: () async {
         ref
           ..invalidate(adsCampaignsProvider)
@@ -335,6 +343,7 @@ class _Body extends ConsumerWidget {
         await ref.read(adsCampaignsProvider.future);
       },
       child: ListView(
+        shrinkWrap: actions.isNotEmpty,
         padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
         children: <Widget>[
           Padding(
@@ -407,5 +416,7 @@ class _Body extends ConsumerWidget {
         ],
       ),
     );
+    if (actions.isEmpty) return list;
+    return youActionsUnder(list: list, buttons: actions);
   }
 }

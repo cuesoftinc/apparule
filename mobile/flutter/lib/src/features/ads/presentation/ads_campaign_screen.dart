@@ -68,6 +68,10 @@ class AdsCampaignScreen extends ConsumerWidget {
         campaign.paid &&
         campaign.status != CampaignStatus.ended &&
         campaign.status != CampaignStatus.cancelled;
+    // An iPad window: the buttons directly under the details (the Figma
+    // iPad Campaign Detail), never pinned at the foot of a tall pane with a
+    // band of ground above them.
+    final inline = isYouWide(context);
     final screen = AppScreen(
       title: AdsText.campaignDetail,
       onBack: inPane
@@ -82,11 +86,15 @@ class AdsCampaignScreen extends ConsumerWidget {
               onPressed: () => AdEndRoute(id: id).push<void>(context),
             )
           : null,
-      actions: campaign == null
+      actions: campaign == null || inline
           ? const <Widget>[]
           : youActions(context, _actions(context, ref, campaign)),
       body: switch (state) {
-        AsyncData(:final value) => _Body(campaign: value, buy: buy),
+        AsyncData(:final value) => _Body(
+          campaign: value,
+          buy: buy,
+          actions: inline ? _actions(context, ref, value) : const <Widget>[],
+        ),
         AsyncError(:final error)
             when isNoAccess(error) || error is NotFoundError =>
           const EmptyStateBody(kind: EmptyStateKind.adsDesignerOnly),
@@ -191,9 +199,16 @@ class CampaignDetailSkeleton extends StatelessWidget {
 }
 
 class _Body extends ConsumerWidget {
-  const _Body({required this.campaign, required this.buy});
+  const _Body({
+    required this.campaign,
+    required this.buy,
+    this.actions = const <Widget>[],
+  });
 
   final Campaign campaign;
+
+  /// The page's buttons drawn under the details (an iPad window).
+  final List<Widget> actions;
 
   /// Whether this build may sell promotion; without it a paused ad is not
   /// told to resume, which it cannot do here.
@@ -315,7 +330,8 @@ class _Body extends ConsumerWidget {
           ),
         ),
     ];
-    return ListView(
+    final list = ListView(
+      shrinkWrap: actions.isNotEmpty,
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
         CampaignHeaderRow(campaign: c, onPressed: campaignRowTap(context, c)),
@@ -464,6 +480,8 @@ class _Body extends ConsumerWidget {
         ],
       ],
     );
+    if (actions.isEmpty) return list;
+    return youActionsUnder(list: list, buttons: actions);
   }
 
   String _pausedLine(Campaign c) => switch (c.pausedReason) {

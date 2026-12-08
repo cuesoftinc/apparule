@@ -392,13 +392,11 @@ double _gridSide(BuildContext context) =>
     context.windowClass.isCompact ? 0 : FeedPageLayout.margin(context);
 
 /// The photo grid's columns on the one tile and gap (C86): the phone's
-/// three, or on a medium or expanded window as many as the page's width
-/// takes at [FeedPageLayout.minTileWidth] (C84).
-int _columnsOf(BuildContext context) {
-  if (context.windowClass.isCompact) return 3;
-  final content = MediaQuery.sizeOf(context).width - 2 * _gridSide(context);
-  return FeedPageLayout.gridColumns(content);
-}
+/// three, or [AdaptiveMetrics.gridColumns] on a medium or expanded window
+/// (four in the Figma iPad Discover landscape frame).
+int _columnsOf(BuildContext context) => context.windowClass.isCompact
+    ? 3
+    : AdaptiveMetrics.gridColumns(context.windowClass);
 
 class _Centered extends StatelessWidget {
   const _Centered({required this.child, this.lift = 0});
@@ -459,7 +457,7 @@ class _DiscoverSkeleton extends StatelessWidget {
         _gridSides(
           context,
           SliverGrid(
-            gridDelegate: _gridDelegateOf(context),
+            gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
             delegate: SliverChildBuilderDelegate(
               childCount: 2 * columns,
               (context, index) => const Skeleton(kind: SkeletonKind.tile),
@@ -470,10 +468,6 @@ class _DiscoverSkeleton extends StatelessWidget {
     );
   }
 }
-
-/// The photo grid's delegate: the one tile and gap, [_columnsOf] columns.
-SliverGridDelegate _gridDelegateOf(BuildContext context) =>
-    photoGridDelegate(columns: _columnsOf(context));
 
 /// [sliver] inside the photo grid's sides.
 Widget _gridSides(BuildContext context, Widget sliver) => SliverPadding(
@@ -596,7 +590,7 @@ class _Results extends ConsumerWidget {
             _gridSides(
               context,
               SliverGrid(
-                gridDelegate: _gridDelegateOf(context),
+                gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
                 delegate: SliverChildBuilderDelegate(
                   childCount: value.length,
                   (context, index) => ReelGridTile(
@@ -653,7 +647,7 @@ class _Results extends ConsumerWidget {
   Widget _grid(BuildContext context, List<Post> posts) => _gridSides(
     context,
     SliverGrid(
-      gridDelegate: _gridDelegateOf(context),
+      gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
       delegate: SliverChildBuilderDelegate(
         childCount: posts.length,
         (context, index) => _GridTile(post: posts[index]),

@@ -248,14 +248,24 @@ class _EventsSkeleton extends StatelessWidget {
           ],
         ),
       const SizedBox(height: AppSpaceTokens.s12),
-      LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 190, radius: 16),
+      // Beside a detail the first event is the open one: its card stands on
+      // the selected plate, as it will once loaded.
+      AppSelectedPlate(
+        selected: LiveLayout.inListPane(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            LayoutBuilder(
+              builder: (context, box) =>
+                  LiveBar(width: box.maxWidth, height: 190, radius: 16),
+            ),
+            const SizedBox(height: AppSpaceTokens.s12),
+            const LiveBar(width: 200, height: 18),
+            const SizedBox(height: AppSpaceTokens.s8),
+            const LiveBar(width: 120, height: 14),
+          ],
+        ),
       ),
-      const SizedBox(height: AppSpaceTokens.s12),
-      const LiveBar(width: 200, height: 18),
-      const SizedBox(height: AppSpaceTokens.s8),
-      const LiveBar(width: 120, height: 14),
       const SizedBox(height: AppSpaceTokens.s24),
       for (var i = 0; i < 4; i++)
         const Padding(

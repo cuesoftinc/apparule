@@ -52,6 +52,26 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(adsCampaignProvider(widget.id));
     final c = state.value;
+    final buttons = <Widget>[
+      Button(
+        label: AdsText.endCampaign,
+        kind: ButtonKind.destructive,
+        expand: true,
+        loading: _ending,
+        onPressed: c == null || _ending ? null : _end,
+      ),
+      Button(
+        label: 'Keep Running',
+        kind: ButtonKind.secondary,
+        expand: true,
+        onPressed: () => context.canPop()
+            ? context.pop()
+            : AdsCampaignRoute(id: widget.id).go(context),
+      ),
+    ];
+    // An iPad window: the buttons directly under the page, never pinned at
+    // the window's foot with a band of ground above them.
+    final inline = isYouWide(context);
     return YouMediaScaffold(
       media: YouCoverImage(image: c == null ? null : campaignImage(c)),
       child: AppScreen(
@@ -60,31 +80,18 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
             ? context.pop()
             : AdsCampaignRoute(id: widget.id).go(context),
         backLabel: AdsText.back,
-        actions: youActions(context, <Widget>[
-          Button(
-            label: AdsText.endCampaign,
-            kind: ButtonKind.destructive,
-            expand: true,
-            loading: _ending,
-            onPressed: c == null || _ending ? null : _end,
-          ),
-          Button(
-            label: 'Keep Running',
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => context.canPop()
-                ? context.pop()
-                : AdsCampaignRoute(id: widget.id).go(context),
-          ),
-        ]),
+        actions: inline ? const <Widget>[] : youActions(context, buttons),
         body: switch (state) {
-          AsyncData(:final value) => _Body(campaign: value),
+          AsyncData(:final value) => _Body(
+            campaign: value,
+            actions: inline ? buttons : const <Widget>[],
+          ),
           AsyncError() => YouLoadFailed(
             message: 'Could not load this campaign',
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsCampaignProvider(widget.id)),
           ),
-          _ => const _Body(),
+          _ => _Body(actions: inline ? buttons : const <Widget>[]),
         },
       ),
     );
@@ -92,9 +99,12 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({this.campaign});
+  const _Body({this.campaign, this.actions = const <Widget>[]});
 
   final Campaign? campaign;
+
+  /// The page's buttons drawn under it (an iPad window).
+  final List<Widget> actions;
 
   /// The unspent budget and, with it, the VAT paid on that part (C67).
   String? _refund(Campaign c) {
@@ -110,7 +120,8 @@ class _Body extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = campaign;
     final refund = c == null ? null : _refund(c);
-    return ListView(
+    final list = ListView(
+      shrinkWrap: actions.isNotEmpty,
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
         if (c != null)
@@ -152,5 +163,7 @@ class _Body extends StatelessWidget {
         ),
       ],
     );
+    if (actions.isEmpty) return list;
+    return youActionsUnder(list: list, buttons: actions);
   }
 }

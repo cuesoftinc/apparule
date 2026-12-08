@@ -285,30 +285,43 @@ class FashionWeekCard extends StatelessWidget {
               if (eventsLabel != null || actionLabel != null)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
-                  child: Row(
+                  // Large text in a narrow pane: the action moves under the
+                  // events line instead of running past the card.
+                  child: OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    spacing: AppSpaceTokens.s8,
+                    overflowSpacing: AppSpaceTokens.s4,
                     children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          eventsLabel ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
+                      Text(
+                        eventsLabel ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
                         ),
                       ),
-                      if (actionLabel != null) ...<Widget>[
-                        Text(
-                          actionLabel!,
-                          style: type.label.copyWith(color: colors.textPrimary),
+                      if (actionLabel != null)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                actionLabel!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.label.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpaceTokens.s4),
+                            Icon(
+                              AppIcons.chevronRight,
+                              size: 16,
+                              color: colors.textPrimary,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppSpaceTokens.s4),
-                        Icon(
-                          AppIcons.chevronRight,
-                          size: 16,
-                          color: colors.textPrimary,
-                        ),
-                      ],
                     ],
                   ),
                 ),

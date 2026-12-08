@@ -277,6 +277,30 @@ Widget youInlineActions(
   ),
 );
 
+/// A page's [list] on an iPad window with its [buttons] directly under the
+/// rows, as the Figma iPad masters put them (Delete Account, Ads Manager,
+/// Campaign Detail): never pinned at the foot of a tall page with a band of
+/// ground above them (C84). Once the rows need more room than the page has,
+/// the list scrolls and the buttons stay at its foot. [list] shrink-wraps.
+Widget youActionsUnder({
+  required Widget list,
+  required List<Widget> buttons,
+  double side = AppSpaceTokens.s20,
+}) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: <Widget>[
+    Flexible(child: list),
+    SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: side),
+        child: youInlineActions(buttons),
+      ),
+    ),
+  ],
+);
+
 /// A task page (a campaign's review, payment, end, budget and the campaign
 /// form) on an iPad window (C84): the page's own picture beside the page in
 /// landscape (the media edge to edge on the left, the page in the side pane

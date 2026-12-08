@@ -79,7 +79,7 @@ abstract final class LiveLayout {
 
   /// A Live Tile keeps the phone tile's portrait shape on the iPad, so a
   /// standing figure shows whole (the Figma iPad Runways tiles).
-  static const double tileAspect = 170 / 260;
+  static const double liveTileAspect = 170 / 260;
 
   /// A stretched tile is never squarer than the photos it shows (4:5).
   static const double widestTileAspect = 0.8;
@@ -155,7 +155,7 @@ abstract final class LiveLayout {
   }) {
     if (!wide(context)) return phoneTileHeight;
     final cap = maxHeight ?? MediaQuery.sizeOf(context).height * 0.56;
-    final tall = width / tileAspect;
+    final tall = width / liveTileAspect;
     final least = width / widestTileAspect;
     return math.max(math.min(tall, cap), least).roundToDouble();
   }
