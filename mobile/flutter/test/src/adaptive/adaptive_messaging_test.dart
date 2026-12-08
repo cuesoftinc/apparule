@@ -13,6 +13,7 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/group_info_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -495,6 +496,62 @@ void main() {
         await _settle(tester);
         expect(find.text('View Profile'), findsNothing);
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+        'a chat closed by a block leaves a styled empty pane',
+        skip: !WindowClass.of(size).isExpanded,
+        (
+          tester,
+        ) async {
+          await _open(tester, size, '/messages/conv-obi');
+          await tester.tap(find.bySemanticsLabel('More options').last);
+          await _settle(tester);
+          await _tapText(tester, 'Report');
+          await _tapText(tester, 'Spam or scam');
+          await _tapText(tester, 'Submit Report');
+          await _tapText(tester, 'Block Obiageli Nnamdi');
+          await tester.tap(
+            find
+                .byWidgetPredicate(
+                  (w) => w is Text && w.data == 'Block Obiageli Nnamdi',
+                )
+                .last,
+          );
+          await _settle(tester);
+          final empty = find.text('Select a Message');
+          expect(empty, findsOneWidget);
+          // Text on no Material ground draws the debug underline.
+          expect(
+            find.ancestor(of: empty, matching: find.byType(Material)),
+            findsWidgets,
+          );
+        },
+      );
+
+      testWidgets('group info: a member Report then Block names them', (
+        tester,
+      ) async {
+        await _open(tester, size, '/messages/conv-atelier-fans');
+        await _openGroupInfo(tester);
+        final names = find.descendant(
+          of: find.byType(GroupInfoScreen),
+          matching: find.byType(Text),
+        );
+        expect(names, findsWidgets);
+        await tester.tap(find.bySemanticsLabel('Member options').first);
+        await _settle(tester);
+        await _tapText(tester, 'Report');
+        await _tapText(tester, 'Spam or scam');
+        await _tapText(tester, 'Submit Report');
+        // The Sent state's Block carries a display name, never a handle.
+        final block = find.byWidgetPredicate(
+          (w) => w is Text && (w.data ?? '').startsWith('Block '),
+        );
+        expect(block, findsWidgets);
+        final label = (tester.widget<Text>(block.first).data)!;
+        expect(label, isNot(contains('.')));
+        expect(label, isNot(matches(RegExp(r'^Block [a-z0-9_]+$'))));
       });
 
       testWidgets('group info: Add People adds someone to the group', (
