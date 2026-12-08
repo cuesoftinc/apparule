@@ -26,6 +26,7 @@ class EventCard extends StatelessWidget {
     this.cover,
     this.goingLabel,
     this.trailing,
+    this.selected = false,
     super.key,
   });
 
@@ -40,6 +41,10 @@ class EventCard extends StatelessWidget {
 
   /// Large: a control at the end of the going line (the RSVP pills).
   final Widget? trailing;
+
+  /// The event open in the detail pane beside the list: marked with
+  /// [AppSelectedPlate].
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -62,44 +67,51 @@ class EventCard extends StatelessWidget {
         onPressed: onPressed,
         radius: radius,
         semanticLabel: '$title, $day $month, $meta',
-        builder: (context, state) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-          child: Row(
-            children: <Widget>[
-              DateBlock(month: month, day: day),
-              const SizedBox(width: AppSpaceTokens.s8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      maxLines: lines,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textPrimary,
+        selected: selected,
+        builder: (context, state) => AppSelectedPlate(
+          selected: selected,
+          outset: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            child: Row(
+              children: <Widget>[
+                DateBlock(month: month, day: day),
+                const SizedBox(width: AppSpaceTokens.s8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        maxLines: lines,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                        ),
                       ),
-                    ),
-                    Text(
-                      meta,
-                      maxLines: lines,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                    ?going,
-                  ],
+                      Text(
+                        meta,
+                        maxLines: lines,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      ?going,
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpaceTokens.s12),
-              SizedBox(
-                width: 56,
-                height: 56,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(context.appRadii.md),
-                  child: AppPhoto(image: cover),
+                const SizedBox(width: AppSpaceTokens.s12),
+                SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(context.appRadii.md),
+                    child: AppPhoto(image: cover),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -108,77 +120,83 @@ class EventCard extends StatelessWidget {
       onPressed: onPressed,
       radius: radius,
       semanticLabel: '$title, $day $month, $meta',
-      builder: (context, state) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Stack(
-            children: <Widget>[
-              ClipRRect(
-                borderRadius: radius,
-                child: AspectRatio(
-                  aspectRatio: 353 / 190,
-                  child: context.windowClass.isCompact
-                      ? AppPhoto(image: cover)
-                      : FocusPhoto(image: cover),
-                ),
-              ),
-              Positioned(
-                left: AppSpaceTokens.s12,
-                top: AppSpaceTokens.s12,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.bgSurface,
-                    borderRadius: BorderRadius.circular(context.appRadii.md),
-                  ),
-                  child: DateBlock(month: month, day: day),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s4,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s4,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      selected: selected,
+      builder: (context, state) => AppSelectedPlate(
+        selected: selected,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Stack(
               children: <Widget>[
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.heading.copyWith(color: colors.textPrimary),
-                ),
-                const SizedBox(height: AppSpaceTokens.s4),
-                Text(
-                  meta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-                if (going != null || trailing != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-                    // Large text stacks the RSVP pills under the count.
-                    child: MediaQuery.textScalerOf(context).scale(10) > 13
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: AppSpaceTokens.s8,
-                            children: <Widget>[?going, ?trailing],
-                          )
-                        : Row(
-                            children: <Widget>[
-                              Expanded(child: going ?? const SizedBox.shrink()),
-                              ?trailing,
-                            ],
-                          ),
+                ClipRRect(
+                  borderRadius: radius,
+                  child: AspectRatio(
+                    aspectRatio: 353 / 190,
+                    child: context.windowClass.isCompact
+                        ? AppPhoto(image: cover)
+                        : FocusPhoto(image: cover),
                   ),
+                ),
+                Positioned(
+                  left: AppSpaceTokens.s12,
+                  top: AppSpaceTokens.s12,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.bgSurface,
+                      borderRadius: BorderRadius.circular(context.appRadii.md),
+                    ),
+                    child: DateBlock(month: month, day: day),
+                  ),
+                ),
               ],
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s4,
+                AppSpaceTokens.s12,
+                AppSpaceTokens.s4,
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.heading.copyWith(color: colors.textPrimary),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s4),
+                  Text(
+                    meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                  if (going != null || trailing != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+                      // Large text stacks the RSVP pills under the count.
+                      child: MediaQuery.textScalerOf(context).scale(10) > 13
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: AppSpaceTokens.s8,
+                              children: <Widget>[?going, ?trailing],
+                            )
+                          : Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: going ?? const SizedBox.shrink(),
+                                ),
+                                ?trailing,
+                              ],
+                            ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -198,6 +216,7 @@ class FashionWeekCard extends StatelessWidget {
     this.eventsLabel,
     this.actionLabel,
     this.coverHeight,
+    this.selected = false,
     super.key,
   });
 
@@ -216,6 +235,9 @@ class FashionWeekCard extends StatelessWidget {
   /// The cover's width to height in the iPad grids: tall enough that the
   /// model's face and the garment both show.
   static const double wideCoverAspect = 2;
+
+  /// The week open in the detail pane beside the list.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -280,9 +302,7 @@ class FashionWeekCard extends StatelessWidget {
                       if (actionLabel != null) ...<Widget>[
                         Text(
                           actionLabel!,
-                          style: type.label.copyWith(
-                            color: colors.textPrimary,
-                          ),
+                          style: type.label.copyWith(color: colors.textPrimary),
                         ),
                         const SizedBox(width: AppSpaceTokens.s4),
                         Icon(
@@ -308,7 +328,52 @@ class FashionWeekCard extends StatelessWidget {
       onPressed: onPressed,
       radius: radius,
       semanticLabel: '$name, $meta',
-      builder: (context, state) => content(context),
+      selected: selected,
+      builder: (context, state) =>
+          AppSelectedPlate(selected: selected, child: content(context)),
+    );
+  }
+}
+
+/// The mark of the event or week open in the detail pane beside its list
+/// (the iPad Events and Fashion Weeks list-and-detail): the Surface card
+/// with its hairline drawn [outset] around the item, on the list pane's
+/// Ground. Nothing is drawn when not [selected], and the item keeps its
+/// size either way.
+class AppSelectedPlate extends StatelessWidget {
+  const AppSelectedPlate({
+    required this.selected,
+    required this.child,
+    this.outset = const EdgeInsets.all(AppSpaceTokens.s8),
+    super.key,
+  });
+
+  final bool selected;
+  final Widget child;
+  final EdgeInsets outset;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!selected) return child;
+    final colors = context.appColors;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned(
+          left: -outset.left,
+          top: -outset.top,
+          right: -outset.right,
+          bottom: -outset.bottom,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.bgSurface,
+              border: Border.all(color: colors.lineHairline),
+              borderRadius: BorderRadius.circular(context.appRadii.lg),
+            ),
+          ),
+        ),
+        child,
+      ],
     );
   }
 }

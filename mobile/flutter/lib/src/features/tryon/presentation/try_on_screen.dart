@@ -501,8 +501,10 @@ class _WideTryOnFrame extends StatelessWidget {
               ),
               child: bottom,
             );
-      final bottomRoom = MediaQuery.paddingOf(context).bottom
-          .clamp(AppSpaceTokens.s24, double.infinity);
+      final bottomRoom = MediaQuery.paddingOf(context).bottom.clamp(
+        AppSpaceTokens.s24,
+        double.infinity,
+      );
       if (landscape) {
         // Landscape: the stage fills the height at the left; the pane
         // beside it reads from the top: the header, the options and the fit
@@ -889,7 +891,9 @@ class _FitSummary extends StatelessWidget {
                     look.sizeLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: typography.label.copyWith(color: colors.textPrimary),
+                    style: typography.label.copyWith(
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
               ),

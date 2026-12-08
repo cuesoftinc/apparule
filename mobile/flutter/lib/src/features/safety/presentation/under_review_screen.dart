@@ -92,7 +92,10 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
         kind: ButtonKind.ghost,
         expand: true,
         onPressed: () => unawaited(
-          launchUrl(Uri.parse(kTermsUrl), mode: LaunchMode.externalApplication),
+          launchUrl(
+            Uri.parse(kTermsUrl),
+            mode: LaunchMode.externalApplication,
+          ),
         ),
       ),
     ];
@@ -178,8 +181,10 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
     // Two columns at every portrait width, so the copy reaches both page
     // margins; loading draws the same two columns.
     final columnWidth = (content - AdaptiveMetrics.columnGap) / 2;
-    final bottom = MediaQuery.paddingOf(context).bottom
-        .clamp(AdaptiveMediaPage.bottomRoom, double.infinity);
+    final bottom = MediaQuery.paddingOf(context).bottom.clamp(
+      AdaptiveMediaPage.bottomRoom,
+      double.infinity,
+    );
     return Scaffold(
       backgroundColor: context.pageGround,
       body: Column(
@@ -376,8 +381,9 @@ class _Ready extends ConsumerWidget {
       item.postedAt.day,
     );
     if (!posted.isBefore(today)) return l10n.safetyReviewWhenToday;
-    final date = DateFormat.MMMd(Localizations.localeOf(context).toString())
-        .format(posted);
+    final date = DateFormat.MMMd(
+      Localizations.localeOf(context).toString(),
+    ).format(posted);
     return l10n.safetyReviewWhenEarlier(date);
   }
 

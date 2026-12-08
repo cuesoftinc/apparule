@@ -214,6 +214,7 @@ class EventRowCard extends StatelessWidget {
       goingLabel: l10n.eventsGoing('${event.going}'),
       cover: livePicture(event.coverAsset),
       onPressed: () => openLiveEvent(context, event.id),
+      selected: LiveListPane.selectedOf(context) == event.id,
     );
   }
 }

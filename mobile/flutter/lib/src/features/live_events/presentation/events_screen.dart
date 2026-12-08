@@ -83,6 +83,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
         if (_matches(_updated[raw.id] ?? raw, index, cities, now))
           _updated[raw.id] ?? raw,
     ];
+    // The detail beside the list follows the filter.
+    LiveListShown.report(context, <String>[for (final e in events) e.id]);
     final chips = ChipRow.filter(
       labels: <String>[l10n.eventsFilterAll, l10n.eventsFilterWeek, ...cities],
       selected: <int>{index},
@@ -132,6 +134,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                   )
                 : null,
             onPressed: () => openLiveEvent(context, first.id),
+            selected: LiveListPane.selectedOf(context) == first.id,
           ),
         ),
         const SizedBox(height: AppSpaceTokens.s16),

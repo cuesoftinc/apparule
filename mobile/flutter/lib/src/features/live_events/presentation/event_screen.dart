@@ -214,7 +214,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       followingLabel: l10n.eventFollowing,
       following: event.isHost || !event.hostIsDesigner ? null : follows,
       onPressed: () => unawaited(
-        PublicProfileRoute(username: event.host).push<void>(context),
+        PublicProfileRoute(username: event.host).push<void>(
+          context,
+        ),
       ),
       onFollowTap: () => unawaited(
         runAction(
@@ -593,7 +595,8 @@ double eventCoverHeight(BuildContext context) => PaneBack.inPane(context)
           .roundToDouble();
 
 /// An event across an iPad page or detail pane: the cover as a band across
-/// the top (a rounded card inside the margins in the detail pane), then the details, the answer, About and the host in one column
+/// the top (a rounded card inside the margins in the detail pane), then
+/// the details, the answer, About and the host in one column
 /// with the action pinned at the foot, or, on a wide body, the details and
 /// the action beside About and the host.
 class _WideEvent extends StatelessWidget {

@@ -78,6 +78,8 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
             (index > 1 && w.country == countries[index - 2]))
           w,
     ];
+    // The detail beside the list follows the filter.
+    LiveListShown.report(context, <String>[for (final w in shown) w.id]);
     return ListView(
       padding: appScrollPadding(
         context,
