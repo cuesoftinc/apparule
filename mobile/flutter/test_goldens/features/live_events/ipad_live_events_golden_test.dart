@@ -17,22 +17,28 @@ import 'live_golden_frame.dart';
 const Size _portrait = Size(744, 1133);
 const Size _landscape = Size(1133, 744);
 
-void _ipadGolden(String name, Widget screen, {bool designer = false}) {
+void _ipadGolden(
+  String name,
+  Widget screen, {
+  bool designer = false,
+  bool loading = false,
+}) {
+  Widget frame(Size size) => liveFrame(
+    screen,
+    size,
+    designer: designer,
+    eventRepository: loading ? LoadingEvents() : null,
+    liveRepository: loading ? LoadingLive() : null,
+  );
   themedGoldenTest(
     '$name iPad',
     fileName: 'ipad_live_$name',
-    pumpBeforeTest: settleThenPrecache,
+    pumpBeforeTest: loading ? pumpLoading : settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 2,
       children: <GoldenTestScenario>[
-        GoldenTestScenario(
-          name: 'iPad portrait',
-          child: liveFrame(screen, _portrait, designer: designer),
-        ),
-        GoldenTestScenario(
-          name: 'iPad landscape',
-          child: liveFrame(screen, _landscape, designer: designer),
-        ),
+        GoldenTestScenario(name: 'iPad portrait', child: frame(_portrait)),
+        GoldenTestScenario(name: 'iPad landscape', child: frame(_landscape)),
       ],
     ),
   );
@@ -63,4 +69,16 @@ void main() {
     designer: true,
   );
   _ipadGolden('viewer', const LiveViewerScreen(id: 'live-ifeoma-fittings'));
+  _ipadGolden(
+    'viewer_upcoming',
+    const LiveViewerScreen(id: 'live-adaora-runway'),
+  );
+  _ipadGolden(
+    'viewer_ended',
+    const LiveViewerScreen(id: 'live-marchetti-replay'),
+  );
+  _ipadGolden('event_create_gate', const EventCreateScreen());
+  _ipadGolden('runways_loading', const RunwaysScreen(), loading: true);
+  _ipadGolden('events_loading', const EventsHub(), loading: true);
+  _ipadGolden('fashion_weeks_loading', const FashionWeeksHub(), loading: true);
 }

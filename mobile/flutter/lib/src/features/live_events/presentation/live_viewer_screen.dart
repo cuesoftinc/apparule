@@ -6,10 +6,12 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
@@ -222,7 +224,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         LiveLayout.wide(context)) {
       return LiveGatePage(
         title: l10n.liveViewerTitle,
-        media: AppPhoto(image: livePicture(stream.posterAsset)),
+        media: FocusPhoto(image: livePicture(stream.posterAsset)),
         heading: l10n.liveViewerNotLiveTitle(stream.hostName),
         body: _reminded
             ? l10n.liveViewerReminded
@@ -444,12 +446,15 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
           )
         : AppPhoto(image: poster);
     final showBanner = _loading || connecting || _playerFailed || ended;
+    void back() => unawaited(const RunwaysRoute().push<void>(context));
+    final landscape = AdaptiveMetrics.isLandscape(MediaQuery.sizeOf(context));
     final Widget foot = ended
-        ? Button(
-            label: l10n.liveViewerBack,
-            expand: true,
-            onPressed: () =>
-                unawaited(const RunwaysRoute().push<void>(context)),
+        ? LiveButtonBox(
+            child: Button(
+              label: l10n.liveViewerBack,
+              expand: true,
+              onPressed: back,
+            ),
           )
         : _loading
         ? const _ComposerSkeleton()
@@ -471,7 +476,20 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       above: !ended && stream?.lookPostId != null
           ? _LookChip(postId: stream!.lookPostId!)
           : null,
-      banner: showBanner
+      endedPane: ended
+          ? LiveGateCopy(
+              heading: l10n.liveViewerEnded,
+              body: stream == null || stream.title.isEmpty
+                  ? null
+                  : stream.title,
+              actionLabel: l10n.liveViewerBack,
+              onAction: back,
+              onMedia: true,
+            )
+          : null,
+      // The landscape pane says a finished live has ended; the card keeps
+      // only the clip.
+      banner: showBanner && !(ended && landscape)
           ? StreamStatusBanner(
               kind: ended
                   ? StreamStatusKind.ended

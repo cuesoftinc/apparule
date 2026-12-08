@@ -5,8 +5,10 @@ import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
+import 'package:apparule/src/core/ui/live_tile.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -20,11 +22,12 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show Scaffold, TextField, TextInputAction, WidgetsApp;
+    show Scaffold, SizedBox, TextField, TextInputAction, ValueKey, WidgetsApp;
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
+import 'live_lock.dart';
 import 'whole_screen.dart';
 
 /// The C84 lock for Live, Runways and Events: every page fills the iPad
@@ -118,6 +121,9 @@ class _LivePage {
   final bool designer;
   final _Mode mode;
   final EventStatus? status;
+
+  /// Go Live's setup: the camera card beside the form.
+  bool get cardBeside => designer && path == '/live/go';
 }
 
 /// The pages of the family that fill the window.
@@ -165,6 +171,9 @@ const List<_LivePage> _pages = <_LivePage>[
   _LivePage('live viewer', '/live/live-ifeoma-fittings'),
   _LivePage('live not started', '/live/live-adaora-runway'),
   _LivePage('live ended', '/live/live-marchetti-replay'),
+  _LivePage('runways loading', '/runways', mode: _Mode.loading),
+  _LivePage('events loading', '/events', mode: _Mode.loading),
+  _LivePage('fashion weeks loading', '/fashion-weeks', mode: _Mode.loading),
 ];
 
 /// The states that stand centred under the page's header.
@@ -200,6 +209,9 @@ Future<void> _open(
   final persona = page.designer
       ? ViewerPersona.designer
       : ViewerPersona.shopper;
+  // A second page in one test starts from an empty tree, so its fakes are
+  // the ones the app reads (a kept scope keeps the first page's).
+  await tester.pumpWidget(const SizedBox.shrink());
   await pumpBootedApp(
     tester,
     reducedMotion: true,
@@ -222,7 +234,14 @@ Future<void> _open(
     ],
   );
   routerOf(tester).go(page.path);
-  await tester.pumpAndSettle();
+  if (page.mode == _Mode.loading) {
+    // A load that never lands: the skeleton stays, so nothing settles.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  } else {
+    await tester.pumpAndSettle();
+  }
   expect(
     routerOf(tester).routerDelegate.state.uri.path,
     page.path,
@@ -320,6 +339,13 @@ void main() {
           await _open(tester, page, size.size);
           expect(tester.takeException(), isNull);
           await expectWholeScreen(tester, reason: page.name);
+          // Go Live's 9:16 preview stands beside a short form, so its bands
+          // are read by the card test below instead.
+          if (!page.cardBeside) {
+            await expectContentReachesEdges(tester, reason: page.name);
+          }
+          expectButtonsAtDesignedSize(tester, reason: page.name);
+          expectCropsKeepHeads(tester, reason: page.name);
         });
 
         _iosTest('${page.name} lays out at 2x text', (tester) async {
@@ -410,4 +436,136 @@ void main() {
       findsOneWidget,
     );
   });
+
+  group('the checks read what they guard', () {
+    for (final (page, least) in <(_LivePage, int)>[
+      (const _LivePage('runways', '/runways'), 5),
+      (const _LivePage('fashion weeks', '/fashion-weeks'), 1),
+      (const _LivePage('event', '/events/evt-bridal-runway'), 1),
+    ]) {
+      _iosTest('${page.name} photos are read', (tester) async {
+        await _open(tester, page, const Size(1366, 1024));
+        expect(
+          expectCropsKeepHeads(tester, reason: page.name),
+          greaterThanOrEqualTo(least),
+        );
+      });
+    }
+    for (final page in <_LivePage>[
+      const _LivePage('new event', '/events/new', designer: true),
+      const _LivePage('go live', '/live/go', designer: true),
+      const _LivePage(
+        'summary',
+        '/live/go/summary/live-ifeoma-fittings',
+        designer: true,
+      ),
+      const _LivePage('live ended', '/live/live-marchetti-replay'),
+    ]) {
+      _iosTest('${page.name} buttons are read', (tester) async {
+        await _open(tester, page, const Size(1366, 1024));
+        expect(
+          expectButtonsAtDesignedSize(tester, reason: page.name),
+          greaterThan(0),
+        );
+      });
+    }
+  });
+
+  for (final size in _sizes) {
+    _iosTest('${size.name}: Runways loading draws the loaded sections', (
+      tester,
+    ) async {
+      await _open(tester, const _LivePage('runways', '/runways'), size.size);
+      final tiles = <Rect>[
+        for (final e in find.byType(LiveTile).evaluate())
+          (e.renderObject! as RenderBox).localToGlobal(Offset.zero) &
+              (e.renderObject! as RenderBox).size,
+      ];
+      expect(tiles, isNotEmpty, reason: 'the loaded page shows no tiles');
+      final top = tiles.map((r) => r.top).reduce((a, b) => a < b ? a : b);
+      final firstRow = tiles.where((r) => (r.top - top).abs() < 1).toList()
+        ..sort((a, b) => a.left.compareTo(b.left));
+      await _open(
+        tester,
+        const _LivePage('runways loading', '/runways', mode: _Mode.loading),
+        size.size,
+      );
+      final bars = <Rect>[
+        for (final e
+            in find
+                .byKey(
+                  const ValueKey<String>('runways-skeleton-tile'),
+                  skipOffstage: false,
+                )
+                .evaluate())
+          (e.renderObject! as RenderBox).localToGlobal(Offset.zero) &
+              (e.renderObject! as RenderBox).size,
+      ]..sort((a, b) => a.left.compareTo(b.left));
+      expect(
+        bars,
+        hasLength(firstRow.length),
+        reason:
+            'loading draws ${bars.length} tiles in its first row, the '
+            'loaded page ${firstRow.length}',
+      );
+      for (var i = 0; i < bars.length; i++) {
+        expect(bars[i].left, closeTo(firstRow[i].left, 1));
+        expect(bars[i].top, closeTo(firstRow[i].top, 1));
+        expect(bars[i].width, closeTo(firstRow[i].width, 1));
+        expect(bars[i].height, closeTo(firstRow[i].height, 1));
+      }
+    });
+
+    for (final path in <String>['/events', '/fashion-weeks']) {
+      _iosTest('${size.name}: $path loading keeps the loaded panes', (
+        tester,
+      ) async {
+        await _open(tester, _LivePage(path, path), size.size);
+        final loaded = find.byType(PaneBack).evaluate().isNotEmpty;
+        final pane = loaded
+            ? tester.getRect(find.byType(PaneBack).first)
+            : Rect.zero;
+        await _open(
+          tester,
+          _LivePage('$path loading', path, mode: _Mode.loading),
+          size.size,
+        );
+        expect(find.byType(PaneBack).evaluate().isNotEmpty, loaded);
+        if (loaded) {
+          final skeleton = tester.getRect(find.byType(PaneBack).first);
+          expect(skeleton.left, closeTo(pane.left, 1));
+          expect(skeleton.width, closeTo(pane.width, 1));
+        }
+      });
+    }
+  }
+
+  for (final size in _sizes) {
+    _iosTest('${size.name}: Go Live sets its 9:16 card beside the form', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        const _LivePage('go live', '/live/go', designer: true),
+        size.size,
+      );
+      final w = size.size.width;
+      final margin = AdaptiveMetrics.pageMargin(w);
+      final card = tester.getRect(find.byKey(LiveCardFormPage.cardKey));
+      final form = tester.getRect(find.byKey(LiveCardFormPage.formKey));
+      final go = tester.getRect(find.byType(Button).last);
+      expect(card.width / card.height, closeTo(9 / 16, 0.01));
+      expect(card.left, closeTo(margin, 1));
+      expect(form.right, closeTo(w - margin, 1));
+      expect(form.left, greaterThan(card.right));
+      // The card takes half the width or the whole height of the body.
+      expect(
+        card.width >= (w - 2 * margin) * 0.49 ||
+            card.bottom >= size.size.height - 80,
+        isTrue,
+        reason: 'the card is ${card.width.round()} by ${card.height.round()}',
+      );
+      expect(go.bottom, closeTo(card.bottom, 1));
+    });
+  }
 }

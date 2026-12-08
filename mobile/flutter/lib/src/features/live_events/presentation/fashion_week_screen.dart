@@ -160,10 +160,11 @@ class FashionWeekCardHeader extends StatelessWidget {
   );
 }
 
-/// A week's cover across an iPad page or pane: a band a quarter as tall
-/// as it is wide, 140 (the iPad frame's) to 240.
+/// A week's cover across an iPad page or pane: a band 2.4 times as wide
+/// as it is tall, 200 to 340, so the model's face and the garment both
+/// show.
 double weekCoverHeight(double width) =>
-    (width / 4).clamp(140.0, 240.0).roundToDouble();
+    (width / 2.4).clamp(200.0, 340.0).roundToDouble();
 
 /// Event rows under a heading: one per line on the phone and in a list
 /// pane, a grid of rows across an iPad page.
@@ -184,7 +185,7 @@ List<Widget> eventRows(BuildContext context, List<Event> events) {
         builder: (context, box) => LiveGrid(
           columns: LiveLayout.columns(
             box.maxWidth,
-            min: LiveLayout.minRow,
+            min: LiveLayout.minEventRow,
             most: 3,
           ),
           children: <Widget>[for (final e in events) EventRowCard(event: e)],
@@ -222,6 +223,18 @@ String eventRowMeta(Event event) {
   final place = event.place;
   final day = liveDay(event.startsAt);
   return place.isEmpty ? day : '$place · $day';
+}
+
+/// A week's page while it loads: the detail pane beside the Fashion Weeks
+/// list while the list itself is still loading.
+class FashionWeekLoadingPage extends StatelessWidget {
+  const FashionWeekLoadingPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => LivePage(
+    title: context.l10n.fashionWeekTitle,
+    body: const _WeekSkeleton(),
+  );
 }
 
 class _WeekSkeleton extends StatelessWidget {

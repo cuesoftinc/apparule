@@ -133,10 +133,10 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     }
     final loading = viewer.isLoading || _starting;
     if (loading && wide) {
-      return LiveFormPage(
+      return LiveCardFormPage(
         title: l10n.goLiveTitle,
-        media: const SizedBox.shrink(),
-        fields: const <Widget>[_SetupSkeleton(scrolls: false)],
+        card: const SizedBox.shrink(),
+        form: const _SetupSkeleton(scrolls: false),
         action: Button(
           label: l10n.goLiveStart,
           kind: ButtonKind.secondary,
@@ -164,74 +164,79 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       expand: true,
       onPressed: _ready ? () => unawaited(_goLive()) : null,
     );
-    if (wide) {
-      return LiveFormPage(
-        title: l10n.goLiveTitle,
-        portraitMediaShare: 0.5,
-        media: _Preview(
-          service: _broadcast,
-          ready: _ready,
-          flipLabel: l10n.goLiveFlip,
-          onFlip: _ready ? () => unawaited(_broadcast.flip()) : null,
-          fill: true,
+    final notice = _cameraDenied || _failure != null
+        ? AppBannerRow(
+            tone: BannerTone.error,
+            icon: AppIcons.alertCircle,
+            title: _cameraDenied
+                ? l10n.goLiveCameraErrorTitle
+                : l10n.goLiveSetupErrorTitle,
+            message: _cameraDenied ? l10n.goLiveCameraErrorBody : _failure!,
+            actionLabel: _cameraDenied ? l10n.liveRetry : null,
+            onAction: _cameraDenied ? () => unawaited(_prepare()) : null,
+          )
+        : null;
+    final preview = _Preview(
+      service: _broadcast,
+      ready: _ready,
+      flipLabel: l10n.goLiveFlip,
+      onFlip: _ready ? () => unawaited(_broadcast.flip()) : null,
+      fill: wide,
+    );
+    final fields = <Widget>[
+      AppTextField(
+        label: l10n.goLiveFieldTitle,
+        controller: _title,
+        hintText: l10n.goLiveTitleHint,
+        maxLength: 80,
+        textCapitalization: TextCapitalization.sentences,
+        errorText: _titleMissing ? l10n.goLiveTitleHint : null,
+        onChanged: (_) {
+          if (_titleMissing) setState(() => _titleMissing = false);
+        },
+      ),
+      const SizedBox(height: AppSpaceTokens.s12),
+      Builder(
+        builder: (context) {
+          final looks = ref.watch(ownLooksProvider).value ?? const <Post>[];
+          final chosen = looks.where((p) => p.id == _lookId).firstOrNull;
+          return UnderlineSelect(
+            label: l10n.goLivePinned,
+            value: chosen == null ? null : lookLabel(chosen),
+            hintText: l10n.goLivePinnedHint,
+            onPressed: looks.isEmpty ? null : () => unawaited(_pickLook(looks)),
+          );
+        },
+      ),
+      const SizedBox(height: AppSpaceTokens.s8),
+      _SwitchRow(
+        icon: AppIcons.comment,
+        label: l10n.goLiveComments,
+        value: _allowComments,
+        onChanged: (v) => setState(() => _allowComments = v),
+      ),
+      const SizedBox(height: AppSpaceTokens.s8),
+      Text(
+        l10n.goLiveNote,
+        style: context.appType.caption.copyWith(
+          color: context.appColors.textSecondary,
         ),
-        notice: _cameraDenied || _failure != null
-            ? AppBannerRow(
-                tone: BannerTone.error,
-                icon: AppIcons.alertCircle,
-                title: _cameraDenied
-                    ? l10n.goLiveCameraErrorTitle
-                    : l10n.goLiveSetupErrorTitle,
-                message: _cameraDenied ? l10n.goLiveCameraErrorBody : _failure!,
-                actionLabel: _cameraDenied ? l10n.liveRetry : null,
-                onAction: _cameraDenied ? () => unawaited(_prepare()) : null,
-              )
-            : null,
-        fields: <Widget>[
-          AppTextField(
-            label: l10n.goLiveFieldTitle,
-            controller: _title,
-            hintText: l10n.goLiveTitleHint,
-            maxLength: 80,
-            textCapitalization: TextCapitalization.sentences,
-            errorText: _titleMissing ? l10n.goLiveTitleHint : null,
-            onChanged: (_) {
-              if (_titleMissing) setState(() => _titleMissing = false);
-            },
-          ),
-          Builder(
-            builder: (context) {
-              final looks = ref.watch(ownLooksProvider).value ?? const <Post>[];
-              final chosen = looks.where((p) => p.id == _lookId).firstOrNull;
-              return UnderlineSelect(
-                label: l10n.goLivePinned,
-                value: chosen == null ? null : lookLabel(chosen),
-                hintText: l10n.goLivePinnedHint,
-                onPressed: looks.isEmpty
-                    ? null
-                    : () => unawaited(_pickLook(looks)),
-              );
-            },
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              _SwitchRow(
-                icon: AppIcons.comment,
-                label: l10n.goLiveComments,
-                value: _allowComments,
-                onChanged: (v) => setState(() => _allowComments = v),
-              ),
-              Text(
-                l10n.goLiveNote,
-                style: context.appType.caption.copyWith(
-                  color: context.appColors.textSecondary,
-                ),
-              ),
+      ),
+    ];
+    if (wide) {
+      return LiveCardFormPage(
+        title: l10n.goLiveTitle,
+        card: preview,
+        form: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (notice != null) ...<Widget>[
+              notice,
+              const SizedBox(height: AppSpaceTokens.s12),
             ],
-          ),
-        ],
+            ...fields,
+          ],
+        ),
         action: start,
       );
     }
@@ -248,67 +253,14 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
           ),
         ),
         children: <Widget>[
-          if (_cameraDenied || _failure != null)
+          if (notice != null)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-              child: AppBannerRow(
-                tone: BannerTone.error,
-                icon: AppIcons.alertCircle,
-                title: _cameraDenied
-                    ? l10n.goLiveCameraErrorTitle
-                    : l10n.goLiveSetupErrorTitle,
-                message: _cameraDenied ? l10n.goLiveCameraErrorBody : _failure!,
-                actionLabel: _cameraDenied ? l10n.liveRetry : null,
-                onAction: _cameraDenied ? () => unawaited(_prepare()) : null,
-              ),
+              child: notice,
             ),
-          _Preview(
-            service: _broadcast,
-            ready: _ready,
-            flipLabel: l10n.goLiveFlip,
-            onFlip: _ready ? () => unawaited(_broadcast.flip()) : null,
-          ),
+          preview,
           const SizedBox(height: AppSpaceTokens.s12),
-          AppTextField(
-            label: l10n.goLiveFieldTitle,
-            controller: _title,
-            hintText: l10n.goLiveTitleHint,
-            maxLength: 80,
-            textCapitalization: TextCapitalization.sentences,
-            errorText: _titleMissing ? l10n.goLiveTitleHint : null,
-            onChanged: (_) {
-              if (_titleMissing) setState(() => _titleMissing = false);
-            },
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          Builder(
-            builder: (context) {
-              final looks = ref.watch(ownLooksProvider).value ?? const <Post>[];
-              final chosen = looks.where((p) => p.id == _lookId).firstOrNull;
-              return UnderlineSelect(
-                label: l10n.goLivePinned,
-                value: chosen == null ? null : lookLabel(chosen),
-                hintText: l10n.goLivePinnedHint,
-                onPressed: looks.isEmpty
-                    ? null
-                    : () => unawaited(_pickLook(looks)),
-              );
-            },
-          ),
-          const SizedBox(height: AppSpaceTokens.s8),
-          _SwitchRow(
-            icon: AppIcons.comment,
-            label: l10n.goLiveComments,
-            value: _allowComments,
-            onChanged: (v) => setState(() => _allowComments = v),
-          ),
-          const SizedBox(height: AppSpaceTokens.s8),
-          Text(
-            l10n.goLiveNote,
-            style: context.appType.caption.copyWith(
-              color: context.appColors.textSecondary,
-            ),
-          ),
+          ...fields,
         ],
       ),
       actions: <Widget>[start],

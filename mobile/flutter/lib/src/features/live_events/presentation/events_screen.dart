@@ -145,8 +145,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
               builder: (context, box) => LiveGrid(
                 columns: LiveLayout.columns(
                   box.maxWidth,
-                  min: LiveLayout.minRow,
-                  least: 2,
+                  min: LiveLayout.minEventRow,
                   most: 3,
                 ),
                 children: <Widget>[
@@ -215,14 +214,32 @@ class _EventsSkeleton extends StatelessWidget {
     physics: const NeverScrollableScrollPhysics(),
     padding: const EdgeInsets.all(AppSpaceTokens.s16),
     children: <Widget>[
-      const Row(
-        spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          LiveBar(width: 44, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-        ],
-      ),
+      // The iPad list pane shows the page's All, This Week and two city
+      // chips, running past its edge as the loaded row scrolls; the phone
+      // keeps its drawing.
+      if (LiveLayout.wide(context))
+        const SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: NeverScrollableScrollPhysics(),
+          child: Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              LiveBar(width: 44, height: 40, radius: 20),
+              LiveBar(width: 92, height: 40, radius: 20),
+              LiveBar(width: 92, height: 40, radius: 20),
+              LiveBar(width: 72, height: 40, radius: 20),
+            ],
+          ),
+        )
+      else
+        const Row(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            LiveBar(width: 44, height: 40, radius: 20),
+            LiveBar(width: 92, height: 40, radius: 20),
+            LiveBar(width: 92, height: 40, radius: 20),
+          ],
+        ),
       const SizedBox(height: AppSpaceTokens.s12),
       LayoutBuilder(
         builder: (context, box) =>
@@ -271,6 +288,7 @@ class _WideEventsSkeleton extends StatelessWidget {
           LiveBar(width: 44, height: 40, radius: 20),
           LiveBar(width: 92, height: 40, radius: 20),
           LiveBar(width: 92, height: 40, radius: 20),
+          LiveBar(width: 72, height: 40, radius: 20),
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s12),
@@ -290,8 +308,7 @@ class _WideEventsSkeleton extends StatelessWidget {
         builder: (context, box) {
           final columns = LiveLayout.columns(
             box.maxWidth,
-            min: LiveLayout.minRow,
-            least: 2,
+            min: LiveLayout.minEventRow,
             most: 3,
           );
           final w = LiveLayout.cell(box.maxWidth, columns);

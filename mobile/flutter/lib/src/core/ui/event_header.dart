@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -100,7 +102,11 @@ class EventCover extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        AppPhoto(image: cover),
+        // The iPad band is far wider than the photo: it keeps the face.
+        if (context.windowClass.isCompact)
+          AppPhoto(image: cover)
+        else
+          FocusPhoto(image: cover),
         if (onBack != null)
           Positioned(
             left: AppSpaceTokens.s8,

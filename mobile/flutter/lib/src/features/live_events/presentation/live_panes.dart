@@ -66,9 +66,22 @@ class _EventsHubState extends ConsumerState<EventsHub> {
     if (!hasPanes(context)) {
       return id == null ? const EventsScreen() : EventScreen(id: id);
     }
-    final list = ref.watch(eventsListProvider).value;
+    final events = ref.watch(eventsListProvider);
+    final list = events.value;
     final open =
         _picked ?? id ?? (list == null || list.isEmpty ? null : list.first.id);
+    if (open == null && events.isLoading && !events.hasError) {
+      // Loading keeps the page's shape: the list pane beside a detail.
+      return _ListBeside(
+        list: const LiveListPane(
+          onEvent: null,
+          onWeek: null,
+          child: EventsScreen(),
+        ),
+        detail: const EventLoadingPage(),
+        onBack: () {},
+      );
+    }
     if (open == null) return const EventsScreen();
     return _ListBeside(
       list: LiveListPane(
@@ -109,9 +122,21 @@ class _FashionWeeksHubState extends ConsumerState<FashionWeeksHub> {
           ? const FashionWeeksScreen()
           : FashionWeekScreen(id: id);
     }
-    final list = ref.watch(fashionWeeksListProvider).value;
+    final weeks = ref.watch(fashionWeeksListProvider);
+    final list = weeks.value;
     final open =
         _picked ?? id ?? (list == null || list.isEmpty ? null : list.first.id);
+    if (open == null && weeks.isLoading && !weeks.hasError) {
+      return _ListBeside(
+        list: const LiveListPane(
+          onEvent: null,
+          onWeek: null,
+          child: FashionWeeksScreen(),
+        ),
+        detail: const FashionWeekLoadingPage(),
+        onBack: () {},
+      );
+    }
     if (open == null) return const FashionWeeksScreen();
     return _ListBeside(
       list: LiveListPane(

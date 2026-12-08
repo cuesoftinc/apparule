@@ -100,6 +100,10 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         context,
         notice: null,
         fields: const <Widget>[_CreateSkeleton(scrolls: false)],
+        landscapeRows: const <(Widget, Widget?)>[
+          (_FieldBar(), _FieldBar()),
+          (_FieldBar(), _FieldBar()),
+        ],
         action: Button(
           label: l10n.eventCreatePublish,
           kind: ButtonKind.secondary,
@@ -123,50 +127,54 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       );
     }
     final weeks = ref.watch(_weeksProvider).value ?? const <FashionWeek>[];
+    final name = AppTextField(
+      label: l10n.eventCreateName,
+      controller: _name,
+      textCapitalization: TextCapitalization.words,
+      maxLength: 120,
+      errorText: _tried && nameMissing ? l10n.eventCreateNameMissing : null,
+      onChanged: (_) => setState(() {}),
+    );
+    final when = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        Expanded(
+          child: UnderlineSelect(
+            label: l10n.eventCreateDate,
+            value: liveDayYear(_day ?? now),
+            onPressed: () => unawaited(_pickDay(now)),
+          ),
+        ),
+        Expanded(
+          child: UnderlineSelect(
+            label: l10n.eventCreateTime,
+            value: AppTimeSheet.formatTime(_time),
+            onPressed: () => unawaited(_pickTime()),
+          ),
+        ),
+      ],
+    );
+    final where = AppTextField(
+      label: l10n.eventCreateLocation,
+      controller: _where,
+      hintText: l10n.eventCreateLocationHint,
+      textCapitalization: TextCapitalization.words,
+    );
+    final week = UnderlineSelect(
+      label: l10n.eventCreateWeek,
+      value: _week?.name,
+      hintText: l10n.eventCreateWeekHint,
+      onPressed: weeks.isEmpty ? null : () => unawaited(_pickWeek(weeks)),
+    );
     final fields = <Widget>[
-      AppTextField(
-        label: l10n.eventCreateName,
-        controller: _name,
-        textCapitalization: TextCapitalization.words,
-        maxLength: 120,
-        errorText: _tried && nameMissing ? l10n.eventCreateNameMissing : null,
-        onChanged: (_) => setState(() {}),
-      ),
+      name,
       const SizedBox(height: AppSpaceTokens.s12),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          Expanded(
-            child: UnderlineSelect(
-              label: l10n.eventCreateDate,
-              value: liveDayYear(_day ?? now),
-              onPressed: () => unawaited(_pickDay(now)),
-            ),
-          ),
-          Expanded(
-            child: UnderlineSelect(
-              label: l10n.eventCreateTime,
-              value: AppTimeSheet.formatTime(_time),
-              onPressed: () => unawaited(_pickTime()),
-            ),
-          ),
-        ],
-      ),
+      when,
       const SizedBox(height: AppSpaceTokens.s12),
-      AppTextField(
-        label: l10n.eventCreateLocation,
-        controller: _where,
-        hintText: l10n.eventCreateLocationHint,
-        textCapitalization: TextCapitalization.words,
-      ),
+      where,
       const SizedBox(height: AppSpaceTokens.s12),
-      UnderlineSelect(
-        label: l10n.eventCreateWeek,
-        value: _week?.name,
-        hintText: l10n.eventCreateWeekHint,
-        onPressed: weeks.isEmpty ? null : () => unawaited(_pickWeek(weeks)),
-      ),
+      week,
     ];
     final publish = Button(
       label: l10n.eventCreatePublish,
@@ -193,11 +201,8 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                         : l10n.eventCreateFixTime),
               )
             : null,
-        // The grid spaces the fields itself.
-        fields: <Widget>[
-          for (final field in fields)
-            if (field is! SizedBox) field,
-        ],
+        fields: fields,
+        landscapeRows: <(Widget, Widget?)>[(name, where), (when, week)],
         action: publish,
       );
     }
@@ -239,21 +244,19 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     );
   }
 
-  /// New Event across the iPad window: the form beside a runway picture in
-  /// landscape, under it in portrait.
+  /// New Event across the iPad window: the form across the page, its
+  /// fields two by two in landscape.
   Widget _wide(
     BuildContext context, {
     required Widget? notice,
     required List<Widget> fields,
+    required List<(Widget, Widget?)> landscapeRows,
     required Widget action,
-  }) => LiveFormPage(
+  }) => LiveWideForm(
     title: context.l10n.eventCreateTitle,
-    media: const LiveAssetPhoto(
-      LivePictures.runway,
-      alignment: Alignment(0, -0.6),
-    ),
     notice: notice,
     fields: fields,
+    landscapeRows: landscapeRows,
     action: action,
   );
 
@@ -349,11 +352,19 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
 class _CreateSkeleton extends StatelessWidget {
   const _CreateSkeleton({this.scrolls = true});
 
-  /// False inside the iPad form, which scrolls the body itself.
+  /// False inside the iPad form, which scrolls the body itself and has no
+  /// cover: the four fields alone.
   final bool scrolls;
 
   @override
   Widget build(BuildContext context) {
+    if (!scrolls) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[_FieldBar(), _FieldBar(), _FieldBar(), _FieldBar()],
+      );
+    }
     final children = <Widget>[
       LayoutBuilder(
         builder: (context, box) =>
@@ -368,16 +379,27 @@ class _CreateSkeleton extends StatelessWidget {
         ),
       ],
     ];
-    if (!scrolls) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      );
-    }
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AppSpaceTokens.s16),
       children: children,
     );
   }
+}
+
+/// One loading field of the iPad form: its label and its line.
+class _FieldBar extends StatelessWidget {
+  const _FieldBar();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: AppSpaceTokens.s8,
+    children: <Widget>[
+      const LiveBar(width: 80, height: 10),
+      LayoutBuilder(
+        builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
+      ),
+    ],
+  );
 }

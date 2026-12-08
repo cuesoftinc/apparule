@@ -20,17 +20,28 @@ import 'live_golden_frame.dart';
 /// layouts (C84) were added and stay byte for byte; both themes.
 const Size _phone = Size(393, 852);
 
-void _golden(String name, Widget screen, {bool designer = false}) {
+void _golden(
+  String name,
+  Widget screen, {
+  bool designer = false,
+  bool loading = false,
+}) {
   themedGoldenTest(
     '$name phone',
     fileName: 'live_${name}_phone',
-    pumpBeforeTest: settleThenPrecache,
+    pumpBeforeTest: loading ? pumpLoading : settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 1,
       children: <GoldenTestScenario>[
         GoldenTestScenario(
           name: 'phone',
-          child: liveFrame(screen, _phone, designer: designer),
+          child: liveFrame(
+            screen,
+            _phone,
+            designer: designer,
+            eventRepository: loading ? LoadingEvents() : null,
+            liveRepository: loading ? LoadingLive() : null,
+          ),
         ),
       ],
     ),
@@ -69,8 +80,18 @@ final List<(String, Widget, bool)> _screens = <(String, Widget, bool)>[
   ('viewer_ended', const LiveViewerScreen(id: 'live-marchetti-replay'), false),
 ];
 
+/// The Loading layouts, drawn while the lists never land.
+final List<(String, Widget)> _loading = <(String, Widget)>[
+  ('runways_loading', const RunwaysScreen()),
+  ('events_loading', const EventsScreen()),
+  ('fashion_weeks_loading', const FashionWeeksScreen()),
+];
+
 void main() {
   for (final (name, screen, designer) in _screens) {
     _golden(name, screen, designer: designer);
+  }
+  for (final (name, screen) in _loading) {
+    _golden(name, screen, loading: true);
   }
 }

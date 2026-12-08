@@ -165,16 +165,20 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             ),
           )
         : banner;
+    final Widget seeAttendees = Button(
+      label: l10n.eventViewAttendees,
+      kind: ButtonKind.tonal,
+      size: ButtonSize.sm,
+      onPressed: () =>
+          unawaited(EventAttendeesRoute(id: event.id).push<void>(context)),
+    );
+    // The small button hugs its label on the iPad; the phone row keeps its
+    // drawing.
     final Widget attendees = Align(
       alignment: Alignment.centerLeft,
-      child: Button(
-        label: l10n.eventViewAttendees,
-        kind: ButtonKind.tonal,
-        size: ButtonSize.sm,
-        onPressed: () => unawaited(
-          EventAttendeesRoute(id: event.id).push<void>(context),
-        ),
-      ),
+      child: LiveLayout.wide(context)
+          ? IntrinsicWidth(child: seeAttendees)
+          : seeAttendees,
     );
     final Widget about = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,11 +411,107 @@ class _Plain extends StatelessWidget {
   );
 }
 
+/// An event page while it loads: the detail pane beside the Events list
+/// while the list itself is still loading, so the page keeps its shape.
+class EventLoadingPage extends StatelessWidget {
+  const EventLoadingPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: liveGround(context),
+    body: const SafeArea(bottom: false, child: _EventSkeleton()),
+  );
+}
+
 class _EventSkeleton extends StatelessWidget {
   const _EventSkeleton();
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) =>
+      LiveLayout.wide(context) ? _wide(context) : _phone(context);
+
+  /// The iPad loading layout is the loaded page's own layout with grey
+  /// blocks for its parts, so the two match.
+  Widget _wide(BuildContext context) {
+    Widget line(double share, double height) => LayoutBuilder(
+      builder: (context, box) =>
+          LiveBar(width: box.maxWidth * share, height: height),
+    );
+    return _WideEvent(
+      cover: LayoutBuilder(
+        builder: (context, box) =>
+            LiveBar(width: box.maxWidth, height: box.maxHeight, radius: 0),
+      ),
+      info: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          const Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              LiveBar(width: 44, height: 48, radius: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    LiveBar(width: 220, height: 22),
+                    LiveBar(width: 140, height: 14),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          line(0.6, 14),
+          line(0.45, 14),
+          line(0.5, 14),
+        ],
+      ),
+      answer: const Row(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          LiveBar(width: 96, height: 32, radius: 16),
+          LiveBar(width: 72, height: 32, radius: 16),
+        ],
+      ),
+      attendees: null,
+      about: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          const LiveBar(width: 64, height: 16),
+          line(1, 14),
+          line(0.7, 14),
+        ],
+      ),
+      host: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            LiveBar(width: 44, height: 44, round: true),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                LiveBar(width: 120, height: 14),
+                LiveBar(width: 80, height: 12),
+              ],
+            ),
+          ],
+        ),
+      ),
+      action: Button(
+        label: context.l10n.eventAddToCalendar,
+        kind: ButtonKind.secondary,
+        expand: true,
+        onPressed: null,
+      ),
+    );
+  }
+
+  Widget _phone(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
       Expanded(
@@ -419,28 +519,16 @@ class _EventSkeleton extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.zero,
           children: <Widget>[
-            if (LiveLayout.wide(context))
-              SizedBox(
-                height: eventCoverHeight(context),
-                child: LayoutBuilder(
-                  builder: (context, box) => LiveBar(
-                    width: box.maxWidth,
-                    height: box.maxHeight,
-                    radius: 0,
-                  ),
-                ),
-              )
-            else
-              AspectRatio(
-                aspectRatio: 393 / 220,
-                child: LayoutBuilder(
-                  builder: (context, box) => LiveBar(
-                    width: box.maxWidth,
-                    height: box.maxHeight,
-                    radius: 0,
-                  ),
+            AspectRatio(
+              aspectRatio: 393 / 220,
+              child: LayoutBuilder(
+                builder: (context, box) => LiveBar(
+                  width: box.maxWidth,
+                  height: box.maxHeight,
+                  radius: 0,
                 ),
               ),
+            ),
             const Padding(
               padding: EdgeInsets.all(AppSpaceTokens.s16),
               child: Column(
@@ -555,7 +643,7 @@ class _WideEvent extends StatelessWidget {
                       children: <Widget>[
                         ...details,
                         const SizedBox(height: AppSpaceTokens.s24),
-                        action,
+                        LiveButtonBox(child: action),
                       ],
                     ),
                   ),
@@ -609,7 +697,10 @@ class _WideEvent extends StatelessWidget {
                     margin,
                     0,
                   ),
-                  child: action,
+                  child: LiveButtonBox(
+                    alignment: Alignment.center,
+                    child: action,
+                  ),
                 ),
               ),
           ],

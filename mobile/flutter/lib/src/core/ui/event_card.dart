@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,6 +54,9 @@ class EventCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: type.caption.copyWith(color: colors.textSecondary),
           );
+    // The iPad grids give a row two lines, so the title and the whole
+    // "Venue, City · Day" line show; the phone row keeps one line each.
+    final lines = context.windowClass.isCompact ? 1 : 2;
     if (layout == EventCardLayout.row) {
       return AppTapArea(
         onPressed: onPressed,
@@ -70,7 +74,7 @@ class EventCard extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       title,
-                      maxLines: 1,
+                      maxLines: lines,
                       overflow: TextOverflow.ellipsis,
                       style: type.bodyStrong.copyWith(
                         color: colors.textPrimary,
@@ -78,7 +82,7 @@ class EventCard extends StatelessWidget {
                     ),
                     Text(
                       meta,
-                      maxLines: 1,
+                      maxLines: lines,
                       overflow: TextOverflow.ellipsis,
                       style: type.caption.copyWith(color: colors.textSecondary),
                     ),
@@ -113,7 +117,9 @@ class EventCard extends StatelessWidget {
                 borderRadius: radius,
                 child: AspectRatio(
                   aspectRatio: 353 / 190,
-                  child: AppPhoto(image: cover),
+                  child: context.windowClass.isCompact
+                      ? AppPhoto(image: cover)
+                      : FocusPhoto(image: cover),
                 ),
               ),
               Positioned(
@@ -203,16 +209,23 @@ class FashionWeekCard extends StatelessWidget {
   final ImageProvider<Object>? cover;
   final VoidCallback? onPressed;
 
-  /// The cover's height on the iPad pages; null keeps the card's 353 by
-  /// 140 shape.
+  /// The cover's height on a week's own iPad page; null keeps the card's
+  /// shape: 353 by 140 on the phone, [wideCoverAspect] on the iPad.
   final double? coverHeight;
+
+  /// The cover's width to height in the iPad grids: tall enough that the
+  /// model's face and the garment both show.
+  static const double wideCoverAspect = 2;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     final radius = BorderRadius.circular(context.appRadii.lg);
-    final photo = AppPhoto(image: cover);
+    final wide = !context.windowClass.isCompact;
+    final Widget photo = wide
+        ? FocusPhoto(image: cover)
+        : AppPhoto(image: cover);
     final meta = place.isEmpty ? range : '$place · $range';
     Widget content(BuildContext context) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,7 +233,10 @@ class FashionWeekCard extends StatelessWidget {
         ClipRRect(
           borderRadius: radius,
           child: coverHeight == null
-              ? AspectRatio(aspectRatio: 353 / 140, child: photo)
+              ? AspectRatio(
+                  aspectRatio: wide ? wideCoverAspect : 353 / 140,
+                  child: photo,
+                )
               : SizedBox(height: coverHeight, child: photo),
         ),
         Padding(
@@ -285,7 +301,7 @@ class FashionWeekCard extends StatelessWidget {
     );
     // A week's own iPad page shows the card as its head, with nothing to
     // tap; the phone keeps its drawing unchanged.
-    if (onPressed == null && !context.windowClass.isCompact) {
+    if (onPressed == null && wide) {
       return content(context);
     }
     return AppTapArea(

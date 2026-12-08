@@ -44,18 +44,26 @@ abstract final class LiveLayout {
   /// The gap between two Live Tiles.
   static const double tileGap = AppSpaceTokens.s12;
 
-  /// The narrowest a Live Tile grows to before a row drops a column.
-  static const double minTile = 200;
+  /// The narrowest a Live Tile grows to before a row drops a column: the
+  /// phone tile's 170 plus a little.
+  static const double minTile = 180;
 
   /// The phone tile: 170 by 260.
   static const double phoneTileHeight = 260;
 
-  /// The tallest an iPad Live Tile grows (it stays near square, as the
-  /// iPad Runways frame's 258 by 260 tiles do).
-  static const double maxTileHeight = 320;
+  /// A Live Tile keeps the phone tile's portrait shape on the iPad, so a
+  /// standing figure shows whole (the Figma iPad Runways tiles).
+  static const double tileAspect = 170 / 260;
 
-  /// The narrowest an event row or a person row grows to in a grid.
+  /// A stretched tile is never squarer than the photos it shows (4:5).
+  static const double widestTileAspect = 0.8;
+
+  /// The narrowest a person row grows to in a grid.
   static const double minRow = 280;
+
+  /// The narrowest an event row grows to in a grid: room for the title and
+  /// the whole "Venue, City · Day Date" line without an ellipsis.
+  static const double minEventRow = 420;
 
   /// The narrowest a fashion week card grows to in a grid.
   static const double minWeek = 300;
@@ -64,9 +72,17 @@ abstract final class LiveLayout {
   /// the details beside the About and the host.
   static const double twoColumnMin = 720;
 
-  /// The live viewer's chat and composer and a page's single buttons keep
-  /// this measure inside a layout that fills the screen.
+  /// The live viewer's chat keeps this measure inside a layout that fills
+  /// the screen.
   static const double controlsWidth = 440;
+
+  /// The widest a button grows on the iPad pages: its designed size, never
+  /// stretched across a pane.
+  static const double maxButtonWidth = 400;
+
+  /// A button's width in a column of [width]: the column's, at most
+  /// [maxButtonWidth].
+  static double buttonWidth(double width) => math.min(width, maxButtonWidth);
 
   /// Whether the window takes the iPad layouts.
   static bool wide(BuildContext context) => !context.windowClass.isCompact;
@@ -102,11 +118,43 @@ abstract final class LiveLayout {
   static double cell(double width, int count, {double gap = gridGap}) =>
       count <= 1 ? width : (width - gap * (count - 1)) / count;
 
-  /// A Live Tile's height for its [width]: 260 on the phone, near square
-  /// on the iPad frames.
-  static double tileHeight(BuildContext context, double width) => wide(context)
-      ? math.min(math.max(width, phoneTileHeight), maxTileHeight)
-      : phoneTileHeight;
+  /// A Live Tile's height for its [width]: 260 on the phone; on the iPad
+  /// the portrait tile shape, at most [maxHeight] (more than half the
+  /// window never goes to one row of tiles), and never squarer than
+  /// [widestTileAspect].
+  static double tileHeight(
+    BuildContext context,
+    double width, {
+    double? maxHeight,
+  }) {
+    if (!wide(context)) return phoneTileHeight;
+    final cap = maxHeight ?? MediaQuery.sizeOf(context).height * 0.56;
+    final tall = width / tileAspect;
+    final least = width / widestTileAspect;
+    return math.max(math.min(tall, cap), least).roundToDouble();
+  }
+}
+
+/// A button at its designed size on the iPad pages: at most
+/// [LiveLayout.maxButtonWidth] wide, at [alignment] in the room it has.
+class LiveButtonBox extends StatelessWidget {
+  const LiveButtonBox({
+    required this.child,
+    this.alignment = AlignmentDirectional.centerStart,
+    super.key,
+  });
+
+  final Widget child;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: alignment,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: LiveLayout.maxButtonWidth),
+      child: child,
+    ),
+  );
 }
 
 /// Lays [children] out in rows of [columns] equal cells [gap] apart, each

@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -27,6 +28,7 @@ class LiveTile extends StatelessWidget {
     required this.onPressed,
     this.width = 170,
     this.height = 260,
+    this.focus = false,
     super.key,
   });
 
@@ -41,8 +43,12 @@ class LiveTile extends StatelessWidget {
   /// 170 in the component; the Runways frames stretch two tiles across.
   final double width;
 
-  /// 260 in the component; the iPad grids keep their tiles near square.
+  /// 260 in the component; the iPad grids keep the tile's portrait shape.
   final double height;
+
+  /// Keeps the person's head in frame (the iPad tiles); the phone tile
+  /// centres its picture.
+  final bool focus;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +67,7 @@ class LiveTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              AppPhoto(image: image),
+              if (focus) FocusPhoto(image: image) else AppPhoto(image: image),
               const Positioned(
                 left: 0,
                 right: 0,

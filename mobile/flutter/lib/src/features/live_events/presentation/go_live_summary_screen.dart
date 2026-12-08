@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -144,31 +144,13 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
   void _leave() => const HomeRoute().go(context);
 
   /// The summary across the iPad window: the stream's picture across the
-  /// top in portrait and down the left in landscape, the totals and the
-  /// replay beside the Post as Reel and Discard actions.
+  /// top in portrait (all the height the totals leave) and down the left in
+  /// landscape, then the totals, the replay and Discard beside Post as Reel.
   Widget _wide(BuildContext context, LiveSummaryData? value) {
     final l10n = context.l10n;
-    return AdaptiveMediaPage(
-      ground: liveGround(context),
-      portraitMediaShare: 0.5,
-      topRow: LiveTopBar(title: l10n.summaryTitle, onBack: _leave),
-      mediaBuilder: (context, _) => value == null
-          ? const SizedBox.shrink()
-          : AppPhoto(image: livePicture(value.stream.posterAsset)),
-      copyBuilder: (context, _) => value == null
-          ? const _SummarySkeleton(scrolls: false)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _contentChildren(context, value),
-            ),
-      actions: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          if (value != null)
-            ..._actions(context, value.summary)
-          else ...<Widget>[
+    final buttons = value != null
+        ? _actions(context, value.summary)
+        : <Widget>[
             Button(
               label: l10n.summaryPost,
               kind: ButtonKind.secondary,
@@ -181,7 +163,24 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
               expand: true,
               onPressed: null,
             ),
-          ],
+          ];
+    return LiveMediaPage(
+      title: l10n.summaryTitle,
+      onBack: _leave,
+      contentMaxWidth: double.infinity,
+      media: value == null
+          ? const SizedBox.shrink()
+          : FocusPhoto(image: livePicture(value.stream.posterAsset)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (value == null)
+            const _SummarySkeleton(scrolls: false)
+          else
+            ..._contentChildren(context, value, wide: true),
+          const SizedBox(height: AppSpaceTokens.s24),
+          LiveActionPair(buttons: buttons.reversed.toList()),
         ],
       ),
     );
@@ -244,14 +243,18 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
     children: _contentChildren(context, data),
   );
 
-  List<Widget> _contentChildren(BuildContext context, LiveSummaryData data) {
+  List<Widget> _contentChildren(
+    BuildContext context,
+    LiveSummaryData data, {
+    bool wide = false,
+  }) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
     final s = data.summary;
     final stream = data.stream;
     Widget stat(String label, String value) => SizedBox(
-      width: 104,
+      width: wide ? null : 104,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -264,6 +267,14 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
         ],
       ),
     );
+    final stats = <Widget>[
+      stat(l10n.summaryViewers, formatCount(s.unique)),
+      stat(l10n.summaryPeak, formatCount(s.peak)),
+      stat(l10n.summaryTimeLive, liveDuration(s.durationSeconds)),
+      stat(l10n.summaryComments, formatCount(s.comments)),
+      stat(l10n.summaryHearts, formatCount(s.hearts)),
+      stat(l10n.summaryNewFollowers, formatCount(s.newFollowers)),
+    ];
     final waiting = _waitingForRecording(s);
     final busy = s.replay == ReplayState.processing || waiting;
     final replayText = switch (s.replay) {
@@ -318,18 +329,20 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
           ],
         ),
       const SizedBox(height: AppSpaceTokens.s24),
-      Wrap(
-        spacing: AppSpaceTokens.s16,
-        runSpacing: AppSpaceTokens.s24,
-        children: <Widget>[
-          stat(l10n.summaryViewers, formatCount(s.unique)),
-          stat(l10n.summaryPeak, formatCount(s.peak)),
-          stat(l10n.summaryTimeLive, liveDuration(s.durationSeconds)),
-          stat(l10n.summaryComments, formatCount(s.comments)),
-          stat(l10n.summaryHearts, formatCount(s.hearts)),
-          stat(l10n.summaryNewFollowers, formatCount(s.newFollowers)),
-        ],
-      ),
+      if (wide)
+        // The iPad totals stand in three columns across the page.
+        LiveGrid(
+          columns: 3,
+          gap: AppSpaceTokens.s16,
+          runGap: AppSpaceTokens.s24,
+          children: stats,
+        )
+      else
+        Wrap(
+          spacing: AppSpaceTokens.s16,
+          runSpacing: AppSpaceTokens.s24,
+          children: stats,
+        ),
       const SizedBox(height: AppSpaceTokens.s32),
       Row(
         children: <Widget>[
