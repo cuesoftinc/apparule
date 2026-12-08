@@ -272,13 +272,31 @@ func TestAdsRateCardDefaultsToTheAdvertisersOwnCurrency(t *testing.T) {
 			t.Fatalf("default currency%s %v, want %s: %s", c.query, r.Body["currency"], c.want, r.Raw)
 		}
 	}
-	// No country on the profile and none for the caller: no currency is assumed.
+	// No priced currency on the profile or for the caller: no currency is
+	// assumed and none is refused; the card lists the priced ones to choose.
 	for _, c := range []struct {
 		who   *service.Principal
 		query string
-	}{{nowhere, ""}, {swiss, ""}, {nowhere, "?region=CH"}, {nowhere, "?region=ZZ"}} {
-		if r := a.call(t, c.who, "GET", "/ads/rate-card"+c.query, nil); r.Status != 422 || r.errCode() != "currency_required" {
-			t.Fatalf("rate card%s with no currency of its own: %d %s", c.query, r.Status, r.Raw)
+	}{{nowhere, ""}, {swiss, ""}, {nowhere, "?region=CH"}, {nowhere, "?region=ZZ"}, {swiss, "?region=CA"}} {
+		r := a.must(t, a.call(t, c.who, "GET", "/ads/rate-card"+c.query, nil), 200)
+		if r.Body["currency"] != "" || r.num("min_budget_minor") != 0 {
+			t.Fatalf("rate card%s with no currency of its own names one: %s", c.query, r.Raw)
+		}
+		if pl, ok := r.Body["placements"].([]any); !ok || len(pl) != 0 {
+			t.Fatalf("rate card%s with no currency prices placements: %s", c.query, r.Raw)
+		}
+		listed := map[string]bool{}
+		for _, sc := range r.Body["supported_currencies"].([]any) {
+			listed[sc.(map[string]any)["currency"].(string)] = true
+		}
+		for _, want := range []string{"NGN", "USD", "GBP", "EUR", "GHS"} {
+			if !listed[want] {
+				t.Fatalf("rate card%s leaves %s off the currencies to choose: %s", c.query, want, r.Raw)
+			}
+		}
+		// The advertiser picks one and gets its prices.
+		if r := a.must(t, a.call(t, c.who, "GET", "/ads/rate-card?currency=USD", nil), 200); r.Body["currency"] != "USD" || r.num("min_budget_minor") <= 0 {
+			t.Fatalf("chosen currency after an empty card: %s", r.Raw)
 		}
 	}
 }
