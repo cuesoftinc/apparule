@@ -10,7 +10,7 @@ import (
 // The ads domain (docs/api.md §2.10): thin handlers, the rules are the service's.
 
 func (h *Handlers) AdRateCard(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.RateCard(r.Context(), principal(r), r.URL.Query().Get("currency"))
+	out, err := h.S.RateCard(r.Context(), principal(r), r.URL.Query().Get("currency"), r.URL.Query().Get("region"))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

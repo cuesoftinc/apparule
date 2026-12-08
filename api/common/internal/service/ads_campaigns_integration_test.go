@@ -260,9 +260,25 @@ func TestAdsRateCardDefaultsToTheAdvertisersOwnCurrency(t *testing.T) {
 	a.sql(t, `UPDATE account SET profile_location = '{"city":"Leeds","state":"","country":"GB"}' WHERE id = $1`, uk.AccountID)
 	a.sql(t, `UPDATE account SET profile_location = '{"city":"Accra","state":"","country":"Ghana"}' WHERE id = $1`, ghana.AccountID)
 	a.sql(t, `UPDATE account SET profile_location = '{"city":"Zurich","state":"","country":"CH"}' WHERE id = $1`, swiss.AccountID)
-	for who, want := range map[*service.Principal]string{uk: "GBP", ghana: "GHS", nowhere: "NGN", swiss: "NGN"} {
-		if r := a.must(t, a.call(t, who, "GET", "/ads/rate-card", nil), 200); r.Body["currency"] != want {
-			t.Fatalf("default currency %v, want %s: %s", r.Body["currency"], want, r.Raw)
+	for _, c := range []struct {
+		who   *service.Principal
+		query string
+		want  string
+	}{
+		{uk, "", "GBP"}, {ghana, "", "GHS"}, {uk, "?region=GH", "GBP"},
+		{nowhere, "?region=GH", "GHS"}, {nowhere, "?region=gb", "GBP"}, {swiss, "?region=JP", "JPY"},
+	} {
+		if r := a.must(t, a.call(t, c.who, "GET", "/ads/rate-card"+c.query, nil), 200); r.Body["currency"] != c.want {
+			t.Fatalf("default currency%s %v, want %s: %s", c.query, r.Body["currency"], c.want, r.Raw)
+		}
+	}
+	// No country on the profile and none for the caller: no currency is assumed.
+	for _, c := range []struct {
+		who   *service.Principal
+		query string
+	}{{nowhere, ""}, {swiss, ""}, {nowhere, "?region=CH"}, {nowhere, "?region=ZZ"}} {
+		if r := a.call(t, c.who, "GET", "/ads/rate-card"+c.query, nil); r.Status != 422 || r.errCode() != "currency_required" {
+			t.Fatalf("rate card%s with no currency of its own: %d %s", c.query, r.Status, r.Raw)
 		}
 	}
 }

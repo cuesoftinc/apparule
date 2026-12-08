@@ -136,7 +136,14 @@ func adMinBudget(rates map[string]int64, placements []string) int64 {
 	return top * adMinImpressions / 1000
 }
 
-func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*model.AdRateCard, error) {
+// errAdCurrencyRequired answers a rate card asked for with no currency when
+// neither the profile nor the caller's region names one ads are priced in.
+var errAdCurrencyRequired = adInvalid("currency_required", "Choose the currency to pay for ads in", "currency")
+
+// RateCard is GET /ads/rate-card. With no cur it is in the advertiser's own
+// currency: the profile country's, else that of region (the caller's own
+// region, an ISO 3166 code), never an assumed one.
+func (s *Services) RateCard(ctx context.Context, p *Principal, cur, region string) (*model.AdRateCard, error) {
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}
@@ -148,7 +155,7 @@ func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*mod
 			return err
 		}
 		if cur == "" {
-			cur, err = advertiserCurrency(ctx, tx, p, codes)
+			cur, err = advertiserCurrency(ctx, tx, p, codes, region)
 			if err != nil {
 				return err
 			}
@@ -175,16 +182,19 @@ func (s *Services) RateCard(ctx context.Context, p *Principal, cur string) (*mod
 }
 
 // advertiserCurrency is the currency of the advertiser's profile country
-// when ads are priced in it, else the rate card's base.
-func advertiserCurrency(ctx context.Context, tx pgx.Tx, p *Principal, codes []string) (string, error) {
+// when ads are priced in it, else that of region when they are, else none
+// (errAdCurrencyRequired).
+func advertiserCurrency(ctx context.Context, tx pgx.Tx, p *Principal, codes []string, region string) (string, error) {
 	facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
 	if err != nil {
 		return "", err
 	}
-	if c, ok := country(facts.Country); ok && c.Currency != "" && currency.Known(c.Currency) && slices.Contains(codes, c.Currency) {
-		return c.Currency, nil
+	for _, place := range []string{facts.Country, region} {
+		if c, ok := country(place); ok && c.Currency != "" && currency.Known(c.Currency) && slices.Contains(codes, c.Currency) {
+			return c.Currency, nil
+		}
 	}
-	return FxBase, nil
+	return "", errAdCurrencyRequired
 }
 
 // ── Validation ──────────────────────────────────────────────────────────
