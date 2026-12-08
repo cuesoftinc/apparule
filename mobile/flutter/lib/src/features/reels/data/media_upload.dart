@@ -174,12 +174,10 @@ class MediaUploader {
   /// A composer batch: one ticket for every file in [sources], all files in
   /// one multipart upload, then the ready media ids in the order sent. A
   /// photo the gate refuses throws [MediaRefusedException] naming its index;
-  /// nothing of the batch is kept. A cold safety check is waited out as in
-  /// [upload].
+  /// nothing of the batch is kept.
   Future<List<String>> uploadAll(
     List<UploadSource> sources, {
     String kind = 'post',
-    void Function()? onSafetyCheckStarting,
   }) async {
     final ticket = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
@@ -192,50 +190,34 @@ class MediaUploader {
     final fields = (upload['fields'] as List<dynamic>? ?? <dynamic>['images'])
         .cast<String>();
     final field = fields.isEmpty ? 'images' : fields.first;
-    final files = <List<int>>[
-      for (final source in sources) await source.bytes(),
-    ];
-    // A multipart body is read once, so each send builds its own.
-    FormData body() {
-      final form = FormData();
-      for (var i = 0; i < sources.length; i++) {
-        form.files.add(
-          MapEntry<String, MultipartFile>(
-            field,
-            MultipartFile.fromBytes(
-              files[i],
-              filename: sources[i].filename,
-              contentType: DioMediaType.parse(sources[i].mimeType),
-            ),
+    final form = FormData();
+    for (final source in sources) {
+      form.files.add(
+        MapEntry<String, MultipartFile>(
+          field,
+          MultipartFile.fromBytes(
+            await source.bytes(),
+            filename: source.filename,
+            contentType: DioMediaType.parse(source.mimeType),
+          ),
+        ),
+      );
+    }
+    await mapApiErrors(() async {
+      try {
+        // The upload service is a separate origin: no bearer, only the ticket.
+        await _uploadDio.post<void>(
+          upload['url']! as String,
+          data: form,
+          options: Options(
+            headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+            validateStatus: (status) => status != null && status < 300,
           ),
         );
-      }
-      return form;
-    }
-
-    await mapApiErrors(() async {
-      DateTime? deadline;
-      for (;;) {
-        try {
-          // The upload service is another origin: no bearer, only the ticket.
-          await _uploadDio.post<void>(
-            upload['url']! as String,
-            data: body(),
-            options: Options(
-              headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
-              validateStatus: (status) => status != null && status < 300,
-            ),
-          );
-          return;
-        } on DioException catch (error) {
-          final refused = _refusalOf(error.response?.data);
-          if (refused != null) throw refused;
-          if (!_safetyCheckStarting(error)) rethrow;
-          deadline ??= DateTime.now().add(safetyWait);
-          if (DateTime.now().add(safetyRetry).isAfter(deadline)) rethrow;
-          onSafetyCheckStarting?.call();
-          await Future<void>.delayed(safetyRetry);
-        }
+      } on DioException catch (error) {
+        final refused = _refusalOf(error.response?.data);
+        if (refused != null) throw refused;
+        rethrow;
       }
     });
     return _readyAll(batch['id']! as String, sources.length);

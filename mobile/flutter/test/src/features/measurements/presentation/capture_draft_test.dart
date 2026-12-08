@@ -72,7 +72,7 @@ void main() {
     expect(
       find.text(
         'Check your connection and try again. Your photos stay on this '
-        'device until they upload.',
+        'device, so you can send them again later.',
       ),
       findsOneWidget,
     );
