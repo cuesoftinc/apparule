@@ -316,6 +316,9 @@ const PICTURE_CROP: CSSProperties = {
 
 const FILL = "absolute inset-0 block size-full object-cover";
 
+/** A1's stills and posters are 704 wide at the screen's ratio. */
+const POSTER_H = Math.round((704 * SCREEN.height) / SCREEN.width);
+
 export function Recording({
   player,
   sizes,
@@ -359,7 +362,7 @@ export function Recording({
             <img
               src={clipFile(clip.id, theme, "last")}
               width={704}
-              height={Math.round((704 * SCREEN.height) / SCREEN.width)}
+              height={POSTER_H}
               alt={clip.alt}
               loading="lazy"
               decoding="async"
@@ -373,6 +376,8 @@ export function Recording({
               {/* eslint-disable @next/next/no-img-element -- the clip's own first and last frames, static files */}
               <img
                 src={clipFile(clip.id, theme, "first")}
+                width={704}
+                height={POSTER_H}
                 alt=""
                 loading="lazy"
                 decoding="async"
@@ -382,6 +387,8 @@ export function Recording({
               />
               <img
                 src={clipFile(clip.id, theme, "last")}
+                width={704}
+                height={POSTER_H}
                 alt=""
                 loading="lazy"
                 decoding="async"

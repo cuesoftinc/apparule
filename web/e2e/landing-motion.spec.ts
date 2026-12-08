@@ -169,25 +169,28 @@ test("devices show one still or poster, in the page's theme, at rest", async ({
   const devices = page.locator("[data-device]");
   expect(await devices.count()).toBeGreaterThan(6);
   const shown = await devices.evaluateAll((els) =>
-    els.map((el) => {
-      // the screen shown: a still, or a recording's poster; a screen faded
-      // out under another (How It Works) is not shown
-      const imgs = [
-        ...el.querySelectorAll<HTMLImageElement>(
-          "img[data-still], img[data-poster]",
-        ),
-      ].filter(
-        (img) =>
-          img.getClientRects().length > 0 &&
-          !img.closest('[data-layer="hidden"]'),
-      );
-      const cs = getComputedStyle(el);
-      return {
-        stills: imgs.length,
-        loaded: imgs.every((img) => img.naturalWidth > 0),
-        at: cs.transform === "none" && cs.rotate === "none",
-      };
-    }),
+    // the devices this width shows (How It Works shows one set per band)
+    els
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => {
+        // the screen shown: a still, or a recording's poster; a screen faded
+        // out under another (How It Works) is not shown
+        const imgs = [
+          ...el.querySelectorAll<HTMLImageElement>(
+            "img[data-still], img[data-poster]",
+          ),
+        ].filter(
+          (img) =>
+            img.getClientRects().length > 0 &&
+            !img.closest('[data-layer="hidden"]'),
+        );
+        const cs = getComputedStyle(el);
+        return {
+          stills: imgs.length,
+          loaded: imgs.every((img) => img.naturalWidth > 0),
+          at: cs.transform === "none" && cs.rotate === "none",
+        };
+      }),
   );
   for (const device of shown)
     expect(device).toEqual({ stills: 1, loaded: true, at: true });

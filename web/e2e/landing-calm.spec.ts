@@ -56,6 +56,9 @@ function scanStop(exempt: string[]) {
   for (const el of root.querySelectorAll<Element>("*")) {
     elements += 1;
     if (exempt.some((sel) => el.closest(sel))) continue;
+    // an element with no box (a video's <source>, anything not displayed)
+    // draws nothing to tilt, scale or blur
+    if (el.getClientRects().length === 0) continue;
     const cs = getComputedStyle(el);
     if (cs.backdropFilter && cs.backdropFilter !== "none") backdrops += 1;
     const label = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${String(el.getAttribute("class") ?? "").slice(0, 50)}`;

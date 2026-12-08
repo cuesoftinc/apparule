@@ -31,11 +31,12 @@ async function saveData(page: Page) {
   });
 }
 
-/** Scrolls [selector]'s elements into view one by one and lets their pictures load. */
+/** Scrolls [selector]'s elements shown at this width into view one by one and lets their pictures load. */
 async function visit(page: Page, selector: string) {
-  const count = await page.locator(selector).count();
+  const shown = page.locator(selector).filter({ visible: true });
+  const count = await shown.count();
   for (let i = 0; i < count; i += 1) {
-    await page.locator(selector).nth(i).scrollIntoViewIfNeeded();
+    await shown.nth(i).scrollIntoViewIfNeeded();
     await page.waitForTimeout(150);
   }
   await page.waitForLoadState("networkidle");
@@ -62,24 +63,28 @@ for (const width of [1440, 393] as const)
       read.devices = await visit(page, ".landing [data-device]");
       const devices = await page.locator(".landing [data-device]").evaluateAll(
         (els, quiet) =>
-          els.map((el) => {
-            const img = [...el.querySelectorAll<HTMLImageElement>("img")].find(
-              (i) => i.getClientRects().length > 0,
-            );
-            const recording =
-              el.querySelector("[data-recording-screen='recording']") !== null;
-            const control = el.querySelector<HTMLButtonElement>(
-              "[data-device-control]",
-            );
-            return {
-              name: el.querySelector("img")?.alt ?? "device",
-              picture: !!img && img.naturalWidth > 0,
-              play:
-                !recording ||
-                !quiet ||
-                control?.getAttribute("aria-label") === "Play",
-            };
-          }),
+          // the devices this width shows (How It Works shows one set per band)
+          els
+            .filter((el) => el.getClientRects().length > 0)
+            .map((el) => {
+              const img = [
+                ...el.querySelectorAll<HTMLImageElement>("img"),
+              ].find((i) => i.getClientRects().length > 0);
+              const recording =
+                el.querySelector("[data-recording-screen='recording']") !==
+                null;
+              const control = el.querySelector<HTMLButtonElement>(
+                "[data-device-control]",
+              );
+              return {
+                name: el.querySelector("img")?.alt ?? "device",
+                picture: !!img && img.naturalWidth > 0,
+                play:
+                  !recording ||
+                  !quiet ||
+                  control?.getAttribute("aria-label") === "Play",
+              };
+            }),
         mode !== "no WebGL",
       );
       for (const d of devices) {
