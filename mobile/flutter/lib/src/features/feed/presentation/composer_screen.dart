@@ -163,6 +163,10 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
+    // Keep the auto-dispose composerContextProvider alive while this screen
+    // is mounted so real API latency in vaultSessions()/me() does not dispose
+    // it mid-publish.
+    ref.watch(composerContextProvider);
 
     final canPost =
         _media.isNotEmpty && _caption.text.trim().isNotEmpty && !_posting;

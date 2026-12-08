@@ -338,68 +338,93 @@ class PostRepositoryRemote implements PostRepository {
 
   @override
   Future<List<Post>> postsBy(String username) async {
-    final response = await dio.get<Map<String, dynamic>>(
-      '/api/v1/profiles/$username/posts',
-    );
-    final data = response.data;
-    if (data == null) return const <Post>[];
-    final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(_parsePost)
-        .toList();
+    try {
+      final response = await dio.get<Map<String, dynamic>>(
+        '/api/v1/profiles/$username/posts',
+      );
+      final data = response.data;
+      if (data == null) return const <Post>[];
+      final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
+      return items
+          .whereType<Map<String, dynamic>>()
+          .map(_parsePost)
+          .toList();
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const <Post>[];
+      rethrow;
+    }
   }
 
   @override
   Future<List<Post>> likedPosts() async {
-    final response = await dio.get<Map<String, dynamic>>('/api/v1/me/liked');
-    final data = response.data;
-    if (data == null) return const <Post>[];
-    final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(_parsePost)
-        .toList();
+    try {
+      final response = await dio.get<Map<String, dynamic>>('/api/v1/me/liked');
+      final data = response.data;
+      if (data == null) return const <Post>[];
+      final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
+      return items
+          .whereType<Map<String, dynamic>>()
+          .map(_parsePost)
+          .toList();
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const <Post>[];
+      rethrow;
+    }
   }
 
   @override
   Future<List<Post>> savedPosts() async {
-    final response = await dio.get<Map<String, dynamic>>('/api/v1/me/saved');
-    final data = response.data;
-    if (data == null) return const <Post>[];
-    final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(_parsePost)
-        .toList();
+    try {
+      final response = await dio.get<Map<String, dynamic>>('/api/v1/me/saved');
+      final data = response.data;
+      if (data == null) return const <Post>[];
+      final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
+      return items
+          .whereType<Map<String, dynamic>>()
+          .map(_parsePost)
+          .toList();
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const <Post>[];
+      rethrow;
+    }
   }
 
   @override
   Future<List<UserSummary>> followersOf(String username) async {
-    final response = await dio.get<Map<String, dynamic>>(
-      '/api/v1/profiles/$username/followers',
-    );
-    final data = response.data;
-    if (data == null) return const <UserSummary>[];
-    final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(_parseUserSummary)
-        .toList();
+    try {
+      final response = await dio.get<Map<String, dynamic>>(
+        '/api/v1/profiles/$username/followers',
+      );
+      final data = response.data;
+      if (data == null) return const <UserSummary>[];
+      final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
+      return items
+          .whereType<Map<String, dynamic>>()
+          .map(_parseUserSummary)
+          .toList();
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const <UserSummary>[];
+      rethrow;
+    }
   }
 
   @override
   Future<List<UserSummary>> followingOf(String username) async {
-    final response = await dio.get<Map<String, dynamic>>(
-      '/api/v1/profiles/$username/following',
-    );
-    final data = response.data;
-    if (data == null) return const <UserSummary>[];
-    final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(_parseUserSummary)
-        .toList();
+    try {
+      final response = await dio.get<Map<String, dynamic>>(
+        '/api/v1/profiles/$username/following',
+      );
+      final data = response.data;
+      if (data == null) return const <UserSummary>[];
+      final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
+      return items
+          .whereType<Map<String, dynamic>>()
+          .map(_parseUserSummary)
+          .toList();
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const <UserSummary>[];
+      rethrow;
+    }
   }
 
   @override
@@ -429,12 +454,16 @@ class PostRepositoryRemote implements PostRepository {
     }
 
     if (localFiles.isNotEmpty) {
-      final uploadedUrls = await _uploadMediaBatch(
+      final uploadedItems = await _uploadMediaBatch(
         localFiles.map((f) => f.path).toList(),
       );
       for (var j = 0; j < localFiles.length; j++) {
+        final uploaded = uploadedItems[j];
         processedMedia.add(<String, dynamic>{
-          'url': uploadedUrls[j],
+          if (uploaded.mediaId != null && uploaded.mediaId!.isNotEmpty)
+            'media_id': uploaded.mediaId,
+          if (uploaded.url != null && uploaded.url!.isNotEmpty)
+            'url': uploaded.url,
           'alt_text': localFiles[j].altText,
         });
       }
@@ -468,7 +497,9 @@ class PostRepositoryRemote implements PostRepository {
     return File(url).existsSync();
   }
 
-  Future<List<String>> _uploadMediaBatch(List<String> filePaths) async {
+  Future<List<({String? mediaId, String? url})>> _uploadMediaBatch(
+    List<String> filePaths,
+  ) async {
     // 1. Reserve upload batch ticket.
     final ticketResponse = await dio.post<Map<String, dynamic>>(
       '/api/v1/media/tickets',
@@ -527,7 +558,12 @@ class PostRepositoryRemote implements PostRepository {
         final items = batch['items'] as List<dynamic>? ?? const <dynamic>[];
         return items
             .whereType<Map<String, dynamic>>()
-            .map((item) => (item['url'] as String?) ?? (item['id'] as String))
+            .map(
+              (item) => (
+                mediaId: item['id'] as String?,
+                url: item['url'] as String?,
+              ),
+            )
             .toList();
       }
     }

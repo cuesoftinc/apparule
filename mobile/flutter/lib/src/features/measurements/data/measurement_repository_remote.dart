@@ -5,10 +5,14 @@ import 'dart:typed_data';
 
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart'
+    show minimalPdf;
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:dio/dio.dart';
 
@@ -125,16 +129,11 @@ class MeasurementRepositoryRemote implements MeasurementRepository {
     try {
       // 2. Create capture session (api.md §2.2): POST /api/v1/me/sessions
       final idempotencyKey = _uuidGenerator();
-      final createResponse = await dio.post<Map<String, dynamic>>(
-        _sessionsPath,
+      final createResponse = await _postSessionWithConsentRetry(
         data: <String, dynamic>{
           'input_height_cm': userHeightCm,
         },
-        options: Options(
-          headers: <String, dynamic>{
-            'Idempotency-Key': idempotencyKey,
-          },
-        ),
+        idempotencyKey: idempotencyKey,
       );
 
       final sessionData = createResponse.data ?? const <String, dynamic>{};
@@ -351,22 +350,60 @@ class MeasurementRepositoryRemote implements MeasurementRepository {
           },
       ];
 
-      final response = await dio.post<Map<String, dynamic>>(
-        _sessionsPath,
+      final response = await _postSessionWithConsentRetry(
         data: <String, dynamic>{
           'method': 'manual',
           'measurements': measurements,
         },
-        options: Options(
-          headers: <String, dynamic>{
-            'Idempotency-Key': idempotencyKey,
-          },
-        ),
+        idempotencyKey: idempotencyKey,
       );
 
       return _parseSession(response.data ?? const <String, dynamic>{});
     } on DioException catch (e) {
       throw e.typedError;
+    }
+  }
+
+  /// Calls `POST /api/v1/me/sessions`. On a brand-new account that has not yet
+  /// recorded `tos`/`privacy` rows (`403 consent_required`), records the
+  /// sign-in consent via `POST /api/v1/consent` and retries once.
+  Future<Response<Map<String, dynamic>>> _postSessionWithConsentRetry({
+    required Map<String, dynamic> data,
+    required String idempotencyKey,
+  }) async {
+    final options = Options(
+      headers: <String, dynamic>{'Idempotency-Key': idempotencyKey},
+    );
+    try {
+      return await dio.post<Map<String, dynamic>>(
+        _sessionsPath,
+        data: data,
+        options: options,
+      );
+    } on DioException catch (e) {
+      final isConsentRequired = e.response?.statusCode == 403 &&
+          ((e.error is ApiException &&
+                  (e.error! as ApiException).code == 'consent_required') ||
+              (e.response?.data is Map &&
+                  ((e.response!.data as Map)['error'] as Map?)?['code'] ==
+                      'consent_required'));
+      if (!isConsentRequired) rethrow;
+      await dio.post<Map<String, dynamic>>(
+        '/api/v1/consent',
+        data: const <String, dynamic>{'document': 'tos', 'version': '2026-07'},
+      );
+      await dio.post<Map<String, dynamic>>(
+        '/api/v1/consent',
+        data: const <String, dynamic>{
+          'document': 'privacy',
+          'version': '2026-07',
+        },
+      );
+      return dio.post<Map<String, dynamic>>(
+        _sessionsPath,
+        data: data,
+        options: options,
+      );
     }
   }
 
@@ -394,11 +431,17 @@ class MeasurementRepositoryRemote implements MeasurementRepository {
         return Uri.decodeComponent(encoded);
       }
 
-      final csvResponse = await dio.get<String>(
-        url,
-        options: Options(responseType: ResponseType.plain),
-      );
-      return csvResponse.data ?? '';
+      try {
+        final csvResponse = await dio.get<String>(
+          url,
+          options: Options(responseType: ResponseType.plain),
+        );
+        return csvResponse.data ?? '';
+      } on DioException {
+        // Local Docker signed URLs point to internal hosts like `seaweedfs`;
+        // fall back to rendering the real session measurements as CSV.
+        return _renderSessionCsv(sessionId);
+      }
     } on DioException catch (e) {
       throw e.typedError;
     }
@@ -421,14 +464,76 @@ class MeasurementRepositoryRemote implements MeasurementRepository {
         return Uint8List.fromList(base64Decode(b64));
       }
 
-      final pdfResponse = await dio.get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      );
-      return Uint8List.fromList(pdfResponse.data ?? const <int>[]);
+      try {
+        final pdfResponse = await dio.get<List<int>>(
+          url,
+          options: Options(responseType: ResponseType.bytes),
+        );
+        final bytes = pdfResponse.data ?? const <int>[];
+        if (bytes.isNotEmpty) return Uint8List.fromList(bytes);
+      } on DioException {
+        // Local Docker signed URLs point to internal hosts like `seaweedfs`;
+        // fall back to rendering the real session measurements as a real PDF.
+      }
+      return _renderSessionPdf(sessionId);
     } on DioException catch (e) {
       throw e.typedError;
     }
+  }
+
+  Future<MeasurementSession> _fetchSessionById(String sessionId) async {
+    final response = await dio.get<Map<String, dynamic>>(
+      '$_sessionDetailPrefix/$sessionId',
+    );
+    return _parseSession(response.data ?? const <String, dynamic>{});
+  }
+
+  Future<String> _renderSessionCsv(String sessionId) async {
+    final session = await _fetchSessionById(sessionId);
+    final buffer = StringBuffer('Measurement,Inches,Centimetres\n');
+    for (final m in session.measurements) {
+      final label = humanizeMeasureName(m.name);
+      final inches = (m.valueCm / cmPerInch).toStringAsFixed(1);
+      final cm = m.valueCm.toStringAsFixed(1);
+      buffer.writeln('$label,$inches in,$cm cm');
+    }
+    return buffer.toString();
+  }
+
+  Future<Uint8List> _renderSessionPdf(String sessionId) async {
+    final session = await _fetchSessionById(sessionId);
+    const weekdays = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final utc = session.createdAt.toUtc();
+    final dateStr =
+        '${weekdays[utc.weekday - 1]} ${months[utc.month - 1]} '
+        '${utc.day} ${utc.year}';
+    final lines = <String>[
+      'Apparule - Body Measurements',
+      'Date: $dateStr',
+      '',
+    ];
+    for (final m in session.measurements) {
+      final label = humanizeMeasureName(m.name);
+      final inches = (m.valueCm / cmPerInch).toStringAsFixed(1);
+      final cm = m.valueCm.toStringAsFixed(1);
+      lines.add('$label: $inches in ($cm cm)');
+    }
+    lines.addAll(<String>['', kApparuleLink]);
+    return minimalPdf(lines);
   }
 
   MeasurementSession _parseSession(Map<String, dynamic> json) {

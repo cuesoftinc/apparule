@@ -367,7 +367,10 @@ class _VaultHeader extends ConsumerWidget {
               fileNameOverrides: <String>[fileName],
             ),
           );
-        } on Object {
+        } on Object catch (e, st) {
+          FlutterError.reportError(
+            FlutterErrorDetails(exception: e, stack: st),
+          );
           final text = measurementsShareText(latestValues);
           await Clipboard.setData(ClipboardData(text: text));
           if (context.mounted) {
