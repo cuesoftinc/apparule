@@ -163,9 +163,11 @@ void main() {
       testWidgets('photo check, the safety check refused the side photo', (
         tester,
       ) async {
+        // The gateway's own sentence, worded apart from the chip's copy so
+        // the test sees which one is shown.
         const sentence =
-            'This photo can’t be used for measuring. It may show nudity, '
-            'violence or hateful symbols. Retake it in fitted clothes.';
+            'This photo can’t be used. It may show nudity. Retake it in '
+            'fitted clothes.';
         await pumpVariant(
           tester,
           Scaffold(
