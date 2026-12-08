@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/sample/sample_media.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -74,7 +73,7 @@ final FutureProvider<List<RunwayCard>> runwayRailProvider =
               title: e.title,
               host: e.host,
               hostName: e.hostName,
-              hostAvatarAsset: sampleAvatarAsset(e.host),
+              hostAvatarAsset: e.hostAvatarAsset,
               posterAsset: e.coverAsset,
               meta: formatEventStamp(e.startsAt),
             ),

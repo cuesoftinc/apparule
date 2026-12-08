@@ -1,6 +1,5 @@
 import 'dart:async' show unawaited;
 
-import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
@@ -61,28 +60,11 @@ class CommentLine {
   final bool isAuthor;
 }
 
-/// The comments of a subject: a post's over `PostRepository.comments`, a
-/// Reel's from the sample world (Reel comments differ from feed comments).
+/// The comments of a subject over `PostRepository.comments`: a Reel is a
+/// post on the API, so both kinds read `GET /posts/{id}/comments`.
 // ignore: specify_nonobvious_property_types
 final commentsForProvider = FutureProvider.autoDispose
     .family<List<CommentLine>, CommentsSubject>((ref, subject) async {
-      if (subject.kind == CommentsSubjectKind.reel) {
-        final reel = sampleReels.firstWhere((r) => r.id == subject.id);
-        return <CommentLine>[
-          for (final c in sampleReelCommentsFor(subject.id))
-            CommentLine(
-              id: c.id,
-              username: c.author,
-              name: sampleOf(c.author).displayName,
-              avatar: sampleAvatar(c.author),
-              text: c.text,
-              at: c.createdAt,
-              likes: c.likes,
-              parentId: c.parentId,
-              isAuthor: c.author == reel.designer,
-            ),
-        ];
-      }
       final repository = ref.watch(postRepositoryProvider);
       final rows = await repository.comments(subject.id);
       final designer = await repository

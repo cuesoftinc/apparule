@@ -211,10 +211,10 @@ abstract class Order with _$Order {
 
     /// The signed-in viewer's side (drives the C8 role tabs + actions).
     required OrderRole viewerRole,
+    required String currency,
     @Default('') String notes,
     int? budgetCents,
     int? quoteCents,
-    @Default('NGN') String currency,
     DateTime? dueAt,
     String? tracking,
     DeclineReason? declineReason,

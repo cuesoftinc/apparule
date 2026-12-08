@@ -330,7 +330,7 @@ class PostRepositoryApi implements PostRepository {
       commentCount: json['comment_count'] as int? ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String),
       basePriceCents: json['base_price_cents'] as int?,
-      currency: json['currency'] as String? ?? 'NGN',
+      currency: json['currency'] as String,
       turnaroundDays: json['turnaround_days'] as int? ?? 0,
       liked: json['liked'] as bool? ?? false,
       saved: json['saved'] as bool? ?? false,

@@ -373,7 +373,7 @@ func Movements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Movement, 
 // Earnings derives a designer's balance, pending escrow and history from
 // stored payments and payouts.
 func Earnings(ctx context.Context, tx pgx.Tx, designerID string) (*model.Earnings, error) {
-	e := &model.Earnings{Currency: "NGN", Transactions: []model.EarningsEntry{}}
+	e := &model.Earnings{Transactions: []model.EarningsEntry{}}
 	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents, p.platform_fee_cents,
 			po.provider_transfer_ref, po.state,
 			coalesce((SELECT max(created_at) FROM order_event ev WHERE ev.request_id = r.id AND ev.kind = 'paid'), p.created_at),

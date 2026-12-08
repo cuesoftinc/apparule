@@ -194,6 +194,7 @@ erDiagram
         string caption
         json style_tags
         int base_price_cents "nullable = quote on request"
+        string currency "ISO 4217, the designer's own; null with no price, never assumed"
         int turnaround_days
         datetime created_at }
     REQUEST { uuid id PK
@@ -488,7 +489,7 @@ subject_kind, subject_id, object_key (copied media), messages (the reported
 message and the 20 around it, as JSON), held_until (30 days), created_at}`;
 the hold is the only place staff read message text, and it is deleted at
 `held_until` or when the report is dismissed, whichever is first.
-`REPORT.subject_erased` (migration 0070) marks a report whose subject an
+`REPORT.subject_erased` (migration 0076) marks a report whose subject an
 account deletion erased: its preview stays for at most 30 days from the
 report, while it is open or a hold is live on its subject, then is blanked
 (flows/auth.md §4).

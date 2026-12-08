@@ -23,6 +23,7 @@ Map<String, dynamic> _order({
   'notes': 'Hem at the knee',
   'budget_cents': 4000000,
   'quote_cents': 4000000,
+  'currency': 'NGN',
   'due_at': '2026-12-20T00:00:00Z',
   'post': {'id': 'p-1', 'caption': 'Ankara gown', 'thumb_url': 'https://x/y'},
   'customer': {'id': customer, 'username': 'temi'},

@@ -11,13 +11,14 @@ import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import {
   AGE_RANGES,
-  COUNTRIES,
   budgetMinor,
   campaignInput,
   endsAtIso,
   startsAtIso,
   useAdDraft,
 } from "@/controllers/use-ad-draft";
+import { useCountries } from "@/controllers/use-countries";
+import { countryOf, regionName } from "@/models/entities/reference";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { adsRepo } from "@/models/repositories/ads-repo";
@@ -57,8 +58,10 @@ export function ReviewStep() {
   const amounts =
     budget === null ? null : amountRows(budget, draft.currency, country);
   const ready = Boolean(draft.postId || draft.mediaId);
-  const place =
-    COUNTRIES.find((c) => c.value === draft.country)?.label ?? draft.country;
+  const countries = useCountries();
+  const place = draft.country
+    ? (countryOf(countries, draft.country)?.name ?? regionName(draft.country))
+    : "Everywhere";
   const age = AGE_RANGES.find((a) => a.value === draft.ageRange)?.label;
 
   const submit = async () => {

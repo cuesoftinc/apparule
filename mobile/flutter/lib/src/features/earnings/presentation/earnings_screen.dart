@@ -285,18 +285,18 @@ class _RequestPayoutConfirm extends ConsumerWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final earnings = ref.watch(earningsViewModelProvider).value;
-    final available = earnings?.availableCents ?? 0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          l10n.earningsRequestPayoutBody(
-            formatMoney(available, currency: earnings?.currency ?? 'NGN'),
+        if (earnings != null)
+          Text(
+            l10n.earningsRequestPayoutBody(
+              formatMoney(earnings.availableCents, currency: earnings.currency),
+            ),
+            style: typography.body.copyWith(color: colors.textSecondary),
           ),
-          style: typography.body.copyWith(color: colors.textSecondary),
-        ),
         const SizedBox(height: AppSpaceTokens.s16),
         Button(
           label: l10n.earningsRequestPayoutConfirm,

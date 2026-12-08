@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,13 +26,14 @@ abstract class ReelRepository {
 
   /// Posts a Reel by the viewer (designer accounts only): the recorded or
   /// picked clip at [videoPath], or a still at [posterAsset] where no clip
-  /// exists (the sample world).
+  /// exists (the sample world). The tagged [look] gives the Reel its price
+  /// and turnaround.
   Future<Reel> post({
     required Duration duration,
     String? posterAsset,
     String? videoPath,
     String? caption,
-    String? lookPostId,
+    Post? look,
     ClipChoices? choices,
     void Function(ReelPostStage stage, double? fraction)? onStage,
   });

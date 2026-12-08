@@ -68,7 +68,7 @@ type NewReport struct {
 	Preview    model.ReportPreview
 	DueAt      time.Time
 	// SubjectAccountID is the account the subject belongs to; an account
-	// report takes its subject's (migration 0069).
+	// report takes its subject's (migration 0075).
 	SubjectAccountID *string
 }
 

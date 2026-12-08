@@ -36,7 +36,7 @@ describe("Reveal around a control", () => {
   it("fades in plainly and never tilts, shakes or slides out", () => {
     const { container } = render(
       <Reveal tilt radius={20} from="left" stagger>
-        <a href="/x">go</a>
+        <a href="#x">go</a>
       </Reveal>,
     );
     const el = container.firstElementChild as HTMLElement;
@@ -84,7 +84,7 @@ describe("Reveal around a control", () => {
   it("leaves a section's ground alone", () => {
     const { container } = render(
       <Reveal from="ground">
-        <a href="/x">go</a>
+        <a href="#x">go</a>
       </Reveal>,
     );
     const el = container.firstElementChild as HTMLElement;

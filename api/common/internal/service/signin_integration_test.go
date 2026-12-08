@@ -1365,8 +1365,8 @@ func (e *signinEnv) withOrder(t *testing.T, customerID, status string) {
 	}
 	designer = e.refresh(t, designer)
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO request (post_caption, customer_account_id, designer_id, designer_account_id, status, delivery, snapshot)
-			VALUES ('A gown', $1, $2, $3, $4, '{}', '{}')`, customerID, *designer.DesignerID, designer.AccountID, status)
+		_, err := tx.Exec(ctx, `INSERT INTO request (post_caption, customer_account_id, designer_id, designer_account_id, status, delivery, snapshot, currency)
+			VALUES ('A gown', $1, $2, $3, $4, '{}', '{}', 'NGN')`, customerID, *designer.DesignerID, designer.AccountID, status)
 		return err
 	})
 }

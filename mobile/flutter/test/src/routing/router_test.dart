@@ -34,6 +34,7 @@ import 'package:apparule/src/features/messaging/presentation/new_message_screen.
 import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
@@ -41,8 +42,10 @@ import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp;
 
 import '../../helpers/boot_app.dart';
 import '../../helpers/open_create_chooser.dart';
@@ -275,6 +278,14 @@ void main() {
       (const AdsCampaignRoute(id: 'cmp-adaora-mermaid'), AdsCampaignScreen),
     ];
     final router = routerOf(tester);
+    // Details and Posting open on a recording; without one they go back to
+    // the camera.
+    ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp).first),
+    ).read(reelDraftProvider.notifier).draft = const ReelDraft(
+      poster: 'assets/seed/dev/social/looks/ifeoma-studio-day.jpg',
+      caption: 'Studio day',
+    );
     for (final (route, screen) in routes) {
       router.go(route.location);
       // A story plays on its own clock and closes at the end; stop before.
