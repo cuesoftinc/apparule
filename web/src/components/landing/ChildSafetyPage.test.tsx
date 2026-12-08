@@ -1077,7 +1077,7 @@ describe("Apparule Child Safety Standards", () => {
       ...container.querySelectorAll("ul[data-options] li > span:last-child"),
       ...container.querySelectorAll("ul li span.flex-col > span"),
       ...container.querySelectorAll("article > p"),
-      ...container.querySelectorAll("[data-words] + p"),
+      ...container.querySelectorAll("[data-header] > :is(h1, h2) + p"),
     ];
     expect(lines.length).toBeGreaterThan(35);
     // A fact's or link's title is short and balanced; every other line is prose.
@@ -1087,7 +1087,9 @@ describe("Apparule Child Safety Standards", () => {
         title ? "text-balance" : "text-pretty",
       );
     }
-    const titles = [...container.querySelectorAll("[data-words]")];
+    const titles = [
+      ...container.querySelectorAll("[data-header] > :is(h1, h2)"),
+    ];
     expect(titles.length).toBe(6);
     for (const title of titles)
       expect(title.className, title.textContent ?? "").toContain(

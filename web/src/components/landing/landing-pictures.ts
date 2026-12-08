@@ -6,7 +6,6 @@ export const LANDING_PICTURES = {
   "couple-agbada": [960, 1200],
   "designer-atelier": [960, 1200],
   "designer-red-gele": [960, 683],
-  "feed-ankara-dress": [960, 1445],
   "gele-portrait": [960, 1440],
   "look-ankara-suit": [960, 369],
   "look-kaftan": [960, 1440],
@@ -22,20 +21,10 @@ export const LANDING_PICTURES = {
 export type LandingPicture = keyof typeof LANDING_PICTURES;
 export const LANDING_WIDTHS = [480, 960] as const;
 
-// Phone Mockup screens of Figma file A (Components page), each in Light and
-// Dark: `phone-<screen>-<theme>.w411.webp` and `.w822.webp`, 411 by 869 at 1x.
-export const PHONE_SCREENS = [
-  "capture-front",
-  "capture-checking",
-  "measurements",
-  "request-review",
-  "account-and-data",
-  "age-and-parent-consent",
-  "feed",
-  "reels",
-  "designer-profile",
-  "orders",
-] as const;
+// Phone screens of Figma file A, each in Light and Dark, laid out in the
+// Phone Mockup's frame box: `phone-<screen>-<theme>.w411.webp` and
+// `.w822.webp`, 411 by 869 at 1x (scripts/generate-landing-images.mjs).
+export const PHONE_SCREENS = ["feed", "body", "try-on"] as const;
 export type PhoneScreen = (typeof PHONE_SCREENS)[number];
 export const PHONE_THEMES = ["light", "dark"] as const;
 export const PHONE_WIDTHS = [411, 822] as const;

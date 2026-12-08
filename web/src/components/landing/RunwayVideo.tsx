@@ -9,16 +9,16 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { PlayMark } from "./landing-glyphs";
-import { FOCUS, MOTION, ty } from "./landing-type";
+import { PauseMark, PlayMark, ReplayMark } from "./landing-glyphs";
+import { CONTROL, FOCUS, MOTION, STATE, ty } from "./landing-type";
 import { Pill } from "./parts";
 
 /** The clip's length in seconds, shown until the file reports its own. */
 export const RUNWAY_CLIP_SECONDS = 10;
 
 const CLIP_DIR = "/landing/runway";
-/** Tiles at or under this many device pixels wide take the 480p files. */
-const SMALL_TILE_PX = 480;
+/** A film at or under this many device pixels wide takes the 480p files. */
+const SMALL_FILM_PX = 480;
 const KEY_STEP = 1;
 const PAGE_STEP = 5;
 
@@ -29,63 +29,44 @@ export function formatClock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-function PauseMark({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      data-glyph="pause-16"
-      className={clsx("size-4 shrink-0", className)}
-    >
-      <path d="M5.5 4V12M10.5 4V12" />
-    </svg>
-  );
-}
-
-function clipUrl(video: HTMLVideoElement, tileWidth: number): string {
-  const small = tileWidth * (window.devicePixelRatio || 1) <= SMALL_TILE_PX;
+function clipUrl(video: HTMLVideoElement): string {
+  const small =
+    video.clientWidth * (window.devicePixelRatio || 1) <= SMALL_FILM_PX;
   if (!small) return `${CLIP_DIR}/runway-720p.mp4`;
   const webm = video.canPlayType('video/webm; codecs="vp9"') !== "";
   return `${CLIP_DIR}/runway-480p.${webm ? "webm" : "mp4"}`;
 }
 
 interface RunwayVideoProps {
-  /** The still under the clip; shown until the first frame plays. */
+  /** The clip's own first frame, shown until it plays, so the swap to video never cuts. */
   poster: string;
-  /** Where the clip is anchored inside the tile, e.g. "50% 12%". */
-  position?: string;
+  /** The film's description, its accessible name. */
+  alt: string;
 }
 
-// Runway Walk: a real, silent clip over the walk picture with its Motion Cue
-// as the controls. It starts muted and inline once half the tile is in view
-// (never under Reduce Motion, which keeps the still until Play is pressed),
-// pauses out of view, and the cue plays, pauses and scrubs it. The still and the
-// clip's first frame are different compositions, so the clip replaces the still
-// in one step: a fade would show both models at once. Place it inside
-// a `relative overflow-hidden` tile that already shows the poster picture.
-export function RunwayVideo({
-  poster,
-  position = "50% 12%",
-}: RunwayVideoProps) {
+// Runway Walk: the real, silent clip with its Motion Cue as the controls. Its
+// poster is the clip's own first frame, so the film shows the same picture
+// before and after it starts and nothing cuts or fades. It starts muted and
+// inline once half the film is in view (never under Reduce Motion, which
+// keeps the poster until Play is pressed), pauses out of view and resumes,
+// plays once and holds its last frame (the cue then offers Replay), and the
+// cue plays, pauses and scrubs it. Place it inside a `relative
+// overflow-hidden` 9:16 film.
+export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
   const thumbRef = useRef<HTMLSpanElement>(null);
   const inView = useRef(false);
   const userPaused = useRef(false);
+  const ended = useRef(false);
   const reduced = useRef(false);
   const pendingSeek = useRef<number | null>(null);
   const shownSecond = useRef(0);
   const duration = useRef(RUNWAY_CLIP_SECONDS);
 
   const [playing, setPlaying] = useState(false);
-  const [shown, setShown] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   const [second, setSecond] = useState(0);
   const [length, setLength] = useState(RUNWAY_CLIP_SECONDS);
@@ -106,8 +87,7 @@ export function RunwayVideo({
     const video = videoRef.current;
     if (!video) return null;
     if (!video.getAttribute("src")) {
-      const width = trackRef.current?.closest("[data-span]")?.clientWidth;
-      video.src = clipUrl(video, width ?? video.clientWidth);
+      video.src = clipUrl(video);
       video.load();
     }
     return video;
@@ -129,8 +109,8 @@ export function RunwayVideo({
   // Muted autoplay in view, a pause out of view, Reduce Motion and the tab.
   useEffect(() => {
     const video = videoRef.current;
-    const tile = video?.parentElement;
-    if (!video || !tile) return;
+    const film = video?.parentElement;
+    if (!video || !film) return;
     video.muted = true;
     const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     reduced.current = query?.matches ?? false;
@@ -139,6 +119,7 @@ export function RunwayVideo({
       const want =
         inView.current &&
         !userPaused.current &&
+        !ended.current &&
         !reduced.current &&
         document.visibilityState === "visible";
       if (want) start();
@@ -158,7 +139,7 @@ export function RunwayVideo({
             },
             { threshold: 0.5 },
           );
-    observer?.observe(tile);
+    observer?.observe(film);
     query?.addEventListener("change", onMotion);
     document.addEventListener("visibilitychange", sync);
     return () => {
@@ -186,6 +167,8 @@ export function RunwayVideo({
     if (!video) return;
     if (video.paused) {
       userPaused.current = false;
+      ended.current = false;
+      setFinished(false);
       start();
     } else {
       userPaused.current = true;
@@ -233,22 +216,16 @@ export function RunwayVideo({
       <video
         ref={videoRef}
         data-testid="runway-video"
-        aria-hidden="true"
+        aria-label={alt}
         tabIndex={-1}
         muted
-        loop
         playsInline
         preload="none"
         poster={poster}
         disablePictureInPicture
         disableRemotePlayback
         controlsList="nodownload nofullscreen noremoteplayback"
-        data-shown={shown}
-        style={{ objectPosition: position }}
-        className={clsx(
-          "pointer-events-none absolute inset-0 size-full object-cover",
-          shown ? "opacity-100" : "opacity-0",
-        )}
+        className="pointer-events-none absolute inset-0 size-full object-cover"
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
           if (Number.isFinite(video.duration) && video.duration > 0) {
@@ -260,47 +237,54 @@ export function RunwayVideo({
             pendingSeek.current = null;
           }
         }}
-        onPlaying={() => {
-          setPlaying(true);
-          setShown(true);
-        }}
+        onPlaying={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
+        onEnded={() => {
+          ended.current = true;
+          setFinished(true);
+        }}
         onSeeked={(event) => {
-          setShown(true);
           if (!scrubbing) paint(event.currentTarget.currentTime);
         }}
         onTimeUpdate={(event) => {
           if (!scrubbing) paint(event.currentTarget.currentTime);
         }}
       />
-      <Pill className="absolute bottom-[47px] left-[11px]">Runway Walk</Pill>
+      <Pill className="absolute bottom-[52px] left-4">Runway Walk</Pill>
       <div
         role="group"
         aria-label="Runway Walk controls"
         className={clsx(
-          "absolute bottom-[11px] left-[11px] flex items-center gap-2 rounded-full bg-ln-ground py-1.5 pr-2.5 pl-1.5",
+          "absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-ln-ground py-1.5 pr-2.5 pl-1.5",
           ty("label"),
         )}
       >
         <button
           type="button"
           data-testid="runway-play"
-          aria-label={playing ? "Pause Runway Walk" : "Play Runway Walk"}
+          aria-label={
+            playing
+              ? "Pause Runway Walk"
+              : finished
+                ? "Replay Runway Walk"
+                : "Play Runway Walk"
+          }
           onClick={toggle}
           className={clsx(
-            "-m-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-ln-line active:scale-[0.94] motion-reduce:active:scale-100",
-            FOCUS,
-            MOTION,
+            "-m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full",
+            CONTROL,
+            STATE.ghost,
           )}
         >
           {playing ? (
             <PauseMark className="text-ln-text" />
+          ) : finished ? (
+            <ReplayMark className="text-ln-text" />
           ) : (
             <PlayMark className="text-ln-text" />
           )}
         </button>
         <div
-          ref={trackRef}
           data-testid="runway-scrub"
           role="slider"
           tabIndex={0}

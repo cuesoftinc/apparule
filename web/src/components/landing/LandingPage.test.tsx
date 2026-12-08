@@ -3,32 +3,45 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
-import { StoreBadge, STORE_URLS } from "./StoreBadge";
 import {
-  SCENE_CARD_CLASS,
-  SCENE_CARD_COLS_CLASS,
-  SCENE_CARD_COLS_FLIP_CLASS,
-  SCENE_PHOTO_CLASS,
-  SCENE_PHOTO_FLIP_CLASS,
-  SCENE_SCRUB_CLASS,
+  POSTER_BANDS,
+  POSTER_FRAMES,
+  POSTER_THEMES,
+  SCENES_BLOCK_CLASS,
+  SCENE_CANVAS_CLASS,
+  SCENE_CANVAS_COLS,
+  SCENE_GRID_CLASS,
+  SCENE_LEAD_CLASS,
+  SCENE_NEXT_CLASS,
+  SCENE_SPAN_CLASS,
   SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
+  SCENE_TEXT_COLS,
+  SCENE_TITLE_CLASS,
+  SCENE_TRACK_CLASS,
+  posterFile,
+  type PosterBand,
 } from "./ScrollScenes";
 import {
-  DESIGNER_PHONES,
   FOOTER,
-  GET_PHONES,
-  HERO_DESIGNER,
-  HERO_POST,
-  HOW_PHONES,
   LOOKS,
   MARKET_DESIGNER,
   MARKET_POST,
   NAV_LINKS,
   SCENES,
   SPONSORED,
-  TRUST_PHONES,
 } from "./landing-content";
+import {
+  CLIP_IDS,
+  CLIP_THEMES,
+  CLIP_WIDTHS,
+  CLIPS,
+  DESIGNER_PHONES,
+  GET_PHONES,
+  HOW_PHONES,
+  TRUST_PHONES,
+  clipFile,
+} from "./landing-clips";
 import {
   LANDING_PICTURES,
   LANDING_WIDTHS,
@@ -64,16 +77,26 @@ describe("LandingPage", () => {
     ]);
   });
 
-  it("the motion layer adds only attributes: every section has a ground, the page a progress hairline, and nothing is hidden before script sets the mode", () => {
+  it("the motion layer adds only attributes: every section sits on the ground or the tint band, no progress hairline or glow, and nothing is hidden before script sets the mode", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const sections = [...container.querySelectorAll("main > section")].filter(
       (s) => s.id !== "fashion-weeks",
     );
-    for (const section of sections)
+    for (const section of sections) {
       expect(section, section.id).toHaveAttribute("data-section");
-    expect(container.querySelectorAll(".ln-progress")).toHaveLength(1);
+      expect(section.className, section.id).toMatch(
+        section.id === "get-the-app"
+          ? /\bbg-ln-accent-tint\b/
+          : /\bbg-ln-ground\b/,
+      );
+    }
+    expect(
+      container.querySelectorAll(
+        ".ln-progress, [data-progress], .ln-glow, .ln-backdrop",
+      ),
+    ).toHaveLength(0);
     expect(container.querySelectorAll("[data-reveal]").length).toBeGreaterThan(
-      40,
+      25,
     );
     expect(
       container.querySelector(".landing")?.getAttribute("data-motion") ?? "off",
@@ -106,9 +129,18 @@ describe("LandingPage", () => {
         column.links.length,
       );
     }
-    expect(footer).toHaveTextContent(
+    // the C39 line word for word, both Cuesoft Inc. links to cuesoft.io
+    const legal = footer.querySelector("[data-footer-legal]");
+    expect(legal?.textContent).toBe(
       "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.",
     );
+    const company = within(legal as HTMLElement).getAllByRole("link", {
+      name: "Cuesoft Inc.",
+    });
+    expect(company.map((a) => a.getAttribute("href"))).toEqual([
+      "https://cuesoft.io",
+      "https://cuesoft.io",
+    ]);
   });
 
   it("shows prices with the symbol, never a currency code (C60)", () => {
@@ -116,13 +148,17 @@ describe("LandingPage", () => {
     expect(container.textContent).not.toMatch(/\b(NGN|GBP|USD|EUR)\b/);
     for (const look of [...Object.values(LOOKS), ...Object.values(SPONSORED)])
       expect(container.textContent).toContain(look.price);
-    expect(HERO_POST.price).toMatch(/^£/);
+    expect(MARKET_POST.price).toMatch(/^£/);
   });
 
   it("makes no sample control tappable: Follow, like and save are plain markup", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
-    // The Runway Walk clip's play button is the one real control.
-    const buttons = [...container.querySelectorAll("button")];
+    // The Runway Walk clip's play button is the one real control until a
+    // device carries a recording, whose control is the device's own; the
+    // nav's Menu is the nav's own.
+    const buttons = [...container.querySelectorAll("button")].filter(
+      (b) => !b.hasAttribute("data-device-control") && !b.closest("nav"),
+    );
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
 
@@ -159,82 +195,122 @@ describe("LandingPage", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("renders three scroll scenes with a title and one sentence each, and no chips, stills or scroll labels", () => {
+  it("renders three scenes with a title and one sentence each, the finished poster before script runs, and no canvas, chips or status text", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     expect(SCENES.map((scene) => scene.id)).toEqual([
       "garment",
       "body",
       "runway",
     ]);
-    const stages = container.querySelectorAll("section[data-scene]");
-    expect(stages).toHaveLength(3);
+    const tracks = container.querySelectorAll("section[data-scene]");
+    expect(tracks).toHaveLength(3);
     SCENES.forEach((scene, index) => {
-      const stage = stages[index] as HTMLElement;
+      const track = tracks[index] as HTMLElement;
+      expect(track.dataset.track).toBe(`scene-${scene.id}`);
+      const stage = track.querySelector<HTMLElement>("[data-stage]")!;
+      expect(stage.dataset.stage).toBe(`scene-${scene.id}`);
       expect(
-        within(stage).getByRole("heading", { name: scene.title }),
+        within(track).getByRole("heading", { name: scene.title }),
       ).toBeTruthy();
-      expect(within(stage).getAllByRole("img")).toHaveLength(1);
-      expect(stage.querySelector("canvas")).not.toBeNull();
-      expect(stage.querySelector("img")).toBeNull();
-      expect(stage).toHaveTextContent(scene.description);
+      expect(track).toHaveTextContent(scene.description);
+      expect(within(track).getByRole("img").getAttribute("aria-label")).toBe(
+        scene.description,
+      );
+      const posters = [...track.querySelectorAll("img")];
+      expect(posters.map((img) => img.dataset.scenePoster)).toEqual([
+        "end",
+        "end",
+      ]);
+      for (const img of posters) {
+        expect(img.getAttribute("loading")).toBe("lazy");
+        expect(img.getAttribute("alt")).toBe("");
+      }
+      expect(
+        [...track.querySelectorAll("picture")].map((p) =>
+          p.getAttribute("data-ln-theme"),
+        ),
+      ).toEqual(["light", "dark"]);
+      expect(track.querySelector("canvas")).toBeNull();
+      expect(track).not.toHaveTextContent(/Loading|cannot draw/);
     });
     expect(container.textContent).not.toMatch(
       /Scroll \d+%|Scene \d|Scene Rules/,
     );
   });
 
-  it("a scene card stacks photo over text up to 1023 px, then puts the text beside a bigger photo", () => {
+  it("lays each scene on the grid: canvas in cols 1 to 7 and text in 9 to 12 from 1180, 1 to 5 and 6 to 8 from 834, 1 to 4 and 5 to 8 from 744, text under the canvas on phones, Scene 2 mirrored", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
-    const stages = container.querySelectorAll("section[data-scene]");
-    stages.forEach((stage, index) => {
-      const card = stage.querySelector("canvas")!.parentElement!.parentElement!;
-      const cols =
-        index === 1 ? SCENE_CARD_COLS_FLIP_CLASS : SCENE_CARD_COLS_CLASS;
-      expect(card.className).toBe(`${SCENE_CARD_CLASS} ${cols}`);
-      const photo = stage.querySelector("canvas")!.parentElement!;
-      const flip = index === 1 ? ` ${SCENE_PHOTO_FLIP_CLASS}` : "";
-      expect(photo.className).toBe(`${SCENE_PHOTO_CLASS}${flip}`);
-      expect(photo.nextElementSibling!.className).toBe(SCENE_TEXT_CLASS);
-    });
-    // Two columns start at 1024, never at 744: the photo (58% of the card) and a text column of at most 28rem.
-    expect(SCENE_CARD_COLS_CLASS).toBe(
-      "min-[1024px]:grid-cols-[var(--scene-photo)_minmax(0,28rem)]",
-    );
-    expect(SCENE_CARD_COLS_FLIP_CLASS).toBe(
-      "min-[1024px]:grid-cols-[minmax(0,28rem)_var(--scene-photo)]",
-    );
-    expect(SCENE_CARD_CLASS).toContain("min-[1024px]:[--scene-photo:min(58%,");
-    expect(SCENE_CARD_CLASS).not.toMatch(/min-\[744px\]:grid-cols/);
-    expect(SCENE_CARD_CLASS).not.toContain("grid-cols-[");
-    expect(SCENE_PHOTO_FLIP_CLASS).toBe("min-[1024px]:order-2");
-    // The stacked photo keeps the master's 520:512 ratio and never outgrows the room under the pinned stage.
-    expect(SCENE_PHOTO_CLASS).toContain("min-[744px]:aspect-[520/512]");
-    expect(SCENE_PHOTO_CLASS).toContain(
-      "min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-16rem)*520/512))]",
-    );
-    expect(SCENE_PHOTO_CLASS).toContain("min-[1024px]:w-full");
-  });
-
-  it("a scene stage hugs its card and pins below the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
-    const stages = container.querySelectorAll("section[data-scene]");
-    stages.forEach((track) => {
-      const stage = track.firstElementChild as HTMLElement;
+    const block = container.querySelector<HTMLElement>("[data-scenes]")!;
+    expect(block.className).toBe(SCENES_BLOCK_CLASS);
+    const tracks = container.querySelectorAll("section[data-scene]");
+    tracks.forEach((track, index) => {
+      const side = index === 1 ? "flip" : "start";
+      expect(track.parentElement).toBe(block);
+      expect(track.className).toBe(
+        index === 0
+          ? SCENE_TRACK_CLASS
+          : `${SCENE_TRACK_CLASS} ${SCENE_NEXT_CLASS}`,
+      );
+      const stage = track.querySelector<HTMLElement>("[data-stage]")!;
       expect(stage.className).toBe(SCENE_STAGE_CLASS);
-      expect(track.className).toBe("relative");
-      const scrub = track.lastElementChild as HTMLElement;
-      expect(scrub.className).toBe(SCENE_SCRUB_CLASS);
-      expect(scrub.getAttribute("aria-hidden")).toBe("true");
+      const grid = stage.firstElementChild as HTMLElement;
+      expect(grid.className).toBe(SCENE_GRID_CLASS);
+      const box = grid.querySelector<HTMLElement>("[data-scene-canvas]")!;
+      expect(box.className).toBe(SCENE_CANVAS_CLASS);
+      expect(box.dataset.poster).toBe("end");
+      const span = box.parentElement!;
+      expect(span.parentElement).toBe(grid);
+      expect(span.hasAttribute("data-centred")).toBe(true);
+      expect(span.className).toBe(
+        `${SCENE_SPAN_CLASS} ${SCENE_CANVAS_COLS[side]}`,
+      );
+      const text = grid.querySelector<HTMLElement>("[data-scene-text]")!;
+      expect(text.className).toBe(
+        `${SCENE_TEXT_CLASS} ${SCENE_TEXT_COLS[side]}`,
+      );
+      expect(text.querySelector("h3")!.className).toContain(SCENE_TITLE_CLASS);
+      expect(text.querySelector("p")!.className).toContain(SCENE_LEAD_CLASS);
     });
-    expect(SCENE_STAGE_CLASS).toContain(
-      "sticky top-[calc(var(--landing-nav-h)+1rem)]",
+    expect(SCENE_TRACK_CLASS).toBe(
+      "relative motion-safe:h-[120svh] motion-safe:min-[744px]:h-[130svh]",
     );
-    expect(SCENE_STAGE_CLASS).toContain(
-      "min-[744px]:top-[calc(var(--landing-nav-h)+1.5rem)]",
+    expect(SCENE_STAGE_CLASS).toBe(
+      "sticky top-(--landing-nav-h) h-[calc(100svh-var(--landing-nav-h))] motion-reduce:static",
     );
-    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
-    expect(SCENE_STAGE_CLASS).not.toMatch(/\bh-|min-h-/);
-    expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");
+    expect(SCENE_GRID_CLASS).toContain("ln-grid");
+    // the box keeps its band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480
+    expect(SCENES_BLOCK_CLASS).toContain("[--sc-aspect:0.800443]");
+    expect(SCENES_BLOCK_CLASS).toContain("min-[744px]:[--sc-aspect:0.8]");
+    expect(SCENES_BLOCK_CLASS).toContain("min-[1180px]:[--sc-aspect:0.932432]");
+    expect(722 / 902).toBeCloseTo(0.800443, 5);
+    expect(928 / 1160).toBeCloseTo(0.8, 5);
+    expect(1380 / 1480).toBeCloseTo(0.932432, 5);
+    expect(SCENE_CANVAS_CLASS).toContain("aspect-(--sc-aspect)");
+    // its edges fade into the ground
+    expect(SCENE_CANVAS_CLASS).toContain("[mask-image:linear-gradient(");
+    expect(SCENE_CANVAS_COLS).toEqual({
+      start:
+        "min-[744px]:col-[1/5] min-[834px]:col-[1/6] min-[1180px]:col-[1/8]",
+      flip: "min-[744px]:col-[5/9] min-[834px]:col-[4/9] min-[1180px]:col-[6/13]",
+    });
+    expect(SCENE_TEXT_COLS).toEqual({
+      start:
+        "min-[744px]:col-[5/9] min-[834px]:col-[6/9] min-[1180px]:col-[9/13]",
+      flip: "min-[744px]:col-[1/5] min-[834px]:col-[1/4] min-[1180px]:col-[1/5]",
+    });
+    expect(SCENE_TITLE_CLASS).toContain("text-balance");
+    expect(SCENE_LEAD_CLASS).toContain("text-pretty");
+    // no box: nothing on the stage carries a border, a fill or a radius
+    for (const cls of [
+      SCENES_BLOCK_CLASS,
+      SCENE_TRACK_CLASS,
+      SCENE_NEXT_CLASS,
+      SCENE_STAGE_CLASS,
+      SCENE_GRID_CLASS,
+      SCENE_SPAN_CLASS,
+      SCENE_CANVAS_CLASS,
+    ])
+      expect(cls).not.toMatch(/\b(border|bg-|rounded|shadow|ring)/);
   });
 
   it("How It Works carries its five steps and only app screens, no scene stills", () => {
@@ -242,7 +318,98 @@ describe("LandingPage", () => {
     const how = container.querySelector("#how-it-works") as HTMLElement;
     expect(how.querySelectorAll("ol > li")).toHaveLength(5);
     for (const img of how.querySelectorAll("img"))
-      expect(img.getAttribute("src") ?? "").toContain("/landing/phone-");
+      expect(img.getAttribute("src") ?? "").toMatch(
+        /^\/landing\/(phone-|clips\/)/,
+      );
+  });
+
+  it("Get the App reads header, badges, then the iPhone and the Android, with Page Dots", () => {
+    const { container } = render(<LandingPage today="2026-12-06" />);
+    const get = container.querySelector("#get-the-app") as HTMLElement;
+    const header = get.querySelector("header[data-header='centred']")!;
+    const badges = get.querySelector("[data-get-badges]")!;
+    const devices = [...get.querySelectorAll<HTMLElement>("[data-device]")];
+    expect(header).not.toBeNull();
+    expect(badges).not.toBeNull();
+    expect(devices.map((d) => d.dataset.deviceKind)).toEqual([
+      "iphone",
+      "android",
+    ]);
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(header, badges)).toBe(true);
+    expect(follows(badges, devices[0])).toBe(true);
+    expect(within(badges as HTMLElement).getAllByRole("img")).toHaveLength(2);
+    // the iPhone's Reels and the Android's feed, each on its clip's stage
+    expect(GET_PHONES.map((clip) => clip.id)).toEqual([
+      "reels-ios",
+      "feed-android",
+    ]);
+    for (const [i, clip] of GET_PHONES.entries())
+      expect(
+        devices[i].querySelector("[data-recording-screen]"),
+      ).toHaveAttribute("data-recording-screen", clip.stage);
+    // one dot per device, the first lit; display only
+    const dots = get.querySelector<HTMLElement>("[data-page-dots]")!;
+    expect(dots).toHaveAttribute("aria-hidden", "true");
+    expect(dots.querySelectorAll("[data-page-dot]")).toHaveLength(2);
+    expect(dots.querySelector("[data-page-dot='on']")).toBe(
+      dots.firstElementChild,
+    );
+    expect(dots.querySelector("a, button, [tabindex]")).toBeNull();
+  });
+});
+
+describe("See It First posters", () => {
+  const SCENES_DIR = join(PUBLIC, "scenes");
+  const bands = Object.keys(POSTER_BANDS) as PosterBand[];
+
+  it("every scene has a start and a finished poster per theme and band, AVIF of 150 KB or less at twice its band's canvas box", () => {
+    let read = 0;
+    for (const scene of SCENES)
+      for (const frame of POSTER_FRAMES)
+        for (const theme of POSTER_THEMES)
+          for (const band of bands) {
+            const file = join(
+              PUBLIC,
+              posterFile(scene.id, frame, theme, band).replace(
+                /^\/landing\//,
+                "",
+              ),
+            );
+            expect(existsSync(file), file).toBe(true);
+            const bytes = readFileSync(file);
+            expect(bytes.subarray(4, 12).toString("latin1"), file).toBe(
+              "ftypavif",
+            );
+            expect(bytes.length, file).toBeLessThanOrEqual(150 * 1024);
+            // twice the band's canvas box, in its shape
+            const ispe = bytes.indexOf("ispe", 0, "latin1");
+            expect(ispe, file).toBeGreaterThan(0);
+            expect(
+              [bytes.readUInt32BE(ispe + 8), bytes.readUInt32BE(ispe + 12)],
+              file,
+            ).toEqual([POSTER_BANDS[band].width, POSTER_BANDS[band].height]);
+            read += 1;
+          }
+    expect(read).toBe(36);
+  });
+
+  it("the posters folder holds only the posters", () => {
+    const expected = new Set(
+      SCENES.flatMap((scene) =>
+        POSTER_FRAMES.flatMap((frame) =>
+          POSTER_THEMES.flatMap((theme) =>
+            bands.map((band) =>
+              posterFile(scene.id, frame, theme, band).split("/").pop(),
+            ),
+          ),
+        ),
+      ),
+    );
+    const found = readdirSync(SCENES_DIR).filter((f) => f.endsWith(".avif"));
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.filter((f) => !expected.has(f))).toEqual([]);
   });
 });
 
@@ -270,9 +437,7 @@ describe("landing pictures", () => {
 
   it("every picture the content names is in the manifest", () => {
     const named = [
-      HERO_POST.picture,
       MARKET_POST.picture,
-      HERO_DESIGNER.picture,
       MARKET_DESIGNER.picture,
       ...Object.values(LOOKS).map((l) => l.picture),
       ...Object.values(SPONSORED).map((l) => l.picture),
@@ -293,11 +458,8 @@ describe("landing pictures", () => {
 
   it("no photograph is used twice on the page, and each phone screen appears once", () => {
     const photos = [
-      HERO_POST.picture,
       MARKET_POST.picture,
-      HERO_DESIGNER.picture,
       MARKET_DESIGNER.picture,
-      "look-red-carpet",
       ...Object.values(LOOKS).map((l) => l.picture),
       ...Object.values(SPONSORED).map((l) => l.picture),
     ];
@@ -307,22 +469,32 @@ describe("landing pictures", () => {
       ...DESIGNER_PHONES,
       ...TRUST_PHONES,
       ...GET_PHONES,
-    ].map((p) => p.screen);
-    expect(new Set(phones).size).toBe(phones.length);
-    for (const phone of [
-      ...HOW_PHONES,
-      ...DESIGNER_PHONES,
-      ...TRUST_PHONES,
-      ...GET_PHONES,
-    ])
-      expect(phone.alt.length).toBeGreaterThan(20);
+    ];
+    // each screen once: by its Figma picture while it has one, else by its clip
+    const screens = phones.map((p) => p.picture ?? p.id);
+    expect(new Set(screens).size).toBe(screens.length);
+    for (const phone of phones) expect(phone.alt.length).toBeGreaterThan(20);
+  });
+
+  it("every phone screen picture is shown by a device: none is left unused", () => {
+    const shown = new Set(
+      [...HOW_PHONES, ...DESIGNER_PHONES, ...TRUST_PHONES, ...GET_PHONES]
+        .filter((clip) => clip.stage === "picture")
+        .map((clip) => clip.picture),
+    );
+    expect([...PHONE_SCREENS].sort()).toEqual([...shown].sort());
   });
 
   it("the Figma pictures are in the page: no picture file is left unused", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const html = container.innerHTML;
-    // the mock Reels and live screens use these two outside the landing
-    const outside = new Set(["look-kaftan", "gele-portrait"]);
+    // the mock Reels and live screens use these outside the landing
+    const outside = new Set([
+      "look-kaftan",
+      "gele-portrait",
+      "look-ankara-suit",
+      "look-red-carpet",
+    ]);
     for (const slug of Object.keys(LANDING_PICTURES))
       if (!outside.has(slug))
         expect(html, slug).toContain(`/landing/${slug}.w960.webp`);
@@ -340,13 +512,92 @@ describe("landing pictures", () => {
   });
 });
 
-describe("StoreBadge", () => {
-  it("is a picture, not a control, until the store listing URL is set", () => {
-    expect(STORE_URLS.appStore).toBeNull();
-    render(<StoreBadge store="appStore" />);
-    expect(
-      screen.getByRole("img", { name: "Download on the App Store" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("link")).toBeNull();
+describe("landing clips", () => {
+  it("lists the ten clips of the spec once each, every one with its alt text", () => {
+    expect(Object.keys(CLIPS)).toEqual([...CLIP_IDS]);
+    for (const id of CLIP_IDS) {
+      expect(CLIPS[id].id).toBe(id);
+      expect(CLIPS[id].alt.length, id).toBeGreaterThan(20);
+      expect(CLIPS[id].seconds, id).toBeGreaterThan(0);
+    }
+    expect(CLIPS["feed-android"].device).toBe("android");
+  });
+
+  it("every clip has the files of its stage on disk", () => {
+    let read = 0;
+    for (const clip of [
+      ...Object.values(CLIPS),
+      ...HOW_PHONES,
+      ...DESIGNER_PHONES,
+      ...TRUST_PHONES,
+      ...GET_PHONES,
+    ]) {
+      const files: string[] = [];
+      if (clip.stage === "picture") {
+        expect(clip.picture, clip.alt).not.toBeNull();
+        for (const theme of PHONE_THEMES)
+          for (const width of PHONE_WIDTHS)
+            files.push(
+              `/landing/phone-${clip.picture}-${theme}.w${width}.webp`,
+            );
+      }
+      if (clip.stage === "still" || clip.stage === "recording") {
+        expect(clip.id, clip.alt).not.toBeNull();
+        for (const theme of CLIP_THEMES) {
+          files.push(clipFile(clip.id!, theme, "last"));
+          if (clip.stage === "recording") {
+            files.push(clipFile(clip.id!, theme, "first"));
+            for (const width of CLIP_WIDTHS)
+              for (const ext of ["webm", "mp4"] as const)
+                files.push(clipFile(clip.id!, theme, width, ext));
+          }
+        }
+      }
+      for (const file of files) {
+        read += 1;
+        expect(existsSync(join(PUBLIC, "..", file)), file).toBe(true);
+      }
+    }
+    expect(read).toBeGreaterThan(30);
+  });
+
+  it("a clip shown from its recording has a caption naming only what A1's record says it shows", () => {
+    // CLIPS.md: | # | Clip | Theme | ... | Shows |, one row per clip and theme
+    const record = readFileSync(join(PUBLIC, "clips", "CLIPS.md"), "utf8");
+    const shows = new Map<string, string>();
+    for (const line of record.split("\n")) {
+      const cells = line.split("|").map((cell) => cell.trim());
+      const id = /^`([a-z-]+)`$/.exec(cells[2] ?? "")?.[1];
+      if (!id || !/^\d+$/.test(cells[1]) || cells.length < 14) continue;
+      shows.set(id, `${shows.get(id) ?? ""} ${cells[cells.length - 2]}`);
+    }
+    expect(shows.size).toBeGreaterThan(0);
+    const misread: string[] = [];
+    for (const clip of Object.values(CLIPS)) {
+      if (clip.stage !== "still" && clip.stage !== "recording") continue;
+      const seen = shows.get(clip.id!);
+      if (!seen) {
+        misread.push(`${clip.id} has no row in CLIPS.md`);
+        continue;
+      }
+      // every name in the caption after its first word is in the record
+      for (const word of clip.alt.split(/\s+/).slice(1))
+        if (/^[A-Z]/.test(word)) {
+          const name = word.replace(/[^\p{L}-]/gu, "");
+          if (!seen.toLowerCase().includes(name.toLowerCase()))
+            misread.push(`${clip.id}: "${name}" is not in what it shows`);
+        }
+    }
+    expect(misread).toEqual([]);
+  });
+
+  it("no section shows a pending clip", () => {
+    for (const clip of [
+      ...HOW_PHONES,
+      ...DESIGNER_PHONES,
+      ...TRUST_PHONES,
+      ...GET_PHONES,
+    ])
+      expect(clip.stage, clip.alt).not.toBe("pending");
   });
 });

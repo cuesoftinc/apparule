@@ -1,121 +1,86 @@
-import { LandingImage } from "./LandingImage";
+import { preload } from "react-dom";
 import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
-import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
-import { ty } from "./landing-type";
-import { Parallax } from "./motion/Parallax";
-import { Reveal } from "./motion/Reveal";
-import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
+import { HERO } from "./landing-content";
+import { MEASURE, ty } from "./landing-type";
+import { LandingButton, Section } from "./parts";
 
-// Runway Tile: the walk picture with a real Runway Walk clip over it and its
-// Motion Cue (RunwayVideo).
-function RunwayTile() {
-  return (
-    <div
-      data-span
-      className="relative aspect-[361/418] overflow-hidden rounded-2xl border border-ln-line bg-ln-surface min-[744px]:aspect-auto min-[744px]:row-span-2"
-    >
-      <LandingImage
-        picture="look-red-carpet"
-        alt="A model in a long red gown walking down a red carpet"
-        eager
-        sizes="(min-width: 1024px) 312px, (min-width: 744px) 332px, 361px"
-        className="size-full object-cover"
-        position="50% 40%"
-      />
-      <RunwayVideo poster="/landing/look-red-carpet.w960.webp" />
-    </div>
-  );
-}
+/** The runway clip's own first frame (`make runway-poster`): the film's poster, fetched first. */
+const RUNWAY_POSTER = "/landing/runway/runway-first.avif";
+/** The film's description: its accessible name. */
+const FILM_ALT = "A model in a long red gown walking down a red carpet";
 
-// The whole first screen, sized by CSS alone: from y=0 under the floating nav,
-// at least one screen tall, content centred in the room under the nav with
-// --ap-space-24 above and below from 744 px; taller content grows it by
-// exactly that.
+// The hero (spec C85 P2, decision 1, and C106): the headline beside the
+// runway film alone, and the whole first screen: it starts at y=0 under the
+// floating nav, is at least one screen tall (100svh, 100vh where svh is not
+// supported) and centres its content in the room under the nav; content
+// taller than that grows it, never clips. It is designed per band:
+// - from 1180 the film stands 96 shorter than the room under the nav,
+//   clamp(720, 100svh − nav, 960), on the container's right edge (cols 8 to
+//   12), the copy in cols 1 to 6;
+// - from 744 to 1179 the copy takes cols 1 to 4 and the film cols 5 to 8 on
+//   the container's right edge, at most as tall as the screen under the nav
+//   less the section's 48 + 48 (never under 480), so in landscape and short
+//   windows the whole hero, film and See How It Works stay on the first screen;
+// - under 744 the copy, the actions and the film share one column, centred
+//   in the content: the content's width, at most 480 (the page's stacked
+//   column) and at most as wide as a film that fits the screen under the nav
+//   (never under 240), so the lead, See How It Works and the film end on one
+//   right edge at every phone width.
+// It is on screen at load: painted in place, nothing animates.
 export function Hero() {
+  // one preload of the poster, at high priority
+  preload(RUNWAY_POSTER, { as: "image", fetchPriority: "high" });
   return (
     <Section
       id="top"
       tone="ground"
       labelledBy="hero-heading"
-      className="flex min-h-screen flex-col justify-center pt-[calc(var(--landing-nav-h)+2.5rem)] supports-[height:100svh]:min-h-svh min-[744px]:pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] min-[744px]:pb-(--ap-space-24)"
+      padding={false}
+      className="flex min-h-screen flex-col justify-center pt-[calc(var(--landing-nav-h)+2rem)] pb-10 supports-[height:100svh]:min-h-svh min-[744px]:pt-[calc(var(--landing-nav-h)+3rem)] min-[744px]:pb-12 min-[1180px]:pt-(--landing-nav-h) min-[1180px]:pb-0 [--ln-hero-h:clamp(720px,calc(100svh_-_var(--landing-nav-h)),960px)] [--ln-hero-phone:min(480px,max(240px,calc((100svh_-_var(--landing-nav-h))*9/16)))]"
     >
-      <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[520px_minmax(0,1fr)]">
-        <div className="flex flex-col items-start gap-6">
-          <Reveal as="p" on="load" index={0} className={ty("eyebrow")}>
+      <div
+        data-grid="hero"
+        className="ln-grid gap-y-8 min-[744px]:items-center"
+      >
+        <div
+          data-hero-copy=""
+          className="col-span-4 mx-auto flex w-full max-w-(--ln-hero-phone) flex-col items-start min-[744px]:col-[1/5] min-[744px]:mx-0 min-[744px]:max-w-none min-[1180px]:col-[1/7]"
+        >
+          <p className={`${ty("eyebrow")} mb-(--ln-eyebrow-gap)`}>
             {HERO.eyebrow}
-          </Reveal>
-          <Reveal
-            as="h1"
-            on="load"
-            from="group"
-            index={1}
-            words
-            id="hero-heading"
-            className={ty("hero")}
-          >
+          </p>
+          <h1 id="hero-heading" className={ty("display")}>
             {HERO.headline}
-          </Reveal>
-          <Reveal as="p" on="load" index={3} className={ty("lead")}>
+          </h1>
+          <p className={`${ty("lead")} ${MEASURE.hero} mt-(--ln-title-gap)`}>
             {HERO.lead}
-          </Reveal>
-          <Reveal on="load" index={4}>
-            <StoreBadges />
-          </Reveal>
-          <Reveal
-            on="load"
-            index={5}
-            className="max-lg:w-full min-[744px]:max-lg:w-auto"
+          </p>
+          <div
+            data-hero-actions=""
+            className="mt-(--ln-lead-gap) flex w-full flex-col items-start gap-3 min-[744px]:gap-4 min-[1180px]:flex-row min-[1180px]:items-center"
           >
+            <StoreBadges />
             <LandingButton
               href={HERO.secondary.href}
               variant="secondary"
-              className="max-lg:w-full min-[744px]:max-lg:w-auto"
+              className="w-full min-[744px]:w-auto"
             >
               {HERO.secondary.label}
             </LandingButton>
-          </Reveal>
+          </div>
         </div>
-        <Parallax
-          amplitude={44}
-          origin="top"
+        <div
           data-testid="hero-art"
-          data-grid="hero"
-          className="grid grid-cols-1 gap-4 min-[744px]:grid-cols-2"
+          className="col-span-4 mx-auto flex w-full max-w-(--ln-hero-phone) justify-start min-[744px]:col-[5/9] min-[744px]:mx-0 min-[744px]:max-w-none min-[744px]:justify-end min-[1180px]:col-[8/13]"
         >
-          <Reveal
-            on="load"
-            index={2}
-            from="left"
-            tilt
-            fill
-            className="min-[744px]:row-span-2"
+          <div
+            data-hero-film=""
+            className="relative aspect-[9/16] w-full overflow-hidden rounded-(--ln-radius-film) bg-ln-surface min-[744px]:w-[min(100%,max(270px,calc((100svh_-_var(--landing-nav-h)_-_96px)*9/16)))] min-[1180px]:w-[min(100%,calc((var(--ln-hero-h)_-_96px)*9/16))]"
           >
-            <RunwayTile />
-          </Reveal>
-          <Reveal on="load" index={3} from="right" tilt radius={0} fill>
-            <FeedPost
-              post={HERO_POST}
-              peek
-              eager
-              sizes="(min-width: 1024px) 320px, (min-width: 744px) 332px, 361px"
-            />
-          </Reveal>
-          <Reveal
-            on="load"
-            index={4}
-            from="right"
-            tilt
-            fill
-            className="min-[744px]:col-start-2"
-          >
-            <DesignerCard
-              designer={HERO_DESIGNER}
-              imageHeight={144}
-              sizes="(min-width: 744px) 332px, 361px"
-            />
-          </Reveal>
-        </Parallax>
+            <RunwayVideo poster={RUNWAY_POSTER} alt={FILM_ALT} />
+          </div>
+        </div>
       </div>
     </Section>
   );

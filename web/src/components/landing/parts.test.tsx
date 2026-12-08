@@ -2,16 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import {
-  HERO_DESIGNER,
-  HERO_POST,
-  LOOKS,
-  MARKET_DESIGNER,
-  MARKET_POST,
-} from "./landing-content";
+import { LOOKS, MARKET_DESIGNER, MARKET_POST } from "./landing-content";
 import { GLYPHS } from "./landing-glyphs";
 import { TYPE } from "./landing-type";
-import { DesignerCard, FeedPost, LandingIcon, LookCard } from "./parts";
+import { DesignerCard, FeedPost, LookCard } from "./cards";
+import { LandingIcon } from "./parts";
 
 // The landing cards are hand drawn from the in-app redesigns: these tests pin
 // the small details (icons, ring, type roles, truncation) to the Figma masters.
@@ -95,7 +90,7 @@ describe("landing cards: type roles", () => {
     expect(TYPE.money).toContain("font-medium");
     expect(TYPE.bodyStrong).toContain(body);
     expect(TYPE.bodyStrong).toContain("font-semibold");
-    expect(TYPE.caption).toContain(body);
+    expect(TYPE.cardCaption).toContain(body);
     expect(TYPE.label).toContain(body);
     expect(TYPE.label).toContain("font-semibold");
   });
@@ -123,10 +118,8 @@ describe("landing cards: type roles", () => {
   });
 
   it("all four counts are drawn, as in the Feed Post master", () => {
-    for (const post of [HERO_POST, MARKET_POST]) {
-      expect(post.reposts).toBeTruthy();
-      expect(post.shares).toBeTruthy();
-    }
+    expect(MARKET_POST.reposts).toBeTruthy();
+    expect(MARKET_POST.shares).toBeTruthy();
   });
 });
 
@@ -142,7 +135,7 @@ describe("landing cards: accessible names and truncation", () => {
 
   it("every text line of the designer and look cards truncates", () => {
     const designer = render(
-      <DesignerCard designer={HERO_DESIGNER} sizes={SIZES} />,
+      <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />,
     ).container;
     const look = render(
       <LookCard look={LOOKS.ankara} sizes={SIZES} />,
@@ -171,7 +164,7 @@ describe("landing cards: accessible names and truncation", () => {
     expect(container.textContent).toContain("Abuja · Ankara and aso oke");
   });
 
-  it("the designer card carries the 44 px Follow target around the 32 px chip", () => {
+  it("the designer card's Follow is the 32 px display chip, with no tap target around it", () => {
     const { container } = render(
       <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />,
     );
@@ -179,6 +172,22 @@ describe("landing cards: accessible names and truncation", () => {
       .filter((s) => s.textContent === "Follow")
       .at(-1)!;
     expect(chip.className).toContain("h-8");
-    expect(chip.parentElement!.className).toContain("h-11");
+    expect(chip.parentElement!.className).not.toContain("h-11");
+  });
+
+  it("look and designer cards share one text block: title, caption, then the pair", () => {
+    const blocks = [
+      render(<LookCard look={LOOKS.kaftan} sizes={SIZES} />).container,
+      render(<DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />)
+        .container,
+    ].map((c) => c.querySelector("[data-fit]")!);
+    for (const block of blocks) {
+      const kids = [...block.children];
+      expect(kids.map((k) => k.tagName)).toEqual(["H3", "P", "DIV"]);
+      // the caption's two parts can each take a line on a narrow card
+      expect(kids[1].querySelectorAll("span")).toHaveLength(3);
+      expect(kids[2].children).toHaveLength(2);
+    }
+    expect(blocks[0].className).toBe(blocks[1].className);
   });
 });

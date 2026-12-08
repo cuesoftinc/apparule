@@ -10,7 +10,7 @@ import {
   SUPPORT_PATH,
   TERMS_URL,
 } from "@/lib/support";
-import type { LandingPicture, PhoneScreen } from "./landing-pictures";
+import type { LandingPicture } from "./landing-pictures";
 import type { SceneId } from "./scenes/scene-math";
 
 export const NAV_LINKS = [
@@ -84,25 +84,6 @@ export interface FeedPostContent {
   commentsLink?: string;
   age?: string;
 }
-
-export const HERO_POST: FeedPostContent = {
-  designer: "Atelier Zainab",
-  place: "Abuja · Made to Measure",
-  handle: "@atelierzainab",
-  picture: "feed-ankara-dress",
-  position: "50% 30%",
-  alt: "A woman with braided hair in a strapless Ankara dress",
-  likes: "2.4k",
-  comments: "86",
-  reposts: "318",
-  shares: "142",
-  price: "£720",
-  aboutPrice: "about ₦1.2m",
-  caption:
-    "Atelier Zainab Strapless Ankara dress, cut to your measure and ready in three weeks… more",
-  commentsLink: "View all 86 comments",
-  age: "19 hours ago",
-};
 
 export const MARKET_POST: FeedPostContent = {
   designer: "Atelier Zainab",
@@ -205,15 +186,6 @@ export interface DesignerContent {
   alt: string;
 }
 
-export const HERO_DESIGNER: DesignerContent = {
-  name: "Kola Studio",
-  city: "Lagos",
-  speciality: "Occasion wear",
-  followers: "12.4k followers",
-  picture: "look-ankara-suit",
-  alt: "A man in a bright Ankara two-piece suit",
-};
-
 export const MARKET_DESIGNER: DesignerContent = {
   name: "Atelier Zainab",
   city: "Abuja",
@@ -251,67 +223,6 @@ export const STEPS = [
     body: "The designer cuts to your numbers and you pay securely in the app.",
   },
 ] as const;
-
-export interface PhoneContent {
-  screen: PhoneScreen;
-  alt: string;
-}
-
-// The three app screens under the steps, in the order of the steps.
-export const HOW_PHONES: readonly PhoneContent[] = [
-  {
-    screen: "capture-front",
-    alt: "The Body Capture screen: a front photo with the outline guide and Ready to Capture",
-  },
-  {
-    screen: "capture-checking",
-    alt: "The quality check screen: front and side photos with a list of what was checked",
-  },
-  {
-    screen: "request-review",
-    alt: "The Request an Outfit screen: the request to review and a Submit Request button",
-  },
-];
-
-// The two screens beside the For Designers copy.
-export const DESIGNER_PHONES: readonly PhoneContent[] = [
-  {
-    screen: "designer-profile",
-    alt: "A designer profile: counts, Follow and Message buttons and a grid of looks",
-  },
-  {
-    screen: "orders",
-    alt: "The Orders screen: a list of made-to-measure orders with their status",
-  },
-];
-
-// The two screens beside the Trust checks.
-export const TRUST_PHONES: readonly PhoneContent[] = [
-  {
-    screen: "account-and-data",
-    alt: "The Account and Data screen: download my data, Measurement Vault and delete account",
-  },
-  {
-    screen: "age-and-parent-consent",
-    alt: "The age screen: choose 18 or older, or 13 to 17 with a parent or guardian email",
-  },
-];
-
-// The three screens above the store badges.
-export const GET_PHONES: readonly PhoneContent[] = [
-  {
-    screen: "feed",
-    alt: "The Apparule feed: stories and a designer's post",
-  },
-  {
-    screen: "reels",
-    alt: "A Reel of a man in an Ankara suit with the Follow button and look tag",
-  },
-  {
-    screen: "measurements",
-    alt: "The Your Measurements screen: a list of measurements and Save to Vault",
-  },
-];
 
 export interface Scene {
   id: SceneId;

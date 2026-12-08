@@ -31,10 +31,10 @@ export function InfoCard({
   className?: string;
 }) {
   return (
-    <Reveal tilt radius={20} fill className={className}>
+    <Reveal className={className}>
       <article className={CARD}>
         <IconWrap name={icon} />
-        <Heading className={clsx(ty("heading"), "w-full")}>{title}</Heading>
+        <Heading className={clsx(ty("item"), "w-full")}>{title}</Heading>
         <p className={clsx(ty("body"), "w-full", PROSE)}>{body}</p>
         {children}
       </article>
@@ -127,8 +127,6 @@ export function FactList({
   return (
     <Reveal
       as="ul"
-      from="left"
-      stagger
       data-list="facts"
       aria-labelledby={labelledBy}
       className={clsx(
@@ -214,8 +212,6 @@ export function LinkList({
   return (
     <Reveal
       as="ul"
-      from="left"
-      stagger
       aria-labelledby={labelledBy}
       className="m-0 flex list-none flex-col rounded-[20px] border border-ln-line bg-ln-raised p-1"
     >

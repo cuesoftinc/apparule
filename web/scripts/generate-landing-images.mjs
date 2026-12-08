@@ -20,7 +20,6 @@ const QUALITY = 74;
 const PICTURES = {
   "couple-agbada": "04f893",
   "gele-portrait": "0c9140",
-  "feed-ankara-dress": "274fb1",
   "look-ankara-suit": "68f1dd",
   "look-kaftan": "bf85b1",
   "designer-red-gele": "f0f0ac",
@@ -35,19 +34,12 @@ const PICTURES = {
 };
 
 /** Phone Mockup variants of Figma file A (Components page): slug is `phone-<screen>-<theme>`, the source is `<slug>.png` exported at scale 2. */
-const PHONE_SCREENS = [
-  "capture-front",
-  "capture-checking",
-  "measurements",
-  "request-review",
-  "account-and-data",
-  "age-and-parent-consent",
-  "feed",
-  "reels",
-  "designer-profile",
-  "orders",
-];
+const PHONE_SCREENS = ["feed"];
+/** Screens of the iOS pages of file A that no Phone Mockup variant holds yet: the source `<slug>.png` is the 393 by 852 screen alone, laid into the frame box at the screen's place. */
+const SCREEN_ONLY = ["body", "try-on"];
 const PHONE_THEMES = ["light", "dark"];
+/** The screen inside the 411 by 869 frame box (src/components/landing/device/DeviceFrame.tsx SCREEN). */
+const SCREEN_BOX = { x: 9, y: 8, width: 393, height: 852 };
 /** Keep in sync with PHONE_WIDTHS in src/components/landing/landing-pictures.ts. */
 const PHONE_WIDTHS = [411, 822];
 const PHONE_HEIGHT = 1738;
@@ -161,10 +153,44 @@ for (const [slug, name] of Object.entries(PICTURES)) {
     );
   }
 }
-for (const screen of PHONE_SCREENS)
+/** A screen alone, laid on a clear frame box at the screen's place (the device draws its own bezel). */
+async function inFrame(file) {
+  const scale = PHONE_WIDTHS[1] / 411;
+  const screen = await sharp(file)
+    .resize({
+      width: Math.round(SCREEN_BOX.width * scale),
+      height: Math.round(SCREEN_BOX.height * scale),
+      fit: "fill",
+      kernel: "lanczos3",
+    })
+    .png()
+    .toBuffer();
+  return sharp({
+    create: {
+      width: PHONE_WIDTHS[1],
+      height: PHONE_HEIGHT,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite([
+      {
+        input: screen,
+        left: Math.round(SCREEN_BOX.x * scale),
+        top: Math.round(SCREEN_BOX.y * scale),
+      },
+    ])
+    .png()
+    .toBuffer();
+}
+
+for (const screen of [...PHONE_SCREENS, ...SCREEN_ONLY])
   for (const theme of PHONE_THEMES) {
     const slug = `phone-${screen}-${theme}`;
-    const cut = await cutOutside(path.join(source, `${slug}.png`));
+    const file = path.join(source, `${slug}.png`);
+    const cut = SCREEN_ONLY.includes(screen)
+      ? await inFrame(file)
+      : await cutOutside(file);
     for (const width of PHONE_WIDTHS) {
       const info = await sharp(cut)
         .resize({
@@ -181,5 +207,5 @@ for (const screen of PHONE_SCREENS)
     }
   }
 console.log(
-  `${files} variants for ${Object.keys(PICTURES).length} pictures and ${PHONE_SCREENS.length * PHONE_THEMES.length} phone screens`,
+  `${files} variants for ${Object.keys(PICTURES).length} pictures and ${(PHONE_SCREENS.length + SCREEN_ONLY.length) * PHONE_THEMES.length} phone screens`,
 );

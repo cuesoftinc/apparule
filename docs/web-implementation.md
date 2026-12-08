@@ -695,9 +695,6 @@ Discoverability layer (per-product values only):
   products still render Inter via `INTER_WOFF2` or the official distribution,
   and their cards there); `src/app/brand-assets.test.ts` fails when an icon
   is not the last run's or a copy of the mark (web and mobile) drifts.
-- **Live phone patches** — `scripts/generate-live-phone-bg.mjs` samples the
-  colour behind each patch of `live-rects.json` from the phone pictures into
-  `live-bg.json`; `live-bg.test.ts` samples again and fails when they differ.
 - **Logo in the UI** — `src/components/ui/BrandWordmark.tsx` draws the
   wordmark and the ring-a mark as inline outlined SVG (paths in
   `brandArt.ts`, checked against `public/brand/` by its test), filled from
