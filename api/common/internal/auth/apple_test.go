@@ -195,8 +195,12 @@ func TestNativeCodeIsRedeemedAndRevokedAsTheBundleID(t *testing.T) {
 		t.Fatalf("a native code redeemed as the services id: %v", err)
 	}
 	code = e.issuer.NewCode(appletest.Code{User: user(), Nonce: testNonce, ClientID: "io.cuesoft.apparule"})
+	tokenPosts := e.issuer.Posts("/auth/token")
 	if _, err := e.apple.ExchangeNativeCode(ctx, "com.someone.else", code); !errors.Is(err, auth.ErrAppleExchange) {
 		t.Fatalf("an unconfigured bundle id redeemed a code: %v", err)
+	}
+	if n := e.issuer.Posts("/auth/token") - tokenPosts; n != 0 {
+		t.Fatalf("a code for an unconfigured bundle id reached Apple's token endpoint %d times, want 0", n)
 	}
 	tokens, err := e.apple.ExchangeNativeCode(ctx, "io.cuesoft.apparule", code)
 	if err != nil {
@@ -215,8 +219,19 @@ func TestNativeCodeIsRedeemedAndRevokedAsTheBundleID(t *testing.T) {
 	if got := e.issuer.Revoked(); len(got) != 1 || got[0] != raw {
 		t.Fatalf("revoked = %v, want the bundle id's token revoked as the bundle id", got)
 	}
-	if err := e.apple.Revoke(ctx, "native:com.someone.else:r.x"); err == nil {
-		t.Fatal("a token tagged with an unconfigured bundle id must not be sent to Apple")
+	for _, stored := range []string{
+		"native:com.someone.else:r.x", // a bundle id that is not configured
+		"native::r.x",                 // no bundle id
+		"native:io.cuesoft.apparule",  // no token after the bundle id
+		"native:io.cuesoft.apparule:", // an empty token
+	} {
+		revokePosts := e.issuer.Posts("/auth/revoke")
+		if err := e.apple.Revoke(ctx, stored); err == nil {
+			t.Fatalf("%q must not count as revoked", stored)
+		}
+		if n := e.issuer.Posts("/auth/revoke") - revokePosts; n != 0 {
+			t.Fatalf("%q was sent to Apple %d times, want 0", stored, n)
+		}
 	}
 }
 

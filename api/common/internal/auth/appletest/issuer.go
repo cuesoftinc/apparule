@@ -80,6 +80,7 @@ type Issuer struct {
 	codes       map[string]Code
 	refresh     map[string]string // refresh token -> the client it was issued to
 	revoked     []string
+	posts       map[string]int // POST path -> calls, refused ones too
 	keysFetched int
 	// FailRevoke answers the revoke endpoint with a 500.
 	failRevoke bool
@@ -109,7 +110,7 @@ func New(clientID, teamID, keyID string) (*Issuer, error) {
 	return &Issuer{
 		ClientID: clientID, TeamID: teamID, KeyID: keyID, ClientKey: ec,
 		rsaKey: rsaKey, rsaKID: "test-key-1", otherKey: other,
-		codes: map[string]Code{}, refresh: map[string]string{}, seenFirst: map[string]bool{},
+		codes: map[string]Code{}, refresh: map[string]string{}, seenFirst: map[string]bool{}, posts: map[string]int{},
 		DefaultUser: User{Sub: "001234.test.apple", Email: "apple.tester@example.com", First: "Ada", Last: "Tester"},
 		Now:         time.Now, KeysMaxAge: 3600,
 	}, nil
@@ -149,6 +150,14 @@ func (i *Issuer) Revoked() []string {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	return append([]string(nil), i.revoked...)
+}
+
+// Posts counts every POST to path ("/auth/token" or "/auth/revoke"),
+// including the ones the issuer refuses.
+func (i *Issuer) Posts(path string) int {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.posts[path]
 }
 
 // KeyFetches counts GET /auth/keys calls.
@@ -216,7 +225,14 @@ func (i *Issuer) Handler() http.Handler {
 	mux.HandleFunc("GET /auth/authorize", i.serveAuthorize)
 	mux.HandleFunc("POST /auth/token", i.serveToken)
 	mux.HandleFunc("POST /auth/revoke", i.serveRevoke)
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			i.mu.Lock()
+			i.posts[r.URL.Path]++
+			i.mu.Unlock()
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func (i *Issuer) serveKeys(w http.ResponseWriter, _ *http.Request) {
