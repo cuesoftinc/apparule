@@ -254,6 +254,29 @@ List<Widget> youActions(
   ];
 }
 
+/// A page's buttons on an iPad window where its Figma iPad master puts
+/// them directly under the content rather than pinned at the window's foot
+/// (Delete Account, 1005:15781): one line from the page's start in the
+/// order given (the master's first button first), each at most [maxWidth].
+Widget youInlineActions(
+  List<Widget> buttons, {
+  double maxWidth = 280,
+}) => Padding(
+  padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
+  child: Row(
+    spacing: AppSpaceTokens.s12,
+    children: <Widget>[
+      for (final button in buttons)
+        Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: button,
+          ),
+        ),
+    ],
+  ),
+);
+
 /// A task page (a campaign's review, payment, end, budget and the campaign
 /// form) on an iPad window (C84): the page's own picture beside the page in
 /// landscape (the media edge to edge on the left, the page in the side pane

@@ -187,6 +187,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         (_displayName.text.trim().isNotEmpty &&
             (!_locationNamed || country != null));
     final wide = isYouWide(context);
+    final inline = wide && !PaneBack.inPane(context);
+    final save = profile == null
+        ? null
+        : Button(
+            label: l10n.editProfileSave,
+            loading: _saving,
+            expand: true,
+            onPressed: canSave ? _save : null,
+          );
     final page = AppHeaderPage(
       heading: l10n.profileEditProfile,
       backLabel: l10n.settingsBack,
@@ -216,6 +225,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           showBio: isDesigner,
           onHydrate: _hydrate,
           wide: wide,
+          save: inline && save != null
+              ? youInlineActions(<Widget>[save])
+              : null,
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
         AsyncError() => YouLoadFailed(
@@ -237,17 +249,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           children: const <Widget>[SkeletonForm()],
         ),
       },
-      // An iPad window: Save at the end at its designed size.
+      // An iPad window: Save directly under the fields at its designed size
+      // (pinned only while the form loads); a phone pins it at the foot.
       actions: youActions(context, <Widget>[
         if (profile == null && state.isLoading)
           const SkeletonButton()
-        else if (profile != null)
-          Button(
-            label: l10n.editProfileSave,
-            loading: _saving,
-            expand: true,
-            onPressed: canSave ? _save : null,
-          ),
+        else if (save != null && !(inline && state is AsyncData))
+          save,
       ]),
     );
     // An iPad window (C84): the phone page itself, its fields in columns
@@ -272,10 +280,15 @@ class _EditForm extends StatelessWidget {
     required this.showBio,
     required this.onHydrate,
     this.wide = false,
+    this.save,
   });
 
   /// An iPad window: the fields in columns.
   final bool wide;
+
+  /// Save directly under the fields (an iPad window outside the Settings
+  /// pane), instead of pinned at the window's foot.
+  final Widget? save;
 
   final Profile profile;
   final TextEditingController displayName;
@@ -299,67 +312,108 @@ class _EditForm extends StatelessWidget {
     final l10n = context.l10n;
 
     const gap = SizedBox(height: AppSpaceTokens.s16);
-    final fields = <Widget>[
-      AppTextField(
-        label: l10n.editProfileDisplayName,
-        controller: displayName,
-        helperText: l10n.editProfileDisplayNameHelper,
-        textInputAction: TextInputAction.next,
+    final name = AppTextField(
+      label: l10n.editProfileDisplayName,
+      controller: displayName,
+      helperText: l10n.editProfileDisplayNameHelper,
+      textInputAction: TextInputAction.next,
+    );
+    final bioField = AppTextField(
+      label: l10n.editProfileBio,
+      controller: bio,
+      hintText: l10n.editProfileBioHint,
+      helperText: l10n.editProfileBioHelper,
+      textInputAction: TextInputAction.next,
+    );
+    final cityField = AppTextField(
+      label: l10n.editProfileCity,
+      controller: city,
+      textInputAction: TextInputAction.next,
+    );
+    final stateField = AppTextField(
+      label: l10n.editProfileState,
+      controller: state,
+      textInputAction: TextInputAction.done,
+    );
+    final countryField = AppSelectField(
+      label: l10n.editProfileCountry,
+      value: countryName,
+      hintText: l10n.editProfileCountryHint,
+      helperText: l10n.editProfileLocationHelper,
+      onPressed: onCountry,
+    );
+    final padding = appScrollPadding(
+      context,
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
       ),
-      gap,
-      if (showBio) ...<Widget>[
-        AppTextField(
-          label: l10n.editProfileBio,
-          controller: bio,
-          hintText: l10n.editProfileBioHint,
-          helperText: l10n.editProfileBioHelper,
-          textInputAction: TextInputAction.next,
+    );
+    if (!wide) {
+      return ListView(
+        padding: padding,
+        children: <Widget>[
+          name,
+          gap,
+          if (showBio) ...<Widget>[bioField, gap],
+          cityField,
+          gap,
+          stateField,
+          gap,
+          countryField,
+        ],
+      );
+    }
+    // An iPad window: the profile's own fields and its location as two
+    // groups, side by side where both keep 300 (tops aligned, each group's
+    // rows its own), else one over the other; City and State share a row.
+    final about = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[name, if (showBio) bioField],
+    );
+    final location = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s16,
+          children: <Widget>[
+            Expanded(child: cityField),
+            Expanded(child: stateField),
+          ],
         ),
-        gap,
+        countryField,
       ],
-      AppTextField(
-        label: l10n.editProfileCity,
-        controller: city,
-        textInputAction: TextInputAction.next,
-      ),
-      gap,
-      AppTextField(
-        label: l10n.editProfileState,
-        controller: state,
-        textInputAction: TextInputAction.done,
-      ),
-      gap,
-      AppSelectField(
-        label: l10n.editProfileCountry,
-        value: countryName,
-        hintText: l10n.editProfileCountryHint,
-        helperText: l10n.editProfileLocationHelper,
-        onPressed: onCountry,
-      ),
-    ];
+    );
     return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s8,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
+      padding: padding,
+      children: <Widget>[
+        LayoutBuilder(
+          builder: (context, box) {
+            final min = YouMetrics.scaledMin(context, 300);
+            if (box.maxWidth < 2 * min + AppSpaceTokens.s24) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s16,
+                children: <Widget>[about, location],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s24,
+              children: <Widget>[
+                Expanded(child: about),
+                Expanded(child: location),
+              ],
+            );
+          },
         ),
-      ),
-      children: wide
-          // An iPad window: the fields side by side, as many as fit.
-          ? <Widget>[
-              YouColumns(
-                maxColumns: 2,
-                runGap: AppSpaceTokens.s16,
-                children: <Widget>[
-                  for (final field in fields)
-                    if (field is! SizedBox) field,
-                ],
-              ),
-            ]
-          : fields,
+        ?save,
+      ],
     );
   }
 }
