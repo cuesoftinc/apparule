@@ -1,3 +1,4 @@
+import { preload } from "react-dom";
 import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
 import { HERO } from "./landing-content";
@@ -23,6 +24,8 @@ const FILM_ALT = "A model in a long red gown walking down a red carpet";
 //   240 wide), on the copy's left edge; the actions keep their 361 column.
 // It is on screen at load: painted in place, nothing animates.
 export function Hero() {
+  // one preload of the poster, at high priority
+  preload(RUNWAY_POSTER, { as: "image", fetchPriority: "high" });
   return (
     <Section
       id="top"
@@ -30,12 +33,6 @@ export function Hero() {
       padding={false}
       className="pt-8 pb-10 min-[744px]:py-12 min-[1180px]:flex min-[1180px]:h-(--ln-hero-h) min-[1180px]:items-center min-[1180px]:py-0 [--ln-hero-h:clamp(720px,calc(100svh_-_var(--landing-nav-h)),960px)] [--ln-hero-phone:361px]"
     >
-      <link
-        rel="preload"
-        as="image"
-        href={RUNWAY_POSTER}
-        fetchPriority="high"
-      />
       <div
         data-grid="hero"
         className="ln-grid gap-y-8 min-[744px]:items-center"

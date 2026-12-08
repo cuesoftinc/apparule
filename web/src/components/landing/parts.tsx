@@ -186,7 +186,7 @@ export function SectionHeader({
         <p
           className={clsx(
             ty("lead"),
-            "mt-(--ln-title-gap) text-balance",
+            "mt-(--ln-title-gap) text-balance!",
             centred ? MEASURE.centred : MEASURE.lead,
           )}
         >
