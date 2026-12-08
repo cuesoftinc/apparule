@@ -116,8 +116,8 @@ export function ChildSafetyPage() {
                 body={way.body}
                 headingLevel="h3"
               >
-                {"options" in way ? <Options options={way.options} /> : null}
-                {"then" in way ? (
+                {way.options ? <Options options={way.options} /> : null}
+                {way.then ? (
                   <p className={clsx(ty("body"), "w-full", PROSE)}>
                     {way.then}
                   </p>

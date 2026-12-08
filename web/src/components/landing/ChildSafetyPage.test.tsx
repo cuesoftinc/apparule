@@ -35,14 +35,8 @@ const fact = (title: string) =>
   ].find((f) => f.title === title)?.body ?? "";
 const way = (title: string) =>
   CHILD_SAFETY_PAGE.report.ways.find((w) => w.title === title);
-const options = (title: string): readonly string[] => {
-  const found = way(title);
-  return found && "options" in found ? found.options : [];
-};
-const then = (title: string): string => {
-  const found = way(title);
-  return found && "then" in found ? found.then : "";
-};
+const options = (title: string): readonly string[] => way(title)?.options ?? [];
+const then = (title: string): string => way(title)?.then ?? "";
 
 // Every sentence of the page's copy, one string each.
 function sentences(value: unknown): string[] {
