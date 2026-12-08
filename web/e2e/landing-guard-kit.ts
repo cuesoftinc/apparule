@@ -131,8 +131,8 @@ export function deviceMin(
 export const LENGTH_BUDGET = {
   locked: true,
   commercial: { 1440: 22489, 834: 23492, 393: 23670 } as Record<number, number>,
-  // measured when P11 landed: Developers to the end of the Final call
-  openSourceChapter: { 1440: 3935, 834: 4000, 393: 4309 } as Record<
+  // measured on the assembled page: Developers to the end of the Final call
+  openSourceChapter: { 1440: 3799, 834: 3900, 393: 4237 } as Record<
     number,
     number
   >,
