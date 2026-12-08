@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
+import 'blank_area.dart';
 import 'whole_screen.dart';
 
 /// The C84 lock for capture, creation and the players: every page here
@@ -28,16 +29,24 @@ class _Page {
     this.noHeight = false,
     this.reels,
     this.postStates = '',
-    this.portraitOnly = false,
+    this.storyStates = '',
     this.before,
+    this.patches = true,
+    this.rowGutter = false,
   });
 
   final String postStates;
+  final String storyStates;
 
-  /// The story carousel: the people beside the card fill a portrait
-  /// window; in landscape the ground shows past the first and the last
-  /// person, as the Figma iPad Stories frames and Instagram draw it.
-  final bool portraitOnly;
+  /// False for a page that still leaves an empty patch inside the window
+  /// (an empty half-pane, space under a short form): it is held to the side
+  /// bands only, and its redesign is open.
+  final bool patches;
+
+  /// A story person page: the three people of the sample tray make a row
+  /// narrower than the 1133 wide window, so it is held to the patch rule
+  /// there and to both rules elsewhere.
+  final bool rowGutter;
 
   final String name;
   final String path;
@@ -94,41 +103,77 @@ Future<void> _storyPhoto(WidgetTester tester) async {
 }
 
 final List<_Page> _pages = <_Page>[
-  const _Page('capture camera', '/capture'),
+  const _Page('capture camera', '/capture', patches: false),
   _Page(
     'capture photo check',
     '/capture',
     camera: () => CameraServiceFake(frontSampleId: 'qc_no_body'),
     before: _shootBoth,
+    patches: false,
   ),
-  const _Page('capture height', '/capture', noHeight: true, before: _shootBoth),
+  const _Page(
+    'capture height',
+    '/capture',
+    noHeight: true,
+    before: _shootBoth,
+    patches: false,
+  ),
   _Page(
     'capture permission',
     '/capture',
     camera: () => CameraServiceFake(permissionDenied: true),
+    patches: false,
   ),
-  const _Page('composer', '/create/post', designer: true),
+  const _Page('composer', '/create/post', designer: true, patches: false),
   const _Page('story capture', '/create/story'),
   _Page(
     'story camera denied',
     '/create/story',
     camera: () => CameraServiceFake(permissionDenied: true),
+    patches: false,
   ),
   const _Page('story edit', '/create/story', before: _storyPhoto),
   const _Page('reel record', '/create/reel', designer: true),
-  const _Page('reel record gate', '/create/reel'),
-  const _Page('reel details', '/create/reel/details', designer: true),
-  const _Page('reel details gate', '/create/reel/details'),
+  const _Page('reel record gate', '/create/reel', patches: false),
+  const _Page(
+    'reel details',
+    '/create/reel/details',
+    designer: true,
+    patches: false,
+  ),
+  const _Page('reel details gate', '/create/reel/details', patches: false),
   const _Page(
     'reel posting',
     '/create/reel/posting',
     designer: true,
     postStates: 'post-uploading',
+    patches: false,
   ),
   const _Page('reels player and comments', '/reels'),
   _Page('reels empty', '/reels', reels: () => _Reels(empty: true)),
   _Page('reels error', '/reels', reels: () => _Reels(empty: false)),
-  const _Page('your story', '/stories/own', portraitOnly: true),
+  const _Page('your story', '/stories/own'),
+  const _Page(
+    'story, first person',
+    '/stories/sartoria.marchetti',
+    rowGutter: true,
+  ),
+  const _Page('story, middle person', '/stories/akosua.b', rowGutter: true),
+  const _Page('story, last person', '/stories/obi.nnamdi', rowGutter: true),
+  const _Page(
+    'story loading',
+    '/stories/obi.nnamdi',
+    storyStates: 'loading',
+    rowGutter: true,
+  ),
+  const _Page(
+    'story error',
+    '/stories/obi.nnamdi',
+    storyStates: 'error',
+    rowGutter: true,
+  ),
+  const _Page('capture guide', '/capture/guide', patches: false),
+  const _Page('manual entry', '/capture/manual'),
 ];
 
 Future<void> _open(
@@ -156,7 +201,7 @@ Future<void> _open(
               : ViewerPersona.shopper.username,
           postStates: page.postStates,
         ),
-    storyRepository: StoryRepositoryFake(),
+    storyRepository: StoryRepositoryFake(states: page.storyStates),
     cameraService: page.camera?.call() ?? CameraServiceFake(),
     measurementRepository: page.noHeight ? _NoHeight() : null,
     preferences: <String, Object>{'capture_guide_seen': true},
@@ -187,14 +232,18 @@ void _ipad(String description, Future<void> Function(WidgetTester) body) {
 }
 
 void main() {
-  for (final size in wholeScreenSizes) {
+  for (final size in sixIpadSizes) {
     group(size.name, () {
       for (final page in _pages) {
-        if (page.portraitOnly && size.size.width > size.size.height) continue;
         _ipad('${page.name} fills the window', (tester) async {
           await _open(tester, page, size.size);
           expect(tester.takeException(), isNull);
-          await expectWholeScreen(tester, reason: page.name);
+          if (!(page.rowGutter && size.name == '1133x744')) {
+            await expectWholeScreen(tester, reason: page.name);
+          }
+          if (page.patches) {
+            await expectNoBlankArea(tester, reason: page.name);
+          }
         });
 
         _ipad('${page.name} lays out at 2x text', (tester) async {
