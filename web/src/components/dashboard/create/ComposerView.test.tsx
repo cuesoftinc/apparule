@@ -112,6 +112,21 @@ describe("ComposerView", () => {
       screen.queryByRole("button", { name: "Finish verification" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/payout account is verified/)).toBeNull();
+    expect(
+      screen
+        .getByText(
+          "Payouts aren't available on this account, so its looks don't take requests.",
+        )
+        .closest('[data-tone="info"]'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Customers see this price on the look."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/starting price/)).toBeNull();
+    expect(screen.queryByText(/quote each request/)).toBeNull();
+    expect(
+      screen.queryByRole("switch", { name: "Quote on Request" }),
+    ).not.toBeInTheDocument();
   });
 
   it("Publish needs a photo, a caption and a turnaround", async () => {

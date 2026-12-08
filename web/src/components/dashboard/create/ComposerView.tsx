@@ -8,7 +8,7 @@
 // keeps the form. Non-designers see the Become a Designer upsell. Render-only
 // over useComposer.
 import clsx from "clsx";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { CircleAlert, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
@@ -75,6 +75,11 @@ export function ComposerView() {
   });
   const { details, update } = composer;
   const media = useRef<ComposerMediaHandle>(null);
+  const paid = payoutsAvailable(account);
+  // A look on an account never paid takes no requests, so none is quoted.
+  useEffect(() => {
+    if (!paid && details.quote) update({ quote: false });
+  }, [paid, details.quote, update]);
 
   if (status === "loading" || !account) {
     return (
@@ -113,8 +118,7 @@ export function ComposerView() {
     );
   }
 
-  const kycPending =
-    !account.designer.kyc_complete && payoutsAvailable(account);
+  const kycPending = !account.designer.kyc_complete && paid;
   const first = composer.photos[0];
   const uploading = composer.phase === "uploading";
   const refused = composer.refused;
@@ -134,6 +138,11 @@ export function ComposerView() {
           >
             You can publish now, but posts won&apos;t accept requests until your
             payout account is verified.
+          </Banner>
+        ) : !paid ? (
+          <Banner tone="info">
+            Payouts aren&apos;t available on this account, so its looks
+            don&apos;t take requests.
           </Banner>
         ) : null}
 
@@ -220,26 +229,32 @@ export function ComposerView() {
               value={details.quote ? "" : details.price}
               disabled={details.quote}
               onChange={(event) => update({ price: event.target.value })}
-              helper="Customers see this as the starting price."
+              helper={
+                paid
+                  ? "Customers see this as the starting price."
+                  : "Customers see this price on the look."
+              }
             />
 
-            <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">
-              <User size={24} className="shrink-0 text-text" aria-hidden />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span id="quote-title" className="text-body text-text">
-                  Quote on Request
-                </span>
-                <span className="text-micro text-text-2">
-                  Hide the price and quote each request
-                </span>
+            {paid ? (
+              <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">
+                <User size={24} className="shrink-0 text-text" aria-hidden />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span id="quote-title" className="text-body text-text">
+                    Quote on Request
+                  </span>
+                  <span className="text-micro text-text-2">
+                    Hide the price and quote each request
+                  </span>
+                </div>
+                <Switch
+                  aria-label="Quote on Request"
+                  checked={details.quote}
+                  onCheckedChange={(quote) => update({ quote })}
+                  className="cursor-pointer"
+                />
               </div>
-              <Switch
-                aria-label="Quote on Request"
-                checked={details.quote}
-                onCheckedChange={(quote) => update({ quote })}
-                className="cursor-pointer"
-              />
-            </div>
+            ) : null}
 
             <LineInput
               label="Turnaround"

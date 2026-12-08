@@ -114,6 +114,8 @@ describe("BecomeDesignerPane", () => {
         "Your designer profile is active. Add a payout account to accept requests.",
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText("Designer profile active")).toBeInTheDocument();
+    expect(screen.queryByText("Application sent")).toBeNull();
   });
 
   it("asks no payout account of a designer the API never pays", () => {
@@ -125,9 +127,13 @@ describe("BecomeDesignerPane", () => {
       },
     });
     render(<BecomeDesignerPane />);
+    expect(screen.getByText("Designer profile active")).toBeInTheDocument();
     expect(
-      screen.getByText("Your designer profile is active."),
+      screen.getByText(
+        "Payouts aren't available on this account, so its looks don't take requests.",
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByText("Application sent")).toBeNull();
     expect(screen.queryByText(/payout account/)).toBeNull();
   });
 });

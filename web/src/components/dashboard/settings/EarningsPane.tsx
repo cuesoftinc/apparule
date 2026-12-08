@@ -231,7 +231,9 @@ export function EarningsPane() {
                 No earnings yet
               </p>
               <p className="max-w-64 text-body text-text-2">
-                When a customer pays for an outfit, it shows here.
+                {paid
+                  ? "When a customer pays for an outfit, it shows here."
+                  : "This account doesn't take requests, so no payments will show here."}
               </p>
             </div>
           ) : (

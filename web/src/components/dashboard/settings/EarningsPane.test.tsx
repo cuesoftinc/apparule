@@ -176,6 +176,12 @@ describe("EarningsPane", () => {
     });
     useEarningsMock.mockReturnValue(
       result({
+        earnings: {
+          ...earnings,
+          balance_cents: 0,
+          pending_cents: 0,
+          transactions: [],
+        },
         payoutAccount: {
           provider_ref: null,
           bank_name: null,
@@ -191,6 +197,10 @@ describe("EarningsPane", () => {
     expect(screen.getByTestId("payouts-unavailable")).toHaveTextContent(
       "Payouts aren't available on this account, so its looks don't take requests.",
     );
+    expect(screen.getByTestId("earnings-empty")).toHaveTextContent(
+      "This account doesn't take requests, so no payments will show here.",
+    );
+    expect(screen.queryByText(/When a customer pays/)).toBeNull();
   });
 
   it("shows the loading skeleton", () => {

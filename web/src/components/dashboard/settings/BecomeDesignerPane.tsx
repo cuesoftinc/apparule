@@ -19,7 +19,15 @@ import {
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 
-function Sent({ line, onBack }: { line: string; onBack: () => void }) {
+function Sent({
+  title,
+  line,
+  onBack,
+}: {
+  title: string;
+  line: string;
+  onBack: () => void;
+}) {
   return (
     <div
       role="status"
@@ -29,7 +37,7 @@ function Sent({ line, onBack }: { line: string; onBack: () => void }) {
         <Check size={28} strokeWidth={1.5} aria-hidden />
       </span>
       <p className="font-display text-body-lg font-semibold text-text">
-        Application sent
+        {title}
       </p>
       <p className="max-w-64 text-body text-text-2">{line}</p>
       <div className="pt-2">
@@ -63,15 +71,17 @@ export function BecomeDesignerPane() {
       <PaneHeader title="Become a Designer" onBack={back} hideBackOnWide />
       {application.phase === "submitted" ? (
         <Sent
+          title="Application sent"
           line="We will email you in 2 business days with a decision."
           onBack={back}
         />
       ) : alreadyDesigner ? (
         <Sent
+          title="Designer profile active"
           line={
             payoutsAvailable(account)
               ? "Your designer profile is active. Add a payout account to accept requests."
-              : "Your designer profile is active."
+              : "Payouts aren't available on this account, so its looks don't take requests."
           }
           onBack={back}
         />
