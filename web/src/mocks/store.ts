@@ -1427,15 +1427,20 @@ export class MockStore {
 
   /**
    * D72 discovery, as the engine applies it: an account aged 13 to 17, or
-   * with no band, comes up in search, Explore, For You, reposts and other
-   * people's follow lists only for a viewer who has not answered 18 or
-   * older, follows them or shares an order with them. A seed account that
-   * leaves the field out is an adult that answered.
+   * with no band, comes up in search, Explore, For You, reposts, events and
+   * other people's follow lists only for a viewer who answered 13 to 17,
+   * follows them or shares an order with them; a viewer who has not answered
+   * finds adults only. A seed account that leaves the field out is an adult
+   * that answered.
    */
   private discoverable(viewer: Account, target: Account): boolean {
     const adult = (a: Account) =>
       a.age_band === "18_plus" || a.age_band === undefined;
-    if (adult(target) || target.id === viewer.id || !adult(viewer)) {
+    if (
+      adult(target) ||
+      target.id === viewer.id ||
+      viewer.age_band === "13_17"
+    ) {
       return true;
     }
     if (this.follows.has(`${viewer.id}:${target.username}`)) return true;
@@ -1448,13 +1453,18 @@ export class MockStore {
     );
   }
 
-  /** discoverable by username, for the stores beside this one (Reels). */
+  /**
+   * discoverable by username, for the stores beside this one (Reels, events);
+   * a viewer with no account finds adults only.
+   */
   discoverableBy(viewerUsername: string, username: string): boolean {
     const target = this.accounts.find((a) => a.username === username);
-    return (
-      target === undefined ||
-      this.discoverable(this.accountByUsername(viewerUsername), target)
-    );
+    if (target === undefined) return true;
+    const viewer = this.accounts.find((a) => a.username === viewerUsername);
+    if (viewer === undefined) {
+      return target.age_band === "18_plus" || target.age_band === undefined;
+    }
+    return this.discoverable(viewer, target);
   }
 
   /** discoverable for the author of a post. */

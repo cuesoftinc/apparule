@@ -1,6 +1,7 @@
 // D72 discovery in the mock, as the engine answers: an account that answered
 // 18 or older does not come across a 13 to 17 account it has no tie to.
 import { beforeEach, describe, expect, it } from "vitest";
+import { LiveStore } from "./live-store";
 import { resetStore } from "./store";
 import { sponsoredPostId } from "./stories";
 import type { MockStore } from "./store";
@@ -89,7 +90,11 @@ describe("an adult does not discover a 13 to 17 account (D72)", () => {
       store.followersOf(other, other).some((u) => u.username === teen),
     ).toBe(true);
 
-    // A viewer who has not answered 18 or older sees what it saw before.
+    // A viewer who has not answered is held to the adult's rule.
+    band(viewerName, null);
+    expect(seen()).toEqual(none);
+
+    // A viewer who answered 13 to 17 sees what it saw before.
     band(viewerName, "13_17");
     expect(seen()).toEqual({
       ...none,
@@ -121,5 +126,54 @@ describe("an adult does not discover a 13 to 17 account (D72)", () => {
     band(teen, null);
     expect(store.explore(viewerName).some((p) => p.id === look)).toBe(false);
     expect(store.discoverableBy(viewerName, teen)).toBe(false);
+    band(viewerName, null);
+    expect(store.explore(viewerName).some((p) => p.id === look)).toBe(false);
+    expect(store.discoverableBy(viewerName, teen)).toBe(false);
+    expect(store.discoverableBy("nobody.signed.in", teen)).toBe(false);
+    band(viewerName, "13_17");
+    expect(store.explore(viewerName).some((p) => p.id === look)).toBe(true);
+  });
+
+  it("leaves a 13 to 17 host's events out of event lists and fashion weeks", () => {
+    const now = Date.parse("2026-12-06T10:00:00Z");
+    const live = new LiveStore(() => now);
+    const host = "amara.designs";
+    const week = "africa-fashion-week-nigeria";
+    const viewer = store.accountByUsername(viewerName);
+    store.follows.delete(`${viewer.id}:${host}`);
+    store.orders = store.orders.filter(
+      (o) =>
+        !(o.customer.id === viewer.id && o.designer.username === host) &&
+        !(o.designer.username === viewerName && o.customer.username === host),
+    );
+    band(viewerName, "18_plus");
+    const made = live.createEvent(host, {
+      kind: "runway_show",
+      title: "Studio Night",
+      starts_at: new Date(now + 86_400_000).toISOString(),
+      ends_at: new Date(now + 90_000_000).toISOString(),
+      timezone: "Africa/Lagos",
+      online: true,
+      fashion_week: week,
+    });
+    band(host, "13_17");
+    const seen = (who: string) => ({
+      list: live
+        .listEvents(who, {}, null, 100)
+        .items.some((e) => e.id === made.id),
+      week: (live.fashionWeek(who, week).events ?? []).some(
+        (e) => e.id === made.id,
+      ),
+    });
+
+    expect(seen(viewerName)).toEqual({ list: false, week: false });
+    band(viewerName, null);
+    expect(seen(viewerName)).toEqual({ list: false, week: false });
+    band(viewerName, "13_17");
+    expect(seen(viewerName)).toEqual({ list: true, week: true });
+    expect(seen(host)).toEqual({ list: true, week: true });
+    band(viewerName, "18_plus");
+    store.setFollow(viewerName, host, true);
+    expect(seen(viewerName)).toEqual({ list: true, week: true });
   });
 });
