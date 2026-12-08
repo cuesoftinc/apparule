@@ -46,6 +46,19 @@ export class RefusalPause {
     this.refusals.set(account, times);
   }
 
+  /**
+   * How many of the account's uploads may be at the gate at once: `limit`
+   * less its refusals within the window, never fewer than one. Unbounded
+   * where the pause is off.
+   */
+  slots(account: string, now: number = Date.now()): number {
+    if (this.limit < 1) return Infinity;
+    const recent = this.prune(account, now).filter(
+      (at) => now - at < this.windowMs,
+    ).length;
+    return Math.max(1, this.limit - recent);
+  }
+
   private prune(account: string, now: number): number[] {
     const keep = this.windowMs + this.pauseMs;
     const times = (this.refusals.get(account) ?? []).filter(

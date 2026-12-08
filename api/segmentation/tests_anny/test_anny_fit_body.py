@@ -166,4 +166,3 @@ def test_the_skinning_kernel_cache_key_does_not_depend_on_the_hosts_cpu_features
     from anny_fit import body  # noqa: F401  # sets the flags on import
 
     assert "-march=native" not in warp.config.cpu_compiler_flags.split()
-

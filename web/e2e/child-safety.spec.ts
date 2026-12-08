@@ -258,19 +258,23 @@ test.describe("Child safety standards", () => {
     await page.goto(PATH);
     const main = page.locator("main");
     for (const line of [
-      "Choosing “I am 13 to 17” asks for a parent or guardian’s email and a tick on “I have asked my parent or guardian” before they can go on.",
-      "After a report, tap Block (followed by their name) when the Report sent sheet offers it.",
+      "If you are 13 to 17, a parent or guardian must agree before you can use Apparule.",
+      "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
+      "A parent or guardian who approved can withdraw it at any time from the same link. The account goes back to its Parent Approval screen, and a new link can go only to them.",
+      "The account stays on its Parent Approval screen, and a new link can be sent from there. After a decline, it can go only to the parent or guardian who declined.",
       "On a post in the feed, a story, or a Reel in the Reels tab:",
+      "Under a post or a Reel, or in a live stream’s chat:",
+      "On their profile, tap More (⋯) and choose Report Profile.",
       "In a chat, press and hold a message and choose Report.",
+      "On their profile, tap More (⋯) and choose Block (followed by their @handle).",
+      "After a report, tap Block (followed by their name) when the Report sent sheet offers it.",
+      "To unblock, open Settings, then Account and Data, Privacy and Consent and Blocked Accounts.",
       "Staff hide the post, Reel, comment or story, or suspend the account behind it.",
     ])
       await expect(main).toContainText(line);
     for (const gone of [
-      "Parent Approval",
-      "need a parent or guardian to agree",
-      "Blocked Accounts",
-      "Report Profile",
-      "live stream’s chat",
+      "asks for a parent or guardian’s email and a tick",
+      "group member",
       "end the live stream",
     ])
       await expect(main).not.toContainText(gone);
