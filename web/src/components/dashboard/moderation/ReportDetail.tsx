@@ -2,14 +2,18 @@
 
 // The open report (Figma Web 12): the reported look, the reporter context,
 // Hide, Suspend and Dismiss, then the audit trail. Once answered the buttons
-// give way to what was done.
+// give way to what was done. A message or conversation report shows its held
+// lines and the chat actions (ruling C115): remove the message or the picked
+// lines, restrict or suspend the sender or the picked member, and in a group
+// remove them.
 import clsx from "clsx";
 import { Check, User } from "lucide-react";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/format";
-import type { ModerationAction, Report } from "@/models";
+import type { ModerationAction, ModerationActionInput, Report } from "@/models";
 import { DialogAction } from "../vault/DialogAction";
+import { HeldMessages, MemberPicker, heldSenders } from "./HeldMessages";
 import {
   aftermath,
   auditTrail,
@@ -129,9 +133,113 @@ function actionsFor(report: Report): {
       return { hide: "Hide Comment", hideAction: "hide_post" };
     case "story":
       return { hide: "Hide Story", hideAction: "hide_story" };
+    case "event":
+      return { hide: "Hide Event", hideAction: "hide_event" };
+    case "live":
+      return { hide: "End Live Stream", hideAction: "cut_live" };
+    case "ad":
+      return { hide: "Pause Ad", hideAction: "pause_ad" };
     default:
       return { hide: null, hideAction: null };
   }
+}
+
+interface ChatAction {
+  key: string;
+  label: string;
+  action: ModerationAction;
+  input?: ModerationActionInput;
+  kind: "danger" | "secondary";
+  disabled: boolean;
+}
+
+/** The chat actions a message or conversation report offers, in order. */
+function chatActionsFor(
+  report: Report,
+  picked: ReadonlySet<string>,
+  member: string | null,
+): ChatAction[] | null {
+  if (report.subject_kind === "message") {
+    return [
+      {
+        key: "remove",
+        label: "Remove Message",
+        action: "remove_message",
+        kind: "danger",
+        disabled: false,
+      },
+      {
+        key: "restrict-7",
+        label: "Restrict for 7 Days",
+        action: "restrict_messaging",
+        input: { days: 7 },
+        kind: "secondary",
+        disabled: false,
+      },
+      {
+        key: "restrict-30",
+        label: "Restrict for 30 Days",
+        action: "restrict_messaging",
+        input: { days: 30 },
+        kind: "secondary",
+        disabled: false,
+      },
+      {
+        key: "suspend",
+        label: "Suspend Account",
+        action: "suspend_account",
+        kind: "secondary",
+        disabled: false,
+      },
+    ];
+  }
+  if (report.subject_kind !== "conversation") return null;
+  const account = member ?? undefined;
+  const actions: ChatAction[] = [
+    {
+      key: "remove",
+      label: "Remove Messages",
+      action: "remove_message",
+      input: { message_ids: [...picked] },
+      kind: "danger",
+      disabled: picked.size === 0,
+    },
+    {
+      key: "restrict-7",
+      label: "Restrict for 7 Days",
+      action: "restrict_messaging",
+      input: { days: 7, account },
+      kind: "secondary",
+      disabled: member === null,
+    },
+    {
+      key: "restrict-30",
+      label: "Restrict for 30 Days",
+      action: "restrict_messaging",
+      input: { days: 30, account },
+      kind: "secondary",
+      disabled: member === null,
+    },
+    {
+      key: "suspend",
+      label: "Suspend Account",
+      action: "suspend_account",
+      input: { account },
+      kind: "secondary",
+      disabled: member === null,
+    },
+  ];
+  if (report.preview?.conversation_kind === "group") {
+    actions.push({
+      key: "remove-member",
+      label: "Remove from Group",
+      action: "remove_member",
+      input: { account },
+      kind: "secondary",
+      disabled: member === null,
+    });
+  }
+  return actions;
 }
 
 export function ReportDetail({
@@ -139,21 +247,42 @@ export function ReportDetail({
   onAct,
 }: {
   report: Report;
-  onAct: (action: ModerationAction) => Promise<unknown>;
+  onAct: (
+    action: ModerationAction,
+    input?: ModerationActionInput,
+  ) => Promise<unknown>;
 }) {
-  const [pending, setPending] = useState<ModerationAction | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [member, setMember] = useState<string | null>(null);
   const { hide, hideAction } = actionsFor(report);
   const open = report.status === "open";
+  const held = report.preview?.messages ?? [];
+  const conversation = report.subject_kind === "conversation";
+  const chatActions = chatActionsFor(report, picked, member);
+  const members = conversation ? heldSenders(held) : [];
 
-  const run = async (action: ModerationAction) => {
+  const run = async (
+    key: string,
+    action: ModerationAction,
+    input?: ModerationActionInput,
+  ) => {
     if (pending) return;
-    setPending(action);
+    setPending(key);
     try {
-      await onAct(action);
+      await (input ? onAct(action, input) : onAct(action));
     } finally {
       setPending(null);
     }
   };
+
+  const toggle = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const suspendFirst = hide === null;
   const trail = auditTrail(report);
@@ -174,7 +303,53 @@ export function ReportDetail({
         <ContextRow title={authorLabel(report)} body={authorLine(report)} />
       </div>
 
-      {open ? (
+      {held.length > 0 ? (
+        <>
+          <SectionTitle>Held Messages</SectionTitle>
+          <HeldMessages
+            lines={held}
+            selected={open && conversation ? picked : undefined}
+            onToggle={open && conversation ? toggle : undefined}
+          />
+        </>
+      ) : null}
+      {open && members.length > 0 ? (
+        <>
+          <SectionTitle>Member to Act On</SectionTitle>
+          <MemberPicker members={members} picked={member} onPick={setMember} />
+        </>
+      ) : null}
+
+      {open && chatActions ? (
+        <div
+          data-testid="report-actions"
+          className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3"
+        >
+          {chatActions.map((a) => (
+            <DialogAction
+              key={a.key}
+              kind={a.kind}
+              loading={pending === a.key}
+              disabled={pending !== null || a.disabled}
+              onClick={() => void run(a.key, a.action, a.input)}
+            >
+              {a.label}
+            </DialogAction>
+          ))}
+          <button
+            type="button"
+            disabled={pending !== null}
+            onClick={() => void run("dismiss", "dismiss")}
+            className={clsx(
+              "col-span-2 h-11 cursor-pointer rounded-card px-6 text-body font-semibold text-accent-text min-[560px]:col-span-1",
+              "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
+              "disabled:cursor-not-allowed disabled:opacity-40",
+            )}
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : open ? (
         <div
           data-testid="report-actions"
           className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3"
@@ -184,7 +359,7 @@ export function ReportDetail({
               kind="danger"
               loading={pending === hideAction}
               disabled={pending !== null}
-              onClick={() => void run(hideAction)}
+              onClick={() => void run(hideAction, hideAction)}
             >
               {hide}
             </DialogAction>
@@ -193,14 +368,14 @@ export function ReportDetail({
             kind={suspendFirst ? "danger" : "secondary"}
             loading={pending === "suspend_account"}
             disabled={pending !== null}
-            onClick={() => void run("suspend_account")}
+            onClick={() => void run("suspend_account", "suspend_account")}
           >
             Suspend Account
           </DialogAction>
           <button
             type="button"
             disabled={pending !== null}
-            onClick={() => void run("dismiss")}
+            onClick={() => void run("dismiss", "dismiss")}
             className={clsx(
               "col-span-2 h-11 cursor-pointer rounded-card px-6 text-body font-semibold text-accent-text min-[560px]:col-span-1",
               "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",

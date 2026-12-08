@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useModeration } from "@/controllers/use-moderation";
-import type { ModerationAction } from "@/models";
+import type { ModerationAction, ModerationActionInput } from "@/models";
 import { StatePanel } from "../safety/StatePanel";
 import { useToasts } from "../toast-context";
 import {
@@ -41,10 +41,15 @@ export function ModerationView() {
   const picked = reports.find((r) => r.id === (param ?? answeredId)) ?? null;
   const shown = ready ? (picked ?? listed[0] ?? null) : null;
 
-  const onAct = async (action: ModerationAction) => {
+  const onAct = async (
+    action: ModerationAction,
+    input?: ModerationActionInput,
+  ) => {
     if (!shown) return;
     try {
-      const done = await act(shown.id, action);
+      const done = await (input
+        ? act(shown.id, action, input)
+        : act(shown.id, action));
       setAnsweredId(done.id);
       showToast({ kind: "success", message: actionPast(action, done) });
     } catch {

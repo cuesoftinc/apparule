@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   BlockedAccount,
   ModerationAction,
+  ModerationActionInput,
   Report,
   ReportReason,
   ReportSubjectKind,
@@ -164,8 +165,12 @@ export function useModeration() {
   }, [load]);
 
   const act = useCallback(
-    async (reportId: string, action: ModerationAction) => {
-      const actioned = await moderationRepo.act(reportId, action);
+    async (
+      reportId: string,
+      action: ModerationAction,
+      input?: ModerationActionInput,
+    ) => {
+      const actioned = await moderationRepo.act(reportId, action, input);
       // The row stays in the list and moves to the answered side (the audit
       // trail keeps what moderation did, dismissals included).
       setReports((prev) => prev.map((r) => (r.id === reportId ? actioned : r)));

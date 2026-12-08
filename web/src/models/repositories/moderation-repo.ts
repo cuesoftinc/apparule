@@ -3,6 +3,7 @@ import { apiFetch, type Page } from "@/lib/api";
 import type {
   BlockedAccount,
   ModerationAction,
+  ModerationActionInput,
   Report,
   ReportReason,
   ReportSubjectKind,
@@ -52,10 +53,14 @@ export const moderationRepo = {
     ),
 
   /** POST /api/v1/moderation/reports/{id}/action */
-  act: (reportId: string, action: ModerationAction) =>
+  act: (
+    reportId: string,
+    action: ModerationAction,
+    input: ModerationActionInput = {},
+  ) =>
     apiFetch<Report>(`/v1/moderation/reports/${reportId}/action`, {
       method: "POST",
-      json: { action },
+      json: { action, ...input },
     }),
 
   /** GET /api/v1/posts/{id}/review — the owner of a held post only. */

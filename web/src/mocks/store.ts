@@ -15,6 +15,7 @@ import type {
   EarningsEntry,
   MeasurementSession,
   ModerationAction,
+  ModerationActionInput,
   Notification,
   NotificationKind,
   NotificationPrefs,
@@ -2761,6 +2762,7 @@ export class MockStore {
     reportId: string,
     moderatorUsername: string,
     action: ModerationAction,
+    input: ModerationActionInput = {},
   ): Report {
     const moderator = this.requireStaff(moderatorUsername);
     const report = this.reports.find((r) => r.id === reportId);
@@ -2768,6 +2770,37 @@ export class MockStore {
     if (report.status !== "open") {
       throw new MockApiError("already_actioned", "Already actioned", 409);
     }
+    const conversation = report.subject_kind === "conversation";
+    if (
+      (action === "remove_message" &&
+        !["message", "conversation"].includes(report.subject_kind)) ||
+      (action === "remove_member" && !conversation) ||
+      (conversation &&
+        action === "remove_message" &&
+        !input.message_ids?.length) ||
+      (conversation &&
+        ["restrict_messaging", "suspend_account", "remove_member"].includes(
+          action,
+        ) &&
+        !input.account)
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "that action does not apply to this report",
+        422,
+      );
+    }
+    if (action === "remove_message") {
+      const ids = conversation ? input.message_ids! : [report.subject_id];
+      for (const m of this.chat.messages) {
+        if (!ids.includes(m.id)) continue;
+        m.deleted = true;
+        m.body = null;
+        delete m.image_url;
+        delete m.shared_ref;
+      }
+    }
+    if (action === "restrict_messaging") report.action_days = input.days;
     if (action === "hide_post" && report.subject_kind === "post") {
       this.posts = this.posts.filter((p) => p.id !== report.subject_id);
     }
