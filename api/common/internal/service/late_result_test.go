@@ -17,7 +17,8 @@ import (
 // A capture result that lands long after common stopped waiting for segmentation (segmentation settles common after it publishes,
 // so common's settle drains it) still reaches the session the phone reads, through every captures pass before ProcessingFail; a
 // fit that kept failing ends the session failed with pipeline_error, which the phone reads as a capture it can send again. Past
-// ProcessingFail the pass has failed the session and the late result changes nothing, which is why segmentation settles common.
+// ProcessingFail the pass fails the session with pipeline_busy, and a result that lands after that still reaches it: the phone, which
+// keeps a session it stopped waiting for, reads it when the person continues.
 func TestALateCaptureResultReachesTheSessionThePhoneReads(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
@@ -66,20 +67,23 @@ func TestALateCaptureResultReachesTheSessionThePhoneReads(t *testing.T) {
 
 	measuredP, measured := processing(1)
 	failedP, failed := processing(2)
-	lostP, lost := processing(3)
+	lateP, late := processing(3)
 	age(measured, 170*time.Second)
 	age(failed, 170*time.Second)
-	age(lost, 190*time.Second)
+	age(late, 190*time.Second)
 	if err := pass.Captures(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if s := read(measuredP, measured); s.Status != "processing" {
 		t.Fatalf("a capture asked 170 s ago is still waited for: %s", s.Status)
 	}
+	if s := read(lateP, late); s.Status != "failed" || s.ErrorCode == nil || *s.ErrorCode != "pipeline_busy" {
+		t.Fatalf("past ProcessingFail the pass fails the session with pipeline_busy: %+v", s)
+	}
 
 	e.deliverAs(t, kafka.EventCaptureMeasured, measured+":1", result(measured, "measured"), e.s.OnCaptureMeasured)
 	e.deliverAs(t, kafka.EventCaptureMeasured, failed+":1", result(failed, "failed"), e.s.OnCaptureMeasured)
-	e.deliverAs(t, kafka.EventCaptureMeasured, lost+":1", result(lost, "measured"), e.s.OnCaptureMeasured)
+	e.deliverAs(t, kafka.EventCaptureMeasured, late+":1", result(late, "measured"), e.s.OnCaptureMeasured)
 
 	if s := read(measuredP, measured); s.Status != "pending_save" || s.Method != "anny_fit_v1" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
 		t.Fatalf("the late result must reach the session the phone polls: %+v", s)
@@ -87,7 +91,7 @@ func TestALateCaptureResultReachesTheSessionThePhoneReads(t *testing.T) {
 	if s := read(failedP, failed); s.Status != "failed" || s.ErrorCode == nil || *s.ErrorCode != "pipeline_error" || len(s.Measurements) != 0 {
 		t.Fatalf("a fit that kept failing must end the session failed with pipeline_error: %+v", s)
 	}
-	if s := read(lostP, lost); s.Status != "failed" || s.ErrorCode == nil || *s.ErrorCode != "pipeline_busy" || len(s.Measurements) != 0 {
-		t.Fatalf("past ProcessingFail the pass fails the session and a later result changes nothing: %+v", s)
+	if s := read(lateP, late); s.Status != "pending_save" || s.ErrorCode != nil || s.Method != "anny_fit_v1" || len(s.Measurements) != 2 {
+		t.Fatalf("a result that lands after the pass failed the session with pipeline_busy must still reach it: %+v", s)
 	}
 }
