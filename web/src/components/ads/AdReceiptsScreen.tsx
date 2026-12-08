@@ -9,7 +9,7 @@ import { currencySymbol } from "@/lib/format";
 import { PageToolbar } from "@/components/dashboard/page-scaffold";
 import { AdsBody, AdsPage, AdsState } from "./AdsPage";
 import { AdsStateMessage } from "./AdsStateMessage";
-import { ReceiptsSkeleton } from "./AdsSkeleton";
+import { ReceiptChipsSkeleton, ReceiptsSkeleton } from "./AdsSkeleton";
 import { ChoiceChip } from "./ChoiceChip";
 import { ReceiptRow, ReceiptTableHead } from "./ReceiptRow";
 import { CURRENCY_NAMES } from "./ads-format";
@@ -29,6 +29,9 @@ export function AdReceiptsScreen() {
   if (state.status === "loading") {
     return (
       <AdsPage testId="ad-receipts" state="loading" {...page}>
+        <PageToolbar className="md:mt-4">
+          <ReceiptChipsSkeleton />
+        </PageToolbar>
         <AdsBody wide>
           <ReceiptsSkeleton />
         </AdsBody>

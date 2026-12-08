@@ -315,6 +315,32 @@ test.describe("loading mirrors the loaded page", () => {
     );
   });
 
+  for (const width of [1440, 834] as const) {
+    test(`${width}: Ad Receipts (a table from 1024, a list under it)`, async ({
+      page,
+    }) => {
+      await size(page, width);
+      await signIn(page, DESIGNER);
+      await page.goto("/dashboard/ads/receipts");
+      const rows = page.getByTestId("receipt-row");
+      await expect(rows.first()).toBeVisible();
+      const loaded = await rows.evaluateAll((els) =>
+        els.slice(0, 3).map((el) => {
+          const b = el.getBoundingClientRect();
+          return [Math.round(b.left), Math.round(b.top), Math.round(b.height)];
+        }),
+      );
+      await hang(page, "**/api/mock/v1/ads/receipts*");
+      await page.reload();
+      await expect(page.getByTestId("receipts-skeleton")).toBeVisible();
+      const bones = await blocks(
+        page,
+        "[data-testid=receipts-skeleton] > div:last-child",
+      );
+      expect(bones.slice(0, 3)).toEqual(loaded);
+    });
+  }
+
   test("1440: Earnings", async ({ page }) => {
     await size(page, 1440);
     await signIn(page, DESIGNER);

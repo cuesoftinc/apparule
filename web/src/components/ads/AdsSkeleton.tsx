@@ -178,20 +178,53 @@ export function FormSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
+/** The receipts' currency chips while they load, in the toolbar's place. */
+export function ReceiptChipsSkeleton() {
+  return (
+    <div className="mt-2 flex gap-2 px-3 md:mt-0 md:px-0" aria-hidden>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Bone key={i} className="h-8 w-12 rounded-pill" />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The receipts while they load, row for row as ReceiptRow draws them: a
+ * list under 1024, the table with its heading line from 1024.
+ */
 export function ReceiptsSkeleton() {
   return (
     <div
       role="status"
       aria-busy="true"
       aria-label="Loading receipts"
-      className="flex flex-col gap-4"
+      data-testid="receipts-skeleton"
+      className="flex flex-col"
     >
-      <div className="flex gap-2" aria-hidden>
+      <div aria-hidden className="hidden border-b border-border pb-2 lg:block">
+        <LineBone line="h-[18px]" bone="w-24" />
+      </div>
+      <div
+        aria-hidden
+        className="mt-4 flex flex-col gap-1 md:-mx-3 md:mt-0 lg:mx-0 lg:gap-0"
+      >
         {[0, 1, 2, 3, 4].map((i) => (
-          <Bone key={i} className="h-8 w-12 rounded-pill" />
+          <div
+            key={i}
+            className="flex items-center gap-3 px-3 py-2 lg:border-b lg:border-border lg:px-0 lg:py-3"
+          >
+            <Bone className="size-10 shrink-0 rounded-pill" />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <LineBone line="h-5" bone="w-40" />
+              <span className="lg:hidden">
+                <LineBone line="h-4" bone="w-56" />
+              </span>
+            </div>
+            <LineBone line="h-5" bone="w-20" />
+          </div>
         ))}
       </div>
-      <CampaignRowsSkeleton />
     </div>
   );
 }
