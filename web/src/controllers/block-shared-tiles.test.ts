@@ -94,9 +94,9 @@ describe("content that re-reads on a block", () => {
 
   it("a profile's Reposts and Reels tabs drop the blocked designer's tiles", async () => {
     const tiles = (tab: "reposts" | "reels") =>
-      renderHook(() => useProfileTiles("ada.okafor", tab, true));
+      renderHook(() => useProfileTiles("ada.okafor", tab, true)).result;
     const ids = (r: ReturnType<typeof tiles>) => {
-      const s = r.result.current.state;
+      const s = r.current.state;
       return s.status === "ready" ? s.tiles.map((t) => t.id) : null;
     };
     const reposted = tiles("reposts");

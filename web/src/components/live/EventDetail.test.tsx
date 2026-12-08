@@ -215,9 +215,13 @@ describe("EventDetail", () => {
     setup(ready(e));
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
-    await userEvent.click(screen.getByRole("button", { name: "Submit Report" }));
     await userEvent.click(
-      await screen.findByRole("button", { name: `Block ${e.host.display_name}` }),
+      screen.getByRole("button", { name: "Submit Report" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: `Block ${e.host.display_name}`,
+      }),
     );
     await userEvent.click(
       within(
@@ -225,8 +229,13 @@ describe("EventDetail", () => {
       ).getByRole("button", { name: `Block ${e.host.display_name}` }),
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/events"));
-    expect(block).toHaveBeenCalledWith(e.host.username, { kind: "event", id: e.id });
-    expect(await screen.findByText(`You blocked @${e.host.username}`)).toBeInTheDocument();
+    expect(block).toHaveBeenCalledWith(e.host.username, {
+      kind: "event",
+      id: e.id,
+    });
+    expect(
+      await screen.findByText(`You blocked @${e.host.username}`),
+    ).toBeInTheDocument();
   });
 
   it("the back link on the cover leaves for the list", () => {
