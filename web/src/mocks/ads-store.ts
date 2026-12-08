@@ -18,6 +18,8 @@ import type {
 } from "@/models/entities/ads";
 import type { Page } from "@/lib/api";
 import { adVat } from "@/lib/ads-vat";
+import { currencyOfCountry } from "@/models/entities/reference";
+import { MOCK_COUNTRIES } from "./countries";
 import { MockApiError } from "./http";
 import { getStore } from "./store";
 
@@ -323,17 +325,28 @@ export class AdsStore {
 
   /**
    * Like the API: the card in the currency asked for, `422
-   * currency_unsupported` for one ads are not sold in, and with no currency
-   * a card that names none and lists the currencies to pick (none assumed).
+   * currency_unsupported` for one ads are not sold in. With no currency, the
+   * card is in the profile country's currency, else that of [region], when
+   * ads are priced in it; otherwise it names none and lists the currencies to
+   * pick (none assumed).
    */
-  rateCard(username: string, currency?: string): AdRateCard {
-    this.advertiser(username);
+  rateCard(
+    username: string,
+    currency?: string,
+    region?: string | null,
+  ): AdRateCard {
+    const account = this.advertiser(username);
     const supported_currencies = Object.entries(RATES).map(([c, v]) => ({
       currency: c,
       provider: v.provider,
       available: v.available,
     }));
-    const code = (currency ?? "").trim().toUpperCase();
+    const code =
+      (currency ?? "").trim().toUpperCase() ||
+      ([account.profile_location?.country, region]
+        .map((place) => currencyOfCountry(MOCK_COUNTRIES, place))
+        .find((c): c is string => c !== null && c in RATES) ??
+        "");
     if (!code) {
       return {
         currency: "",
