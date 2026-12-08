@@ -1,6 +1,7 @@
 import 'dart:ui' show Size;
 
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
@@ -8,7 +9,7 @@ import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/widgets.dart' show EdgeInsets, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/boot_app.dart';
@@ -124,7 +125,7 @@ final List<_Page> _pages = <_Page>[
     camera: () => CameraServiceFake(permissionDenied: true),
     patches: false,
   ),
-  const _Page('composer', '/create/post', designer: true, patches: false),
+  const _Page('composer', '/create/post', designer: true),
   const _Page('story capture', '/create/story'),
   _Page(
     'story camera denied',
@@ -245,6 +246,25 @@ void main() {
             await expectNoBlankArea(tester, reason: page.name);
           }
         });
+
+        if (page.name == 'story edit' && size.size.width > size.size.height) {
+          // Landscape (Figma 1024:40666): the edit controls sit inside the
+          // 9:16 card, never at the far window edges.
+          _ipad('story edit controls sit inside the card', (tester) async {
+            await _open(tester, page, size.size);
+            final card = CameraWindowLayout.of(size.size, EdgeInsets.zero).card;
+            for (final label in <String>['Post story', 'Close']) {
+              final found = find.bySemanticsLabel(label);
+              expect(found, findsWidgets, reason: label);
+              final at = tester.getCenter(found.first);
+              expect(
+                card.inflate(1).contains(at),
+                isTrue,
+                reason: '$label at $at, outside the card $card',
+              );
+            }
+          });
+        }
 
         _ipad('${page.name} lays out at 2x text', (tester) async {
           await _open(tester, page, size.size, textScale: 2);
