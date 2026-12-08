@@ -2,7 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'dart:math' as math;
 
-import 'package:apparule/src/core/data/signed_in_username.dart';
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -11,15 +11,21 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
-import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/feed/domain/comment.dart';
+import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,14 +41,27 @@ const List<String> _reactions = <String>[
   '🙌',
 ];
 
+/// Who posted a Reel, by its id, for the Author tag on their comments; null
+/// when the Reel cannot be read.
+// ignore: specify_nonobvious_property_types
+final reelDesignerProvider = FutureProvider.autoDispose.family<String?, String>(
+  (ref, id) => ref
+      .watch(reelRepositoryProvider)
+      .reel(id)
+      .then<String?>((reel) => reel.designer)
+      .catchError((Object _) => null),
+);
+
 /// Opens the Figma `Comments Sheet` (Context Reels, 539:51744) over the Reel
 /// [reelId]: a 605 dp dark sheet with the handle, the title, the comment
 /// list, the eight quick reactions and the composer. Both platforms centre
-/// the title; Android has the taller handle row.
+/// the title; Android has the taller handle row. [onCommented] runs after
+/// each comment the viewer posts.
 Future<void> showReelCommentsSheet(
   BuildContext context, {
   required String reelId,
   required DateTime now,
+  VoidCallback? onCommented,
 }) {
   // From medium windows up the sheet is a centred card on the window-wide
   // host, its scrim dimming the rail too.
@@ -51,7 +70,11 @@ Future<void> showReelCommentsSheet(
       context,
       (_) => Theme(
         data: AppTheme.dark(),
-        child: ReelCommentsSheet(reelId: reelId, now: now),
+        child: ReelCommentsSheet(
+          reelId: reelId,
+          now: now,
+          onCommented: onCommented,
+        ),
       ),
     );
   }
@@ -63,7 +86,11 @@ Future<void> showReelCommentsSheet(
     barrierColor: kModalDim,
     builder: (_) => Theme(
       data: AppTheme.dark(),
-      child: ReelCommentsSheet(reelId: reelId, now: now),
+      child: ReelCommentsSheet(
+        reelId: reelId,
+        now: now,
+        onCommented: onCommented,
+      ),
     ),
   );
 }
@@ -75,11 +102,15 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
     required this.now,
     this.platform,
     this.panel = false,
+    this.onCommented,
     super.key,
   });
 
   final String reelId;
   final DateTime now;
+
+  /// Runs after each comment the viewer posts (the Reel's count moved).
+  final VoidCallback? onCommented;
 
   /// Drawn beside the player on an expanded window, not as a sheet.
   final bool panel;
@@ -91,15 +122,16 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
 
 class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
   final TextEditingController _text = TextEditingController();
-  final List<CommentLine> _mine = <CommentLine>[];
+  final FocusNode _focus = FocusNode();
   double _drag = 0;
 
-  CommentsSubject get _subject =>
-      CommentsSubject(CommentsSubjectKind.reel, widget.reelId);
+  /// Armed reply target: the composer posts under this parent.
+  PostComment? _replyTo;
 
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -114,25 +146,39 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     }
   }
 
-  void _send() {
-    final body = _text.text.trim();
-    if (body.isEmpty) return;
-    setState(() {
-      _mine.add(
-        CommentLine(
-          id: 'mine-${_mine.length}',
-          // The signed-in account, never the sample persona: the line is
-          // the person's own, so it offers no Report.
-          username: ref.read(signedInUsernameProvider).value ?? '',
-          name: 'You',
-          avatar: null,
-          text: body,
-          at: widget.now,
-          likes: 0,
-        ),
-      );
-      _text.clear();
-    });
+  /// Posts the composer through `POST /posts/{id}/comments`; it clears only
+  /// after the server took it.
+  Future<void> _send() async {
+    if (_text.text.trim().isEmpty) return;
+    final body = _text.text;
+    // Replies to replies thread under the top-level parent.
+    final parentId = _replyTo?.parentId ?? _replyTo?.id;
+    final ok = await runAction(
+      context,
+      () => ref
+          .read(commentsViewModelProvider(widget.reelId).notifier)
+          .addComment(body, parentId: parentId),
+    );
+    if (!ok || !mounted) return;
+    _text.clear();
+    setState(() => _replyTo = null);
+    widget.onCommented?.call();
+  }
+
+  void _armReply(PostComment comment) {
+    setState(() => _replyTo = comment);
+    _text.text = '@${comment.author.username} ';
+    _text.selection = TextSelection.collapsed(offset: _text.text.length);
+    _focus.requestFocus();
+  }
+
+  /// Opens a commenter's profile; the sheet closes first, the panel stays.
+  void _openProfile(String username) {
+    final router = GoRouter.of(context);
+    if (!widget.panel) Navigator.of(context).pop();
+    unawaited(
+      router.push<void>(PublicProfileRoute(username: username).location),
+    );
   }
 
   @override
@@ -142,8 +188,9 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context, widget.platform).isIos;
     final media = MediaQuery.of(context);
-    final comments = ref.watch(commentsForProvider(_subject));
-    final lines = comments.value;
+    final state = ref.watch(commentsViewModelProvider(widget.reelId));
+    final comments = threadComments(state.value ?? const <PostComment>[]);
+    final author = ref.watch(reelDesignerProvider(widget.reelId)).value;
     final height = media.size.height * 0.85 < 605
         ? media.size.height * 0.85
         : 605.0;
@@ -225,21 +272,20 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                 ),
               ],
               Expanded(
-                child: switch (comments) {
-                  AsyncValue(:final value?)
-                      when value.isEmpty && _mine.isEmpty =>
-                    Center(
-                      child: StateMessage(
-                        kind: StateMessageKind.empty,
-                        icon: EmptyStateKind.comments.icon,
-                        title: EmptyStateKind.comments.title,
-                        body: EmptyStateKind.comments.body,
-                      ),
+                child: switch (state) {
+                  AsyncValue(hasValue: true) when comments.isEmpty => Center(
+                    child: StateMessage(
+                      kind: StateMessageKind.empty,
+                      icon: EmptyStateKind.comments.icon,
+                      title: EmptyStateKind.comments.title,
+                      body: EmptyStateKind.comments.body,
                     ),
-                  AsyncValue(:final value?) => _list(context, <CommentLine>[
-                    ...value,
-                    ..._mine,
-                  ]),
+                  ),
+                  AsyncValue(hasValue: true) => _list(
+                    context,
+                    comments,
+                    author,
+                  ),
                   AsyncError() => Center(
                     child: StateMessage(
                       kind: StateMessageKind.error,
@@ -247,14 +293,15 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                       title: l10n.reelsCommentsError,
                       body: l10n.reelsErrorBody,
                       actionLabel: l10n.homeTryAgain,
-                      onAction: () =>
-                          ref.invalidate(commentsForProvider(_subject)),
+                      onAction: () => ref.invalidate(
+                        commentsViewModelProvider(widget.reelId),
+                      ),
                     ),
                   ),
                   _ => const _CommentsLoading(),
                 },
               ),
-              if (lines != null && (lines.isNotEmpty || _mine.isNotEmpty))
+              if (state.hasValue && comments.isNotEmpty)
                 SizedBox(
                   height: 52,
                   child: Padding(
@@ -273,7 +320,37 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                     ),
                   ),
                 ),
-              _Composer(controller: _text, onSend: _send),
+              if (_replyTo case final replyTo?)
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: AppSpaceTokens.s16,
+                    right: AppSpaceTokens.s4,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          l10n.commentsReplyingTo(replyTo.author.username),
+                          style: type.caption.copyWith(
+                            color: colors.textOnMediaSoft,
+                          ),
+                        ),
+                      ),
+                      AppIconButton(
+                        icon: LucideIcons.x,
+                        plain: true,
+                        size: AppIconButtonSize.s,
+                        semanticLabel: l10n.commentsCancelReply,
+                        onPressed: () => setState(() => _replyTo = null),
+                      ),
+                    ],
+                  ),
+                ),
+              _Composer(
+                controller: _text,
+                focusNode: _focus,
+                onSend: () => unawaited(_send()),
+              ),
               SizedBox(height: headless ? 0 : bottomPad),
             ],
           ),
@@ -282,31 +359,52 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     );
   }
 
-  Widget _list(BuildContext context, List<CommentLine> rows) {
+  Widget _list(
+    BuildContext context,
+    List<PostComment> comments,
+    String? author,
+  ) {
+    final l10n = context.l10n;
     return ListView.builder(
       padding: EdgeInsets.zero,
-      itemCount: rows.length,
+      itemCount: comments.length,
       itemBuilder: (context, i) {
-        final row = rows[i];
+        final comment = comments[i];
+        final username = comment.author.username;
         return CommentRow(
-          name: row.name,
-          image: row.avatar,
-          text: row.text,
-          age: formatAgo(row.at, now: widget.now),
+          key: ValueKey<String>(comment.id),
+          name: username,
+          image: seedMediaImageOrNull(comment.author.avatarUrl),
+          text: comment.body,
+          age: formatAgo(comment.createdAt, now: widget.now),
           surface: CommentSurface.reels,
-          // A line the person just sent is their own: no Report on it.
-          onLongPress: _mine.contains(row)
-              ? null
-              : () => unawaited(
-                  reportComment(context, id: row.id, author: row.username),
-                ),
-          kind: row.isAuthor
+          kind: username == author
               ? CommentKind.author
-              : row.parentId == null
+              : comment.parentId == null
               ? CommentKind.comment
               : CommentKind.reply,
-          indent: row.parentId != null,
-          likeCount: row.likes == 0 ? null : formatCount(row.likes),
+          indent: comment.parentId != null,
+          authorLabel: l10n.commentsAuthorTag,
+          replyText: l10n.commentsReply,
+          replyLabel: l10n.commentsReplyLabel(username),
+          profileLabel: l10n.feedViewProfile(username),
+          liked: comment.liked,
+          likeCount: comment.likeCount > 0
+              ? formatCount(comment.likeCount)
+              : null,
+          onAuthor: () => _openProfile(username),
+          onLongPress: () => unawaited(
+            reportComment(context, id: comment.id, author: username),
+          ),
+          onReply: () => _armReply(comment),
+          onLike: () => unawaited(
+            runAction(
+              context,
+              () => ref
+                  .read(commentsViewModelProvider(widget.reelId).notifier)
+                  .toggleCommentLike(comment.id),
+            ),
+          ),
         );
       },
     );
@@ -358,9 +456,14 @@ class _LoadingRow extends StatelessWidget {
 
 /// The composer: the viewer's avatar, a 44 dp pill field and Send.
 class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.onSend});
+  const _Composer({
+    required this.controller,
+    required this.focusNode,
+    required this.onSend,
+  });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final VoidCallback onSend;
 
   @override
@@ -395,6 +498,7 @@ class _Composer extends StatelessWidget {
                 ),
                 child: TextField(
                   controller: controller,
+                  focusNode: focusNode,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => onSend(),
                   cursorColor: colors.accentDefault,

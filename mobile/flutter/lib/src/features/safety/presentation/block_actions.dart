@@ -1,11 +1,9 @@
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
@@ -30,8 +28,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// screen at once (the server drops them) and come back after Unblock.
 ///
 /// DECLARED fan-out, block and unblock alike:
-///   · the Home feed and rail, every Home list tab and the story tray,
-///   · the curated feeds, Explore and the Discover Reels,
+///   · every Home list tab and the story tray,
+///   · Explore and the Discover Reels,
 ///   · Reels (every tab),
 ///   · every post detail, comment list and comment sheet,
 ///   · the story groups and an own story's viewers,
@@ -72,10 +70,8 @@ class BlockActions extends Notifier<void> {
 
   void _fanOut() {
     ref
-      ..invalidate(homeFeedViewModelProvider)
       ..invalidate(homeFeedListProvider)
       ..invalidate(homeStoryTrayProvider)
-      ..invalidate(curatedFeedViewModelProvider)
       ..invalidate(exploreViewModelProvider)
       ..invalidate(discoverReelsProvider)
       ..invalidate(reelsListProvider)

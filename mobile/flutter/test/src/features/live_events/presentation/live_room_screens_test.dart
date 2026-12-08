@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
-import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
@@ -22,8 +22,10 @@ import 'package:apparule/src/features/live_events/presentation/go_live_summary_s
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -32,7 +34,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/in_memory_persistence.dart';
 import '../../../../helpers/reduced_motion.dart';
+import '../../../../helpers/stub_dio.dart';
 import 'live_stubs.dart';
+
+/// An API that answers `GET /me` with [me] and nothing else.
+Dio _meServer(Map<String, Object?> me) =>
+    Dio()
+      ..httpClientAdapter = StubAdapter(
+        (options, _) => options.path == '/api/v1/me'
+            ? stubJson(200, me)
+            : stubJson(404, <String, Object?>{}),
+      );
 
 /// What the stub video builder saw.
 class _Video {
@@ -69,6 +81,7 @@ Future<_Rig> _pump(
   bool settle = true,
   Duration poll = Duration.zero,
   SafetyRepositoryFake? safety,
+  Map<String, Object?>? me,
   List<Override> overrides = const <Override>[],
   bool pushed = false,
 }) async {
@@ -108,6 +121,8 @@ Future<_Rig> _pump(
   final container = ProviderContainer(
     overrides: <Override>[
       ...fakeRepositoryOverrides(
+        // A signed-in [me] reads the real viewer from `/me`, not the persona.
+        apiAuth: me != null,
         persistenceService: InMemoryPersistenceService(),
         liveRepository: stubLive,
         eventRepository: stubEvents,
@@ -121,6 +136,7 @@ Future<_Rig> _pump(
         ),
       ),
       liveRoomPollProvider.overrideWithValue(poll),
+      if (me != null) apiClientProvider.overrideWithValue(_meServer(me)),
       ...overrides,
       liveVideoBuilderProvider.overrideWithValue((
         context, {
@@ -342,7 +358,13 @@ void main() {
         live: live,
         safety: safety,
         overrides: <Override>[
-          signedInUsernameProvider.overrideWith((ref) async => 'ada.real'),
+          signedInViewerProvider.overrideWith(
+            (ref) async => const SignedInViewer(
+              id: 'acc-ada',
+              username: 'ada.real',
+              displayName: 'Ada Real',
+            ),
+          ),
         ],
       );
       // The own line carries no long press at all: no control that does
@@ -383,6 +405,24 @@ void main() {
       await tester.longPress(find.text('Welcome in'));
       await tester.pumpAndSettle();
       expect(find.text('Report Comment'), findsNothing);
+    });
+
+    testWidgets('a host watching their own stream gets no Report control', (
+      tester,
+    ) async {
+      final live = StubLive()..streams = <LiveStream>[aStream('s1')];
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        me: <String, Object?>{
+          'id': 'acc-zainab',
+          'username': 'zainab',
+          'display_name': 'Atelier Zainab',
+        },
+      );
+      expect(find.text('Ankara Fittings Live'), findsOneWidget);
+      expect(find.bySemanticsLabel('More'), findsNothing);
     });
 
     testWidgets('a reaction is sent to the engine', (tester) async {
@@ -526,6 +566,83 @@ void main() {
       await _pump(tester, const GoLiveScreen(), designer: false);
       expect(find.text('Live is for designers'), findsOneWidget);
       expect(find.text('Go Live'), findsOneWidget);
+    });
+
+    // The API's whole rule (live.go): a designer aged 18 and over; an account
+    // with no band is held to the under-18 rules.
+    for (final band in <String?>['13_17', null]) {
+      testWidgets('a designer with age band $band is told why before setup', (
+        tester,
+      ) async {
+        final live = StubLive();
+        await _pump(
+          tester,
+          const GoLiveScreen(),
+          live: live,
+          me: <String, Object?>{
+            'id': 'acc-zainab',
+            'username': 'zainab',
+            'designer': <String, Object?>{'enabled': true},
+            'age_band': band,
+          },
+        );
+        expect(find.text('Live is for designers'), findsOneWidget);
+        expect(find.byType(EditableText), findsNothing);
+        expect(live.calls.where((c) => c.startsWith('goLive')), isEmpty);
+      });
+    }
+
+    testWidgets('an adult designer from /me reaches the setup', (tester) async {
+      await _pump(
+        tester,
+        const GoLiveScreen(),
+        me: <String, Object?>{
+          'id': 'acc-zainab',
+          'username': 'zainab',
+          'designer': <String, Object?>{'enabled': true},
+          'age_band': '18_plus',
+        },
+      );
+      expect(find.text('Live is for designers'), findsNothing);
+      expect(find.byType(EditableText), findsWidgets);
+    });
+
+    // live.go checkLiveHost: staff host without a band, but only as designers.
+    for (final band in <String?>['13_17', null]) {
+      testWidgets('a staff designer with age band $band reaches the setup', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          const GoLiveScreen(),
+          me: <String, Object?>{
+            'id': 'acc-zainab',
+            'username': 'zainab',
+            'designer': <String, Object?>{'enabled': true},
+            'age_band': band,
+            'is_staff': true,
+          },
+        );
+        expect(find.text('Live is for designers'), findsNothing);
+        expect(find.byType(EditableText), findsWidgets);
+      });
+    }
+
+    testWidgets('a staff account with no designer profile is told why', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const GoLiveScreen(),
+        me: <String, Object?>{
+          'id': 'acc-staff',
+          'username': 'staff',
+          'age_band': '18_plus',
+          'is_staff': true,
+        },
+      );
+      expect(find.text('Live is for designers'), findsOneWidget);
+      expect(find.byType(EditableText), findsNothing);
     });
 
     testWidgets('a designer previews, names the live and opens the channel', (

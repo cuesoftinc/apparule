@@ -39,11 +39,11 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
     render(<MarketingFooter />);
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute(
       "href",
-      "https://privacy.cuesoft.io",
+      "https://privacy.cuesoft.io/apparule/",
     );
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute(
       "href",
-      "https://terms.cuesoft.io",
+      "https://terms.cuesoft.io/apparule/",
     );
     expect(screen.getByRole("link", { name: "Status" })).toHaveAttribute(
       "href",

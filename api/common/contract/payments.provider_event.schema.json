@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/payments.provider_event.schema.json",
   "title": "apparule.payments.provider_event",
-  "description": "common (outbox) -> commerce, on cuelabs.requests. A Paystack (or, from L22, Stripe) webhook whose signature common verified and whose raw body it stored (S-12). common attaches the order the reference points at (a lookup, not a decision); commerce decides whether the event settles it. Key: provider event id.",
+  "description": "common (outbox) -> commerce, on cuelabs.requests. A Paystack (or, from L22, Stripe) webhook whose signature common verified and whose money fields it stored (S-12). common attaches the order the reference points at (a lookup, not a decision); commerce decides whether the event settles it. Key: provider event id.",
   "type": "object",
   "required": ["provider_event_id", "provider", "event", "received_at", "payload"],
   "additionalProperties": false,
@@ -11,7 +11,7 @@
     "provider": { "enum": ["paystack", "stripe"], "description": "stripe is L22's (C37); ad charges in a Stripe-only currency wait for it." },
     "event": { "type": "string", "minLength": 1, "description": "Paystack's event name, e.g. charge.success, transfer.success, transfer.failed, refund.processed." },
     "received_at": { "type": "string", "format": "date-time" },
-    "payload": { "type": "object", "description": "Paystack's `data` object, as received; for a Stripe ad charge, the paid Checkout Session as {id, status, reference, amount, currency, domain, provider_ref}." },
+    "payload": { "type": "object", "description": "Paystack's `data` object cut to the fields money reads, {id, status, reference, amount, currency, domain, transfer_code}, with nothing that names the payer (repository.ProviderEventFields); for a Stripe charge, the paid Checkout Session as {id, status, reference, amount, currency, domain, provider_ref}." },
     "ad_charge": {
       "type": ["object", "null"],
       "description": "The ad charge whose adc_ reference matches payload.reference, or null. Set instead of `order` for an ad: commerce settles it only against the amount and currency the checkout was started with.",

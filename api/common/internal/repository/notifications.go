@@ -31,10 +31,18 @@ type NewNotification struct {
 func InsertNotification(ctx context.Context, tx pgx.Tx, n NewNotification) (string, time.Time, error) {
 	var id string
 	var at time.Time
-	err := tx.QueryRow(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text, actor, thumb_key)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, created_at`,
-		n.AccountID, n.Kind, n.PayloadRef, n.Text, jsonOrNil(n.Actor), n.ThumbKey).Scan(&id, &at)
+	err := tx.QueryRow(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text, actor, thumb_key, actor_account_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, created_at`,
+		n.AccountID, n.Kind, n.PayloadRef, n.Text, jsonOrNil(n.Actor), n.ThumbKey, actorAccount(n.Actor)).Scan(&id, &at)
 	return id, at, err
+}
+
+// actorAccount is the actor's account id for its column, nil without an actor.
+func actorAccount(a *model.Actor) any {
+	if a == nil || a.AccountID == "" {
+		return nil
+	}
+	return a.AccountID
 }
 
 func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, offset, limit int) ([]model.Notification, error) {

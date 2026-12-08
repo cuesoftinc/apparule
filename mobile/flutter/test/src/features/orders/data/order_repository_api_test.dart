@@ -23,6 +23,7 @@ Map<String, dynamic> _order({
   'notes': 'Hem at the knee',
   'budget_cents': 4000000,
   'quote_cents': 4000000,
+  'currency': 'NGN',
   'due_at': '2026-12-20T00:00:00Z',
   'post': {'id': 'p-1', 'caption': 'Ankara gown', 'thumb_url': 'https://x/y'},
   'customer': {'id': customer, 'username': 'temi'},
@@ -167,6 +168,28 @@ void main() {
     final order = await build().order('r-1');
 
     expect(order.viewerRole, OrderRole.designer);
+  });
+
+  test('an order names no currency the server did not name', () {
+    final order = orderFromJson(
+      {..._order()}..remove('currency'),
+      OrderRole.designer,
+    );
+
+    expect(order.currency, isEmpty);
+  });
+
+  test('an erased measurement copy reads with no method, date or values', () {
+    final order = orderFromJson({
+      ..._order(),
+      'snapshot': {
+        'values': {'measurements': <Object>[]},
+      },
+    }, OrderRole.designer);
+
+    expect(order.snapshot.measurements, isEmpty);
+    expect(order.snapshot.measuredAt, isNull);
+    expect(order.snapshot.method, isEmpty);
   });
 
   test('messages mark the viewer own and sort oldest first', () async {

@@ -29,6 +29,9 @@ type Principal struct {
 	// limits of flows/trust-safety.md; nil when none is running.
 	MessagingRestrictedUntil *time.Time
 	LiveSuspendedUntil       *time.Time
+	// ReviewAccount is the one account a store reviewer signs in with
+	// (account.review_account): never staff, never linked, never paid out.
+	ReviewAccount bool
 }
 
 // Minor reports whether the 13_17 rules apply: a declared minor and an account
@@ -191,13 +194,13 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 	var deletion string
 	err := tx.QueryRow(ctx, `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
 			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
-			coalesce(a.age_band, ''), a.messaging_restricted_until, a.live_suspended_until
+			coalesce(a.age_band, ''), a.messaging_restricted_until, a.live_suspended_until, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
-			&p.AgeBand, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil)
+			&p.AgeBand, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil, &p.ReviewAccount)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -212,17 +215,18 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	var location, prefs, privacy []byte
 	var designerID *string
 	var kyc *string
-	var hasApple bool
-	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, a.display_name, a.avatar_url,
+	var hasApple, review bool
+	// A designer's name and bio are the designer profile's: the ones their profile, posts and search show.
+	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
-			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, a.bio, a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END
+			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -233,7 +237,7 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	}
 	_ = json.Unmarshal(prefs, &a.NotificationPrefs)
 	_ = json.Unmarshal(privacy, &a.PrivacyPrefs)
-	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified"}
+	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified", PayoutsAvailable: !review}
 	consent, err := ListConsent(ctx, tx, accountID)
 	if err != nil {
 		return nil, err
@@ -279,13 +283,20 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 			return translate(err)
 		}
 	}
+	// A designer's profile carries the name and bio everyone else reads, so both rows change together.
 	if p.DisplayName != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET display_name = $2 WHERE id = $1`, accountID, *p.DisplayName); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE designer_profile SET display_name = $2 WHERE account_id = $1`, accountID, *p.DisplayName); err != nil {
 			return err
 		}
 	}
 	if p.Bio != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET bio = $2 WHERE id = $1`, accountID, *p.Bio); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE designer_profile SET bio = $2 WHERE account_id = $1`, accountID, *p.Bio); err != nil {
 			return err
 		}
 	}

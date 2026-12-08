@@ -1,8 +1,8 @@
-import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter/services.dart';
@@ -25,10 +25,9 @@ Future<bool> showPostOptionsSheet(
   VoidCallback? onBoost,
 }) async {
   final l10n = context.l10n;
-  final own = await isSignedInAccount(
-    ProviderScope.containerOf(context),
-    authorUsername,
-  );
+  final own =
+      authorUsername != null &&
+      await viewerOwns(ProviderScope.containerOf(context), authorUsername);
   if (!context.mounted) return false;
   final action = await Sheet.show<_PostOption>(
     context,

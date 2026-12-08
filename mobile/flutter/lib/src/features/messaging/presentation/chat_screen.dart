@@ -643,7 +643,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       },
       storyImage: m.kind == MessageKind.storyReply && refId != null
           ? seedMediaImageOrNull(
-              ref.watch(storyReplyStillProvider(refId)).value,
+              ref
+                  .watch(
+                    storyReplyStillProvider((
+                      itemId: refId,
+                      // A sent reply answers the other member's story.
+                      author: m.mine ? thread.members.firstOrNull ?? '' : null,
+                    )),
+                  )
+                  .value,
             )
           : null,
       authorName: thread.memberNames[m.author] ?? m.author,

@@ -40,7 +40,8 @@ Rules:
   action, after two reminders — protects designer payout from ghosting
   **[Decided, A-7]**.
 - **Dispute window** ends at delivery confirmation; disputes freeze payout
-  and open a support thread (routes to `clients.cuesoft.io` when live).
+  and open a support thread (either party reaches us through the support
+  page, `/support`).
 - **Escrow never waits forever [Decided]**: `paid` with no `in_progress`
   within **14 days** auto-refunds (system transition; designer notified +
   strike recorded); an order past `due_at + 14 days` without `shipped`

@@ -216,7 +216,7 @@ func (r *run) glueReport(tx pgx.Tx, reporter, kind, subject string, reason strin
 		return err
 	}
 	if _, err := repository.InsertReportAt(r.ctx, tx, repository.NewReport{ID: id, ReporterID: who, Kind: kind, SubjectID: target.SubjectID,
-		Reason: reason, Preview: target.Preview, DueAt: repository.DueAt(reason, r.ago(hours))}); err != nil {
+		Reason: reason, Preview: target.Preview, DueAt: repository.DueAt(reason, r.ago(hours)), SubjectAccountID: target.OwnerID}); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(r.ctx, `UPDATE report SET created_at = $2 WHERE id = $1`, id, r.ago(hours)); err != nil {

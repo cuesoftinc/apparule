@@ -20,6 +20,7 @@ import type {
   NotificationPrefs,
   PrivacyPrefs,
   OrderStatus,
+  PayoutBanks,
   Post,
   PublicProfile,
   Report,
@@ -31,8 +32,12 @@ import type {
 } from "@/models";
 import { canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
+import { currencyOfCountry } from "@/models/entities/reference";
+import { MOCK_COUNTRIES } from "./countries";
 import { MockApiError } from "./http";
+import { clearRenames, recordRename } from "./renames";
 import { seedChat, type ChatState } from "./messages-store";
 import {
   seedStories,
@@ -58,8 +63,34 @@ import {
   seedSaves,
 } from "./seed";
 import { uuid } from "@/lib/uuid";
+import { isReservedUsername } from "@/lib/reserved-usernames";
 
 const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
+const RENAME_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
+// The switches PATCH /me accepts (api.md): the phone's set and the web's.
+const NOTIFICATION_KEYS = new Set([
+  "quotes",
+  "order_status",
+  "social",
+  "payouts",
+  "new_requests",
+  "new_followers",
+  "fresh_outfits",
+  "freshness_reminders",
+  "email_digest",
+  "likes",
+  "comments",
+  "messages",
+  "live_started",
+  "event_reminders",
+  "ads_and_offers",
+]);
+const PRIVACY_KEYS = new Set([
+  "ai_processing",
+  "nearby_recommendations",
+  "model_training",
+  "share_links",
+]);
 
 /**
  * QC failure taxonomy (capture-qc.md §1–2) with the canonical retake copy
@@ -303,7 +334,6 @@ const BLOCK_SOURCE_KINDS = new Set([
   "ad",
 ]);
 
-/** Where a block was made, as the API words it for the staff queue. */
 /**
  * The staff row's "from which content", as the API names it: only a source
  * that is the blocked account's own reads by name. [owns] answers for the
@@ -327,6 +357,14 @@ function blockDetail(
   }
   return `Blocked from ${kind} ${subject}`;
 }
+// The bank list as the payments provider names it, in the order the Select shows.
+const PAYOUT_BANKS = [
+  { code: "058", name: "Guaranty Trust Bank" },
+  { code: "044", name: "Access Bank" },
+  { code: "057", name: "Zenith Bank" },
+  { code: "011", name: "First Bank" },
+  { code: "033", name: "United Bank for Africa" },
+];
 
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
@@ -346,6 +384,8 @@ export class MockStore {
   saves = new Set<string>(seedSaves.map(([acc, post]) => `${acc}:${post}`));
   /** `${followerAccountId}:${designerUsername}` */
   follows = new Set<string>(seedFollows.map(([a, d]) => `${a}:${d}`));
+  /** When each account last changed its username (once in 30 days). */
+  usernameChangedAt = new Map<string, number>();
   blocks = new Set<string>();
   /** When each block was made, by the same key, for GET /blocks. */
   private blockedAt = new Map<string, string>();
@@ -456,10 +496,15 @@ export class MockStore {
 
   // -- auth & profile -------------------------------------------------------
 
+  /** A designer's name and bio are the designer profile's, as the API reads them. */
   me(username: string): Account {
     const account = this.accountByUsername(username);
     const designer = this.designerByUsername(username);
-    return deepClone({ ...account, bio: account.bio ?? designer?.bio });
+    return deepClone({
+      ...account,
+      display_name: designer?.display_name ?? account.display_name,
+      bio: designer ? (designer.bio ?? account.bio) : account.bio,
+    });
   }
 
   updateMe(
@@ -480,43 +525,108 @@ export class MockStore {
     },
   ): Account {
     const account = this.accountByUsername(username);
-    if (patch.username && patch.username !== account.username) {
-      if (!USERNAME_RE.test(patch.username)) {
+    // Every check runs before the first write, as the API's one transaction
+    // refuses the whole save: a rejected PATCH leaves the account untouched.
+    const renaming =
+      patch.username !== undefined && patch.username !== account.username
+        ? patch.username
+        : null;
+    if (renaming !== null) {
+      if (!USERNAME_RE.test(renaming)) {
         throw new MockApiError(
           "validation_failed",
           "Username must be 3-30 chars of a-z 0-9 . _",
           422,
         );
       }
+      const changed = this.usernameChangedAt.get(account.id);
+      if (changed !== undefined && Date.now() - changed < RENAME_EVERY_MS) {
+        throw new MockApiError(
+          "rename_too_soon",
+          "You can change your username once every 30 days",
+          409,
+        );
+      }
       if (
+        isReservedUsername(renaming) ||
         this.accounts.some(
-          (a) => a.username.toLowerCase() === patch.username!.toLowerCase(),
+          (a) => a.username.toLowerCase() === renaming.toLowerCase(),
         )
       ) {
         throw new MockApiError("name_taken", "That username is taken", 409);
       }
-      account.username = patch.username;
     }
-    if (patch.display_name !== undefined)
-      account.display_name = patch.display_name;
-    if (patch.bio !== undefined) {
-      if (patch.bio.length > 300) {
-        throw new MockApiError(
-          "validation_failed",
-          "Bio is at most 300 characters",
-          422,
-        );
+    // The API trims and counts characters, not UTF-16 units.
+    const name = patch.display_name?.trim();
+    if (name !== undefined && (name === "" || [...name].length > 60)) {
+      throw new MockApiError(
+        "validation_failed",
+        "display_name must be 1-60 characters",
+        422,
+      );
+    }
+    const bio = patch.bio?.trim();
+    if (bio !== undefined && [...bio].length > 300) {
+      throw new MockApiError(
+        "validation_failed",
+        "bio is at most 300 characters",
+        422,
+      );
+    }
+    // The API refuses a switch it does not know (422), as here.
+    const unknown = [
+      ...Object.keys(patch.notification_prefs ?? {}).filter(
+        (k) => !NOTIFICATION_KEYS.has(k),
+      ),
+      ...Object.keys(patch.privacy_prefs ?? {}).filter(
+        (k) => !PRIVACY_KEYS.has(k),
+      ),
+    ];
+    if (unknown.length > 0) {
+      throw new MockApiError(
+        "validation_failed",
+        `unknown preference ${unknown[0]}`,
+        422,
+      );
+    }
+    // A-10: the manual-entry field set (flows/vault.md §2) — settable and
+    // editable, never clearable back to null.
+    if (
+      patch.measurement_template !== undefined &&
+      (patch.measurement_template === null ||
+        !["women", "men"].includes(patch.measurement_template))
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "measurement_template must be women or men",
+        422,
+      );
+    }
+
+    if (renaming !== null) {
+      this.rename(account.username, renaming);
+      this.usernameChangedAt.set(account.id, Date.now());
+    }
+    const designer = this.designerByUsername(account.username);
+    if (name !== undefined) {
+      account.display_name = name;
+      if (designer) {
+        designer.display_name = name;
+        for (const post of this.posts) {
+          if (post.designer.id === designer.id)
+            post.designer.display_name = name;
+        }
       }
-      account.bio = patch.bio;
-      const designer = this.designerByUsername(account.username);
-      if (designer) designer.bio = patch.bio;
+    }
+    if (bio !== undefined) {
+      account.bio = bio;
+      if (designer) designer.bio = bio;
     }
     if (patch.profile_location !== undefined) {
       account.profile_location = patch.profile_location;
       // The designer profile's cached location mirrors the account's —
       // settings B7 is the single write path (X-10 tier 1), and near-me
       // must rank against the CURRENT value (PR #103 review).
-      const designer = this.designerByUsername(account.username);
       if (designer) designer.location = patch.profile_location;
     }
     if (patch.notification_prefs !== undefined) {
@@ -532,21 +642,31 @@ export class MockStore {
       };
     }
     if (patch.measurement_template !== undefined) {
-      // A-10: the manual-entry field set (flows/vault.md §2) — settable and
-      // editable, never clearable back to null.
-      if (
-        patch.measurement_template === null ||
-        !["women", "men"].includes(patch.measurement_template)
-      ) {
-        throw new MockApiError(
-          "validation_failed",
-          "measurement_template must be women or men",
-          422,
-        );
-      }
       account.measurement_template = patch.measurement_template;
     }
     return deepClone(account);
+  }
+
+  /**
+   * The API joins every row to the account by id, so a rename moves the
+   * designer profile, the posts and the follows with it, and the old name
+   * finds nothing; the caller's session keeps working (mocks/renames.ts).
+   */
+  private rename(from: string, to: string) {
+    const account = this.accountByUsername(from);
+    const designer = this.designerByUsername(from);
+    account.username = to;
+    if (designer) designer.username = to;
+    for (const post of this.posts) {
+      if (post.designer.username === from) post.designer.username = to;
+    }
+    const suffix = `:${from}`;
+    this.follows = new Set(
+      [...this.follows].map((k) =>
+        k.endsWith(suffix) ? `${k.slice(0, -suffix.length)}:${to}` : k,
+      ),
+    );
+    recordRename(from, to);
   }
 
   /** GDPR-parity data export (pages.md B7 Account & data; data-model §4). */
@@ -790,11 +910,39 @@ export class MockStore {
       caption: string;
       style_tags: string[];
       base_price_cents: number | null;
+      /**
+       * The ISO 4217 code `price` names; absent for a bare base_price_cents,
+       * which is in the designer's profile country's currency.
+       */
+      currency?: string;
       turnaround_days: number;
       media: { url: string; alt_text: string }[];
     },
   ): Post {
     const account = this.accountByUsername(designerUsername);
+    // Like the API (api.md §5): `price` names its currency, a bare
+    // base_price_cents is in the profile country's, none is assumed, and a
+    // post with no price carries none.
+    const currency =
+      input.currency === undefined
+        ? (currencyOfCountry(
+            MOCK_COUNTRIES,
+            account.profile_location?.country,
+          ) ?? "")
+        : input.currency.trim().toUpperCase();
+    if (input.base_price_cents !== null && !CURRENCIES[currency]) {
+      throw input.currency === undefined
+        ? new MockApiError(
+            "price_currency_missing",
+            "Give the price its currency, or add your country to your profile",
+            422,
+          )
+        : new MockApiError(
+            "validation_failed",
+            "price must be a positive amount in a supported currency",
+            422,
+          );
+    }
     const designer = this.designerByUsername(designerUsername);
     // Posting is allowed pre-KYC; accepting requests is not (flows/designer.md
     // §1 — the A-2 gate lives on createRequest as `post_unavailable`).
@@ -825,7 +973,7 @@ export class MockStore {
       caption: input.caption,
       style_tags: input.style_tags,
       base_price_cents: input.base_price_cents,
-      currency: "NGN",
+      currency: input.base_price_cents === null ? "" : currency,
       turnaround_days: input.turnaround_days,
       media: input.media.map((m, i) => ({
         id: `${postId}-m${i}`,
@@ -1979,6 +2127,31 @@ export class MockStore {
     };
   }
 
+  /**
+   * GET /designer/banks: payouts follow the profile's own country and reach
+   * Nigeria only today (the API's rule); anywhere else, or with no country,
+   * there is no bank list to submit.
+   */
+  payoutBanks(username: string): PayoutBanks {
+    const account = this.accountByUsername(username);
+    if (!this.designerByUsername(username)) {
+      throw new MockApiError(
+        "designer_profile_required",
+        "Enable a designer profile first",
+        403,
+      );
+    }
+    const country = (account.profile_location?.country ?? "").toUpperCase();
+    const available = country === "NG";
+    return {
+      country,
+      available,
+      items: available
+        ? PAYOUT_BANKS.map(({ code, name }) => ({ code, name, country }))
+        : [],
+    };
+  }
+
   attachPayoutAccount(
     username: string,
     bankCode: string,
@@ -2436,6 +2609,7 @@ export function getStore(): MockStore {
 /** Test hook: reset to the seeded state. */
 export function resetStore(): MockStore {
   const g = globalThis as GlobalWithStore;
+  clearRenames();
   g[globalKey] = new MockStore();
   return g[globalKey];
 }

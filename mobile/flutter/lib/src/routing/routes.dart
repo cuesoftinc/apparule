@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/sample/sample_media.dart';
-import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/presentation/ad_add_budget_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ad_end_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ad_payment_screen.dart';
@@ -51,6 +50,7 @@ import 'package:apparule/src/features/orders/presentation/order_detail_screen.da
 import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -138,12 +138,13 @@ class AppShellRoute extends StatefulShellRouteData {
             unawaited(sync.markVisited());
           });
         }
-        final persona = ref.watch(viewerPersonaProvider);
+        final viewer = ref.watch(signedInViewerProvider).value;
         return AppShell(
           navigationShell: navigationShell,
+          tabs: ref.watch(shellTabsProvider),
           messagesUnread: ordersBadge > 0 || unreadChats > 0,
-          youImage: sampleAvatar(persona.username),
-          youName: persona.person.displayName,
+          youImage: seedMediaImageOrNull(viewer?.avatarUrl),
+          youName: viewer?.displayName ?? 'You',
         );
       },
     );
@@ -411,6 +412,7 @@ class ComposerRoute extends GoRouteData with $ComposerRoute {
   Widget build(BuildContext context, GoRouterState state) =>
       const CapabilityGate(
         capability: Capability.uploadsImages,
+        create: true,
         child: ComposerScreen(),
       );
 }
@@ -667,6 +669,7 @@ class StoryCreatorRoute extends GoRouteData with $StoryCreatorRoute {
   Widget build(BuildContext context, GoRouterState state) =>
       const CapabilityGate(
         capability: Capability.uploadsImages,
+        create: true,
         child: StoryCreatorScreen(),
       );
 }
@@ -686,6 +689,7 @@ class ReelRecordRoute extends GoRouteData with $ReelRecordRoute {
   Widget build(BuildContext context, GoRouterState state) =>
       const CapabilityGate(
         capability: Capability.reels,
+        create: true,
         child: ReelRecordScreen(),
       );
 }
@@ -697,6 +701,7 @@ class ReelDetailsRoute extends GoRouteData with $ReelDetailsRoute {
   Widget build(BuildContext context, GoRouterState state) =>
       const CapabilityGate(
         capability: Capability.reels,
+        create: true,
         child: ReelDetailsScreen(),
       );
 }
@@ -708,6 +713,7 @@ class ReelPostingRoute extends GoRouteData with $ReelPostingRoute {
   Widget build(BuildContext context, GoRouterState state) =>
       const CapabilityGate(
         capability: Capability.reels,
+        create: true,
         child: ReelPostingScreen(),
       );
 }
@@ -728,7 +734,11 @@ class GoLiveRoute extends GoRouteData with $GoLiveRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const CapabilityGate(capability: Capability.live, child: GoLiveScreen());
+      const CapabilityGate(
+        capability: Capability.live,
+        create: true,
+        child: GoLiveScreen(),
+      );
 }
 
 @TypedGoRoute<GoLiveBroadcastRoute>(path: '/live/go/broadcast/:id')
@@ -740,6 +750,7 @@ class GoLiveBroadcastRoute extends GoRouteData with $GoLiveBroadcastRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
     capability: Capability.live,
+    create: true,
     child: GoLiveBroadcastScreen(id: id),
   );
 }
@@ -857,6 +868,7 @@ class AdsCreateRoute extends GoRouteData with $AdsCreateRoute {
   Widget build(BuildContext context, GoRouterState state) =>
       const CapabilityGate(
         capability: Capability.adsMedia,
+        create: true,
         child: AdsCreateScreen(),
       );
 }
@@ -901,6 +913,7 @@ class AdEditRoute extends GoRouteData with $AdEditRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => CapabilityGate(
     capability: Capability.adsMedia,
+    create: true,
     child: AdsCreateScreen(editId: id),
   );
 }

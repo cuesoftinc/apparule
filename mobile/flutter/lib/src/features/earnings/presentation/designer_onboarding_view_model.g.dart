@@ -42,7 +42,7 @@ final class DesignerOnboardingViewModelProvider
 }
 
 String _$designerOnboardingViewModelHash() =>
-    r'850b36469e2987cbfc2aa439ab6cb6096ba115b9';
+    r'fad692e264738c11054a41a2a28f4a1832761fca';
 
 /// C13 intro — create the designer profile, then hand off to the payout
 /// form ("Post right away — add banking details when you're ready").

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
-import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -25,6 +24,7 @@ import 'package:apparule/src/features/live_events/presentation/live_format.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -87,7 +87,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
 
   Future<void> _loadSelf() async {
     try {
-      final self = await ref.read(signedInUsernameProvider.future);
+      final self = (await ref.read(signedInViewerProvider.future)).username;
       if (mounted) setState(() => _self = self);
     } on Object {
       return;
@@ -454,7 +454,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
           const LiveBadge(),
         const SizedBox(width: AppSpaceTokens.s8),
         ViewerCountChip(count: formatCount(stream.watching)),
-        if (stream.host != _self) _reportButton(context, stream),
+        if (ref.watch(signedInViewerProvider).value?.username != stream.host)
+          _reportButton(context, stream),
         _closeButton(context),
       ],
     );

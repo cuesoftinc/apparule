@@ -6,9 +6,11 @@ import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -158,7 +160,7 @@ class ProfileMenuEntry {
 /// The tab bar a profile screen draws under itself where it sits outside the
 /// shell (another account's profile): the You tab lit, the others go to
 /// their tab.
-class ProfileShellBar extends StatelessWidget {
+class ProfileShellBar extends ConsumerWidget {
   const ProfileShellBar({
     required this.youImage,
     required this.youName,
@@ -171,8 +173,9 @@ class ProfileShellBar extends StatelessWidget {
   final AppPlatform? platform;
 
   @override
-  Widget build(BuildContext context) => AppTabBar(
+  Widget build(BuildContext context, WidgetRef ref) => AppTabBar(
     active: AppTab.you,
+    tabs: ref.watch(shellTabsProvider),
     youImage: youImage,
     youName: youName,
     platform: platform,

@@ -1,6 +1,5 @@
 import 'dart:async' show unawaited;
 
-import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -13,6 +12,7 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/block_actions.dart';
@@ -462,10 +462,7 @@ Future<bool> reportComment(
   required String author,
   bool live = false,
 }) async {
-  final own = await isSignedInAccount(
-    ProviderScope.containerOf(context),
-    author,
-  );
+  final own = await viewerOwns(ProviderScope.containerOf(context), author);
   if (own || !context.mounted) return false;
   return showReportSheet(
     context,

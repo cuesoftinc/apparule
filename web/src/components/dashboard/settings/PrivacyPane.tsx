@@ -13,6 +13,7 @@ import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 
 const DAY = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -119,8 +120,8 @@ export function PrivacyPane() {
             </ul>
           )}
           <p className="px-4 pt-3 text-caption text-text-2">
-            Capture photos are deleted after processing. Measurements stay in
-            your vault until you delete them.
+            {CAPTURE_PHOTOS_NOTE} Measurements stay in your vault until you
+            delete them.
           </p>
         </div>
       )}

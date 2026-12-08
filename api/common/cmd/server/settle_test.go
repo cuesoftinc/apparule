@@ -343,6 +343,41 @@ func TestASlowRecheckTargetIsCutAtTheEndOfTheBudget(t *testing.T) {
 	}
 }
 
+// A settle inside a job whose deadline comes before the settle's own budget ends fits that deadline, and its
+// recheck still gets its reserve before it, instead of the rounds using it all and the recheck being skipped.
+func TestASettleFitsItsCallersDeadlineWithTheRecheckInsideIt(t *testing.T) {
+	var left time.Duration
+	rechecked := false
+	st := newSettler(
+		func(ctx context.Context, _ time.Duration) bool { <-ctx.Done(); return false },
+		func(context.Context) (int, error) { return 1, nil },
+		func(ctx context.Context) {
+			rechecked = true
+			dl, _ := ctx.Deadline()
+			left = time.Until(dl)
+		},
+		time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	started := time.Now()
+	st.run(ctx)
+	if took := time.Since(started); took > 2*time.Second+200*time.Millisecond {
+		t.Fatalf("settle took %s; want it inside its caller's 2s deadline", took)
+	}
+	if !rechecked || left < 400*time.Millisecond {
+		t.Fatalf("rechecked = %v with %s left; want the recheck run with a quarter of the 2s that was left", rechecked, left)
+	}
+}
+
+func TestASettleWithNoTimeLeftDoesNothing(t *testing.T) {
+	s := &steps{}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	if s.settler(time.Minute).run(ctx) || len(s.order) != 0 || s.rechecks != 0 {
+		t.Fatalf("a settle past its caller's deadline ran %v and %d rechecks", s.order, s.rechecks)
+	}
+}
+
 func TestSettleKeepsItsAnswerWhateverTheRecheckDoes(t *testing.T) {
 	s := &steps{rounds: []bool{true}, sent: []int{0}}
 	if !s.settler(time.Minute).run(context.Background()) {
@@ -354,12 +389,14 @@ func TestSettleKeepsItsAnswerWhateverTheRecheckDoes(t *testing.T) {
 // stack), a wake has to fit the pass, and a pass never rechecks what its own wake just dispatched.
 func TestTheBudgetsFitInsideEachOther(t *testing.T) {
 	const schedulerAttemptDeadline = 60 * time.Second
-	const sweepAndAnswer = 15 * time.Second
 	if settleBudget-recheckReserve < wake.SettleTimeout+5*time.Second {
 		t.Fatalf("the rounds' share, %s, leaves no room for a wake of %s and a drain", settleBudget-recheckReserve, wake.SettleTimeout)
 	}
-	if settleBudget+sweepAndAnswer > schedulerAttemptDeadline {
-		t.Fatalf("settleBudget %s plus the sweep %s outlasts Cloud Scheduler's %s", settleBudget, sweepAndAnswer, schedulerAttemptDeadline)
+	if jobDeadline+5*time.Second > schedulerAttemptDeadline {
+		t.Fatalf("jobDeadline %s leaves under 5s to answer inside Cloud Scheduler's %s", jobDeadline, schedulerAttemptDeadline)
+	}
+	if settleBudget >= jobDeadline {
+		t.Fatalf("settleBudget %s leaves a job of %s no time for its sweep", settleBudget, jobDeadline)
 	}
 	if wake.RecheckAfter <= settleBudget {
 		t.Fatalf("RecheckAfter %s must outlast one pass, %s", wake.RecheckAfter, settleBudget)
@@ -374,6 +411,7 @@ func TestTheSettleDefaultsArePinned(t *testing.T) {
 		"flushTimeout":   {flushTimeout, 30 * time.Second},
 		"settleBudget":   {settleBudget, 40 * time.Second},
 		"recheckReserve": {recheckReserve, 10 * time.Second},
+		"jobDeadline":    {jobDeadline, 50 * time.Second},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s = %s; want %s", name, c.got, c.want)

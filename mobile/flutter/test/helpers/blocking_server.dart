@@ -7,7 +7,6 @@ import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
-import 'package:apparule/src/features/feed/domain/story_rail_entry.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -58,11 +57,6 @@ class BlockingPosts extends PostRepositoryFake {
   @override
   Future<List<Post>> homeFeed() async =>
       (await super.homeFeed()).where(_shown).toList();
-
-  @override
-  Future<List<StoryRailEntry>> storyRail() async => (await super.storyRail())
-      .where((e) => !server.hides(e.username))
-      .toList();
 
   @override
   Future<ExploreResults> explore({

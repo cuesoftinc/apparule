@@ -6,13 +6,13 @@ import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
@@ -39,6 +39,11 @@ import '../../../../helpers/in_memory_persistence.dart';
 Iterable<String> _feedAuthors(HomeFeedPages pages) => <String>[
   for (final item in pages.items)
     if (item is FeedPostItem) item.post.designer.username,
+];
+
+List<Post> _feedPosts(HomeFeedPages pages) => <Post>[
+  for (final item in pages.items)
+    if (item is FeedPostItem) item.post,
 ];
 
 Iterable<String?> _reposters(HomeFeedPages pages) => <String?>[
@@ -108,9 +113,7 @@ void main() {
       reason: "the blocked host's events still list",
     );
     expect(
-      (await container.read(
-        runwaysProvider.future,
-      )).streams.map((s) => s.host),
+      (await container.read(runwaysProvider.future)).streams.map((s) => s.host),
       isNot(contains(streamHost)),
     );
     expect(
@@ -130,14 +133,15 @@ void main() {
       'unblock brings them back', () async {
     // Mounted surfaces, as the shell keeps every branch mounted.
     container
-      ..listen(homeFeedViewModelProvider, (_, _) {})
       ..listen(homeFeedListProvider(FeedTab.following), (_, _) {})
       ..listen(homeFeedListProvider(FeedTab.forYou), (_, _) {})
       ..listen(homeStoryTrayProvider, (_, _) {})
       ..listen(reelsListProvider(ReelsTab.reels), (_, _) {})
       ..listen(blockedAccountsProvider, (_, _) {});
-    final home = await container.read(homeFeedViewModelProvider.future);
-    final target = home.posts.first.designer.username;
+    final home = _feedPosts(
+      await container.read(homeFeedListProvider(FeedTab.following).future),
+    );
+    final target = home.first.designer.username;
     final reels = await container.read(
       reelsListProvider(ReelsTab.reels).future,
     );
@@ -149,7 +153,6 @@ void main() {
 
     // Read before the block: each list shows the person, so their absence
     // later is the block and not a list that never had them.
-    expect(home.posts.map((p) => p.designer.username), contains(target));
     expect(
       _feedAuthors(
         await container.read(homeFeedListProvider(FeedTab.following).future),
@@ -167,17 +170,11 @@ void main() {
     final actions = container.read(blockActionsProvider.notifier);
     await actions.block(
       target,
-      from: ReportSubject(ReportSubjectKind.post, home.posts.first.id),
+      from: ReportSubject(ReportSubjectKind.post, home.first.id),
     );
     await actions.block(reelAuthor);
     await actions.block(storyAuthor);
 
-    final after = await container.read(homeFeedViewModelProvider.future);
-    expect(
-      after.posts.map((p) => p.designer.username),
-      isNot(contains(target)),
-    );
-    expect(after.stories.map((s) => s.username), isNot(contains(target)));
     expect(
       _feedAuthors(
         await container.read(homeFeedListProvider(FeedTab.following).future),
@@ -212,8 +209,12 @@ void main() {
     expect(safety.blockSources.first.from?.kind, ReportSubjectKind.post);
 
     await actions.unblock(target);
-    final back = await container.read(homeFeedViewModelProvider.future);
-    expect(back.posts.map((p) => p.designer.username), contains(target));
+    expect(
+      _feedAuthors(
+        await container.read(homeFeedListProvider(FeedTab.following).future),
+      ),
+      contains(target),
+    );
     expect(
       (await container.read(
         blockedAccountsProvider.future,
@@ -260,9 +261,9 @@ void main() {
     );
   });
 
-  test("the curated feed, Explore, a look's comments, the profile, the "
+  test("the For You feed, Explore, a look's comments, the profile, the "
       'following set and the inbox drop the blocked person', () async {
-    final forYou = curatedFeedViewModelProvider(FeedTab.forYou);
+    final forYou = homeFeedListProvider(FeedTab.forYou);
     final explore = exploreViewModelProvider();
     container
       ..listen(forYou, (_, _) {})
@@ -270,7 +271,7 @@ void main() {
       ..listen(viewerFollowingSetProvider, (_, _) {})
       ..listen(inboxProvider, (_, _) {});
 
-    final curated = await container.read(forYou.future);
+    final curated = _feedPosts(await container.read(forYou.future));
     final designer = curated.first.designer.username;
     // A look with a comment by someone other than its designer.
     String? postId;
@@ -324,7 +325,7 @@ void main() {
     await _settle();
 
     expect(
-      (await container.read(forYou.future)).map((p) => p.designer.username),
+      _feedAuthors(await container.read(forYou.future)),
       isNot(contains(designer)),
     );
     expect(
@@ -355,13 +356,15 @@ void main() {
     container
       ..listen(profileTilesProvider(key(ProfileTab.reposts)), (_, _) {})
       ..listen(profileTilesProvider(key(ProfileTab.tagged)), (_, _) {});
-    final home = await container.read(homeFeedViewModelProvider.future);
-    final designer = home.posts
+    final home = _feedPosts(
+      await container.read(homeFeedListProvider(FeedTab.following).future),
+    );
+    final designer = home
         .firstWhere((p) => p.designer.username != me)
         .designer
         .username;
     final theirs = <String>{
-      for (final p in home.posts)
+      for (final p in home)
         if (p.designer.username == designer) p.id,
     };
     Future<Set<String>> ids(ProfileTab tab) async => <String>{
@@ -391,8 +394,9 @@ void main() {
 
   test('every surface the post-block step declares re-reads on a block and '
       'on an unblock', () async {
-    final home = await container.read(homeFeedViewModelProvider.future);
-    final post = home.posts.first;
+    final post = _feedPosts(
+      await container.read(homeFeedListProvider(FeedTab.following).future),
+    ).first;
     final target = post.designer.username;
     final event = sampleEvents.first.id;
     final group = sampleConversations
@@ -401,10 +405,9 @@ void main() {
 
     // The declared fan-out of block_actions.dart, one mounted instance each.
     final surfaces = <String, ProviderListenable<Object?>>{
-      'Home': homeFeedViewModelProvider,
       'Home list tab': homeFeedListProvider(FeedTab.following),
       'story tray': homeStoryTrayProvider,
-      'curated feed': curatedFeedViewModelProvider(FeedTab.forYou),
+      'For You tab': homeFeedListProvider(FeedTab.forYou),
       'Explore': exploreViewModelProvider(),
       'Discover Reels': discoverReelsProvider(''),
       'Reels': reelsListProvider(ReelsTab.reels),
@@ -416,15 +419,18 @@ void main() {
       'story group': storyGroupProvider(target),
       'public profile': publicProfileViewModelProvider(target),
       'own profile': profileViewModelProvider,
-      'own profile Reels': profileTilesProvider(
-        (username: target, tab: ProfileTab.reels),
-      ),
-      'own profile Reposts': profileTilesProvider(
-        (username: target, tab: ProfileTab.reposts),
-      ),
-      'own profile Tagged': profileTilesProvider(
-        (username: target, tab: ProfileTab.tagged),
-      ),
+      'own profile Reels': profileTilesProvider((
+        username: target,
+        tab: ProfileTab.reels,
+      )),
+      'own profile Reposts': profileTilesProvider((
+        username: target,
+        tab: ProfileTab.reposts,
+      )),
+      'own profile Tagged': profileTilesProvider((
+        username: target,
+        tab: ProfileTab.tagged,
+      )),
       'story viewers': storyViewersProvider(post.id),
       'ad advertiser line': adAdvertiserLineProvider(target),
       'follow list': followListProvider(

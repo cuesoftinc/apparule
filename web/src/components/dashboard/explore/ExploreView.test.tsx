@@ -26,6 +26,13 @@ vi.mock("@/auth/AuthContext", () => ({
     },
   }),
 }));
+const fx = vi.hoisted(() => ({
+  table: null as import("@/models/entities/fx").FxTable | null,
+}));
+vi.mock("@/controllers/use-fx-rates", () => ({ useFxRates: () => fx.table }));
+vi.mock("@/controllers/use-viewer-currency", () => ({
+  useViewerCurrency: () => "NGN",
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
 }));
@@ -36,6 +43,10 @@ vi.mock("../post/PostDialog", () => ({
 
 import { ExploreView } from "./ExploreView";
 import { ToastProvider } from "../toast-context";
+import { readFxTable } from "@/models/entities/fx";
+import { MOCK_FX_RATES } from "@/mocks/fx-rates";
+
+fx.table = readFxTable(MOCK_FX_RATES);
 
 const post = (id: string, city = "Lagos"): Post => ({
   id,
@@ -418,7 +429,7 @@ describe("Filters card", () => {
       within(dialog).getByRole("button", { name: "Abuja" }),
     );
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Pound" }),
+      within(dialog).getByRole("button", { name: "British Pound" }),
     );
     expect(base.setFilters).not.toHaveBeenCalled();
     await userEvent.click(
@@ -448,7 +459,42 @@ describe("Filters card", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Show Results" }),
     );
-    expect(base.setFilters).toHaveBeenCalledWith(DEFAULT_FILTERS);
+    // The defaults, with the band read in the viewer's own currency.
+    expect(base.setFilters).toHaveBeenCalledWith({
+      ...DEFAULT_FILTERS,
+      currency: "NGN",
+    });
+  });
+
+  it("offers the currencies the API's rates price", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const dialog = screen.getByRole("dialog", { name: "Filters" });
+    const currencies = within(dialog).getByRole("group", { name: "Currency" });
+    expect(within(currencies).getAllByRole("button")).toHaveLength(
+      Object.keys(fx.table!.perUnit).length,
+    );
+    expect(
+      within(currencies).getByRole("button", { name: "Japanese Yen" }),
+    ).toBeInTheDocument();
+  });
+
+  it("draws no price row before the API's rates are known", async () => {
+    const known = fx.table;
+    fx.table = null;
+    try {
+      show();
+      await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+      const dialog = screen.getByRole("dialog", { name: "Filters" });
+      expect(
+        within(dialog).queryByRole("heading", { name: "Price" }),
+      ).toBeNull();
+      expect(
+        within(dialog).queryByRole("group", { name: "Currency" }),
+      ).toBeNull();
+    } finally {
+      fx.table = known;
+    }
   });
 
   it("marks the Filters control when the card narrows or reorders the grid", () => {

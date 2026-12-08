@@ -1,6 +1,6 @@
-import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/sample/sample_posts.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -19,6 +19,7 @@ void main() {
     WidgetTester tester,
     Future<void> Function(BuildContext context) onTap, {
     Size size = const Size(393, 852),
+    String viewer = me,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -35,7 +36,11 @@ void main() {
         ),
       ),
       safetyRepository: SafetyRepositoryFake(),
-      overrides: [signedInUsernameProvider.overrideWith((ref) async => me)],
+      signedInViewer: SignedInViewer(
+        id: 'acct-$viewer',
+        username: viewer,
+        displayName: viewer,
+      ),
       reducedMotion: true,
     );
     await tester.tap(find.text('open'));
@@ -88,7 +93,7 @@ void main() {
   });
 
   // A Reel comment the person just sent is theirs: no Report on it, while the
-  // lines of others still open the Sheet (finding 3's sibling, 8 Dec 2026).
+  // lines of others still open the Sheet.
   testWidgets('your just-sent Reel comment opens no Report Sheet', (
     tester,
   ) async {
@@ -110,6 +115,8 @@ void main() {
         reelId: reel.id,
         now: DateTime.utc(2026, 7, 22, 12),
       ),
+      // The fake set's composer comments are the §6 test user's.
+      viewer: 'temi.adeyemi',
     );
     await tester.enterText(find.byType(TextField), 'my own words');
     await tester.tap(find.bySemanticsLabel('Send').last);

@@ -2,7 +2,6 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
-import 'package:apparule/src/core/data/signed_in_username.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -30,6 +29,7 @@ import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
@@ -148,6 +148,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   Reel _of(Reel base) => _changed[base.id] ?? base;
 
+  /// Reads the Reel back after a comment, so the rail shows its new count;
+  /// a failed read keeps the count it had.
+  Future<void> _recount(String id) async {
+    try {
+      await _apply((r) => r.reel(id));
+    } on Object {
+      return;
+    }
+  }
+
   Future<Reel> _apply(Future<Reel> Function(ReelRepository r) call) async {
     final updated = await call(ref.read(reelRepositoryProvider));
     if (mounted) setState(() => _changed[updated.id] = updated);
@@ -209,16 +219,21 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         .setFollow(reel.designer, follow: true);
   }
 
-  /// A Reel's ⋯: Report on someone else's Reel, Boost Reel on the signed-in
-  /// designer's own. A block from the report's Sent state drops the Reel
-  /// through the post-block step.
+  /// A Reel's ⋯: Report on someone else's Reel, Boost Reel on an
+  /// advertiser's own, and nothing on one's own otherwise (the server refuses
+  /// a report on one's own content). A block from the report's Sent state
+  /// drops the Reel through the post-block step.
   Future<void> _menu(Reel reel) async {
-    final own = await isSignedInAccount(
-      ProviderScope.containerOf(context),
-      reel.designer,
-    );
+    SignedInViewer? viewer;
+    try {
+      viewer = await ref.read(signedInViewerProvider.future);
+    } on Object {
+      viewer = null;
+    }
     if (!mounted) return;
-    if (own) {
+    final mine = viewer != null && viewer.owns(reel.designer);
+    if (mine && !viewer.canAdvertise) return;
+    if (mine) {
       final boost = await Sheet.show<bool>(
         context,
         title: 'Reel Options',
@@ -403,6 +418,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                     reelId: current.id,
                     now: ref.read(clockProvider)(),
                     panel: true,
+                    onCommented: () => unawaited(_recount(current.id)),
                   ),
                 ),
               ),
@@ -588,7 +604,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 return;
               }
               unawaited(
-                showReelCommentsSheet(context, reelId: reel.id, now: now),
+                showReelCommentsSheet(
+                  context,
+                  reelId: reel.id,
+                  now: now,
+                  onCommented: () => unawaited(_recount(reel.id)),
+                ),
               );
             },
             onRepost: () => unawaited(_repost(reel)),
