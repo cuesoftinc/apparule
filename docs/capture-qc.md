@@ -237,8 +237,9 @@ The service runs it when `MEASURE_METHOD=anny_fit_v1` (default `mediapipe_2d_v2`
 Anny (`SEGMENTATION_WITH_ANNY=true`, `requirements-anny.txt`) and mounts the weights from `ANNY_FIT_MODELS_DIR`; the service loads the
 body at start and stops there when the weights are missing. An image built with `WITH_ANNY=true` (the release image) carries the weights
 pinned by SHA-256 in `anny_fit/weights.py`, fetched at build into `ANNY_FIT_MODELS` and refused on any other hash, and Anny's model cache
-built at build time (`ANNY_CACHE_DIR`). `MODEL_THREADS` sets torch's threads to the service's vCPUs: under a 1 vCPU quota torch
-otherwise starts one thread per core it sees, which made one fit take 23.5 s instead of a median 4.5 s (7 Dec 2026, local). A measured result
+built at build time (`ANNY_CACHE_DIR`). `MODEL_THREADS` sets torch's threads to the service's vCPUs: torch otherwise starts a thread
+per core the host has, not per vCPU of the CPU quota. At staging's size (1 vCPU, 2 GiB, `MODEL_THREADS=1`, linux/amd64, 8 Dec 2026) the
+service took 10.6 to 20.9 s per capture over the 64 held-out synthetic subjects (median 12.9 s) and peaked at 811 MiB. A measured result
 carries its `method`, and common stores it on the session.
 
 - **Features** (`anny_fit/features.py`): from each photo's 33 landmarks and person mask, in units of the person's own mask
