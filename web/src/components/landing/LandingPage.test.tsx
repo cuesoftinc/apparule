@@ -323,15 +323,11 @@ describe("landing pictures", () => {
       ...DESIGNER_PHONES,
       ...TRUST_PHONES,
       ...GET_PHONES,
-    ].map((p) => p.picture);
-    expect(new Set(phones).size).toBe(phones.length);
-    for (const phone of [
-      ...HOW_PHONES,
-      ...DESIGNER_PHONES,
-      ...TRUST_PHONES,
-      ...GET_PHONES,
-    ])
-      expect(phone.alt.length).toBeGreaterThan(20);
+    ];
+    // each screen once: by its Figma picture while it has one, else by its clip
+    const screens = phones.map((p) => p.picture ?? p.id);
+    expect(new Set(screens).size).toBe(screens.length);
+    for (const phone of phones) expect(phone.alt.length).toBeGreaterThan(20);
   });
 
   it("every phone screen picture is shown by a device: none is left unused", () => {

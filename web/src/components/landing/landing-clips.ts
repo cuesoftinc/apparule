@@ -52,40 +52,40 @@ export const CLIPS: Record<ClipId, Clip> = {
     id: "capture",
     device: "iphone",
     alt: "The Body Capture screen: a front photo with the outline guide and Ready to Capture",
-    stage: "picture",
-    picture: "capture-front",
+    stage: "recording",
+    picture: null,
     seconds: 8,
   },
   measurements: {
     id: "measurements",
     device: "iphone",
     alt: "The Your Measurements screen: a list of measurements and Save to Vault",
-    stage: "picture",
-    picture: "measurements",
+    stage: "recording",
+    picture: null,
     seconds: 8,
   },
   body: {
     id: "body",
     device: "iphone",
     alt: "Your Body: the 3D body turning from the front to the side and back",
-    stage: "pending",
-    picture: null,
+    stage: "picture",
+    picture: "body",
     seconds: 6,
   },
   "try-on": {
     id: "try-on",
     device: "iphone",
     alt: "Try On: a look placed on the 3D body with the fit of each area",
-    stage: "pending",
-    picture: null,
+    stage: "picture",
+    picture: "try-on",
     seconds: 8,
   },
   request: {
     id: "request",
     device: "iphone",
     alt: "The Request an Outfit screen: the request to review and a Submit Request button",
-    stage: "picture",
-    picture: "request-review",
+    stage: "recording",
+    picture: null,
     seconds: 6,
   },
   "designer-profile": {
@@ -130,14 +130,15 @@ export const CLIPS: Record<ClipId, Clip> = {
   },
 };
 
-// The devices each section shows while its piece has not landed, in the
-// spec's order and clips (§1.7, §0.4): How It Works the clips of steps 1, 2
-// and 5 that have a picture (P4 adds 3 and 4 and makes it one sticky
-// device), For Designers the profile then the orders, Trust the vault alone,
-// Get the App the iPhone Reels then the Android feed.
+// The devices each section shows, in the spec's order and clips (§1.7, §0.4):
+// How It Works the clips of its five steps in step order, For Designers the
+// profile then the orders, Trust the vault alone, Get the App the iPhone
+// Reels then the Android feed.
 export const HOW_PHONES: readonly Clip[] = [
   CLIPS.capture,
   CLIPS.measurements,
+  CLIPS.body,
+  CLIPS["try-on"],
   CLIPS.request,
 ];
 export const DESIGNER_PHONES: readonly Clip[] = [

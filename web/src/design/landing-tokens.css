@@ -137,7 +137,12 @@
     --ln-title-gap: 24px;
     --ln-card-gap: 24px;
     --ln-device-gap: 48px;
-    --ln-device-single: min(340px, calc((100svh - 112px) / 2.1));
+    /* 340, or less where the viewport under the nav cannot hold the frame,
+       its 56 px control row and 16 px above and below */
+    --ln-device-single: min(
+      340px,
+      calc((100svh - var(--landing-nav-h) - 56px - 32px) * 411 / 869)
+    );
     --ln-device-pair: 300px;
     --ln-rise: 24px;
   }
