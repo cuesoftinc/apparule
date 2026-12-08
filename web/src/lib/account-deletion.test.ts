@@ -44,10 +44,7 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
       "api/common/internal/sweep/sweep.go",
       /keys = append\(keys, purged\.\.\.\)/,
     ],
-    [
-      PURGE,
-      /"snapshot":\s+`jsonb_set\(snapshot, '\{measurements\}', '\[\]'\)`/,
-    ],
+    [PURGE, /"snapshot":\s+`'\{"measurements": \[\]\}'`/],
     [
       PURGE,
       /UPDATE request SET `\+setList\(AnonymousOrder\)\+` WHERE customer_account_id = \$1::uuid/,

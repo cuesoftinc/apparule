@@ -163,12 +163,13 @@ var KeptDesignerColumns = map[string]string{
 }
 
 // AnonymousOrder is what each column of an order the deleted account placed
-// becomes: the recipient, phone and address, the measurement copy, the notes,
-// the tracking number and the dispute's words go; the country it was sent to
-// stays beside the amounts and dates, for the tax record.
+// becomes: the recipient, phone and address, the whole measurement copy (its
+// values, method and date), the notes, the tracking number and the dispute's
+// words go; the country it was sent to stays beside the amounts and dates,
+// for the tax record.
 var AnonymousOrder = map[string]string{
 	"delivery":       `jsonb_build_object('recipient_name', 'Deleted user', 'phone', '', 'line1', '', 'city', '', 'state', '', 'country', coalesce(delivery->>'country', ''))`,
-	"snapshot":       `jsonb_set(snapshot, '{measurements}', '[]')`,
+	"snapshot":       `'{"measurements": []}'`,
 	"notes":          `''`,
 	"tracking":       `NULL`,
 	"dispute_detail": `NULL`,

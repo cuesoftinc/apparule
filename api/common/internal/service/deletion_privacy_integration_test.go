@@ -113,28 +113,45 @@ const orderWithPerson = `UPDATE request SET
 	WHERE customer_account_id = $1`
 
 // The order a deleted customer placed stays as a transaction record, but the
-// recipient, phone, address, measurements, notes, tracking and dispute words
-// go; the country and the amounts stay.
+// recipient, phone, address, the whole measurement copy (values, method and
+// date), notes, tracking and dispute words go; the country and the amounts
+// stay. The designer reading the order back sees none of it.
 func TestADeletedCustomersOrderKeepsNothingThatNamesThem(t *testing.T) {
 	a := adsSetup(t)
 	ctx := context.Background()
 	ada := a.viewer(t)
 	a.withOrder(t, ada.AccountID, "delivered")
 	a.execAll(t, []any{orderWithPerson, ada.AccountID})
+	designer := a.refresh(t, a.signIn(t, "g-designer", "designer@example.com"))
+	order := a.text(t, `SELECT id::text FROM request WHERE customer_account_id = $1`, ada.AccountID)
+	person := []string{"Ada", "+15550100", "Long Road", "Flat 2", "Lagos", "TRK123", "chest", "value_cm", "capture", "2026-11-01"}
 
 	a.deleteAndAge(t, ada)
 	if err := a.sweeper().Retention(ctx); err != nil {
 		t.Fatalf("retention: %v", err)
 	}
-	row := a.text(t, `SELECT delivery::text || '|' || (snapshot->'measurements')::text || '|' || (snapshot->>'method') || '|' || notes
+	row := a.text(t, `SELECT delivery::text || '|' || snapshot::text || '|' || notes
 		|| '|' || (tracking IS NULL) || '|' || (dispute_detail IS NULL) || '|' || post_caption FROM request WHERE customer_account_id = $1`, ada.AccountID)
-	for _, detail := range []string{"Ada", "+15550100", "Long Road", "Flat 2", "Lagos", "92", "TRK123"} {
+	for _, detail := range person {
 		if strings.Contains(row, detail) {
 			t.Errorf("the kept order still holds %q: %s", detail, row)
 		}
 	}
-	if !strings.Contains(row, `"country": "NG"`) || !strings.HasSuffix(row, "|[]|capture||true|true|A gown") {
-		t.Fatalf("the kept order = %s, want the country, the method and what was bought", row)
+	if !strings.Contains(row, `"country": "NG"`) || !strings.HasSuffix(row, `|{"measurements": []}||true|true|A gown`) {
+		t.Fatalf("the kept order = %s, want the country, no measurement copy and what was bought", row)
+	}
+	read, err := a.s.Order(ctx, designer, order)
+	if err != nil {
+		t.Fatalf("the designer reads the kept order: %v", err)
+	}
+	served, err := json.Marshal(read.Snapshot.Values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, detail := range person {
+		if strings.Contains(string(served), detail) {
+			t.Errorf("the designer is served %q from the deleted customer's measuring: %s", detail, served)
+		}
 	}
 }
 
