@@ -124,6 +124,14 @@ class _LivePage {
 
   /// Go Live's setup: the camera card beside the form.
   bool get cardBeside => designer && path == '/live/go';
+
+  /// Pages whose design fills the window to its foot (a form beside its
+  /// picture, the Runways sections); a list shorter than the window may
+  /// end early.
+  bool get fillsToFoot =>
+      mode == _Mode.loaded &&
+      ((designer && (path == '/live/go' || path == '/events/new')) ||
+          path == '/runways');
 }
 
 /// The pages of the family that fill the window.
@@ -344,7 +352,11 @@ void main() {
           if (!page.cardBeside) {
             await expectContentReachesEdges(tester, reason: page.name);
           }
+          if (page.fillsToFoot) {
+            await expectFillsToFoot(tester, reason: page.name);
+          }
           expectButtonsAtDesignedSize(tester, reason: page.name);
+          expectFieldsAtDesignedWidth(tester, reason: page.name);
           expectCropsKeepHeads(tester, reason: page.name);
         });
 
@@ -397,6 +409,58 @@ void main() {
     final info = tester.widget<EventHeaderInfo>(find.byType(EventHeaderInfo));
     expect(info.title, title);
     expect(tester.getRect(row).right, lessThan(500));
+  });
+
+  _iosTest('the open event follows the filter and is marked in the list', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const _LivePage('events', '/events'),
+      const Size(1133, 744),
+    );
+    for (final filter in <String>['All', 'This Week']) {
+      await tester.tap(find.text(filter).first);
+      await tester.pumpAndSettle();
+      final listed = <String>[
+        for (final e in find.byType(EventCard).evaluate())
+          (e.widget as EventCard).title,
+      ];
+      final open = tester
+          .widget<EventHeaderInfo>(find.byType(EventHeaderInfo))
+          .title;
+      expect(
+        listed,
+        contains(open),
+        reason: '$filter: the detail shows $open, which the list hides',
+      );
+      final marked = <String>[
+        for (final e in find.byType(EventCard).evaluate())
+          if ((e.widget as EventCard).selected) (e.widget as EventCard).title,
+      ];
+      expect(marked, <String>[open], reason: '$filter: the open row is marked');
+    }
+  });
+
+  _iosTest('the open fashion week is marked in the list', (tester) async {
+    await _open(
+      tester,
+      const _LivePage('fashion weeks', '/fashion-weeks'),
+      const Size(1133, 744),
+    );
+    final marked = <FashionWeekCard>[
+      for (final e in find.byType(FashionWeekCard).evaluate())
+        if ((e.widget as FashionWeekCard).selected) e.widget as FashionWeekCard,
+    ];
+    expect(marked, hasLength(1));
+    expect(
+      find.descendant(
+        of: find.byType(PaneBack),
+        matching: find.text(marked.single.name),
+      ),
+      findsWidgets,
+      reason: 'the marked week is not the one open beside the list',
+    );
   });
 
   _iosTest('a medium window opens an event as its own page', (
@@ -465,6 +529,18 @@ void main() {
         await _open(tester, page, const Size(1366, 1024));
         expect(
           expectButtonsAtDesignedSize(tester, reason: page.name),
+          greaterThan(0),
+        );
+      });
+    }
+    for (final page in <_LivePage>[
+      const _LivePage('new event', '/events/new', designer: true),
+      const _LivePage('go live', '/live/go', designer: true),
+    ]) {
+      _iosTest('${page.name} fields are read', (tester) async {
+        await _open(tester, page, const Size(1024, 1366));
+        expect(
+          expectFieldsAtDesignedWidth(tester, reason: page.name),
           greaterThan(0),
         );
       });
@@ -541,7 +617,7 @@ void main() {
   }
 
   for (final size in _sizes) {
-    _iosTest('${size.name}: Go Live sets its 9:16 card beside the form', (
+    _iosTest('${size.name}: Go Live sets its card beside or above the form', (
       tester,
     ) async {
       await _open(
@@ -554,8 +630,18 @@ void main() {
       final card = tester.getRect(find.byKey(LiveCardFormPage.cardKey));
       final form = tester.getRect(find.byKey(LiveCardFormPage.formKey));
       final go = tester.getRect(find.byType(Button).last);
-      expect(card.width / card.height, closeTo(9 / 16, 0.01));
       expect(card.left, closeTo(margin, 1));
+      if (!AdaptiveMetrics.isLandscape(size.size)) {
+        // Portrait: the preview as a band across the page, the form under
+        // it at a readable width and Go Live beside the form at the foot.
+        expect(card.right, closeTo(w - margin, 1));
+        expect(form.top, greaterThan(card.bottom));
+        expect(form.width, lessThanOrEqualTo(AdaptiveMetrics.readableWidth));
+        expect(go.right, closeTo(w - margin, 1));
+        expect(go.left, greaterThan(form.right));
+        return;
+      }
+      expect(card.width / card.height, closeTo(9 / 16, 0.01));
       expect(form.right, closeTo(w - margin, 1));
       expect(form.left, greaterThan(card.right));
       // The card takes half the width or the whole height of the body.
