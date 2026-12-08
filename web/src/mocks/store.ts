@@ -19,6 +19,7 @@ import type {
   NotificationPrefs,
   PrivacyPrefs,
   OrderStatus,
+  PayoutBanks,
   Post,
   PublicProfile,
   Report,
@@ -30,7 +31,10 @@ import type {
 } from "@/models";
 import { canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
+import { currencyOfCountry } from "@/models/entities/reference";
+import { MOCK_COUNTRIES } from "./countries";
 import { MockApiError } from "./http";
 import { clearRenames, recordRename } from "./renames";
 import { seedChat, type ChatState } from "./messages-store";
@@ -274,6 +278,15 @@ const BANK_NAMES: Record<string, string> = {
   "011": "First Bank",
   "033": "UBA",
 };
+
+// The bank list as the payments provider names it, in the order the Select shows.
+const PAYOUT_BANKS = [
+  { code: "058", name: "Guaranty Trust Bank" },
+  { code: "044", name: "Access Bank" },
+  { code: "057", name: "Zenith Bank" },
+  { code: "011", name: "First Bank" },
+  { code: "033", name: "United Bank for Africa" },
+];
 
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
@@ -801,11 +814,39 @@ export class MockStore {
       caption: string;
       style_tags: string[];
       base_price_cents: number | null;
+      /**
+       * The ISO 4217 code `price` names; absent for a bare base_price_cents,
+       * which is in the designer's profile country's currency.
+       */
+      currency?: string;
       turnaround_days: number;
       media: { url: string; alt_text: string }[];
     },
   ): Post {
     const account = this.accountByUsername(designerUsername);
+    // Like the API (api.md §5): `price` names its currency, a bare
+    // base_price_cents is in the profile country's, none is assumed, and a
+    // post with no price carries none.
+    const currency =
+      input.currency === undefined
+        ? (currencyOfCountry(
+            MOCK_COUNTRIES,
+            account.profile_location?.country,
+          ) ?? "")
+        : input.currency.trim().toUpperCase();
+    if (input.base_price_cents !== null && !CURRENCIES[currency]) {
+      throw input.currency === undefined
+        ? new MockApiError(
+            "price_currency_missing",
+            "Give the price its currency, or add your country to your profile",
+            422,
+          )
+        : new MockApiError(
+            "validation_failed",
+            "price must be a positive amount in a supported currency",
+            422,
+          );
+    }
     const designer = this.designerByUsername(designerUsername);
     // Posting is allowed pre-KYC; accepting requests is not (flows/designer.md
     // §1 — the A-2 gate lives on createRequest as `post_unavailable`).
@@ -836,7 +877,7 @@ export class MockStore {
       caption: input.caption,
       style_tags: input.style_tags,
       base_price_cents: input.base_price_cents,
-      currency: "NGN",
+      currency: input.base_price_cents === null ? "" : currency,
       turnaround_days: input.turnaround_days,
       media: input.media.map((m, i) => ({
         id: `${postId}-m${i}`,
@@ -1974,6 +2015,31 @@ export class MockStore {
       account_name: account.display_name.toUpperCase(),
       bank_code: bankCode,
       account_number: accountNumber,
+    };
+  }
+
+  /**
+   * GET /designer/banks: payouts follow the profile's own country and reach
+   * Nigeria only today (the API's rule); anywhere else, or with no country,
+   * there is no bank list to submit.
+   */
+  payoutBanks(username: string): PayoutBanks {
+    const account = this.accountByUsername(username);
+    if (!this.designerByUsername(username)) {
+      throw new MockApiError(
+        "designer_profile_required",
+        "Enable a designer profile first",
+        403,
+      );
+    }
+    const country = (account.profile_location?.country ?? "").toUpperCase();
+    const available = country === "NG";
+    return {
+      country,
+      available,
+      items: available
+        ? PAYOUT_BANKS.map(({ code, name }) => ({ code, name, country }))
+        : [],
     };
   }
 

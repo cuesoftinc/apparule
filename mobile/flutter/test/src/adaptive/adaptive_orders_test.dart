@@ -173,6 +173,27 @@ void main() {
         expect(find.text('Progress'), findsOneWidget);
       });
 
+      testWidgets('an erased measurement copy shows the empty snapshot', (
+        tester,
+      ) async {
+        await bootOrders(
+          tester,
+          size,
+          '/orders/${orderIds['delivered']}',
+          orders: ErasedSnapshotOrders(),
+        );
+        await tester.tap(find.byType(PadOrderSummary));
+        await settle(tester);
+        expect(find.text('Measurements'), findsOneWidget);
+        expect(find.text('No measurements'), findsOneWidget);
+        expect(
+          find.text('This order’s measurement snapshot was deleted.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Snapshot ·'), findsNothing);
+        expect(find.textContaining('0001'), findsNothing);
+      });
+
       testWidgets('paying a quote moves the order to paid', (tester) async {
         final orders = OrderRepositoryFake();
         await bootOrders(

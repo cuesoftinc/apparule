@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/utils/money.dart';
-import 'package:apparule/src/core/utils/price_conversion.dart';
 
 /// An amount in minor units and its ISO currency. Shown only through
 /// [text], which is `formatMoney` (C60: symbols, never codes).
@@ -26,11 +25,4 @@ class SamplePrice {
 
   /// `£85`, `₦45,000`, `$85`.
   String get text => formatMoney(minor, currency: currency);
-
-  /// The approximate naira value as `about ₦1.2m`, computed from the rate
-  /// table, never typed. Null when the price is already in naira.
-  String? get approximateNaira {
-    final compact = convertedCompact(minor, from: currency, to: 'NGN');
-    return compact == null ? null : 'about $compact';
-  }
 }

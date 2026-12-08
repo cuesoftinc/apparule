@@ -735,7 +735,7 @@ func TestSandboxRemoveRefusesAnOrderOfARealAccount(t *testing.T) {
 		}
 		_, err := repository.InsertOrder(ctx, tx, repository.NewOrder{PostID: post, PostCaption: caption, PostThumbKey: "k", CustomerAccountID: me, DesignerID: designer,
 			DesignerAccountID: designerAccount, Delivery: model.Delivery{RecipientName: "R", Phone: "1", Line1: "1 Road", City: "X", State: "Y", Country: "NG"},
-			Snapshot: model.SnapshotValues{Method: "manual", MeasuredAt: time.Now()}})
+			Snapshot: model.SnapshotValues{Method: "manual", MeasuredAt: time.Now()}, Currency: "NGN"})
 		return err
 	}); err != nil {
 		t.Fatal(err)

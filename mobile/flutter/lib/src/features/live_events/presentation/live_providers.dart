@@ -1,30 +1,21 @@
 import 'package:apparule/src/core/utils/money.dart';
-import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
-import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Who is reading the live and event screens: the account name and whether it
-/// can host (a designer account).
-class LiveViewer {
-  const LiveViewer({required this.username, required this.isDesigner});
-
-  final String username;
-  final bool isDesigner;
-}
-
-final FutureProvider<LiveViewer> liveViewerProvider =
-    FutureProvider.autoDispose<LiveViewer>((ref) async {
-      final me = await ref.watch(profileRepositoryProvider).me();
-      final status = await ref.watch(earningsRepositoryProvider).status();
-      return LiveViewer(
-        username: me?.username ?? '',
-        isDesigner: status.enabled,
-      );
-    });
+/// The streams a screen lists: where the deployment runs no live, only the
+/// replays (no Live Now, no Upcoming that could never start).
+List<LiveStream> shownStreams(List<LiveStream> all, {required bool live}) =>
+    live
+    ? all
+    : <LiveStream>[
+        for (final s in all)
+          if (s.state != LiveState.live && s.state != LiveState.upcoming) s,
+      ];
 
 /// What the Runways page lists: every stream and the fashion weeks.
 class RunwaysData {
@@ -43,9 +34,10 @@ class RunwaysData {
 
 final FutureProvider<RunwaysData> runwaysProvider =
     FutureProvider.autoDispose<RunwaysData>((ref) async {
+      final liveOn = ref.watch(capabilityShownProvider(Capability.live));
       final live = ref.watch(liveRepositoryProvider);
       final events = ref.watch(eventRepositoryProvider);
-      final streams = await live.liveNow();
+      final streams = shownStreams(await live.liveNow(), live: liveOn);
       final weeks = await events.fashionWeeks();
       return RunwaysData(streams: streams, weeks: weeks);
     });
@@ -76,12 +68,13 @@ class FashionWeekDetail {
 // ignore: specify_nonobvious_property_types
 final fashionWeekDetailProvider = FutureProvider.autoDispose
     .family<FashionWeekDetail, String>((ref, id) async {
+      final liveOn = ref.watch(capabilityShownProvider(Capability.live));
       final events = ref.watch(eventRepositoryProvider);
       final live = ref.watch(liveRepositoryProvider);
       final week = await events.fashionWeek(id);
       final inWeek = await events.events(fashionWeekId: id);
       final ids = <String>{for (final e in inWeek) e.id};
-      final streams = await live.liveNow();
+      final streams = shownStreams(await live.liveNow(), live: liveOn);
       return FashionWeekDetail(
         week: week,
         events: inWeek,
@@ -122,7 +115,7 @@ final liveRoomPollProvider = Provider<Duration>(
 /// The host's own looks a live can pin.
 final FutureProvider<List<Post>> ownLooksProvider =
     FutureProvider.autoDispose<List<Post>>((ref) async {
-      final viewer = await ref.watch(liveViewerProvider.future);
+      final viewer = await ref.watch(signedInViewerProvider.future);
       final posts = await ref
           .watch(postRepositoryProvider)
           .postsBy(viewer.username);

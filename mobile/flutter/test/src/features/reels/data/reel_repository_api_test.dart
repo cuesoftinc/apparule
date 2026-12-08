@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
@@ -153,6 +155,16 @@ void main() {
     final reel = await ReelRepositoryApi(dio: rig.dio).reel('r3');
     expect(reel.lookLabel, '£85');
     expect(reel.lookPostId, 'r3');
+  });
+
+  test('a price with no currency shows none, the look stays', () async {
+    final json = _reel('r4')
+      ..remove('price')
+      ..['base_price_cents'] = 8500;
+    final rig = RecordingDio((o, _) => jsonReply(200, json));
+    final reel = await ReelRepositoryApi(dio: rig.dio).reel('r4');
+    expect(reel.lookLabel, isNull);
+    expect(reel.lookPostId, 'r4');
   });
 
   test('like turns on with a POST and reads the new count', () async {
@@ -312,6 +324,110 @@ void main() {
       expect(uploads.requests.single.options.headers['Upload-Ticket'], 'v1.t');
     },
   );
+
+  test('the tagged look gives the Reel its price and turnaround', () async {
+    final rig = RecordingDio((o, body) {
+      if (o.path == '/api/v1/media/tickets') {
+        return jsonReply(201, {
+          'id': 'b1',
+          'upload': {'ticket': 'v1.t', 'url': 'https://u.example.com/x'},
+        });
+      }
+      if (o.path.startsWith('/api/v1/media/batches/')) {
+        return jsonReply(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-5'},
+          ],
+        });
+      }
+      return jsonReply(202, _reel('r-look'));
+    });
+    final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+    final clip = File('${Directory.systemTemp.path}/reel_look.mp4')
+      ..writeAsBytesSync(<int>[0, 0, 0, 20]);
+    addTearDown(clip.deleteSync);
+    final repo = ReelRepositoryApi(
+      dio: rig.dio,
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+    await repo.post(
+      videoPath: clip.path,
+      duration: const Duration(seconds: 9),
+      caption: 'Fitting day',
+      look: Post(
+        id: 'post-9',
+        designer: const PostDesigner(
+          id: 'd1',
+          username: 'maisonadaora',
+          displayName: 'Maison Adaora',
+        ),
+        caption: 'Corset gown',
+        styleTags: const <String>[],
+        media: const <PostMedia>[],
+        likeCount: 0,
+        commentCount: 0,
+        createdAt: DateTime.utc(2026, 12),
+        basePriceCents: 8500,
+        currency: 'GBP',
+        turnaroundDays: 21,
+      ),
+    );
+    final create = rig.requests.last;
+    expect(create.options.path, '/api/v1/posts');
+    expect(jsonDecode(create.body), {
+      'kind': 'reel',
+      'caption': 'Fitting day',
+      'media': [
+        {'media_id': 'media-5', 'alt_text': 'Fitting day'},
+      ],
+      'price': {'amount_minor': 8500, 'currency': 'GBP'},
+      'turnaround_days': 21,
+    });
+  });
+
+  test('a Reel with no tagged look sends no price', () async {
+    final rig = RecordingDio((o, body) {
+      if (o.path == '/api/v1/media/tickets') {
+        return jsonReply(201, {
+          'id': 'b1',
+          'upload': {'ticket': 'v1.t', 'url': 'https://u.example.com/x'},
+        });
+      }
+      if (o.path.startsWith('/api/v1/media/batches/')) {
+        return jsonReply(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-6'},
+          ],
+        });
+      }
+      return jsonReply(202, _reel('r-plain'));
+    });
+    final uploads = RecordingDio((o, b) => jsonReply(202, {}));
+    final clip = File('${Directory.systemTemp.path}/reel_plain.mp4')
+      ..writeAsBytesSync(<int>[0, 0, 0, 20]);
+    addTearDown(clip.deleteSync);
+    await ReelRepositoryApi(
+      dio: rig.dio,
+      uploader: MediaUploader(
+        rig.dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    ).post(
+      videoPath: clip.path,
+      duration: const Duration(seconds: 9),
+      caption: 'Fitting day',
+    );
+    final sent = jsonDecode(rig.requests.last.body) as Map<String, dynamic>;
+    expect(sent.containsKey('price'), isFalse);
+    expect(sent.containsKey('turnaround_days'), isFalse);
+  });
 
   test('a recorded clip goes up as the Reel, ahead of any still', () async {
     final rig = RecordingDio((o, body) {

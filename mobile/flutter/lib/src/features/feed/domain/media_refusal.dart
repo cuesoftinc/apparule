@@ -34,8 +34,9 @@ class MediaRefusal {
 class MediaRefusedException implements Exception {
   const MediaRefusedException({required this.index, required this.refusal});
 
-  /// Position of the refused photo in the `media` list that was sent.
-  final int index;
+  /// Position of the refused photo in the `media` list that was sent; null
+  /// when the answer names none.
+  final int? index;
   final MediaRefusal refusal;
 
   @override

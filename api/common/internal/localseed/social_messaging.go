@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-
-	"github.com/cuesoftinc/apparule/api/common/internal/model"
 )
 
 // The Inbox sample world (C47, D71): the same people and threads the app's
@@ -241,5 +239,5 @@ func (r *run) chatNote(tx pgx.Tx, w walkerAccount, c seedChat, conv string) erro
 			age = l.AgeHours
 		}
 	}
-	return r.noteOnce(tx, w.id, kind, conv, text, &model.Actor{Username: from, AvatarURL: r.avatar[from]}, nil, age, true)
+	return r.noteOnce(tx, w.id, kind, conv, text, r.actor(from), nil, age, true)
 }

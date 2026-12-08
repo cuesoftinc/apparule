@@ -524,8 +524,24 @@ step 4 has applied every migration and the seed photographs are in `dev/seed/ima
 3. `make seed-sandbox CONFIRM=sandbox` writes, then reads the seeded profile, post, comments and order back through the
    service shapes the apps read and fails if any differ from the spec.
 4. `make seed-sandbox-remove` plans the removal; `CONFIRM=sandbox` deletes exactly the accounts marked `account.seed_set`
-   with their posts, orders, events, fashion weeks and media, and refuses (deleting nothing) when a real account has an order,
-   a conversation, a comment or a report on them. Both are safe to rerun.
+   (and the store review account below, only when it is marked and holds the `REVIEW_SIGNIN_EMAIL` the removal runs
+   with) with their posts, orders, events, fashion weeks and media, and refuses (deleting nothing) when a real account has
+   an order, a conversation, a comment or a report on them. The review account has orders with seed accounts, so remove
+   with `REVIEW_SIGNIN_EMAIL` set, or the removal refuses. Both are safe to rerun.
+
+The store review account ([flows/auth.md](flows/auth.md#store-review-sign-in)): with `REVIEW_SIGNIN_EMAIL` in Doppler
+`apparule/stg`, the same load makes the one account App Review and Play review sign in with, `apparule.guest`
+("Apparule Guest", a name and bio that do not say what it is for), marked `account.review_account`. Store review needs
+full access, so it is an adult designer from the start, and both sides of the app have content. As a designer it has two
+public looks of its own (the photographs of two worn-it posts, which the seed never posts), a request it declined (with a
+two-message thread) and one a shopper cancelled after the quote; it has no payout details and is never paid out. As a
+customer it follows six designers, has liked and saved looks, two reposts, a complete manual measurement session, a
+photo capture saved three days ago (its two photographs kept for 30 days from the save, which each load starts again),
+two delivered orders (one with a three-message thread) and two chats. The write reads all of it back through the service
+shapes. Every order is finished, so the reviewer can also delete the account. The plan stops the load when an account
+the seed did not make already holds the address, when the review account has another address, or when another account
+holds the username. A reviewer who deletes the account has 30 days in which signing in again cancels it; after the
+sweep, rerun the load to make a new one.
 
 The guard refuses anything but `sandbox-e306a`: the Aiven `sandbox-db` host, database `apparule`, role `cuesoft`, TLS,
 bucket `sandbox-e306a.firebasestorage.app`, prefix `apparule/stg`, and no variable that names `apparule-website` or
@@ -549,6 +565,29 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
 | A money outcome needs a human       | `payments.outcome` rows of kind `mismatch`, `charge_rejected`, `payout_failed` or `refund_failed` are logged at error level (`money needs attention`) and kept in `payment_outcome` with `resolved_at` empty; resolve in Paystack, then set `resolved_at`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | First deploy of the outbox lease    | The previous revision's publisher ignores `lease_until`, so while both revisions run it can send a batch the new one is sending: users may see one repeated message, never a lost one. Consumers dedupe by key and the notifier by `notification_id`. Keep `maxScale` 1 and let the old revision drain (traffic moves at once; its instance ends within minutes)                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Resolve a dispute                   | A staff account calls `POST /api/v1/moderation/requests/{id}/resolve` with `delivered` or `refunded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Store review sign-in                | See §10.1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+### 10.1 Store review sign-in
+
+- On: set `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE` (six digits) in Doppler `apparule/stg` (later `prd`); the Doppler
+  Sync run of cuesoft-iac rolls them onto `apparule-api-common`, which logs `auth.review_signin.enabled` at start; then run
+  `make seed-sandbox CONFIRM=sandbox` (§9.1).
+- The settings stay set while an app is in review on either store. Play may check App access again at any time and Apple
+  reviews every update, so delete both only when neither store will review the app again; change the code after each
+  review round and give the new one to both stores.
+- Common refuses to start while the address is held by an account that is not the review account; choose an unused
+  address (the error names neither the address nor the code).
+- Every guess at the review address that does not sign in writes one `auth.review_signin.failed` or
+  `auth.review_signin.refused` line. The monitor (it lives in the infrastructure repository, `stacks/datadog/monitors.yaml`,
+  type `log alert`, critical above 10) is:
+
+  ```text
+  logs("service:apparule-api-common @Attributes.event:(auth.review_signin.failed OR auth.review_signin.refused)").index("*").rollup("count").last("1h") > 10
+  ```
+
+  A reviewer types a wrong code a few times at most; more than 10 in an hour is someone guessing. Read the lines'
+  `reason` and, on `auth.review_signin.request_refused`, the `source`; then change the code. Logs reach Datadog on the
+  export schedule, so read the same lines in Cloud Logging (`jsonPayload.event`) when Datadog has not caught up.
 
 ## 11. Not built yet
 

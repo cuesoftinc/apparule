@@ -160,12 +160,15 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	if turnaround < 1 || turnaround > 365 {
 		return nil, invalid("turnaround_days must be 1-365")
 	}
-	if in.BasePriceCents != nil && *in.BasePriceCents <= 0 {
-		return nil, invalid("base_price_cents must be positive or null")
-	}
 	priceCurrency := ""
 	if in.Price != nil {
 		amount, code, err := priceOf(in.Price)
+		if err != nil {
+			return nil, err
+		}
+		in.BasePriceCents, priceCurrency = amount, code
+	} else if in.BasePriceCents != nil {
+		amount, code, err := s.legacyPrice(ctx, p, *in.BasePriceCents)
 		if err != nil {
 			return nil, err
 		}
@@ -646,9 +649,9 @@ func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, 
 func (s *Services) actor(ctx context.Context, tx pgx.Tx, p *Principal) *model.Actor {
 	a, err := repository.LoadAccountNotify(ctx, tx, p.AccountID)
 	if err != nil {
-		return &model.Actor{Username: p.Username}
+		return &model.Actor{Username: p.Username, AccountID: p.AccountID}
 	}
-	return &model.Actor{Username: a.Username, AvatarURL: a.AvatarURL}
+	return &model.Actor{Username: a.Username, AvatarURL: a.AvatarURL, AccountID: p.AccountID}
 }
 
 // ── Media batches (create-then-upload for post media and attachments) ──

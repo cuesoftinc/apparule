@@ -226,15 +226,18 @@ test("phones play a story only while on screen", async ({ page }) => {
   ).toBeGreaterThan(0);
   const fx = page.locator("#how-it-works .ln-live__fx").first();
   await expect(fx).toBeVisible();
-  expect(
-    await fx.evaluate(
-      (el) =>
-        el.querySelectorAll("*").length > 3 &&
-        el
-          .getAnimations({ subtree: true })
-          .some((a) => a.playState === "running"),
-    ),
-  ).toBe(true);
+  // A jump this large reads as a flick, which holds the phones still until the scroll settles.
+  await expect
+    .poll(() =>
+      fx.evaluate(
+        (el) =>
+          el.querySelectorAll("*").length > 3 &&
+          el
+            .getAnimations({ subtree: true })
+            .some((a) => a.playState === "running"),
+      ),
+    )
+    .toBe(true);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect
     .poll(() => page.locator("#how-it-works .ln-live[data-live='off']").count())

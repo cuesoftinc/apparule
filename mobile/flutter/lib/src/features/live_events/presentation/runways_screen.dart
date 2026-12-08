@@ -8,6 +8,8 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_week_list_card.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -35,6 +37,14 @@ class _RunwaysScreenState extends ConsumerState<RunwaysScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final data = ref.watch(runwaysProvider);
+    // No live on this deployment: no Live Now or Upcoming (the provider
+    // keeps the replays), and an empty page says so plainly.
+    final liveOn = ref.capabilityOn(Capability.live);
+    final filter =
+        !liveOn &&
+            (_filter == RunwaysFilter.live || _filter == RunwaysFilter.upcoming)
+        ? RunwaysFilter.all
+        : _filter;
     return LivePage(
       title: l10n.runwaysTitle,
       body: switch (data) {
@@ -42,16 +52,26 @@ class _RunwaysScreenState extends ConsumerState<RunwaysScreen> {
           value.isEmpty && value.weeks.isEmpty
               ? LiveStateView.empty(
                   icon: AppIcons.radio,
-                  title: l10n.runwaysEmptyTitle,
-                  body: l10n.runwaysEmptyBody,
+                  title: liveOn
+                      ? l10n.runwaysEmptyTitle
+                      : Capability.live.unavailableTitle,
+                  body: liveOn
+                      ? l10n.runwaysEmptyBody
+                      : Capability.live.unavailableBody,
                   actionLabel: l10n.runwaysEmptyAction,
-                  onAction: () => unawaited(
-                    const FashionWeeksRoute().push<void>(context),
-                  ),
+                  onAction: () =>
+                      unawaited(const FashionWeeksRoute().push<void>(context)),
                 )
               : _Loaded(
                   data: value,
-                  filter: _filter,
+                  filter: filter,
+                  filters: <RunwaysFilter>[
+                    for (final f in RunwaysFilter.values)
+                      if (liveOn ||
+                          (f != RunwaysFilter.live &&
+                              f != RunwaysFilter.upcoming))
+                        f,
+                  ],
                   onFilter: (f) => setState(() => _filter = f),
                 ),
         AsyncError() => LiveLoadFailed(
@@ -68,21 +88,28 @@ class _Loaded extends StatelessWidget {
   const _Loaded({
     required this.data,
     required this.filter,
+    required this.filters,
     required this.onFilter,
   });
 
   final RunwaysData data;
   final RunwaysFilter filter;
+
+  /// The chips drawn, in [RunwaysFilter] order.
+  final List<RunwaysFilter> filters;
   final ValueChanged<RunwaysFilter> onFilter;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final labels = <String>[
-      l10n.runwaysFilterAll,
-      l10n.runwaysFilterLive,
-      l10n.runwaysFilterUpcoming,
-      l10n.runwaysFilterReplays,
+      for (final f in filters)
+        switch (f) {
+          RunwaysFilter.all => l10n.runwaysFilterAll,
+          RunwaysFilter.live => l10n.runwaysFilterLive,
+          RunwaysFilter.upcoming => l10n.runwaysFilterUpcoming,
+          RunwaysFilter.replays => l10n.runwaysFilterReplays,
+        },
     ];
     final live = data.of(LiveState.live);
     final upcoming = data.of(LiveState.upcoming);
@@ -115,16 +142,12 @@ class _Loaded extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
           child: ChipRow.filter(
             labels: labels,
-            selected: <int>{filter.index},
-            onToggle: (i) => onFilter(RunwaysFilter.values[i]),
+            selected: <int>{filters.indexOf(filter)},
+            onToggle: (i) => onFilter(filters[i]),
           ),
         ),
         if (show(RunwaysFilter.live) && live.isNotEmpty)
-          section(
-            l10n.runwaysSectionLive,
-            live,
-            target: RunwaysFilter.live,
-          ),
+          section(l10n.runwaysSectionLive, live, target: RunwaysFilter.live),
         if (show(RunwaysFilter.upcoming) && upcoming.isNotEmpty)
           section(
             l10n.runwaysSectionUpcoming,

@@ -51,7 +51,7 @@
   },
   "welcomeLegalTerms": "Terms of service",
   "@welcomeLegalTerms": {
-    "description": "Welcome screen legal link → https://terms.cuesoft.io."
+    "description": "Welcome screen legal link → https://terms.cuesoft.io/apparule/."
   },
   "welcomeLegalAnd": "and",
   "@welcomeLegalAnd": {
@@ -59,7 +59,7 @@
   },
   "welcomeLegalPrivacy": "Privacy policy",
   "@welcomeLegalPrivacy": {
-    "description": "Welcome screen legal link → https://privacy.cuesoft.io."
+    "description": "Welcome screen legal link → https://privacy.cuesoft.io/apparule/."
   },
   "welcomeLegalEnd": ".",
   "@welcomeLegalEnd": {
@@ -67,11 +67,11 @@
   },
   "signInLegalTerms": "Terms of service",
   "@signInLegalTerms": {
-    "description": "Legal footer link text → https://terms.cuesoft.io."
+    "description": "Legal footer link text → https://terms.cuesoft.io/apparule/."
   },
   "signInLegalPrivacy": "Privacy policy",
   "@signInLegalPrivacy": {
-    "description": "Legal footer link text → https://privacy.cuesoft.io."
+    "description": "Legal footer link text → https://privacy.cuesoft.io/apparule/."
   },
   "emailRequestEyebrow": "Step 1 of 2",
   "emailRequestHeading": "What’s Your Email?",
@@ -579,14 +579,6 @@
   "@feedNotificationsLabel": {
     "description": "C2 top-bar bell semantics label (icon-only control) → C10."
   },
-  "feedMessagesLabel": "Messages",
-  "@feedMessagesLabel": {
-    "description": "C2 top-bar send-plane semantics label — order threads are the only messaging surface (SOC-010: full DMs are Later), so it lands on the Orders tab."
-  },
-  "feedStoriesLabel": "Fresh outfits",
-  "@feedStoriesLabel": {
-    "description": "C2 story-rail section semantics (MI-8; web aria-label parity)."
-  },
   "feedShareCopied": "Link copied",
   "feedFirstSaveToast": "Saved to your looks",
   "@feedFirstSaveToast": {
@@ -958,6 +950,11 @@
       }
     }
   },
+  "orderSnapshotEmpty": "No measurements",
+  "@orderSnapshotEmpty": {
+    "description": "An order whose measurement copy was erased (a deleted customer, or a withdrawn order after 30 days)."
+  },
+  "orderSnapshotEmptyDetail": "This order’s measurement snapshot was deleted.",
   "orderSomethingWrong": "Something Wrong?",
   "@orderSomethingWrong": {
     "description": "C8 dispute entry link (paid/in_progress/shipped, order-lifecycle.md §1 dispute window)."
@@ -1233,6 +1230,15 @@
   "editProfileBioHelper": "Appears under your name on your profile",
   "editProfileCity": "City",
   "editProfileState": "State",
+  "editProfileCountry": "Country",
+  "editProfileCountryNone": "Not set",
+  "@editProfileCountryNone": {
+    "description": "Edit profile country select: the first option, no country; with no city or state either, saving removes the location."
+  },
+  "editProfileCountryHint": "Select your country",
+  "@editProfileCountryHint": {
+    "description": "Edit profile: the country select's empty value; the list is GET /countries. A city or state needs a country before Save."
+  },
   "editProfileLocationHelper": "Optional — used to recommend nearby designers.",
   "@editProfileLocationHelper": {
     "description": "X-10 tier-1 explainer, pages.md B7 verbatim."
@@ -1255,6 +1261,12 @@
   "helpGuideSection": "Help",
   "helpGuideRow": "How to Take Measurements",
   "helpGuideRowMeta": "Photo and tape measure tips",
+  "helpSupportSection": "Support",
+  "helpContactRow": "Contact Support",
+  "helpContactRowMeta": "Email and phone",
+  "@helpContactRow": {
+    "description": "Help and Support: the row that opens the support page (kSupportUrl)."
+  },
   "helpLegalSection": "Legal",
   "helpTermsRow": "Terms of Service",
   "helpPrivacyRow": "Privacy Policy",
@@ -1285,6 +1297,10 @@
   "settingsPayoutVerifiedMeta": "Payouts verified with Paystack",
   "settingsPayoutLapsedMeta": "Payout verification lapsed — re-verify",
   "settingsPayoutPendingMeta": "Finish verification to accept requests",
+  "settingsPayoutsUnavailableMeta": "Payouts aren’t available on this account",
+  "@settingsPayoutsUnavailableMeta": {
+    "description": "Settings designer row for an account the API never pays (GET /me designer.payouts_available false); the row opens nothing."
+  },
   "settingsEarningsMeta": "Balance, escrow, payout history",
   "settingsThemeSystem": "System",
   "settingsThemeLight": "Light",
@@ -1341,14 +1357,19 @@
   "deleteAccountSubtitle": "Your account is deleted after 30 days, and signing in before then cancels it.",
   "deleteAccountListLabel": "What Gets Deleted",
   "deleteAccountProfileTitle": "Profile and sign-in",
-  "deleteAccountProfileDetail": "Your name, email and linked Apple or Google account.",
+  "deleteAccountProfileDetail": "Your name, email, photo and bio, and your linked Apple or Google account.",
   "deleteAccountPhotosTitle": "Photos and measurements",
   "deleteAccountPhotosDetail": "Body photos, measurements and your 3D body model.",
-  "deleteAccountActivityTitle": "Saved looks and activity",
-  "deleteAccountActivityDetail": "Likes, saves, comments and who you follow.",
-  "deleteAccountWishTitle": "Wish list and cart",
-  "deleteAccountWishDetail": "Items you saved to order later.",
-  "deleteAccountRetentionNote": "Records of paid orders may be kept where the law requires it.",
+  "deleteAccountActivityTitle": "Posts and activity",
+  "deleteAccountActivityDetail": "Posts, stories, likes, saves, comments and who you follow.",
+  "deleteAccountMessagesTitle": "Messages you sent",
+  "deleteAccountMessagesDetail": "Their words and photos are erased from every chat.",
+  "deleteAccountKeptLabel": "What Is Kept",
+  "deleteAccountRetentionNote": "Orders, payments, payouts and sponsored post charges stay as records for as long as the law requires, without your address or measurements. On those records your account is an anonymous Deleted user. An order’s messages stay until 30 days after it closes. Reports others made about you stay as safety records, keeping your name, what they name and their evidence for no more than 30 days from the report. Server logs last up to 30 days, and deleted files stay in a recovery copy for up to 7 more days.",
+  "deleteAccountKeptLink": "Read the Account Deletion Page",
+  "@deleteAccountKeptLink": {
+    "description": "Delete Account: opens the public deletion page at its What Is Kept list (kDeleteAccountKeptUrl)."
+  },
   "deleteAccountDelete": "Delete My Account",
   "deleteAccountKeep": "Keep My Account",
   "deleteAccountLoadFailedTitle": "Couldn’t load your account",
@@ -1379,6 +1400,25 @@
   "payoutIntro": "Requests pay out to this account. We confirm it with your bank through Paystack.",
   "payoutBankLabel": "Bank",
   "payoutBankHint": "Select your bank",
+  "payoutNoCountryTitle": "Add your country to set up payouts",
+  "@payoutNoCountryTitle": {
+    "description": "Payout Account, when the designer's profile names no country: payouts go to a bank in the profile's own country."
+  },
+  "payoutNoCountryBody": "Payouts go to a bank in the country on your profile.",
+  "payoutNoCountryCta": "Edit Profile",
+  "payoutUnavailableTitle": "Payouts aren’t available in {country} yet",
+  "@payoutUnavailableTitle": {
+    "description": "Payout Account, where a payout account cannot be completed in the profile's country today.",
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutUnavailableBody": "Your looks and requests work as usual.",
+  "payoutBanksErrorTitle": "Your banks couldn’t be loaded",
+  "payoutBanksErrorBody": "Check your connection and try again.",
+  "payoutBanksErrorCta": "Try Again",
   "payoutAccountNumberLabel": "Account Number",
   "payoutAccountNumberHint": "0123456789",
   "payoutResolving": "Checking with your bank…",
@@ -1387,6 +1427,10 @@
   "payoutFailedTitle": "We couldn’t verify that account",
   "payoutFailedHelper": "Check the bank and account number, then try again.",
   "payoutRetry": "Retry Verification",
+  "payoutUnavailable": "Payout details can’t be added to this account.",
+  "@payoutUnavailable": {
+    "description": "C13 when the API refuses payout details for the account (403 payouts_unavailable); the web pane shows the same sentence."
+  },
   "payoutContactSupport": "Still stuck after a few tries? Contact support",
   "payoutFooter": "Verification is handled by Paystack. Apparule never stores your BVN.",
   "payoutSavedToast": "Payout account saved",
@@ -1406,6 +1450,10 @@
   "earningsChangeAccount": "Change →",
   "earningsAddAccount": "Add Account →",
   "earningsNoAccount": "No payout account yet — requests stay locked until one is verified.",
+  "earningsPayoutsUnavailable": "Payouts aren’t available on this account, so its looks don’t take requests.",
+  "@earningsPayoutsUnavailable": {
+    "description": "C14 payout card for an account the API never pays (GET /me designer.payouts_available false), with no add button; the web Earnings pane shows the same sentence."
+  },
   "earningsProcessing": "Processing",
   "@earningsProcessing": {
     "description": "Ledger meta for a just-requested payout — pending until the provider settles."
@@ -1567,6 +1615,14 @@
     }
   },
   "tryOnOrder": "Order Made to Measure",
+  "tryOnNoFitTitle": "No fit read for this look yet",
+  "@tryOnNoFitTitle": {
+    "description": "Try On, where the look has no draped render and no fit point read against the person's body."
+  },
+  "tryOnNoFitBody": "The designer hasn’t said where it fits. It’s still made to your measurements.",
+  "@tryOnNoFitBody": {
+    "description": "Try On's no-fit state body, under tryOnNoFitTitle."
+  },
   "tryOnErrorLine": "This look could not be loaded.",
   "@tryOnErrorLine": {
     "description": "Design-silent: Figma file A draws no error state for Try On."
@@ -1579,10 +1635,6 @@
   "feedTabForYou": "For You",
   "@feedTabForYou": {
     "description": "Feed tab: all looks, nearest first (Figma Feed Tabs)."
-  },
-  "feedTabRunways": "Runways",
-  "@feedTabRunways": {
-    "description": "Feed tab: runway looks (Figma Feed Tabs)."
   },
   "feedFitTitle": "Fits You",
   "@feedFitTitle": {
@@ -1603,30 +1655,6 @@
   "@feedPriceOnRequest": {
     "description": "Price line when a look has no base price."
   },
-  "feedLikeLabel": "Like",
-  "@feedLikeLabel": {
-    "description": "Action Rail like button name."
-  },
-  "feedUnlikeLabel": "Unlike",
-  "@feedUnlikeLabel": {
-    "description": "Action Rail like button name when liked."
-  },
-  "feedCommentsLabel": "Comments",
-  "@feedCommentsLabel": {
-    "description": "Action Rail comments button name."
-  },
-  "feedSaveLabel": "Save",
-  "@feedSaveLabel": {
-    "description": "Action Rail save button name."
-  },
-  "feedUnsaveLabel": "Remove from saved",
-  "@feedUnsaveLabel": {
-    "description": "Action Rail save button name when saved."
-  },
-  "feedShareLabel": "Share",
-  "@feedShareLabel": {
-    "description": "Action Rail share button name."
-  },
   "feedViewProfile": "View {username} profile",
   "@feedViewProfile": {
     "description": "Designer name on a feed look opens that profile.",
@@ -1635,10 +1663,6 @@
         "type": "String"
       }
     }
-  },
-  "feedOpenPost": "Open post",
-  "@feedOpenPost": {
-    "description": "Caption of a feed look opens the post detail."
   },
   "postViewAllComments": "View all {count} comments",
   "@postViewAllComments": {
@@ -3089,6 +3113,8 @@
   "eventCreateTime": "Time",
   "eventCreateLocation": "Location",
   "eventCreateLocationHint": "Venue, City",
+  "eventCreateLocationMissing": "Add the venue and city, as Venue, City.",
+  "eventCreateOnlineOnly": "Events by accounts under 18 are held online, with no venue.",
   "eventCreateWeek": "Fashion Week (Optional)",
   "eventCreateWeekHint": "Choose",
   "eventCreateWeekNone": "None",

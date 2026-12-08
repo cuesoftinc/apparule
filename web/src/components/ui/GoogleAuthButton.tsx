@@ -12,6 +12,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useAuth } from "@/auth/AuthContext";
+import { rememberReturnPath, safeReturnPath } from "@/lib/return-path";
 import { GoogleG } from "@/components/icons/GoogleG";
 import { Spinner } from "@/components/ui/Spinner";
 
@@ -36,9 +37,10 @@ export function GoogleAuthButton({
     if (loading || disabled) return;
     setLoading(true);
     setNotice(null);
+    rememberReturnPath(redirectTo);
     const result = await signInWithGoogle();
     if (result.ok) {
-      router.push(redirectTo);
+      router.push(safeReturnPath(redirectTo));
       return; // keep the loading state through the navigation
     }
     setLoading(false);

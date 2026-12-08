@@ -21,8 +21,10 @@ import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/rendering.dart' show MatrixUtils, RenderSliverGrid;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -68,6 +70,7 @@ List<Post> _posts([int count = 60]) => <Post>[
       likeCount: 0,
       commentCount: 0,
       createdAt: DateTime.utc(2026, 7, 22),
+      currency: 'EUR',
     ),
 ];
 
@@ -440,6 +443,7 @@ Future<void> _bootAs(
   ViewerPersona persona = ViewerPersona.designer,
   int count = 30,
   PostRepositoryFake? posts,
+  ReelDraft? reelDraft,
   bool settle = true,
 }) async {
   useWindow(tester, size);
@@ -462,6 +466,11 @@ Future<void> _bootAs(
       profileTilesProvider.overrideWith((ref, key) async => _tabTiles(key.tab)),
     ],
   );
+  if (reelDraft != null) {
+    ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp).first),
+    ).read(reelDraftProvider.notifier).draft = reelDraft;
+  }
   routerOf(tester).go(path);
   if (settle) {
     await tester.pumpAndSettle();
@@ -923,7 +932,15 @@ void main() {
       });
 
       testWidgets('the Reel cover picker', (tester) async {
-        await _bootAs(tester, size, const ReelDetailsRoute().location);
+        // Details opens on a recording; without one it goes to the camera.
+        await _bootAs(
+          tester,
+          size,
+          const ReelDetailsRoute().location,
+          reelDraft: const ReelDraft(
+            poster: 'assets/seed/dev/social/looks/ifeoma-studio-day.jpg',
+          ),
+        );
         final picker = find.byType(CoverPicker);
         final cells = find.descendant(
           of: picker,
