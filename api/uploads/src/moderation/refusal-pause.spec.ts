@@ -35,6 +35,22 @@ describe("RefusalPause", () => {
     expect(pause.remaining("a", 4 * MIN + 1, 5 * MIN)).toBe(0);
   });
 
+  it("leaves the limit less its refusals in the window, never under one", () => {
+    const pause = new RefusalPause(5, HOUR, HOUR);
+    expect(pause.slots("a", 0)).toBe(5);
+    pause.refused("a", 0);
+    pause.refused("a", 10 * MIN);
+    expect(pause.slots("a", 10 * MIN)).toBe(3);
+    expect(pause.slots("b", 10 * MIN)).toBe(5);
+    expect(pause.slots("a", HOUR + MIN)).toBe(4);
+    for (let i = 0; i < 4; i++) pause.refused("a", 20 * MIN + i);
+    expect(pause.slots("a", 21 * MIN)).toBe(1);
+  });
+
+  it("leaves no limit on concurrent uploads where the pause is off", () => {
+    expect(new RefusalPause(0, HOUR, HOUR).slots("a")).toBe(Infinity);
+  });
+
   it("names when to try again the way common does", () => {
     expect(tryAgainIn(1)).toBe("Try again in 1 minute.");
     expect(tryAgainIn(30 * MIN)).toBe("Try again in 30 minutes.");

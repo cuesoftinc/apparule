@@ -329,7 +329,17 @@ an upload on such a ticket with the same `429` without asking the gate. A
 ticket issued after the pause began passes: common issued it, so the account
 may upload. That count lives in the one instance's memory, so a restart starts
 it again; common's count does not. Nothing reaches the gate while an account
-is paused. The message is plain: "Several of your uploads were turned away, so uploads are
+is paused. A refusal is counted the moment the gate answers, before it is
+recorded or its copies are held, so a failed record still counts. Uploads from
+one account go to the gate at most the limit less its refusals in the last
+hour at a time, never fewer than one (five with no refusals); the rest wait
+their turn inside the request, each checks the pause again when its turn
+comes, and so once the fifth refusal is counted the waiting ones answer
+`429 uploads_paused` without reaching the gate. A wait never outlasts the
+gate's own timeout (`MODERATION_TIMEOUT_MS`, `MODERATION_VIDEO_TIMEOUT_MS` for a
+clip), which the gate call shares, and one that does is the same `503
+moderation_unavailable`. Both the count and the slots are per instance. The
+message is plain: "Several of your uploads were turned away, so uploads are
 paused for now. Try again in N minutes." A refusal that staff overturned on
 appeal does not count, a dismissed one does, and allowed uploads never do. The
 count is per account and is read from the decisions the gate recorded

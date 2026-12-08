@@ -588,6 +588,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Release deploys also retry while the region is out of CPU quota.
 - Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
 - Partial retention sweeps fail with HTTP 500 instead of reporting success.
+- Uploads sent at once can no longer outrun the refusal pause.
 - `PrivacySettingsView` shows a retry-able error instead of looking like an
   empty consent history when it fails to load, and `AccountDataView` shows a
   loading skeleton (previously a matching error state) while account data is
