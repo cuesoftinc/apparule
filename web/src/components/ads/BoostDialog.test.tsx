@@ -179,7 +179,7 @@ describe("BoostDialog (AD6)", () => {
     expect(submit).toHaveBeenCalledWith("camp-boost");
   });
 
-  it("a boost runs everywhere, in the currency the rate card names for the account", async () => {
+  it("a boost reaches the account's own country, in the currency the rate card names for it", async () => {
     const language = vi
       .spyOn(navigator, "language", "get")
       .mockReturnValue("en-GH");
@@ -196,10 +196,13 @@ describe("BoostDialog (AD6)", () => {
       expect(rateCard).toHaveBeenCalledWith(undefined, "GH");
       expect(create.mock.calls[0][0]).toMatchObject({
         currency: "GHS",
-        audience: { kind: "everyone", regions: [] },
+        audience: { kind: "everyone", regions: [{ country: "NG" }] },
       });
       for (const [body] of estimate.mock.calls) {
-        expect(body.audience).toEqual({ kind: "everyone", regions: [] });
+        expect(body.audience).toEqual({
+          kind: "everyone",
+          regions: [{ country: "NG" }],
+        });
       }
     } finally {
       language.mockRestore();

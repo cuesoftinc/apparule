@@ -4,7 +4,7 @@
 // number of days. A centred dialog over the page it was opened from.
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -37,11 +37,16 @@ function startsAt(now: number): number {
   return Math.ceil((now + 2 * HOUR) / HOUR) * HOUR;
 }
 
-/** A boost is shown to everyone, everywhere: no country is assumed. */
-const BOOST_AUDIENCE: AdAudience = { kind: "everyone", regions: [] };
+/** A boost reaches the account's own country, or everywhere when it has none. */
+function boostAudience(country: string | null | undefined): AdAudience {
+  const code = country?.trim().toUpperCase();
+  return { kind: "everyone", regions: code ? [{ country: code }] : [] };
+}
 
 function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
   const router = useRouter();
+  const country = useAuth().account?.profile_location?.country;
+  const audience = useMemo(() => boostAudience(country), [country]);
   const feed = rate.placements.find((p) => p.placement === "feed");
   const min = feed?.min_budget_minor ?? rate.min_budget_minor ?? 0;
   const max = min * MAX_FACTOR;
@@ -63,7 +68,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       adsRepo
         .estimate({
           placements: ["feed"],
-          audience: BOOST_AUDIENCE,
+          audience,
           budget_minor: budget,
           currency: rate.currency,
           starts_at: startIso,
@@ -82,7 +87,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [budget, days, rate.currency, startIso, endIso]);
+  }, [audience, budget, days, rate.currency, startIso, endIso]);
 
   const percent = max > min ? ((budget - min) / (max - min)) * 100 : 0;
 
@@ -99,7 +104,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
           media_url: media?.url,
         },
         placements: ["feed"],
-        audience: BOOST_AUDIENCE,
+        audience,
         currency: rate.currency,
         budget_minor: budget,
         starts_at: startIso,
