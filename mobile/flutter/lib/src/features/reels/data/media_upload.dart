@@ -22,8 +22,9 @@ class UploadSource {
       return response.data!;
     }
     if (path.startsWith('/social/') || path.startsWith('/demo/')) {
-      return (await rootBundle.load('assets/seed/dev$path')).buffer
-          .asUint8List();
+      return (await rootBundle.load(
+        'assets/seed/dev$path',
+      )).buffer.asUint8List();
     }
     if (path.startsWith('/')) return File(path).readAsBytes();
     return (await rootBundle.load(path)).buffer.asUint8List();

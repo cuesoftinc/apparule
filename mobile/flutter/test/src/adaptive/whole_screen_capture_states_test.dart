@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
+import '../../helpers/capabilities_override.dart';
 import 'adaptive_helpers.dart';
 import 'whole_screen.dart';
 
@@ -140,9 +141,7 @@ Future<void> _reach(WidgetTester tester, _State state) async {
     preferences: <String, Object>{'capture_guide_seen': true},
     overrides: <Override>[
       if (answer == null)
-        capabilitiesProvider.overrideWith(
-          (ref) async => const Capabilities(uploadsImages: false),
-        ),
+        capabilitiesAre(const Capabilities(uploadsImages: false)),
     ],
   );
   routerOf(tester).go(const CaptureRoute().location);

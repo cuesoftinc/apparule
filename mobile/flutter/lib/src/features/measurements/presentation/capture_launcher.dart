@@ -28,9 +28,9 @@ Future<void> launchCaptureFlow(BuildContext context, WidgetRef ref) async {
   }
   // Without the upload gate no photo can be taken: skip the guide and land on
   // the capture route's quiet state, which offers tape entry.
-  final uploads =
-      ref.read(capabilitiesProvider).value?.has(Capability.uploadsImages) ??
-      true;
+  final uploads = ref
+      .read(capabilitiesProvider)
+      .shows(Capability.uploadsImages);
   final guideSeen = await ref.read(captureGuideFlagProvider.future);
   if (!context.mounted) return;
   if (guideSeen || !uploads) {

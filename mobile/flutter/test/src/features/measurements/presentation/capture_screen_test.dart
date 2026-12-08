@@ -28,6 +28,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/height_boxes.dart';
 import '../../../../helpers/notched.dart';
 
@@ -706,9 +707,7 @@ void main() {
         ),
         preferences: <String, Object>{'capture_guide_seen': true},
         overrides: <Override>[
-          capabilitiesProvider.overrideWith(
-            (ref) async => const Capabilities(uploadsImages: false),
-          ),
+          capabilitiesAre(const Capabilities(uploadsImages: false)),
         ],
       );
       routerOf(tester).go(const CaptureRoute().location);
