@@ -436,7 +436,7 @@ describe("Apparule Child Safety Standards", () => {
     // The app asks every account that has not answered, and the API holds an
     // unanswered account to the 13 to 17 rules: the page names neither.
     expect(APP("src/routing/router.dart")).toContain(
-      "if (!ageDone) return ageLocation;",
+      "return state.matchedLocation == ageLocation ? null : ageLocation;",
     );
     expect(API("repository/accounts.go")).toContain(
       "func (p *Principal) Minor() bool { return p.AgeBand != AgeBand18Plus }",
