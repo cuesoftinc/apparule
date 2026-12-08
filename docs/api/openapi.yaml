@@ -410,6 +410,7 @@ paths:
         "429": { description: rate_limited (10 per hour) }
   /api/v1/me/devices:
     post: { tags: [notifications], summary: Register an FCM device token, requestBody: { content: { application/json: { schema: { type: object, required: [token, platform], properties: { token: { type: string }, platform: { enum: [android, ios, web] } } } } } }, responses: { "204": { description: Registered } } }
+    delete: { tags: [notifications], summary: "Forget an FCM device token; the token travels in the body, never the path, so no request log holds it", requestBody: { content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }, responses: { "204": { description: Removed } } }
 
   /api/v1/designer-profile:
     post: { tags: [designer], summary: Enable designer profile (username required; starts Paystack KYC), responses: { "201": { description: Profile } } }
@@ -458,7 +459,7 @@ paths:
   /api/v1/notifications:
     get:
       tags: ["notifications"]
-      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82)"
+      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen"
       x-domain: "safety-feed-glue"
       parameters: [{"$ref": "#/components/parameters/Cursor"}]
       responses:
@@ -1274,28 +1275,29 @@ paths:
         "422": {"description": "parent_email_required | parent_email_own | validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "429": {"description": "rate_limited (details.reason parent_consent_daily_limit for the daily caps)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "503": {"description": "email_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
-  /api/v1/parent-consent/{token}:
-    parameters: [{"name": "token", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the signed link from the email: the request id and its expiry, signed by the server"}]
-    get:
+  /api/v1/parent-consent/open:
+    post:
       tags: ["auth", "safety"]
-      summary: "The parent or guardian's page: who asked, what approving allows, and whether the link is still open. No session needed; the child's own session is refused"
+      summary: "The parent or guardian's page: who asked, what approving allows, and whether the link is still open. The emailed link is /parent-consent#<token>: the token rides in the fragment, which a browser never sends, and the page posts it here in the body, so no request log (the API's, the load balancer's or the web host's) holds it. No side effects; no session needed; the child's own session is refused"
       x-domain: "safety-feed-glue"
       security: []
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["token"], "properties": {"token": {"type": "string", "description": "the signed link from the email: the request id and its expiry, signed by the server"}}}}}}
       responses:
         "200": {"description": "The link", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParentConsentLink"}}}}
         "403": {"description": "forbidden (details.reason consent_self: the child's own session)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
-        "404": {"description": "not_found (a link this server did not sign)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found (a link this server did not sign, or whose email was never accepted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/parent-consent/decision:
     post:
       tags: ["auth", "safety"]
-      summary: "Approve or decline; the link decides once"
+      summary: "Approve or decline; the link decides once. The approving link can withdraw that approval at any time (withdraw): the account is held again as declined, and only that parent can be asked again"
       x-domain: "safety-feed-glue"
       security: []
-      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["decision"], "properties": {"decision": {"enum": ["approve", "decline"]}}}}}}
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["token", "decision"], "properties": {"token": {"type": "string"}, "decision": {"enum": ["approve", "decline", "withdraw"]}}}}}}
       responses:
         "200": {"description": "The link with its answer", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParentConsentLink"}}}}
         "403": {"description": "forbidden (details.reason consent_self)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
-        "409": {"description": "consent_already_decided (details.state approved | declined)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "consent_already_decided (details.state approved | declined) | consent_not_approved (withdraw on a link that did not approve, details.state)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "410": {"description": "consent_link_expired | consent_link_replaced", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "422": {"description": "validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/me/under-review:
@@ -1552,7 +1554,7 @@ components:
     AdDecision: {"type": "object", "description": "reject needs a reason.", "required": ["outcome"], "properties": {"outcome": {"enum": ["approve", "reject"]}, "reason": {"enum": ["not_fashion", "unsafe", "misleading", "prohibited_product", "text_policy", "low_quality"]}}}
     AgeBandSet: {"type": "object", "required": ["band"], "properties": {"band": {"enum": ["13_17", "18_plus"]}, "parent_consent": {"type": "boolean", "description": "required true for 13_17 (13+ with a parent's consent); the date of birth is never sent or stored"}, "parent_email": {"type": "string", "format": "email", "description": "required for 13_17: the parent or guardian the approval link is emailed to; never the account's own address"}}}
     ParentConsentSend: {"type": "object", "required": ["parent_email"], "properties": {"parent_email": {"type": "string", "format": "email"}}}
-    ParentConsent: {"type": ["object", "null"], "description": "set only for a 13_17 account. Until state is approved the account is held: every route but GET /me, PUT /me/age-band, POST /me/parent-consent, POST /me/deletion and the device routes answers 403 forbidden with details.reason parent_consent_pending, and nothing of the account is shown to anyone", "required": ["state", "parent_email", "sent_at", "expires_at", "expired", "declined_by"], "properties": {"state": {"enum": ["pending", "approved", "declined"]}, "parent_email": {"type": ["string", "null"], "description": "the newest request's address; null when none was sent"}, "sent_at": {"type": ["string", "null"], "format": "date-time"}, "expires_at": {"type": ["string", "null"], "format": "date-time", "description": "the newest sent link's expiry"}, "expired": {"type": "boolean", "description": "the newest link no longer works (it ran out, or was replaced); send a new one"}, "declined_by": {"type": ["string", "null"], "description": "the address of the parent or guardian who declined; once set a new link goes only there"}}}
+    ParentConsent: {"type": ["object", "null"], "description": "set only for a 13_17 account. Until state is approved the account is held: every route but GET /me, PUT /me/age-band, POST /me/parent-consent, POST /me/deletion, the device routes and the notifications (which list only the parent approval notices for it) answers 403 forbidden with details.reason parent_consent_pending, and nothing of the account is shown to anyone", "required": ["state", "parent_email", "sent_at", "expires_at", "expired", "declined_by"], "properties": {"state": {"enum": ["pending", "approved", "declined"]}, "parent_email": {"type": ["string", "null"], "description": "the newest request's address; null when none was sent"}, "sent_at": {"type": ["string", "null"], "format": "date-time"}, "expires_at": {"type": ["string", "null"], "format": "date-time", "description": "the newest sent link's expiry"}, "expired": {"type": "boolean", "description": "the newest link no longer works (it ran out, or was replaced); send a new one"}, "declined_by": {"type": ["string", "null"], "description": "the address of the parent or guardian who declined; once set a new link goes only there"}}}
     ParentConsentLink: {"type": "object", "required": ["state", "child", "expires_at", "decided_at", "allows", "product"], "properties": {"state": {"enum": ["pending", "approved", "declined", "expired", "replaced"]}, "child": {"type": "object", "required": ["display_name", "username"], "properties": {"display_name": {"type": "string"}, "username": {"type": "string"}}}, "expires_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "allows": {"type": "array", "items": {"type": "string"}, "description": "what approving lets the child do"}, "product": {"type": "object", "required": ["name", "maker"], "properties": {"name": {"type": "string"}, "maker": {"type": "string"}}}}}
     BlockedAccount: {"type": "object", "required": ["account", "blocked_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "blocked_at": {"type": "string", "format": "date-time"}}}
     BlockedPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/BlockedAccount"}}, "next_cursor": {"type": ["string", "null"]}}}
