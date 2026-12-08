@@ -1,14 +1,41 @@
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/features/ads/data/ads_json.dart';
+import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Image;
 
 import 'ads_screens_test.dart' show open;
 
+/// Records each rate card read: the currency and region it named.
+class _CardReads extends AdsRepositoryFake {
+  _CardReads();
+
+  final List<(String?, String?)> reads = <(String?, String?)>[];
+
+  @override
+  Future<RateCard> rateCard({String? currency, String? region}) {
+    reads.add((currency, region));
+    return super.rateCard(currency: currency, region: region);
+  }
+}
+
 /// No country is assumed for an ad: a new campaign starts on the viewer's
 /// region, a boost (and any ad that names none) is shown everywhere.
 void main() {
+  testWidgets("a new campaign's rate card names no currency and asks in the "
+      "viewer's region", (tester) async {
+    final ads = _CardReads();
+    await open(
+      tester,
+      '/ads/new',
+      ads: ads,
+      overrides: [deviceRegionProvider.overrideWithValue('GH')],
+    );
+    expect(ads.reads, isNotEmpty);
+    expect(ads.reads.first, (null, 'GH'));
+  });
+
   Future<void> toAudience(WidgetTester tester, String? region) async {
     await open(
       tester,

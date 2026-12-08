@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_slider.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -86,7 +87,10 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       final post = await ref.read(postRepositoryProvider).post(widget.postId);
       final card = await ref
           .read(adsRepositoryProvider)
-          .rateCard(currency: post.currency);
+          .rateCard(
+            currency: post.currency,
+            region: ref.read(deviceRegionProvider),
+          );
       // An account that cannot advertise is refused here, not at Boost.
       await ref.read(adsRepositoryProvider).campaigns();
       if (!mounted) return;

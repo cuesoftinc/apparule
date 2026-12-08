@@ -225,7 +225,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     try {
       final card = await ref
           .read(adsRepositoryProvider)
-          .rateCard(currency: currency);
+          .rateCard(
+            currency: currency,
+            region: ref.read(deviceRegionProvider),
+          );
       if (!mounted) return;
       setState(() {
         _card = card;
