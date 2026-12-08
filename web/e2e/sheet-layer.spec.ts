@@ -16,10 +16,15 @@ const measure = (page: Page, name: string | RegExp) =>
   page.getByRole("dialog", { name }).evaluate((dialog) => {
     const nav = document.querySelector("nav[data-expanded]")!;
     const n = nav.getBoundingClientRect();
+    // a modal turns pointer events off under it; hit-test by paint order
+    const probe = document.createElement("style");
+    probe.textContent = "* { pointer-events: auto !important; }";
+    document.head.append(probe);
     const hit = document.elementFromPoint(
       n.left + n.width / 2,
       n.top + n.height / 2,
     );
+    probe.remove();
     const r = dialog.getBoundingClientRect();
     return {
       railWidth: n.width,
