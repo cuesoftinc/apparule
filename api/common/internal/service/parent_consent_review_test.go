@@ -131,6 +131,70 @@ func TestAnAnswerDuringASendIsNeverOverturned(t *testing.T) {
 	}
 }
 
+// Two links sent at once: neither closes the other while its email is still
+// going out, and the one whose email is accepted last is the one that works.
+func TestOfTwoLinksSentAtOnceTheLastAcceptedWorks(t *testing.T) {
+	g := glueSetup(t)
+	p := g.teen(t, "tobi", "tobi-mum@example.com")
+	g.clock.advance(11 * time.Minute)
+	hooked := &hookedInbox{inbox: g.mail}
+	g.s.Mailer = hooked
+	nested := false
+	hooked.before = func(m mail.Message) {
+		if m.To != "tobi-dad@example.com" || nested {
+			return
+		}
+		nested = true
+		if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "tobi-aunt@example.com"}); st != 200 {
+			t.Errorf("the link sent meanwhile: %d %v", st, body)
+		}
+	}
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "tobi-dad@example.com"}); st != 200 || !nested {
+		t.Fatalf("the link sent first: %d %v", st, body)
+	}
+	if _, me := g.call(t, p, "GET", "/me", nil); consentOf(t, me)["parent_email"] != "tobi-dad@example.com" || consentOf(t, me)["expired"] != false {
+		t.Fatalf("the account waits on the last accepted link: %v", me["parent_consent"])
+	}
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "tobi-aunt@example.com"), "decision": "approve"}); st != 410 || glueErrCode(body) != "consent_link_replaced" {
+		t.Fatalf("the link accepted first is replaced: %d %v", st, body)
+	}
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "tobi-dad@example.com"), "decision": "approve"}); st != 200 {
+		t.Fatalf("the link accepted last approves: %d %v", st, body)
+	}
+}
+
+// A request closed while its email went out stays closed: it is never marked
+// sent, and the account is not set waiting again.
+func TestALinkClosedDuringItsSendIsNeverMarkedSent(t *testing.T) {
+	g := glueSetup(t)
+	p := g.teen(t, "kemi", "kemi-mum@example.com")
+	g.clock.advance(11 * time.Minute)
+	hooked := &hookedInbox{inbox: g.mail}
+	g.s.Mailer = hooked
+	hooked.before = func(m mail.Message) {
+		if m.To != "kemi-dad@example.com" {
+			return
+		}
+		g.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return repository.CloseOpenConsentRequests(ctx, tx, p.AccountID, g.clock.now())
+		})
+	}
+	st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "kemi-dad@example.com"})
+	if st != 409 || glueErrCode(body) != "parent_consent_not_needed" {
+		t.Fatalf("a link closed during its send: %d %v", st, body)
+	}
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "kemi-dad@example.com"), "decision": "approve"}); st != 404 {
+		t.Fatalf("the closed link decides nothing: %d %v", st, body)
+	}
+	var sent int
+	g.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM parent_consent_request WHERE account_id = $1 AND sent_at IS NOT NULL AND decided_at IS NULL`, p.AccountID).Scan(&sent)
+	})
+	if sent != 0 {
+		t.Fatalf("%d open links after the close", sent)
+	}
+}
+
 // A request whose email was never accepted has no link: a correctly signed
 // token for it opens and decides nothing.
 func TestAnUnsentLinkAnswers404(t *testing.T) {

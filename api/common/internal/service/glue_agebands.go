@@ -34,8 +34,9 @@ type ParentConsentInput struct {
 
 // The parent consent clocks (flows/trust-safety.md §3): a link lives a week,
 // one reminder goes after three days, and a new link can be asked every ten
-// minutes, five a day per account and three a day to any one address. The
-// address of a link that was replaced or ran out is forgotten after 30 days.
+// minutes, five a day per account and three a day from one account to any
+// one address. The address of a link that was replaced or ran out is
+// forgotten after 30 days.
 const (
 	ParentConsentTTL        = 7 * 24 * time.Hour
 	ParentConsentReminder   = 3 * 24 * time.Hour
@@ -218,7 +219,7 @@ func (s *Services) queueParentConsent(ctx context.Context, tx pgx.Tx, accountID,
 		e.Details = map[string]any{"reason": "parent_consent_daily_limit"}
 		return nil, e
 	}
-	if n, err = repository.ConsentRequestsTo(ctx, tx, parent, now.Add(-24*time.Hour)); err != nil {
+	if n, err = repository.ConsentRequestsTo(ctx, tx, accountID, parent, now.Add(-24*time.Hour)); err != nil {
 		return nil, err
 	}
 	if n >= parentConsentPerAddress {
@@ -262,11 +263,13 @@ func (s *Services) consentMailFor(req *repository.ConsentRequest, reminder bool)
 
 // sendParentConsent emails a queued link. Only once the email is accepted
 // does the request count as sent: the account waits again (a declined one
-// too) and every earlier link is replaced. A link that cannot be sent is
+// too) and every earlier sent link is replaced. A link that cannot be sent is
 // removed and every earlier link keeps working. The account's state is read
 // again, under its lock, before the link counts: a parent who approved or
-// declined an earlier link while this email went out wins, and the new link
-// is removed (a decline still lets only that parent be asked again).
+// declined an earlier link while this email went out wins, a request closed
+// meanwhile stays closed, and the new link is removed (a decline still lets
+// only that parent be asked again). Of two links sent at once, the one whose
+// email is accepted last works.
 func (s *Services) sendParentConsent(ctx context.Context, m *consentMail) error {
 	if m == nil {
 		return nil
@@ -297,11 +300,18 @@ func (s *Services) sendParentConsent(ctx context.Context, m *consentMail) error 
 		case declinedBy != "" && declinedBy != m.to:
 			refused = declinedOnly(declinedBy)
 		}
+		if refused == nil {
+			_, err := repository.MarkConsentSent(detached, tx, m.requestID, s.Now())
+			switch {
+			case errors.Is(err, repository.ErrNotFound):
+				// Closed while its email went out (the band changed): it decides nothing.
+				refused = conflict("parent_consent_not_needed", "This account no longer needs a parent's approval")
+			case err != nil:
+				return err
+			}
+		}
 		if refused != nil {
 			return repository.DeleteConsentRequest(detached, tx, m.requestID)
-		}
-		if _, err := repository.MarkConsentSent(detached, tx, m.requestID, s.Now()); err != nil {
-			return err
 		}
 		return repository.SetParentConsentState(detached, tx, m.accountID, repository.ParentConsentPending)
 	})

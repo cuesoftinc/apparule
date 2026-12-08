@@ -121,11 +121,13 @@ func DeclinedConsentAt(ctx context.Context, tx pgx.Tx, accountID string) (time.T
 	return at, translate(err)
 }
 
-// ConsentRequestsTo counts the requests made to one address, from any
-// account, after since.
-func ConsentRequestsTo(ctx context.Context, tx pgx.Tx, parentEmail string, since time.Time) (int, error) {
+// ConsentRequestsTo counts the account's requests to one address made after
+// since. Another account's requests never count, so nobody can use up the
+// links a child may send to their own parent.
+func ConsentRequestsTo(ctx context.Context, tx pgx.Tx, accountID, parentEmail string, since time.Time) (int, error) {
 	var n int
-	err := tx.QueryRow(ctx, `SELECT count(*) FROM parent_consent_request WHERE parent_email = $1 AND created_at > $2`, parentEmail, since).Scan(&n)
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM parent_consent_request WHERE account_id = $1 AND parent_email = $2 AND created_at > $3`,
+		accountID, parentEmail, since).Scan(&n)
 	return n, err
 }
 
@@ -154,15 +156,18 @@ func InsertConsentRequest(ctx context.Context, tx pgx.Tx, accountID, parentEmail
 }
 
 // MarkConsentSent records that the request's email was accepted, and closes
-// every other open request of the account as replaced, so only the newest
-// sent link works.
+// every other open, sent request of the account as replaced, so only the
+// newest sent link works. A request closed before its email was accepted is
+// never marked (ErrNotFound), and one whose email is still going out is left
+// open: whichever is accepted last replaces the other.
 func MarkConsentSent(ctx context.Context, tx pgx.Tx, id string, at time.Time) (accountID string, err error) {
-	if err := tx.QueryRow(ctx, `UPDATE parent_consent_request SET sent_at = $2 WHERE id = $1 AND sent_at IS NULL
+	if err := tx.QueryRow(ctx, `UPDATE parent_consent_request SET sent_at = $2
+		WHERE id = $1 AND sent_at IS NULL AND decided_at IS NULL
 		RETURNING account_id`, id, at).Scan(&accountID); err != nil {
 		return "", translate(err)
 	}
 	_, err = tx.Exec(ctx, `UPDATE parent_consent_request SET decision = 'replaced', decided_at = $3
-		WHERE account_id = $1 AND id <> $2 AND decided_at IS NULL`, accountID, id, at)
+		WHERE account_id = $1 AND id <> $2 AND decided_at IS NULL AND sent_at IS NOT NULL`, accountID, id, at)
 	return accountID, err
 }
 

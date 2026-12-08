@@ -200,22 +200,37 @@ func TestAReplacedLinkNeverShowsAsWaiting(t *testing.T) {
 	}
 }
 
-// One address gets at most three links a day, from any number of accounts.
-func TestOneAddressGetsAtMostThreeLinksADay(t *testing.T) {
+// One account sends one address at most three links a day; another
+// account's links never count, so a stranger cannot use up the links a child
+// sends their own parent.
+func TestOneAccountSendsOneAddressAtMostThreeLinksADay(t *testing.T) {
 	g := glueSetup(t)
-	for i, name := range []string{"ola", "ngozi", "femi"} {
+	for _, name := range []string{"ola", "ngozi", "femi"} {
 		g.teen(t, name, "target@example.com")
-		if n := g.mailsTo("target@example.com"); n != i+1 {
-			t.Fatalf("link %d: %d emails", i+1, n)
-		}
+	}
+	if n := g.mailsTo("target@example.com"); n != 3 {
+		t.Fatalf("three strangers' links: %d emails", n)
 	}
 	p := g.signIn(t, "uid-bisi", "bisi@example.com")
-	st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "target@example.com"})
-	if st != 429 || glueReason(body) != "parent_consent_daily_limit" || g.mailsTo("target@example.com") != 3 {
-		t.Fatalf("a fourth link to one address: %d %v", st, body)
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "target@example.com"}); st != 200 || g.mailsTo("target@example.com") != 4 {
+		t.Fatalf("the child's own link after three strangers': %d %v", st, body)
+	}
+	for i := 2; i <= 3; i++ {
+		g.clock.advance(11 * time.Minute)
+		if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com"}); st != 200 {
+			t.Fatalf("link %d to one address: %d %v", i, st, body)
+		}
+	}
+	g.clock.advance(11 * time.Minute)
+	st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com"})
+	if st != 429 || glueReason(body) != "parent_consent_daily_limit" || g.mailsTo("target@example.com") != 6 {
+		t.Fatalf("a fourth link from one account to one address: %d %v", st, body)
+	}
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "other-guardian@example.com"}); st != 200 {
+		t.Fatalf("another address the same day: %d %v", st, body)
 	}
 	g.clock.advance(25 * time.Hour)
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "target@example.com"}); st != 200 {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com"}); st != 200 {
 		t.Fatalf("the next day: %d %v", st, body)
 	}
 }
