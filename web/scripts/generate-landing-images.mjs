@@ -41,6 +41,7 @@ const PHONE_SCREENS = [
   "request-review",
   "account-and-data",
   "feed",
+  "reels",
   "designer-profile",
   "orders",
 ];

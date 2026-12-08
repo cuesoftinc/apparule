@@ -267,7 +267,7 @@ describe("LandingPage", () => {
       );
   });
 
-  it("Get the App reads header, badges, then the iPhone recording and the Android, with Page Dots", () => {
+  it("Get the App reads header, badges, then the iPhone and the Android, with Page Dots", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const get = container.querySelector("#get-the-app") as HTMLElement;
     const header = get.querySelector("header[data-header='centred']")!;
@@ -284,23 +284,15 @@ describe("LandingPage", () => {
     expect(follows(header, badges)).toBe(true);
     expect(follows(badges, devices[0])).toBe(true);
     expect(within(badges as HTMLElement).getAllByRole("img")).toHaveLength(2);
-    // the iPhone plays the Reels recording first; the Android keeps its still
+    // the iPhone's Reels and the Android's feed, each on its clip's stage
     expect(GET_PHONES.map((clip) => clip.id)).toEqual([
       "reels-ios",
       "feed-android",
     ]);
-    expect(CLIPS["reels-ios"].stage).toBe("recording");
-    expect(devices[0].querySelector("[data-recording-screen]")).toHaveAttribute(
-      "data-recording-screen",
-      "recording",
-    );
-    expect(devices[0].querySelectorAll("video[data-clip-video]")).toHaveLength(
-      2,
-    );
-    expect(devices[1].querySelector("[data-recording-screen]")).toHaveAttribute(
-      "data-recording-screen",
-      "picture",
-    );
+    for (const [i, clip] of GET_PHONES.entries())
+      expect(
+        devices[i].querySelector("[data-recording-screen]"),
+      ).toHaveAttribute("data-recording-screen", clip.stage);
     // one dot per device, the first lit; display only
     const dots = get.querySelector<HTMLElement>("[data-page-dots]")!;
     expect(dots).toHaveAttribute("aria-hidden", "true");
@@ -462,6 +454,36 @@ describe("landing clips", () => {
       }
     }
     expect(read).toBeGreaterThan(30);
+  });
+
+  it("a clip shown from its recording has a caption naming only what A1's record says it shows", () => {
+    // CLIPS.md: | # | Clip | Theme | ... | Shows |, one row per clip and theme
+    const record = readFileSync(join(PUBLIC, "clips", "CLIPS.md"), "utf8");
+    const shows = new Map<string, string>();
+    for (const line of record.split("\n")) {
+      const cells = line.split("|").map((cell) => cell.trim());
+      const id = /^`([a-z-]+)`$/.exec(cells[2] ?? "")?.[1];
+      if (!id || !/^\d+$/.test(cells[1]) || cells.length < 14) continue;
+      shows.set(id, `${shows.get(id) ?? ""} ${cells[cells.length - 2]}`);
+    }
+    expect(shows.size).toBeGreaterThan(0);
+    const misread: string[] = [];
+    for (const clip of Object.values(CLIPS)) {
+      if (clip.stage !== "still" && clip.stage !== "recording") continue;
+      const seen = shows.get(clip.id!);
+      if (!seen) {
+        misread.push(`${clip.id} has no row in CLIPS.md`);
+        continue;
+      }
+      // every name in the caption after its first word is in the record
+      for (const word of clip.alt.split(/\s+/).slice(1))
+        if (/^[A-Z]/.test(word)) {
+          const name = word.replace(/[^\p{L}-]/gu, "");
+          if (!seen.toLowerCase().includes(name.toLowerCase()))
+            misread.push(`${clip.id}: "${name}" is not in what it shows`);
+        }
+    }
+    expect(misread).toEqual([]);
   });
 
   it("no section shows a pending clip", () => {

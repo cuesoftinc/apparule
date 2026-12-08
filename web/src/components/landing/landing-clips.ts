@@ -116,8 +116,9 @@ export const CLIPS: Record<ClipId, Clip> = {
     id: "reels-ios",
     device: "iphone",
     alt: "A Reel of a man in an Ankara suit with the Follow button and look tag",
-    stage: "recording",
-    picture: null,
+    // the seed's reels are posters, so A1's take of clip 9 shows no reel playing
+    stage: "picture",
+    picture: "reels",
     seconds: 6,
   },
   "feed-android": {

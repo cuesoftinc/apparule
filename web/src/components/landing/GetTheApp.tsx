@@ -11,7 +11,7 @@ import { StoreBadges } from "./StoreBadge";
 import { Section, SectionHeader } from "./parts";
 
 // Get the App (spec C85 P9): the full-bleed tint band; the centred header
-// (lead at most 640), the badge row centred under it, then the iPhone
+// (lead at most 640, its lines balanced so none ends on an orphan), the badge row centred under it, then the iPhone
 // (Reels) and the Android (feed) side by side at the pair size, centred on
 // one top. Under 744 the two are a snap row, iPhone first, with Page Dots.
 // The header reveals first, then the badges, then the devices 120 ms later;
@@ -25,7 +25,7 @@ export function GetTheApp() {
           {...SECTION_COPY.getTheApp}
           titleId="get-heading"
           pattern="centred"
-          className="self-stretch [&>p:last-child]:max-w-[640px]"
+          className="self-stretch [&>p:last-child]:max-w-[640px] [&>p:last-child]:text-balance"
         />
         <Reveal
           step={1}

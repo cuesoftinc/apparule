@@ -8,9 +8,9 @@
 // rotation, scale or skew up to the section; from 744 the pair is centred
 // in the content, and under 744 it is a snap row whose first device rests on
 // the margin, with Page Dots that follow the row (the arrow key moves to the
-// Android and the second dot lights), hidden from 744. The iPhone plays the
-// Reels recording with its control; the Android shows its still. Each rule
-// counts what it read and fails at 0.
+// Android and the second dot lights), hidden from 744. Each device shows its
+// clip on its screen, and the lead's last line holds at least three words.
+// Each rule counts what it read and fails at 0.
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
@@ -48,7 +48,8 @@ function measure(args: {
     centred: 0,
     snap: 0,
     dots: 0,
-    recording: 0,
+    screens: 0,
+    lines: 0,
   };
   const out: string[] = [];
   const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
@@ -200,19 +201,40 @@ function measure(args: {
       out.push("Page Dots overlap the devices");
   }
 
-  // the iPhone plays the Reels recording, with its control; the Android shows its still
-  const screens = devices.map((el) =>
-    el.querySelector<HTMLElement>("[data-recording-screen]"),
+  // each device shows its clip on its screen: a picture, a still or a poster
+  for (const [i, device] of devices.entries()) {
+    counts.screens += 1;
+    const screen = device.querySelector<HTMLElement>("[data-recording-screen]");
+    const shown = [
+      ...(screen?.querySelectorAll<HTMLElement>(
+        "[data-still], [data-poster]",
+      ) ?? []),
+    ].filter((el) => el.getClientRects().length > 0);
+    if (!screen || screen.dataset.recordingScreen === "pending")
+      out.push(`device ${i + 1} has no clip on its screen`);
+    else if (shown.length === 0)
+      out.push(`device ${i + 1} shows nothing on its screen`);
+  }
+
+  // the lead's last line is no orphan: it holds at least three words
+  const words: number[] = [];
+  const walker = document.createTreeWalker(lead, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode())
+    for (const match of (node.textContent ?? "").matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      const rect = range.getClientRects()[0];
+      if (rect) words.push(Math.round(rect.top));
+    }
+  counts.lines += words.length;
+  const last = words.filter(
+    (top) => Math.abs(top - words[words.length - 1]) <= 2,
   );
-  counts.recording += 1;
-  if (screens[0]?.dataset.recordingScreen !== "recording")
+  if (words.length > 3 && last.length < 3)
     out.push(
-      `the iPhone shows a ${screens[0]?.dataset.recordingScreen}, not the recording`,
+      `the lead's last line holds ${last.length} word${last.length === 1 ? "" : "s"}: an orphan`,
     );
-  if (!devices[0].querySelector("[data-device-control]"))
-    out.push("the iPhone has no Play, Pause or Replay control");
-  if (!screens[1]?.querySelector("[data-still], [data-poster]"))
-    out.push("the Android shows nothing on its screen");
   return { counts, out };
 }
 
