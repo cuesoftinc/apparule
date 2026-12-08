@@ -83,6 +83,26 @@ void main() {
     expect(rec.requests.last.options.queryParameters, isEmpty);
   });
 
+  test("a rate card with no currency of the advertiser's own reads as no "
+      'currency and no prices, with the currencies to choose', () async {
+    final rec = RecordingDio(
+      (o, body) => jsonReply(200, {
+        'currency': '',
+        'placements': <Object?>[],
+        'min_budget_minor': 0,
+        'supported_currencies': [
+          {'currency': 'NGN', 'provider': 'paystack', 'available': true},
+          {'currency': 'USD', 'provider': 'stripe', 'available': true},
+        ],
+      }),
+    );
+    final card = await AdsRepositoryApi(dio: rec.dio).rateCard(region: 'CH');
+    expect(card.currency, isEmpty);
+    expect(card.minimumMinor, 0);
+    expect(card.feedCpmMinor, 0);
+    expect(card.currencies.map((c) => c.code), ['NGN', 'USD']);
+  });
+
   test('a campaign reads with its dates, status, VAT and picture', () async {
     final rec = RecordingDio((o, body) {
       if (o.path == '/api/v1/ads/campaigns') {

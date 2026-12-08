@@ -79,24 +79,6 @@ const List<(String, String)> _ctas = <(String, String)>[
   ('view_profile', 'View Profile'),
 ];
 
-/// What the picker calls a currency; one it does not name reads as its
-/// symbol. A name table only: the choices are the rate card's.
-const List<({String currency, String name})> _currencyNames =
-    <({String currency, String name})>[
-      (currency: 'NGN', name: 'Naira'),
-      (currency: 'USD', name: 'Dollar'),
-      (currency: 'GBP', name: 'Pound'),
-      (currency: 'EUR', name: 'Euro'),
-      (currency: 'GHS', name: 'Cedi'),
-      (currency: 'KES', name: 'Shilling'),
-      (currency: 'ZAR', name: 'Rand'),
-    ];
-
-/// The currency's name as the picker shows it, or its symbol when unnamed.
-String _currencyName(String code) =>
-    _currencyNames.where((c) => c.currency == code).firstOrNull?.name ??
-    currencySymbol(code);
-
 /// New Campaign: four steps in one screen. Creative (a post of yours, or a
 /// photo for a story ad, a headline and a button), Audience (everyone,
 /// followers or interests, and where), Budget and Dates (currency, budget,
@@ -233,12 +215,14 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       setState(() {
         _card = card;
         _currency = card.currency;
+        // No currency of the advertiser's own: they choose one first.
+        if (card.currency.isEmpty) return;
         if (_budgetMinor == null) {
           _budgetMinor = card.minimumMinor;
           _budget.text = _fieldAmount(card.minimumMinor, card.currency);
         }
       });
-      _scheduleEstimate();
+      if (card.currency.isNotEmpty) _scheduleEstimate();
     } on Object {
       // The Budget step reports a missing rate card.
     }
@@ -269,7 +253,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   bool get _budgetReady {
     final minor = _budgetMinor;
     final card = _card;
-    return minor != null && card != null && minor >= card.minimumMinor;
+    return minor != null &&
+        card != null &&
+        card.currency.isNotEmpty &&
+        minor >= card.minimumMinor;
   }
 
   void _scheduleAudienceSize() {
@@ -295,7 +282,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   void _scheduleEstimate() {
     _debounce?.cancel();
     final minor = _budgetMinor;
-    if (minor == null || minor <= 0) {
+    if (minor == null || minor <= 0 || _currency.isEmpty) {
       setState(() => _estimate = null);
       return;
     }
@@ -358,12 +345,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   }
 
   Future<void> _pickCurrency() async {
-    final card = _card;
-    final options = <CurrencyChoice>[
-      for (final c
-          in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
-        CurrencyChoice(currency: c.code, name: _currencyName(c.code)),
-    ];
+    final options = adCurrencyChoices(_card);
     if (options.isEmpty) {
       // No rate card yet: ask for it again rather than offer a guess.
       return _loadCard(_currency.isEmpty ? null : _currency);
@@ -953,16 +935,17 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final card = _card;
     final minor = _budgetMinor;
     final below = minor != null && card != null && minor < card.minimumMinor;
-    final minimumText = card == null
+    final minimumText = card == null || _currency.isEmpty
         ? null
         : formatMoney(card.minimumMinor, currency: _currency);
-    final name = _currencyName(_currency);
+    final name = adCurrencyName(_currency);
     final symbol = currencySymbol(_currency);
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
       UnderlineSelect(
         label: 'Currency',
-        value: _currency.isEmpty ? '' : '$name ($symbol)',
+        value: _currency.isEmpty ? null : '$name ($symbol)',
+        hintText: AdsText.chooseCurrency,
         onPressed: _pickCurrency,
       ),
       const SizedBox(height: AppSpaceTokens.s16),

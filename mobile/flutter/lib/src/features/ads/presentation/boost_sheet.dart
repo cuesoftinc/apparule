@@ -6,6 +6,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_slider.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -85,27 +86,57 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
   Future<void> _load() async {
     try {
       final post = await ref.read(postRepositoryProvider).post(widget.postId);
-      final card = await ref
-          .read(adsRepositoryProvider)
-          .rateCard(
-            currency: post.currency,
-            region: ref.read(deviceRegionProvider),
-          );
+      final card = await _rateCard(post.currency);
       // An account that cannot advertise is refused here, not at Boost.
       await ref.read(adsRepositoryProvider).campaigns();
       if (!mounted) return;
       setState(() {
         _post = post;
         _card = card;
-        _budget = (card.minimumMinor * 2).toDouble();
+        // No currency of the advertiser's own: they choose one first.
+        _budget = card.currency.isEmpty
+            ? null
+            : (card.minimumMinor * 2).toDouble();
       });
-      await _estimateNow();
+      if (card.currency.isNotEmpty) await _estimateNow();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error;
         _noAccess = isNoAccess(error);
       });
+    }
+  }
+
+  /// The rate card in the post's currency, or the advertiser's own when ads
+  /// are not priced in the post's.
+  Future<RateCard> _rateCard(String? currency) async {
+    final repo = ref.read(adsRepositoryProvider);
+    final region = ref.read(deviceRegionProvider);
+    try {
+      return await repo.rateCard(currency: currency, region: region);
+    } on Object catch (error) {
+      final unsupported =
+          error is ApiFailure && error.code == 'currency_unsupported';
+      if (currency == null || !unsupported) rethrow;
+      return repo.rateCard(region: region);
+    }
+  }
+
+  Future<void> _chooseCurrency(String currency) async {
+    setState(() => _error = null);
+    try {
+      final card = await ref
+          .read(adsRepositoryProvider)
+          .rateCard(currency: currency);
+      if (!mounted) return;
+      setState(() {
+        _card = card;
+        _budget = (card.minimumMinor * 2).toDouble();
+      });
+      await _estimateNow();
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
     }
   }
 
@@ -231,6 +262,31 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     final post = _post;
     final card = _card;
     final budget = _budget;
+    if (post != null && card != null && card.currency.isEmpty) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            AdsText.chooseCurrency,
+            style: type.label.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: 8),
+          CurrencyPicker(
+            selected: '',
+            options: adCurrencyChoices(card),
+            onChanged: (c) => unawaited(_chooseCurrency(c)),
+          ),
+          if (_error != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              'Could not load that currency. Try again.',
+              style: type.caption.copyWith(color: colors.stateDanger),
+            ),
+          ],
+        ],
+      );
+    }
     if (post == null || card == null || budget == null) {
       if (_error != null) {
         return Column(

@@ -52,6 +52,8 @@ class RateCard {
     required this.storyCpmMinor,
   });
 
+  /// Empty when the advertiser has no currency ads are priced in: the card
+  /// then carries no prices, only [currencies] to choose from.
   final String currency;
   final List<AdCurrency> currencies;
   final int minimumMinor;

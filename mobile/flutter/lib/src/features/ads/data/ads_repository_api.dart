@@ -100,7 +100,7 @@ class AdsRepositoryApi implements AdsRepository {
                 ?.toInt() ??
             0;
         return RateCard(
-          currency: json['currency'] as String,
+          currency: json['currency'] as String? ?? '',
           currencies: <AdCurrency>[
             for (final c in listOf(json['supported_currencies']))
               AdCurrency(
@@ -109,7 +109,7 @@ class AdsRepositoryApi implements AdsRepository {
                 available: c['available'] as bool? ?? false,
               ),
           ],
-          minimumMinor: (json['min_budget_minor'] as num).toInt(),
+          minimumMinor: (json['min_budget_minor'] as num?)?.toInt() ?? 0,
           feedCpmMinor: cpm('feed'),
           storyCpmMinor: cpm('story'),
         );
