@@ -8,19 +8,25 @@ import { CircleAlert, MessageSquare, Radio, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { DialogField, LineInput } from "@/components/ads/AdsFields";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useGoLive, useOwnLooks } from "@/controllers/use-live";
 import { formatMoney } from "@/lib/format";
 import type { Post } from "@/models/entities/post";
-import { LiveColumn } from "./live-parts";
+import {
+  CREATOR_FORM_GRID,
+  CREATOR_TOGGLE_ROW,
+  CreatorPage,
+  SkeletonField,
+  SkeletonToggle,
+} from "@/components/create/CreatorPage";
+import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 import { CameraVideo } from "./LiveRoom";
 
 const STILL = "/landing/look-ankara-suit.w960.webp";
@@ -38,10 +44,17 @@ function Preview() {
   return (
     <div
       data-testid="live-preview"
+      data-form-row="picture"
       data-camera={camera.status}
-      className="relative mt-2 h-[200px] overflow-hidden rounded-2xl bg-raised"
+      className="relative mt-2 h-[200px] overflow-hidden rounded-2xl bg-raised md:mt-0 md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
     >
-      <Image src={STILL} alt="" fill sizes="648px" className="object-cover" />
+      <Image
+        src={STILL}
+        alt=""
+        fill
+        sizes="(min-width: 900px) 640px, 100vw"
+        className="object-cover"
+      />
       <CameraVideo
         stream={camera.media}
         className={clsx(
@@ -127,16 +140,44 @@ function LookDialog({
   );
 }
 
+const HELPER =
+  "Streams last up to 4 hours and end after 5 minutes with no signal.";
+
+/** Starting: the form's own rows as skeletons, row for row (LV3). */
 function FormSkeleton() {
   return (
-    <div aria-hidden data-testid="go-live-skeleton" className="mt-2">
-      <Skeleton kind="media" className="h-[200px] rounded-2xl" />
-      {[0, 1].map((i) => (
-        <div key={i} className="mt-4">
-          <SkeletonBlock className="h-2 w-[50px] rounded-pill" />
-          <SkeletonBlock className="mt-3 h-6 rounded-card" />
-        </div>
-      ))}
+    <div
+      data-testid="go-live-skeleton"
+      aria-busy="true"
+      className={CREATOR_FORM_GRID}
+    >
+      <span className="sr-only">Starting your stream</span>
+      <div data-form-row="picture" className="mt-2 md:mt-0">
+        <Skeleton
+          kind="media"
+          className="h-[200px] rounded-2xl md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
+        />
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <SkeletonField row="title" className="mt-3 min-[900px]:mt-0" />
+        <SkeletonField row="look" className="mt-2" />
+        <SkeletonToggle row="comments" className="mt-4" />
+        <p
+          aria-hidden
+          data-form-row="helper"
+          className="mt-1 text-caption text-text-2"
+        >
+          {HELPER}
+        </p>
+        <Button
+          kind="tonal"
+          className="mt-6 w-full"
+          disabled
+          data-form-row="submit"
+        >
+          Go Live
+        </Button>
+      </div>
     </div>
   );
 }
@@ -156,23 +197,19 @@ export function GoLiveScreen() {
     account?.designer.enabled === true && account.age_band !== "13_17";
   if (!allowed) {
     return (
-      <LiveColumn testId="go-live" state="denied">
-        <AdsHeader
-          title="Go Live"
-          backHref="/dashboard/live"
-          backLabel="Back to runways"
-        />
-        <AdsStateMessage
-          bodyClassName="max-w-[280px]"
-          kind="denied"
-          icon={Radio}
-          className="my-auto"
-          title="Live is for designers"
-          body="Designer accounts aged 18 and over can go live. You can still watch and comment."
-          actionLabel="Browse Runways"
-          actionHref="/dashboard/live"
-        />
-      </LiveColumn>
+      <CreatorPage testId="go-live" state="denied" title="Go Live">
+        <PageState>
+          <AdsStateMessage
+            bodyClassName="max-w-[280px]"
+            kind="denied"
+            icon={Radio}
+            title="Live is for designers"
+            body="Designer accounts aged 18 and over can go live. You can still watch and comment."
+            actionLabel="Browse Runways"
+            actionHref="/dashboard/live"
+          />
+        </PageState>
+      </CreatorPage>
     );
   }
 
@@ -212,87 +249,103 @@ export function GoLiveScreen() {
           : null;
 
   return (
-    <LiveColumn testId="go-live" state={busy ? "starting" : "ready"}>
-      <AdsHeader
-        title="Go Live"
-        backHref="/dashboard/live"
-        backLabel="Back to runways"
-      />
-      {busy ? (
-        <>
+    <CreatorPage
+      testId="go-live"
+      state={busy ? "starting" : "ready"}
+      title="Go Live"
+    >
+      <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
+        {busy ? (
           <FormSkeleton />
-          <Button kind="tonal" className="mt-6 w-full" disabled>
-            Go Live
-          </Button>
-        </>
-      ) : (
-        <form
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
-          {problem ? (
-            <div
-              role="alert"
-              data-testid="go-live-problem"
-              className="mb-2 flex items-center gap-3 border-b border-border px-3 pb-3"
-            >
-              <CircleAlert
-                size={22}
-                className="shrink-0 text-error"
-                aria-hidden
-              />
-              <div>
-                <p className="text-body font-semibold text-text">
-                  {problem.title}
-                </p>
-                <p className="text-caption text-text-2">{problem.body}</p>
-              </div>
-            </div>
-          ) : null}
-          <Preview />
-          <LineInput
-            valueSize="md"
-            className="mt-3"
-            label="Title"
-            value={title}
-            maxLength={120}
-            error={missingTitle && title.trim() === "" ? "Add a title" : null}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              setMissingTitle(false);
+        ) : (
+          <form
+            className={CREATOR_FORM_GRID}
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
             }}
-          />
-          <DialogField
-            valueSize="md"
-            className="mt-2"
-            label="Pinned Look"
-            value={picked ? lookLabel(picked) : "None"}
-            onOpen={() => setPicking(true)}
-          />
-          <div className="mt-4 flex items-center gap-3 px-4 py-3">
-            <MessageSquare
-              size={22}
-              className="shrink-0 text-text"
-              aria-hidden
-            />
-            <span className="flex-1 text-body text-text">Allow comments</span>
-            <Switch
-              aria-label="Allow comments"
-              checked={comments}
-              onCheckedChange={setComments}
-            />
-          </div>
-          <p className="mt-1 px-1 text-caption text-text-2">
-            Streams last up to 4 hours and end after 5 minutes with no signal.
-          </p>
-          <Button type="submit" className="mt-6 w-full">
-            Go Live
-          </Button>
-        </form>
-      )}
+          >
+            {problem ? (
+              <div
+                role="alert"
+                data-testid="go-live-problem"
+                className="mb-2 flex items-center gap-3 border-b border-border pb-3 min-[900px]:col-span-2 min-[900px]:mb-6"
+              >
+                <CircleAlert
+                  size={22}
+                  className="shrink-0 text-error"
+                  aria-hidden
+                />
+                <div>
+                  <p className="text-body font-semibold text-text">
+                    {problem.title}
+                  </p>
+                  <p className="text-caption text-text-2">{problem.body}</p>
+                </div>
+              </div>
+            ) : null}
+            <Preview />
+            <div className="flex min-w-0 flex-col">
+              <div data-form-row="title" className="mt-3 min-[900px]:mt-0">
+                <LineInput
+                  valueSize="md"
+                  label="Title"
+                  value={title}
+                  maxLength={120}
+                  error={
+                    missingTitle && title.trim() === "" ? "Add a title" : null
+                  }
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    setMissingTitle(false);
+                  }}
+                />
+              </div>
+              <div data-form-row="look" className="mt-2">
+                <DialogField
+                  valueSize="md"
+                  label="Pinned Look"
+                  value={picked ? lookLabel(picked) : "None"}
+                  onOpen={() => setPicking(true)}
+                />
+              </div>
+              <div
+                data-toggle-row=""
+                data-form-row="comments"
+                className={clsx(CREATOR_TOGGLE_ROW, "mt-4")}
+              >
+                <MessageSquare
+                  size={22}
+                  className="shrink-0 text-text"
+                  aria-hidden
+                />
+                <span className="flex-1 text-body text-text">
+                  Allow Comments
+                </span>
+                <Switch
+                  aria-label="Allow Comments"
+                  checked={comments}
+                  onCheckedChange={setComments}
+                />
+              </div>
+              <p
+                data-form-row="helper"
+                className="mt-1 text-caption text-text-2"
+              >
+                {HELPER}
+              </p>
+              <Button
+                type="submit"
+                className="mt-6 w-full"
+                data-form-row="submit"
+              >
+                Go Live
+              </Button>
+            </div>
+          </form>
+        )}
+      </PageBody>
       <LookDialog
         open={picking}
         onOpenChange={setPicking}
@@ -300,6 +353,6 @@ export function GoLiveScreen() {
         value={lookId}
         onSelect={setLookId}
       />
-    </LiveColumn>
+    </CreatorPage>
   );
 }

@@ -24,6 +24,24 @@ describe("CaptureOptionsDialog", () => {
     ).toBeInTheDocument();
   });
 
+  it("each way in has its own glyph, the note an information glyph and no rule under it", () => {
+    render(
+      <CaptureOptionsDialog open onOpenChange={vi.fn()} onPick={vi.fn()} />,
+    );
+    const glyph = (el: Element) =>
+      [...el.querySelector("svg")!.classList].find(
+        (c) => c.startsWith("lucide-") && c !== "lucide-icon",
+      );
+    const upload = glyph(screen.getByTestId("capture-option-photo-upload"));
+    const manual = glyph(screen.getByTestId("capture-option-manual-entry"));
+    expect(upload).toBeTruthy();
+    expect(manual).toBeTruthy();
+    expect(upload).not.toBe(manual);
+    const note = screen.getByTestId("capture-options-note");
+    expect(glyph(note)).toMatch(/info/);
+    expect(note.className).not.toMatch(/\bborder-b\b/);
+  });
+
   it("picking a way hands its mode up", () => {
     const onPick = vi.fn();
     render(

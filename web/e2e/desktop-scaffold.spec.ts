@@ -47,6 +47,8 @@ interface PageSpec {
 }
 
 const DESIGNER = "amara.designs";
+/** The designer persona of the creator pages (Create, Go Live, New Event). */
+const CREATOR = "tunde.o";
 const AD = "/dashboard/ads/camp-ankara-suit";
 const AD_API = "**/api/mock/v1/ads/campaigns/camp-ankara-suit";
 
@@ -186,7 +188,7 @@ const PAGES: PageSpec[] = [
   {
     route: "/dashboard/admin/moderation",
     states: ["state"],
-    actor: "tunde.o",
+    actor: CREATOR,
     drillIn: true,
   },
   {
@@ -198,8 +200,21 @@ const PAGES: PageSpec[] = [
   {
     route: "/dashboard/review/post-review-1",
     states: ["state"],
-    actor: "tunde.o",
+    actor: CREATOR,
     drillIn: true,
+  },
+  // The creator pages: a buyer meets the upsell or no-access state, a
+  // designer the form with its picture beside the fields.
+  { route: "/dashboard/create", states: ["no-access"] },
+  { route: "/dashboard/create", actor: CREATOR, states: ["default"] },
+  { route: "/dashboard/live/go", states: ["no-access"] },
+  { route: "/dashboard/live/go", actor: CREATOR, states: ["default"] },
+  { route: "/dashboard/events/new", drillIn: true, states: ["no-access"] },
+  {
+    route: "/dashboard/events/new",
+    actor: CREATOR,
+    drillIn: true,
+    states: ["default"],
   },
 ];
 
@@ -526,6 +541,13 @@ for (const width of WIDTHS) {
           if (state !== "default") {
             await expect(page.locator("[data-page-state] > *")).toBeVisible();
           }
+          // The state drawn is the one asked for: a failed list offers Try
+          // Again (a 500 once drew the vault's empty state).
+          const retry = page
+            .locator("[data-page-state]")
+            .getByRole("button", { name: "Try Again" });
+          if (state === "error") await expect(retry).toBeVisible();
+          if (state === "empty") await expect(retry).toHaveCount(0);
           await page.waitForTimeout(500);
           expect(faults(width, state, await read(page), spec.drillIn)).toEqual(
             [],
@@ -638,4 +660,32 @@ test("the check reads a drill-in arrow by its visible glyph", async ({
   expect(faults(1440, "default", await read(page), true).join("\n")).toContain(
     "the back arrow's glyph starts 8 px off the content edge",
   );
+});
+
+test("the check fails a back arrow on a destination and its absence on a drill-in", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, CREATOR);
+  await page.goto("/dashboard/live/go");
+  await expect(page.locator("[data-page-header] h1")).toBeVisible();
+  expect(faults(1280, "default", await read(page))).toEqual([]);
+  // Go Live given a back arrow, as on 7 Dec ("opened from runways")
+  await page.evaluate(() => {
+    const header = document.querySelector("[data-page-header]")!;
+    const button = document.createElement("button");
+    button.className = "grid size-10 place-items-center -ml-2";
+    button.innerHTML =
+      '<svg width="24" height="24" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>';
+    header.prepend(button);
+  });
+  const destination = faults(1280, "default", await read(page)).join("\n");
+  expect(destination).toContain("a back arrow on a page the rail opens");
+  await page.goto("/dashboard/events/new");
+  await expect(page.locator("[data-page-header] h1")).toBeVisible();
+  await page.addStyleTag({
+    content: "[data-page-header] > button{display:none!important}",
+  });
+  const drill = faults(1280, "default", await read(page), true).join("\n");
+  expect(drill).toContain("a drill-in page with no back arrow");
 });

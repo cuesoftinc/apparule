@@ -94,7 +94,7 @@ describe("GoLiveScreen", () => {
       screen.getByRole("button", { name: /^Pinned Look: None/ }),
     ).toBeVisible();
     expect(
-      screen.getByRole("switch", { name: "Allow comments" }),
+      screen.getByRole("switch", { name: "Allow Comments" }),
     ).toBeChecked();
     expect(
       screen.getByText(
@@ -122,7 +122,7 @@ describe("GoLiveScreen", () => {
     expect(
       screen.getByRole("button", { name: /^Pinned Look: Ankara Suit · £85/ }),
     ).toBeVisible();
-    await user.click(screen.getByRole("switch", { name: "Allow comments" }));
+    await user.click(screen.getByRole("switch", { name: "Allow Comments" }));
     await user.click(screen.getByRole("button", { name: "Go Live" }));
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith("/dashboard/live/go/live-new"),

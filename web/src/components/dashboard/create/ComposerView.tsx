@@ -25,6 +25,7 @@ import {
 } from "@/components/create/ComposerMedia";
 import { CreatorDialog } from "@/components/create/CreatorDialog";
 import { CreatorState } from "@/components/create/CreatorState";
+import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
 import { Hanger } from "@/components/create/icons";
 import { LineArea, LineInput } from "@/components/create/fields";
 import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
@@ -37,19 +38,29 @@ import {
 import { useCountries } from "@/controllers/use-countries";
 import { currencySymbol } from "@/lib/format";
 import { currencyOfCountry } from "@/models/entities/reference";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
 import { useToasts } from "../toast-context";
 
-function PageHeader() {
+/**
+ * The page title, from 744 (the phone keeps its bar), and for a designer the
+ * posting rules under it; a person who cannot post is not shown them.
+ */
+function ComposerHeader({ rules = true }: { rules?: boolean }) {
   return (
-    <header className="hidden flex-col gap-1.5 py-2 md:flex">
-      <h1 className="font-display text-title-lg font-bold text-text">
-        Post an Outfit
-      </h1>
-      <p className="text-body text-text-2">
-        Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
-        as Reels.
-      </p>
-    </header>
+    <>
+      <PageHeader title="Post an Outfit" hideOnPhone />
+      {rules ? (
+        <p className="hidden text-body text-text-2 md:mt-1 md:block">
+          Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
+          as Reels.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -90,38 +101,50 @@ export function ComposerView() {
 
   if (status === "loading" || !account) {
     return (
-      <div className="mx-auto w-full max-w-[760px] px-4 py-6 min-[1264px]:max-w-[935px]">
+      <AppPage>
         <PhoneHeader />
-        <div
-          aria-busy="true"
-          data-testid="composer-loading"
-          className="flex flex-col gap-4 pt-2"
-        >
-          <Skeleton kind="line" className="h-8! w-56! rounded-card!" />
-          <Skeleton kind="line" className="h-[300px]! rounded-[16px]!" />
-        </div>
-      </div>
+        <ComposerHeader />
+        <PageBody className="px-4 pt-2 md:px-0 md:pt-0">
+          <div
+            aria-busy="true"
+            data-testid="composer-loading"
+            className={clsx(CREATOR_FORM_GRID, "gap-y-8")}
+          >
+            <Skeleton
+              kind="line"
+              className="aspect-[408/350] h-auto! rounded-[16px]!"
+            />
+            <div className="flex flex-col gap-4">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} kind="line" className="h-14! rounded-card!" />
+              ))}
+            </div>
+          </div>
+        </PageBody>
+      </AppPage>
     );
   }
 
   // Creator-profile upsell for non-designers (pages.md B5).
   if (!account.designer.enabled) {
     return (
-      <div className="mx-auto flex w-full max-w-[760px] md:max-[1263px]:max-w-[808px] flex-col gap-6 px-4 pb-6 md:pt-6 min-[1264px]:max-w-[935px] min-[1264px]:px-0 md:max-[1263px]:px-6">
+      <AppPage>
         <PhoneHeader />
-        <PageHeader />
-        <CreatorState
-          kind="locked"
-          icon={Hanger}
-          state="designer-upsell"
-          title="Become a designer"
-          body="Post outfits, take requests made to measure and get paid in Apparule."
-          actionLabel="Become a Designer"
-          actionHref="/dashboard/designer/onboarding"
-          actionTestId="become-designer"
-          className="py-[100px]"
-        />
-      </div>
+        <ComposerHeader rules={false} />
+        <PageState>
+          <CreatorState
+            kind="locked"
+            icon={Hanger}
+            state="designer-upsell"
+            title="Become a designer"
+            body="Post outfits, take requests made to measure and get paid in Apparule."
+            actionLabel="Become a Designer"
+            actionHref="/dashboard/designer/onboarding"
+            actionTestId="become-designer"
+            className="py-0"
+          />
+        </PageState>
+      </AppPage>
     );
   }
 
@@ -132,11 +155,10 @@ export function ComposerView() {
   const count = composer.photos.length;
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] md:max-[1263px]:max-w-[808px] flex-col gap-4 min-[1264px]:max-w-[935px] max-md:gap-0">
+    <AppPage>
       <PhoneHeader />
-      <div className="flex flex-col gap-4 px-4 pb-6 max-md:pt-1 md:pt-6 md:max-[1263px]:px-6 min-[1264px]:px-0">
-        <PageHeader />
-
+      <ComposerHeader />
+      <PageBody className="gap-4 px-4 pb-6 max-md:pt-1 md:px-0 md:pb-0">
         {kycPending ? (
           <Banner
             tone="warn"
@@ -171,7 +193,7 @@ export function ComposerView() {
         ) : null}
 
         <form
-          className="grid gap-8 min-[900px]:grid-cols-[340px_minmax(0,1fr)] min-[1264px]:grid-cols-[420px_minmax(0,1fr)]"
+          className={clsx(CREATOR_FORM_GRID, "gap-y-8")}
           onSubmit={(event) => {
             event.preventDefault();
             void composer.publish();
@@ -201,32 +223,44 @@ export function ComposerView() {
               aria-required
             />
 
-            <h2 className="flex h-12 items-center px-4 text-body font-semibold text-text">
-              Style Tags
-            </h2>
-            <ul className="flex flex-wrap gap-2" aria-label="Style tags">
-              {STYLE_TAGS.map((tag) => {
-                const selected = details.styleTags.includes(tag);
-                return (
-                  <li key={tag} className="flex h-11 items-center">
-                    <button
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => composer.toggleTag(tag)}
-                      className={clsx(
-                        "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
-                        "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                        selected
-                          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
-                          : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
-                      )}
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="style-tags-title"
+                data-field-label=""
+                className="text-micro font-semibold text-text"
+              >
+                Style Tags
+              </h2>
+              <ul
+                className="flex flex-wrap gap-2"
+                aria-labelledby="style-tags-title"
+              >
+                {STYLE_TAGS.map((tag) => {
+                  const selected = details.styleTags.includes(tag);
+                  return (
+                    <li
+                      key={tag}
+                      className="flex h-11 items-center pointer-fine:h-8"
                     >
-                      {tag}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => composer.toggleTag(tag)}
+                        className={clsx(
+                          "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
+                          "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                          selected
+                            ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
+                            : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
+                        )}
+                      >
+                        {tag}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
 
             <LineInput
               label="Base Price"
@@ -260,7 +294,10 @@ export function ComposerView() {
             />
 
             {paid ? (
-              <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">
+              <div
+                data-toggle-row=""
+                className="flex h-14 items-center gap-3.5"
+              >
                 <User size={24} className="shrink-0 text-text" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span id="quote-title" className="text-body text-text">
@@ -332,7 +369,7 @@ export function ComposerView() {
             </div>
           </div>
         </form>
-      </div>
+      </PageBody>
 
       <CreatorDialog
         open={uploading}
@@ -383,6 +420,6 @@ export function ComposerView() {
           />
         ) : null}
       </CreatorDialog>
-    </div>
+    </AppPage>
   );
 }

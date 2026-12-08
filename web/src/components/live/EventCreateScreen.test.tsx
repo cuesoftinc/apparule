@@ -69,7 +69,7 @@ describe("EventCreateScreen", () => {
       screen.getByRole("button", { name: /^Location: Choose/ }),
     ).toBeVisible();
     expect(
-      screen.getByRole("switch", { name: "Show guest list" }),
+      screen.getByRole("switch", { name: "Show Guest List" }),
     ).toBeChecked();
     expect(
       container.querySelectorAll(
@@ -109,7 +109,7 @@ describe("EventCreateScreen", () => {
     await user.click(
       await screen.findByRole("radio", { name: /Africa Fashion Week Nigeria/ }),
     );
-    await user.click(screen.getByRole("switch", { name: "Show guest list" }));
+    await user.click(screen.getByRole("switch", { name: "Show Guest List" }));
     await user.click(screen.getByRole("button", { name: "Publish Event" }));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     const body = create.mock.calls[0][0];
@@ -139,7 +139,7 @@ describe("EventCreateScreen", () => {
     await user.click(screen.getByRole("button", { name: /^Location:/ }));
     const place = screen.getByRole("dialog", { name: "Location" });
     await user.click(
-      within(place).getByRole("switch", { name: "Online event" }),
+      within(place).getByRole("switch", { name: "Online Event" }),
     );
     await user.click(within(place).getByRole("button", { name: "Done" }));
     expect(
