@@ -454,6 +454,18 @@ const PAYOUT_BANKS = [
   { code: "033", name: "United Bank for Africa" },
 ];
 
+/** POST /me/sessions refuses an account without both documents (api vault.go requireConsent). */
+function requireConsent(account: Account): void {
+  const documents = new Set(account.consent.map((c) => c.document));
+  if (!documents.has("tos") || !documents.has("privacy")) {
+    throw new MockApiError(
+      "consent_required",
+      "Accept the terms and privacy policy first",
+      403,
+    );
+  }
+}
+
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
   designers: DesignerProfile[] = deepClone(seedDesigners);
@@ -1708,6 +1720,7 @@ export class MockStore {
         422,
       );
     }
+    requireConsent(account);
     const sessionId = id("sess");
     const session: MeasurementSession = {
       id: sessionId,
@@ -1762,6 +1775,7 @@ export class MockStore {
         422,
       );
     }
+    requireConsent(account);
     const poses: [
       pose: "front" | "side",
       name: string,
@@ -3084,6 +3098,18 @@ export class MockStore {
     version: string,
   ) {
     const account = this.accountByUsername(username);
+    // POST /consent is not a route a held account may call (router.parentOpen).
+    if (
+      account.age_band === "13_17" &&
+      account.parent_consent?.state !== "approved"
+    ) {
+      throw new MockApiError(
+        "forbidden",
+        "Your parent or guardian needs to approve your account first",
+        403,
+        { reason: "parent_consent_pending" },
+      );
+    }
     const record = {
       document,
       version,

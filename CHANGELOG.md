@@ -561,6 +561,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- New web accounts can measure and enter measurements after signing in.
 - The app hides Reels, live, uploads and ads the server does not run.
 - The splash waits for the server's answer, then offers Try Again.
 - Create menus wait while reading, never claiming a part is off.

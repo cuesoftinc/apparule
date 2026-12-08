@@ -3,6 +3,7 @@
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
 import type { Measurement, MeasurementSession } from "../entities/measurement";
+import { afterConsent } from "./consent";
 import {
   pollUntil,
   throughColdStart,
@@ -81,11 +82,13 @@ async function captureOnBackend(
   }
   retake = null;
   if (!started) {
-    started = await apiFetch<CaptureStarted>("/v1/me/sessions", {
-      method: "POST",
-      json: { method: "capture", input_height_cm: inputHeightCm },
-      headers: { "Idempotency-Key": idempotencyKey },
-    });
+    started = await afterConsent(() =>
+      apiFetch<CaptureStarted>("/v1/me/sessions", {
+        method: "POST",
+        json: { method: "capture", input_height_cm: inputHeightCm },
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    );
   }
   // A retried create of a session already past its upload has no ticket:
   // its photos are in, so only the result is read.
@@ -170,11 +173,13 @@ export const vaultRepo = {
    * accepts JSON manual sessions (capture kit is mobile-first).
    */
   createManualSession: (input: ManualSessionCreate, idempotencyKey: string) =>
-    apiFetch<MeasurementSession>("/v1/me/sessions", {
-      method: "POST",
-      json: input,
-      headers: { "Idempotency-Key": idempotencyKey },
-    }),
+    afterConsent(() =>
+      apiFetch<MeasurementSession>("/v1/me/sessions", {
+        method: "POST",
+        json: input,
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    ),
 
   /** GET /api/v1/sessions/{id} */
   session: (id: string) => apiFetch<MeasurementSession>(`/v1/sessions/${id}`),
@@ -229,11 +234,13 @@ export const vaultRepo = {
     form.set("input_height_cm", String(inputHeightCm));
     return throughColdStart(
       () =>
-        apiFetch<MeasurementSession>("/v1/me/sessions", {
-          method: "POST",
-          body: form,
-          headers: { "Idempotency-Key": idempotencyKey },
-        }),
+        afterConsent(() =>
+          apiFetch<MeasurementSession>("/v1/me/sessions", {
+            method: "POST",
+            body: form,
+            headers: { "Idempotency-Key": idempotencyKey },
+          }),
+        ),
       onSafetyCheckStarting,
     );
   },

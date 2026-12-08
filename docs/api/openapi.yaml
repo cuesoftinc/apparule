@@ -246,8 +246,9 @@ paths:
     post:
       tags: [auth]
       summary: Record acceptance (emits consent_recorded event)
+      description: "Each call adds a row. The sign-in line is consent (C116): the web records only the documents an account is missing (version 1), at sign-in once the account has answered the age step and again on a 403 consent_required, then sends the refused call once more; the phone records tos and privacy at its first 403 consent_required from POST /me/sessions, whatever is already recorded. A held 13 to 17 account is refused with 403 parent_consent_pending."
       requestBody: { content: { application/json: { schema: { type: object, required: [document, version], properties: { document: { enum: [tos, privacy] }, version: { type: string } } } } } }
-      responses: { "201": { description: Recorded } }
+      responses: { "201": { description: Recorded }, "403": { description: forbidden (details.reason parent_consent_pending) } }
 
   /api/v1/me/sessions:
     post:
