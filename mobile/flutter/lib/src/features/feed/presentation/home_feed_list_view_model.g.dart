@@ -127,14 +127,14 @@ abstract class _$HomeFeedList extends $AsyncNotifier<HomeFeedPages> {
 
 /// The story tray above the Home list: Live first, then Your Story, then the
 /// designers the viewer follows. No LIVE ring where the deployment runs no
-/// live.
+/// live, and no Your Story where no story can be made and none is up.
 
 @ProviderFor(homeStoryTray)
 final homeStoryTrayProvider = HomeStoryTrayProvider._();
 
 /// The story tray above the Home list: Live first, then Your Story, then the
 /// designers the viewer follows. No LIVE ring where the deployment runs no
-/// live.
+/// live, and no Your Story where no story can be made and none is up.
 
 final class HomeStoryTrayProvider
     extends
@@ -148,7 +148,7 @@ final class HomeStoryTrayProvider
         $FutureProvider<List<StoryTrayEntry>> {
   /// The story tray above the Home list: Live first, then Your Story, then the
   /// designers the viewer follows. No LIVE ring where the deployment runs no
-  /// live.
+  /// live, and no Your Story where no story can be made and none is up.
   HomeStoryTrayProvider._()
     : super(
         from: null,
@@ -175,7 +175,7 @@ final class HomeStoryTrayProvider
   }
 }
 
-String _$homeStoryTrayHash() => r'cbab43c5b324c4cc4847e60b13740a1d475f3daa';
+String _$homeStoryTrayHash() => r'80a74a5d82db84363c22266bf495e15a507a615f';
 
 /// The campaign behind a sponsored card.
 
