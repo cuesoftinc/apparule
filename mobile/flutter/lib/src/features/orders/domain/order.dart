@@ -142,13 +142,14 @@ abstract class SnapshotMeasurement with _$SnapshotMeasurement {
 }
 
 /// The measurement snapshot frozen at `requested` (order-lifecycle.md §1:
-/// later vault changes never mutate an order).
+/// later vault changes never mutate an order). An erased copy has no
+/// measurements, method or date.
 @freezed
 abstract class OrderSnapshot with _$OrderSnapshot {
   const factory OrderSnapshot({
     required String method,
-    required DateTime measuredAt,
     required List<SnapshotMeasurement> measurements,
+    DateTime? measuredAt,
   }) = _OrderSnapshot;
 }
 

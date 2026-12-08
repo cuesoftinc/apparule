@@ -148,6 +148,9 @@ func TestADeletedCustomersOrderKeepsNothingThatNamesThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if string(served) != `{"measurements":[]}` {
+		t.Fatalf("the designer is served %s, want an erased copy with no method or date", served)
+	}
 	for _, detail := range person {
 		if strings.Contains(string(served), detail) {
 			t.Errorf("the designer is served %q from the deleted customer's measuring: %s", detail, served)

@@ -379,8 +379,11 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
     designer: _party(json['designer'] as Map<String, dynamic>),
     status: OrderStatus.fromWireName(json['status'] as String),
     snapshot: OrderSnapshot(
-      method: values['method'] as String? ?? 'scan',
-      measuredAt: DateTime.parse(values['measured_at'] as String),
+      method: values['method'] as String? ?? '',
+      measuredAt: switch (values['measured_at']) {
+        final String at => DateTime.parse(at),
+        _ => null,
+      },
       measurements: <SnapshotMeasurement>[
         for (final item
             in (values['measurements'] as List<dynamic>? ?? <dynamic>[])

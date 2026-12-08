@@ -64,7 +64,9 @@ describe("seed narrative", () => {
 
   it("order snapshots are measured before the order exists (P1 realism)", () => {
     for (const order of store.orders) {
-      const measured = new Date(order.snapshot.values.measured_at).getTime();
+      const at = order.snapshot.values.measured_at;
+      expect(at, order.id).toBeDefined();
+      const measured = new Date(at ?? "").getTime();
       const created = new Date(order.created_at).getTime();
       expect(measured, order.id).toBeLessThanOrEqual(created);
     }

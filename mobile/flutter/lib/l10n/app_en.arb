@@ -950,6 +950,11 @@
       }
     }
   },
+  "orderSnapshotEmpty": "No measurements",
+  "@orderSnapshotEmpty": {
+    "description": "An order whose measurement copy was erased (a deleted customer, or a withdrawn order after 30 days)."
+  },
+  "orderSnapshotEmptyDetail": "This order’s measurement snapshot was deleted.",
   "orderSomethingWrong": "Something Wrong?",
   "@orderSomethingWrong": {
     "description": "C8 dispute entry link (paid/in_progress/shipped, order-lifecycle.md §1 dispute window)."

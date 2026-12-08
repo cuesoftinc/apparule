@@ -169,6 +169,19 @@ void main() {
     expect(order.viewerRole, OrderRole.designer);
   });
 
+  test('an erased measurement copy reads with no method, date or values', () {
+    final order = orderFromJson({
+      ..._order(),
+      'snapshot': {
+        'values': {'measurements': <Object>[]},
+      },
+    }, OrderRole.designer);
+
+    expect(order.snapshot.measurements, isEmpty);
+    expect(order.snapshot.measuredAt, isNull);
+    expect(order.snapshot.method, isEmpty);
+  });
+
   test('messages mark the viewer own and sort oldest first', () async {
     final messages = await build().messages('r-1');
 
