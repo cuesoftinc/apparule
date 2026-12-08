@@ -282,6 +282,12 @@ for (const width of [393, 744] as const)
       await page.keyboard.press("PageDown");
       await page.waitForTimeout(300);
       expect(await page.evaluate(() => window.scrollY)).toBe(before);
+      expect(
+        await page.evaluate(
+          () => getComputedStyle(document.documentElement).overflowY,
+        ),
+        "the page's scroller is locked",
+      ).toBe("hidden");
       expect(await page.evaluate(backdrops)).toEqual(["nav[Home]"]);
 
       // Escape closes it and returns focus to Menu; the page scrolls again
@@ -289,6 +295,11 @@ for (const width of [393, 744] as const)
       await expect(sheet).toBeHidden();
       await expect(menu).toBeFocused();
       expect(await page.evaluate(() => window.scrollY)).toBe(before);
+      expect(
+        await page.evaluate(
+          () => getComputedStyle(document.documentElement).overflowY,
+        ),
+      ).not.toBe("hidden");
       await page.mouse.wheel(0, 400);
       await expect
         .poll(() => page.evaluate(() => window.scrollY))
