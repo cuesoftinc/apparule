@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Staff remove a reported chat message for everyone in the chat.
+- Staff restrict, suspend or remove members named in chat and group reports.
+- Child Safety report reason in the app and on the web.
+- Child Safety reports sit at the top of the staff queue.
+- Staff console shows held messages and ends live streams, hides events, pauses ads.
+- Staff console hides a reported live stream chat comment.
+
+### Fixed
+
+- New web accounts can measure and enter measurements after signing in.
+
+### Security
+
+- Adults no longer find unconnected teen accounts in search, Explore or lists.
+- The app asks each new account its age, not only each device.
+- Unanswered accounts no longer find teen accounts in search or lists.
+- Story look cards no longer show an unconnected teen's look.
+
 ## [1.0.0] - 2026-12-08
 
 ### Added
@@ -25,12 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Parent approval answers show in activity and on Parent Approval.
 - App Store and Google Play icons and the Play feature graphic.
 - Public Child Safety Standards page at `/child-safety`.
-- Staff remove a reported chat message for everyone in the chat.
-- Staff restrict, suspend or remove members named in chat and group reports.
-- Child Safety report reason in the app and on the web.
-- Child Safety reports sit at the top of the staff queue.
-- Staff console shows held messages and ends live streams, hides events, pauses ads.
-- Staff console hides a reported live stream chat comment.
 - Posts publish and ask for review through the API in store builds.
 - A post sends its measurement snapshot only where the server accepts one.
 - Web boost offers a currency choice when the advertiser has none.
@@ -563,7 +577,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- New web accounts can measure and enter measurements after signing in.
 - The app hides Reels, live, uploads and ads the server does not run.
 - The splash waits for the server's answer, then offers Try Again.
 - Create menus wait while reading, never claiming a part is off.
@@ -1348,10 +1361,6 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
-- Adults no longer find unconnected teen accounts in search, Explore or lists.
-- The app asks each new account its age, not only each device.
-- Unanswered accounts no longer find teen accounts in search or lists.
-- Story look cards no longer show an unconnected teen's look.
 - An upload ticket from before an upload pause never reaches the gate.
 - Emailed code requests and verifies are limited per address, source and overall.
 - Logout from an ended session no longer signs out a newer session.
