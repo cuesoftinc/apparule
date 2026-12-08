@@ -178,29 +178,7 @@ Future<void> expectBesideMediaFilled(
       find.byType(EmptyStateBody).evaluate().isNotEmpty) {
     return;
   }
-  final colors = Theme.of(
-    tester.element(find.byType(Scaffold).first),
-  ).extension<AppColors>()!;
-  final grounds = <int>{
-    for (final c in <Color>[
-      colors.bgSurface,
-      colors.bgGround,
-      colors.bgImmersive,
-    ])
-      ((c.r * 255).round() << 16) |
-          ((c.g * 255).round() << 8) |
-          (c.b * 255).round(),
-  }.toList();
-  late Uint8List rgba;
-  late int width;
-  await tester.runAsync(() async {
-    final view = tester.binding.renderViews.first;
-    final layer = view.debugLayer! as OffsetLayer;
-    final image = await layer.toImage(Offset.zero & view.size);
-    width = image.width;
-    rgba = (await image.toByteData())!.buffer.asUint8List();
-    image.dispose();
-  });
+  final (:rgba, :width, :grounds) = await _windowPixels(tester);
   final top = room.top.ceil();
   final bottom = room.bottom.floor();
   bool blank(int x) {
@@ -209,13 +187,7 @@ Future<void> expectBesideMediaFilled(
     for (var y = top; y < bottom; y += 2) {
       final i = (y * width + x) * 4;
       samples++;
-      final ground = grounds.any(
-        (g) =>
-            (rgba[i] - ((g >> 16) & 0xFF)).abs() <= 2 &&
-            (rgba[i + 1] - ((g >> 8) & 0xFF)).abs() <= 2 &&
-            (rgba[i + 2] - (g & 0xFF)).abs() <= 2,
-      );
-      if (!ground) other++;
+      if (!_isGround(rgba, i, grounds)) other++;
     }
     final limit = math.max(3, (samples * 0.01).ceil());
     return other <= limit;
@@ -245,6 +217,85 @@ Future<void> expectBesideMediaFilled(
     reason:
         '${_where(reason)}a $rightBand px blank band at the right of the room '
         'beside the picture ($room)',
+  );
+}
+
+/// The window's pixels (RGBA rows `width` wide) and the app's grounds
+/// (Surface, Ground, Immersive) as RGB.
+Future<({Uint8List rgba, int width, List<int> grounds})> _windowPixels(
+  WidgetTester tester,
+) async {
+  final colors = Theme.of(
+    tester.element(find.byType(Scaffold).first),
+  ).extension<AppColors>()!;
+  final grounds = <int>{
+    for (final c in <Color>[
+      colors.bgSurface,
+      colors.bgGround,
+      colors.bgImmersive,
+    ])
+      ((c.r * 255).round() << 16) |
+          ((c.g * 255).round() << 8) |
+          (c.b * 255).round(),
+  }.toList();
+  late Uint8List rgba;
+  late int width;
+  await tester.runAsync(() async {
+    final view = tester.binding.renderViews.first;
+    final layer = view.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(Offset.zero & view.size);
+    width = image.width;
+    rgba = (await image.toByteData())!.buffer.asUint8List();
+    image.dispose();
+  });
+  return (rgba: rgba, width: width, grounds: grounds);
+}
+
+/// Whether the pixel at byte [i] is one of the [grounds].
+bool _isGround(Uint8List rgba, int i, List<int> grounds) => grounds.any(
+  (g) =>
+      (rgba[i] - ((g >> 16) & 0xFF)).abs() <= 2 &&
+      (rgba[i + 1] - ((g >> 8) & 0xFF)).abs() <= 2 &&
+      (rgba[i + 2] - (g & 0xFF)).abs() <= 2,
+);
+
+/// The most of a page's height that may stand blank under its content.
+const double kPageBlankBottomMost = 0.2;
+
+/// Fails when the [page] (a detail page, or a pane's page) leaves more
+/// than [kPageBlankBottomMost] of its height blank under its content: a
+/// phone stack that ends half way down a tall iPad page (C84).
+Future<void> expectPageFillsHeight(
+  WidgetTester tester,
+  Finder page, {
+  String? reason,
+}) async {
+  expect(page, findsWidgets, reason: '${_where(reason)}the page');
+  final rect = tester.getRect(page.last);
+  final (:rgba, :width, :grounds) = await _windowPixels(tester);
+  final left = rect.left.ceil();
+  final right = rect.right.floor();
+  final top = rect.top.ceil();
+  bool blankRow(int y) {
+    var samples = 0;
+    var other = 0;
+    for (var x = left; x < right; x += 2) {
+      samples++;
+      if (!_isGround(rgba, (y * width + x) * 4, grounds)) other++;
+    }
+    return other <= math.max(2, (samples * 0.01).ceil());
+  }
+
+  var blank = 0;
+  for (var y = rect.bottom.floor() - 1; y >= top && blankRow(y); y--) {
+    blank++;
+  }
+  expect(
+    blank,
+    lessThanOrEqualTo((rect.height * kPageBlankBottomMost).round()),
+    reason:
+        '${_where(reason)}the bottom $blank px of the ${rect.height.round()} '
+        'px page ($rect) stand blank',
   );
 }
 

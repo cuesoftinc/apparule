@@ -4,8 +4,10 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_split.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:flutter/foundation.dart';
@@ -121,7 +123,13 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 /// A screen of the family, how to reach it, and whether it is a state.
 class _Page {
-  const _Page(this.name, this.open, {this.state = false, this.nested = false});
+  const _Page(
+    this.name,
+    this.open, {
+    this.state = false,
+    this.nested = false,
+    this.fills,
+  });
 
   final String name;
   final Future<void> Function(WidgetTester tester, Size size) open;
@@ -129,6 +137,9 @@ class _Page {
 
   /// A page opened from the order inside its pane, with its own Back.
   final bool nested;
+
+  /// The page of set content that must fill its height, if any.
+  final Finder Function()? fills;
 }
 
 final List<_Page> _messaging = <_Page>[
@@ -195,7 +206,11 @@ final List<_Page> _messaging = <_Page>[
       await _tap(t, find.text('Requests'));
     }, state: true),
   ],
-  _Page('Notifications', (t, s) => _boot(t, s, '/notifications')),
+  _Page(
+    'Notifications',
+    (t, s) => _boot(t, s, '/notifications'),
+    fills: () => find.byType(NotificationsSplit),
+  ),
   _Page(
     'Notifications Loading',
     (t, s) => _boot(
@@ -220,6 +235,25 @@ const Set<String> _orderStates = <String>{'7c', '7d'};
 /// The order's own pages inside its pane: details and the dispute.
 const Set<String> _orderNested = <String>{'7s', '7t', '7u'};
 
+/// The order pages (each state, details, the dispute, loading): a page of
+/// set content that must fill its pane's height, never stop half way.
+const Set<String> _orderPages = <String>{
+  '7i',
+  '7j',
+  '7k',
+  '7l',
+  '7m',
+  '7n',
+  '7o',
+  '7p',
+  '7q',
+  '7r',
+  '7s',
+  '7t',
+  '7u',
+  '7v',
+};
+
 final List<_Page> _pages = <_Page>[
   ..._messaging,
   for (final c in ordersCases)
@@ -228,6 +262,11 @@ final List<_Page> _pages = <_Page>[
       c.open,
       state: _orderStates.contains(c.code),
       nested: _orderNested.contains(c.code),
+      fills: _orderPages.contains(c.code)
+          ? () => find.byWidgetPredicate(
+              (w) => w is OrderDetailPad || w is PadOrderDetailSkeleton,
+            )
+          : null,
     ),
 ];
 
@@ -262,6 +301,13 @@ void main() {
                 reason: page.name,
                 nested: page.nested,
               );
+              if (page.fills case final fills?) {
+                await expectPageFillsHeight(
+                  tester,
+                  fills(),
+                  reason: page.name,
+                );
+              }
               if (page.name == 'Group Info') {
                 expectGroupRowsAligned(tester, reason: page.name);
               }
