@@ -71,6 +71,8 @@ describe("ModerationClient", () => {
           timeoutMs,
           videoTimeoutMs,
           reviewRetentionHours: 168,
+          refusalsPerHour: 5,
+          refusalPauseMinutes: 60,
         },
         onCloudRun,
       } as Pick<Config, "moderation" | "onCloudRun">,

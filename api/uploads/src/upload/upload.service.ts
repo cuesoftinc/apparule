@@ -142,7 +142,7 @@ export class UploadService {
     }
 
     const capture = ticket.target.kind === "capture";
-    if (decision) await this.gate.record(decision);
+    await this.gate.record(decision);
     try {
       if (capture) {
         await this.kafka.send(CAPTURE_UPLOADED, ticket.target.id, {
@@ -261,7 +261,7 @@ export class UploadService {
       : null;
 
     const ref = await this.storeVideo(ticket, video, frame, cover ?? frame);
-    if (decision) await this.gate.record(decision);
+    await this.gate.record(decision);
     if (coverDecision) await this.gate.record(coverDecision);
     try {
       await this.kafka.send(MEDIA_UPLOADED, ticket.target.id, {

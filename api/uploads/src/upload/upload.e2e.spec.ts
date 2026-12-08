@@ -63,6 +63,9 @@ const config: Config = {
     timeoutMs: 1000,
     videoTimeoutMs: 105_000,
     reviewRetentionHours: 168,
+    // The suite's refusals all come from one account: they never pause it.
+    refusalsPerHour: 1000,
+    refusalPauseMinutes: 60,
   },
   video: { maxSeconds: 20 },
 };

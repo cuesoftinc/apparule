@@ -283,7 +283,8 @@ func (s *Services) actOnUpload(ctx context.Context, p *Principal, reportID, acti
 // checkUploadsNotPaused refuses a new upload while the account's refusals have
 // paused its uploads: RefusalsPerHour refusals within an hour pause them for
 // RefusalPause (flows/upload-gate.md section 9). It runs when a ticket is asked
-// for, so a paused account gets no ticket and nothing reaches the gate.
+// for, so a paused account gets no new ticket; api/uploads keeps one issued
+// before the pause away from the gate.
 func (s *Services) checkUploadsNotPaused(ctx context.Context, tx pgx.Tx, p *Principal) error {
 	limit := s.Config.Limits.RefusalsPerHour
 	if limit < 1 {

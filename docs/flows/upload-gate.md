@@ -321,8 +321,15 @@ logs and traces; the log contract is the same as the other services'.
 `internal/config`). A refusal is any gate decision that is not
 `allowed`: not fashion, unsafe, or unsure. Five of them within an hour pause
 uploads for an hour from the latest, and asking for a ticket in that time is
-`429 uploads_paused` with `Retry-After`, so nothing reaches the gate. The
-message is plain: "Several of your uploads were turned away, so uploads are
+`429 uploads_paused` with `Retry-After`. A ticket issued before the pause
+began still lives up to five minutes, and a refused upload does not spend it,
+so `api/uploads` keeps the same count of the refusals it answered
+(`REFUSALS_PER_HOUR` and `REFUSAL_PAUSE_MINUTES`, the same values) and answers
+an upload on such a ticket with the same `429` without asking the gate. A
+ticket issued after the pause began passes: common issued it, so the account
+may upload. That count lives in the one instance's memory, so a restart starts
+it again; common's count does not. Nothing reaches the gate while an account
+is paused. The message is plain: "Several of your uploads were turned away, so uploads are
 paused for now. Try again in N minutes." A refusal that staff overturned on
 appeal does not count, a dismissed one does, and allowed uploads never do. The
 count is per account and is read from the decisions the gate recorded

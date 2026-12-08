@@ -3,7 +3,7 @@ import type { GateKind } from "./verdict";
 
 type Media = "image" | "video";
 
-const IMAGE_ROUTES: Record<TargetKind, GateKind | null> = {
+const IMAGE_ROUTES: Record<TargetKind, GateKind> = {
   post_media: "post",
   attachment: "attachment",
   story: "post",
@@ -26,12 +26,13 @@ export const VIDEO_TARGETS: ReadonlySet<TargetKind> = new Set<TargetKind>([
  * for: post media, stories, Reels, ad creatives and event and live covers get
  * the fashion and safety checks (a clip is judged as `video`), and a thread
  * attachment and the two measurement photos get safety only. C25 lets the
- * measurement photos skip the fashion check, never the safety one.
+ * measurement photos skip the fashion check, never the safety one. Every
+ * kind is judged: no upload skips the gate.
  */
 export const gateKindFor = (
   kind: TargetKind,
   media: Media = "image",
-): GateKind | null => {
+): GateKind => {
   if (media === "video" && VIDEO_TARGETS.has(kind)) return "video";
   return IMAGE_ROUTES[kind];
 };
