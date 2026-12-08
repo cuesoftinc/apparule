@@ -510,7 +510,9 @@ What it does, in order; any failed step stops it, and every service it has not r
 1. **Ref.** Refuses unless the run is the release event on `refs/tags/vX.Y.Z`, the tag is that commit and the commit is
    on `main` (`production-release-images.sh`), and, in the job that holds the cloud credential, unless
    `GCP_PROJECT_ID` is `apparule-website` (`assert-production-target.sh`). `make check-production-release` fails the
-   build if the workflow gains any other trigger, an environment other than `Production`, or a staging name.
+   build if the workflow gains any other trigger, an environment other than `Production`, a staging name, or a job
+   whose `if:` is not exactly the release-tag guard, and if any other workflow declares an environment that is not the
+   literal `Sandbox` (an expression included).
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
    requires `api/` unchanged between that commit and the tag, and reads each service's Docker Hub digest at that run's
    sha: the digests staging deployed. Nothing is rebuilt. When `api/` changed after the last staging run it refuses:

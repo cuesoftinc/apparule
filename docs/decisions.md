@@ -242,17 +242,16 @@ gateway answers `503` with `Retry-After` while the bus is away.
   `<project-id>` (per-product prefixes `apparule/<env>/…`) for capture
   media, exports, and artifacts. Self-host compose keeps its bundled
   stores. ☑
-- **X-6 Environments & deploy gating (RATIFIED 2026-07-16, deliberate
-  deviation from the norm)**: `stg` = **sandbox** and is the ONLY
-  environment — no production deployment exists for these products. Secrets
-  live in your secrets manager. Because these repos are **open-source**,
-  merge-to-main must NOT deploy: main-merge runs build+test only. **Deploys
-  happen exclusively on tag creation (`v*`)**, treated as production-grade:
-  a GitHub tag ruleset restricts `v*` creation to owner-level access, and the
-  deploy workflow additionally runs in a protected GitHub environment. ☑
-  **Revised 2026-10-27:** "Deploy on merge to main". A merge to
-  `main` that touches `api/**` deploys the API services to the sandbox; no
-  `v*` tags, since the open-source products cut no releases yet.
+- **X-6 Environments & deploy gating (RATIFIED 2026-07-16, revised
+  2026-10-27 and 2026-12-08)**: two environments, secrets in your secrets
+  manager. **Staging** (`stg`, the sandbox): "Deploy on merge to main", a
+  merge to `main` that touches `api/**` deploys the API services; the
+  `Sandbox` GitHub environment holds the deploy identity. **Production**
+  (`prd`, project `apparule-website`, owner 2026-12-08: "I said you can
+  proceed with the production setup"): only a published GitHub release of a
+  tag `vX.Y.Z` on `main` deploys, through `release-production.yml` in the
+  protected `Production` environment, promoting the digests staging already
+  deployed; CI itself never deploys. ☑
 - **X-7 Transactional email (RATIFIED 2026-07-16)**: **Brevo REST
   API** for all product email (alert emails, money-event receipts, purge
   confirmations…) — `BREVO_API_KEY`, `BREVO_FROM_EMAIL`,

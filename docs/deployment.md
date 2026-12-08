@@ -60,7 +60,9 @@ calls carry a Cloud Run ID token).
   created paused until the handlers are deployed.
 - GitHub: the `Sandbox` environment of `cuesoftinc/apparule` gets the
   variables `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_PROVIDER`
-  and `GCP_DEPLOY_SERVICE_ACCOUNT`.
+  and `GCP_DEPLOY_SERVICE_ACCOUNT`; the `Production` environment, made by the
+  cuesoft-iac apparule stack for project `apparule-website`, gets the same four
+  and admits only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`.
 - Secrets flow from **your secrets manager** (project `apparule`, config `stg`) into Cloud
   Run env; the repo's `.env.example` files document every name, your secrets manager owns
   the values.
@@ -71,12 +73,19 @@ calls carry a Cloud Run ID token).
 | --- | --- | --- |
 | `build-and-test.yml` | PRs **and** push to `main` | per service: Go vet + tests (with a Postgres service for the RLS suite), uploads typecheck/lint/test/build, ruff + pytest for segmentation, moderation and commerce, web and mobile gates — **no deploy, no image push** (X-6) |
 | `release.yml` | **push to `main` touching `api/**`** | builds and pushes `cuesoft/apparule-api-{common,moderation,uploads,segmentation,commerce}` (tags: sha, `latest`), then in the `Sandbox` environment authenticates by WIF, copies each **digest** to the project's Artifact Registry and points the Cloud Run services at it; fails unless every new revision is Ready and `common` answers `/ready` |
+| `release-production.yml` | **a published release of a tag `vX.Y.Z` on a commit of `main`** (never a draft, prerelease, push, pull request or dispatch) | in the `Production` environment promotes the digests staging already deployed (no rebuild) into the `apparule-website` Artifact Registry, points the five Cloud Run services at them with `DD_VERSION=vX.Y.Z`, and fails unless every new revision is Ready, takes all traffic, runs that digest with zero minimum instances and `common` answers `/ready`; it never rolls the web ([runbook §8.1](deploy-runbook.md#81-production-release-release-productionyml)) |
 
-**Gating (X-6, revised 2026-10-27):** `stg` (sandbox) is the only
-environment. A merge to `main` that touches `api/**` deploys the API services
-to the sandbox; review and merge rights on `main` are the gate. The deploy job
-runs in the `Sandbox` environment, which holds the WIF variables. No version
-tags: images carry the commit sha and `latest`. The web keeps App Hosting rollouts.
+**Gating (X-6):** two environments. Staging (`stg`, the sandbox project): a
+merge to `main` that touches `api/**` deploys the API services there; review
+and merge rights on `main` are the gate, the deploy job runs in the `Sandbox`
+environment, which holds the WIF variables, and images carry the commit sha and
+`latest`. Production (`prd`, project `apparule-website`): only a published
+`vX.Y.Z` release on `main` deploys, from the `Production` environment, and only
+images staging already deployed; the job refuses any other event, ref or
+project, and `make check-production-release` fails the build if the workflow
+could run from anything else or if another workflow declares an environment but
+`Sandbox`. The staging web keeps App Hosting rollouts; the production web
+backend has rollouts disabled and the owner starts its first one.
 
 Two hard-won rules, non-negotiable:
 
