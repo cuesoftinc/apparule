@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -214,105 +215,170 @@ class _BodyState extends ConsumerState<_Body> {
     final colors = context.appColors;
     final type = context.appType;
     final info = widget.info;
-    return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s32),
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-          child: Center(child: _AvatarStack(info: info)),
+    final head = <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+        child: Center(child: _AvatarStack(info: info)),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+        child: Text(
+          info.title,
+          textAlign: TextAlign.center,
+          style: type.heading.copyWith(color: colors.textPrimary),
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-          child: Text(
-            info.title,
-            textAlign: TextAlign.center,
-            style: type.heading.copyWith(color: colors.textPrimary),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+        ),
+        child: Text(
+          l10n.groupInfoMeta(info.memberCount, info.createdBy),
+          textAlign: TextAlign.center,
+          style: type.caption.copyWith(color: colors.textSecondary),
+        ),
+      ),
+    ];
+    final addPeople = MenuItem(
+      dense: true,
+      icon: AppIcons.plus,
+      label: l10n.groupAddPeople,
+      onPressed: () async {
+        final added = await showAddPeopleCard(
+          context,
+          groupId: info.id,
+          current: <String>[for (final m in info.members) m.username],
+        );
+        if (added ?? false) _refresh();
+      },
+    );
+    final mute = _MuteRow(
+      label: l10n.groupMute,
+      value: _muted,
+      onChanged: (value) => unawaited(_mute(value)),
+    );
+    final members = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s8,
+        ),
+        child: Text(
+          l10n.groupMembers,
+          style: type.bodyStrong.copyWith(color: colors.textPrimary),
+        ),
+      ),
+      for (final member in info.members)
+        _MemberLine(
+          key: ValueKey<String>(member.username),
+          member: member,
+          ownerLabel: l10n.groupOwnerPill,
+          roleLabel: member.role == GroupRole.owner
+              ? l10n.groupOwnerRole
+              : l10n.groupMemberRole,
+          moreLabel: l10n.groupMemberMore,
+          onMore: () => unawaited(_memberMenu(member)),
+        ),
+    ];
+    final exits = <Widget>[
+      MenuItem(
+        dense: true,
+        icon: AppIcons.close,
+        label: l10n.groupLeave,
+        onPressed: () => unawaited(_leave()),
+      ),
+      MenuItem(
+        dense: true,
+        icon: AppIcons.flag,
+        label: l10n.groupReport,
+        kind: MenuItemKind.destructive,
+        onPressed: () => unawaited(
+          showReportSheet(
+            context,
+            ReportSubject(ReportSubjectKind.conversation, info.id),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s4,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s16,
-          ),
-          child: Text(
-            l10n.groupInfoMeta(info.memberCount, info.createdBy),
-            textAlign: TextAlign.center,
-            style: type.caption.copyWith(color: colors.textSecondary),
-          ),
-        ),
-        MenuItem(
-          dense: true,
-          icon: AppIcons.plus,
-          label: l10n.groupAddPeople,
-          onPressed: () async {
-            final added = await showAddPeopleCard(
-              context,
-              groupId: info.id,
-              current: <String>[for (final m in info.members) m.username],
-            );
-            if (added ?? false) _refresh();
-          },
-        ),
-        // The Figma Mute Row is a fixed 296 wide, so the switch sits near the
-        // label rather than at the edge.
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 296),
-            child: _MuteRow(
-              label: l10n.groupMute,
-              value: _muted,
-              onChanged: (value) => unawaited(_mute(value)),
+      ),
+    ];
+    const padding = EdgeInsets.only(bottom: AppSpaceTokens.s32);
+    if (context.windowClass.isCompact) {
+      return ListView(
+        padding: padding,
+        children: <Widget>[
+          ...head,
+          addPeople,
+          // The Figma Mute Row is a fixed 296 wide, so the switch sits near
+          // the label rather than at the edge.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 296),
+              child: mute,
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-          ),
-          child: Text(
-            l10n.groupMembers,
-            style: type.bodyStrong.copyWith(color: colors.textPrimary),
-          ),
-        ),
-        for (final member in info.members)
-          _MemberLine(
-            key: ValueKey<String>(member.username),
-            member: member,
-            ownerLabel: l10n.groupOwnerPill,
-            roleLabel: member.role == GroupRole.owner
-                ? l10n.groupOwnerRole
-                : l10n.groupMemberRole,
-            moreLabel: l10n.groupMemberMore,
-            onMore: () => unawaited(_memberMenu(member)),
-          ),
-        MenuItem(
-          dense: true,
-          icon: AppIcons.close,
-          label: l10n.groupLeave,
-          onPressed: () => unawaited(_leave()),
-        ),
-        MenuItem(
-          dense: true,
-          icon: AppIcons.flag,
-          label: l10n.groupReport,
-          kind: MenuItemKind.destructive,
-          onPressed: () => unawaited(
-            showReportSheet(
-              context,
-              ReportSubject(ReportSubjectKind.conversation, info.id),
+          ...members,
+          ...exits,
+        ],
+      );
+    }
+    // In an iPad pane every row runs the same width, so the switch, the
+    // Owner label and each member's menu share one right edge; a wide pane
+    // sets the group's controls beside its members (C84).
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < kGroupInfoColumnsMin) {
+          return ListView(
+            padding: padding,
+            children: <Widget>[
+              ...head,
+              addPeople,
+              mute,
+              ...members,
+              ...exits,
+            ],
+          );
+        }
+        return ListView(
+          padding: padding,
+          children: <Widget>[
+            ...head,
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s8,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s24,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[addPeople, mute, ...exits],
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: members,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
+
+/// The narrowest pane Group Info sets its controls beside its members.
+const double kGroupInfoColumnsMin = 720;
 
 class _AvatarStack extends StatelessWidget {
   const _AvatarStack({required this.info});
