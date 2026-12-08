@@ -217,6 +217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Child Safety page states parent approval, profile reports and unblocking.
 - Store builds offer no boost or ad purchase; the web still sells them.
 - Store builds show existing campaigns and results read only.
 - Store build notifications and pushes name no ad amount or payment prompt.
