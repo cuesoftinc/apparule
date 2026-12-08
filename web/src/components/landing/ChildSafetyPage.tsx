@@ -86,7 +86,11 @@ export function ChildSafetyPage() {
                 <h3 id={list.id} className={ty("heading")}>
                   {list.title}
                 </h3>
-                <FactList facts={list.facts} labelledBy={list.id} />
+                <FactList
+                  facts={list.facts}
+                  labelledBy={list.id}
+                  mark="neutral"
+                />
               </div>
             ))}
           </div>
@@ -140,7 +144,11 @@ export function ChildSafetyPage() {
             title={page.reports.title}
             titleId="reports-heading"
           />
-          <FactList facts={page.reports.facts} labelledBy="reports-heading" />
+          <FactList
+            facts={page.reports.facts}
+            labelledBy="reports-heading"
+            mark="neutral"
+          />
         </div>
       </Section>
       <Section id={ids.contact} tone="surface" labelledBy="contact-heading">

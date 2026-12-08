@@ -252,6 +252,27 @@ test.describe("Child safety standards", () => {
     await expect(page.locator("main")).toContainText("CSAE");
   });
 
+  test("states the age step, report paths and staff actions the product has today", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const main = page.locator("main");
+    for (const line of [
+      "Choosing “I am 13 to 17” asks them to tick “I have asked my parent or guardian” before they can go on.",
+      "In a chat, press and hold a message and choose Report.",
+      "Staff hide the post, Reel, comment or story, or suspend the account behind it.",
+    ])
+      await expect(main).toContainText(line);
+    for (const gone of [
+      "Parent Approval",
+      "Blocked Accounts",
+      "Report Profile",
+      "live stream’s chat",
+      "end the live stream",
+    ])
+      await expect(main).not.toContainText(gone);
+  });
+
   test("On This Page links scroll each section below the nav", async ({
     page,
   }) => {

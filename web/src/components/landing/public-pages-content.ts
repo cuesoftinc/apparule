@@ -196,16 +196,14 @@ export const SUPPORT_PAGE = {
 
 // Copy of the child safety standards page (Google Play Child Safety
 // Standards). Every product statement is read from the code that ships with
-// it (ChildSafetyPage.test.tsx): the parent or guardian approval and its hold
-// (glue_agebands.go, accounts.go AwaitingParent, router.go parentOpen,
-// router.dart), the 13 to 17 rules (messaging.go, stories.go, social.go,
+// it (ChildSafetyPage.test.tsx): the age step (age_consent_screen.dart,
+// glue_agebands.go), the 13 to 17 rules (messaging.go, stories.go, social.go,
 // ads_slots.go, live.go, events.go), the report and block paths
-// (safety_sheets.dart, public_profile_screen.dart, live_viewer_screen.dart,
-// block_actions.dart, privacy_settings_screen.dart), what a report keeps
-// (report_subjects.go), the upload gate (gate-kind.ts, moderation.client.ts)
-// and the staff actions (moderation.go staffActions). Each report way names
-// the subject kinds it sends; every kind must have a staff action beyond
-// dismiss.
+// (safety_sheets.dart, chat_screen.dart, group_info_screen.dart), what a
+// report keeps (report_subjects.go), the upload gate (gate-kind.ts,
+// moderation.client.ts) and the staff console's actions (ReportDetail.tsx,
+// moderation.go staffActions). Each report way names the subject kinds it
+// sends; every kind must have a staff action beyond dismiss.
 export const CHILD_SAFETY_SECTIONS = {
   standards: "our-standards",
   who: "who-can-use-apparule",
@@ -234,12 +232,12 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "Who Can Use Apparule",
-        body: "Ages, a parent or guardian’s approval and the protections for ages 13 to 17.",
+        body: "Ages, a parent or guardian’s agreement and the protections for ages 13 to 17.",
         href: `#${CHILD_SAFETY_SECTIONS.who}`,
       },
       {
         title: "How to Report in the App",
-        body: "Report a post, story, Reel, comment, live stream, event, message or profile, and block someone.",
+        body: "Report a post, story, Reel, comment, live stream, event, message or group member, and block someone.",
         href: `#${CHILD_SAFETY_SECTIONS.report}`,
       },
       {
@@ -282,25 +280,17 @@ export const CHILD_SAFETY_PAGE = {
     eyebrow: "Ages and Protections",
     title: "Who Can Use Apparule",
     subtitle:
-      "Apparule is for people 13 and over. If you are 13 to 17, a parent or guardian must agree before you can use Apparule.",
+      "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree.",
     ages: {
       title: "Ages",
       facts: [
         {
           title: "Not for anyone under 13",
-          body: "The age question has no choice below 13. If we learn that an account belongs to someone under 13, we delete it.",
+          body: "The age question has no choice below 13. If we learn that an account belongs to someone under 13, we suspend it.",
         },
         {
-          title: "A parent or guardian approves 13 to 17",
-          body: "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
-        },
-        {
-          title: "They can withdraw their approval",
-          body: "A parent or guardian who approved can withdraw it at any time from the same link. The account goes back to its Parent Approval screen, and a new link can go only to them.",
-        },
-        {
-          title: "If they decline or the link runs out",
-          body: "The account stays on its Parent Approval screen, and a new link can be sent from there. After a decline, it can go only to the parent or guardian who declined.",
+          title: "13 to 17 confirm they asked a parent or guardian",
+          body: "Choosing “I am 13 to 17” asks them to tick “I have asked my parent or guardian” before they can go on.",
         },
         {
           title: "An under 18 account stays one",
@@ -338,7 +328,7 @@ export const CHILD_SAFETY_PAGE = {
     eyebrow: "In the App",
     title: "How to Report in the App",
     subtitle:
-      "You can report a post, story, Reel, comment, live stream, event, message or profile without leaving the app. Your report is private, and only our moderation staff see it.",
+      "You can report a post, story, Reel, comment, live stream, event, message or group member without leaving the app. Your report is private, and only our moderation staff see it.",
     ways: [
       {
         icon: "shirt",
@@ -355,13 +345,13 @@ export const CHILD_SAFETY_PAGE = {
       {
         icon: "pencil",
         title: "A Comment",
-        body: "Under a post or a Reel, or in a live stream’s chat:",
+        body: "Under a post or a Reel:",
         steps: [
           "Press and hold the comment.",
           "Choose the reason that fits best.",
           "Tap Submit Report.",
         ],
-        kinds: ["comment", "live_comment"],
+        kinds: ["comment"],
       },
       {
         icon: "camera",
@@ -376,12 +366,11 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         icon: "send",
-        title: "A Message or Person",
+        title: "A Message or Group Member",
         body: "Start from whichever fits:",
         options: [
-          "On their profile, tap More (⋯) and choose Report Profile.",
           "In a chat, press and hold a message and choose Report.",
-          "In a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
+          "On a tablet, in a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
         ],
         then: "Then:",
         steps: ["Choose the reason that fits best.", "Tap Submit Report."],
@@ -390,13 +379,11 @@ export const CHILD_SAFETY_PAGE = {
       {
         icon: "block",
         title: "Block Someone",
-        body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told. What they posted leaves your screens at once. Block them from whichever fits:",
+        body: "A blocked account can’t message you, see your stories or find your profile, and isn’t told. Block them from whichever fits:",
         options: [
-          "On their profile, tap More (⋯) and choose Block.",
           "After a report, tap Block when the Report sent sheet offers it.",
           "In a one-to-one chat, open More options (⋯) and choose Block.",
         ],
-        then: "To unblock, open Settings, then Account and Data, Privacy and Consent and Blocked Accounts.",
         steps: [],
         kinds: [],
       },
@@ -423,7 +410,7 @@ export const CHILD_SAFETY_PAGE = {
     facts: [
       {
         title: "Unsafe images are stopped at upload",
-        body: "Every photo and video in a post, story, Reel or ad, every event and live cover, and every picture sent in a message is checked before it is stored. Nudity and sexual content is refused, and if the check can’t run, the upload is refused too.",
+        body: "Every photo and video in a post, story, Reel or ad, and every event and live cover, is checked before it is stored. Nudity and sexual content is refused, and if the check can’t run, the upload is refused too.",
       },
       {
         title: "What you report is kept",
@@ -435,7 +422,7 @@ export const CHILD_SAFETY_PAGE = {
       },
       {
         title: "We take it down and act on the account",
-        body: "Staff hide the post, Reel, comment, story or event, end the live stream, stop the account from messaging or suspend it. An account that shares child sexual abuse material is removed for good.",
+        body: "Staff hide the post, Reel, comment or story, or suspend the account behind it. An account that shares child sexual abuse material is suspended for good.",
       },
       {
         title: "We report it to the authorities",
