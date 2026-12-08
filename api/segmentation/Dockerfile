@@ -17,7 +17,7 @@ RUN pip install -r requirements.txt
 # CC0 assets), then the trained weights pinned in anny_fit/weights.py into ANNY_FIT_MODELS (a mounted folder there wins, as in compose).
 # WITH_ANNY=false builds the light image.
 ARG WITH_ANNY=false
-ENV ANNY_FIT_MODELS=/models/anny_fit_v1 ANNY_CACHE_DIR=/app/.anny-cache
+ENV ANNY_FIT_MODELS=/models/anny_fit_v1_r3 ANNY_CACHE_DIR=/app/.anny-cache
 RUN if [ "$WITH_ANNY" = "true" ]; then \
       pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu && \
       SETUPTOOLS_SCM_PRETEND_VERSION_FOR_ANNY=0.6.2 pip install -r requirements-anny.txt; \
