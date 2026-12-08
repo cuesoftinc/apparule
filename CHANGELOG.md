@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Store reviewers sign in with a review address and a fixed code.
+- The store review account can design but never takes payouts.
+- `GET /me` says whether the account takes payouts.
+- Public Support and Delete Account pages, linked from sign-in and Settings.
 - Try On reads each look's fabrics, colours and fit points from the API.
 - Advertisers choose a priced currency when their country has none.
 - Store release scripts for iPhone, iPad and Android, with a check that no secret is passed on a command line.
@@ -196,6 +200,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Account deletion erases order addresses, measurements and payer details.
+- Reports never delay a deletion; kept report previews last 30 days.
+- Privacy and terms links open the Apparule pages.
+- `support` is reserved and cannot be taken as a username.
 - Reel creation and Reel comments use the real API in store builds.
 - Your Body and the events avatar read the signed-in account from the API.
 - Payout banks come from the API for the country on the profile.
@@ -520,6 +528,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Deleting a designer who bought a boost now finishes.
+- Sign-in refuses a return path that leads to another site.
 - Messages switch in Settings silences direct, group and request messages.
 - A profile address opens that profile on the web.
 - Scheduled jobs answer inside the scheduler's 60 s deadline.
