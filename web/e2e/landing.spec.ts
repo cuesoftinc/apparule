@@ -243,14 +243,17 @@ test.describe("Landing — states", () => {
     expect(transitions, "no transition runs under Reduce Motion").toBe(0);
   });
 
-  test("without Reduce Motion each scene is a pinned stage with 70svh of scrub and one canvas", async ({
+  test("without Reduce Motion each scene is a pinned stage with 70svh of scrub, the garment and body on a canvas and the runway on a scrubbed video", async ({
     page,
   }) => {
     await open(page);
     await expect(
       page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
-    await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(2);
+    await expect(
+      page.locator("[data-scene='runway'] video[data-scene-video]"),
+    ).toHaveCount(1);
     const scenes = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
         (track) => {
@@ -263,6 +266,7 @@ test.describe("Landing — states", () => {
             ),
             stage: getComputedStyle(stage).position,
             canvases: track.querySelectorAll("canvas").length,
+            videos: track.querySelectorAll("video").length,
           };
         },
       ),
@@ -272,7 +276,8 @@ test.describe("Landing — states", () => {
         id,
         scrub: 70,
         stage: "sticky",
-        canvases: 1,
+        canvases: id === "runway" ? 0 : 1,
+        videos: id === "runway" ? 1 : 0,
       })),
     );
   });
@@ -580,7 +585,7 @@ test.describe("Landing — pictures and performance budget", () => {
     }
   });
 
-  test("no long task while scrolling the top of the page, and the only canvases are the three scenes (and the open-source edition's architecture map)", async ({
+  test("no long task while scrolling the top of the page, and the only canvases are the garment and body scenes (and the open-source edition's architecture map)", async ({
     page,
   }) => {
     await open(page);
@@ -612,7 +617,7 @@ test.describe("Landing — pictures and performance budget", () => {
           ).length,
       ),
     ).toBe(0);
-    await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(2);
   });
 
   test("no console errors on load", async ({ page }) => {

@@ -8,16 +8,20 @@ import {
   POSTER_FRAMES,
   POSTER_THEMES,
   SCENES_BLOCK_CLASS,
+  SCENE_ASPECT_POSTER,
+  SCENE_ASPECT_VIDEO,
   SCENE_CANVAS_CLASS,
   SCENE_GRID_CLASS,
   SCENE_GRID_FLIP,
   SCENE_LEAD_CLASS,
-  SCENE_NEXT_CLASS,
   SCENE_SPAN_CLASS,
   SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
   SCENE_TITLE_CLASS,
   SCENE_TRACK_CLASS,
+  SCENE_TRACK_FIRST,
+  SCENE_TRACK_NEXT,
+  sceneTrackClass,
   posterFile,
   type PosterBand,
 } from "./ScrollScenes";
@@ -218,10 +222,14 @@ describe("LandingPage", () => {
         scene.description,
       );
       const posters = [...track.querySelectorAll("img")];
-      expect(posters.map((img) => img.dataset.scenePoster)).toEqual([
-        "end",
-        "end",
-      ]);
+      // the runway's one poster is its clip's first frame; the others have one per theme
+      expect(posters.map((img) => img.dataset.scenePoster)).toEqual(
+        scene.id === "runway" ? ["end"] : ["end", "end"],
+      );
+      if (scene.id === "runway")
+        expect(posters[0].getAttribute("src")).toBe(
+          "/landing/runway/runway-first.avif",
+        );
       for (const img of posters) {
         expect(img.getAttribute("loading")).toBe("lazy");
         expect(img.getAttribute("alt")).toBe("");
@@ -230,8 +238,9 @@ describe("LandingPage", () => {
         [...track.querySelectorAll("picture")].map((p) =>
           p.getAttribute("data-ln-theme"),
         ),
-      ).toEqual(["light", "dark"]);
+      ).toEqual(scene.id === "runway" ? [] : ["light", "dark"]);
       expect(track.querySelector("canvas")).toBeNull();
+      expect(track.querySelector("video")).toBeNull();
       expect(track).not.toHaveTextContent(/Loading|cannot draw/);
     });
     expect(container.textContent).not.toMatch(
@@ -246,11 +255,7 @@ describe("LandingPage", () => {
     const tracks = container.querySelectorAll("section[data-scene]");
     tracks.forEach((track, index) => {
       expect(track.parentElement).toBe(block);
-      expect(track.className).toBe(
-        index === 0
-          ? SCENE_TRACK_CLASS
-          : `${SCENE_TRACK_CLASS} ${SCENE_NEXT_CLASS}`,
-      );
+      expect(track.className).toBe(sceneTrackClass(SCENES[index].id, index));
       const stage = track.querySelector<HTMLElement>("[data-stage]")!;
       expect(stage.className).toBe(SCENE_STAGE_CLASS);
       const card = stage.firstElementChild as HTMLElement;
@@ -281,15 +286,28 @@ describe("LandingPage", () => {
     );
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
     // the slot keeps its band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480
-    expect(SCENES_BLOCK_CLASS).toContain("[--sc-aspect:0.800443]");
-    expect(SCENES_BLOCK_CLASS).toContain("min-[744px]:[--sc-aspect:0.8]");
-    expect(SCENES_BLOCK_CLASS).toContain("min-[1180px]:[--sc-aspect:0.932432]");
+    expect(SCENE_ASPECT_POSTER).toContain("[--sc-aspect:0.800443]");
+    expect(SCENE_ASPECT_POSTER).toContain("min-[744px]:[--sc-aspect:0.8]");
+    expect(SCENE_ASPECT_POSTER).toContain(
+      "min-[1180px]:[--sc-aspect:0.932432]",
+    );
+    // the runway slot is the clip's own 9:16 at every width
+    expect(720 / 1280).toBeCloseTo(0.5625, 5);
+    expect(SCENE_ASPECT_VIDEO.match(/\[--sc-aspect:0\.5625\]/g)).toHaveLength(
+      3,
+    );
+    expect(sceneTrackClass("runway", 2)).toContain(SCENE_ASPECT_VIDEO);
+    expect(sceneTrackClass("garment", 0)).toContain(SCENE_ASPECT_POSTER);
+    expect(sceneTrackClass("garment", 0)).toContain(SCENE_TRACK_FIRST);
+    expect(sceneTrackClass("body", 1)).toContain(SCENE_TRACK_NEXT);
     expect(722 / 902).toBeCloseTo(0.800443, 5);
     expect(928 / 1160).toBeCloseTo(0.8, 5);
     expect(1380 / 1480).toBeCloseTo(0.932432, 5);
     expect(SCENE_CANVAS_CLASS).toContain("aspect-(--sc-aspect)");
     // the slot's share of the card: Figma's 668 of 1152 from 1180
-    expect(SCENES_BLOCK_CLASS).toContain("min-[1180px]:[--sc-frac:0.58]");
+    expect(sceneTrackClass("garment", 0)).toContain(
+      "min-[1180px]:[--sc-frac:0.58]",
+    );
     expect(668 / 1152).toBeCloseTo(0.58, 2);
     // framed like the site's other pictures: the card radius and hairline on the card, a rounded slot on the page ground
     expect(SCENE_GRID_CLASS).toContain("rounded-(--ln-radius-card)");
@@ -303,8 +321,7 @@ describe("LandingPage", () => {
     // nothing else on the stage is boxed
     for (const cls of [
       SCENES_BLOCK_CLASS,
-      SCENE_TRACK_CLASS,
-      SCENE_NEXT_CLASS,
+      sceneTrackClass("runway", 2),
       SCENE_STAGE_CLASS,
       SCENE_SPAN_CLASS,
       SCENE_TEXT_CLASS,
