@@ -260,7 +260,11 @@ func (s *Services) checkoutTickets(ctx context.Context, p *Principal, eventID st
 		if tier, err = repository.TierByID(ctx, tx, t.ID, false); err != nil {
 			return err
 		}
-		row := repository.TicketOrderRow{TierID: t.ID, BuyerID: p.AccountID, Provider: "paystack"}
+		provider := s.orderProvider(t.Currency)
+		if t.PriceMinor > 0 && provider == "" {
+			return newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
+		}
+		row := repository.TicketOrderRow{TierID: t.ID, BuyerID: p.AccountID, Provider: provider}
 		row.Reference, row.Quantity, row.AmountMinor, row.Currency, row.EventID = ticketReference(), in.Quantity, t.PriceMinor*int64(in.Quantity), t.Currency, e.ID
 		if t.PriceMinor == 0 {
 			row.Provider = "free"
@@ -292,17 +296,31 @@ func (s *Services) checkoutTickets(ctx context.Context, p *Principal, eventID st
 		s.failTicketOrder(ctx, p, order.ID)
 		return nil, invalid("An email address is needed to pay")
 	}
-	page, err := s.paystackInitialize(ctx, p.Email, order.AmountMinor, order.Currency, order.Reference, s.Config.Ads.PublicWebURL+"/dashboard/tickets")
+	page, session, err := s.startTicketCheckout(ctx, p, order, tier.Name)
 	if err != nil {
-		slog.WarnContext(ctx, "ticket checkout could not start", "step", "tickets.checkout", "error", err)
+		slog.WarnContext(ctx, "ticket checkout could not start", "step", "tickets.checkout", "provider", order.Provider, "error", err)
 		s.failTicketOrder(ctx, p, order.ID)
 		return nil, newErr(http.StatusBadGateway, "provider_unavailable", "Payment is not available right now. Try again.")
 	}
-	if err := s.as(ctx, p, func(tx pgx.Tx) error { return repository.SetTicketCheckout(ctx, tx, order.ID, page) }); err != nil {
+	if err := s.as(ctx, p, func(tx pgx.Tx) error { return repository.SetTicketCheckout(ctx, tx, order.ID, page, session) }); err != nil {
 		return nil, err
 	}
 	out.Checkout.URL = &page
 	return out, nil
+}
+
+// startTicketCheckout opens the hosted page of a paid order at its provider and answers its address and session.
+func (s *Services) startTicketCheckout(ctx context.Context, p *Principal, o *repository.TicketOrderRow, tier string) (page, session string, err error) {
+	back := s.Config.Ads.PublicWebURL + "/dashboard/tickets"
+	if o.Provider == "stripe" {
+		se, err := s.createStripeCheckoutTo(ctx, o.Reference, p.Email, "Apparule tickets: "+tier, o.Currency, o.AmountMinor, back+"?order="+o.ID, back)
+		if err != nil {
+			return "", "", err
+		}
+		return se.URL, se.ID, nil
+	}
+	page, err = s.paystackInitialize(ctx, p.Email, o.AmountMinor, o.Currency, o.Reference, back)
+	return page, o.Reference, err
 }
 
 // failTicketOrder gives a checkout that could not start its seats back.
@@ -359,8 +377,47 @@ func (s *Services) settleTicketPayment(ctx context.Context, tx pgx.Tx, reference
 	return tickets, o, s.notifyTicketsReady(ctx, tx, o.BuyerID, e)
 }
 
+// ticketChargeOf asks the order's provider whether its charge was paid, and for how much.
+func (s *Services) ticketChargeOf(ctx context.Context, p *Principal, o *repository.TicketOrderRow) (amount int64, cur string, paid bool, err error) {
+	failed := newErr(http.StatusBadGateway, "provider_unavailable", "Payment status could not be confirmed")
+	switch o.Provider {
+	case "stripe":
+		var session string
+		if err := s.as(ctx, p, func(tx pgx.Tx) (err error) { session, err = repository.TicketOrderSession(ctx, tx, o.ID); return err }); err != nil {
+			return 0, "", false, err
+		}
+		if session == "" {
+			return 0, "", false, conflict("payment_not_pending", "This payment is not pending")
+		}
+		se, err := s.stripeSessionByID(ctx, session)
+		if err != nil {
+			slog.WarnContext(ctx, "ticket payment verification failed", "reference", o.Reference, "error", err)
+			return 0, "", false, failed
+		}
+		if se.ClientReference != o.Reference {
+			return 0, "", false, conflict("payment_reference_mismatch", "Payment reference did not match")
+		}
+		return se.AmountTotal, se.Currency, se.PaymentStatus == "paid", nil
+	case "paystack":
+		data, err := s.verifyReference(ctx, o.Reference)
+		if err != nil {
+			slog.WarnContext(ctx, "ticket payment verification failed", "reference", o.Reference, "error", err)
+			return 0, "", false, failed
+		}
+		if data.Reference != o.Reference {
+			return 0, "", false, conflict("payment_reference_mismatch", "Payment reference did not match")
+		}
+		n, err := data.Amount.Int64()
+		if err != nil {
+			return 0, "", false, failed
+		}
+		return n, data.Currency, data.Status == "success", nil
+	}
+	return 0, "", false, nil
+}
+
 // VerifyTicketPayment is POST /ticket-orders/{id}/verify-payment: the buyer's return is checked with the
-// provider from here, and a successful test charge issues the tickets.
+// order's provider from here, and a paid charge issues the tickets.
 func (s *Services) VerifyTicketPayment(ctx context.Context, p *Principal, id, reference string) (*model.TicketVerified, error) {
 	if err := active(p); err != nil {
 		return nil, err
@@ -404,28 +461,17 @@ func (s *Services) VerifyTicketPayment(ctx context.Context, p *Principal, id, re
 	default:
 		return nil, conflict("payment_not_pending", "This payment is not pending")
 	}
-	if o.Provider != "paystack" {
-		return finish(o, nil)
-	}
-	data, err := s.verifyReference(ctx, o.Reference)
+	amount, cur, paid, err := s.ticketChargeOf(ctx, p, o)
 	if err != nil {
-		slog.WarnContext(ctx, "ticket payment verification failed", "reference", o.Reference, "error", err)
-		return nil, newErr(http.StatusBadGateway, "provider_unavailable", "Payment status could not be confirmed")
+		return nil, err
 	}
-	if data.Reference != o.Reference {
-		return nil, conflict("payment_reference_mismatch", "Payment reference did not match")
-	}
-	if data.Status != "success" {
+	if !paid {
 		return finish(o, nil)
-	}
-	amount, err := data.Amount.Int64()
-	if err != nil {
-		return nil, newErr(http.StatusBadGateway, "provider_unavailable", "Payment status could not be confirmed")
 	}
 	var tickets []model.TicketCode
 	var settled *repository.TicketOrderRow
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		tickets, settled, err = s.settleTicketPayment(ctx, tx, o.Reference, amount, data.Currency)
+		tickets, settled, err = s.settleTicketPayment(ctx, tx, o.Reference, amount, cur)
 		return err
 	})
 	if err != nil {
@@ -462,8 +508,7 @@ func (s *Services) EventSales(ctx context.Context, p *Principal, id string) (*mo
 	return out, err
 }
 
-// settleTicketWebhook settles the ticket order a signed charge.success names; a charge that does not
-// fit its order is logged and acknowledged, never retried.
+// settleTicketWebhook settles the ticket order a signed Paystack charge.success names.
 func (s *Services) settleTicketWebhook(ctx context.Context, tx pgx.Tx, raw json.RawMessage) error {
 	var d struct {
 		Reference string      `json:"reference"`
@@ -477,10 +522,15 @@ func (s *Services) settleTicketWebhook(ctx context.Context, tx pgx.Tx, raw json.
 	if err != nil {
 		return nil
 	}
-	if _, _, err := s.settleTicketPayment(ctx, tx, d.Reference, amount, d.Currency); err != nil {
+	return s.settleTicketCharge(ctx, tx, d.Reference, amount, d.Currency)
+}
+
+// settleTicketCharge settles a signed provider charge; one that does not fit its order is logged, never retried.
+func (s *Services) settleTicketCharge(ctx context.Context, tx pgx.Tx, reference string, amount int64, cur string) error {
+	if _, _, err := s.settleTicketPayment(ctx, tx, reference, amount, cur); err != nil {
 		var refused *Error
 		if errors.Is(err, repository.ErrNotFound) || errors.As(err, &refused) {
-			slog.WarnContext(ctx, "ticket charge not settled", "reference", d.Reference, "error", err)
+			slog.WarnContext(ctx, "ticket charge not settled", "reference", reference, "error", err)
 			return nil
 		}
 		return err

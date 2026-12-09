@@ -1,6 +1,10 @@
 package service_test
 
 import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha512"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"path"
@@ -8,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -373,7 +378,7 @@ func TestTicketTiersCheckoutAndSales(t *testing.T) {
 		t.Fatalf("a buyer reads sales: %d", r.Status)
 	}
 	sales := e.call(t, org, "GET", "/events/"+id+"/sales", nil).json(t)
-	if sales["sold"] != float64(4) || sales["gross_minor"] != float64(2500000) || sales["currency"] != "NGN" || len(sales["by_tier"].([]any)) != 2 {
+	if sales["sold"] != float64(3) || sales["gross_minor"] != float64(2500000) || sales["currency"] != "NGN" || len(sales["by_tier"].([]any)) != 2 {
 		t.Fatalf("sales: %v", sales)
 	}
 	if r := e.call(t, org, "PATCH", "/ticket-tiers/"+vipID, map[string]any{"price_minor": 1}); r.Status != 409 || r.errCode(t) != "tier_sold" {
@@ -382,7 +387,7 @@ func TestTicketTiersCheckoutAndSales(t *testing.T) {
 	if r := e.call(t, org, "PATCH", "/ticket-tiers/"+vipID, map[string]any{"quantity": 0}); r.Status != 422 {
 		t.Fatalf("quantity zero: %d", r.Status)
 	}
-	if r := e.call(t, org, "PATCH", "/ticket-tiers/"+freeID, map[string]any{"name": "Standing", "quantity": 10}); r.Status != 200 || r.json(t)["name"] != "Standing" || r.json(t)["remaining"] != float64(7) {
+	if r := e.call(t, org, "PATCH", "/ticket-tiers/"+freeID, map[string]any{"name": "Standing", "quantity": 10}); r.Status != 200 || r.json(t)["name"] != "Standing" || r.json(t)["remaining"] != float64(8) {
 		t.Fatalf("rename and enlarge: %d %s", r.Status, r.Body)
 	}
 	if r := e.call(t, org, "DELETE", "/ticket-tiers/"+freeID, nil); r.Status != 409 {
@@ -584,5 +589,120 @@ func TestEventsMineListsEveryStatusOfTheCallersEvents(t *testing.T) {
 	}
 	if page := e.call(t, org, "GET", "/events?mine=1&limit=2", nil).json(t); len(page["items"].([]any)) != 2 || page["next_cursor"] == nil {
 		t.Fatalf("paging: %v", page)
+	}
+}
+
+// Paid tickets settle through the provider the order flow picks for their currency: Paystack for the
+// naira, Stripe for the dollar; verify-payment and both signed webhooks settle them once.
+func TestTicketCheckoutThroughPaystackAndStripe(t *testing.T) {
+	e := socialSetup(t)
+	bank := newTicketBank(e)
+	e.s.StripeHTTPClient = &http.Client{Transport: bank}
+	e.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_live_tickets", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
+	e.s.Config.Ads.PaystackCurrencies = []string{"NGN"}
+	e.s.Config.Ads.PublicWebURL = "https://apparule.test"
+	start := e.clock.now().Add(72 * time.Hour)
+	org := e.organiser(t, "host", true)
+	buyer, buyer2, buyer3 := e.shopper(t, "buyer"), e.shopper(t, "buyer2"), e.shopper(t, "buyer3")
+	id := e.publishedEvent(t, org, start, nil)
+	tier := func(name, cur string, price int64, qty int) string {
+		r := e.call(t, org, "POST", "/events/"+id+"/ticket-tiers", map[string]any{"name": name, "price_minor": price, "currency": cur, "quantity": qty})
+		if r.Status != 201 {
+			t.Fatalf("tier %s: %d %s", name, r.Status, r.Body)
+		}
+		return r.json(t)["id"].(string)
+	}
+	naira, dollar := tier("Naira", "NGN", 100000, 3), tier("Dollar", "USD", 5000, 2)
+	checkout := "/events/" + id + "/tickets/checkout"
+	buy := func(who *service.Principal, tierID string) (map[string]any, map[string]any) {
+		r := e.call(t, who, "POST", checkout, map[string]any{"tier_id": tierID, "quantity": 1})
+		if r.Status != 201 {
+			t.Fatalf("checkout: %d %s", r.Status, r.Body)
+		}
+		j := r.json(t)
+		return j["order"].(map[string]any), j["checkout"].(map[string]any)
+	}
+	verify := func(who *service.Principal, order map[string]any) reply {
+		return e.call(t, who, "POST", "/ticket-orders/"+order["id"].(string)+"/verify-payment", nil)
+	}
+
+	// Stripe: a hosted session, unpaid until the provider says so.
+	o1, c1 := buy(buyer, dollar)
+	if c1["provider"] != "stripe" || !strings.HasPrefix(c1["url"].(string), "https://checkout.stripe.test/cs_test_tkt_") || o1["amount_minor"] != float64(5000) || o1["currency"] != "USD" {
+		t.Fatalf("stripe checkout: %v %v", o1, c1)
+	}
+	if _, has := c1["test_mode"]; has {
+		t.Fatalf("no test_mode field: %v", c1)
+	}
+	if r := verify(buyer, o1); r.Status != 200 || r.json(t)["order"].(map[string]any)["status"] != "pending" || len(r.json(t)["tickets"].([]any)) != 0 {
+		t.Fatalf("stripe verify unpaid: %d %s", r.Status, r.Body)
+	}
+	bank.pay(o1["reference"].(string))
+	if r := verify(buyer, o1); r.Status != 200 || r.json(t)["order"].(map[string]any)["status"] != "paid" || len(r.json(t)["tickets"].([]any)) != 1 {
+		t.Fatalf("stripe verify paid: %d %s", r.Status, r.Body)
+	}
+	if r := verify(buyer, o1); r.Status != 200 || len(r.json(t)["tickets"].([]any)) != 1 || e.count(t, `SELECT count(*) FROM ticket WHERE order_id = $1`, o1["id"]) != 1 {
+		t.Fatalf("verify twice: %d %s", r.Status, r.Body)
+	}
+
+	// A charge for another amount settles nothing; the seat stays held, so the tier is full for others.
+	o2, _ := buy(buyer2, dollar)
+	bank.mu.Lock()
+	bank.sessions["cs_test_"+o2["reference"].(string)].Amount = 1
+	bank.mu.Unlock()
+	bank.pay(o2["reference"].(string))
+	if r := verify(buyer2, o2); r.Status != 409 || r.errCode(t) != "payment_amount_mismatch" {
+		t.Fatalf("stripe amount mismatch: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, buyer3, "POST", checkout, map[string]any{"tier_id": dollar, "quantity": 1}); r.Status != 409 || r.errCode(t) != "sold_out" {
+		t.Fatalf("oversell: %d %s", r.Status, r.Body)
+	}
+	// The signed Stripe webhook carries the true amount and settles the held order.
+	event := fmt.Sprintf(`{"id":"evt_t1","type":"checkout.session.completed","data":{"object":{"id":"cs_test_%s","status":"complete","payment_status":"paid","amount_total":5000,"currency":"usd","client_reference_id":%q,"livemode":true}}}`,
+		o2["reference"], o2["reference"])
+	if err := e.s.ReceiveStripeWebhook(context.Background(), []byte(event), stripeSignature([]byte(event), stripeWebhookSecret, time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.ReceiveStripeWebhook(context.Background(), []byte(event), stripeSignature([]byte(event), stripeWebhookSecret, time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if e.count(t, `SELECT count(*) FROM ticket WHERE order_id = $1`, o2["id"]) != 1 || e.text(t, `SELECT status FROM ticket_order WHERE id = $1`, o2["id"]) != "paid" {
+		t.Fatalf("stripe webhook did not settle once")
+	}
+	if n := len(e.outbox(t, kafka.EventPaymentsProviderEvent)); n != 0 {
+		t.Fatalf("a ticket charge reached commerce: %d", n)
+	}
+
+	// Paystack: a hosted page, verify-payment, and a signed webhook.
+	p1, pc1 := buy(buyer, naira)
+	if pc1["provider"] != "paystack" || !strings.HasPrefix(pc1["url"].(string), "https://checkout.paystack.test/tkt_") || p1["amount_minor"] != float64(100000) {
+		t.Fatalf("paystack checkout: %v %v", p1, pc1)
+	}
+	ref := p1["reference"].(string)
+	bank.amount[ref], bank.status[ref] = 100000, "success"
+	if r := verify(buyer, p1); r.Status != 200 || r.json(t)["order"].(map[string]any)["status"] != "paid" || len(r.json(t)["tickets"].([]any)) != 1 {
+		t.Fatalf("paystack verify: %d %s", r.Status, r.Body)
+	}
+	p2, _ := buy(buyer2, naira)
+	body := fmt.Sprintf(`{"event":"charge.success","data":{"id":9001,"reference":%q,"amount":100000,"currency":"NGN","status":"success"}}`, p2["reference"])
+	mac := hmac.New(sha512.New, []byte(e.s.Config.Paystack.SecretKey))
+	mac.Write([]byte(body))
+	if err := e.s.ReceiveWebhook(context.Background(), []byte(body), hex.EncodeToString(mac.Sum(nil))); err != nil {
+		t.Fatal(err)
+	}
+	if r := verify(buyer2, p2); r.Status != 200 || r.json(t)["order"].(map[string]any)["status"] != "paid" || len(r.json(t)["tickets"].([]any)) != 1 {
+		t.Fatalf("paystack webhook settled: %d %s", r.Status, r.Body)
+	}
+	// A Paystack charge for another amount is refused.
+	p3, _ := buy(buyer3, naira)
+	bank.amount[p3["reference"].(string)], bank.status[p3["reference"].(string)] = 5, "success"
+	if r := verify(buyer3, p3); r.Status != 409 || r.errCode(t) != "payment_amount_mismatch" {
+		t.Fatalf("paystack amount mismatch: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, buyer, "POST", checkout, map[string]any{"tier_id": naira, "quantity": 1}); r.Status != 409 || r.errCode(t) != "sold_out" {
+		t.Fatalf("naira oversell: %d %s", r.Status, r.Body)
+	}
+	if sales := e.call(t, org, "GET", "/events/"+id+"/sales", nil).json(t); sales["sold"] != float64(4) {
+		t.Fatalf("sales: %v", sales)
 	}
 }

@@ -142,15 +142,19 @@ func TicketOrderByReference(ctx context.Context, tx pgx.Tx, reference string, fo
 	return scanTkOrder(tx.QueryRow(ctx, q, reference))
 }
 
-func SetTicketCheckout(ctx context.Context, tx pgx.Tx, id, url string) error {
-	_, err := tx.Exec(ctx, `UPDATE ticket_order SET checkout_url = $2 WHERE id = $1`, id, url)
+func SetTicketCheckout(ctx context.Context, tx pgx.Tx, id, url, session string) error {
+	_, err := tx.Exec(ctx, `UPDATE ticket_order SET checkout_url = $2, provider_session = nullif($3, '') WHERE id = $1`, id, url, session)
 	return err
 }
 
-func TicketCheckoutURL(ctx context.Context, tx pgx.Tx, id string) (*string, error) {
-	var u *string
-	err := tx.QueryRow(ctx, `SELECT checkout_url FROM ticket_order WHERE id = $1`, id).Scan(&u)
-	return u, translate(err)
+// TicketOrderSession is the provider's session of an order's hosted checkout ("" for none).
+func TicketOrderSession(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	var v *string
+	err := tx.QueryRow(ctx, `SELECT provider_session FROM ticket_order WHERE id = $1`, id).Scan(&v)
+	if v == nil {
+		return "", translate(err)
+	}
+	return *v, translate(err)
 }
 
 // FailTicketOrder fails a pending order and gives its seats back; true when it did.

@@ -599,8 +599,13 @@ func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signat
 	}
 	se := evt.Data.Object
 	if (evt.Type != "checkout.session.completed" && evt.Type != "checkout.session.async_payment_succeeded") || se.PaymentStatus != "paid" ||
-		!strings.HasPrefix(se.ClientReference, "adc_") && !strings.HasPrefix(se.ClientReference, "apr_") {
+		!strings.HasPrefix(se.ClientReference, "adc_") && !strings.HasPrefix(se.ClientReference, "apr_") && !strings.HasPrefix(se.ClientReference, "tkt_") {
 		return nil
+	}
+	if strings.HasPrefix(se.ClientReference, "tkt_") {
+		return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+			return s.settleTicketCharge(ctx, tx, se.ClientReference, se.AmountTotal, se.Currency)
+		})
 	}
 	return s.enqueueStripePaid(ctx, &se)
 }
