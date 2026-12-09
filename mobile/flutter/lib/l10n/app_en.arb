@@ -2178,6 +2178,10 @@
   "@homeStoryYours": {
     "description": "Story tray: the viewer's own ring."
   },
+  "homeStorySponsored": "Sponsored",
+  "@homeStorySponsored": {
+    "description": "Story tray: the caption under a sponsored group's ring."
+  },
   "homeStoriesEmptyHint": "Follow designers to see their stories here",
   "@homeStoriesEmptyHint": {
     "description": "Story tray, Empty: the line beside Your Story."
