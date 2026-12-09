@@ -43,6 +43,18 @@ void main() {
     expect(prodEnvViolations(store), isEmpty);
   });
 
+  test('the Datadog defines are optional but never empty', () {
+    final withRum = {
+      ...store,
+      'DD_APPLICATION_ID': 'app-id',
+      'DD_CLIENT_TOKEN': 'pub-token',
+    };
+    expect(prodEnvViolations(withRum), isEmpty);
+    final problems = prodEnvViolations({...withRum, 'DD_CLIENT_TOKEN': ''});
+    expect(problems, hasLength(1));
+    expect(problems.single, contains('DD_CLIENT_TOKEN'));
+  });
+
   test('each dev-phone switch fails a store build', () {
     final refused = appDefines.entries
         .where((e) => e.value == StoreDefine.refused)

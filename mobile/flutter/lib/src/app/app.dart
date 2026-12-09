@@ -5,6 +5,7 @@ import 'package:apparule/src/app/boot_screen.dart';
 import 'package:apparule/src/app/parent_consent_listener.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/l10n/locale_controller.dart';
+import 'package:apparule/src/core/telemetry/telemetry_service.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
@@ -107,6 +108,11 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
   Widget build(BuildContext context) {
     final capabilities = ref.watch(capabilitiesProvider);
     final session = ref.watch(authSessionProvider);
+    ref.listen(
+      authSessionProvider,
+      (_, next) =>
+          ref.read(telemetryServiceProvider).setAccount(next.value?.uid),
+    );
     final onboardingSeen = ref.watch(onboardingSeenProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
     final locale = ref.watch(localeControllerProvider);
