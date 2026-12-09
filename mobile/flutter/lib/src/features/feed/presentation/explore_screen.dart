@@ -5,7 +5,6 @@ import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
@@ -656,23 +655,50 @@ class _Results extends ConsumerWidget {
     ),
   );
 
-  /// The designers found: a stream, one column at every width (C121), the
-  /// stream column centred on a medium or expanded window.
+  /// The designers found: a list on a phone; on a medium or expanded window
+  /// as many columns as the page takes at [_designerMinWidth], so each
+  /// Follow stays beside its name.
   Widget _designerList(BuildContext context, List<DesignerSummary> designers) {
+    if (context.windowClass.isCompact) {
+      return SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            childCount: designers.length,
+            (context, index) => _DesignerRow(designer: designers[index]),
+          ),
+        ),
+      );
+    }
     final inset = _pageInset(context);
-    final side = context.windowClass.isCompact
-        ? inset
-        : StreamLayout.side(MediaQuery.sizeOf(context).width, margin: inset);
+    final content = MediaQuery.sizeOf(context).width - 2 * inset;
+    // Larger text needs wider rows: the narrowest grows with it.
+    final least = MediaQuery.textScalerOf(context).scale(_designerMinWidth);
+    final columns =
+        ((content + AppSpaceTokens.s8) / (least + AppSpaceTokens.s8))
+            .floor()
+            .clamp(1, 4);
+    final cell = ((content - (columns - 1) * AppSpaceTokens.s8) / columns)
+        .floorToDouble();
     return SliverPadding(
-      padding: EdgeInsets.symmetric(horizontal: side),
-      sliver: SliverList(
-        delegate: SliverChildBuilderDelegate(
-          childCount: designers.length,
-          (context, index) => _DesignerRow(designer: designers[index]),
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      sliver: SliverToBoxAdapter(
+        child: Wrap(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            for (final designer in designers)
+              SizedBox(
+                width: cell,
+                child: _DesignerRow(designer: designer),
+              ),
+          ],
         ),
       ),
     );
   }
+
+  /// The narrowest a designer result gets on a medium or expanded window.
+  static const double _designerMinWidth = 280;
 }
 
 /// The Runways and Events rail: 170 x 260 tiles, 8 px apart, 16 px in.

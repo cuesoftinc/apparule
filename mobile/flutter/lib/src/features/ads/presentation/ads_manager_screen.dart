@@ -4,7 +4,6 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
-import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -79,7 +78,7 @@ enum _Filter { all, active, scheduled, ended }
 ///
 /// On an expanded window the list stands beside the open campaign (Figma
 /// Ads Manager landscape, 127-1097); [openId] is the campaign a Campaign
-/// Detail link opened. The rows are one column at every width (C121).
+/// Detail link opened. A medium window lays the rows in two columns.
 class AdsManagerScreen extends ConsumerStatefulWidget {
   const AdsManagerScreen({this.openId, super.key});
 
@@ -246,27 +245,25 @@ class _Skeleton extends StatelessWidget {
   const _Skeleton();
 
   @override
-  Widget build(BuildContext context) => StreamColumn(
-    child: ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      ),
-      children: const <Widget>[
-        AppBone(height: 16, width: 90),
-        SizedBox(height: AppSpaceTokens.s24),
-        AppBone(height: 48),
-        SizedBox(height: AppSpaceTokens.s24),
-        AppBone(height: 32, width: 260),
-        SizedBox(height: AppSpaceTokens.s16),
-        AppBone(height: 56),
-        SizedBox(height: AppSpaceTokens.s12),
-        AppBone(height: 56),
-        SizedBox(height: AppSpaceTokens.s12),
-        AppBone(height: 56),
-      ],
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.fromLTRB(20, 12, 20, 24),
     ),
+    children: const <Widget>[
+      AppBone(height: 16, width: 90),
+      SizedBox(height: AppSpaceTokens.s24),
+      AppBone(height: 48),
+      SizedBox(height: AppSpaceTokens.s24),
+      AppBone(height: 32, width: 260),
+      SizedBox(height: AppSpaceTokens.s16),
+      AppBone(height: 56),
+      SizedBox(height: AppSpaceTokens.s12),
+      AppBone(height: 56),
+      SizedBox(height: AppSpaceTokens.s12),
+      AppBone(height: 56),
+    ],
   );
 }
 
@@ -345,80 +342,78 @@ class _Body extends ConsumerWidget {
           ..invalidate(adsTotalsProvider);
         await ref.read(adsCampaignsProvider.future);
       },
-      child: StreamColumn(
-        child: ListView(
-          shrinkWrap: actions.isNotEmpty,
-          padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-              child: Text(
-                AdsText.last30Days,
-                style: type.caption.copyWith(color: colors.textSecondary),
-              ),
+      child: ListView(
+        shrinkWrap: actions.isNotEmpty,
+        padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+            child: Text(
+              AdsText.last30Days,
+              style: type.caption.copyWith(color: colors.textSecondary),
             ),
-            const SizedBox(height: AppSpaceTokens.s24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AppStat(
-                      label: 'Reached',
-                      value: totals == null ? '–' : formatCount(totals.reached),
-                    ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: AppStat(
+                    label: 'Reached',
+                    value: totals == null ? '–' : formatCount(totals.reached),
                   ),
-                  Expanded(
-                    child: AppStat(
-                      label: 'Clicks',
-                      value: totals == null ? '–' : formatCount(totals.clicks),
-                    ),
-                  ),
-                  Expanded(
-                    child: AppStat(
-                      label: 'Active',
-                      value: totals == null ? '–' : '${totals.active}',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpaceTokens.s20),
-            SizedBox(
-              height: 40,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                children: <Widget>[
-                  for (final f in _Filter.values) ...<Widget>[
-                    AppChip(
-                      label: filterLabel(f),
-                      selected: f == filter,
-                      onPressed: () => onFilter(f),
-                    ),
-                    const SizedBox(width: AppSpaceTokens.s8),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpaceTokens.s12),
-            if (campaigns.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(AppSpaceTokens.s24),
-                child: Text(
-                  'No campaigns here.',
-                  textAlign: TextAlign.center,
-                  style: type.body.copyWith(color: colors.textSecondary),
                 ),
-              ),
-            // The campaigns are a stream: one column (C121).
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[for (final c in campaigns) row(c)],
+                Expanded(
+                  child: AppStat(
+                    label: 'Clicks',
+                    value: totals == null ? '–' : formatCount(totals.clicks),
+                  ),
+                ),
+                Expanded(
+                  child: AppStat(
+                    label: 'Active',
+                    value: totals == null ? '–' : '${totals.active}',
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s20),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              children: <Widget>[
+                for (final f in _Filter.values) ...<Widget>[
+                  AppChip(
+                    label: filterLabel(f),
+                    selected: f == filter,
+                    onPressed: () => onFilter(f),
+                  ),
+                  const SizedBox(width: AppSpaceTokens.s8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          if (campaigns.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(AppSpaceTokens.s24),
+              child: Text(
+                'No campaigns here.',
+                textAlign: TextAlign.center,
+                style: type.body.copyWith(color: colors.textSecondary),
+              ),
+            ),
+          YouColumns(
+            minColumn: 320,
+            maxColumns: onOpen == null ? 2 : 1,
+            gap: AppSpaceTokens.s8,
+            children: <Widget>[for (final c in campaigns) row(c)],
+          ),
+        ],
       ),
     );
     if (actions.isEmpty) return list;

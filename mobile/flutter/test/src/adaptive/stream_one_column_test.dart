@@ -2,13 +2,9 @@ import 'dart:ui' show Size;
 
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
-import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
-import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
-import 'package:apparule/src/features/live_events/presentation/fashion_week_list_card.dart';
-import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
@@ -17,8 +13,8 @@ import 'package:material_ui/material_ui.dart'
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
-/// C121: a stream read in order is ONE column at every width. Each stream
-/// screen is opened at the six tablet windows (the iPad pill rail at 744,
+/// C121: a post feed (full post cards read in order) is ONE column at every
+/// width. Each post feed screen is opened at the six tablet windows (the iPad pill rail at 744,
 /// 834, 1133 and 1194; the Android docked rail at 800 and 1280) and every
 /// item it lays out must share one left edge and be no wider than the web
 /// card. A stream that goes back to columns fails the build.
@@ -35,15 +31,7 @@ class _Stream {
   final String? before;
 }
 
-const List<_Stream> _streams = <_Stream>[
-  _Stream('home feed', '/', FeedPost),
-  _Stream('discover designers', '/discover', PersonRow, before: 'a'),
-  _Stream('event attendees', '/events/evt-bridal-runway/attendees', PersonRow),
-  _Stream('fashion week', '/fashion-weeks/fw-afw-nigeria', EventRowCard),
-  _Stream('fashion weeks', '/fashion-weeks', FashionWeekListCard),
-  _Stream('events', '/events', EventCard),
-  _Stream('runways', '/runways', FashionWeekListCard),
-];
+const List<_Stream> _streams = <_Stream>[_Stream('home feed', '/', FeedPost)];
 
 const List<({String name, Size size, TargetPlatform platform})> _windows =
     <({String name, Size size, TargetPlatform platform})>[

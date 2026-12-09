@@ -5,7 +5,6 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -119,27 +118,17 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                     followListProvider(username: widget.username, kind: _kind),
                   ),
                 ),
-                _ => LayoutBuilder(
-                  // Loading mirrors the loaded stream column.
-                  builder: (context, box) => ListView(
-                    padding: appScrollPadding(
-                      context,
-                      EdgeInsets.symmetric(
-                        horizontal:
-                            AppSpaceTokens.s16 +
-                            (isYouWide(context)
-                                ? StreamLayout.side(box.maxWidth)
-                                : 0),
-                        vertical: AppSpaceTokens.s16,
-                      ),
-                    ),
-                    children: const <Widget>[
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                    ],
+                _ => ListView(
+                  padding: appScrollPadding(
+                    context,
+                    const EdgeInsets.all(AppSpaceTokens.s16),
                   ),
+                  children: const <Widget>[
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                  ],
                 ),
               },
             ),
@@ -231,17 +220,32 @@ class _FollowList extends ConsumerWidget {
         itemBuilder: person,
       );
     }
-    // An iPad window (C121): the people are a stream, one column at the
-    // feed's card width, centred in the page.
+    // An iPad window (C84): the people in columns of at least 340, so a
+    // row's Follow stays beside the name it belongs to instead of the far
+    // edge of the window; one column where only one fits.
     return LayoutBuilder(
-      builder: (context, box) => ListView.builder(
-        padding: padding.copyWith(
-          left: StreamLayout.side(box.maxWidth),
-          right: StreamLayout.side(box.maxWidth),
-        ),
-        itemCount: rows.length,
-        itemBuilder: person,
-      ),
+      builder: (context, box) {
+        final columns = YouMetrics.columnsFor(
+          box.maxWidth,
+          min: YouMetrics.scaledMin(context, 340),
+        );
+        return ListView.builder(
+          padding: padding,
+          itemCount: (rows.length / columns).ceil(),
+          itemBuilder: (context, line) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s24,
+            children: <Widget>[
+              for (var k = 0; k < columns; k++)
+                Expanded(
+                  child: line * columns + k < rows.length
+                      ? person(context, line * columns + k)
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
