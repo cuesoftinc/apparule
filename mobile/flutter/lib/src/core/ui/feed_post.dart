@@ -139,11 +139,16 @@ class _FeedPostState extends State<FeedPost> {
   bool _namePressed = false;
 
   /// The author's name at the start of the caption opens their profile.
-  late final TapGestureRecognizer _nameTap = TapGestureRecognizer()
-    ..onTap = _openAuthor
-    ..onTapDown = (_) =>
-        _press(true)
-          ..onTapUp = (_) => _press(false)..onTapCancel = () => _press(false);
+  late final TapGestureRecognizer _nameTap = _nameRecognizer();
+
+  TapGestureRecognizer _nameRecognizer() {
+    final tap = TapGestureRecognizer();
+    tap.onTap = _openAuthor;
+    tap.onTapDown = (_) => _press(true);
+    tap.onTapUp = (_) => _press(false);
+    tap.onTapCancel = () => _press(false);
+    return tap;
+  }
 
   void _openAuthor() => widget.onAuthor?.call();
 
