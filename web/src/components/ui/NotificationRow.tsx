@@ -16,6 +16,7 @@ import type { Notification } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The trailing icon of a parent approval notice. */
 const NOTICE_ICON: Partial<Record<Notification["kind"], LucideIcon>> = {
@@ -42,6 +43,7 @@ export function NotificationRow({
   selected = false,
   className,
 }: NotificationRowProps) {
+  const t = useT();
   const unread = notification.read_at === null;
   const followBack = notification.kind === "follow" && onFollowBack;
   const bodyClass = clsx(
@@ -78,7 +80,7 @@ export function NotificationRow({
       )}
       {followBack ? (
         <Button kind="quiet" size="sm" onClick={onFollowBack}>
-          Follow Back
+          {t("Follow Back")}
         </Button>
       ) : null}
     </div>

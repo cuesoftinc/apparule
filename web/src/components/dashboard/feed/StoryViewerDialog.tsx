@@ -31,6 +31,7 @@ import { StoryRing } from "@/components/ui/StoryRing";
 import { useToasts } from "../toast-context";
 import { ReportDialog } from "../safety/ReportDialog";
 import { StoryViewersSheet } from "./StoryViewersSheet";
+import { useT } from "@/i18n/I18nProvider";
 
 const PHOTO_MS = 5000;
 const TICK_MS = 50;
@@ -124,6 +125,7 @@ function ViewerBody({
   onAccountSeen,
   onDeleted,
 }: StoryViewerDialogProps & { username: string }) {
+  const t = useT();
   const { stories, status, retry, markSeen, remove, reply } =
     useStoryViewer(username);
   const { showToast } = useToasts();
@@ -346,7 +348,7 @@ function ViewerBody({
                 </span>
               </div>
               <IconControl
-                label="More options"
+                label={t("More options")}
                 onClick={() => setMenuOpen((v) => !v)}
               >
                 <svg
@@ -362,7 +364,7 @@ function ViewerBody({
                   <path d="M5 9h14M11 15h8" />
                 </svg>
               </IconControl>
-              <IconControl label="Close" onClick={onClose}>
+              <IconControl label={t("Close")} onClick={onClose}>
                 <X size={24} aria-hidden />
               </IconControl>
             </header>
@@ -438,10 +440,10 @@ function ViewerBody({
                     : "Couldn't load this story"}
                 </h2>
                 <p className="mt-1 text-body text-text-2">
-                  Check your connection and try again.
+                  {t("Check your connection and try again.")}
                 </p>
                 <Button size="sm" className="mt-4" onClick={retry}>
-                  Try Again
+                  {t("Try Again")}
                 </Button>
               </>
             ) : (
@@ -458,7 +460,7 @@ function ViewerBody({
                   className="mt-4"
                   onClick={onClose}
                 >
-                  Close
+                  {t("Close")}
                 </Button>
               </>
             )}
@@ -514,8 +516,8 @@ function ViewerBody({
               }}
             >
               <input
-                aria-label="Send message"
-                placeholder="Send message"
+                aria-label={t("Send message")}
+                placeholder={t("Send message")}
                 value={replyText}
                 maxLength={500}
                 onChange={(e) => setReplyText(e.target.value)}
@@ -561,7 +563,7 @@ function ViewerBody({
       {status !== "ready" ? (
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("Close")}
           onClick={onClose}
           className="absolute end-6 top-6 z-30 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media-soft transition-colors duration-120 ease-standard hover:bg-on-media/10 hover:text-on-media active:bg-on-media/20 motion-reduce:transition-none"
         >
@@ -722,6 +724,7 @@ function StoryMenu({
   onViewers: () => void;
   onReport: () => void;
 }) {
+  const t = useT();
   const item =
     "flex h-11 w-full cursor-pointer items-center px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
   return (
@@ -737,7 +740,7 @@ function StoryMenu({
           className={item}
           onClick={onViewers}
         >
-          Viewers
+          {t("Viewers")}
         </button>
       ) : (
         <button
@@ -746,11 +749,11 @@ function StoryMenu({
           className={clsx(item, "text-error")}
           onClick={onReport}
         >
-          Report Story
+          {t("Report Story")}
         </button>
       )}
       <button role="menuitem" type="button" className={item} onClick={onClose}>
-        Cancel
+        {t("Cancel")}
       </button>
     </div>
   );

@@ -28,6 +28,7 @@ import {
 } from "./AdsPage";
 import { CampaignRow } from "./CampaignRow";
 import { formatClock, formatDayMonth } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -41,6 +42,7 @@ const REASONS: Record<AdRejectionReason, string> = {
 };
 
 function ReviewBody({ campaign }: { campaign: AdCampaign }) {
+  const t = useT();
   const row = (
     <CampaignRow
       campaign={campaign}
@@ -84,7 +86,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <ResultHeader
           tone="accent"
           icon={<Bell size={22} aria-hidden />}
-          title="Under Review"
+          title={t("Under Review")}
           body="We check every ad before it runs. This takes up to a day."
         />
       </AdsBody>
@@ -153,7 +155,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         aside={
           <IconList
             className="mt-6 lg:mt-0"
-            title="What Happens Next"
+            title={t("What Happens Next")}
             items={[
               {
                 icon: <Calendar size={20} aria-hidden />,
@@ -183,7 +185,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <ResultHeader
           tone="success"
           icon={<Check size={22} aria-hidden />}
-          title="Approved"
+          title={t("Approved")}
           body="Your ad passed our check. Pay to schedule it to run."
         />
       </AdsBody>
@@ -194,7 +196,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
       aside={
         <IconList
           className="mt-6 lg:mt-0"
-          title="What Happens Next"
+          title={t("What Happens Next")}
           items={[
             {
               icon: <Calendar size={20} aria-hidden />,
@@ -224,7 +226,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
       <ResultHeader
         tone="success"
         icon={<Check size={22} aria-hidden />}
-        title="Approved"
+        title={t("Approved")}
         body="Your ad passed our check and is scheduled to run."
       />
     </AdsBody>

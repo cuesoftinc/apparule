@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 import type { ProfileTab } from "@/models";
+import { useT } from "@/i18n/I18nProvider";
 
 export const PROFILE_TABS: {
   key: ProfileTab;
@@ -42,6 +43,7 @@ export function ProfileTabs({
   showShop = false,
   className,
 }: ProfileTabsProps) {
+  const t = useT();
   const tabs = PROFILE_TABS.filter((t) => t.key !== "shop" || showShop);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -67,7 +69,7 @@ export function ProfileTabs({
   return (
     <div
       role="tablist"
-      aria-label="Profile"
+      aria-label={t("Profile")}
       data-testid="profile-tabs"
       className={clsx("flex h-12 items-stretch", className)}
     >

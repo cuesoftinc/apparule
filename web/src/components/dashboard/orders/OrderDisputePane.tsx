@@ -22,8 +22,10 @@ import {
   OrderPaneLoading,
   OrderPaneNoAccess,
 } from "./OrderPane";
+import { useT } from "@/i18n/I18nProvider";
 
 export function OrderDisputePane({ orderId }: { orderId: string }) {
+  const t = useT();
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
@@ -41,7 +43,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess
-        title="Order"
+        title={t("Order")}
         onBack={() => router.push("/dashboard/orders")}
       />
     );
@@ -73,7 +75,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
 
   return (
     <OrderPane
-      title="Open a Dispute"
+      title={t("Open a Dispute")}
       onBack={toOrder}
       backLabel="Back to order"
       drillIn
@@ -87,7 +89,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
           onClick={() => void submit()}
           data-testid="submit-dispute"
         >
-          Submit Dispute
+          {t("Submit Dispute")}
         </Button>
       }
     >
@@ -109,12 +111,12 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
             flush
           />
         ) : null}
-        <LineField label="Reason">
+        <LineField label={t("Reason")}>
           {() => (
             <Select
               variant="line"
               aria-label="Dispute reason"
-              placeholder="What went wrong?"
+              placeholder={t("What went wrong?")}
               options={DISPUTE_REASONS}
               value={reason}
               onValueChange={(v) => setReason(v as DisputeReason)}
@@ -122,7 +124,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
           )}
         </LineField>
         <LineField
-          label="Details"
+          label={t("Details")}
           helper="The designer and Apparule support will both see this."
         >
           {({ id, describedBy }) => (

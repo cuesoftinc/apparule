@@ -92,7 +92,7 @@ describe("Delete Your Apparule Account", () => {
     )?.title;
     const row = source(
       "web/src/components/dashboard/settings/AccountDataPane.tsx",
-      /title="(Delete Account)"/,
+      /title=\{t\("(Delete Account)"\)\}/,
     );
     const pane = read(
       "web/src/components/dashboard/settings/DeleteAccountPane.tsx",

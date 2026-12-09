@@ -30,6 +30,7 @@ function Thread({
   const [units, setUnits] = useState("");
   const [price, setPrice] = useState("");
   const [lead, setLead] = useState("");
+  const [currency, setCurrency] = useState("");
   const inquiry = thread.state.status === "ready" ? thread.state.data : head;
   const open = inquiry.state === "open";
   const send = async () => {
@@ -40,11 +41,12 @@ function Thread({
       const u = Number(units);
       const p = Number(price);
       const l = Number(lead);
-      if (!(u > 0 && p > 0 && l > 0)) return;
+      const code = currency.trim().toUpperCase();
+      if (!(u > 0 && p > 0 && l > 0) || !/^[A-Z]{3}$/.test(code)) return;
       quote = {
         min_units: u,
         unit_price_minor: Math.round(p * 100),
-        currency: "NGN",
+        currency: code,
         lead_time_days: l,
       };
     }
@@ -115,6 +117,12 @@ function Thread({
                 value={lead}
                 onChange={setLead}
                 type="number"
+              />
+              <TextLine
+                label={t("webQuoteCurrency")}
+                value={currency}
+                onChange={setCurrency}
+                maxLength={3}
               />
             </>
           ) : null}

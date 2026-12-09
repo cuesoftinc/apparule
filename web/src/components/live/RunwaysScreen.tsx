@@ -28,6 +28,7 @@ import {
   TileGridSkeleton,
 } from "./live-parts";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
+import { useT } from "@/i18n/I18nProvider";
 
 type Filter = "all" | "live" | "upcoming" | "replays";
 
@@ -120,6 +121,7 @@ function Loaded({
   onFilter: (next: Filter) => void;
   liveOn: boolean;
 }) {
+  const t = useT();
   const { now, upcoming, replays } = data.home;
   const all = filter === "all";
   const sections: {
@@ -188,9 +190,9 @@ function Loaded({
             </section>
           ))}
         {all && data.weeks.length > 0 ? (
-          <section aria-label="Fashion Weeks">
+          <section aria-label={t("Fashion Weeks")}>
             <SectionHead
-              title="Fashion Weeks"
+              title={t("Fashion Weeks")}
               actionLabel="See All"
               href="/dashboard/fashion-weeks"
             />
@@ -215,6 +217,7 @@ const initialFilter = (show: string | undefined): Filter =>
   show === "live" || show === "upcoming" || show === "replays" ? show : "all";
 
 export function RunwaysScreen({ initial }: { initial?: string }) {
+  const t = useT();
   const { state, reload } = useRunways();
   const liveOn = useCapability("live");
   const [picked, setFilter] = useState<Filter>(initialFilter(initial));
@@ -241,7 +244,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
         className="flex flex-1 flex-col"
       >
         <LivePageHeader
-          title="Runways"
+          title={t("Runways")}
           back={{ label: "Back to Explore", href: "/dashboard/explore" }}
         />
         {state.status === "loading" ? (
@@ -277,7 +280,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
               bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Radio}
-              title="No runways right now"
+              title={t("No runways right now")}
               body="Live shows and events from designers you follow appear here."
               actionLabel="Browse Fashion Weeks"
               actionHref="/dashboard/fashion-weeks"

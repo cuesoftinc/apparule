@@ -20,6 +20,7 @@ import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { useT } from "@/i18n/I18nProvider";
 
 const GROUPS: {
   title: string;
@@ -48,18 +49,19 @@ const GROUPS: {
 ];
 
 export function NotificationsPane() {
+  const t = useT();
   const { account, loading, error, reload, setPref } = useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
 
   return (
     <section
-      aria-label="Notifications"
+      aria-label={t("Notifications")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="notifications-pane"
     >
       <PaneHeader
-        title="Notifications"
+        title={t("Notifications")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />

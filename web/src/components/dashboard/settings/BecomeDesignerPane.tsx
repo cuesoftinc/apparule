@@ -19,6 +19,7 @@ import {
   PaneHeader,
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { useT } from "@/i18n/I18nProvider";
 
 function Sent({
   title,
@@ -51,6 +52,7 @@ function Sent({
 }
 
 export function BecomeDesignerPane() {
+  const t = useT();
   const { account, refreshAccount } = useAuth();
   const router = useRouter();
   const application = useDesignerApplication(refreshAccount);
@@ -65,11 +67,11 @@ export function BecomeDesignerPane() {
 
   return (
     <section
-      aria-label="Become a Designer"
+      aria-label={t("Become a Designer")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="designer-pane"
     >
-      <PaneHeader title="Become a Designer" onBack={back} hideBackOnWide />
+      <PaneHeader title={t("Become a Designer")} onBack={back} hideBackOnWide />
       {application.phase === "submitted" ? (
         <Sent
           title="Application sent"
@@ -78,7 +80,7 @@ export function BecomeDesignerPane() {
         />
       ) : alreadyDesigner ? (
         <Sent
-          title="Designer profile active"
+          title={t("Designer profile active")}
           line={
             payoutsAvailable(account)
               ? "Your designer profile is active. Add a payout account to accept requests."
@@ -117,7 +119,7 @@ export function BecomeDesignerPane() {
                   Couldn&apos;t send your application
                 </span>
                 <span className="text-caption text-text-2">
-                  Check your connection and try again.
+                  {t("Check your connection and try again.")}
                 </span>
               </span>
             </div>
@@ -127,7 +129,7 @@ export function BecomeDesignerPane() {
           ) : (
             <>
               <LineField
-                label="Brand Name"
+                label={t("Brand Name")}
                 error={application.fieldError ?? undefined}
               >
                 {({ id, describedBy }) => (
@@ -143,7 +145,7 @@ export function BecomeDesignerPane() {
                   />
                 )}
               </LineField>
-              <LineField label="Location">
+              <LineField label={t("Location")}>
                 {({ id }) => (
                   <input
                     id={id}

@@ -23,6 +23,7 @@ import { MenuItem, Popover } from "@/components/ui/Popover";
 import { Switch } from "@/components/ui/Switch";
 import { MESSAGES_FRAME } from "./messages-frame";
 import { Face, RoundButton } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface GroupInfoPanelProps {
   conversation: Conversation | null;
@@ -41,6 +42,7 @@ export interface GroupInfoPanelProps {
 // From 1280 the panel sits beside the chat, so its control closes it (X);
 // below that it covers the chat and its arrow goes back to it.
 function PanelHeader({ onBack }: { onBack: () => void }) {
+  const t = useT();
   return (
     <header
       className={clsx(
@@ -65,7 +67,7 @@ function PanelHeader({ onBack }: { onBack: () => void }) {
         </RoundButton>
       </span>
       <h2 className="font-display text-[17px] font-bold leading-[22px] text-text">
-        Group Info
+        {t("Group Info")}
       </h2>
       <span className="w-20" />
     </header>
@@ -88,6 +90,7 @@ export function GroupInfoPanel({
   onRemove,
   onReport,
 }: GroupInfoPanelProps) {
+  const t = useT();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const shell = clsx(
     "flex min-h-0 flex-1 flex-col pt-6",
@@ -129,13 +132,13 @@ export function GroupInfoPanel({
             <CircleAlert size={24} aria-hidden />
           </span>
           <p className="font-display text-body-lg font-bold text-text">
-            Couldn’t load this group
+            {t("Couldn’t load this group")}
           </p>
           <p className="text-body text-text-2">
-            Check your connection and try again.
+            {t("Check your connection and try again.")}
           </p>
           <Button size="sm" className="mt-2" onClick={onRetry}>
-            Try Again
+            {t("Try Again")}
           </Button>
         </div>
       </section>
@@ -151,16 +154,16 @@ export function GroupInfoPanel({
           className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center"
         >
           <p className="font-display text-body-lg font-bold text-text">
-            You’re no longer in this group
+            {t("You’re no longer in this group")}
           </p>
           <p className="max-w-72 text-body text-text-2">
-            You can’t see its members or messages anymore.
+            {t("You can’t see its members or messages anymore.")}
           </p>
           <Link
             href="/dashboard/messages"
             className="mt-2 inline-flex h-10 items-center rounded-card bg-raised px-5 text-body font-bold text-text hover:bg-hover active:bg-pressed"
           >
-            Back to Messages
+            {t("Back to Messages")}
           </Link>
         </div>
       </section>
@@ -216,22 +219,24 @@ export function GroupInfoPanel({
         {viewerIsOwner ? (
           <button type="button" className={`${ITEM} text-text`} onClick={onAdd}>
             <Plus size={20} aria-hidden />
-            Add People
+
+            {t("Add People")}
           </button>
         ) : null}
         <div className="flex items-center pe-4">
           <span className="flex h-12 flex-1 items-center gap-3 px-4 text-body text-text">
             <Bell size={20} aria-hidden />
-            Mute Notifications
+
+            {t("Mute Notifications")}
           </span>
           <Switch
-            aria-label="Mute Notifications"
+            aria-label={t("Mute Notifications")}
             checked={Boolean(conversation.muted_until)}
             onCheckedChange={onMute}
           />
         </div>
         <h3 className="flex h-12 items-center px-4 font-display text-body font-bold text-text">
-          Members
+          {t("Members")}
         </h3>
         <ul className="flex flex-col px-4">
           {others.map((m) => (
@@ -255,7 +260,7 @@ export function GroupInfoPanel({
               </span>
               {m.role === "owner" ? (
                 <span className="shrink-0 rounded-pill bg-ground px-3 py-1 text-micro font-semibold text-text">
-                  Owner
+                  {t("Owner")}
                 </span>
               ) : null}
               {viewerIsOwner && m.role !== "owner" ? (
@@ -269,7 +274,7 @@ export function GroupInfoPanel({
                   }
                 >
                   <MenuItem
-                    label="Remove From Group"
+                    label={t("Remove From Group")}
                     icon={X}
                     destructive
                     onSelect={() => onRemove(m.account.id)}
@@ -289,7 +294,8 @@ export function GroupInfoPanel({
           onClick={() => setConfirmLeave(true)}
         >
           <X size={20} aria-hidden />
-          Leave Group
+
+          {t("Leave Group")}
         </button>
         <button
           type="button"
@@ -297,7 +303,8 @@ export function GroupInfoPanel({
           onClick={onReport}
         >
           <Flag size={20} aria-hidden />
-          Report Group
+
+          {t("Report Group")}
         </button>
       </div>
       <RadixDialog.Root open={confirmLeave} onOpenChange={setConfirmLeave}>
@@ -319,7 +326,7 @@ export function GroupInfoPanel({
                 className="h-11 flex-1"
                 onClick={() => setConfirmLeave(false)}
               >
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button
                 kind="destructive"
@@ -329,7 +336,7 @@ export function GroupInfoPanel({
                   onLeave();
                 }}
               >
-                Leave Group
+                {t("Leave Group")}
               </Button>
             </div>
           </RadixDialog.Content>

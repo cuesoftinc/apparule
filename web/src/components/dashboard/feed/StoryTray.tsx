@@ -8,6 +8,7 @@ import type { StoryTrayItem } from "@/models";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StoryRing, type StoryRingKind } from "@/components/ui/StoryRing";
+import { useT } from "@/i18n/I18nProvider";
 
 function kindOf(item: StoryTrayItem): StoryRingKind {
   if (item.own) return "own-add";
@@ -31,6 +32,7 @@ export function StoryTray({
   /** Own ring: opens the viewer when a story exists, else the creator. */
   onOpenOwn: (hasStory: boolean) => void;
 }) {
+  const t = useT();
   if (error) return null;
   if (loading) {
     return (
@@ -106,14 +108,14 @@ export function StoryTray({
               src={ownItem?.account.avatar_url ?? viewer.avatar_url}
             />
             <span className="w-full truncate text-center text-micro text-text">
-              Your Story
+              {t("Your Story")}
             </span>
           </button>,
         )}
         {rest.map((i) => cell(i.account.username, itemButton(i)))}
         {others.length === 0 ? (
           <li className="self-start pt-5 text-micro text-text-2">
-            Follow designers to see their stories here
+            {t("Follow designers to see their stories here")}
           </li>
         ) : null}
       </ul>

@@ -42,6 +42,7 @@ import { useToasts } from "../toast-context";
 import { CommentComposer } from "./CommentComposer";
 import { CommentList, CommentsSkeleton } from "./CommentList";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
 
 export type PostDetailVariant = "dialog" | "page";
 
@@ -91,18 +92,19 @@ function PageBar({
   onBack?: () => void;
   className?: string;
 }) {
+  const t = useT();
   return (
     <div className={clsx("box-content flex h-11 items-center px-2", className)}>
       <button
         type="button"
-        aria-label="Back"
+        aria-label={t("Back")}
         onClick={onBack}
         className={ICON_BTN}
       >
         <ChevronLeft size={24} />
       </button>
       <h2 className="flex-1 pe-11 text-center font-display text-body-lg font-bold text-text">
-        Post
+        {t("Post")}
       </h2>
     </div>
   );
@@ -116,6 +118,7 @@ function DialogBar({
   onClose?: () => void;
   className?: string;
 }) {
+  const t = useT();
   return (
     <div
       className={clsx(
@@ -124,11 +127,11 @@ function DialogBar({
       )}
     >
       <h2 className="flex-1 truncate font-display text-[17px] font-bold leading-[22px] text-text">
-        Post
+        {t("Post")}
       </h2>
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t("Close")}
         onClick={onClose}
         className={ICON_BTN}
       >
@@ -197,6 +200,7 @@ function PostSkeleton({
   onBack,
   onClose,
 }: Pick<PostDetailViewProps, "variant" | "signedOut" | "onBack" | "onClose">) {
+  const t = useT();
   return (
     <div
       aria-busy="true"
@@ -248,7 +252,7 @@ function PostSkeleton({
         <Skeleton kind="line" className="h-3 w-2/3" />
         <div className="hidden md:block">
           <h2 className="py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text">
-            Comments
+            {t("Comments")}
           </h2>
           <CommentsSkeleton />
         </div>
@@ -280,6 +284,7 @@ export function PostDetailView({
   onRequest,
   onOverflow,
 }: PostDetailViewProps) {
+  const t = useT();
   const detail = usePost(postId);
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -486,7 +491,7 @@ export function PostDetailView({
         {onOverflow ? (
           <button
             type="button"
-            aria-label="More options"
+            aria-label={t("More options")}
             onClick={() => onOverflow(post)}
             className={ICON_BTN}
           >
@@ -564,7 +569,8 @@ export function PostDetailView({
               className="flex items-center gap-1.5 rounded-pill bg-fits-tint px-3 py-1 text-micro font-semibold text-fits"
             >
               <Check size={14} aria-hidden />
-              Fits You
+
+              {t("Fits You")}
             </span>
           ) : null}
           {onRequest && !signedOut ? (
@@ -574,7 +580,7 @@ export function PostDetailView({
               onClick={() => onRequest(post)}
               className="ms-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
-              Request This Outfit
+              {t("Request This Outfit")}
             </button>
           ) : null}
         </div>
@@ -588,7 +594,8 @@ export function PostDetailView({
             className="mx-4 mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <Send size={18} aria-hidden />
-            Message Designer
+
+            {t("Message Designer")}
           </button>
         )}
 
@@ -653,7 +660,11 @@ export function PostDetailView({
       ) : null}
 
       {!wide ? (
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen} title="Comments">
+        <Sheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          title={t("Comments")}
+        >
           <div className="-mx-4 -mb-4 flex max-h-[60vh] flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
             {signedOut ? null : composer}
@@ -680,6 +691,7 @@ function CaptionBlock({
   href: string;
   caption: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <p className={clsx("px-4 text-body text-text", !open && "line-clamp-2")}>
@@ -692,7 +704,7 @@ function CaptionBlock({
             onClick={() => setOpen(true)}
             className="cursor-pointer text-text-2"
           >
-            more
+            {t("more")}
           </button>
         </>
       ) : null}

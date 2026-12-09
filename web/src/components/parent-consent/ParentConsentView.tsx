@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useParentConsentLink } from "@/controllers/use-parent-consent";
 import type { ConsentDecision, ParentConsentLink } from "@/models";
 import { consentDate as longDate } from "./parent-consent-copy";
+import { useT } from "@/i18n/I18nProvider";
 
 /**
  * The page at /parent-consent#<token>: the token is read from the fragment,
@@ -33,6 +34,7 @@ export function ParentConsentFromLink() {
 }
 
 export function ParentConsentView({ token }: { token: string }) {
+  const t = useT();
   const { page, deciding, error, decide, reload } = useParentConsentLink(token);
 
   return (
@@ -81,7 +83,7 @@ export function ParentConsentView({ token }: { token: string }) {
                 body="Check your connection and try again."
               />
               <Button kind="quiet" onClick={() => void reload()}>
-                Try Again
+                {t("Try Again")}
               </Button>
             </div>
           ) : (
@@ -101,16 +103,16 @@ export function ParentConsentView({ token }: { token: string }) {
             rel="noreferrer"
             className="text-link underline underline-offset-2"
           >
-            Terms
+            {t("Terms")}
           </a>{" "}
-          and{" "}
+          {t("and")}{" "}
           <a
             href="https://privacy.cuesoft.io/apparule/"
             target="_blank"
             rel="noreferrer"
             className="text-link underline underline-offset-2"
           >
-            Privacy Policy
+            {t("Privacy Policy")}
           </a>
           .
         </footer>
@@ -150,6 +152,7 @@ function LinkBody({
   error: string | null;
   onDecide: (decision: ConsentDecision) => void;
 }) {
+  const t = useT();
   const name = link.child.display_name || link.child.username;
   const who = `${name} (@${link.child.username})`;
   if (link.state === "approved") {
@@ -257,7 +260,7 @@ function LinkBody({
           onClick={() => onDecide("approve")}
           data-testid="consent-approve"
         >
-          Approve
+          {t("Approve")}
         </Button>
         <Button
           kind="quiet"
@@ -267,7 +270,7 @@ function LinkBody({
           onClick={() => onDecide("decline")}
           data-testid="consent-decline"
         >
-          Decline
+          {t("Decline")}
         </Button>
       </div>
       <p className="text-caption text-text-2">

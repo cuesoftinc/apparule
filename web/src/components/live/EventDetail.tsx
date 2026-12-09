@@ -42,6 +42,7 @@ import {
 } from "./live-format";
 import { HostTools, InviteNotice, LineUp, TicketPanel } from "./EventExtras";
 import { DateBlock } from "./live-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -134,6 +135,7 @@ function PaneHeader({ title }: { title: string }) {
 }
 
 export function EventDetailSkeleton() {
+  const t = useT();
   return (
     <div data-testid="event-skeleton" className={PANE}>
       <SkeletonBlock className={clsx(COVER, "w-full")} />
@@ -145,7 +147,7 @@ export function EventDetailSkeleton() {
         <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
         <div className="mt-6 md:mb-6 md:mt-auto min-[880px]:mb-0">
           <Button kind="tonal" className="h-[52px] w-full" disabled>
-            Add to Calendar
+            {t("Add to Calendar")}
           </Button>
         </div>
       </div>
@@ -185,6 +187,7 @@ function EventBody({
   onChange?: (event: EventItem) => void;
   failure: string | null;
 }) {
+  const t = useT();
   const { showToast } = useToasts();
   const router = useRouter();
   const [reporting, setReporting] = useState(false);
@@ -223,7 +226,7 @@ function EventBody({
         {event.is_host ? null : (
           <button
             type="button"
-            aria-label="More"
+            aria-label={t("More")}
             onClick={() => setReporting(true)}
             className="absolute end-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
           >
@@ -284,25 +287,25 @@ function EventBody({
         {phase === "live" ? (
           <Banner
             tone="accent"
-            title="Live now"
+            title={t("Live now")}
             body={`${formatCount(event.live?.viewers ?? 0)} people are watching the runway show.`}
           />
         ) : null}
         {phase === "ended" ? (
           <Banner
             tone="accent"
-            title="This event has ended"
+            title={t("This event has ended")}
             body="Watch the replay or see who went."
           />
         ) : null}
         {phase === "cancelled" ? (
           <Banner
             tone="error"
-            title="This event was cancelled"
+            title={t("This event was cancelled")}
             body={`${event.host.display_name} cancelled it. Everyone who said Going was told.`}
           />
         ) : null}
-        <h2 className="mt-8 text-body font-semibold text-text">About</h2>
+        <h2 className="mt-8 text-body font-semibold text-text">{t("About")}</h2>
         <p className="mt-4 text-body-lg text-text">{event.description}</p>
         <LineUp event={event} />
         {event.ticketing &&
@@ -358,7 +361,7 @@ function EventBody({
                 "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
-              Watch Live
+              {t("Watch Live")}
             </Link>
           ) : phase === "ended" ? (
             <Link
@@ -368,7 +371,7 @@ function EventBody({
                 "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
-              Watch Replay
+              {t("Watch Replay")}
             </Link>
           ) : phase === "cancelled" ? (
             <Link
@@ -378,7 +381,7 @@ function EventBody({
                 "bg-raised text-text hover:bg-hover active:bg-pressed",
               )}
             >
-              Find Other Events
+              {t("Find Other Events")}
             </Link>
           ) : (
             <button
@@ -395,7 +398,7 @@ function EventBody({
                 "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
-              Add to Calendar
+              {t("Add to Calendar")}
             </button>
           )}
         </div>
@@ -419,11 +422,12 @@ export function EventDetail({
   onChange?: (event: EventItem) => void;
   failure: string | null;
 }) {
+  const t = useT();
   if (state.status === "loading") return <EventDetailSkeleton />;
   if (state.status === "error") {
     return (
       <div data-testid="event-detail" data-state="error" className={PANE}>
-        <PaneHeader title="Event" />
+        <PaneHeader title={t("Event")} />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
@@ -439,7 +443,7 @@ export function EventDetail({
   if (state.status === "denied" || !state.data) {
     return (
       <div data-testid="event-detail" data-state="denied" className={PANE}>
-        <PaneHeader title="Event" />
+        <PaneHeader title={t("Event")} />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"

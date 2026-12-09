@@ -12,6 +12,7 @@ import { Flag, Radio } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveComment } from "@/models/entities/live";
 import { useNativeHls } from "@/components/reels/use-media-query";
+import { useT } from "@/i18n/I18nProvider";
 
 /** Full-screen dialog on the immersive ground; Escape and `onClose` leave. */
 export function RoomDialog({
@@ -157,6 +158,7 @@ export function RoomComments({
   onReport?: (comment: LiveComment) => (() => void) | undefined;
   className?: string;
 }) {
+  const t = useT();
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
@@ -193,7 +195,7 @@ export function RoomComments({
                 {c.author.display_name}
                 {c.author.username === hostUsername ? (
                   <span className="rounded-pill bg-accent px-2 text-micro font-semibold text-on-accent">
-                    Host
+                    {t("Host")}
                   </span>
                 ) : null}
               </p>

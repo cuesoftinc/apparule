@@ -10,10 +10,12 @@ import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { useT } from "@/i18n/I18nProvider";
 
 const METHOD_LABEL = { google: "Google", apple: "Apple", email: "Email" };
 
 export function AccountDataPane() {
+  const t = useT();
   const settings = useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -35,12 +37,12 @@ export function AccountDataPane() {
 
   return (
     <section
-      aria-label="Account and Data"
+      aria-label={t("Account and Data")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="account-pane"
     >
       <PaneHeader
-        title="Account and Data"
+        title={t("Account and Data")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
@@ -61,31 +63,31 @@ export function AccountDataPane() {
               </Banner>
             </div>
           ) : null}
-          <SectionHead>Your Data</SectionHead>
+          <SectionHead>{t("Your Data")}</SectionHead>
           <SettingsRow
             icon={Send}
-            title="Download My Data"
+            title={t("Download My Data")}
             subtitle="Get a copy of your profile and activity"
             onClick={() => void download()}
             testId="export-data"
           />
           <SettingsRow
             icon={Ruler}
-            title="Measurement Vault"
+            title={t("Measurement Vault")}
             subtitle="Photos and measurements you saved"
             href="/dashboard/vault"
           />
           <SettingsRow
             icon={Link2}
-            title="Connected Accounts"
+            title={t("Connected Accounts")}
             subtitle="Apple and Google sign-in"
             value={METHOD_LABEL[account.sign_in_method ?? "google"]}
             chevron={false}
           />
-          <SectionHead>Delete</SectionHead>
+          <SectionHead>{t("Delete")}</SectionHead>
           <SettingsRow
             icon={Ban}
-            title="Delete Account"
+            title={t("Delete Account")}
             subtitle="Removes your profile after 30 days"
             href="/dashboard/settings/account/delete"
             danger

@@ -42,6 +42,7 @@ import {
   type OrdersFilter,
   type OrdersRole,
 } from "./orders-copy";
+import { useT } from "@/i18n/I18nProvider";
 
 interface OrdersFrameValue {
   role: OrdersRole;
@@ -113,6 +114,7 @@ function OrdersList({
 }
 
 function FrameBody({ children }: { children: ReactNode }) {
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const { account } = useAuth();
@@ -161,7 +163,7 @@ function FrameBody({ children }: { children: ReactNode }) {
           tabs={ROLE_TABS}
           value={role}
           onChange={setRole}
-          label="Orders"
+          label={t("Orders")}
           className="gap-6 py-1 md:justify-start md:py-0"
         />
       ) : null}
@@ -193,7 +195,7 @@ function FrameBody({ children }: { children: ReactNode }) {
           )}
         >
           <PageHeader
-            title="Orders"
+            title={t("Orders")}
             phoneBack={{ label: "Back to profile", onBack: toProfile }}
           />
           {listless ? toolbar : null}
@@ -236,7 +238,7 @@ function FrameBody({ children }: { children: ReactNode }) {
             className="relative flex min-h-0 w-full flex-1 pb-28 md:pb-0 min-[880px]:mt-6 min-[880px]:gap-8"
           >
             <section
-              aria-label="Orders"
+              aria-label={t("Orders")}
               data-testid="orders-list-pane"
               className={clsx(
                 // The cards' own 16 px inset bleeds past the content edge,

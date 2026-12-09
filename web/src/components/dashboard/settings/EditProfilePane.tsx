@@ -20,10 +20,12 @@ import {
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { useT } from "@/i18n/I18nProvider";
 
 const BIO_MAX = 300;
 
 export function EditProfilePane() {
+  const t = useT();
   const { account, loading, error, reload, updateAccount } = useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -77,12 +79,12 @@ export function EditProfilePane() {
 
   return (
     <section
-      aria-label="Edit Profile"
+      aria-label={t("Edit Profile")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="profile-pane"
     >
       <PaneHeader
-        title="Edit Profile"
+        title={t("Edit Profile")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
@@ -114,7 +116,7 @@ export function EditProfilePane() {
               name={account.display_name}
             />
           </div>
-          <LineField label="Name">
+          <LineField label={t("Name")}>
             {({ id }) => (
               <input
                 id={id}
@@ -127,7 +129,7 @@ export function EditProfilePane() {
             )}
           </LineField>
           <LineField
-            label="Username"
+            label={t("Username")}
             helper={profileAddress(shownUsername)}
             error={problem?.includes("username") ? problem : undefined}
           >
@@ -151,7 +153,7 @@ export function EditProfilePane() {
             )}
           </LineField>
           {designer ? (
-            <LineField label="Bio">
+            <LineField label={t("Bio")}>
               {({ id }) => (
                 <textarea
                   id={id}
@@ -176,7 +178,7 @@ export function EditProfilePane() {
             loading={saving}
             className="w-full"
           >
-            Save Changes
+            {t("Save Changes")}
           </Button>
         </form>
       )}

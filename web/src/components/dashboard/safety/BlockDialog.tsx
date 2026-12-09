@@ -10,6 +10,7 @@ import { useOptionalToasts } from "../toast-context";
 import { DialogAction } from "../vault/DialogAction";
 import { VaultDialog } from "../vault/VaultDialog";
 import { BannerRow } from "./BannerRow";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface BlockTarget {
   username: string;
@@ -39,6 +40,7 @@ export function BlockDialog({
   from,
   onBlocked,
 }: BlockDialogProps) {
+  const t = useT();
   const { working, block } = useBlock();
   const toasts = useOptionalToasts();
   const [failed, setFailed] = useState(false);
@@ -80,10 +82,10 @@ export function BlockDialog({
         {failed ? (
           <BannerRow
             tone="error"
-            title="Couldn’t block this account"
+            title={t("Couldn’t block this account")}
             className="mb-3.5"
           >
-            Check your connection and try again.
+            {t("Check your connection and try again.")}
           </BannerRow>
         ) : null}
         <div className="flex items-center gap-3 pb-[15px] pt-[5px]">
@@ -101,8 +103,9 @@ export function BlockDialog({
           </div>
         </div>
         <p className="pb-3.5 text-body leading-[21px] text-text-2">
-          They will not be able to message you, see your stories or find your
-          profile. They will not be told that you blocked them.
+          {t(
+            "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
+          )}
         </p>
         <DialogAction
           kind="danger"
@@ -116,7 +119,9 @@ export function BlockDialog({
           ) : failed ? (
             "Try Again"
           ) : (
-            <>Block {target.name}</>
+            <>
+              {t("Block")} {target.name}
+            </>
           )}
         </DialogAction>
         <DialogAction
@@ -125,7 +130,7 @@ export function BlockDialog({
           className="mt-3.5 w-full"
           onClick={() => change(false)}
         >
-          Cancel
+          {t("Cancel")}
         </DialogAction>
       </div>
     </VaultDialog>

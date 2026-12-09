@@ -18,6 +18,7 @@ import { Menu, Star, X } from "lucide-react";
 import { BrandWordmark } from "./BrandWordmark";
 import { Button } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface MarketingNavLink {
   label: string;
@@ -88,6 +89,7 @@ export function MarketingNav({
   trailing,
   className,
 }: MarketingNavProps) {
+  const t = useT();
   const [stuck, setStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const githubAriaLabel = `Star ${githubRepoSlug(githubHref)} on GitHub`;
@@ -112,7 +114,7 @@ export function MarketingNav({
   return (
     <nav
       data-state={stuck ? "stuck-blurred" : "top"}
-      aria-label="Home"
+      aria-label={t("Home")}
       className={clsx(
         "sticky top-0 z-10 h-16 px-6 transition-colors duration-200 ease-standard",
         stuck || menuOpen

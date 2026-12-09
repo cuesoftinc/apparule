@@ -6,6 +6,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { MessageAttachment } from "@/models";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface PhotoLightboxProps {
   photos: MessageAttachment[];
@@ -15,6 +16,7 @@ export interface PhotoLightboxProps {
 }
 
 export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
+  const t = useT();
   const [at, setAt] = useState(index ?? 0);
   useEffect(() => {
     if (index !== null) setAt(index);
@@ -37,7 +39,9 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
           }}
           className="fixed inset-0 z-50 flex items-center justify-center outline-none"
         >
-          <RadixDialog.Title className="sr-only">Photo</RadixDialog.Title>
+          <RadixDialog.Title className="sr-only">
+            {t("Photo")}
+          </RadixDialog.Title>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- a signed or local preview, shown at its own size
             <img
@@ -48,7 +52,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
             />
           ) : null}
           <RadixDialog.Close
-            aria-label="Close"
+            aria-label={t("Close")}
             className="absolute start-3 top-3 grid size-11 place-items-center rounded-pill bg-white/15 text-white transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35 motion-reduce:transition-none"
           >
             <X size={22} aria-hidden />

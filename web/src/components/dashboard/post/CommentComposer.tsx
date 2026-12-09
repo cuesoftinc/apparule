@@ -10,6 +10,7 @@ import {
   COMMENT_MAX,
   type CommentAuthorSeed,
 } from "@/controllers/use-reel-comments";
+import { useT } from "@/i18n/I18nProvider";
 
 export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
 
@@ -36,6 +37,7 @@ export function CommentComposer({
   inputRef,
   showReactions = true,
 }: CommentComposerProps) {
+  const t = useT();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     onSubmit();
@@ -70,7 +72,7 @@ export function CommentComposer({
           <span>Replying to @{replyingTo}</span>
           <button
             type="button"
-            aria-label="Cancel reply"
+            aria-label={t("Cancel reply")}
             onClick={onCancelReply}
             className="grid size-8 cursor-pointer place-items-center rounded-pill hover:bg-hover active:bg-pressed"
           >
@@ -100,13 +102,13 @@ export function CommentComposer({
           value={draft}
           maxLength={COMMENT_MAX}
           onChange={(e) => onDraftChange(e.target.value)}
-          placeholder="Add a comment…"
-          aria-label="Add a comment"
+          placeholder={t("Add a comment…")}
+          aria-label={t("Add a comment")}
           className="h-11 min-w-0 flex-1 rounded-[22px] border border-border bg-transparent px-4 text-body text-text placeholder:text-text-2 focus-visible:border-accent-start focus-visible:outline-none"
         />
         <button
           type="submit"
-          aria-label="Post comment"
+          aria-label={t("Post comment")}
           disabled={!draft.trim()}
           className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-[transform,background-color] duration-120 ease-standard enabled:hover:bg-hover enabled:active:scale-90 enabled:active:bg-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none motion-reduce:enabled:active:scale-100"
         >

@@ -115,11 +115,11 @@ function FrameBody({ children }: { children: ReactNode }) {
           {placeholder ? (
             // the index's pane, Account and Data, titled while it loads
             <section
-              aria-label="Account and Data"
+              aria-label={t("Account and Data")}
               data-testid="settings-placeholder-pane"
               className="flex min-w-0 flex-1 flex-col"
             >
-              <PaneHeader title="Account and Data" hideBackOnWide />
+              <PaneHeader title={t("Account and Data")} hideBackOnWide />
               <PlaceholderState sections={ACCOUNT_SECTIONS} />
             </section>
           ) : (

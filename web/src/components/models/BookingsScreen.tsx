@@ -27,6 +27,7 @@ import { useRoles } from "@/controllers/use-roles";
 import { formatMoney } from "@/lib/format";
 import type { BookingSide, ModelBooking } from "@/models/entities/modelling";
 import { BookingStatePill, modelHref } from "./model-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 export function bookingDates(b: Pick<ModelBooking, "starts_on" | "ends_on">) {
   return b.starts_on === b.ends_on
@@ -49,6 +50,7 @@ function BookingRow({
   onDecline: () => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const other = side === "model" ? booking.requester : booking.model;
   const href =
     side === "model"
@@ -103,10 +105,10 @@ function BookingRow({
       {answerable ? (
         <div className="flex gap-2 md:ps-14">
           <Button size="sm" loading={busy} onClick={onAccept}>
-            Accept
+            {t("Accept")}
           </Button>
           <Button size="sm" kind="quiet" disabled={busy} onClick={onDecline}>
-            Decline
+            {t("Decline")}
           </Button>
         </div>
       ) : cancellable ? (
@@ -117,7 +119,7 @@ function BookingRow({
             loading={busy}
             onClick={onCancel}
           >
-            Cancel Booking
+            {t("Cancel Booking")}
           </Button>
         </div>
       ) : null}
@@ -148,6 +150,7 @@ export function BookingRowsSkeleton({ rows = 4 }: { rows?: number }) {
 }
 
 export function BookingsScreen() {
+  const t = useT();
   const router = useRouter();
   const { isModel } = useRoles();
   const [picked, setPicked] = useState<BookingSide | null>(null);
@@ -158,7 +161,7 @@ export function BookingsScreen() {
   return (
     <AppPage>
       <PageHeader
-        title="Bookings"
+        title={t("Bookings")}
         back={{
           label: "Back to Models",
           onBack: () => router.push("/dashboard/models"),
@@ -213,7 +216,7 @@ export function BookingsScreen() {
               <EmptyState
                 context="profile"
                 icon={CalendarCheck}
-                title="No bookings yet"
+                title={t("No bookings yet")}
                 line={
                   side === "model"
                     ? "Requests from designers and organisers show up here."

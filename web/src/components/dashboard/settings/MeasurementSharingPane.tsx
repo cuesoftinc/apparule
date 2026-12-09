@@ -16,12 +16,14 @@ import { useToasts } from "../toast-context";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
+import { useT } from "@/i18n/I18nProvider";
 
 function nameOf(share: MeasurementShare): string {
   return share.display_name.trim() || `@${share.username}`;
 }
 
 export function MeasurementSharingPane() {
+  const t = useT();
   const router = useRouter();
   const { showToast } = useToasts();
   const data = useMyShares();
@@ -73,12 +75,12 @@ export function MeasurementSharingPane() {
 
   return (
     <section
-      aria-label="Measurement Sharing"
+      aria-label={t("Measurement Sharing")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="measurement-sharing-pane"
     >
       <PaneHeader
-        title="Measurement Sharing"
+        title={t("Measurement Sharing")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
@@ -86,17 +88,19 @@ export function MeasurementSharingPane() {
         <RowsSkeleton sections={[1, 2]} />
       ) : data.error ? (
         <PaneError
-          title="Couldn’t load your sharing"
+          title={t("Couldn’t load your sharing")}
           onRetry={() => data.reload()}
         />
       ) : (
         <div className="flex flex-col">
           <p className="px-4 pt-2 text-body text-text-2">
-            A designer you share with sees your newest saved measurements and
-            keeps up with them when you measure again. They never see your
-            photos. Stop sharing and they lose them at once.
+            {t(
+              "A designer you share with sees your newest saved measurements and keeps up with them when you measure again. They never see your photos. Stop sharing and they lose them at once.",
+            )}
           </p>
-          {requests.length > 0 ? <SectionHead>Requests</SectionHead> : null}
+          {requests.length > 0 ? (
+            <SectionHead>{t("Requests")}</SectionHead>
+          ) : null}
           {requests.map((share) => (
             <SettingsRow
               key={share.id}
@@ -118,7 +122,7 @@ export function MeasurementSharingPane() {
                       )
                     }
                   >
-                    Decline
+                    {t("Decline")}
                   </Button>
                   <Button
                     kind="gradient-primary"
@@ -128,16 +132,16 @@ export function MeasurementSharingPane() {
                       void run(share.id, () => data.accept(share.id), "Shared")
                     }
                   >
-                    Share
+                    {t("Share")}
                   </Button>
                 </span>
               }
             />
           ))}
-          <SectionHead>Sharing With</SectionHead>
+          <SectionHead>{t("Sharing With")}</SectionHead>
           {active.length === 0 ? (
             <p className="px-4 pb-2 text-body text-text-2">
-              No designer can see your measurements.
+              {t("No designer can see your measurements.")}
             </p>
           ) : (
             active.map((share) => (
@@ -160,13 +164,13 @@ export function MeasurementSharingPane() {
                       )
                     }
                   >
-                    Stop Sharing
+                    {t("Stop Sharing")}
                   </Button>
                 }
               />
             ))
           )}
-          <SectionHead>Share With a Designer</SectionHead>
+          <SectionHead>{t("Share With a Designer")}</SectionHead>
           <form
             className="flex flex-col gap-2 px-4 pb-4"
             onSubmit={(e) => {
@@ -177,7 +181,7 @@ export function MeasurementSharingPane() {
             <div className="flex items-start gap-3">
               <Input
                 aria-label="Designer username"
-                placeholder="@designer"
+                placeholder={t("@designer")}
                 value={designer}
                 autoComplete="off"
                 autoCapitalize="none"
@@ -192,11 +196,11 @@ export function MeasurementSharingPane() {
                 disabled={designer.trim() === ""}
                 className="h-11"
               >
-                Share
+                {t("Share")}
               </Button>
             </div>
           </form>
-          {ended.length > 0 ? <SectionHead>Stopped</SectionHead> : null}
+          {ended.length > 0 ? <SectionHead>{t("Stopped")}</SectionHead> : null}
           {ended.map((share) => (
             <SettingsRow
               key={share.id}

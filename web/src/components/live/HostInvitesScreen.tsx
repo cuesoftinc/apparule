@@ -23,6 +23,7 @@ import type { UserSummary } from "@/models/entities/profile";
 import type { InviteState } from "@/models/entities/ticketing";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 const STATE_LABEL: Record<InviteState, string> = {
   pending: "Waiting",
@@ -49,6 +50,7 @@ function RowsSkeleton({ rows }: { rows: number }) {
 }
 
 export function HostInvitesScreen({ eventId }: { eventId: string }) {
+  const t = useT();
   const { account } = useAuth();
   const access = hostingAccess(account);
   const event = useEvent(eventId);
@@ -75,7 +77,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
           data-state="denied"
           className="flex flex-1 flex-col"
         >
-          <LivePageHeader title="Invite Designers" back={back} />
+          <LivePageHeader title={t("Invite Designers")} back={back} />
           <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -119,7 +121,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
         data-state={invites.state.status}
         className="flex flex-1 flex-col"
       >
-        <LivePageHeader title="Invite Designers" back={back} />
+        <LivePageHeader title={t("Invite Designers")} back={back} />
         <div className="grid items-start gap-x-10 gap-y-8 px-4 pb-10 pt-3 md:px-0 md:pt-6 min-[900px]:grid-cols-2">
           <section aria-labelledby="invite-new-heading" className="min-w-0">
             <h2
@@ -134,7 +136,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                 type="text"
                 role="searchbox"
                 aria-label="Search designers"
-                placeholder="Search by username"
+                placeholder={t("Search by username")}
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -162,7 +164,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
             {!search.loading && results.length > 0 ? (
               <div
                 role="radiogroup"
-                aria-label="Designers"
+                aria-label={t("Designers")}
                 className="mt-2 flex flex-col"
               >
                 {results.map((d) => {
@@ -272,7 +274,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                         aria-label={`Withdraw invite to ${r.invitee.display_name}`}
                         onClick={() => void invites.withdraw(r.id)}
                       >
-                        Withdraw
+                        {t("Withdraw")}
                       </PillButton>
                     ) : null}
                   </li>

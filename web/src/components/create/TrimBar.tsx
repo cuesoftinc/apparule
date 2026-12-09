@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import type { Trim } from "@/lib/creator-limits";
 import { formatClock } from "./CameraScreen";
+import { useT } from "@/i18n/I18nProvider";
 
 const STEP_MS = 1000;
 
@@ -27,6 +28,7 @@ export function TrimBar({
   maxMs: number;
   onChange: (trim: Trim) => void;
 }) {
+  const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const left = (trim.startMs / clipMs) * 100;
   const right = (trim.endMs / clipMs) * 100;
@@ -154,7 +156,9 @@ export function TrimBar({
         <span className="text-center font-semibold text-accent-text">
           {keptSeconds} s selected
         </span>
-        <span className="text-end">End {formatClock(trim.endMs)}</span>
+        <span className="text-end">
+          {t("End")} {formatClock(trim.endMs)}
+        </span>
       </div>
     </div>
   );

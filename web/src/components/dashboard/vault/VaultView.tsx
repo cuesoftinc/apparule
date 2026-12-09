@@ -48,6 +48,7 @@ import {
   measuredPhrase,
   weightMissing,
 } from "./vault-data";
+import { useT } from "@/i18n/I18nProvider";
 
 type Card = null | "options" | "manual" | "history" | "edit-height";
 
@@ -79,6 +80,7 @@ export function VaultView({
   bodySlot,
   returnTo = null,
 }: VaultViewProps) {
+  const t = useT();
   const measure = mode === "measure";
   const backTo = safeReturnTo(returnTo);
   const { account, refreshAccount } = useAuth();
@@ -394,7 +396,7 @@ export function VaultView({
                     });
                   }}
                 >
-                  Copy Measurements
+                  {t("Copy Measurements")}
                 </Button>
                 <Button
                   kind="link"
@@ -415,17 +417,19 @@ export function VaultView({
                     });
                   }}
                 >
-                  Share Measurements
+                  {t("Share Measurements")}
                 </Button>
               </div>
             ) : null}
             {measure ? (
               <section
-                aria-label="History"
+                aria-label={t("History")}
                 data-testid="measure-history"
                 className="flex flex-col gap-2"
               >
-                <h2 className="text-body font-semibold text-text">History</h2>
+                <h2 className="text-body font-semibold text-text">
+                  {t("History")}
+                </h2>
                 <ul className="flex flex-col">
                   {complete.map((session) => (
                     <li key={session.id} className="border-b border-border">

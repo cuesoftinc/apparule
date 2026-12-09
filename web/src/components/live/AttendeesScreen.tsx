@@ -17,6 +17,7 @@ import type { Attendee, RsvpState } from "@/models/entities/live";
 import { LiveColumn } from "./live-parts";
 import { copyText } from "@/lib/copy-text";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
+import { useT } from "@/i18n/I18nProvider";
 
 type Role = "all" | "designers" | "shoppers";
 
@@ -49,6 +50,7 @@ function Row({
   attendee: Attendee;
   onFollow: (username: string) => void;
 }) {
+  const t = useT();
   const { account } = attendee;
   const role = account.is_designer ? "Designer" : "Shopper";
   return (
@@ -69,7 +71,7 @@ function Row({
           onClick={() => onFollow(account.username)}
           className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border bg-bg px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          Follow
+          {t("Follow")}
         </button>
       ) : null}
     </li>
@@ -77,6 +79,7 @@ function Row({
 }
 
 export function AttendeesScreen({ id }: { id: string }) {
+  const t = useT();
   const [tab, setTab] = useState<RsvpState>("going");
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<Role>("all");
@@ -114,7 +117,7 @@ export function AttendeesScreen({ id }: { id: string }) {
   return (
     <LiveColumn testId="attendees" state={empty ? "empty" : state.status}>
       <AdsHeader
-        title="Attendees"
+        title={t("Attendees")}
         backHref={`/dashboard/events/${id}`}
         backLabel="Back to the event"
       />
@@ -149,8 +152,8 @@ export function AttendeesScreen({ id }: { id: string }) {
               <input
                 type="text"
                 role="searchbox"
-                aria-label="Search attendees"
-                placeholder="Search attendees"
+                aria-label={t("Search attendees")}
+                placeholder={t("Search attendees")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoComplete="off"
@@ -220,7 +223,7 @@ export function AttendeesScreen({ id }: { id: string }) {
                 No attendees match
               </p>
             ) : (
-              <ul className="mt-4" aria-label="Attendees">
+              <ul className="mt-4" aria-label={t("Attendees")}>
                 {rows.map((a) => (
                   <Row
                     key={a.account.id}

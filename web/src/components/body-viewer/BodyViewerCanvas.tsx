@@ -13,6 +13,7 @@ import {
 } from "./bodyScene";
 import type { BodyViewerProps } from "./BodyViewer";
 import { webglAvailable } from "./webgl";
+import { useT } from "@/i18n/I18nProvider";
 
 type Status = "loading" | "ready" | "error";
 interface Outcome {
@@ -58,6 +59,7 @@ export default function BodyViewerCanvas({
   showRings = false,
   className,
 }: BodyViewerProps) {
+  const t = useT();
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BodyScene | null>(null);
   const [supported] = useState(webglAvailable);
@@ -210,7 +212,7 @@ export default function BodyViewerCanvas({
             onClick={reset}
             className="absolute end-2 top-2 inline-flex h-7 cursor-pointer items-center rounded-pill bg-bg-elev/80 px-3 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:bg-border/60 active:bg-border focus-visible:outline-2 focus-visible:outline-accent-start motion-reduce:transition-none"
           >
-            Reset
+            {t("Reset")}
           </button>
         ) : null}
       </div>
@@ -238,7 +240,7 @@ export default function BodyViewerCanvas({
           />
         ))}
         <Chip
-          label="Reset View"
+          label={t("Reset View")}
           kind="default"
           className={clsx(TOUCH_CHIP, HOVER_CHIP.default)}
           disabled={status !== "ready"}

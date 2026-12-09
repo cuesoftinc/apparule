@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
 import { BrandWordmark } from "./BrandWordmark";
+import { useT } from "@/i18n/I18nProvider";
 
 export type AppBarKind = "root" | "sub" | "over-media";
 
@@ -33,6 +34,7 @@ export function AppBar({
   trailing,
   className,
 }: AppBarProps) {
+  const t = useT();
   return (
     <header
       data-kind={kind}
@@ -49,7 +51,7 @@ export function AppBar({
       {kind !== "root" && onBack ? (
         <button
           type="button"
-          aria-label="Back"
+          aria-label={t("Back")}
           onClick={onBack}
           className={clsx(
             "-ms-2 grid size-11 place-items-center rounded-pill",

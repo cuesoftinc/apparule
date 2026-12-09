@@ -7,6 +7,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ChevronLeft, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
+import { useT } from "@/i18n/I18nProvider";
 
 /** A 36 px round icon control with pointer, hover, pressed and focus states. */
 export const ICON_BUTTON =
@@ -41,6 +42,7 @@ export function VaultDialog({
   children,
   testId,
 }: VaultDialogProps) {
+  const t = useT();
   const returnFocusRef = useRef<HTMLElement | null>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -71,7 +73,7 @@ export function VaultDialog({
               <button
                 type="button"
                 onClick={onBack}
-                aria-label="Back"
+                aria-label={t("Back")}
                 className={clsx(ICON_BUTTON, "-ms-1")}
               >
                 <ChevronLeft size={24} aria-hidden />
@@ -85,7 +87,10 @@ export function VaultDialog({
               <RadixDialog.Title className="flex-1 truncate text-body-lg font-semibold text-text">
                 {title}
               </RadixDialog.Title>
-              <RadixDialog.Close aria-label="Close" className={ICON_BUTTON}>
+              <RadixDialog.Close
+                aria-label={t("Close")}
+                className={ICON_BUTTON}
+              >
                 <X size={24} aria-hidden />
               </RadixDialog.Close>
             </header>

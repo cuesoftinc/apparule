@@ -7,6 +7,7 @@
 import { Children, type ReactNode } from "react";
 import clsx from "clsx";
 import { Button } from "./Button";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface CaptureResultsProps {
   /** Per-measurement confidence values (capture-qc.md §4) for the summary. */
@@ -27,6 +28,7 @@ export function CaptureResults({
   saving = false,
   className,
 }: CaptureResultsProps) {
+  const t = useT();
   const count = confidences.length;
   const lowCount = confidences.filter((c) => c < 0.7).length;
   const mean =
@@ -72,10 +74,10 @@ export function CaptureResults({
           onClick={onSave}
           className="flex-1"
         >
-          Save to Vault
+          {t("Save to Vault")}
         </Button>
         <Button kind="quiet" disabled={saving} onClick={onRetake}>
-          Retake
+          {t("Retake")}
         </Button>
       </div>
     </div>

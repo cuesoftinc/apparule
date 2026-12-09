@@ -7,6 +7,7 @@ import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Face } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ChatSkeleton() {
   return (
@@ -52,6 +53,7 @@ export function ChatIntro({
   src?: string | null;
   profileHref?: string;
 }) {
+  const t = useT();
   return (
     <div
       data-testid="chat-intro"
@@ -67,18 +69,19 @@ export function ChatIntro({
           href={profileHref}
           className="mt-3 inline-flex h-11 w-40 items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          View Profile
+          {t("View Profile")}
         </Link>
       ) : null}
-      <p className="mt-3 text-body font-semibold text-text">Say hello</p>
+      <p className="mt-3 text-body font-semibold text-text">{t("Say hello")}</p>
       <p className="text-micro text-text-2">
-        Send a message to start the conversation.
+        {t("Send a message to start the conversation.")}
       </p>
     </div>
   );
 }
 
 export function StaleBanner({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
   return (
     <div
       role="alert"
@@ -88,12 +91,14 @@ export function StaleBanner({ onRetry }: { onRetry: () => void }) {
       <CircleAlert size={24} aria-hidden className="shrink-0 text-error" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-body font-semibold text-text">
-          Couldn’t load new messages
+          {t("Couldn’t load new messages")}
         </p>
-        <p className="text-micro text-text-2">Showing the messages we saved.</p>
+        <p className="text-micro text-text-2">
+          {t("Showing the messages we saved.")}
+        </p>
       </div>
       <Button kind="tonal" size="sm" className="h-9 px-4" onClick={onRetry}>
-        Try Again
+        {t("Try Again")}
       </Button>
     </div>
   );

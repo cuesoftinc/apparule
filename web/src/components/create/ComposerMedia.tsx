@@ -20,6 +20,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/Button";
 import { MAX_PHOTOS, type ComposerPhoto } from "@/controllers/use-composer";
+import { useT } from "@/i18n/I18nProvider";
 
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
@@ -110,6 +111,7 @@ const STAGE_RATIO = 4 / 5;
  * corner, not on the empty band of a photo of another shape.
  */
 function CoverStage({ src }: { src: string }) {
+  const t = useT();
   const [ratio, setRatio] = useState(STAGE_RATIO);
   // the photo's inset inside the stage, as a share of the stage's sides
   const insetX = ratio < STAGE_RATIO ? (1 - ratio / STAGE_RATIO) / 2 : 0;
@@ -139,7 +141,7 @@ function CoverStage({ src }: { src: string }) {
         }}
         className="absolute rounded-pill bg-media-pill px-3 py-1.5 text-caption font-semibold text-on-media"
       >
-        Cover
+        {t("Cover")}
       </figcaption>
     </figure>
   );
@@ -164,6 +166,7 @@ export const ComposerMedia = forwardRef<
   { photos, dropError, onFiles, onRemove, onMove, disabled },
   ref,
 ) {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ open: () => input.current?.click() }), []);
   const [dragging, setDragging] = useState(false);
@@ -305,7 +308,7 @@ export const ComposerMedia = forwardRef<
                 >
                   <Badge />
                   <span className="text-body font-semibold text-text">
-                    Add Photos
+                    {t("Add Photos")}
                   </span>
                 </DropTarget>
               </li>

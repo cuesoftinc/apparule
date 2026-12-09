@@ -34,6 +34,7 @@ import {
   LiveState,
   SPLIT_LIST,
 } from "./live-page";
+import { useT } from "@/i18n/I18nProvider";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -88,6 +89,7 @@ function Chips({
 
 /** Where an account's own events, tickets and invites live. */
 function YourEvents({ host, designer }: { host: boolean; designer: boolean }) {
+  const t = useT();
   return (
     <nav
       aria-label="Your events"
@@ -95,11 +97,11 @@ function YourEvents({ host, designer }: { host: boolean; designer: boolean }) {
       className="mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:px-0"
     >
       {host ? (
-        <PillLink href={`${EVENTS_HOME}/mine`}>My Events</PillLink>
+        <PillLink href={`${EVENTS_HOME}/mine`}>{t("My Events")}</PillLink>
       ) : null}
-      <PillLink href="/dashboard/tickets">My Tickets</PillLink>
+      <PillLink href="/dashboard/tickets">{t("My Tickets")}</PillLink>
       {designer ? (
-        <PillLink href={`${EVENTS_HOME}/invites`}>Invites</PillLink>
+        <PillLink href={`${EVENTS_HOME}/invites`}>{t("Invites")}</PillLink>
       ) : null}
     </nav>
   );
@@ -155,6 +157,7 @@ export function EventsScreen({
   selectedId?: string;
   weekSlug?: string;
 }) {
+  const t = useT();
   const { account } = useAuth();
   const canHost = hostingAccess(account) === "allowed";
   const [filter, setFilter] = useState<EventFilter>(
@@ -208,7 +211,7 @@ export function EventsScreen({
           )}
         >
           <LivePageHeader
-            title="Events"
+            title={t("Events")}
             back={{ label: "Back to runways", href: "/dashboard/live" }}
             action={HOST}
           />
@@ -257,7 +260,7 @@ export function EventsScreen({
               bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Calendar}
-              title="No events yet"
+              title={t("No events yet")}
               body="Events from designers you follow show up here."
               actionLabel="Browse Fashion Weeks"
               actionHref="/dashboard/fashion-weeks"
@@ -274,7 +277,7 @@ export function EventsScreen({
             )}
           >
             <section
-              aria-label="Events"
+              aria-label={t("Events")}
               data-testid="events-list-pane"
               className={clsx(
                 "w-full px-4 md:px-0",
@@ -349,7 +352,7 @@ export function EventsScreen({
             >
               {selectedId ? (
                 <ItemTitleRow
-                  title="Event"
+                  title={t("Event")}
                   back={{ label: "Back to events", href: EVENTS_HOME }}
                   phone="hidden"
                 />

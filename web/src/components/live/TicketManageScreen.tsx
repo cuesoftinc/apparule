@@ -31,6 +31,7 @@ import { formatMoney } from "@/lib/format";
 import type { TicketTier } from "@/models/entities/ticketing";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 const CURRENCIES = Object.keys(CURRENCY_NAMES);
 
@@ -96,6 +97,7 @@ function TierForm({
   onSave: (draft: Draft) => Promise<boolean>;
   failure: string | null;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<TierFieldErrors>({});
   const [picking, setPicking] = useState(false);
@@ -142,7 +144,7 @@ function TierForm({
       />
       <LineInput
         valueSize="md"
-        label="Price"
+        label={t("Price")}
         inputMode="decimal"
         value={draft.price}
         disabled={draft.locked}
@@ -152,7 +154,7 @@ function TierForm({
       />
       <LineInput
         valueSize="md"
-        label="Quantity"
+        label={t("Quantity")}
         inputMode="numeric"
         value={draft.quantity}
         error={errors.quantity}
@@ -221,6 +223,7 @@ function SalesSkeleton() {
 }
 
 export function TicketManageScreen({ eventId }: { eventId: string }) {
+  const t = useT();
   const { account } = useAuth();
   const access = hostingAccess(account);
   const event = useEvent(eventId);
@@ -246,7 +249,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
           data-state="denied"
           className="flex flex-1 flex-col"
         >
-          <LivePageHeader title="Tickets" back={back} />
+          <LivePageHeader title={t("Tickets")} back={back} />
           <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -301,7 +304,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
         className="flex flex-1 flex-col"
       >
         <LivePageHeader
-          title="Tickets"
+          title={t("Tickets")}
           back={back}
           action={
             <PillButton
@@ -311,12 +314,14 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
                 setDraft(NEW_DRAFT);
               }}
             >
-              Add Tier
+              {t("Add Tier")}
             </PillButton>
           }
         />
         <div className="px-4 pb-10 pt-3 md:px-0 md:pt-6">
-          <h2 className="mb-3 text-body font-semibold text-text">Sales</h2>
+          <h2 className="mb-3 text-body font-semibold text-text">
+            {t("Sales")}
+          </h2>
           {sales.state.status === "loading" ? <SalesSkeleton /> : null}
           {s ? (
             <div data-testid="sales-summary" className="grid grid-cols-2 gap-3">
@@ -342,7 +347,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
                 onClick={sales.reload}
                 className="cursor-pointer font-semibold text-accent-text hover:underline"
               >
-                Try Again
+                {t("Try Again")}
               </button>
             </p>
           ) : null}
@@ -399,14 +404,14 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
                       });
                     }}
                   >
-                    Edit
+                    {t("Edit")}
                   </PillButton>
                   <PillButton
                     aria-label={`Remove ${tier.name}`}
                     disabled={tier.sold > 0}
                     onClick={() => void editor.remove(tier.id)}
                   >
-                    Remove
+                    {t("Remove")}
                   </PillButton>
                 </li>
               ))}

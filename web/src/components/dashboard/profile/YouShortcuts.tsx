@@ -6,6 +6,7 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 const PILL =
   "inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
@@ -20,6 +21,7 @@ export function YouShortcuts({
   onSaved: () => void;
   className?: string;
 }) {
+  const t = useT();
   return (
     <nav
       aria-label="Your shortcuts"
@@ -29,19 +31,19 @@ export function YouShortcuts({
       )}
     >
       <Link href="/dashboard/orders" prefetch={false} className={PILL}>
-        Orders
+        {t("Orders")}
       </Link>
       {designer ? null : (
         <button type="button" onClick={onSaved} className={PILL}>
-          Saved
+          {t("Saved")}
         </button>
       )}
       <Link href="/dashboard/vault" prefetch={false} className={PILL}>
-        Try-On Vault
+        {t("Try-On Vault")}
       </Link>
       {designer ? (
         <Link href="/dashboard/studio" prefetch={false} className={PILL}>
-          Studio
+          {t("Studio")}
         </Link>
       ) : null}
     </nav>

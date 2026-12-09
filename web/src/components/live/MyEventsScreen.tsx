@@ -26,6 +26,7 @@ import {
   PillLink,
   eventBadge,
 } from "./organiser-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 const HOME = "/dashboard/events";
 const TABS: { key: MyEventsTab; label: string }[] = [
@@ -81,6 +82,7 @@ function actionsFor(
 }
 
 export function MyEventsScreen() {
+  const t = useT();
   const { account } = useAuth();
   const access = hostingAccess(account);
   const mine = useMyEvents();
@@ -115,7 +117,9 @@ export function MyEventsScreen() {
     setBusy(false);
   };
 
-  const host = <AdsHeaderAction href={`${HOME}/new`}>Host</AdsHeaderAction>;
+  const host = (
+    <AdsHeaderAction href={`${HOME}/new`}>{t("Host")}</AdsHeaderAction>
+  );
 
   if (access !== "allowed") {
     return (
@@ -126,7 +130,7 @@ export function MyEventsScreen() {
           className="flex flex-1 flex-col"
         >
           <LivePageHeader
-            title="My Events"
+            title={t("My Events")}
             back={{ label: "Back to events", href: HOME }}
           />
           <LiveState>
@@ -161,7 +165,7 @@ export function MyEventsScreen() {
         className="flex min-h-0 flex-1 flex-col"
       >
         <LivePageHeader
-          title="My Events"
+          title={t("My Events")}
           back={{ label: "Back to events", href: HOME }}
           action={host}
         />

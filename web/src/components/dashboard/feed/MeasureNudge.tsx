@@ -5,6 +5,7 @@
 // options and can be dismissed.
 import { useRouter } from "next/navigation";
 import { Banner } from "@/components/ui/Banner";
+import { useT } from "@/i18n/I18nProvider";
 
 export function MeasureNudge({
   loaded,
@@ -15,6 +16,7 @@ export function MeasureNudge({
   /** The vault holds at least one complete session. */
   measured: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   if (!loaded || measured) return null;
   return (
@@ -24,7 +26,7 @@ export function MeasureNudge({
       onAction={() => router.push("/dashboard/measure?capture=1")}
       className="mx-4 md:mx-0"
     >
-      Measure once and every look can be made to fit you.
+      {t("Measure once and every look can be made to fit you.")}
     </Banner>
   );
 }

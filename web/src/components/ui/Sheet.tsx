@@ -9,6 +9,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ChevronLeft, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface SheetStepper {
   steps: string[];
@@ -65,6 +66,7 @@ export function Sheet({
   children,
   className,
 }: SheetProps) {
+  const t = useT();
   // Sheets are controlled dialogs with no RadixDialog.Trigger, so Radix's
   // default close autofocus targets a null triggerRef and focus falls to
   // <body> (2026-07-21 a11y audit). Capture the opener ourselves —
@@ -137,7 +139,7 @@ export function Sheet({
             {onBack ? (
               <button
                 type="button"
-                aria-label="Back"
+                aria-label={t("Back")}
                 onClick={onBack}
                 className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
@@ -158,7 +160,7 @@ export function Sheet({
               {title}
             </RadixDialog.Title>
             <RadixDialog.Close
-              aria-label="Close"
+              aria-label={t("Close")}
               className={clsx(
                 "grid shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
                 compact ? "size-11" : "size-9",

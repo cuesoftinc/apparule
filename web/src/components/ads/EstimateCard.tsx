@@ -10,6 +10,7 @@ import {
   formatImpressions,
   formatReach,
 } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 function midpoint(low: number, high: number): number {
   return Math.round((low + high) / 2);
@@ -36,6 +37,7 @@ export function EstimateCard({
   extending?: boolean;
   onRetry?: () => void;
 }) {
+  const t = useT();
   const loading = state.status === "idle" || state.status === "loading";
   const total = totalMinor ?? budgetMinor ?? 0;
 
@@ -102,7 +104,7 @@ export function EstimateCard({
             </dd>
           </div>
           <div>
-            <dt className="text-caption text-text-2">Total</dt>
+            <dt className="text-caption text-text-2">{t("Total")}</dt>
             <dd className="tnum font-display text-title font-semibold text-text">
               {formatMoney(total, currency)}
             </dd>
@@ -127,7 +129,7 @@ export function EstimateCard({
                 onClick={onRetry}
                 className="cursor-pointer font-semibold underline"
               >
-                Try Again
+                {t("Try Again")}
               </button>
             </>
           ) : null}

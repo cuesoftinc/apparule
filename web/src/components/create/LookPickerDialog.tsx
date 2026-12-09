@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/format";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CreatorDialog } from "./CreatorDialog";
 import { CreatorState } from "./CreatorState";
+import { useT } from "@/i18n/I18nProvider";
 
 function Row({
   selected,
@@ -86,6 +87,7 @@ export function LookPickerDialog({
   onSelect: (look: OwnLook | null) => void;
   onRetry: () => void;
 }) {
+  const t = useT();
   return (
     <CreatorDialog
       open={open}
@@ -123,7 +125,11 @@ export function LookPickerDialog({
           className="py-12"
         />
       ) : (
-        <div role="radiogroup" aria-label="Looks" className="flex flex-col p-2">
+        <div
+          role="radiogroup"
+          aria-label={t("Looks")}
+          className="flex flex-col p-2"
+        >
           <Row
             selected={selectedId === null}
             onClick={() => {

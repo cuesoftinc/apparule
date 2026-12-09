@@ -43,6 +43,7 @@ import { OrderPaneNoAccess } from "./OrderPane";
 import { Bone } from "./OrdersSkeletons";
 import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
+import { useT } from "@/i18n/I18nProvider";
 
 const EVENT_NOTE: Record<string, string> = {
   quoted: "Quote sent",
@@ -90,6 +91,7 @@ function ThreadSkeleton() {
 }
 
 export function OrderThreadPane({ orderId }: { orderId: string }) {
+  const t = useT();
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
@@ -125,7 +127,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess
-        title="Order"
+        title={t("Order")}
         onBack={() => router.push("/dashboard/orders")}
       />
     );
@@ -179,7 +181,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           </h2>
           {order ? (
             <p className="truncate text-micro text-text-2 md:text-body">
-              Order {order.order_number}
+              {t("Order")} {order.order_number}
             </p>
           ) : null}
         </div>
@@ -194,10 +196,10 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             </button>
           }
         >
-          <MenuItem label="View Order" onSelect={toOrder} />
+          <MenuItem label={t("View Order")} onSelect={toOrder} />
           {order && canOpenDispute(order.status) ? (
             <MenuItem
-              label="Open a Dispute"
+              label={t("Open a Dispute")}
               destructive
               onSelect={() =>
                 router.push(`/dashboard/orders/${orderId}/dispute`)
@@ -236,7 +238,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           <EmptyState
             context="profile"
             icon={MessageSquare}
-            title="No messages yet"
+            title={t("No messages yet")}
             line={`Say hello to ${counterparty}. Messages about this order stay here.`}
             className="flex-1 justify-center"
           />
@@ -311,12 +313,12 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         className="sticky bottom-[76px] z-10 flex shrink-0 items-center gap-2 bg-bg px-4 pb-2 pt-2 md:static md:pb-0"
       >
         <label htmlFor="thread-draft" className="sr-only">
-          Message {counterparty}
+          {t("Message")} {counterparty}
         </label>
         <div className="flex h-12 flex-1 items-center rounded-pill border border-border ps-5 pe-1.5 transition-colors duration-120 ease-standard focus-within:border-accent motion-reduce:transition-none">
           <input
             id="thread-draft"
-            placeholder="Message"
+            placeholder={t("Message")}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={1000}
@@ -325,7 +327,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           />
           <button
             type="submit"
-            aria-label="Send"
+            aria-label={t("Send")}
             disabled={draft.trim().length === 0}
             className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill bg-accent text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed enabled:active:scale-90 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
@@ -339,6 +341,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
 
 /** The order card the thread posts at a status change: View Order opens it. */
 function OrderMessageCard({ order }: { order: CommissionRequest }) {
+  const t = useT();
   const amount = order.quote_cents ?? order.budget_cents;
   return (
     <div className="flex max-w-[75%] flex-col gap-2" data-testid="order-card">
@@ -357,7 +360,7 @@ function OrderMessageCard({ order }: { order: CommissionRequest }) {
             {order.post.caption}
           </p>
           <p className="text-micro text-text-2">
-            Order {order.order_number}
+            {t("Order")} {order.order_number}
             {amount !== null ? ` · ${formatMoney(amount, order.currency)}` : ""}
           </p>
         </div>
@@ -367,7 +370,7 @@ function OrderMessageCard({ order }: { order: CommissionRequest }) {
         href={`/dashboard/orders/${order.id}`}
         className="inline-flex h-11 cursor-pointer items-center justify-center rounded-card bg-raised px-5 text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
       >
-        View Order
+        {t("View Order")}
       </Link>
     </div>
   );

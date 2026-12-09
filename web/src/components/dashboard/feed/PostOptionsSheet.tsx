@@ -15,6 +15,7 @@ import { modelTagsRepo } from "@/models/repositories/models-repo";
 import { ReportDialog } from "../safety/ReportDialog";
 import { useToasts } from "../toast-context";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
 
 /** A tagged person as the picker lists them (the post carries no headline or city). */
 export function summaryOfTag(
@@ -57,6 +58,7 @@ export function PostOptionsSheet({
   onSend,
   onBlocked,
 }: PostOptionsSheetProps) {
+  const t = useT();
   const { showToast } = useToasts();
   const { account } = useAuth();
   const [reportPost, setReportPost] = useState<Post | null>(null);
@@ -102,7 +104,7 @@ export function PostOptionsSheet({
       <Sheet
         open={post !== null}
         onOpenChange={onOpenChange}
-        title="Post Options"
+        title={t("Post Options")}
       >
         {/* role="menu": MenuItem renders role="menuitem", which ARIA
             requires to be owned by a menu container (system QA a11y fix). */}
@@ -118,17 +120,17 @@ export function PostOptionsSheet({
           ) : null}
           {canEditTags ? (
             <MenuItem
-              label="Edit Tags"
+              label={t("Edit Tags")}
               onSelect={() => {
                 setTagPost(post);
                 onOpenChange(false);
               }}
             />
           ) : null}
-          <MenuItem label="Copy Link" onSelect={() => void copyLink()} />
+          <MenuItem label={t("Copy Link")} onSelect={() => void copyLink()} />
           {canReport ? (
             <MenuItem
-              label="Report Post"
+              label={t("Report Post")}
               destructive
               onSelect={() => {
                 setReportPost(post);

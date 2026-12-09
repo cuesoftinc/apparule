@@ -10,6 +10,7 @@ import type { UnitSystem } from "@/lib/height";
 import type { MeasurementSession } from "@/models";
 import { valueText } from "./vault-data";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 export function sessionSummary(
   session: MeasurementSession,
@@ -59,6 +60,7 @@ export function HistoryDialog({
   onDelete,
   onExport,
 }: HistoryDialogProps) {
+  const t = useT();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
   return (
     <VaultDialog
@@ -134,7 +136,8 @@ export function HistoryDialog({
                         className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text"
                       >
                         <Play size={12} aria-hidden fill="currentColor" />
-                        Active
+
+                        {t("Active")}
                       </span>
                     ) : null}
                   </button>

@@ -9,6 +9,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { currencySymbol } from "@/lib/format";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { CURRENCY_NAMES, currencyRowTitle } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 export function AdsCurrencyDialog({
   open,
@@ -23,6 +24,7 @@ export function AdsCurrencyDialog({
   value: string;
   onSelect: (currency: string) => void;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -52,7 +54,7 @@ export function AdsCurrencyDialog({
             type="text"
             role="searchbox"
             aria-label="Search currencies"
-            placeholder="Search"
+            placeholder={t("Search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"

@@ -50,6 +50,7 @@ import {
   ordersLine,
   sourceLabel,
 } from "./client-book-data";
+import { useT } from "@/i18n/I18nProvider";
 
 /** "in_progress" reads "In progress". */
 const orderStatus = (status: string) =>
@@ -96,11 +97,12 @@ function SharingPanel({
   onAsk: () => void;
   onStop: () => void;
 }) {
+  const t = useT();
   const share = client.share;
   const active = share?.status === "active";
   const pending = share?.status === "pending";
   return (
-    <Panel title="Apparule Account" className={className}>
+    <Panel title={t("Apparule Account")} className={className}>
       <div
         data-testid="client-sharing"
         className="flex flex-col gap-3 rounded-card border border-border bg-bg-elev p-4"
@@ -134,7 +136,7 @@ function SharingPanel({
             onClick={onAsk}
             data-testid="share-open"
           >
-            Ask to Share Measurements
+            {t("Ask to Share Measurements")}
           </Button>
         )}
       </div>
@@ -220,6 +222,7 @@ export function ClientDetailSkeleton() {
 }
 
 export function ClientDetailView({ clientId }: { clientId: string }) {
+  const t = useT();
   const router = useRouter();
   const client = useClient(clientId);
   const units = useUnits();
@@ -263,7 +266,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         <PageHeader title="Client" back={back} />
         <PageState>
           <ErrorState
-            title="Couldn’t load this client"
+            title={t("Couldn’t load this client")}
             onRetry={() => client.reload()}
           />
         </PageState>
@@ -363,7 +366,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 void capture.retake().then(() => setStage("photos"));
               }}
             >
-              Retake
+              {t("Retake")}
             </DialogAction>
             <DialogAction
               kind="primary"
@@ -373,7 +376,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 void capture.save();
               }}
             >
-              Save
+              {t("Save")}
             </DialogAction>
           </div>
         </VaultDialog>
@@ -382,7 +385,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         <ClientFormDialog
           open
           onOpenChange={(open) => setCard(open ? "edit" : null)}
-          title="Edit Client"
+          title={t("Edit Client")}
           actionLabel="Save Client"
           initial={{
             name: detail.name,
@@ -409,7 +412,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
       <VaultDialog
         open={card === "delete"}
         onOpenChange={(open) => setCard(open ? "delete" : null)}
-        title="Delete This Client?"
+        title={t("Delete This Client?")}
         size="sm"
         testId="client-delete-dialog"
       >
@@ -419,7 +422,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         </p>
         <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
           <DialogAction kind="secondary" onClick={() => setCard(null)}>
-            Keep
+            {t("Keep")}
           </DialogAction>
           <DialogAction
             kind="danger"
@@ -433,7 +436,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 )
             }
           >
-            Delete
+            {t("Delete")}
           </DialogAction>
         </div>
       </VaultDialog>
@@ -453,7 +456,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
             onClick={() => setCard("edit")}
             data-testid="client-edit"
           >
-            <Pencil size={16} aria-hidden /> Edit
+            <Pencil size={16} aria-hidden /> {t("Edit")}
           </Button>
         }
       />
@@ -494,7 +497,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 className="self-start"
                 onClick={() => setCard("delete")}
               >
-                Delete Client
+                {t("Delete Client")}
               </Button>
             </div>
             <SharingPanel
@@ -507,7 +510,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                   .catch(fail("Couldn’t change the sharing"))
               }
             />
-            <Panel title="Orders" className="max-[899px]:order-5">
+            <Panel title={t("Orders")} className="max-[899px]:order-5">
               {detail.orders.length === 0 ? (
                 <p className="text-body text-text-2">
                   {detail.share?.status === "active"
@@ -546,7 +549,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           <div className="flex min-w-0 flex-col gap-8 max-[899px]:contents">
             <Panel
               className="max-[899px]:order-2"
-              title="Measurements"
+              title={t("Measurements")}
               actions={
                 <div role="group" aria-label="Unit" className="flex gap-1">
                   <Pill
@@ -554,14 +557,14 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     onClick={() => units.setSystem("imperial")}
                     label="Inches"
                   >
-                    in
+                    {t("in")}
                   </Pill>
                   <Pill
                     selected={units.system === "metric"}
                     onClick={() => units.setSystem("metric")}
                     label="Centimetres"
                   >
-                    cm
+                    {t("cm")}
                   </Pill>
                 </div>
               }
@@ -603,24 +606,25 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     data-testid="client-copy-swaves"
                     onClick={copyForSwaves}
                   >
-                    Copy Measurements
+                    {t("Copy Measurements")}
                   </Button>
                   <Button
                     kind="link"
                     data-testid="client-share"
                     onClick={share}
                   >
-                    Share Measurements
+                    {t("Share Measurements")}
                   </Button>
                 </div>
               ) : null}
             </Panel>
 
-            <Panel title="History" className="max-[899px]:order-3">
+            <Panel title={t("History")} className="max-[899px]:order-3">
               {detail.sessions.length === 0 ? (
                 <p className="text-body text-text-2">
-                  Nothing measured yet. Take measurements or ask the client to
-                  share theirs.
+                  {t(
+                    "Nothing measured yet. Take measurements or ask the client to share theirs.",
+                  )}
                 </p>
               ) : (
                 <ul data-testid="client-history">

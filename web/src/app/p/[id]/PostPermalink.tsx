@@ -20,14 +20,16 @@ import {
 } from "@/components/landing/landing-fonts";
 import { GetTheAppBanner } from "@/components/ui/GetTheAppBanner";
 import { Spinner } from "@/components/ui/Spinner";
+import { useT } from "@/i18n/I18nProvider";
 
 function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
   return (
     <>
-      <h1 className="sr-only">Post</h1>
+      <h1 className="sr-only">{t("Post")}</h1>
       <PostDetailView
         postId={postId}
         variant="page"

@@ -49,15 +49,17 @@ import {
   PageState,
 } from "@/components/dashboard/page-scaffold";
 import { useToasts } from "../toast-context";
+import { useT } from "@/i18n/I18nProvider";
 
 /**
  * The page title, from 744 (the phone keeps its bar), and for a designer the
  * posting rules under it; a person who cannot post is not shown them.
  */
 function ComposerHeader({ rules = true }: { rules?: boolean }) {
+  const t = useT();
   return (
     <>
-      <PageHeader title="Post an Outfit" hideOnPhone />
+      <PageHeader title={t("Post an Outfit")} hideOnPhone />
       {rules ? (
         <p className="hidden text-body text-text-2 md:mt-1 md:block">
           Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
@@ -69,11 +71,12 @@ function ComposerHeader({ rules = true }: { rules?: boolean }) {
 }
 
 function PhoneHeader() {
+  const t = useT();
   const router = useRouter();
   return (
     <AppBar
       kind="sub"
-      title="Post an Outfit"
+      title={t("Post an Outfit")}
       onBack={() => router.back()}
       className="h-11! md:hidden"
     />
@@ -112,6 +115,7 @@ export function ComposerLoading() {
 }
 
 export function ComposerView() {
+  const t = useT();
   const { account, status } = useAuth();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -227,7 +231,7 @@ export function ComposerView() {
 
           <div className="flex min-w-0 flex-col gap-3">
             <LineArea
-              label="Caption"
+              label={t("Caption")}
               value={details.caption}
               maxLength={CAPTION_MAX}
               onChange={(event) => update({ caption: event.target.value })}
@@ -300,7 +304,7 @@ export function ComposerView() {
                       href="/dashboard/settings/location"
                       className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"
                     >
-                      Profile Location
+                      {t("Profile Location")}
                     </Link>{" "}
                     to price a look in your own currency.
                     {paid ? " Until then, each request is quoted." : null}
@@ -377,7 +381,7 @@ export function ComposerView() {
                   }
                 }}
               >
-                Save Draft
+                {t("Save Draft")}
               </Button>
               <Button
                 type="submit"

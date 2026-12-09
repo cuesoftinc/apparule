@@ -28,6 +28,7 @@ import { ReelsEmpty, ReelsError, ReelsLoading } from "./ReelStateMessage";
 import { useMediaQuery } from "./use-media-query";
 import styles from "./reels.module.css";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
 
 const WHEEL_THRESHOLD = 30;
 const WHEEL_COOLDOWN_MS = 480;
@@ -48,6 +49,7 @@ function Notice({
   notice: ReelNotice;
   onDismiss: () => void;
 }) {
+  const t = useT();
   useEffect(() => {
     const timer = setTimeout(onDismiss, NOTICE_MS);
     return () => clearTimeout(timer);
@@ -90,7 +92,7 @@ function Notice({
           }}
           className="font-semibold text-accent-text hover:underline"
         >
-          Try Again
+          {t("Try Again")}
         </button>
       ) : null}
     </div>
@@ -98,6 +100,7 @@ function Notice({
 }
 
 export function ReelsScreen() {
+  const t = useT();
   const { account } = useAuth();
   const [tab, setTab] = useState<ReelsTab>("reels");
   const [muted, setMuted] = useState(true);
@@ -353,7 +356,7 @@ export function ReelsScreen() {
         phone ? "-mb-24 p-0" : "px-6 py-6",
       )}
     >
-      <h1 className="sr-only">Reels</h1>
+      <h1 className="sr-only">{t("Reels")}</h1>
       <div
         className={clsx(
           "flex min-w-0 items-stretch",
@@ -414,7 +417,7 @@ export function ReelsScreen() {
               }
             >
               <RadixDialog.Title className="sr-only">
-                Comments
+                {t("Comments")}
               </RadixDialog.Title>
               {panel}
             </RadixDialog.Content>

@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { CreatorState } from "./CreatorState";
 import { STORY_TEXT_MAX } from "@/lib/creator-limits";
 import type { OwnLook } from "@/controllers/use-own-looks";
+import { useT } from "@/i18n/I18nProvider";
 
 export type Audience = "followers" | "everyone";
 
@@ -124,6 +125,7 @@ export function StoryEditScreen({
   onRetry: () => void;
   onPost: () => void;
 }) {
+  const t = useT();
   const [loaded, setLoaded] = useState(false);
   const [broken, setBroken] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -139,7 +141,7 @@ export function StoryEditScreen({
       <Frame onClose={onClose}>
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("Close")}
           onClick={onClose}
           className="absolute start-3 top-3 z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none md:start-[calc(50%-231px+8px)]"
         >
@@ -217,7 +219,7 @@ export function StoryEditScreen({
 
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("Close")}
           onClick={onClose}
           className={clsx(
             "absolute start-2 top-3 z-40 grid size-11 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard motion-reduce:transition-none",
@@ -234,15 +236,19 @@ export function StoryEditScreen({
             <div className="absolute end-3 top-[18px] z-20 flex flex-col gap-7">
               <Tool
                 icon={Type}
-                label="Add text"
+                label={t("Add text")}
                 pressed={typing}
                 onClick={() => setTyping((on) => !on)}
               />
               {onTagLook ? (
-                <Tool icon={Shirt} label="Tag a look" onClick={onTagLook} />
+                <Tool
+                  icon={Shirt}
+                  label={t("Tag a look")}
+                  onClick={onTagLook}
+                />
               ) : null}
               <Tool icon={Sparkles} label="Effects" disabled />
-              <Tool icon={MoreHorizontal} label="More" disabled />
+              <Tool icon={MoreHorizontal} label={t("More")} disabled />
             </div>
 
             <div className="absolute inset-x-4 bottom-[100px] z-20 flex flex-col items-start gap-3">
@@ -265,7 +271,7 @@ export function StoryEditScreen({
                         setTyping(false);
                       }
                     }}
-                    placeholder="Add text"
+                    placeholder={t("Add text")}
                     className="h-11 w-full border-0 border-b border-on-media-soft bg-transparent text-body-lg font-semibold text-on-media outline-none placeholder:text-on-media-soft focus:border-b-2 focus:border-on-media"
                   />
                   <span className="tnum self-end text-micro text-on-media-soft">
@@ -317,12 +323,12 @@ export function StoryEditScreen({
                     data-testid="story-audience"
                     className="inline-flex h-8 items-center rounded-pill bg-accent px-3 text-micro font-semibold text-on-accent"
                   >
-                    Followers
+                    {t("Followers")}
                   </span>
                 )}
                 <button
                   type="button"
-                  aria-label="Post story"
+                  aria-label={t("Post story")}
                   data-testid="story-post"
                   onClick={onPost}
                   className="grid size-11 cursor-pointer place-items-center rounded-pill bg-on-media text-immersive transition-transform duration-120 ease-standard hover:bg-on-media-soft active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"

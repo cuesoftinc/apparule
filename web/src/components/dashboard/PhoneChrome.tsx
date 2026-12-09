@@ -106,6 +106,7 @@ export function PhoneHomeHeader({
   unread: boolean;
   messagesUnread?: boolean;
 }) {
+  const t = useT();
   const side =
     "relative grid size-11 cursor-pointer place-items-center rounded-pill text-text hover:bg-hover active:bg-pressed";
   return (
@@ -113,7 +114,7 @@ export function PhoneHomeHeader({
       <div className="flex">
         <button
           type="button"
-          aria-label="Create"
+          aria-label={t("Create")}
           aria-haspopup="menu"
           onClick={(event) => onCreate(event.currentTarget)}
           className={side}
@@ -126,7 +127,7 @@ export function PhoneHomeHeader({
         <Link
           href="/dashboard/notifications"
           prefetch={false}
-          aria-label="Notifications"
+          aria-label={t("Notifications")}
           className={side}
         >
           <Heart size={24} />
@@ -140,7 +141,7 @@ export function PhoneHomeHeader({
         <Link
           href="/dashboard/messages"
           prefetch={false}
-          aria-label="Messages"
+          aria-label={t("Messages")}
           className={side}
         >
           <Send size={24} />

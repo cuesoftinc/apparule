@@ -42,6 +42,7 @@ import {
   RoomMedia,
   useHearts,
 } from "./LiveRoom";
+import { useT } from "@/i18n/I18nProvider";
 
 const RUNWAYS = "/dashboard/live";
 const BACK = { label: "Back to runways", href: RUNWAYS };
@@ -68,6 +69,7 @@ function HostHeader({
   onMore?: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <header className="absolute inset-x-4 top-5 z-20 flex items-center gap-2">
       <Avatar
@@ -89,7 +91,7 @@ function HostHeader({
           onClick={() => onFollow(true)}
           className="inline-flex h-7 cursor-pointer items-center rounded-pill border border-on-media-soft px-3 text-micro font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
-          Follow
+          {t("Follow")}
         </button>
       ) : null}
       {leading === "live" ? (
@@ -100,14 +102,15 @@ function HostHeader({
             aria-hidden
             className="size-1.5 rounded-pill bg-on-media-soft"
           />
-          Replay
+
+          {t("Replay")}
         </span>
       )}
       <ViewerCount count={stream.viewers} plain className="px-1" />
       {onMore ? (
         <button
           type="button"
-          aria-label="More"
+          aria-label={t("More")}
           onClick={onMore}
           className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
@@ -116,7 +119,7 @@ function HostHeader({
       ) : null}
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t("Close")}
         onClick={onClose}
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
       >
@@ -127,8 +130,9 @@ function HostHeader({
 }
 
 function ConnectingRoom({ onClose }: { onClose: () => void }) {
+  const t = useT();
   return (
-    <RoomDialog label="Live" onClose={onClose}>
+    <RoomDialog label={t("Live")} onClose={onClose}>
       <RoomCard loading>
         <div data-testid="live-connecting" aria-busy="true">
           <div
@@ -144,7 +148,7 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
             <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
             <SkeletonBlock onMedia className="rounded-pill size-6" />
           </div>
-          <RoomBanner>Connecting to the live…</RoomBanner>
+          <RoomBanner>{t("Connecting to the live…")}</RoomBanner>
           <div
             className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3"
             aria-hidden
@@ -187,6 +191,7 @@ function EndedRoom({
   stream: LiveStream;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <RoomDialog label="Live ended" onClose={onClose}>
       <RoomCard>
@@ -206,13 +211,14 @@ function EndedRoom({
             className="flex h-10 items-center gap-2 rounded-xl bg-immersive-card/95 px-3 text-caption text-on-media"
           >
             <Check size={16} aria-hidden />
-            This live has ended
+
+            {t("This live has ended")}
           </p>
           <Link
             href={RUNWAYS}
             className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
           >
-            Back to Runways
+            {t("Back to Runways")}
           </Link>
         </div>
       </RoomCard>
@@ -239,6 +245,7 @@ function LiveRoom({
   onFollow: (on: boolean) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -325,7 +332,7 @@ function LiveRoom({
             data-testid="live-empty"
             className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media"
           >
-            Be the first to say hi
+            {t("Be the first to say hi")}
           </p>
         ) : (
           <RoomComments
@@ -355,8 +362,8 @@ function LiveRoom({
             {stream.comments_enabled ? (
               <input
                 type="text"
-                aria-label="Add a comment"
-                placeholder="Add a comment"
+                aria-label={t("Add a comment")}
+                placeholder={t("Add a comment")}
                 value={text}
                 maxLength={200}
                 onChange={(e) => setText(e.target.value)}
@@ -364,13 +371,13 @@ function LiveRoom({
               />
             ) : (
               <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
-                Comments are off
+                {t("Comments are off")}
               </p>
             )}
             <span className="relative">
               <button
                 type="button"
-                aria-label="Send a heart"
+                aria-label={t("Send a heart")}
                 onClick={() => {
                   onReact("heart");
                   hearts.add();
@@ -390,7 +397,7 @@ function LiveRoom({
             </span>
             <button
               type="submit"
-              aria-label="Send comment"
+              aria-label={t("Send comment")}
               disabled={
                 text.trim() === "" || sending || !stream.comments_enabled
               }
@@ -437,6 +444,7 @@ function LiveRoom({
 const REMIND_KEY = (id: string) => `apparule.live.remind.${id}`;
 
 function Upcoming({ stream }: { stream: LiveStream }) {
+  const t = useT();
   const { showToast } = useToasts();
   const [reminded, setReminded] = useState(() => {
     try {
@@ -449,7 +457,12 @@ function Upcoming({ stream }: { stream: LiveStream }) {
     ? `${formatDay(stream.scheduled_at)} at ${formatClock(stream.scheduled_at)}`
     : null;
   return (
-    <StatePage title="Live" back={BACK} testId="live-upcoming" state="upcoming">
+    <StatePage
+      title={t("Live")}
+      back={BACK}
+      testId="live-upcoming"
+      state="upcoming"
+    >
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind="empty"
@@ -485,6 +498,7 @@ function Upcoming({ stream }: { stream: LiveStream }) {
 }
 
 export function LiveViewerScreen({ id }: { id: string }) {
+  const t = useT();
   const leave = useLeave();
   const { account } = useAuth();
   const { state, retry, send, react, setFollow } = useLiveViewer(id);
@@ -512,7 +526,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
   if (state.phase === "ended") {
     return (
       <StatePage
-        title="Live"
+        title={t("Live")}
         back={BACK}
         testId="live-ended-page"
         state="ended"
@@ -521,7 +535,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
           bodyClassName="max-w-[280px]"
           kind="empty"
           icon={Check}
-          title="This live has ended"
+          title={t("This live has ended")}
           body="You can watch the replay once the host posts it."
           actionLabel="Back to Runways"
           actionHref={RUNWAYS}
@@ -532,7 +546,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
   if (state.phase === "unavailable") {
     return (
       <StatePage
-        title="Live"
+        title={t("Live")}
         back={BACK}
         testId="live-unavailable"
         state="denied"
@@ -550,7 +564,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
     );
   }
   return (
-    <StatePage title="Live" back={BACK} testId="live-error" state="error">
+    <StatePage title={t("Live")} back={BACK} testId="live-error" state="error">
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind={state.offline ? "offline" : "error"}

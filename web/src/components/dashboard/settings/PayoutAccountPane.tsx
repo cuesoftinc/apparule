@@ -32,6 +32,7 @@ import {
 } from "./PaneParts";
 import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { useT } from "@/i18n/I18nProvider";
 
 type BanksState =
   | { phase: "loading" }
@@ -123,6 +124,7 @@ function ResolvingSkeleton() {
 }
 
 export function PayoutAccountPane() {
+  const t = useT();
   const { account, refreshAccount } = useAuth();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -183,12 +185,12 @@ export function PayoutAccountPane() {
 
   return (
     <section
-      aria-label="Payout Account"
+      aria-label={t("Payout Account")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="payout-pane"
     >
       <PaneHeader
-        title="Payout Account"
+        title={t("Payout Account")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
@@ -214,12 +216,15 @@ export function PayoutAccountPane() {
       ) : where.phase === "loading" ? (
         <FormSkeleton intro={2} fields={["line", "helper"]} />
       ) : where.phase === "failed" ? (
-        <PaneError title="Your banks couldn’t be loaded" onRetry={retryBanks} />
+        <PaneError
+          title={t("Your banks couldn’t be loaded")}
+          onRetry={retryBanks}
+        />
       ) : where.banks.route === "stripe" ? (
         <ConnectPayouts country={countryName(where.banks.country)} />
       ) : !where.banks.available && !where.banks.country ? (
         <Unavailable
-          title="Add your country to set up payouts"
+          title={t("Add your country to set up payouts")}
           body="Payouts go to a bank in the country on your profile."
           action={{
             label: "Edit Location",
@@ -254,11 +259,11 @@ export function PayoutAccountPane() {
                   ? "Payouts go to a Nigerian bank account in your verified name. We check it with Paystack."
                   : "Payouts go to a bank account in your verified name. We check it with Paystack."}
               </p>
-              <LineField label="Bank">
+              <LineField label={t("Bank")}>
                 {() => (
                   <Select
                     variant="line"
-                    aria-label="Bank"
+                    aria-label={t("Bank")}
                     options={options}
                     value={bankCode}
                     disabled={busy}
@@ -267,7 +272,7 @@ export function PayoutAccountPane() {
                 )}
               </LineField>
               <LineField
-                label="Account Number"
+                label={t("Account Number")}
                 helper={digits.length === 0 ? "10 digits" : undefined}
               >
                 {({ id, describedBy }) => (
@@ -325,7 +330,7 @@ export function PayoutAccountPane() {
               onClick={payout.reset}
               className="w-full"
             >
-              Try Again
+              {t("Try Again")}
             </Button>
           ) : resolution.phase === "resolved" ? (
             <Button
@@ -349,7 +354,7 @@ export function PayoutAccountPane() {
                 resolution.phase === "resolving" && "mt-auto md:mt-0",
               )}
             >
-              Continue
+              {t("Continue")}
             </Button>
           )}
           {payout.exhausted && resolution.phase === "failed" ? (
@@ -359,7 +364,7 @@ export function PayoutAccountPane() {
               rel="noreferrer"
               className="cursor-pointer self-center text-body-lg font-semibold text-link hover:underline"
             >
-              Contact Support
+              {t("Contact Support")}
             </a>
           ) : null}
         </form>

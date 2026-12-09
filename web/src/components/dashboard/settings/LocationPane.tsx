@@ -23,11 +23,13 @@ import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The select's first option: no country, so no location unless named. */
 const NO_COUNTRY = "none";
 
 export function LocationPane() {
+  const t = useT();
   const { account, loading, error, reload, updateAccount } = useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -71,12 +73,12 @@ export function LocationPane() {
 
   return (
     <section
-      aria-label="Profile Location"
+      aria-label={t("Profile Location")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="location-pane"
     >
       <PaneHeader
-        title="Profile Location"
+        title={t("Profile Location")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
@@ -102,7 +104,7 @@ export function LocationPane() {
             Optional. Used to recommend designers near you; it is never shown on
             your profile.
           </p>
-          <LineField label="City">
+          <LineField label={t("City")}>
             {({ id }) => (
               <input
                 id={id}
@@ -113,7 +115,7 @@ export function LocationPane() {
               />
             )}
           </LineField>
-          <LineField label="State">
+          <LineField label={t("State")}>
             {({ id }) => (
               <input
                 id={id}
@@ -124,17 +126,17 @@ export function LocationPane() {
               />
             )}
           </LineField>
-          <LineField label="Country">
+          <LineField label={t("Country")}>
             {() => (
               <Select
                 variant="line"
-                aria-label="Country"
+                aria-label={t("Country")}
                 options={[
                   { value: NO_COUNTRY, label: "Not set" },
                   ...countryOptions(countries, value.country),
                 ]}
                 value={value.country || undefined}
-                placeholder="Select your country"
+                placeholder={t("Select your country")}
                 onValueChange={(country) =>
                   edit({
                     country: country === NO_COUNTRY ? undefined : country,

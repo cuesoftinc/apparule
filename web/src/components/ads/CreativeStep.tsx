@@ -23,6 +23,7 @@ import { AdsStepFrame } from "./AdsStepFrame";
 import { ChoiceChip } from "./ChoiceChip";
 import { CTA_LABELS } from "./ads-format";
 import { stepHref } from "./StepRail";
+import { useT } from "@/i18n/I18nProvider";
 
 export const HEADLINE_MAX = 40;
 
@@ -42,6 +43,7 @@ export function headlineFrom(caption: string): string {
 }
 
 export function CreativeStep() {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const editId = params.get("edit");
@@ -116,7 +118,7 @@ export function CreativeStep() {
               onClick={() => update({ creativeKind: "feed" })}
             />
             <ChoiceChip
-              label="Story"
+              label={t("Story")}
               selected={draft.creativeKind === "story"}
               onClick={() => update({ creativeKind: "story" })}
             />
@@ -164,7 +166,7 @@ export function CreativeStep() {
           </div>
           <LineInput
             className="mt-4"
-            label="Headline"
+            label={t("Headline")}
             value={draft.headline}
             maxLength={HEADLINE_MAX}
             onChange={(e) => update({ headline: e.target.value })}

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { PostCard } from "@/components/ui/PostCard";
 import { PageState } from "../page-scaffold";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { useT } from "@/i18n/I18nProvider";
 
 export type FeedController = ReturnType<typeof useFeed>;
 
@@ -48,6 +49,7 @@ export function PostList({
   /** Test id prefix: `${testId}-list`, `-loading-more`, `-load-more-retry`. */
   testId?: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -192,7 +194,7 @@ export function PostList({
             data-testid={`${testId}-load-more-retry`}
             onClick={() => void feed.loadMore()}
           >
-            Retry
+            {t("Retry")}
           </Button>
         </div>
       ) : null}

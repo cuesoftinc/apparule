@@ -34,6 +34,7 @@ import {
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
 
 function HeightUnitSwitch() {
+  const t = useT();
   const { system: unit, setSystem: setUnit } = useUnits();
   const options: { value: UnitSystem; label: string }[] = [
     { value: "imperial", label: "ft in" },
@@ -42,7 +43,7 @@ function HeightUnitSwitch() {
   return (
     <div
       role="radiogroup"
-      aria-label="Height Unit"
+      aria-label={t("Height Unit")}
       className="flex shrink-0 items-center gap-1"
     >
       {options.map((option) => (
@@ -99,10 +100,10 @@ export function SettingsList({
   };
 
   return (
-    <nav aria-label="Settings" className="flex min-w-0 flex-col">
+    <nav aria-label={t("Settings")} className="flex min-w-0 flex-col">
       {header ? (
         <PaneHeader
-          title="Settings"
+          title={t("Settings")}
           onBack={showBack ? goBack : undefined}
           backLabel="Back to profile"
         />

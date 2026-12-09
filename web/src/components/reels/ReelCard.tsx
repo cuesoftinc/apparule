@@ -27,6 +27,7 @@ import type { Reel } from "@/models/entities/reel";
 import { HangerIcon } from "./icons";
 import { truncateCaption } from "./ReelPlayer";
 import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ReelCardProps {
   reel?: Reel;
@@ -80,6 +81,7 @@ export function ReelCard({
   onRetry,
   className,
 }: ReelCardProps) {
+  const t = useT();
   const reduced = usePrefersReducedMotion();
   const [muted, setMuted] = useState(true);
   const [clipFailed, setClipFailed] = useState(false);
@@ -155,9 +157,9 @@ export function ReelCard({
           Couldn’t load this Reel
         </h2>
         <p className="text-caption text-text-2">
-          Check your connection and try again.
+          {t("Check your connection and try again.")}
         </p>
-        <Button onClick={onRetry}>Try Again</Button>
+        <Button onClick={onRetry}>{t("Try Again")}</Button>
       </div>
     );
   }
@@ -234,7 +236,7 @@ export function ReelCard({
             onClick={() => setClipFailed(false)}
             className="absolute inset-0 grid place-items-center bg-immersive/50 text-body font-semibold text-on-media"
           >
-            Tap to retry
+            {t("Tap to retry")}
           </button>
         ) : null}
         {sponsored ? (
@@ -269,7 +271,7 @@ export function ReelCard({
           />
         </CountButton>
         <CountButton
-          label="Comment"
+          label={t("Comment")}
           count={reel.comment_count}
           onClick={onComment}
         >
@@ -289,7 +291,7 @@ export function ReelCard({
           </CountButton>
         )}
         <CountButton
-          label="Share"
+          label={t("Share")}
           count={reel.share_count ?? 0}
           onClick={onShare}
         >
@@ -320,7 +322,7 @@ export function ReelCard({
                   onClick={() => setExpanded(true)}
                   className="text-text-2 hover:underline"
                 >
-                  more
+                  {t("more")}
                 </button>
               </>
             ) : null}

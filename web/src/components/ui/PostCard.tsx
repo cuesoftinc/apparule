@@ -29,6 +29,7 @@ import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { ActionRow } from "./ActionRow";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface PostCardProps {
   post?: Post;
@@ -77,6 +78,7 @@ export function PostCard({
   onOpen,
   className,
 }: PostCardProps) {
+  const t = useT();
   const [slide, setSlide] = useState(0);
   const [bigHeart, setBigHeart] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
@@ -174,7 +176,7 @@ export function PostCard({
         )}
         <button
           type="button"
-          aria-label="More options"
+          aria-label={t("More options")}
           onClick={onOverflow}
           className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
@@ -303,7 +305,8 @@ export function PostCard({
             className="flex items-center gap-1.5 rounded-pill bg-fits-tint px-3 py-1 text-micro font-semibold text-fits"
           >
             <Check size={14} aria-hidden />
-            Fits You
+
+            {t("Fits You")}
           </span>
         ) : null}
         {onRequest ? (
@@ -312,7 +315,7 @@ export function PostCard({
             onClick={onRequest}
             className="ms-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
-            Request This Outfit
+            {t("Request This Outfit")}
           </button>
         ) : null}
       </div>
@@ -334,7 +337,7 @@ export function PostCard({
                 onClick={() => setCaptionOpen(true)}
                 className="cursor-pointer text-text-2"
               >
-                more
+                {t("more")}
               </button>
             </>
           ) : null}

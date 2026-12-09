@@ -11,6 +11,7 @@ import type { AccountRef } from "@/models";
 import { MenuItem, Popover } from "@/components/ui/Popover";
 import { MESSAGES_FRAME } from "./messages-frame";
 import { Face, RoundButton } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ChatHeaderProps {
   title: string;
@@ -36,6 +37,7 @@ export function ChatHeader({
   onReport,
   onBlock,
 }: ChatHeaderProps) {
+  const t = useT();
   const lead =
     group && people.length >= 2 ? (
       <span className="relative size-8 shrink-0" data-lead="group">
@@ -61,7 +63,7 @@ export function ChatHeader({
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg ps-1 pe-2 backdrop-blur-[12px] min-[880px]:gap-2 min-[880px]:ps-4">
       <RoundButton
-        label="Back"
+        label={t("Back")}
         className={MESSAGES_FRAME.backToInbox}
         onClick={onBack}
       >
@@ -79,7 +81,7 @@ export function ChatHeader({
       ) : (
         <Popover
           trigger={
-            <RoundButton label="More options">
+            <RoundButton label={t("More options")}>
               <Ellipsis size={24} aria-hidden />
             </RoundButton>
           }
@@ -91,16 +93,22 @@ export function ChatHeader({
               className="flex w-full items-center gap-3 px-4 py-2.5 text-start text-body text-text hover:bg-border/30"
             >
               <User size={18} aria-hidden className="shrink-0" />
-              View Profile
+
+              {t("View Profile")}
             </Link>
           ) : null}
           <MenuItem
             icon={Flag}
-            label="Report"
+            label={t("Report")}
             onSelect={onReport}
             destructive
           />
-          <MenuItem icon={Ban} label="Block" onSelect={onBlock} destructive />
+          <MenuItem
+            icon={Ban}
+            label={t("Block")}
+            onSelect={onBlock}
+            destructive
+          />
         </Popover>
       )}
     </header>

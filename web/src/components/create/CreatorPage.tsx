@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AppPage, PageHeader } from "@/components/dashboard/page-scaffold";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The picture takes the room left; the fields stay readable. */
 export const CREATOR_FORM_GRID =
@@ -26,12 +27,13 @@ export const CREATOR_TOGGLE_ROW = "flex items-center gap-3 py-3";
 
 /** The phone header of a destination: the arrow goes back in history. */
 function PhoneBackHeader({ title }: { title: string }) {
+  const t = useT();
   const router = useRouter();
   return (
     <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4 md:hidden">
       <button
         type="button"
-        aria-label="Back"
+        aria-label={t("Back")}
         onClick={() => {
           if (window.history.length > 1) router.back();
           else router.push("/dashboard");

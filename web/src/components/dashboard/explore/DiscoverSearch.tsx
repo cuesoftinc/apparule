@@ -9,6 +9,7 @@ import clsx from "clsx";
 import { MapPin, Search, SlidersHorizontal, User } from "lucide-react";
 import type { RecentKind, RecentSearch } from "@/controllers/use-explore";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
+import { useT } from "@/i18n/I18nProvider";
 
 const KIND_ICON: Record<RecentKind, typeof Search> = {
   search: Search,
@@ -36,6 +37,7 @@ export function DiscoverSearch({
   onOpenFilters,
   filtersActive = false,
 }: DiscoverSearchProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const listId = useId();
   const showRecent = open && recent.length > 0 && query.length === 0;
@@ -70,8 +72,8 @@ export function DiscoverSearch({
           type="text"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Search designers, looks and events"
-          aria-label="Search designers, looks and events"
+          placeholder={t("Search designers, looks and events")}
+          aria-label={t("Search designers, looks and events")}
           autoComplete="off"
           enterKeyHint="search"
           className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
@@ -81,7 +83,7 @@ export function DiscoverSearch({
         ) : (
           <button
             type="button"
-            aria-label="Filters"
+            aria-label={t("Filters")}
             onClick={onOpenFilters}
             className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
@@ -102,7 +104,7 @@ export function DiscoverSearch({
           className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-[16px] border border-border bg-bg-elev pb-2 shadow-lg"
         >
           <h2 className="flex h-[57px] items-center px-4 pt-[9px] font-sans text-body font-semibold text-text">
-            Recent Searches
+            {t("Recent Searches")}
           </h2>
           <ul>
             {recent.map(({ term, kind }) => {

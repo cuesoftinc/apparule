@@ -20,6 +20,7 @@ import {
   OrderActionSkeleton,
   OrderDetailSkeleton,
 } from "./OrdersSkeletons";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The arrow button of a pane header: from 744 its glyph on the edge. */
 export const PANE_BACK =
@@ -147,9 +148,10 @@ export function OrderPaneError({
   drillIn?: boolean;
   backLabel?: string;
 }) {
+  const t = useT();
   return (
     <OrderPane
-      title="Order"
+      title={t("Order")}
       onBack={onBack}
       drillIn={drillIn}
       backLabel={backLabel}

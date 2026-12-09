@@ -8,6 +8,7 @@ import { Lock } from "lucide-react";
 import type { AccountRef } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Face } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
 
 export function RequestBar({
   from,
@@ -20,9 +21,10 @@ export function RequestBar({
   onAccept: () => void;
   onDecline: () => void;
 }) {
+  const t = useT();
   return (
     <section
-      aria-label="Message request"
+      aria-label={t("Message request")}
       data-testid="request-bar"
       className="@container flex shrink-0 flex-col border-t border-border bg-bg px-4 pb-7 pt-4"
     >
@@ -35,18 +37,20 @@ export function RequestBar({
                 {from.display_name}
               </p>
               <p className="text-micro text-text-2">
-                You do not follow each other
+                {t("You do not follow each other")}
               </p>
             </div>
           </div>
           <div className="flex flex-col gap-1">
             <p className="flex items-start gap-2 text-micro text-text-2">
               <Lock size={16} aria-hidden className="shrink-0" />
-              Links and images are held until you accept. Keep payments in
-              Apparule.
+
+              {t(
+                "Links and images are held until you accept. Keep payments in Apparule.",
+              )}
             </p>
             <p className="text-micro text-text-2">
-              Declining mutes this person for 30 days.
+              {t("Declining mutes this person for 30 days.")}
             </p>
           </div>
         </div>
@@ -60,7 +64,7 @@ export function RequestBar({
             loading={working}
             onClick={onAccept}
           >
-            Accept
+            {t("Accept")}
           </Button>
           <Button
             kind="tonal"
@@ -68,7 +72,7 @@ export function RequestBar({
             disabled={working}
             onClick={onDecline}
           >
-            Decline
+            {t("Decline")}
           </Button>
         </div>
       </div>

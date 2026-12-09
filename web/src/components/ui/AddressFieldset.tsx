@@ -11,6 +11,7 @@ import { Input } from "./Input";
 import { Select } from "./Select";
 import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
+import { useT } from "@/i18n/I18nProvider";
 
 export const NG_STATES = [
   "Abia",
@@ -73,6 +74,7 @@ export function AddressFieldset({
   disabled,
   className,
 }: AddressFieldsetProps) {
+  const t = useT();
   const set = (patch: Partial<DeliveryAddress>) =>
     onChange({ ...value, ...patch });
   // Programmatic label→control association (semantic-forms rule).
@@ -100,7 +102,7 @@ export function AddressFieldset({
               id={fieldId("recipient")}
               value={value.recipient_name ?? ""}
               onChange={(e) => set({ recipient_name: e.target.value })}
-              placeholder="Full name"
+              placeholder={t("Full name")}
               error={errors.recipient_name}
             />
           </FormRow>
@@ -129,7 +131,7 @@ export function AddressFieldset({
         </>
       ) : null}
       <FormRow
-        label="City"
+        label={t("City")}
         htmlFor={fieldId("city")}
         required={context === "delivery"}
         error={errors.city}
@@ -143,24 +145,24 @@ export function AddressFieldset({
         />
       </FormRow>
       <FormRow
-        label="State"
+        label={t("State")}
         required={context === "delivery"}
         error={errors.state}
       >
         {/* The state list is Nigeria's; anywhere else the state is typed. */}
         {value.country === "NG" ? (
           <Select
-            aria-label="State"
+            aria-label={t("State")}
             options={STATE_OPTIONS}
             value={value.state || undefined}
             onValueChange={(state) => set({ state })}
-            placeholder="Lagos"
+            placeholder={t("Lagos")}
             error={errors.state}
             disabled={disabled}
           />
         ) : (
           <Input
-            aria-label="State"
+            aria-label={t("State")}
             value={value.state ?? ""}
             onChange={(e) => set({ state: e.target.value })}
             error={errors.state}
@@ -168,16 +170,16 @@ export function AddressFieldset({
         )}
       </FormRow>
       <FormRow
-        label="Country"
+        label={t("Country")}
         required={context === "delivery"}
         error={errors.country}
       >
         <Select
-          aria-label="Country"
+          aria-label={t("Country")}
           options={countryOptions(countries, value.country)}
           value={value.country || undefined}
           onValueChange={(country) => set({ country })}
-          placeholder="Select your country"
+          placeholder={t("Select your country")}
           error={errors.country}
           disabled={disabled}
         />
@@ -185,7 +187,7 @@ export function AddressFieldset({
       {context === "delivery" ? (
         <>
           <FormRow
-            label="Phone"
+            label={t("Phone")}
             htmlFor={fieldId("phone")}
             required
             error={errors.phone}

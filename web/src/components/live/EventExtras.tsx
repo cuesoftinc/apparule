@@ -24,6 +24,7 @@ import type { EventItem } from "@/models/entities/live";
 import type { TicketTier } from "@/models/entities/ticketing";
 import { eventsRepo } from "@/models/repositories/live-repo";
 import { PillButton, PillLink } from "./organiser-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 const price = (tier: TicketTier) =>
   tier.price_minor === 0
@@ -64,13 +65,18 @@ function Quantity({
   max: number;
   onChange: (next: number) => void;
 }) {
+  const t = useT();
   const step =
     "grid size-8 cursor-pointer place-items-center rounded-pill border border-border bg-bg text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none";
   return (
-    <div role="group" aria-label="Quantity" className="flex items-center gap-3">
+    <div
+      role="group"
+      aria-label={t("Quantity")}
+      className="flex items-center gap-3"
+    >
       <button
         type="button"
-        aria-label="Fewer tickets"
+        aria-label={t("Fewer tickets")}
         disabled={value <= 1}
         onClick={() => onChange(value - 1)}
         className={step}
@@ -86,7 +92,7 @@ function Quantity({
       </span>
       <button
         type="button"
-        aria-label="More tickets"
+        aria-label={t("More tickets")}
         disabled={value >= max}
         onClick={() => onChange(value + 1)}
         className={step}
@@ -99,6 +105,7 @@ function Quantity({
 
 /** Buying tickets on the event page: tier, quantity, total, then the checkout. */
 export function TicketPanel({ event }: { event: EventItem }) {
+  const t = useT();
   const tiers = useEventTiers(event.id, true);
   const checkout = useTicketCheckout(event);
   const [picked, setPicked] = useState<string | null>(null);
@@ -124,7 +131,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
         className="mt-8"
       >
         <h2 id="tickets-heading" className="text-body font-semibold text-text">
-          Tickets
+          {t("Tickets")}
         </h2>
         <div
           role="status"
@@ -147,7 +154,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
             ))}
           </ul>
           <PillLink href="/dashboard/tickets" className="mt-3">
-            My Tickets
+            {t("My Tickets")}
           </PillLink>
         </div>
       </section>
@@ -162,7 +169,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
       className="mt-8"
     >
       <h2 id="tickets-heading" className="text-body font-semibold text-text">
-        Tickets
+        {t("Tickets")}
       </h2>
       {tiers.state.status === "loading" ? <TicketPanelSkeleton /> : null}
       {tiers.state.status === "error" || tiers.state.status === "denied" ? (
@@ -173,7 +180,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
             onClick={tiers.reload}
             className="cursor-pointer font-semibold text-accent-text hover:underline"
           >
-            Try Again
+            {t("Try Again")}
           </button>
         </div>
       ) : null}
@@ -233,11 +240,11 @@ export function TicketPanel({ event }: { event: EventItem }) {
             })}
           </div>
           <div className="mt-4 flex h-10 items-center justify-between">
-            <span className="text-body text-text">Quantity</span>
+            <span className="text-body text-text">{t("Quantity")}</span>
             <Quantity value={qty} max={max} onChange={setQuantity} />
           </div>
           <div className="flex items-baseline justify-between py-2">
-            <span className="text-body text-text">Total</span>
+            <span className="text-body text-text">{t("Total")}</span>
             <span
               data-testid="ticket-total"
               className="tnum font-display text-title font-semibold text-text"
@@ -350,6 +357,7 @@ export function HostTools({
   event: EventItem;
   onChange?: (event: EventItem) => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -390,14 +398,16 @@ export function HostTools({
       ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {cancelled ? null : (
-          <PillLink href={`/dashboard/events/${event.id}/edit`}>Edit</PillLink>
+          <PillLink href={`/dashboard/events/${event.id}/edit`}>
+            {t("Edit")}
+          </PillLink>
         )}
         <PillLink href={`/dashboard/events/${event.id}/tickets`}>
-          Tickets
+          {t("Tickets")}
         </PillLink>
         {cancelled || ended ? null : (
           <PillLink href={`/dashboard/events/${event.id}/invites`}>
-            Invite Designers
+            {t("Invite Designers")}
           </PillLink>
         )}
         {draft ? (
@@ -416,7 +426,7 @@ export function HostTools({
         ) : null}
         {!draft && !cancelled && !ended ? (
           <PillButton disabled={busy} onClick={() => setConfirming(true)}>
-            Cancel Event
+            {t("Cancel Event")}
           </PillButton>
         ) : null}
         {draft ? (
@@ -429,7 +439,7 @@ export function HostTools({
               }, "Couldn't delete this draft")
             }
           >
-            Delete Draft
+            {t("Delete Draft")}
           </PillButton>
         ) : null}
       </div>
@@ -466,7 +476,7 @@ export function HostTools({
               );
             }}
           >
-            Cancel Event
+            {t("Cancel Event")}
           </Button>
         </div>
       </Sheet>

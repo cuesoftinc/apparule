@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { Bell, Check, CircleAlert } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
 
 export type ToastKind = "success" | "error" | "neutral";
 
@@ -55,6 +56,7 @@ export function Toast({
   autoDismissMs,
   className,
 }: ToastProps) {
+  const t = useT();
   const hasAction = Boolean(action || link || (kind === "error" && onRetry));
   const delay =
     autoDismissMs ?? (hasAction ? ACTION_DISMISS_MS : DEFAULT_DISMISS_MS);
@@ -93,7 +95,7 @@ export function Toast({
       <span className="min-w-0 flex-1 py-2">{message}</span>
       {kind === "error" && onRetry ? (
         <button type="button" onClick={onRetry} className={ACTION}>
-          Retry
+          {t("Retry")}
         </button>
       ) : null}
       {action ? (

@@ -18,6 +18,7 @@ import { formatCount } from "@/lib/format";
 import type { LiveStream, LiveSummary } from "@/models/entities/live";
 import { liveDuration } from "./live-format";
 import { LiveColumn } from "./live-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 const HOME = "/dashboard";
 
@@ -75,13 +76,14 @@ function Loaded({
   postFailed: boolean;
   onPost: () => void;
 }) {
+  const t = useT();
   const cut = summary.status === "cut";
   const busy = summary.replay.state === "processing";
   return (
     <>
       {cut ? (
         <p role="alert" className="mt-4 text-body text-error">
-          Your live was stopped because it broke our rules.
+          {t("Your live was stopped because it broke our rules.")}
         </p>
       ) : null}
       {stream ? (
@@ -102,13 +104,22 @@ function Loaded({
         </div>
       ) : null}
       <dl className="mt-8 grid grid-cols-3 gap-y-8" data-testid="summary-stats">
-        <Stat label="Viewers" value={formatCount(summary.unique_viewers)} />
-        <Stat label="Peak Watching" value={formatCount(summary.peak_viewers)} />
-        <Stat label="Time Live" value={liveDuration(summary.duration_s)} />
-        <Stat label="Comments" value={formatCount(summary.comment_count)} />
-        <Stat label="Hearts" value={formatCount(summary.heart_count)} />
         <Stat
-          label="New Followers"
+          label={t("Viewers")}
+          value={formatCount(summary.unique_viewers)}
+        />
+        <Stat
+          label={t("Peak Watching")}
+          value={formatCount(summary.peak_viewers)}
+        />
+        <Stat label={t("Time Live")} value={liveDuration(summary.duration_s)} />
+        <Stat
+          label={t("Comments")}
+          value={formatCount(summary.comment_count)}
+        />
+        <Stat label={t("Hearts")} value={formatCount(summary.heart_count)} />
+        <Stat
+          label={t("New Followers")}
           value={formatCount(summary.new_followers)}
         />
       </dl>
@@ -129,7 +140,7 @@ function Loaded({
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-display text-body font-bold text-text">
-            Your Replay
+            {t("Your Replay")}
           </p>
           <p className="text-caption text-text-2">
             {postFailed
@@ -139,7 +150,7 @@ function Loaded({
           {busy ? (
             <div
               role="progressbar"
-              aria-label="Processing the video"
+              aria-label={t("Processing the video")}
               className="mt-2 h-1 overflow-hidden rounded-pill bg-raised"
             >
               <div className="h-full w-1/4 animate-pulse rounded-pill bg-accent motion-reduce:animate-none" />
@@ -164,7 +175,7 @@ function Loaded({
             "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
           )}
         >
-          Discard
+          {t("Discard")}
         </Link>
       </div>
     </>
@@ -172,20 +183,25 @@ function Loaded({
 }
 
 export function LiveSummaryScreen({ id }: { id: string }) {
+  const t = useT();
   const { state, reload, post, posting, postFailed } = useLiveSummary(id);
   const { showToast } = useToasts();
   return (
     <LiveColumn testId="live-summary" state={state.status}>
-      <AdsHeader title="Live Ended" backHref={HOME} backLabel="Back to Home" />
+      <AdsHeader
+        title={t("Live Ended")}
+        backHref={HOME}
+        backLabel="Back to Home"
+      />
       {state.status === "loading" ? (
         <>
           <SummarySkeleton />
           <div className="mt-10 flex flex-col gap-3">
             <Button kind="tonal" disabled>
-              Post as Reel
+              {t("Post as Reel")}
             </Button>
             <Button kind="tonal" disabled>
-              Discard
+              {t("Discard")}
             </Button>
           </div>
         </>

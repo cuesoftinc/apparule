@@ -29,6 +29,7 @@ import {
 } from "./QueueList";
 import { ReportDetail, ReportSkeleton } from "./ReportDetail";
 import { actionPast } from "./labels";
+import { useT } from "@/i18n/I18nProvider";
 
 /** Under 744 the panel keeps the phone's 48 px under the tabs. */
 const PHONE_PANEL = "max-md:pt-12";
@@ -38,6 +39,7 @@ const PHONE_PANEL = "max-md:pt-12";
  * to the list only while the list is not beside it.
  */
 function ReportPaneHeader() {
+  const t = useT();
   return (
     <div
       data-pane-header=""
@@ -51,7 +53,7 @@ function ReportPaneHeader() {
         <ChevronLeft size={24} aria-hidden />
       </Link>
       <h2 className="text-body-lg font-semibold text-text md:font-display md:text-title-lg min-[880px]:text-title">
-        Report
+        {t("Report")}
       </h2>
     </div>
   );

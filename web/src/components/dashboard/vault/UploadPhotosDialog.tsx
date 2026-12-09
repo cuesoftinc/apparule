@@ -9,6 +9,7 @@ import { DialogAction } from "./DialogAction";
 import { PoseDropzone } from "./PoseDropzone";
 import { qcRows } from "./qc-rows";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface PickedPhoto {
   file: File;
@@ -40,6 +41,7 @@ export function UploadPhotosDialog({
   onMeasure,
   clientName,
 }: UploadPhotosDialogProps) {
+  const t = useT();
   const failedPoses = qcFailure?.poses ?? [];
   const ready =
     photos.front !== null &&
@@ -119,7 +121,7 @@ export function UploadPhotosDialog({
         ) : null}
         <div className="grid grid-cols-2 gap-4">
           <DialogAction kind="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("Cancel")}
           </DialogAction>
           <DialogAction
             kind="primary"

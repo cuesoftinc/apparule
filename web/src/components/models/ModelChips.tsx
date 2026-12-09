@@ -6,6 +6,7 @@ import { useState } from "react";
 import { modelTagsRepo } from "@/models/repositories/models-repo";
 import type { Post } from "@/models/entities/post";
 import { ModelChipLink } from "./model-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ModelChips({
   models,
@@ -20,6 +21,7 @@ export function ModelChips({
   onRemoved?: (username: string) => void;
   className?: string;
 }) {
+  const t = useT();
   const [gone, setGone] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
   const shown = (models ?? []).filter((m) => !gone.includes(m.username));
@@ -32,7 +34,7 @@ export function ModelChips({
       data-testid="model-chips"
       className={`flex flex-wrap items-center gap-2 ${className}`}
     >
-      <span className="text-micro text-text-2">Models</span>
+      <span className="text-micro text-text-2">{t("Models")}</span>
       {shown.map((m) => (
         <ModelChipLink
           key={m.username}
@@ -57,7 +59,7 @@ export function ModelChips({
           }}
           className="h-8 cursor-pointer rounded-pill px-3 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
         >
-          Remove My Tag
+          {t("Remove My Tag")}
         </button>
       ) : null}
       {failed ? (

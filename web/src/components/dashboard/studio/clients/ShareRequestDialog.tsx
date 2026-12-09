@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { ApiError } from "@/lib/api";
 import { DialogAction } from "@/components/dashboard/vault/DialogAction";
 import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ShareRequestDialog({
   open,
@@ -21,6 +22,7 @@ export function ShareRequestDialog({
   clientName: string;
   onAsk: (username: string) => Promise<void>;
 }) {
+  const t = useT();
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function ShareRequestDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Ask to Share Measurements"
+      title={t("Ask to Share Measurements")}
       size="sm"
       testId="share-request-dialog"
     >
@@ -67,7 +69,7 @@ export function ShareRequestDialog({
           whether to share. Once they agree, their newest measurements show here
           and update when they measure again. They can stop at any time.
         </p>
-        <FormRow label="Their Apparule Username" htmlFor="share-username">
+        <FormRow label={t("Their Apparule Username")} htmlFor="share-username">
           <Input
             id="share-username"
             value={username}
@@ -79,7 +81,7 @@ export function ShareRequestDialog({
         </FormRow>
         <div className="grid grid-cols-2 gap-4">
           <DialogAction kind="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("Cancel")}
           </DialogAction>
           <DialogAction
             type="submit"
@@ -88,7 +90,7 @@ export function ShareRequestDialog({
             loading={busy}
             data-testid="share-ask"
           >
-            Send Request
+            {t("Send Request")}
           </DialogAction>
         </div>
       </form>

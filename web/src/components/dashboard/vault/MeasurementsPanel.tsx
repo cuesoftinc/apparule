@@ -20,6 +20,7 @@ import { DialogAction } from "./DialogAction";
 import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
+import { useT } from "@/i18n/I18nProvider";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
@@ -64,18 +65,19 @@ export function MeasurementsHeader({
   onBack: () => void;
   className: string;
 }) {
+  const t = useT();
   return (
     <header className={clsx("-mb-3 h-[54px] items-center", className)}>
       <button
         type="button"
         onClick={onBack}
-        aria-label="Back"
+        aria-label={t("Back")}
         className="-ms-1 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
       >
         <ChevronLeft size={24} aria-hidden />
       </button>
       <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
-        Your Measurements
+        {t("Your Measurements")}
       </h1>
       <VaultHelpLink className="max-sm:invisible" />
     </header>
@@ -84,6 +86,7 @@ export function MeasurementsHeader({
 
 /** Help, on the phone header and on the page header from 744. */
 export function VaultHelpLink({ className }: { className?: string }) {
+  const t = useT();
   return (
     <a
       href={HELP_HREF}
@@ -94,7 +97,7 @@ export function VaultHelpLink({ className }: { className?: string }) {
         className,
       )}
     >
-      Help
+      {t("Help")}
     </a>
   );
 }
@@ -128,6 +131,7 @@ export function MeasurementsPanel({
   saving,
   onSave,
 }: MeasurementsPanelProps) {
+  const t = useT();
   const metrics = MANUAL_TEMPLATES[template];
   return (
     <section
@@ -135,7 +139,9 @@ export function MeasurementsPanel({
       className="flex min-w-0 flex-col gap-4"
       data-testid="measurements-panel"
     >
-      <SectionTitle className="hidden md:flex">Your Measurements</SectionTitle>
+      <SectionTitle className="hidden md:flex">
+        {t("Your Measurements")}
+      </SectionTitle>
 
       {confidence ? (
         <div
@@ -188,7 +194,7 @@ export function MeasurementsPanel({
           data-testid="less-accurate"
           className="rounded-card border border-border bg-bg-elev px-3 py-2 text-caption text-text-2"
         >
-          Less accurate without weight
+          {t("Less accurate without weight")}
         </p>
       ) : null}
 
@@ -198,13 +204,13 @@ export function MeasurementsPanel({
             selected={template === "women"}
             onClick={() => onTemplateChange("women")}
           >
-            Women
+            {t("Women")}
           </Pill>
           <Pill
             selected={template === "men"}
             onClick={() => onTemplateChange("men")}
           >
-            Men
+            {t("Men")}
           </Pill>
         </div>
         <div role="group" aria-label="Unit" className="flex gap-1">
@@ -213,14 +219,14 @@ export function MeasurementsPanel({
             onClick={() => onSystemChange("imperial")}
             label="Inches"
           >
-            in
+            {t("in")}
           </Pill>
           <Pill
             selected={system === "metric"}
             onClick={() => onSystemChange("metric")}
             label="Centimetres"
           >
-            cm
+            {t("cm")}
           </Pill>
         </div>
       </div>
@@ -282,7 +288,7 @@ export function MeasurementsPanel({
         size="lg"
         className="w-full"
       >
-        Save to Vault
+        {t("Save to Vault")}
       </DialogAction>
 
       <p className="text-caption text-text-2">
@@ -294,7 +300,7 @@ export function MeasurementsPanel({
           href={ACCOUNT_DATA_HREF}
           className="cursor-pointer px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none md:-ms-3"
         >
-          Download My Data
+          {t("Download My Data")}
         </Link>
         <Link
           href={ACCOUNT_DATA_HREF}

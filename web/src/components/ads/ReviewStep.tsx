@@ -32,6 +32,7 @@ import {
   formatDateSpan,
   formatMoneyExact,
 } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 const KIND_LABEL = { feed: "Feed Post", story: "Story" } as const;
 const AUDIENCE_LABEL = {
@@ -53,6 +54,7 @@ function submitMessage(error: unknown): string {
 }
 
 export function ReviewStep() {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const { draft, update, reset } = useAdDraft();
@@ -159,11 +161,13 @@ export function ReviewStep() {
           ]}
         />
         <section
-          aria-label="Total"
+          aria-label={t("Total")}
           className="mx-auto mt-6 flex w-full max-w-[336px] flex-col gap-3 md:mx-0 md:max-w-none"
         >
           <div className="flex items-baseline justify-between">
-            <span className="text-caption font-semibold text-text">Total</span>
+            <span className="text-caption font-semibold text-text">
+              {t("Total")}
+            </span>
             <span className="tnum font-display text-title-lg font-semibold text-text">
               {formatMoneyExact(amounts.totalMinor, draft.currency)}
             </span>

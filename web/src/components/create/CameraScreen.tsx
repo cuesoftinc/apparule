@@ -35,6 +35,7 @@ import type {
 import { readClip } from "@/lib/clip";
 import type { CreatorKind } from "@/lib/creator-limits";
 import { LIMITS } from "@/lib/creator-limits";
+import { useT } from "@/i18n/I18nProvider";
 
 type Camera = ReturnType<typeof useCamera>;
 
@@ -118,6 +119,7 @@ export function CameraScreen({
   lookTagged: boolean;
   onTagLook: () => void;
 }) {
+  const t = useT();
   const limit = LIMITS[kind];
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
@@ -335,7 +337,7 @@ export function CameraScreen({
 
             <button
               type="button"
-              aria-label="Close"
+              aria-label={t("Close")}
               onClick={onClose}
               className="absolute start-3 top-[44px] z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none"
             >
@@ -386,7 +388,7 @@ export function CameraScreen({
                   {designer ? (
                     <Tool
                       icon={Shirt}
-                      label="Tag a look"
+                      label={t("Tag a look")}
                       disabled={!ready || recording}
                       pressed={lookTagged}
                       onClick={onTagLook}
@@ -405,7 +407,7 @@ export function CameraScreen({
                   aria-hidden
                   className="size-10 animate-spin rounded-pill border-[2.5px] border-on-media border-t-transparent motion-reduce:animate-none"
                 />
-                <span>Starting the camera</span>
+                <span>{t("Starting the camera")}</span>
               </div>
             ) : null}
 
@@ -450,7 +452,7 @@ export function CameraScreen({
               <div className="flex w-full items-center justify-between px-6">
                 <button
                   type="button"
-                  aria-label="Gallery"
+                  aria-label={t("Gallery")}
                   disabled={!ready || recording}
                   onClick={() => fileInput.current?.click()}
                   className="grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
@@ -494,7 +496,7 @@ export function CameraScreen({
                 </button>
                 <button
                   type="button"
-                  aria-label="Flip camera"
+                  aria-label={t("Flip camera")}
                   disabled={!ready || recording}
                   onClick={flip}
                   className="grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"

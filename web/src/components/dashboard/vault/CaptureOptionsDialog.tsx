@@ -12,6 +12,7 @@ import {
 import { useCapability } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 export type CaptureMode = "photo-upload" | "manual-entry";
 
@@ -45,6 +46,7 @@ export function CaptureOptionsDialog({
   onOpenChange: (open: boolean) => void;
   onPick: (mode: CaptureMode) => void;
 }) {
+  const t = useT();
   // Photos are stored only through the upload gate: where the deployment
   // runs none, the photo option is not drawn and tape entry stays.
   const uploads = useCapability("uploads_images");
@@ -55,7 +57,7 @@ export function CaptureOptionsDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Take Measurements"
+      title={t("Take Measurements")}
       testId="capture-options-dialog"
     >
       {uploads ? null : (

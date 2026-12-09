@@ -19,6 +19,7 @@ import { useCreators } from "@/components/create/CreatorsProvider";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { AppPage, PageBody, PageHeader } from "../page-scaffold";
+import { useT } from "@/i18n/I18nProvider";
 
 function Section({ title }: { title: string }) {
   return (
@@ -29,6 +30,7 @@ function Section({ title }: { title: string }) {
 }
 
 export function StudioView() {
+  const t = useT();
   const router = useRouter();
   const { account, status } = useAuth();
   const creators = useCreators();
@@ -43,24 +45,24 @@ export function StudioView() {
 
   return (
     <AppPage>
-      <PageHeader title="Designer Studio" back={back} />
+      <PageHeader title={t("Designer Studio")} back={back} />
       <PageBody>
         {status === "loading" || !account ? (
           <RowsSkeleton sections={[3, 3]} />
         ) : !account.designer.enabled ? (
           <SettingsRow
             icon={Sparkles}
-            title="Become a Designer"
+            title={t("Become a Designer")}
             subtitle="Become a designer to post looks, take orders and go live."
             href="/dashboard/settings/designer"
           />
         ) : (
           <>
-            <Section title="Create" />
+            <Section title={t("Create")} />
             {photos ? (
               <SettingsRow
                 icon={Shirt}
-                title="Post a Look"
+                title={t("Post a Look")}
                 subtitle="Upload photos of a new look"
                 href="/dashboard/create"
               />
@@ -68,7 +70,7 @@ export function StudioView() {
             {reels ? (
               <SettingsRow
                 icon={SquarePlay}
-                title="Post a Reel"
+                title={t("Post a Reel")}
                 subtitle="Record or upload a short video"
                 onClick={creators.openReel}
               />
@@ -76,27 +78,27 @@ export function StudioView() {
             {live ? (
               <SettingsRow
                 icon={Radio}
-                title="Go Live"
+                title={t("Go Live")}
                 subtitle="Show a look on a live runway"
                 href="/dashboard/live/go"
               />
             ) : null}
-            <Section title="Business" />
+            <Section title={t("Business")} />
             <SettingsRow
               icon={Users}
-              title="Client Book"
+              title={t("Client Book")}
               subtitle="Your clients, their measurements and orders"
               href="/dashboard/studio/clients"
             />
             <SettingsRow
               icon={Wallet}
-              title="Earnings & Payouts"
+              title={t("Earnings & Payouts")}
               subtitle="Payouts and what is in escrow"
               href="/dashboard/earnings"
             />
             <SettingsRow
               icon={Calendar}
-              title="Shows and Events"
+              title={t("Shows and Events")}
               subtitle="Runways, fashion weeks and events"
               href="/dashboard/events"
             />

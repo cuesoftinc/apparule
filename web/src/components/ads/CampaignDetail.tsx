@@ -26,6 +26,7 @@ import { DailyChart } from "./DailyChart";
 import { SpendBar } from "./SpendBar";
 import { weekChart } from "./ad-report";
 import { formatReach, placementSummary } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -108,6 +109,7 @@ export function CampaignDetailPane({
   /** Called with the campaign after pause or resume, so the list follows. */
   onChange?: (campaign: AdCampaign) => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const { state, reload, act, acting, actionError } = useAdCampaign(
     id,
@@ -199,7 +201,7 @@ export function CampaignDetailPane({
       {header(
         canEnd ? (
           <AdsHeaderAction href={`${ADS_HOME}/${campaign.id}/end`}>
-            End
+            {t("End")}
           </AdsHeaderAction>
         ) : undefined,
       )}
@@ -262,7 +264,7 @@ export function CampaignDetailPane({
             id="details-heading"
             className="px-3 text-body font-semibold text-text md:px-0"
           >
-            Details
+            {t("Details")}
           </h2>
           <ul className="mt-2 flex flex-col md:-mx-3">
             <DetailRow

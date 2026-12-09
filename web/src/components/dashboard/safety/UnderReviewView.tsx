@@ -22,6 +22,7 @@ import { DialogAction } from "../vault/DialogAction";
 import { Bone } from "../settings/PaneParts";
 import { BannerRow } from "./BannerRow";
 import { StatePanel } from "./StatePanel";
+import { useT } from "@/i18n/I18nProvider";
 
 const STAGES = ["Submitted", "In Review", "Decision", "Done"];
 export const GUIDELINES_HREF = "https://cuesoft.gitbook.io/apparule";
@@ -47,6 +48,7 @@ function Actions({
   onBack: () => void;
   loading?: boolean;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-col items-stretch gap-[18px] pt-12 md:flex-row md:items-center md:gap-4 md:pt-8">
       <DialogAction
@@ -56,7 +58,7 @@ function Actions({
         className="w-full md:w-auto md:min-w-[240px]"
         onClick={onBack}
       >
-        Back to Profile
+        {t("Back to Profile")}
       </DialogAction>
       <a
         href={GUIDELINES_HREF}
@@ -64,7 +66,7 @@ function Actions({
         rel="noreferrer"
         className="mx-auto inline-flex h-10 cursor-pointer items-center rounded-card px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:mx-0"
       >
-        Read Community Guidelines
+        {t("Read Community Guidelines")}
       </a>
     </div>
   );
@@ -165,13 +167,14 @@ function Status({
   /** The actions, under What Happens Next. */
   children: ReactNode;
 }) {
+  const t = useT();
   const stage = STAGES[review.step - 1] ?? STAGES[1];
   return (
     <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-x-12">
       <div className="flex min-w-0 flex-col">
         <BannerRow
           tone="warn"
-          title="Your post is under review"
+          title={t("Your post is under review")}
           testId="review-banner"
           className="mt-8 md:mt-0"
         >
@@ -219,7 +222,7 @@ function Status({
       </div>
       <div className="flex min-w-0 flex-col">
         <h2 className="pt-5 text-body font-semibold text-text lg:pt-0 lg:font-display lg:text-title">
-          What Happens Next
+          {t("What Happens Next")}
         </h2>
         <ul className="flex flex-col gap-3 pt-3">
           {NEXT.map(({ icon: Icon, text }) => (
@@ -244,6 +247,7 @@ function Status({
 const PHONE_STATE = "max-md:items-stretch max-md:justify-start max-md:py-0";
 
 export function UnderReviewView({ postId }: { postId: string }) {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const { review, loading, error, forbidden, reload } = useReviewStatus(postId);
@@ -257,7 +261,7 @@ export function UnderReviewView({ postId }: { postId: string }) {
       <div data-testid="under-review" className="contents">
         <div className="flex shrink-0 flex-col max-md:-mx-3">
           <PageHeader
-            title="Under Review"
+            title={t("Under Review")}
             back={{ label: "Back to profile", onBack: toProfile }}
           />
         </div>
@@ -283,7 +287,7 @@ export function UnderReviewView({ postId }: { postId: string }) {
           <PageState className={PHONE_STATE}>
             <StatePanel
               kind="error"
-              title="Couldn’t load this review"
+              title={t("Couldn’t load this review")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={() => void reload()}

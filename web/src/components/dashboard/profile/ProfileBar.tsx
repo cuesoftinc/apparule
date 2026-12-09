@@ -11,6 +11,7 @@
 import clsx from "clsx";
 import { ChevronDown, ChevronLeft, Ellipsis, Plus } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ProfileBarProps {
   handle: string;
@@ -27,6 +28,7 @@ export function ProfileBar({
   onBack,
   onMore,
 }: ProfileBarProps) {
+  const t = useT();
   return (
     <header
       data-page-header=""
@@ -39,12 +41,16 @@ export function ProfileBar({
         )}
       >
         {own ? (
-          <IconButton aria-label="Create" onClick={onCreate}>
+          <IconButton aria-label={t("Create")} onClick={onCreate}>
             <Plus size={24} aria-hidden />
           </IconButton>
         ) : (
           // from 744 the scaffold's 40 px arrow: its glyph meets the content edge
-          <IconButton aria-label="Back" onClick={onBack} className="md:size-10">
+          <IconButton
+            aria-label={t("Back")}
+            onClick={onBack}
+            className="md:size-10"
+          >
             <ChevronLeft size={24} aria-hidden />
           </IconButton>
         )}
@@ -57,7 +63,7 @@ export function ProfileBar({
       </h1>
       <div className="flex h-11 w-11 items-center justify-end md:order-4 md:w-auto">
         {onMore ? (
-          <IconButton aria-label="More" onClick={onMore}>
+          <IconButton aria-label={t("More")} onClick={onMore}>
             <Ellipsis size={24} aria-hidden />
           </IconButton>
         ) : null}

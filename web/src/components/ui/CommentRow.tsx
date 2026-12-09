@@ -11,6 +11,7 @@ import { Heart } from "lucide-react";
 import type { Comment } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface CommentRowProps {
   comment: Comment;
@@ -33,6 +34,7 @@ export function CommentRow({
   onReply,
   className,
 }: CommentRowProps) {
+  const t = useT();
   return (
     <div
       data-posting={posting || undefined}
@@ -79,7 +81,7 @@ export function CommentRow({
         </p>
         <div className="mt-1 flex items-center gap-4 text-micro text-text-2">
           {posting ? (
-            <span>Posting…</span>
+            <span>{t("Posting…")}</span>
           ) : (
             <>
               <time dateTime={comment.created_at}>
@@ -94,7 +96,7 @@ export function CommentRow({
                   onClick={onReply}
                   className="font-semibold"
                 >
-                  Reply
+                  {t("Reply")}
                 </button>
               ) : null}
             </>

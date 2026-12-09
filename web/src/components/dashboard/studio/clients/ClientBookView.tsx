@@ -25,8 +25,10 @@ import {
 import { ClientFormDialog } from "./ClientFormDialog";
 import { ClientRow, ClientRowsSkeleton } from "./ClientRow";
 import { SORT_OPTIONS } from "./client-book-data";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ClientBookView() {
+  const t = useT();
   const router = useRouter();
   const { account, status } = useAuth();
   const list = useClientList();
@@ -56,7 +58,7 @@ export function ClientBookView() {
       onClick={() => setAdding(true)}
       data-testid="add-client"
     >
-      <Plus size={16} aria-hidden /> Add Client
+      <Plus size={16} aria-hidden /> {t("Add Client")}
     </Button>
   );
 
@@ -64,7 +66,7 @@ export function ClientBookView() {
     <ClientFormDialog
       open
       onOpenChange={setAdding}
-      title="Add Client"
+      title={t("Add Client")}
       actionLabel="Add Client"
       onSave={async (input) => {
         const created = await clientsRepo.create(input);
@@ -76,11 +78,11 @@ export function ClientBookView() {
   if (status !== "loading" && account && !account.designer.enabled) {
     return (
       <AppPage className="px-4">
-        <PageHeader title="Client Book" back={back} />
+        <PageHeader title={t("Client Book")} back={back} />
         <PageState>
           <EmptyState
             context="profile"
-            title="Designers Only"
+            title={t("Designers Only")}
             line="Become a designer to keep a client book."
             ctaLabel="Become a Designer"
             onCta={() => router.push("/dashboard/settings/designer")}
@@ -92,13 +94,13 @@ export function ClientBookView() {
 
   return (
     <AppPage>
-      <PageHeader title="Client Book" back={back} actions={addButton} />
+      <PageHeader title={t("Client Book")} back={back} actions={addButton} />
       <PageToolbar className="gap-3 px-4 md:px-0">
         <div className="flex w-full flex-col gap-3 md:flex-row md:items-center">
           <Input
             kind="search"
             aria-label="Search clients"
-            placeholder="Search by name or contact"
+            placeholder={t("Search by name or contact")}
             value={list.query}
             onChange={(e) => list.setQuery(e.target.value)}
             className="md:w-[320px]"
@@ -122,7 +124,7 @@ export function ClientBookView() {
       ) : list.error ? (
         <PageState>
           <ErrorState
-            title="Couldn’t load your clients"
+            title={t("Couldn’t load your clients")}
             onRetry={() => list.reload()}
           />
         </PageState>
@@ -131,7 +133,7 @@ export function ClientBookView() {
           {list.searching ? (
             <EmptyState
               context="explore"
-              title="No Clients Found"
+              title={t("No Clients Found")}
               line="No client matches that search."
               ctaLabel="Clear Search"
               onCta={() => list.setQuery("")}
@@ -140,7 +142,7 @@ export function ClientBookView() {
             <EmptyState
               context="profile"
               icon={UserRound}
-              title="No Clients Yet"
+              title={t("No Clients Yet")}
               line="Add the people you sew for, with their phone and measurements."
               ctaLabel="Add Client"
               onCta={() => setAdding(true)}

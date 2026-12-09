@@ -21,6 +21,7 @@ import {
   PaneHeader,
   PANE_FORM,
 } from "./PaneParts";
+import { useT } from "@/i18n/I18nProvider";
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
 
@@ -68,6 +69,7 @@ export function DeleteAccountView({
   deleting: boolean;
   onKeep: () => void;
 }) {
+  const t = useT();
   const auth = useAuth();
   const router = useRouter();
   const [step, setStep] = useState<"review" | "confirm">("review");
@@ -88,12 +90,12 @@ export function DeleteAccountView({
 
   return (
     <section
-      aria-label="Delete Account"
+      aria-label={t("Delete Account")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="delete-pane"
     >
       <PaneHeader
-        title="Delete Account"
+        title={t("Delete Account")}
         onBack={() => (step === "confirm" ? setStep("review") : onKeep())}
       />
       {loadFailed ? (
@@ -101,7 +103,7 @@ export function DeleteAccountView({
           <PaneError title="Couldn't load your account" onRetry={onReload} />
           <div className="px-4 pb-8">
             <Button kind="quiet" className="w-full" onClick={onKeep}>
-              Keep My Account
+              {t("Keep My Account")}
             </Button>
           </div>
         </>
@@ -113,11 +115,12 @@ export function DeleteAccountView({
           )}
         >
           <p className="text-body-lg text-text-2">
-            Your account is deleted after 30 days, and signing in before then
-            cancels it.
+            {t(
+              "Your account is deleted after 30 days, and signing in before then cancels it.",
+            )}
           </p>
           <h2 className="pt-1 text-caption font-semibold text-text-2">
-            What Gets Deleted
+            {t("What Gets Deleted")}
           </h2>
           {loading ? (
             <ul
@@ -151,14 +154,14 @@ export function DeleteAccountView({
             </ul>
           )}
           <h2 className="pt-1 text-caption font-semibold text-text-2">
-            What Is Kept
+            {t("What Is Kept")}
           </h2>
           <p className="text-caption text-text-2">{KEPT_NOTE}</p>
           <Link
             href={`${DELETE_ACCOUNT_PATH}#${KEPT_ANCHOR}`}
             className="cursor-pointer self-start text-caption font-semibold text-link hover:underline"
           >
-            Read the Account Deletion Page
+            {t("Read the Account Deletion Page")}
           </Link>
           {/* Under 744 the actions rest at the pane foot; from 744 they sit
               12 px under the content, as every Settings form's action does. */}
@@ -170,10 +173,10 @@ export function DeleteAccountView({
               onClick={() => setStep("confirm")}
               data-testid="delete-my-account"
             >
-              Delete My Account
+              {t("Delete My Account")}
             </Button>
             <Button kind="quiet" className="w-full" onClick={onKeep}>
-              Keep My Account
+              {t("Keep My Account")}
             </Button>
           </div>
         </div>
@@ -189,11 +192,12 @@ export function DeleteAccountView({
           }}
         >
           <p className="text-body-lg text-text-2">
-            Are you sure? Type DELETE below to confirm. You will be signed out
-            everywhere.
+            {t(
+              "Are you sure? Type DELETE below to confirm. You will be signed out everywhere.",
+            )}
           </p>
           <LineField
-            label="Confirmation"
+            label={t("Confirmation")}
             helper={
               failed ? undefined : "You have 30 days to change your mind."
             }
@@ -224,7 +228,8 @@ export function DeleteAccountView({
               className="flex flex-col items-center gap-2 py-4 text-body text-text-2"
             >
               <Spinner size={28} kind="gradient" />
-              Deleting your account
+
+              {t("Deleting your account")}
             </div>
           ) : null}
           <div className="mt-auto flex flex-col gap-3 pt-10 md:mt-0 md:pt-0">
@@ -236,7 +241,7 @@ export function DeleteAccountView({
               className="w-full"
               data-testid="confirm-delete-all"
             >
-              Delete My Account
+              {t("Delete My Account")}
             </Button>
             <Button
               type="button"
@@ -244,7 +249,7 @@ export function DeleteAccountView({
               className="w-full"
               onClick={onKeep}
             >
-              Keep My Account
+              {t("Keep My Account")}
             </Button>
           </div>
         </form>

@@ -13,11 +13,13 @@ import { ReceiptChipsSkeleton, ReceiptsSkeleton } from "./AdsSkeleton";
 import { ChoiceChip } from "./ChoiceChip";
 import { ReceiptRow, ReceiptTableHead } from "./ReceiptRow";
 import { CURRENCY_NAMES } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 const ADS_HOME = "/dashboard/ads";
 const ALL = "all";
 
 export function AdReceiptsScreen() {
+  const t = useT();
   const { state, reload } = useAdReceipts();
   const [currency, setCurrency] = useState<string>(ALL);
   const page = {
@@ -100,7 +102,7 @@ export function AdReceiptsScreen() {
           className="mt-2 flex flex-wrap gap-2 px-3 md:mt-0 md:px-0"
         >
           <ChoiceChip
-            label="All"
+            label={t("All")}
             selected={currency === ALL}
             onClick={() => setCurrency(ALL)}
           />

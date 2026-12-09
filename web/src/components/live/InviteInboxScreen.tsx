@@ -14,6 +14,7 @@ import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
 import clsx from "clsx";
+import { useT } from "@/i18n/I18nProvider";
 
 const HOME = "/dashboard/events";
 
@@ -35,6 +36,7 @@ function InviteSkeleton() {
 }
 
 export function InviteInboxScreen() {
+  const t = useT();
   const { account } = useAuth();
   const invites = useMyInvites();
   const status = invites.state.status;
@@ -49,7 +51,7 @@ export function InviteInboxScreen() {
           className="flex flex-1 flex-col"
         >
           <LivePageHeader
-            title="Event Invites"
+            title={t("Event Invites")}
             back={{ label: "Back to events", href: HOME }}
           />
           <LiveState>
@@ -76,7 +78,7 @@ export function InviteInboxScreen() {
         className="flex min-h-0 flex-1 flex-col"
       >
         <LivePageHeader
-          title="Event Invites"
+          title={t("Event Invites")}
           back={{ label: "Back to events", href: HOME }}
         />
         <div className="px-4 pb-10 md:mt-2 md:px-0 md:pb-0">
@@ -140,13 +142,13 @@ export function InviteInboxScreen() {
                         disabled={invites.busy === invite.id}
                         onClick={() => void invites.accept(invite.id)}
                       >
-                        Accept
+                        {t("Accept")}
                       </PillButton>
                       <PillButton
                         disabled={invites.busy === invite.id}
                         onClick={() => void invites.decline(invite.id)}
                       >
-                        Decline
+                        {t("Decline")}
                       </PillButton>
                     </div>
                   </article>

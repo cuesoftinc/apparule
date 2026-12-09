@@ -24,6 +24,7 @@ import {
   RoomDialog,
   RoomMedia,
 } from "./LiveRoom";
+import { useT } from "@/i18n/I18nProvider";
 
 function EndedRedirect({ to }: { to: string }) {
   const router = useRouter();
@@ -35,6 +36,7 @@ const CONTROL =
   "grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none";
 
 export function BroadcastScreen({ id }: { id: string }) {
+  const t = useT();
   const router = useRouter();
   const { state, end, retry } = useBroadcast(id);
   const camera = useCameraPreview();
@@ -49,7 +51,7 @@ export function BroadcastScreen({ id }: { id: string }) {
     return (
       <LiveColumn testId="broadcast-denied" state="denied">
         <AdsHeader
-          title="Go Live"
+          title={t("Go Live")}
           backHref="/dashboard/live"
           backLabel="Back to runways"
         />
@@ -58,7 +60,7 @@ export function BroadcastScreen({ id }: { id: string }) {
           kind="denied"
           icon={Radio}
           className="my-auto"
-          title="Live is for designers and organisers"
+          title={t("Live is for designers and organisers")}
           body="Designer and organiser accounts aged 18 and over can go live. You can still watch and comment."
           actionLabel="Browse Runways"
           actionHref="/dashboard/live"
@@ -90,11 +92,11 @@ export function BroadcastScreen({ id }: { id: string }) {
                   onClick={retry}
                   className="self-start"
                 >
-                  Try Again
+                  {t("Try Again")}
                 </Button>
               </div>
             ) : (
-              <RoomBanner>Connecting to the live…</RoomBanner>
+              <RoomBanner>{t("Connecting to the live…")}</RoomBanner>
             )}
           </div>
         ) : (
@@ -137,8 +139,9 @@ export function BroadcastScreen({ id }: { id: string }) {
                 data-testid="broadcast-empty"
                 className="absolute inset-x-4 bottom-[100px] z-10 text-caption text-on-media"
               >
-                Comments from viewers appear here. Share your live to get people
-                watching.
+                {t(
+                  "Comments from viewers appear here. Share your live to get people watching.",
+                )}
               </p>
             ) : (
               <RoomComments
@@ -154,7 +157,7 @@ export function BroadcastScreen({ id }: { id: string }) {
             >
               <button
                 type="button"
-                aria-label="Flip camera"
+                aria-label={t("Flip camera")}
                 onClick={camera.flip}
                 className={CONTROL}
               >
@@ -196,7 +199,7 @@ export function BroadcastScreen({ id }: { id: string }) {
                 onClick={() => setConfirming(true)}
                 className="h-[42px] w-[85px] cursor-pointer rounded-xl border border-on-media-soft bg-immersive text-body font-bold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
               >
-                End
+                {t("End")}
               </button>
             </div>
           </>
@@ -234,10 +237,10 @@ export function BroadcastScreen({ id }: { id: string }) {
               }
             }}
           >
-            End Live
+            {t("End Live")}
           </Button>
           <Button kind="tonal" onClick={() => setConfirming(false)}>
-            Keep Going
+            {t("Keep Going")}
           </Button>
         </div>
       </Sheet>

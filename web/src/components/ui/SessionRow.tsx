@@ -10,6 +10,7 @@ import { freshnessOf } from "@/models";
 import { formatCm } from "@/lib/format";
 import { humanizeMeasureName } from "./ManualMeasureRow";
 import { StatusPill } from "./StatusPill";
+import { useT } from "@/i18n/I18nProvider";
 
 export type SessionRowContext = "history" | "picker";
 
@@ -42,6 +43,7 @@ export function SessionRow({
   onExport,
   className,
 }: SessionRowProps) {
+  const t = useT();
   const freshness = freshnessOf(session.created_at);
   const values = session.measurements
     .slice(0, 3)
@@ -141,7 +143,7 @@ export function SessionRow({
             onClick={() => onExport("csv")}
             className="text-caption font-semibold text-link"
           >
-            CSV
+            {t("CSV")}
           </button>
           <span aria-hidden className="text-caption text-text-2">
             ·
@@ -152,7 +154,7 @@ export function SessionRow({
             onClick={() => onExport("pdf")}
             className="text-caption font-semibold text-link"
           >
-            PDF
+            {t("PDF")}
           </button>
         </span>
       ) : null}

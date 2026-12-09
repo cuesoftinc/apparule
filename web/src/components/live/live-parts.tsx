@@ -27,6 +27,7 @@ import {
   weekHasShows,
   weekLine,
 } from "./live-format";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The centred 648 px column of the single-purpose screens. */
 export function LiveColumn({
@@ -151,6 +152,7 @@ type TileSource =
 
 /** A stream as a 3:4 tile: badge and count over the still, host and title under it. */
 export function LiveTile({ source }: { source: TileSource }) {
+  const t = useT();
   const host =
     source.kind === "replay" ? source.replay.designer : source.stream.host;
   const title =
@@ -199,7 +201,7 @@ export function LiveTile({ source }: { source: TileSource }) {
         ) : null}
         {source.kind === "replay" ? (
           <span className={clsx(PILL, "bg-media-pill font-semibold")}>
-            Replay
+            {t("Replay")}
           </span>
         ) : null}
         {source.kind === "live" ? (
@@ -501,9 +503,10 @@ export function FashionWeekCard({
   tall?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const viewShows = (
     <>
-      View Shows
+      {t("View Shows")}
       <ChevronRight size={14} aria-hidden />
     </>
   );

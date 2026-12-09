@@ -9,6 +9,7 @@ import { Camera, Radio, Shirt, Video, type LucideIcon } from "lucide-react";
 import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
+import { useT } from "@/i18n/I18nProvider";
 
 export type CreateChoice = "story" | "look" | "reel" | "live";
 
@@ -36,6 +37,7 @@ export function CreateMenu({
   onChoose: (choice: CreateChoice) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const list = useRef<HTMLDivElement>(null);
   const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
   const header = anchor?.closest("header") != null;
@@ -91,7 +93,7 @@ export function CreateMenu({
           <div
             ref={list}
             role="menu"
-            aria-label="Create"
+            aria-label={t("Create")}
             onKeyDown={onKeyDown}
             data-testid="create-menu"
           >

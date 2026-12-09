@@ -10,6 +10,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/Switch";
 import type { FashionWeek, Venue } from "@/models/entities/live";
 import { weekLine } from "./live-format";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface Place {
   online: boolean;
@@ -34,6 +35,7 @@ function PlaceForm({
   initial: Place;
   onApply: (place: Place) => void;
 }) {
+  const t = useT();
   const [online, setOnline] = useState(initial.online);
   const [venue, setVenue] = useState(initial.venue);
   // A venue needs its name, city and country, as the API does.
@@ -65,19 +67,19 @@ function PlaceForm({
             onChange={(e) => setVenue({ ...venue, name: e.target.value })}
           />
           <LineInput
-            label="City"
+            label={t("City")}
             value={venue.city}
             onChange={(e) => setVenue({ ...venue, city: e.target.value })}
           />
           <LineInput
-            label="Country"
+            label={t("Country")}
             value={venue.country}
             onChange={(e) => setVenue({ ...venue, country: e.target.value })}
           />
         </>
       )}
       <Button type="submit" className="mt-2 w-full" disabled={!ready}>
-        Done
+        {t("Done")}
       </Button>
     </form>
   );
@@ -94,8 +96,14 @@ export function PlaceDialog({
   value: Place;
   onApply: (place: Place) => void;
 }) {
+  const t = useT();
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Location" centered>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("Location")}
+      centered
+    >
       {open ? (
         <PlaceForm
           initial={value}
@@ -123,6 +131,7 @@ export function FashionWeekDialog({
   value: string | null;
   onSelect: (slug: string | null) => void;
 }) {
+  const t = useT();
   const rows: { slug: string | null; title: string; line?: string }[] = [
     { slug: null, title: "None" },
     ...weeks.map((w) => ({ slug: w.slug, title: w.name, line: weekLine(w) })),
@@ -131,7 +140,7 @@ export function FashionWeekDialog({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Fashion Week"
+      title={t("Fashion Week")}
       centered
     >
       <ul role="radiogroup" aria-label="Fashion week" className="flex flex-col">

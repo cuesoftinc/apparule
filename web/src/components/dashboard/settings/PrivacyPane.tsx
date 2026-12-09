@@ -14,6 +14,7 @@ import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
+import { useT } from "@/i18n/I18nProvider";
 
 const DAY = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -45,6 +46,7 @@ export function historyRows(
 }
 
 export function PrivacyPane() {
+  const t = useT();
   const { account, consent, loading, error, reload, setPrivacyPref } =
     useSettingsData();
   const router = useRouter();
@@ -57,12 +59,12 @@ export function PrivacyPane() {
 
   return (
     <section
-      aria-label="Privacy and Consent"
+      aria-label={t("Privacy and Consent")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="privacy-pane"
     >
       <PaneHeader
-        title="Privacy and Consent"
+        title={t("Privacy and Consent")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
@@ -101,7 +103,7 @@ export function PrivacyPane() {
             }
           />
           <BlockedAccountsSection />
-          <SectionHead>Consent History</SectionHead>
+          <SectionHead>{t("Consent History")}</SectionHead>
           {history.length === 0 ? (
             <p className="px-4 py-2 text-body text-text-2">
               No consent records yet.

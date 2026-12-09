@@ -15,6 +15,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { rememberReturnPath, safeReturnPath } from "@/lib/return-path";
 import { GoogleG } from "@/components/icons/GoogleG";
 import { Spinner } from "@/components/ui/Spinner";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface GoogleAuthButtonProps {
   disabled?: boolean;
@@ -28,6 +29,7 @@ export function GoogleAuthButton({
   redirectTo = "/dashboard",
   className,
 }: GoogleAuthButtonProps) {
+  const t = useT();
   const router = useRouter();
   const { signInWithGoogle } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -73,7 +75,7 @@ export function GoogleAuthButton({
         {loading ? (
           <Spinner size={20} kind="neutral" />
         ) : (
-          <span>Continue with Google</span>
+          <span>{t("Continue with Google")}</span>
         )}
       </button>
       {notice ? (

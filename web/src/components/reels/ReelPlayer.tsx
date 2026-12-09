@@ -36,6 +36,7 @@ import { formatMoney } from "@/lib/format";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
 import styles from "./reels.module.css";
 import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
+import { useT } from "@/i18n/I18nProvider";
 
 const TABS: { key: ReelsTab; label: string }[] = [
   { key: "reels", label: "Reels" },
@@ -74,6 +75,7 @@ export interface ReelHeaderProps {
 }
 
 export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
+  const t = useT();
   const { openCreate } = useShellChrome();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -91,7 +93,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
         {showCreate ? (
           <button
             type="button"
-            aria-label="Create"
+            aria-label={t("Create")}
             aria-haspopup="menu"
             onClick={(event) => openCreate(event.currentTarget)}
             className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
@@ -102,7 +104,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
       </div>
       <div
         role="tablist"
-        aria-label="Reels"
+        aria-label={t("Reels")}
         onKeyDown={onTabKey}
         className="flex items-center gap-3"
       >
@@ -180,6 +182,7 @@ export function ReelPlayer({
   rail,
   notice,
 }: ReelPlayerProps) {
+  const t = useT();
   const reduced = usePrefersReducedMotion();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -389,7 +392,8 @@ export function ReelPlayer({
               className="inline-flex h-9 items-center gap-2 rounded-pill bg-media-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35"
             >
               <RotateCw size={14} />
-              Retry
+
+              {t("Retry")}
             </button>
           </div>
         ) : null}
@@ -479,7 +483,7 @@ export function ReelPlayer({
                   onClick={() => setExpanded(true)}
                   className="font-medium hover:underline"
                 >
-                  more
+                  {t("more")}
                 </button>
               </>
             ) : null}
@@ -495,7 +499,7 @@ export function ReelPlayer({
 
       <div
         role="progressbar"
-        aria-label="Playback position"
+        aria-label={t("Playback position")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}

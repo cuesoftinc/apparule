@@ -7,6 +7,7 @@ import { CircleAlert, Play } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import type { ReelsTab } from "@/models/entities/reel";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ReelsLoading() {
   const bone =
@@ -69,6 +70,7 @@ export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
 }
 
 export function ReelsError({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
   return (
     <div
       role="alert"
@@ -78,13 +80,13 @@ export function ReelsError({ onRetry }: { onRetry: () => void }) {
         <CircleAlert size={26} />
       </span>
       <h2 className="font-display text-[18px] font-medium leading-[22px]">
-        Couldn’t load Reels
+        {t("Couldn’t load Reels")}
       </h2>
       <p className="max-w-[280px] text-body leading-[21px] text-on-media-soft">
-        Check your connection and try again.
+        {t("Check your connection and try again.")}
       </p>
       <Button onClick={onRetry} className="w-40">
-        Try Again
+        {t("Try Again")}
       </Button>
     </div>
   );

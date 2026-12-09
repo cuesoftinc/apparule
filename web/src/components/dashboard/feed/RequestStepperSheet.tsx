@@ -46,6 +46,7 @@ import {
   lineInputClass,
 } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
+import { useT } from "@/i18n/I18nProvider";
 
 const STEPS = ["Measurements", "Delivery and notes", "Review"];
 const STEP_TITLES = [
@@ -95,6 +96,7 @@ export function RequestStepperSheet({
   post,
   onOpenChange,
 }: RequestStepperSheetProps) {
+  const t = useT();
   const { account } = useAuth();
   const location = account?.profile_location;
   const stepper = useRequestStepper(post, {
@@ -187,7 +189,7 @@ export function RequestStepperSheet({
             <Check size={24} />
           </span>
           <h3 className="font-display text-body-lg font-bold text-text">
-            Request sent
+            {t("Request sent")}
           </h3>
           <p className="max-w-sm text-body text-text-2">
             {createdOrder.designer.username} has your measurements for order #
@@ -197,7 +199,7 @@ export function RequestStepperSheet({
             href={`/dashboard/orders/${createdOrder.id}`}
             className="inline-flex h-10 cursor-pointer items-center justify-center rounded-card bg-raised px-5 text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
           >
-            View Order
+            {t("View Order")}
           </Link>
         </section>
       ) : (
@@ -234,13 +236,13 @@ export function RequestStepperSheet({
                   {STEP_TITLES[0]}
                 </span>
                 <span className="mt-1 block text-body text-text-2">
-                  Choose the measurements the designer will use.
+                  {t("Choose the measurements the designer will use.")}
                 </span>
               </legend>
               {staleWarning ? (
                 <NoticeRow
                   icon="alert"
-                  title="This snapshot is over 90 days old"
+                  title={t("This snapshot is over 90 days old")}
                   line="Your fit may have changed. A new scan gives the best result."
                   className="-mx-4"
                 />
@@ -367,13 +369,13 @@ export function RequestStepperSheet({
                 {details.notes ? (
                   <SettingsRow
                     icon={StickyNote}
-                    title="Notes"
+                    title={t("Notes")}
                     subtitle={details.notes}
                   />
                 ) : null}
                 <SettingsRow
                   icon={CreditCard}
-                  title="Budget"
+                  title={t("Budget")}
                   subtitle={
                     details.budgetCents !== null
                       ? formatMoney(details.budgetCents, post.currency)
@@ -396,7 +398,7 @@ export function RequestStepperSheet({
                 className="w-full"
                 onClick={() => router.push("/dashboard/orders")}
               >
-                View Orders
+                {t("View Orders")}
               </Button>
             ) : step < 2 ? (
               <Button
@@ -405,7 +407,7 @@ export function RequestStepperSheet({
                 disabled={!canContinue}
                 onClick={next}
               >
-                Continue
+                {t("Continue")}
               </Button>
             ) : (
               <Button
@@ -475,6 +477,7 @@ function DeliveryStep({
   budgetWarning: boolean;
   turnaroundWarning: boolean;
 }) {
+  const t = useT();
   // The fields the last order did not fill stay on the form while typing.
   const [extra] = useState(() =>
     EXTRA_DELIVERY.filter(({ key }) => !details.delivery[key]),
@@ -488,7 +491,7 @@ function DeliveryStep({
       </h3>
       {look.fabrics.length > 0 ? (
         <ChoiceRow
-          label="Fabric"
+          label={t("Fabric")}
           options={look.fabrics}
           value={details.fabric}
           onPick={(v) => setDetail("fabric", v)}
@@ -496,17 +499,17 @@ function DeliveryStep({
       ) : null}
       {look.colours.length > 0 ? (
         <ChoiceRow
-          label="Colour"
+          label={t("Colour")}
           options={look.colours}
           value={details.colour}
           onPick={(v) => setDetail("colour", v)}
         />
       ) : null}
-      <LineField label="Recipient Name">
+      <LineField label={t("Recipient Name")}>
         {({ id }) => (
           <input
             id={id}
-            placeholder="Full name"
+            placeholder={t("Full name")}
             autoComplete="name"
             value={details.delivery.recipient_name ?? ""}
             onChange={(e) => setAddress("recipient_name", e.target.value)}
@@ -514,11 +517,11 @@ function DeliveryStep({
           />
         )}
       </LineField>
-      <LineField label="Address">
+      <LineField label={t("Address")}>
         {({ id }) => (
           <input
             id={id}
-            placeholder="Street address"
+            placeholder={t("Street address")}
             autoComplete="street-address"
             value={details.delivery.line1 ?? ""}
             onChange={(e) => setAddress("line1", e.target.value)}
@@ -526,11 +529,11 @@ function DeliveryStep({
           />
         )}
       </LineField>
-      <LineField label="City">
+      <LineField label={t("City")}>
         {({ id }) => (
           <input
             id={id}
-            placeholder="City"
+            placeholder={t("City")}
             autoComplete="address-level2"
             value={details.delivery.city ?? ""}
             onChange={(e) => setAddress("city", e.target.value)}
@@ -552,7 +555,7 @@ function DeliveryStep({
         </LineField>
       ))}
       <LineField
-        label="Budget"
+        label={t("Budget")}
         helper={
           post.base_price_cents !== null
             ? `Designer's base price is ${formatMoney(post.base_price_cents, post.currency)}`
@@ -613,12 +616,12 @@ function DeliveryStep({
         />
       ) : null}
       <div className="flex flex-col">
-        <p className="text-micro text-text-2">Optional</p>
-        <LineField label="Notes">
+        <p className="text-micro text-text-2">{t("Optional")}</p>
+        <LineField label={t("Notes")}>
           {({ id }) => (
             <input
               id={id}
-              placeholder="Anything the designer should know"
+              placeholder={t("Anything the designer should know")}
               maxLength={500}
               value={details.notes}
               onChange={(e) => setDetail("notes", e.target.value)}

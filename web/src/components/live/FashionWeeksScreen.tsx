@@ -33,6 +33,7 @@ import {
   LiveState,
   SPLIT_LIST,
 } from "./live-page";
+import { useT } from "@/i18n/I18nProvider";
 
 const HOME = "/dashboard/fashion-weeks";
 
@@ -137,6 +138,7 @@ function WeekPane({
   /** The week's own route: its title row is the page's under 880. */
   own: boolean;
 }) {
+  const t = useT();
   const [tab, setTab] = useState<"runways" | "events">("runways");
   const runwaysRef = useRef<HTMLElement>(null);
   const eventsRef = useRef<HTMLElement>(null);
@@ -162,7 +164,7 @@ function WeekPane({
     >
       {own ? (
         <ItemTitleRow
-          title="Fashion Week"
+          title={t("Fashion Week")}
           back={{ label: "Back to fashion weeks", href: HOME }}
         />
       ) : null}
@@ -204,7 +206,7 @@ function WeekPane({
               kind="empty"
               icon={Calendar}
               className="mt-16 md:my-auto"
-              title="No runways or events yet"
+              title={t("No runways or events yet")}
               body="Designers add their shows here as the dates get closer."
               actionLabel="Browse Events"
               actionHref="/dashboard/events"
@@ -213,23 +215,23 @@ function WeekPane({
             <>
               <div role="group" aria-label="Show" className="mt-4 flex gap-2">
                 <ChoiceChip
-                  label="Runways"
+                  label={t("Runways")}
                   selected={tab === "runways"}
                   onClick={() => go("runways")}
                 />
                 <ChoiceChip
-                  label="Events"
+                  label={t("Events")}
                   selected={tab === "events"}
                   onClick={() => go("events")}
                 />
               </div>
               <section
                 ref={runwaysRef}
-                aria-label="Runways"
+                aria-label={t("Runways")}
                 className="scroll-mt-4"
               >
                 {week.runways && week.runways.length > 0 ? (
-                  <TileGrid label="Runways">
+                  <TileGrid label={t("Runways")}>
                     {week.runways.map((s) => (
                       <div role="listitem" key={s.id}>
                         <LiveTile source={{ kind: "upcoming", stream: s }} />
@@ -244,11 +246,11 @@ function WeekPane({
               </section>
               <section
                 ref={eventsRef}
-                aria-label="Events"
+                aria-label={t("Events")}
                 className="scroll-mt-4"
               >
                 <SectionHead
-                  title="Events"
+                  title={t("Events")}
                   actionLabel="See All"
                   href={`/dashboard/events?week=${week.slug}`}
                 />
@@ -261,7 +263,7 @@ function WeekPane({
                       week.events.length > 1 &&
                         "md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex xl:grid",
                     )}
-                    aria-label="Events"
+                    aria-label={t("Events")}
                   >
                     {week.events.map((event) => (
                       <li key={event.id}>
@@ -274,7 +276,7 @@ function WeekPane({
                   </ul>
                 ) : (
                   <p className="px-1 py-8 text-center text-body text-text-2">
-                    No events yet
+                    {t("No events yet")}
                   </p>
                 )}
               </section>
@@ -291,6 +293,7 @@ export function FashionWeeksScreen({
 }: {
   selectedSlug?: string;
 }) {
+  const t = useT();
   const list = useFashionWeeks();
   const [filter, setFilter] = useState<WeekFilter>("all");
   const status = list.state.status;
@@ -328,7 +331,7 @@ export function FashionWeeksScreen({
           )}
         >
           <LivePageHeader
-            title="Fashion Weeks"
+            title={t("Fashion Weeks")}
             back={{ label: "Back to runways", href: "/dashboard/live" }}
           />
           {chips ? (
@@ -360,7 +363,7 @@ export function FashionWeeksScreen({
               bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Calendar}
-              title="No fashion weeks listed yet"
+              title={t("No fashion weeks listed yet")}
               body="We are adding Nigerian and African fashion weeks. Check back soon."
               actionLabel="Browse Events"
               actionHref="/dashboard/events"

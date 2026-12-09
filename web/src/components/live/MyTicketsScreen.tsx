@@ -15,6 +15,7 @@ import { formatDayYear } from "./live-format";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 const HOME = "/dashboard/events";
 
@@ -32,6 +33,7 @@ function TicketSkeleton() {
 }
 
 export function MyTicketsScreen() {
+  const t = useT();
   const tickets = useMyTickets();
   const { showToast } = useToasts();
   const status = tickets.state.status;
@@ -45,7 +47,7 @@ export function MyTicketsScreen() {
         className="flex min-h-0 flex-1 flex-col"
       >
         <LivePageHeader
-          title="My Tickets"
+          title={t("My Tickets")}
           back={{ label: "Back to events", href: HOME }}
         />
         <div className="px-4 pb-10 md:mt-2 md:px-0 md:pb-0">
@@ -81,14 +83,14 @@ export function MyTicketsScreen() {
               kind="empty"
               icon={Ticket}
               className="mt-16"
-              title="No tickets yet"
+              title={t("No tickets yet")}
               body="Tickets you buy for an event show here with their codes."
               actionLabel="Browse Events"
               actionHref={HOME}
             />
           ) : null}
           {rows.length > 0 ? (
-            <TileGrid label="Tickets">
+            <TileGrid label={t("Tickets")}>
               {rows.map(({ ticket, event }) => (
                 <div role="listitem" key={ticket.id}>
                   <article data-testid="my-ticket" className="min-w-0">
@@ -114,7 +116,7 @@ export function MyTicketsScreen() {
                           });
                         }}
                       >
-                        Copy
+                        {t("Copy")}
                       </PillButton>
                     </div>
                   </article>

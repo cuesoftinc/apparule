@@ -28,6 +28,7 @@ import {
 } from "@/controllers/use-create-conversation";
 import { Face, RoundButton } from "./parts";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
+import { useT } from "@/i18n/I18nProvider";
 
 export type PeopleMode = "message" | "group" | "add";
 
@@ -124,6 +125,7 @@ export function PeopleDialog({
   current = [],
   onCreated,
 }: PeopleDialogProps) {
+  const t = useT();
   const [mode, setMode] = useState<PeopleMode>(initialMode);
   const [selected, setSelected] = useState<Recipient[]>([]);
   const [query, setQuery] = useState("");
@@ -220,7 +222,7 @@ export function PeopleDialog({
           <header className="flex h-11 shrink-0 items-center justify-between">
             {backToMessage ? (
               <RoundButton
-                label="Back"
+                label={t("Back")}
                 className="-ms-1"
                 onClick={() => setMode("message")}
               >
@@ -230,14 +232,14 @@ export function PeopleDialog({
               <span className="-ms-1 flex">
                 {/* the phone's sheet arrow; from 744 a modal closes with X */}
                 <RoundButton
-                  label="Back"
+                  label={t("Back")}
                   className="md:hidden"
                   onClick={() => close(false)}
                 >
                   <ChevronLeft size={24} aria-hidden />
                 </RoundButton>
                 <RoundButton
-                  label="Close"
+                  label={t("Close")}
                   className="max-md:hidden"
                   onClick={() => close(false)}
                 >
@@ -269,7 +271,7 @@ export function PeopleDialog({
           ) : status === "limited" ? (
             <div className="flex flex-1 items-center justify-center">
               <Notice
-                title="You can only add people you follow"
+                title={t("You can only add people you follow")}
                 body="Accounts under 18 can add only people they follow."
                 action={
                   <Button
@@ -278,7 +280,7 @@ export function PeopleDialog({
                     className="mt-1"
                     onClick={reset}
                   >
-                    Back
+                    {t("Back")}
                   </Button>
                 }
               />
@@ -299,7 +301,7 @@ export function PeopleDialog({
                     className="mt-1"
                     onClick={() => void submit()}
                   >
-                    Try Again
+                    {t("Try Again")}
                   </Button>
                 }
               />
@@ -312,7 +314,7 @@ export function PeopleDialog({
                     htmlFor="group-name"
                     className="text-micro font-semibold text-text"
                   >
-                    Group Name
+                    {t("Group Name")}
                   </label>
                   <input
                     id="group-name"
@@ -330,7 +332,7 @@ export function PeopleDialog({
               {mode === "message" || selected.length > 0 ? (
                 <div className="flex shrink-0 flex-wrap items-center gap-2 pb-2 pt-3">
                   {mode === "message" ? (
-                    <span className="text-body text-text-2">To</span>
+                    <span className="text-body text-text-2">{t("To")}</span>
                   ) : null}
                   {selected.map((s) => (
                     <Chip
@@ -355,7 +357,7 @@ export function PeopleDialog({
                   placeholder={
                     group ? "Add people you follow" : "Search people"
                   }
-                  aria-label="Search people"
+                  aria-label={t("Search people")}
                   autoComplete="off"
                   enterKeyHint="search"
                   className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
@@ -365,7 +367,7 @@ export function PeopleDialog({
                 ) : null}
                 <button
                   type="button"
-                  aria-label="Show designers only"
+                  aria-label={t("Show designers only")}
                   aria-pressed={designersOnly}
                   onClick={() => setDesignersOnly((v) => !v)}
                   className={clsx(
@@ -387,15 +389,16 @@ export function PeopleDialog({
                       className="mt-1 flex h-12 w-full items-center gap-3 rounded-card px-1 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                     >
                       <Users size={20} aria-hidden />
-                      Create a Group
+
+                      {t("Create a Group")}
                     </button>
                     <p className="px-1 pb-1 pt-3 font-display text-body font-bold text-text">
-                      People You Follow
+                      {t("People You Follow")}
                     </p>
                   </>
                 ) : searching ? (
                   <p className="px-1 pb-1 pt-3 font-display text-body font-bold text-text">
-                    Results
+                    {t("Results")}
                   </p>
                 ) : null}
                 {people.loading ? (
@@ -422,11 +425,11 @@ export function PeopleDialog({
                 ) : people.error ? (
                   <Notice
                     tone="error"
-                    title="Couldn’t load results"
+                    title={t("Couldn’t load results")}
                     body="Check your connection and try again."
                     action={
                       <Button size="sm" className="mt-1" onClick={people.retry}>
-                        Try Again
+                        {t("Try Again")}
                       </Button>
                     }
                   />
@@ -434,12 +437,12 @@ export function PeopleDialog({
                   searching || designersOnly ? (
                     <Notice
                       icon={Search}
-                      title="No accounts match"
+                      title={t("No accounts match")}
                       body="Check the spelling or try another name."
                     />
                   ) : (
                     <Notice
-                      title="No people to add yet"
+                      title={t("No people to add yet")}
                       body="Follow people to add them to your group."
                     />
                   )

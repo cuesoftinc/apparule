@@ -12,6 +12,7 @@ import { designerRepo } from "@/models/repositories/designer-repo";
 import { Button } from "@/components/ui/Button";
 import { FormSkeleton, PaneError, PANE_FORM } from "./PaneParts";
 import clsx from "clsx";
+import { useT } from "@/i18n/I18nProvider";
 
 type State =
   | { phase: "loading" }
@@ -41,6 +42,7 @@ const COPY: Record<
 };
 
 export function ConnectPayouts({ country }: { country: string }) {
+  const t = useT();
   const router = useRouter();
   const [state, setState] = useState<State>({ phase: "loading" });
   const [starting, setStarting] = useState(false);
@@ -96,7 +98,7 @@ export function ConnectPayouts({ country }: { country: string }) {
   if (state.phase === "failed") {
     return (
       <PaneError
-        title="Your payout status couldn’t be loaded"
+        title={t("Your payout status couldn’t be loaded")}
         onRetry={() => {
           setState({ phase: "loading" });
           void load();
@@ -155,7 +157,7 @@ export function ConnectPayouts({ country }: { country: string }) {
           onClick={() => router.push("/dashboard/earnings")}
           className="w-full"
         >
-          Done
+          {t("Done")}
         </Button>
       )}
     </div>

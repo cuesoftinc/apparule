@@ -10,6 +10,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { Copy, Flag, MessageSquare, X } from "lucide-react";
 import type { ChatEntry } from "@/controllers/use-conversation";
+import { useT } from "@/i18n/I18nProvider";
 
 export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
 
@@ -94,6 +95,7 @@ export function MessageActionsDialog({
   onReact,
   onReport,
 }: MessageActionsDialogProps) {
+  const t = useT();
   const entry = target?.entry;
   const anchor = target?.anchor;
 
@@ -183,7 +185,7 @@ export function MessageActionsDialog({
           ) : null}
           <div className="fixed start-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[24px] bg-bg-elev py-2 shadow-lg">
             <RadixDialog.Title className="px-4 pb-1 pt-2 text-center font-display text-body-lg font-bold text-text">
-              Message
+              {t("Message")}
             </RadixDialog.Title>
             {entry ? (
               <>
@@ -196,7 +198,8 @@ export function MessageActionsDialog({
                   }}
                 >
                   <MessageSquare size={20} aria-hidden />
-                  Reply
+
+                  {t("Reply")}
                 </button>
                 <button
                   type="button"
@@ -207,7 +210,8 @@ export function MessageActionsDialog({
                   }}
                 >
                   <Copy size={20} aria-hidden />
-                  Copy
+
+                  {t("Copy")}
                 </button>
                 {mine ? (
                   <button
@@ -219,7 +223,8 @@ export function MessageActionsDialog({
                     }}
                   >
                     <X size={20} aria-hidden />
-                    Delete for Everyone
+
+                    {t("Delete for Everyone")}
                   </button>
                 ) : (
                   <button
@@ -231,7 +236,8 @@ export function MessageActionsDialog({
                     }}
                   >
                     <Flag size={20} aria-hidden />
-                    Report
+
+                    {t("Report")}
                   </button>
                 )}
               </>

@@ -24,6 +24,7 @@ import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { ConversationRow, ConversationRowSkeleton } from "./ConversationRow";
 import { MESSAGES_FRAME } from "./messages-frame";
 import { RoundButton, UnreadDot } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface InboxPaneProps {
   folder: InboxFolder;
@@ -46,6 +47,7 @@ export interface InboxPaneProps {
 }
 
 export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
+  const t = useT();
   return (
     <header
       data-messages-bar=""
@@ -56,10 +58,10 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
     >
       <span className="w-20 md:hidden" />
       <h1 className="font-display text-[17px] font-bold leading-[22px] text-text md:min-w-0 md:flex-1 md:truncate md:text-title-lg md:font-semibold md:leading-[30px]">
-        Messages
+        {t("Messages")}
       </h1>
       <span className="flex w-20 justify-end md:w-auto md:-me-1.5">
-        <RoundButton label="New message" onClick={onCompose}>
+        <RoundButton label={t("New message")} onClick={onCompose}>
           <SquarePen size={20} aria-hidden />
         </RoundButton>
       </span>
@@ -140,6 +142,7 @@ export function InboxPane({
   onCompose,
   bare,
 }: InboxPaneProps) {
+  const t = useT();
   const router = useRouter();
   const needle = query.trim().toLowerCase();
   const shown = items.filter(
@@ -165,7 +168,7 @@ export function InboxPane({
       {bare ? (
         <StateBlock
           icon={<Send size={28} aria-hidden />}
-          title="No messages yet"
+          title={t("No messages yet")}
           body="Start a conversation with a designer, or reply when a shop writes to you."
           action={
             <Button
@@ -199,7 +202,7 @@ export function InboxPane({
               ) : null}
               <button
                 type="button"
-                aria-label="Show unread only"
+                aria-label={t("Show unread only")}
                 aria-pressed={unreadOnly}
                 onClick={() => onUnreadOnly(!unreadOnly)}
                 className={clsx(
@@ -269,20 +272,20 @@ export function InboxPane({
                 body="Check your connection and try again."
                 action={
                   <Button size="sm" className="mt-1" onClick={onRetry}>
-                    Try Again
+                    {t("Try Again")}
                   </Button>
                 }
               />
             ) : emptyFolder && folder === "primary" ? (
               <StateBlock
                 icon={<Send size={28} aria-hidden />}
-                title="No messages yet"
+                title={t("No messages yet")}
                 body="Start a conversation with a designer, or reply when a shop writes to you."
               />
             ) : emptyFolder ? (
               <StateBlock
                 icon={<Mail size={24} aria-hidden />}
-                title="No requests"
+                title={t("No requests")}
                 body="Messages from people you do not follow will show up here."
               />
             ) : (
@@ -297,10 +300,12 @@ export function InboxPane({
                       />
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <p className="text-body font-semibold text-text">
-                          Keep payments in Apparule
+                          {t("Keep payments in Apparule")}
                         </p>
                         <p className="text-micro text-text-2">
-                          Pay designers here so your money stays protected.
+                          {t(
+                            "Pay designers here so your money stays protected.",
+                          )}
                         </p>
                       </div>
                     </div>
@@ -309,7 +314,7 @@ export function InboxPane({
                 {shown.length === 0 && filtering ? (
                   <StateBlock
                     icon={<Search size={24} aria-hidden />}
-                    title="No conversations match"
+                    title={t("No conversations match")}
                     body="Check the spelling or try another name."
                   />
                 ) : (
@@ -354,6 +359,7 @@ export function NoChatSelected({
   onNew: () => void;
   topInset?: number;
 }) {
+  const t = useT();
   return (
     <div
       data-testid="no-chat-selected"
@@ -372,7 +378,7 @@ export function NoChatSelected({
             className="h-11 rounded-card px-5"
             onClick={onNew}
           >
-            New Message
+            {t("New Message")}
           </Button>
         }
       />

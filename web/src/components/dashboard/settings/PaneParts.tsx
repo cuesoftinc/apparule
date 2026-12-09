@@ -72,6 +72,7 @@ export function DesignerOnlyState({
   line: string;
   onBecome: () => void;
 }) {
+  const t = useT();
   return (
     <div
       data-testid="designer-only"
@@ -85,7 +86,7 @@ export function DesignerOnlyState({
       </span>
       <p className="text-body text-text-2 md:max-w-[320px]">{line}</p>
       <Button kind="gradient-primary" onClick={onBecome}>
-        Become a Designer
+        {t("Become a Designer")}
       </Button>
     </div>
   );

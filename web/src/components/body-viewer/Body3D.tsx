@@ -8,6 +8,7 @@ import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import type { BodyModel } from "@/models/entities/body-model";
 import { vaultRepo } from "@/models/repositories/vault-repo";
 import { BodyViewer, type BodyView } from "./BodyViewer";
+import { useT } from "@/i18n/I18nProvider";
 
 export const BODY_HDRI_URL = "/landing/models/studio.hdr";
 
@@ -66,6 +67,7 @@ export function Body3D({
   onMeasure,
   className,
 }: Body3DProps) {
+  const t = useT();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => {
@@ -97,7 +99,7 @@ export function Body3D({
     return (
       <div className={clsx("flex flex-col gap-3", className)}>
         <Banner tone="warn" actionLabel="Retry" onAction={retry}>
-          Your 3D body could not be loaded.
+          {t("Your 3D body could not be loaded.")}
         </Banner>
       </div>
     );
@@ -122,7 +124,7 @@ export function Body3D({
             onClick={onMeasure}
             className="cursor-pointer text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
           >
-            Take Measurements
+            {t("Take Measurements")}
           </button>
         ) : null}
       </div>

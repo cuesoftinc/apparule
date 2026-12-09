@@ -22,6 +22,7 @@ import { Banner } from "@/components/ui/Banner";
 import { DialogAction } from "./DialogAction";
 import { HeightField, UnderlineField, UnitSwitch } from "./fields";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 const unitWord = (system: UnitSystem) => (system === "metric" ? "cm" : "in");
 
@@ -77,6 +78,7 @@ export function ManualEntryDialog({
   initialHeightCm: number | null;
   onSave: (entry: ManualEntrySave) => Promise<void>;
 }) {
+  const t = useT();
   const metrics = MANUAL_TEMPLATES[template];
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -131,7 +133,7 @@ export function ManualEntryDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Enter Measurements"
+      title={t("Enter Measurements")}
       testId="manual-entry-dialog"
     >
       <form
@@ -176,7 +178,7 @@ export function ManualEntryDialog({
         </div>
         <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
           <DialogAction kind="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("Cancel")}
           </DialogAction>
           <DialogAction
             type="submit"

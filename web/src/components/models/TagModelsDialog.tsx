@@ -14,6 +14,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useModelTagPicker } from "@/controllers/use-models";
 import type { ModelSummary } from "@/models/entities/modelling";
 import { MAX_MODEL_TAGS } from "@/models/entities/modelling";
+import { useT } from "@/i18n/I18nProvider";
 
 function ResultRows() {
   return (
@@ -38,6 +39,7 @@ function Picker({
   initial: ModelSummary[];
   onDone: (picked: ModelSummary[]) => void;
 }) {
+  const t = useT();
   const picker = useModelTagPicker(initial);
   return (
     <div data-testid="tag-models" className="flex flex-col gap-3">
@@ -118,7 +120,7 @@ function Picker({
         )}
       </div>
       <Button onClick={() => onDone(picker.picked)} data-testid="tag-done">
-        Done
+        {t("Done")}
       </Button>
     </div>
   );
@@ -135,11 +137,12 @@ export function TagModelsDialog({
   value: ModelSummary[];
   onDone: (picked: ModelSummary[]) => void;
 }) {
+  const t = useT();
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Tag Models"
+      title={t("Tag Models")}
       centered
       size="narrow"
     >
@@ -166,9 +169,10 @@ export function TaggedModelsField({
   onChange: (next: ModelSummary[]) => void;
   onOpen: () => void;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-1.5" data-testid="tag-models-field">
-      <h2 className="text-micro font-semibold text-text">Tag Models</h2>
+      <h2 className="text-micro font-semibold text-text">{t("Tag Models")}</h2>
       <div className="flex flex-wrap items-center gap-2">
         {value.map((m) => (
           <Chip

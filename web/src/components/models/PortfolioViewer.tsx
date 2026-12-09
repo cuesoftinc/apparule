@@ -7,6 +7,7 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PortfolioItem } from "@/models/entities/modelling";
+import { useT } from "@/i18n/I18nProvider";
 
 const ROUND =
   "grid size-11 cursor-pointer place-items-center rounded-pill bg-black/55 text-white transition-colors duration-120 ease-standard hover:bg-black/70 active:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none";
@@ -23,6 +24,7 @@ export function PortfolioViewer({
   onIndexChange: (index: number) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const open = index !== null && items.length > 0;
   const [last, setLast] = useState(0);
   useEffect(() => {
@@ -75,7 +77,7 @@ export function PortfolioViewer({
             <span className="tnum text-caption" data-testid="viewer-count">
               {at + 1} of {items.length}
             </span>
-            <RadixDialog.Close aria-label="Close" className={ROUND}>
+            <RadixDialog.Close aria-label={t("Close")} className={ROUND}>
               <X size={22} aria-hidden />
             </RadixDialog.Close>
           </div>

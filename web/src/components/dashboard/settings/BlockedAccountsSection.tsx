@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
 import { ListSkeleton, PaneError } from "./PaneParts";
 import { SectionHead } from "./SettingsRow";
+import { useT } from "@/i18n/I18nProvider";
 
 export function BlockedAccountsSection() {
+  const t = useT();
   const { accounts, loading, error, reload, unblock } = useBlockedAccounts();
   const { showToast } = useToasts();
   const [working, setWorking] = useState<string | null>(null);
@@ -35,19 +37,20 @@ export function BlockedAccountsSection() {
   return (
     <section aria-labelledby="blocked-accounts" data-testid="blocked-accounts">
       <SectionHead>
-        <span id="blocked-accounts">Blocked Accounts</span>
+        <span id="blocked-accounts">{t("Blocked Accounts")}</span>
       </SectionHead>
       {loading ? (
         <ListSkeleton rows={3} />
       ) : error ? (
         <PaneError
-          title="Couldn’t load blocked accounts"
+          title={t("Couldn’t load blocked accounts")}
           onRetry={() => void reload()}
         />
       ) : accounts.length === 0 ? (
         <p className="px-4 py-2 text-body text-text-2">
-          When you block someone from their profile, a post or a chat, they show
-          here. They are not told.
+          {t(
+            "When you block someone from their profile, a post or a chat, they show here. They are not told.",
+          )}
         </p>
       ) : (
         <ul className="flex flex-col">
@@ -77,7 +80,7 @@ export function BlockedAccountsSection() {
                 aria-label={`Unblock @${account.username}`}
                 onClick={() => void onUnblock(account.username)}
               >
-                Unblock
+                {t("Unblock")}
               </Button>
             </li>
           ))}

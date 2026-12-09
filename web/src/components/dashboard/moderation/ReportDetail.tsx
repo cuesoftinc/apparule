@@ -25,6 +25,7 @@ import {
   reasonLine,
   reporterLine,
 } from "./labels";
+import { useT } from "@/i18n/I18nProvider";
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -52,6 +53,7 @@ function ContextRow({ title, body }: { title: string; body: string }) {
 }
 
 function Subject({ report }: { report: Report }) {
+  const t = useT();
   const p = report.subject_preview;
   const name = p.author_display_name ?? p.author_username ?? "Unknown";
   if (p.thumb_url) {
@@ -99,7 +101,8 @@ function Subject({ report }: { report: Report }) {
               {p.fits_you ? (
                 <span className="inline-flex h-6 items-center gap-1 rounded-pill bg-fits-tint px-2 text-micro font-semibold text-success-text">
                   <Check size={12} aria-hidden />
-                  Fits You
+
+                  {t("Fits You")}
                 </span>
               ) : null}
             </span>
@@ -263,6 +266,7 @@ export function ReportDetail({
     input?: ModerationActionInput,
   ) => Promise<unknown>;
 }) {
+  const t = useT();
   const [pending, setPending] = useState<string | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [member, setMember] = useState<string | null>(null);
@@ -312,7 +316,7 @@ export function ReportDetail({
 
       <SectionTitle>Reporter Context</SectionTitle>
       <div className="mt-2">
-        <ContextRow title="Reason" body={reasonLine(report)} />
+        <ContextRow title={t("Reason")} body={reasonLine(report)} />
         <ContextRow title="Reported by" body={reporterLine(report)} />
         <ContextRow title={authorLabel(report)} body={authorLine(report)} />
       </div>

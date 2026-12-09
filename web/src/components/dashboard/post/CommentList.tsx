@@ -17,6 +17,7 @@ import type {
 } from "@/controllers/use-reel-comments";
 import type { ReelComment } from "@/models/entities/reel";
 import { ReportDialog } from "../safety/ReportDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 function Body({ text, author }: { text: string; author: boolean }) {
   const parts = text.split(/(@[\w.]+)/g);
@@ -60,6 +61,7 @@ function Row({
   onReply,
   onReport,
 }: RowProps) {
+  const t = useT();
   const profile = `/dashboard/${comment.author.username}`;
   return (
     <li
@@ -96,7 +98,7 @@ function Row({
           </span>
           {isAuthor ? (
             <span className="rounded-pill bg-accent-tint px-2 py-0.5 font-semibold text-text">
-              Author
+              {t("Author")}
             </span>
           ) : null}
         </div>
@@ -109,7 +111,7 @@ function Row({
             disabled={posting}
             className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
           >
-            Reply
+            {t("Reply")}
           </button>
           {onReport && !posting ? (
             <button
@@ -118,7 +120,7 @@ function Row({
               onClick={onReport}
               className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
             >
-              Report
+              {t("Report")}
             </button>
           ) : null}
         </div>
@@ -194,6 +196,7 @@ export function CommentList({
   onRetry,
   onLoadMore,
 }: CommentListProps) {
+  const t = useT();
   const [reporting, setReporting] = useState<ReelComment | null>(null);
   const reportFor = (c: ReelComment) =>
     viewerUsername && c.author.username !== viewerUsername
@@ -205,7 +208,7 @@ export function CommentList({
         id="post-comments-title"
         className="px-4 py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text"
       >
-        Comments
+        {t("Comments")}
       </h2>
       {status === "loading" ? <CommentsSkeleton /> : null}
       {status === "error" ? (
@@ -217,13 +220,13 @@ export function CommentList({
             <CircleAlert size={26} aria-hidden />
           </span>
           <h3 className="font-display text-body-lg font-semibold text-text">
-            Couldn’t load comments
+            {t("Couldn’t load comments")}
           </h3>
           <p className="text-caption text-text-2">
-            Check your connection and try again.
+            {t("Check your connection and try again.")}
           </p>
           <Button size="sm" onClick={onRetry}>
-            Try Again
+            {t("Try Again")}
           </Button>
         </div>
       ) : null}
@@ -233,9 +236,11 @@ export function CommentList({
             <MessageCircle size={26} aria-hidden />
           </span>
           <h3 className="font-display text-body-lg font-semibold text-text">
-            No comments yet
+            {t("No comments yet")}
           </h3>
-          <p className="text-caption text-text-2">Start the conversation.</p>
+          <p className="text-caption text-text-2">
+            {t("Start the conversation.")}
+          </p>
         </div>
       ) : null}
       {status === "ready" && threads.length > 0 ? (

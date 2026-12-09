@@ -16,6 +16,7 @@ import {
   lineInputClass,
 } from "@/components/dashboard/settings/PaneParts";
 import { inputToMinor, minorToInput } from "@/lib/format";
+import { useT } from "@/i18n/I18nProvider";
 
 interface DialogProps<T> {
   open: boolean;
@@ -48,6 +49,7 @@ export function QuoteDialog({
   initialQuoteCents?: number | null;
   currency: string;
 }) {
+  const t = useT();
   const [amount, setAmount] = useState(
     initialQuoteCents ? minorToInput(initialQuoteCents, currency) : "",
   );
@@ -60,7 +62,7 @@ export function QuoteDialog({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Send Quote"
+      title={t("Send Quote")}
       centered
       size="narrow"
     >
@@ -76,7 +78,7 @@ export function QuoteDialog({
           }).finally(() => setBusy(false));
         }}
       >
-        <LineField label="Price">
+        <LineField label={t("Price")}>
           {({ id }) => (
             <Input
               id={id}
@@ -105,7 +107,7 @@ export function QuoteDialog({
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             kind="gradient-primary"
@@ -114,7 +116,7 @@ export function QuoteDialog({
             disabled={!valid}
             loading={busy}
           >
-            Send Quote
+            {t("Send Quote")}
           </Button>
         </footer>
       </form>
@@ -127,6 +129,7 @@ export function DeclineDialog({
   onOpenChange,
   onSubmit,
 }: DialogProps<{ reason: DeclineReason; note: string }>) {
+  const t = useT();
   const [reason, setReason] = useState<DeclineReason | undefined>();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -135,7 +138,7 @@ export function DeclineDialog({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Decline Request"
+      title={t("Decline Request")}
       centered
       size="narrow"
     >
@@ -148,12 +151,12 @@ export function DeclineDialog({
           onSubmit({ reason, note }).finally(() => setBusy(false));
         }}
       >
-        <LineField label="Reason">
+        <LineField label={t("Reason")}>
           {() => (
             <Select
               variant="line"
               aria-label="Decline reason"
-              placeholder="Why are you declining?"
+              placeholder={t("Why are you declining?")}
               options={DECLINE_REASONS}
               value={reason}
               onValueChange={(v) => setReason(v as DeclineReason)}
@@ -169,7 +172,7 @@ export function DeclineDialog({
               id={id}
               aria-describedby={describedBy}
               maxLength={500}
-              placeholder="Add a note"
+              placeholder={t("Add a note")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className={lineInputClass()}
@@ -182,7 +185,7 @@ export function DeclineDialog({
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             kind="destructive"
@@ -191,7 +194,7 @@ export function DeclineDialog({
             disabled={!reason}
             loading={busy}
           >
-            Decline Request
+            {t("Decline Request")}
           </Button>
         </footer>
       </form>
@@ -204,6 +207,7 @@ export function ShipDialog({
   onOpenChange,
   onSubmit,
 }: DialogProps<{ tracking: string }>) {
+  const t = useT();
   const [tracking, setTracking] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -211,7 +215,7 @@ export function ShipDialog({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Mark Shipped"
+      title={t("Mark Shipped")}
       centered
       size="narrow"
     >
@@ -240,7 +244,7 @@ export function ShipDialog({
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             kind="gradient-primary"
@@ -248,7 +252,7 @@ export function ShipDialog({
             className="flex-1"
             loading={busy}
           >
-            Mark Shipped
+            {t("Mark Shipped")}
           </Button>
         </footer>
       </form>
@@ -273,6 +277,7 @@ export function ConfirmDialog({
   destructive?: boolean;
   onConfirm: () => Promise<void>;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   return (
     <Sheet
@@ -290,7 +295,7 @@ export function ConfirmDialog({
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             kind={destructive ? "destructive" : "gradient-primary"}

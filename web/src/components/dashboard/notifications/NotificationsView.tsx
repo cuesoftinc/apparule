@@ -35,6 +35,7 @@ import {
 import { PostDialog } from "../post/PostDialog";
 import { useToasts } from "../toast-context";
 import { postOf, routeOf } from "./notification-routes";
+import { useT } from "@/i18n/I18nProvider";
 
 const SPLIT = "(min-width: 880px)";
 
@@ -82,6 +83,7 @@ function PostPane({ postId }: { postId: string }) {
 }
 
 export function NotificationsView() {
+  const t = useT();
   const router = useRouter();
   const split = useMediaQuery(SPLIT);
   const { showToast } = useToasts();
@@ -154,7 +156,7 @@ export function NotificationsView() {
   return (
     <AppPage fill={!listless}>
       <PageHeader
-        title="Notifications"
+        title={t("Notifications")}
         phoneBack={{
           label: "Back to home",
           onBack: () => router.push("/dashboard"),
@@ -164,7 +166,7 @@ export function NotificationsView() {
         <PageState>
           {error ? (
             <ErrorState
-              title="Couldn’t load notifications"
+              title={t("Couldn’t load notifications")}
               onRetry={() => void reload()}
             />
           ) : (
@@ -189,7 +191,7 @@ export function NotificationsView() {
           )}
         >
           <section
-            aria-label="Notifications"
+            aria-label={t("Notifications")}
             data-testid="notifications-list"
             className={clsx(
               "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ms-4 min-[880px]:min-h-0 min-[880px]:overflow-y-auto",
@@ -202,7 +204,7 @@ export function NotificationsView() {
               <>
                 {/* the loaded list's first head, so its rows load in place */}
                 <div aria-hidden="true">
-                  <SectionHead>New</SectionHead>
+                  <SectionHead>{t("New")}</SectionHead>
                 </div>
                 <ListSkeleton rows={8} />
               </>
@@ -210,13 +212,13 @@ export function NotificationsView() {
               <>
                 {fresh.length > 0 ? (
                   <>
-                    <SectionHead>New</SectionHead>
+                    <SectionHead>{t("New")}</SectionHead>
                     <ul className="flex flex-col">{fresh.map(row)}</ul>
                   </>
                 ) : null}
                 {earlier.length > 0 ? (
                   <>
-                    <SectionHead>Earlier</SectionHead>
+                    <SectionHead>{t("Earlier")}</SectionHead>
                     <ul className="flex flex-col">{earlier.map(row)}</ul>
                   </>
                 ) : null}

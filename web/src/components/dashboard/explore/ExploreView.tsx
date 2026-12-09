@@ -51,6 +51,7 @@ import {
   PageState,
   PageToolbar,
 } from "../page-scaffold";
+import { useT } from "@/i18n/I18nProvider";
 
 /** Side padding of every section: 16 on a phone; from 744 the scaffold's content column. */
 const PAD = "px-4 md:px-0";
@@ -132,6 +133,7 @@ const PHONE_ERROR = "max-md:min-h-[60vh] max-md:flex-none max-md:py-0";
 const PHONE_EMPTY = "max-md:flex-none max-md:justify-start max-md:py-0";
 
 export function ExploreView() {
+  const t = useT();
   const router = useRouter();
   const explore = useExplore();
   const live = useLiveBoard();
@@ -235,7 +237,7 @@ export function ExploreView() {
         {failed ? null : (
           <div
             role="group"
-            aria-label="Filters"
+            aria-label={t("Filters")}
             className={`no-scrollbar flex gap-2 overflow-x-auto py-[14px] md:py-0 ${PAD}`}
           >
             {CHIP_ORDER.map((key) => (
@@ -256,7 +258,7 @@ export function ExploreView() {
             data-testid="models-link-phone"
             className={`flex h-11 cursor-pointer items-center justify-between text-body font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed md:hidden ${PAD}`}
           >
-            Models
+            {t("Models")}
             <ChevronRight size={18} aria-hidden className="text-text-2" />
           </Link>
         )}
@@ -280,7 +282,7 @@ export function ExploreView() {
           {searching ? (
             <>
               <SectionHead
-                title="Designers"
+                title={t("Designers")}
                 seeAll={
                   explore.designers.length > DESIGNERS_SHOWN
                     ? {
@@ -352,7 +354,7 @@ export function ExploreView() {
               {live.loading || tiles.length > 0 ? (
                 <>
                   <SectionHead
-                    title="Runways and Events"
+                    title={t("Runways and Events")}
                     seeAll={{ href: "/dashboard/live" }}
                   />
                   <ul

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { formatMoney } from "@/lib/format";
 import { useSharedPost } from "@/controllers/use-shared-post";
 import { Face } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
 
 function lookTitle(caption: string): string {
   const first = caption.split(/\s[—-]\s|\.\s|\.$/)[0] ?? caption;
@@ -23,6 +24,7 @@ export function SharedLookCard({
   postId: string;
   side: "sent" | "received";
 }) {
+  const t = useT();
   const { post, loading } = useSharedPost(postId);
   const box = clsx(
     "relative h-80 w-[180px] shrink-0 overflow-hidden rounded-[20px]",
@@ -46,7 +48,7 @@ export function SharedLookCard({
           "grid h-20 place-items-center border border-border px-4 text-center text-micro text-text-2",
         )}
       >
-        This look is no longer available
+        {t("This look is no longer available")}
       </div>
     );
   }
@@ -95,7 +97,8 @@ export function SharedLookCard({
           {post.fits_you ? (
             <span className="flex items-center gap-1 rounded-pill bg-fits-tint px-2.5 py-1 text-micro font-semibold text-fits">
               <Check size={12} aria-hidden />
-              Fits You
+
+              {t("Fits You")}
             </span>
           ) : null}
         </span>

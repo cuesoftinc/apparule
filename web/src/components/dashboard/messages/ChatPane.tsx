@@ -32,8 +32,10 @@ import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ChatPane({ id }: { id: string }) {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -178,7 +180,7 @@ export function ChatPane({ id }: { id: string }) {
         {/* the way back stays while the thread loads; the rest is skeleton */}
         <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border ps-1 pe-2 min-[880px]:gap-2 min-[880px]:ps-4">
           <RoundButton
-            label="Back"
+            label={t("Back")}
             className={MESSAGES_FRAME.backToInbox}
             onClick={back}
           >
@@ -210,7 +212,7 @@ export function ChatPane({ id }: { id: string }) {
             MESSAGES_FRAME.backToInbox,
           )}
         >
-          <RoundButton label="Back" onClick={back}>
+          <RoundButton label={t("Back")} onClick={back}>
             <ChevronLeft size={24} aria-hidden />
           </RoundButton>
         </header>
@@ -219,7 +221,7 @@ export function ChatPane({ id }: { id: string }) {
           className="flex flex-1 items-center justify-center"
         >
           <ErrorState
-            title="Couldn’t load this chat"
+            title={t("Couldn’t load this chat")}
             onRetry={() => void chat.reload()}
           />
         </div>
@@ -243,7 +245,7 @@ export function ChatPane({ id }: { id: string }) {
           <div
             ref={listRef}
             role="log"
-            aria-label="Messages"
+            aria-label={t("Messages")}
             aria-live="polite"
             className={clsx(
               "flex min-h-0 flex-1 flex-col overflow-y-auto pe-2",
@@ -299,7 +301,7 @@ export function ChatPane({ id }: { id: string }) {
                   data-testid="waiting-pill"
                   className="rounded-pill bg-raised px-3 py-1 text-micro text-text-2"
                 >
-                  Waiting for them to accept
+                  {t("Waiting for them to accept")}
                 </span>
               </div>
             ) : null}

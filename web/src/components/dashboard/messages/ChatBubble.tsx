@@ -15,6 +15,7 @@ import type { ChatEntry } from "@/controllers/use-conversation";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { Face } from "./parts";
 import { SharedLookCard } from "./SharedLookCard";
+import { useT } from "@/i18n/I18nProvider";
 
 const LONG_PRESS_MS = 450;
 
@@ -166,6 +167,7 @@ export function ChatBubble({
   onRetry,
   onJumpTo,
 }: ChatBubbleProps) {
+  const t = useT();
   const { message, mine, state } = entry;
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holder = useRef<HTMLDivElement | null>(null);
@@ -213,7 +215,8 @@ export function ChatBubble({
         className="flex items-center gap-2 rounded-pill border border-border px-3 py-2 text-caption text-text-2"
       >
         <Ban size={14} aria-hidden />
-        This message was deleted
+
+        {t("This message was deleted")}
       </span>
     );
   } else if (shared) {
@@ -353,7 +356,8 @@ export function ChatBubble({
             className="flex items-center gap-1 text-micro text-error"
           >
             <CircleAlert size={12} aria-hidden />
-            Not sent. Tap to retry
+
+            {t("Not sent. Tap to retry")}
           </button>
         ) : (
           <span className="text-micro text-text-2">

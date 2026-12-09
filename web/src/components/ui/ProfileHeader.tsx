@@ -15,6 +15,7 @@ import { MapPin, Ruler } from "lucide-react";
 import { formatCount } from "@/lib/format";
 import { SkeletonBlock } from "./Skeleton";
 import { StoryRing, type StoryRingKind } from "./StoryRing";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ProfileStat {
   label: string;
@@ -93,10 +94,11 @@ export function ProfileHeader({
   secondary,
   className,
 }: ProfileHeaderProps) {
+  const t = useT();
   const MetaIcon = metaIcon === "pin" ? MapPin : Ruler;
   return (
     <section
-      aria-label="Profile"
+      aria-label={t("Profile")}
       className={clsx(
         "flex flex-col gap-3 px-4 pb-3 pt-2",
         "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:content-start md:gap-x-10 md:gap-y-4 md:px-0 md:pb-6 md:pt-0",

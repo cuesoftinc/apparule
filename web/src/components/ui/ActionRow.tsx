@@ -9,6 +9,7 @@ import clsx from "clsx";
 import { Heart, MessageCircle, Repeat2, Send } from "lucide-react";
 import { HangerIcon } from "@/components/icons/HangerIcon";
 import { formatCount } from "@/lib/format";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ActionRowProps {
   liked: boolean;
@@ -79,6 +80,7 @@ export function ActionRow({
   onShare,
   className,
 }: ActionRowProps) {
+  const t = useT();
   const [likeBurst, setLikeBurst] = useState(false);
   const [saveDip, setSaveDip] = useState(false);
 
@@ -109,7 +111,7 @@ export function ActionRow({
           )}
         />
       </Action>
-      <Action label="Comments" count={commentCount} onClick={onComment}>
+      <Action label={t("Comments")} count={commentCount} onClick={onComment}>
         <MessageCircle size={24} />
       </Action>
       {hideRepost ? null : (
@@ -122,7 +124,7 @@ export function ActionRow({
           <Repeat2 size={24} className={clsx(reposted && "text-accent")} />
         </Action>
       )}
-      <Action label="Share" count={shareCount} onClick={onShare}>
+      <Action label={t("Share")} count={shareCount} onClick={onShare}>
         <Send size={24} />
       </Action>
       <span aria-live="polite" className="sr-only">

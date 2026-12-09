@@ -27,6 +27,7 @@ import { LookPickerDialog } from "./LookPickerDialog";
 import { PostingDialog } from "./PostingDialog";
 import { ReelDetailsDialog } from "./ReelDetailsDialog";
 import { StoryEditScreen } from "./StoryEditScreen";
+import { useT } from "@/i18n/I18nProvider";
 
 interface Creators {
   /** Opens the Create menu beside the control that was pressed. */
@@ -49,6 +50,7 @@ export function useCreators(): Creators {
 }
 
 export function CreatorsProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const router = useRouter();
   const { showToast } = useToasts();
   const { account } = useAuth();
@@ -146,14 +148,14 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           onOpenChange={(next) => {
             if (!next) flow.close();
           }}
-          title="New Reel"
+          title={t("New Reel")}
           testId="creator-dialog"
         >
           <CreatorState
             kind="locked"
             state="reel-no-access"
             className="py-12"
-            title="Reels are for designers"
+            title={t("Reels are for designers")}
             body="Become a designer to post Reels and tag your looks."
             actionLabel="Become a Designer"
             actionHref="/dashboard/designer/onboarding"
@@ -174,7 +176,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           <CreatorState
             kind="camera"
             state="camera-denied"
-            title="Allow camera access"
+            title={t("Allow camera access")}
             body="Turn on camera and microphone access in Settings."
             actionLabel="Open Settings"
             onAction={camera.retry}
@@ -194,7 +196,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           <CreatorState
             kind="error"
             state="camera-error"
-            title="Couldn’t open the camera"
+            title={t("Couldn’t open the camera")}
             body="Close other apps that use the camera and try again."
             actionLabel="Try Again"
             onAction={camera.retry}

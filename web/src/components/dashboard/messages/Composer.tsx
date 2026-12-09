@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { Camera, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MAX_MESSAGE_PHOTOS } from "@/models";
+import { useT } from "@/i18n/I18nProvider";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
@@ -32,6 +33,7 @@ export function Composer({
   onCancelReply,
   autoFocus = false,
 }: ComposerProps) {
+  const t = useT();
   const [text, setText] = useState("");
   const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
   const picker = useRef<HTMLInputElement | null>(null);
@@ -109,7 +111,7 @@ export function Composer({
           </span>
           <button
             type="button"
-            aria-label="Cancel reply"
+            aria-label={t("Cancel reply")}
             onClick={onCancelReply}
             className="grid size-8 shrink-0 place-items-center rounded-pill text-text-2 hover:bg-hover active:bg-pressed"
           >
@@ -179,14 +181,14 @@ export function Composer({
           disabled={locked}
           maxLength={1000}
           autoFocus={autoFocus}
-          aria-label="Message"
+          aria-label={t("Message")}
           placeholder={lockedReason ?? "Message"}
           className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2 disabled:cursor-not-allowed"
         />
         {ready ? (
           <button
             type="submit"
-            aria-label="Send"
+            aria-label={t("Send")}
             className="grid size-10 shrink-0 place-items-center rounded-pill bg-accent text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-90 motion-reduce:active:scale-100 motion-reduce:transition-none"
           >
             <Send size={18} aria-hidden />

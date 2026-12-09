@@ -11,6 +11,7 @@ import {
   type UnitSystem,
 } from "@/lib/height";
 import { weightRangeText } from "@/lib/weight";
+import { useT } from "@/i18n/I18nProvider";
 
 const UNDERLINE =
   "peer h-12 w-full bg-transparent pe-10 text-body-lg text-text outline-none placeholder:text-text-2 focus-visible:outline-none";
@@ -90,8 +91,9 @@ export function UnitSwitch({
   system: UnitSystem;
   onChange: (system: UnitSystem) => void;
 }) {
+  const t = useT();
   return (
-    <div role="group" aria-label="Height unit" className="flex gap-1">
+    <div role="group" aria-label={t("Height unit")} className="flex gap-1">
       {(
         [
           ["imperial", "ft in"],
@@ -131,13 +133,16 @@ export function HeightField({
   invalid: boolean;
   testId?: string;
 }) {
+  const t = useT();
   const hintId = useId();
   return (
     <div className="flex flex-col gap-1" data-testid={testId}>
-      <span className="text-caption font-semibold text-text">Height</span>
+      <span className="text-caption font-semibold text-text">
+        {t("Height")}
+      </span>
       <div
         role="group"
-        aria-label="Height"
+        aria-label={t("Height")}
         aria-describedby={hintId}
         className="flex gap-4"
       >
@@ -205,11 +210,12 @@ export function WeightField({
   invalid: boolean;
   testId?: string;
 }) {
+  const t = useT();
   const hintId = useId();
   return (
     <div className="flex flex-col gap-1" data-testid={testId}>
       <span className="text-caption font-semibold text-text">
-        Weight (Optional)
+        {t("Weight (Optional)")}
       </span>
       <UnderlineField
         label="Weight"

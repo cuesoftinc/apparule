@@ -45,6 +45,7 @@ import {
   SkeletonToggle,
 } from "@/components/create/CreatorPage";
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
+import { useT } from "@/i18n/I18nProvider";
 
 const ZONE = "Africa/Lagos";
 const ZONE_OFFSET = "+01:00";
@@ -74,6 +75,7 @@ const COVER_PICKER = `${COVER_SHAPE} bg-raised`;
 
 /** Saving: the form's own rows as skeletons, row for row (LV7). */
 function FormSkeleton() {
+  const t = useT();
   return (
     <div
       data-testid="event-form-skeleton"
@@ -105,7 +107,7 @@ function FormSkeleton() {
           disabled
           data-form-row="submit"
         >
-          Publish Event
+          {t("Publish Event")}
         </Button>
         <Button
           kind="quiet"
@@ -113,7 +115,7 @@ function FormSkeleton() {
           disabled
           data-form-row="draft"
         >
-          Save Draft
+          {t("Save Draft")}
         </Button>
       </div>
     </div>
@@ -139,6 +141,7 @@ function zonedParts(iso: string, timeZone: string) {
 }
 
 export function EventCreateScreen({ editId }: { editId?: string } = {}) {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -419,7 +422,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               <div data-form-row="name" className="mt-4 min-[900px]:mt-0">
                 <LineInput
                   valueSize="md"
-                  label="Event Name"
+                  label={t("Event Name")}
                   value={name}
                   maxLength={120}
                   error={nameError}
@@ -432,14 +435,14 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               <div data-form-row="when" className="mt-2 grid grid-cols-2 gap-4">
                 <DialogField
                   valueSize="md"
-                  label="Date"
+                  label={t("Date")}
                   value={dayLabel(day)}
                   onOpen={() => setOpen("date")}
                   error={whenError}
                 />
                 <DialogField
                   valueSize="md"
-                  label="Time"
+                  label={t("Time")}
                   value={timeLabel(time)}
                   onOpen={() => setOpen("time")}
                 />
@@ -447,7 +450,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               <div data-form-row="place" className="mt-2">
                 <DialogField
                   valueSize="md"
-                  label="Location"
+                  label={t("Location")}
                   value={placeLabel(place) || "Choose"}
                   onOpen={() => setOpen("place")}
                 />
@@ -455,7 +458,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               <div data-form-row="week" className="mt-2">
                 <DialogField
                   valueSize="md"
-                  label="Fashion Week (Optional)"
+                  label={t("Fashion Week (Optional)")}
                   value={week?.name ?? "Choose"}
                   onOpen={() => setOpen("week")}
                 />
@@ -491,7 +494,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                   data-form-row="draft"
                   onClick={() => void submit(true)}
                 >
-                  Save Draft
+                  {t("Save Draft")}
                 </Button>
               )}
             </div>

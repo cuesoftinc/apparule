@@ -38,6 +38,7 @@ import {
 } from "./orders-copy";
 import { uuid } from "@/lib/uuid";
 import { WITHDRAW_NOTE } from "@/lib/account-deletion";
+import { useT } from "@/i18n/I18nProvider";
 
 const TERMINAL: OrderStatus[] = [
   "delivered",
@@ -85,6 +86,7 @@ export function buildTimeline(order: CommissionRequest) {
 }
 
 export function OrderDetailPane({ orderId }: { orderId: string }) {
+  const t = useT();
   const router = useRouter();
   const { showToast } = useToasts();
   const detail = useOrder(orderId);
@@ -97,7 +99,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
   const toIndex = () => router.push("/dashboard/orders");
   if (detail.loading) return <OrderPaneLoading onBack={toIndex} />;
   if (detail.noAccess) {
-    return <OrderPaneNoAccess title="Order" onBack={toIndex} />;
+    return <OrderPaneNoAccess title={t("Order")} onBack={toIndex} />;
   }
   if (detail.error || !order) {
     return (
@@ -192,10 +194,10 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
           showCharge={role === "customer" && order.status === "quoted"}
         />
       ) : null}
-      <PaneSection>Progress</PaneSection>
+      <PaneSection>{t("Progress")}</PaneSection>
       <ol
         className="px-4 md:px-0"
-        aria-label="Progress"
+        aria-label={t("Progress")}
         data-testid="order-timeline"
       >
         {timeline.map((row, i) => (
@@ -253,7 +255,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       <ConfirmDialog
         open={dialog === "confirm"}
         onOpenChange={(open) => setDialog(open ? "confirm" : null)}
-        title="Confirm Delivery?"
+        title={t("Confirm Delivery?")}
         body={`This releases the payout to ${order.designer.username}. Only confirm once you have the order in hand.`}
         confirmLabel="Confirm Delivery"
         onConfirm={() =>

@@ -22,6 +22,7 @@ import { Bone } from "./AdsSkeleton";
 import { ChoiceChip } from "./ChoiceChip";
 import { formatReach } from "./ads-format";
 import { stepHref } from "./StepRail";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The Location option that names no country: the ad runs everywhere. */
 const EVERYWHERE = "everywhere";
@@ -45,6 +46,7 @@ const KINDS: { kind: AdAudienceKind; title: string; body: string }[] = [
 ];
 
 export function AudienceStep() {
+  const t = useT();
   const router = useRouter();
   const { draft, update } = useAdDraft();
   const countries = useCountries();
@@ -130,10 +132,10 @@ export function AudienceStep() {
           </p>
         ) : null}
         <div className="mt-3 grid grid-cols-2 gap-x-1">
-          <FieldShell label="Location">
+          <FieldShell label={t("Location")}>
             <Select
               variant="line"
-              aria-label="Location"
+              aria-label={t("Location")}
               options={[
                 { value: EVERYWHERE, label: "Everywhere" },
                 ...countryOptions(countries, draft.country),

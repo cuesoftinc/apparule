@@ -36,6 +36,7 @@ import {
   PortfolioGridSkeleton,
   PortfolioTile,
 } from "./model-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 const SIZE_ROWS: { key: keyof ModelSizes; label: string; unit?: string }[] = [
   { key: "bust_cm", label: "Bust", unit: "cm" },
@@ -107,6 +108,7 @@ export function ModelProfileSkeleton() {
 }
 
 export function ModelProfileScreen({ username }: { username: string }) {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -126,7 +128,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
   if (state.status === "loading") {
     return (
       <AppPage>
-        <PageHeader title="Model" back={back} />
+        <PageHeader title={t("Model")} back={back} />
         <PageBody>
           <ModelProfileSkeleton />
         </PageBody>
@@ -137,7 +139,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
     const missing = state.status === "denied";
     return (
       <AppPage>
-        <PageHeader title="Model" back={back} />
+        <PageHeader title={t("Model")} back={back} />
         <PageState>
           <div data-testid="model-profile" data-state="error">
             {missing ? (
@@ -214,7 +216,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
                 line="Walks and shoots show up here."
               />
             ) : (
-              <ul className={MODEL_GRID} aria-label="Portfolio">
+              <ul className={MODEL_GRID} aria-label={t("Portfolio")}>
                 {profile.portfolio.map((item, index) => (
                   <li key={item.id}>
                     <PortfolioTile

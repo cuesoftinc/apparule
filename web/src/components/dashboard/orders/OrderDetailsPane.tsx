@@ -30,10 +30,12 @@ import {
   OrderPaneNoAccess,
   PaneSection,
 } from "./OrderPane";
+import { useT } from "@/i18n/I18nProvider";
 
 const SHOWN = 4;
 
 export function OrderDetailsPane({ orderId }: { orderId: string }) {
+  const t = useT();
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
@@ -48,7 +50,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess
-        title="Order"
+        title={t("Order")}
         onBack={() => router.push("/dashboard/orders")}
       />
     );
@@ -99,11 +101,11 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
     >
       {/* rows bleed their 16 px inset, so their icons sit on the edge */}
       <div className="flex flex-col md:-mx-4">
-        <PaneSection bled>Measurements</PaneSection>
+        <PaneSection bled>{t("Measurements")}</PaneSection>
         {measurements.length === 0 ? (
           <SettingsRow
             icon={Ruler}
-            title="No measurements"
+            title={t("No measurements")}
             subtitle="This order’s measurement snapshot was deleted."
             testId="snapshot-row"
           />
@@ -136,18 +138,18 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
         )}
         {order.fabric || order.colour || order.target_date ? (
           <>
-            <PaneSection bled>Request</PaneSection>
+            <PaneSection bled>{t("Request")}</PaneSection>
             {order.fabric ? (
               <SettingsRow
                 icon={Shirt}
-                title="Fabric"
+                title={t("Fabric")}
                 subtitle={order.fabric}
               />
             ) : null}
             {order.colour ? (
               <SettingsRow
                 icon={Palette}
-                title="Colour"
+                title={t("Colour")}
                 subtitle={order.colour}
               />
             ) : null}
@@ -160,7 +162,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
             ) : null}
           </>
         ) : null}
-        <PaneSection bled>Delivery</PaneSection>
+        <PaneSection bled>{t("Delivery")}</PaneSection>
         <SettingsRow
           icon={MapPin}
           title={order.delivery.recipient_name}
@@ -168,10 +170,10 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
         />
         {order.notes ? (
           <>
-            <PaneSection bled>Notes</PaneSection>
+            <PaneSection bled>{t("Notes")}</PaneSection>
             <SettingsRow
               icon={StickyNote}
-              title="Notes"
+              title={t("Notes")}
               subtitle={order.notes}
             />
           </>
@@ -188,7 +190,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
         ) : null}
         {declineLabel ? (
           <>
-            <PaneSection bled>Declined</PaneSection>
+            <PaneSection bled>{t("Declined")}</PaneSection>
             <SettingsRow icon={Ban} title={declineLabel} />
           </>
         ) : null}

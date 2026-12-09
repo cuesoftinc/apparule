@@ -19,6 +19,7 @@ import type { CaptureProblem } from "@/controllers/use-capture";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { DialogAction } from "./DialogAction";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 export function CheckingDialog({
   open,
@@ -198,6 +199,7 @@ export function UploadErrorDialog({
   onRetry: () => void;
   onEnterManually: () => void;
 }) {
+  const t = useT();
   const copy = problemCopy(problem.kind, who);
   const Icon = copy.icon;
   // A pause or a limit names its own end: its sentence is shown as given.
@@ -229,7 +231,7 @@ export function UploadErrorDialog({
         <div className="mt-3 flex flex-wrap justify-center gap-3">
           {copy.retry ? (
             <DialogAction kind="primary" onClick={onRetry}>
-              Try Again
+              {t("Try Again")}
             </DialogAction>
           ) : null}
           <DialogAction

@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { formatVatRate } from "@/lib/ads-vat";
 import type { AdReceipt } from "@/models/entities/ads";
 import { formatDayMonthYear } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 /** "VAT 7.5% included" or the zero-rated reason. */
 export function receiptVatNote(receipt: AdReceipt): string {
@@ -25,13 +26,14 @@ const TABLE =
 
 /** The column headings over the receipts table (1024 and wider). */
 export function ReceiptTableHead() {
+  const t = useT();
   return (
     <div
       aria-hidden
       className={`hidden border-b border-border pb-2 text-caption font-semibold text-text-2 ${TABLE} lg:items-end`}
     >
       <span className="ps-[52px]">Campaign</span>
-      <span>Date</span>
+      <span>{t("Date")}</span>
       <span>Receipt</span>
       <span>VAT</span>
       <span className="text-end">Amount</span>

@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
+import { useT } from "@/i18n/I18nProvider";
 
 export type PostingPhase = "uploading" | "starting" | "checking" | "failed";
 
@@ -32,6 +33,7 @@ export function PostingRow({
   onCancel: () => void;
   onTryAgain: () => void;
 }) {
+  const t = useT();
   const percent = Math.round(fraction * 100);
   const failed = phase === "failed";
   return (
@@ -95,7 +97,7 @@ export function PostingRow({
           onClick={onTryAgain}
           className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          Try Again
+          {t("Try Again")}
         </button>
       ) : (
         <button
@@ -137,6 +139,7 @@ export function NotAcceptedBody({
   onReplace: () => void;
   onTryAgain: () => void;
 }) {
+  const t = useT();
   return (
     <div data-testid="not-accepted" className="flex flex-col pb-4">
       <div className="flex items-center gap-3 px-4 py-4 md:px-8">
@@ -162,7 +165,7 @@ export function NotAcceptedBody({
           onClick={onTryAgain}
           className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          Try Again
+          {t("Try Again")}
         </button>
       </div>
       <p className="px-4 text-body text-text-2 ">{message}</p>
@@ -173,7 +176,7 @@ export function NotAcceptedBody({
       ) : null}
       {review === "failed" ? (
         <p role="alert" className="px-4 pt-2 text-micro text-error ">
-          Couldn’t send it. Try again.
+          {t("Couldn’t send it. Try again.")}
         </p>
       ) : null}
       <div className="flex gap-3 px-4 pt-4 ">
@@ -184,7 +187,7 @@ export function NotAcceptedBody({
             loading={review === "asking"}
             onClick={onReview}
           >
-            Ask for Review
+            {t("Ask for Review")}
           </Button>
         ) : null}
         <Button className="flex-1" onClick={onReplace}>

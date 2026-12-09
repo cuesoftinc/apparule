@@ -6,6 +6,7 @@
 // opens the confirm sheet — this row never unfollows directly).
 import clsx from "clsx";
 import { Avatar } from "./Avatar";
+import { useT } from "@/i18n/I18nProvider";
 
 export type UserRowTrailing = "follow" | "following" | "none";
 
@@ -41,6 +42,7 @@ export function UserRow({
   onOpen,
   className,
 }: UserRowProps) {
+  const t = useT();
   return (
     <div
       data-trailing={trailing}
@@ -77,7 +79,7 @@ export function UserRow({
             "border border-border text-text hover:bg-hover active:bg-pressed",
           )}
         >
-          Follow
+          {t("Follow")}
         </button>
       ) : trailing === "following" ? (
         <button
@@ -88,7 +90,7 @@ export function UserRow({
             "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
           )}
         >
-          Following
+          {t("Following")}
         </button>
       ) : null}
     </div>

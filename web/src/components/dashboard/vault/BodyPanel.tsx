@@ -14,6 +14,7 @@ import { formatHeight } from "@/lib/height";
 import type { Freshness } from "@/models";
 import { Avatar, freshnessRing } from "@/components/ui/Avatar";
 import { valueText } from "./vault-data";
+import { useT } from "@/i18n/I18nProvider";
 
 type View = "front" | "side" | "back";
 const VIEWS: View[] = ["front", "side", "back"];
@@ -71,6 +72,7 @@ export function BodyPanel({
   retakeLabel = "Retake",
   previewSlot,
 }: BodyPanelProps) {
+  const t = useT();
   const [view, setView] = useState<View>("front");
   const values = built?.valuesCm ?? {};
   const bustName = values.bust !== undefined ? "bust" : "chest";
@@ -93,7 +95,7 @@ export function BodyPanel({
       {/* 16 to the card, as the Measurements column's title to its banner,
           so both columns start on one line. */}
       <SectionTitle className="hidden md:mb-2 md:flex">
-        Your 3D Body
+        {t("Your 3D Body")}
       </SectionTitle>
 
       <div
@@ -108,7 +110,7 @@ export function BodyPanel({
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body font-semibold text-text">
-            Your Measurements
+            {t("Your Measurements")}
           </span>
           <span className="text-caption text-text-2">{measuredLabel}</span>
         </div>
@@ -123,10 +125,10 @@ export function BodyPanel({
       </div>
       <p className="text-caption text-text-2 max-md:mb-8">
         <span className="md:hidden">
-          From Your {built?.photoCount ?? 2} Photos
+          From Your {built?.photoCount ?? 2} {t("Photos")}
         </span>
         <span className="hidden md:inline">
-          Built from Your {built?.photoCount ?? 2} Photos
+          Built from Your {built?.photoCount ?? 2} {t("Photos")}
         </span>
       </p>
 
@@ -140,7 +142,7 @@ export function BodyPanel({
         {previewSlot ? null : (
           <div className="relative mt-6 w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
             <span className="absolute end-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
-              3D Preview
+              {t("3D Preview")}
             </span>
             <div className="relative mt-8 grid grid-cols-[200px_minmax(0,1fr)] gap-3">
               <div className="relative aspect-[200/327]" data-testid="body-3d">
@@ -201,13 +203,17 @@ export function BodyPanel({
             aria-label={`Height ${built?.heightCm ? formatHeight(built.heightCm, system) : "not set"}, edit`}
             className="-mx-1 cursor-pointer rounded-card px-1 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
           >
-            <span className="block text-caption text-text-2">Height</span>
+            <span className="block text-caption text-text-2">
+              {t("Height")}
+            </span>
             <span className="block text-body-lg font-bold text-text">
               {built?.heightCm ? formatHeight(built.heightCm, system) : "—"}
             </span>
           </button>
           <div>
-            <span className="block text-caption text-text-2">Shoulder</span>
+            <span className="block text-caption text-text-2">
+              {t("Shoulder")}
+            </span>
             <span className="block text-body-lg font-bold text-text">
               {valueText(values.shoulder, system)}
             </span>

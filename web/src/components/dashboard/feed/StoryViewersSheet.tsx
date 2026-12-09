@@ -14,6 +14,7 @@ import { formatAgoPhrase } from "@/lib/format";
 import { useStoryViewers } from "@/controllers/use-story-viewer";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export function StoryViewersSheet({
   open,
@@ -26,6 +27,7 @@ export function StoryViewersSheet({
   state: ReturnType<typeof useStoryViewers>;
   onDelete: () => Promise<void>;
 }) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { data, status, retry } = state;
@@ -50,13 +52,13 @@ export function StoryViewersSheet({
           )}
         >
           <RadixDialog.Close
-            aria-label="Close"
+            aria-label={t("Close")}
             className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
             <X size={20} aria-hidden />
           </RadixDialog.Close>
           <RadixDialog.Title className="px-4 pb-1 pt-4 text-center font-display text-body-lg font-bold">
-            Viewers
+            {t("Viewers")}
           </RadixDialog.Title>
 
           {confirming ? (
@@ -72,10 +74,10 @@ export function StoryViewersSheet({
                   void onDelete().finally(() => setDeleting(false));
                 }}
               >
-                Delete
+                {t("Delete")}
               </Button>
               <Button kind="tonal" onClick={() => setConfirming(false)}>
-                Cancel
+                {t("Cancel")}
               </Button>
             </div>
           ) : status === "loading" ? (
@@ -102,10 +104,10 @@ export function StoryViewersSheet({
                 Couldn&apos;t load viewers
               </h3>
               <p className="text-body text-text-2">
-                Check your connection and try again.
+                {t("Check your connection and try again.")}
               </p>
               <Button size="sm" className="mt-2" onClick={retry}>
-                Try Again
+                {t("Try Again")}
               </Button>
             </div>
           ) : data.items.length === 0 ? (
@@ -114,10 +116,10 @@ export function StoryViewersSheet({
                 <Eye size={24} aria-hidden />
               </span>
               <h3 className="font-display text-body-lg font-bold">
-                No viewers yet
+                {t("No viewers yet")}
               </h3>
               <p className="max-w-64 text-body text-text-2">
-                People who watch your story show up here.
+                {t("People who watch your story show up here.")}
               </p>
             </div>
           ) : (
@@ -173,7 +175,8 @@ export function StoryViewersSheet({
               className="flex h-14 w-full cursor-pointer items-center gap-3 px-6 text-body text-error transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
               <X size={18} aria-hidden />
-              Delete This Story
+
+              {t("Delete This Story")}
             </button>
           ) : null}
         </RadixDialog.Content>

@@ -40,6 +40,7 @@ import {
   PortfolioGridSkeleton,
   PortfolioTile,
 } from "./model-parts";
+import { useT } from "@/i18n/I18nProvider";
 
 interface Draft {
   headline: string;
@@ -123,6 +124,7 @@ function AddItemDialog({
   onOpenChange: (open: boolean) => void;
   onAdd: (item: PortfolioWrite) => Promise<boolean>;
 }) {
+  const t = useT();
   const today = ymd(new Date());
   const [kind, setKind] = useState<PortfolioKind>("walk");
   const [title, setTitle] = useState("");
@@ -168,7 +170,7 @@ function AddItemDialog({
       <Sheet
         open={open}
         onOpenChange={onOpenChange}
-        title="Add to Portfolio"
+        title={t("Add to Portfolio")}
         centered
         size="narrow"
       >
@@ -220,13 +222,15 @@ function AddItemDialog({
             </p>
           ) : null}
           <LineInput
-            label="Title"
+            label={t("Title")}
             value={title}
             maxLength={80}
             onChange={(event) => setTitle(event.target.value)}
           />
           <div className="flex flex-col gap-1">
-            <span className="text-micro font-semibold text-text">Date</span>
+            <span className="text-micro font-semibold text-text">
+              {t("Date")}
+            </span>
             <button
               type="button"
               onClick={() => setPicking(true)}
@@ -237,7 +241,7 @@ function AddItemDialog({
             </button>
           </div>
           <Button type="submit" loading={busy} disabled={title.trim() === ""}>
-            Add
+            {t("Add")}
           </Button>
         </form>
       </Sheet>
@@ -253,6 +257,7 @@ function AddItemDialog({
 }
 
 export function ModelEditorScreen() {
+  const t = useT();
   const router = useRouter();
   const { showToast } = useToasts();
   const editor = useMyModelProfile();
@@ -337,20 +342,20 @@ export function ModelEditorScreen() {
               <Banner tone="warn">{editor.failure.message}</Banner>
             ) : null}
             <LineInput
-              label="Headline"
+              label={t("Headline")}
               value={draft.headline}
               maxLength={80}
               error={field === "headline" ? editor.failure?.message : null}
               onChange={(event) => set({ headline: event.target.value })}
             />
             <LineArea
-              label="Bio"
+              label={t("Bio")}
               value={draft.bio}
               maxLength={500}
               onChange={(event) => set({ bio: event.target.value })}
             />
             <LineInput
-              label="Height"
+              label={t("Height")}
               suffix="cm"
               inputMode="numeric"
               value={draft.height}
@@ -359,21 +364,21 @@ export function ModelEditorScreen() {
             />
             <div className="grid grid-cols-2 gap-4">
               <LineInput
-                label="Bust"
+                label={t("Bust")}
                 suffix="cm"
                 inputMode="numeric"
                 value={draft.bust}
                 onChange={(e) => set({ bust: e.target.value })}
               />
               <LineInput
-                label="Waist"
+                label={t("Waist")}
                 suffix="cm"
                 inputMode="numeric"
                 value={draft.waist}
                 onChange={(e) => set({ waist: e.target.value })}
               />
               <LineInput
-                label="Hip"
+                label={t("Hip")}
                 suffix="cm"
                 inputMode="numeric"
                 value={draft.hip}
@@ -386,13 +391,13 @@ export function ModelEditorScreen() {
                 onChange={(e) => set({ shoe: e.target.value })}
               />
               <LineInput
-                label="Dress"
+                label={t("Dress")}
                 value={draft.dress}
                 maxLength={8}
                 onChange={(e) => set({ dress: e.target.value })}
               />
               <LineInput
-                label="City"
+                label={t("City")}
                 value={draft.city}
                 onChange={(e) => set({ city: e.target.value })}
               />
@@ -422,14 +427,14 @@ export function ModelEditorScreen() {
               loading={editor.busy}
               className="md:w-[200px]"
             >
-              Save
+              {t("Save")}
             </Button>
           </form>
 
-          <section aria-label="Portfolio" className="flex flex-col gap-3">
+          <section aria-label={t("Portfolio")} className="flex flex-col gap-3">
             <div className="flex min-h-10 items-center gap-3">
               <h2 className="min-w-0 flex-1 truncate font-display text-title font-semibold text-text">
-                Portfolio
+                {t("Portfolio")}
               </h2>
               <Button
                 kind="tonal"
@@ -438,7 +443,8 @@ export function ModelEditorScreen() {
                 data-testid="portfolio-add"
               >
                 <Plus size={16} aria-hidden className="me-1" />
-                Add
+
+                {t("Add")}
               </Button>
             </div>
             {state.data.portfolio.length === 0 ? (

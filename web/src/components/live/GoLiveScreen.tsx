@@ -30,6 +30,7 @@ import {
 } from "@/components/create/CreatorPage";
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 import { CameraVideo } from "./LiveRoom";
+import { useT } from "@/i18n/I18nProvider";
 
 const STILL = "/landing/look-ankara-suit.w960.webp";
 
@@ -42,6 +43,7 @@ const lookLabel = (post: Post) =>
     : `${lookTitle(post)} · ${formatMoney(post.base_price_cents, post.currency)}`;
 
 function Preview() {
+  const t = useT();
   const camera = useCameraPreview();
   return (
     <div
@@ -64,7 +66,7 @@ function Preview() {
       />
       <button
         type="button"
-        aria-label="Flip camera"
+        aria-label={t("Flip camera")}
         onClick={camera.flip}
         className="absolute bottom-3 end-3 grid size-9 cursor-pointer place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/70 active:bg-scrim motion-reduce:transition-none"
       >
@@ -87,12 +89,18 @@ function LookDialog({
   value: string | null;
   onSelect: (id: string | null) => void;
 }) {
+  const t = useT();
   const rows: { id: string | null; post?: Post }[] = [
     { id: null },
     ...looks.map((post) => ({ id: post.id, post })),
   ];
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Pinned Look" centered>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("Pinned Look")}
+      centered
+    >
       <ul role="radiogroup" aria-label="Pinned look" className="flex flex-col">
         {rows.map((row) => (
           <li key={row.id ?? "none"}>
@@ -144,6 +152,7 @@ const HELPER =
 
 /** Starting: the form's own rows as skeletons, row for row (LV3). */
 function FormSkeleton() {
+  const t = useT();
   return (
     <div
       data-testid="go-live-skeleton"
@@ -173,7 +182,7 @@ function FormSkeleton() {
           disabled
           data-form-row="submit"
         >
-          Go Live
+          {t("Go Live")}
         </Button>
       </div>
     </div>
@@ -181,6 +190,7 @@ function FormSkeleton() {
 }
 
 export function GoLiveScreen() {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const looks = useOwnLooks(account?.username ?? null);
@@ -194,7 +204,7 @@ export function GoLiveScreen() {
   const access = hostingAccess(account);
   if (access !== "allowed") {
     return (
-      <CreatorPage testId="go-live" state="denied" title="Go Live">
+      <CreatorPage testId="go-live" state="denied" title={t("Go Live")}>
         <PageState>
           <AdsStateMessage
             bodyClassName="max-w-[280px]"
@@ -257,7 +267,7 @@ export function GoLiveScreen() {
     <CreatorPage
       testId="go-live"
       state={busy ? "starting" : "ready"}
-      title="Go Live"
+      title={t("Go Live")}
     >
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
         {busy ? (
@@ -295,7 +305,7 @@ export function GoLiveScreen() {
               <div data-form-row="title" className="mt-3 min-[900px]:mt-0">
                 <LineInput
                   valueSize="md"
-                  label="Title"
+                  label={t("Title")}
                   value={title}
                   maxLength={120}
                   error={
@@ -310,7 +320,7 @@ export function GoLiveScreen() {
               <div data-form-row="look" className="mt-2">
                 <DialogField
                   valueSize="md"
-                  label="Pinned Look"
+                  label={t("Pinned Look")}
                   value={picked ? lookLabel(picked) : "None"}
                   onOpen={() => setPicking(true)}
                 />
@@ -345,7 +355,7 @@ export function GoLiveScreen() {
                 className="mt-6 w-full"
                 data-form-row="submit"
               >
-                Go Live
+                {t("Go Live")}
               </Button>
             </div>
           </form>

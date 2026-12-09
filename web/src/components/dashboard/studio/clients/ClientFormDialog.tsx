@@ -11,6 +11,7 @@ import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Pill } from "@/components/dashboard/vault/MeasurementsPanel";
 import { DialogAction } from "@/components/dashboard/vault/DialogAction";
 import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ClientFormDialog({
   open,
@@ -27,6 +28,7 @@ export function ClientFormDialog({
   actionLabel: string;
   onSave: (input: ClientInput) => Promise<void>;
 }) {
+  const t = useT();
   const [name, setName] = useState(initial?.name ?? "");
   const [contact, setContact] = useState(initial?.contact ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
@@ -77,7 +79,7 @@ export function ClientFormDialog({
       >
         <div className="flex max-h-[min(560px,calc(100dvh-220px))] flex-col gap-4 overflow-y-auto px-4 py-4">
           {error ? <Banner tone="error">{error}</Banner> : null}
-          <FormRow label="Name" htmlFor="client-name">
+          <FormRow label={t("Name")} htmlFor="client-name">
             <Input
               id="client-name"
               value={name}
@@ -87,7 +89,7 @@ export function ClientFormDialog({
               onChange={(e) => setName(e.target.value)}
             />
           </FormRow>
-          <FormRow label="Phone or Email" htmlFor="client-contact">
+          <FormRow label={t("Phone or Email")} htmlFor="client-contact">
             <Input
               id="client-contact"
               value={contact}
@@ -96,7 +98,7 @@ export function ClientFormDialog({
               onChange={(e) => setContact(e.target.value)}
             />
           </FormRow>
-          <FormRow label="Notes" htmlFor="client-notes">
+          <FormRow label={t("Notes")} htmlFor="client-notes">
             <Input
               kind="textarea"
               id="client-notes"
@@ -107,7 +109,7 @@ export function ClientFormDialog({
           </FormRow>
           <div className="flex flex-col gap-2">
             <span className="text-body font-semibold text-text">
-              Measurement Set
+              {t("Measurement Set")}
             </span>
             <div
               role="group"
@@ -118,20 +120,20 @@ export function ClientFormDialog({
                 selected={template === "women"}
                 onClick={() => setTemplate("women")}
               >
-                Women
+                {t("Women")}
               </Pill>
               <Pill
                 selected={template === "men"}
                 onClick={() => setTemplate("men")}
               >
-                Men
+                {t("Men")}
               </Pill>
             </div>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
           <DialogAction kind="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("Cancel")}
           </DialogAction>
           <DialogAction
             type="submit"

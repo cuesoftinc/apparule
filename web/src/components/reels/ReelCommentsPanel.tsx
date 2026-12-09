@@ -25,6 +25,7 @@ import {
   type CommentAuthorSeed,
 } from "@/controllers/use-reel-comments";
 import type { ReelComment } from "@/models/entities/reel";
+import { useT } from "@/i18n/I18nProvider";
 
 export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
 
@@ -81,6 +82,7 @@ function Row({
   onReply,
   onReport,
 }: RowProps) {
+  const t = useT();
   return (
     <li
       data-testid="reel-comment"
@@ -105,7 +107,7 @@ function Row({
           <span className="text-text-2">{formatAgo(comment.created_at)}</span>
           {isAuthor ? (
             <span className="rounded-pill bg-accent-tint px-2 py-0.5 text-micro font-semibold text-accent-text">
-              Author
+              {t("Author")}
             </span>
           ) : null}
         </div>
@@ -117,7 +119,7 @@ function Row({
             onClick={onReply}
             className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
           >
-            Reply
+            {t("Reply")}
           </button>
           {onReport && !posting ? (
             <button
@@ -126,7 +128,7 @@ function Row({
               onClick={onReport}
               className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
             >
-              Report
+              {t("Report")}
             </button>
           ) : null}
         </div>
@@ -180,6 +182,7 @@ export function ReelCommentsPanel({
   variant = "panel",
   className,
 }: ReelCommentsPanelProps) {
+  const t = useT();
   const titleId = useId();
   const comments = useReelComments(reelId, me, onCountChange);
   const [draft, setDraft] = useState("");
@@ -249,7 +252,7 @@ export function ReelCommentsPanel({
           id={titleId}
           className="font-display text-[18px] font-semibold leading-[22px]"
         >
-          Comments
+          {t("Comments")}
         </h2>
         <button
           type="button"
@@ -278,12 +281,12 @@ export function ReelCommentsPanel({
               <CircleAlert size={26} />
             </span>
             <h3 className="font-display text-body-lg font-semibold">
-              Couldn’t load comments
+              {t("Couldn’t load comments")}
             </h3>
             <p className="text-caption text-text-2">
-              Check your connection and try again.
+              {t("Check your connection and try again.")}
             </p>
-            <Button onClick={comments.retry}>Try Again</Button>
+            <Button onClick={comments.retry}>{t("Try Again")}</Button>
           </div>
         ) : null}
         {comments.empty ? (
@@ -292,9 +295,11 @@ export function ReelCommentsPanel({
               <MessageCircle size={26} />
             </span>
             <h3 className="font-display text-body-lg font-semibold">
-              No comments yet
+              {t("No comments yet")}
             </h3>
-            <p className="text-caption text-text-2">Start the conversation.</p>
+            <p className="text-caption text-text-2">
+              {t("Start the conversation.")}
+            </p>
           </div>
         ) : null}
         {comments.status === "ready" && threadCount > 0 ? (
@@ -377,7 +382,7 @@ export function ReelCommentsPanel({
           <span>Replying to @{replyTo.author.username}</span>
           <button
             type="button"
-            aria-label="Cancel reply"
+            aria-label={t("Cancel reply")}
             onClick={() => setReplyTo(null)}
             className="grid size-8 place-items-center rounded-pill hover:bg-hover active:bg-pressed"
           >
@@ -401,13 +406,13 @@ export function ReelCommentsPanel({
           value={draft}
           maxLength={COMMENT_MAX}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Add a comment…"
-          aria-label="Add a comment"
+          placeholder={t("Add a comment…")}
+          aria-label={t("Add a comment")}
           className="h-11 min-w-0 flex-1 rounded-pill border border-line-strong bg-transparent px-4 text-body text-text placeholder:text-text-2"
         />
         <button
           type="submit"
-          aria-label="Post comment"
+          aria-label={t("Post comment")}
           disabled={!draft.trim()}
           className="grid size-11 place-items-center rounded-pill text-accent-text transition-[transform,background-color] duration-120 ease-standard enabled:hover:bg-hover enabled:active:scale-90 enabled:active:bg-pressed disabled:text-text-2 disabled:opacity-60 motion-reduce:transition-none motion-reduce:enabled:active:scale-100"
         >

@@ -16,6 +16,7 @@ import { useBookingRequest } from "@/controllers/use-bookings";
 import { useEvents } from "@/controllers/use-events";
 import { inputToMinor } from "@/lib/format";
 import type { ModelBooking } from "@/models/entities/modelling";
+import { useT } from "@/i18n/I18nProvider";
 
 const NO_EVENT = "none";
 const FIELD =
@@ -57,6 +58,7 @@ export function BookingDialog({
   currency: string | null;
   onBooked: (booking: ModelBooking) => void;
 }) {
+  const t = useT();
   const today = ymd(new Date());
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState(today);
@@ -127,12 +129,12 @@ export function BookingDialog({
           ) : null}
           <div className="flex gap-3">
             <DateField
-              label="From"
+              label={t("From")}
               value={start}
               onOpen={() => setPicking("start")}
             />
             <DateField
-              label="To"
+              label={t("To")}
               value={end < start ? start : end}
               onOpen={() => setPicking("end")}
             />
@@ -143,7 +145,7 @@ export function BookingDialog({
                 Event (Optional)
               </span>
               <Select
-                aria-label="Event"
+                aria-label={t("Event")}
                 value={eventId}
                 onValueChange={setEventId}
                 options={[
@@ -154,10 +156,12 @@ export function BookingDialog({
             </div>
           ) : null}
           <div className="flex flex-col gap-1">
-            <span className="text-micro font-semibold text-text">Note</span>
+            <span className="text-micro font-semibold text-text">
+              {t("Note")}
+            </span>
             <Input
               kind="textarea"
-              aria-label="Note"
+              aria-label={t("Note")}
               maxLength={500}
               placeholder="Tell them about the work"
               value={note}
@@ -186,7 +190,7 @@ export function BookingDialog({
             className="w-full"
             data-testid="booking-send"
           >
-            Send Request
+            {t("Send Request")}
           </Button>
         </form>
       </Sheet>

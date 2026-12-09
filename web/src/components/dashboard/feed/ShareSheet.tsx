@@ -26,6 +26,7 @@ import { Face } from "../messages/parts";
 import { Chip } from "../messages/PeopleDialog";
 import { useToasts } from "../toast-context";
 import { measurementsShareText } from "../vault/measurements-share";
+import { useT } from "@/i18n/I18nProvider";
 
 type SendStatus = "idle" | "sending" | "failed";
 
@@ -62,6 +63,7 @@ export interface ShareSheetProps {
 }
 
 export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
+  const t = useT();
   const { showToast } = useToasts();
   const [query, setQuery] = useState("");
   const [designersOnly, setDesignersOnly] = useState(false);
@@ -198,7 +200,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
   };
 
   return (
-    <Sheet open={post !== null} onOpenChange={close} title="Send To">
+    <Sheet open={post !== null} onOpenChange={close} title={t("Send To")}>
       {post ? (
         <div data-testid="share-sheet" className="flex flex-col">
           <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
@@ -206,8 +208,8 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
             <input
               type="text"
               role="searchbox"
-              aria-label="Search people"
-              placeholder="Search people"
+              aria-label={t("Search people")}
+              placeholder={t("Search people")}
               autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -218,7 +220,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
             ) : null}
             <button
               type="button"
-              aria-label="Show designers only"
+              aria-label={t("Show designers only")}
               aria-pressed={designersOnly}
               onClick={() => setDesignersOnly((v) => !v)}
               className={clsx(
@@ -252,14 +254,14 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
               </p>
             ) : rows.length === 0 ? (
               <p className="px-1 py-3 text-body text-text-2">
-                No accounts match
+                {t("No accounts match")}
               </p>
             ) : (
               <>
                 {pinned.length > 0 ? (
                   <>
-                    <p className={SECTION}>Designer</p>
-                    <ul aria-label="Designer">{pinned.map(row)}</ul>
+                    <p className={SECTION}>{t("Designer")}</p>
+                    <ul aria-label={t("Designer")}>{pinned.map(row)}</ul>
                   </>
                 ) : null}
                 {others.length > 0 ? (
@@ -287,7 +289,8 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                 className={ROW_LINK}
               >
                 <Link2 size={20} aria-hidden />
-                Share Link
+
+                {t("Share Link")}
               </button>
               <button
                 type="button"
@@ -297,7 +300,8 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                 className={ROW_LINK}
               >
                 <Ruler size={20} aria-hidden />
-                Share Link + My Measurements
+
+                {t("Share Link + My Measurements")}
               </button>
             </div>
           ) : (
@@ -307,14 +311,14 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                   htmlFor="share-note"
                   className="text-micro font-semibold text-text"
                 >
-                  Note
+                  {t("Note")}
                 </label>
                 <input
                   id="share-note"
                   type="text"
                   value={note}
                   maxLength={200}
-                  placeholder="Add a note"
+                  placeholder={t("Add a note")}
                   onChange={(e) => setNote(e.target.value)}
                   className="h-9 w-full border-b border-border bg-transparent text-body text-text outline-none placeholder:text-text-2 focus:border-accent"
                 />

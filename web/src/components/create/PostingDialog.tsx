@@ -9,6 +9,7 @@ import type { PostJob } from "@/controllers/use-posting-job";
 import { CreatorDialog } from "./CreatorDialog";
 import { CreatorState } from "./CreatorState";
 import { NotAcceptedBody, PostingRow } from "./PostingParts";
+import { useT } from "@/i18n/I18nProvider";
 
 const SUBJECT = {
   story: {
@@ -48,6 +49,7 @@ export function PostingDialog({
   onReplace: () => void;
   onHome: () => void;
 }) {
+  const t = useT();
   const subject = SUBJECT[job.kind];
   const media =
     job.kind === "story"
@@ -91,7 +93,7 @@ export function PostingDialog({
         onOpenChange={(open) => {
           if (!open) onDone();
         }}
-        title="Posting"
+        title={t("Posting")}
         testId="posting-dialog"
       >
         <CreatorState
@@ -119,7 +121,7 @@ export function PostingDialog({
       onOpenChange={(open) => {
         if (!open) (failed ? onDismiss : onDone)();
       }}
-      title="Posting"
+      title={t("Posting")}
       testId="posting-dialog"
       busy={!failed}
     >
@@ -162,17 +164,17 @@ export function PostingDialog({
           </p>
         ) : (
           <p className="px-4 text-center text-micro text-text-2">
-            You can leave this screen. We will tell you when it is live.
+            {t("You can leave this screen. We will tell you when it is live.")}
           </p>
         )}
         <div className="px-4 pt-4">
           {failed ? (
             <Button className="h-[50px] w-full" onClick={onTryAgain}>
-              Try Again
+              {t("Try Again")}
             </Button>
           ) : (
             <Button kind="tonal" className="h-[50px] w-full" onClick={onDone}>
-              Done
+              {t("Done")}
             </Button>
           )}
         </div>
