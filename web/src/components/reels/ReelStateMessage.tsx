@@ -18,7 +18,7 @@ export function ReelsLoading() {
       aria-label="Loading Reels"
       className="absolute inset-0"
     >
-      <div className="absolute bottom-[187px] left-4 right-16 max-[767px]:bottom-[164px]">
+      <div className="absolute bottom-[187px] left-4 right-16 max-md:bottom-[164px]">
         <div className="flex items-center gap-3">
           <span className={`size-11 ${bone}`} />
           <div className="flex flex-col gap-2">
@@ -31,7 +31,7 @@ export function ReelsLoading() {
           <span className={`h-3 w-[200px] ${bone}`} />
         </div>
       </div>
-      <div className="absolute bottom-[245px] right-4 flex flex-col gap-4 max-[767px]:bottom-[157px]">
+      <div className="absolute bottom-[245px] right-4 flex flex-col gap-4 max-md:bottom-[157px]">
         {[0, 1, 2, 3, 4].map((i) => (
           <span key={i} className={`size-11 ${bone}`} />
         ))}
@@ -40,10 +40,13 @@ export function ReelsLoading() {
   );
 }
 
+// Empty and error sit on the player's middle on every width: below the
+// 76 px header, with the same room kept at the foot (more on a phone, where
+// the floating tab bar covers the player's bottom).
 export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
   const following = tab === "following";
   return (
-    <div className="absolute inset-x-0 top-[76px] flex flex-col items-center gap-3 px-8 text-center text-on-media">
+    <div className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-[76px] text-center text-on-media max-md:pb-[100px]">
       <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-text">
         <Play size={26} />
       </span>
@@ -69,7 +72,7 @@ export function ReelsError({ onRetry }: { onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="absolute inset-x-0 top-[76px] flex flex-col items-center gap-3 px-8 text-center text-on-media"
+      className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-[76px] text-center text-on-media max-md:pb-[100px]"
     >
       <span className="grid size-16 place-items-center rounded-pill bg-raised text-error">
         <CircleAlert size={26} />

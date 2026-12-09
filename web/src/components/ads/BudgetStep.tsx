@@ -112,7 +112,7 @@ export function BudgetStep() {
             hint={`Minimum ${formatAmountPlain(minMinor, draft.currency)}`}
           />
         ) : null}
-        <div className="mt-2 grid grid-cols-2 gap-x-1">
+        <div className="mt-2 grid grid-cols-2 gap-x-1 md:gap-x-6">
           <DialogField
             label="Start Date"
             value={labelYmd(draft.startDate)}

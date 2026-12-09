@@ -1,0 +1,174 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/events_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The width of the list pane of Events and Fashion Weeks on the expanded
+/// iPad frames (111 to 451 of 1133).
+const double kLiveListPane = 340;
+
+/// Opens an event: in the detail pane when a list stands beside one, else
+/// as a page.
+void openLiveEvent(BuildContext context, String id) {
+  final select = LiveListPane.maybeOf(context)?.onEvent;
+  if (select != null) {
+    select(id);
+  } else {
+    unawaited(EventRoute(id: id).push<void>(context));
+  }
+}
+
+/// Opens a fashion week: in the detail pane or as a page.
+void openLiveWeek(BuildContext context, String id) {
+  final select = LiveListPane.maybeOf(context)?.onWeek;
+  if (select != null) {
+    select(id);
+  } else {
+    unawaited(FashionWeekRoute(id: id).push<void>(context));
+  }
+}
+
+/// Events and one event as one page (Figma iPad Events and Event): from the
+/// expanded window the list stands beside the open event; a medium window
+/// shows one page at a time, each across the whole region. A list with
+/// nothing to open (loading, empty, error) takes the whole region.
+class EventsHub extends ConsumerStatefulWidget {
+  const EventsHub({this.openId, super.key});
+
+  final String? openId;
+
+  @override
+  ConsumerState<EventsHub> createState() => _EventsHubState();
+}
+
+class _EventsHubState extends ConsumerState<EventsHub> {
+  String? _picked;
+
+  @override
+  void didUpdateWidget(EventsHub old) {
+    super.didUpdateWidget(old);
+    if (old.openId != widget.openId) _picked = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final id = widget.openId;
+    if (!hasPanes(context)) {
+      return id == null ? const EventsScreen() : EventScreen(id: id);
+    }
+    final events = ref.watch(eventsListProvider);
+    final list = events.value;
+    final open =
+        _picked ?? id ?? (list == null || list.isEmpty ? null : list.first.id);
+    if (open == null && events.isLoading && !events.hasError) {
+      // Loading keeps the page's shape: the list pane beside a detail.
+      return _ListBeside(
+        list: const LiveListPane(
+          onEvent: null,
+          onWeek: null,
+          child: EventsScreen(),
+        ),
+        detail: const EventLoadingPage(),
+        onBack: () {},
+      );
+    }
+    if (open == null) return const EventsScreen();
+    return _ListBeside(
+      list: LiveListPane(
+        onEvent: (picked) => setState(() => _picked = picked),
+        onWeek: null,
+        child: const EventsScreen(),
+      ),
+      detail: EventScreen(key: ValueKey<String>(open), id: open),
+      onBack: () => setState(() => _picked = null),
+    );
+  }
+}
+
+/// Fashion Weeks and one week as one page, as [EventsHub] is for events.
+class FashionWeeksHub extends ConsumerStatefulWidget {
+  const FashionWeeksHub({this.openId, super.key});
+
+  final String? openId;
+
+  @override
+  ConsumerState<FashionWeeksHub> createState() => _FashionWeeksHubState();
+}
+
+class _FashionWeeksHubState extends ConsumerState<FashionWeeksHub> {
+  String? _picked;
+
+  @override
+  void didUpdateWidget(FashionWeeksHub old) {
+    super.didUpdateWidget(old);
+    if (old.openId != widget.openId) _picked = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final id = widget.openId;
+    if (!hasPanes(context)) {
+      return id == null
+          ? const FashionWeeksScreen()
+          : FashionWeekScreen(id: id);
+    }
+    final weeks = ref.watch(fashionWeeksListProvider);
+    final list = weeks.value;
+    final open =
+        _picked ?? id ?? (list == null || list.isEmpty ? null : list.first.id);
+    if (open == null && weeks.isLoading && !weeks.hasError) {
+      return _ListBeside(
+        list: const LiveListPane(
+          onEvent: null,
+          onWeek: null,
+          child: FashionWeeksScreen(),
+        ),
+        detail: const FashionWeekLoadingPage(),
+        onBack: () {},
+      );
+    }
+    if (open == null) return const FashionWeeksScreen();
+    return _ListBeside(
+      list: LiveListPane(
+        onEvent: null,
+        onWeek: (picked) => setState(() => _picked = picked),
+        child: const FashionWeeksScreen(),
+      ),
+      detail: FashionWeekScreen(key: ValueKey<String>(open), id: open),
+      onBack: () => setState(() => _picked = null),
+    );
+  }
+}
+
+/// The list pane beside its detail on the app's Ground, the iPad frames'
+/// list-detail of Events and Fashion Weeks.
+class _ListBeside extends StatelessWidget {
+  const _ListBeside({
+    required this.list,
+    required this.detail,
+    required this.onBack,
+  });
+
+  final Widget list;
+  final Widget detail;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => SplitPanes(
+    divider: false,
+    ground: context.appColors.bgGround,
+    primaryWidth: (width) => kLiveListPane,
+    primary: list,
+    secondary: PaneBack(onBack: onBack, child: detail),
+  );
+}

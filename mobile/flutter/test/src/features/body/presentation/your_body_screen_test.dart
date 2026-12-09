@@ -4,6 +4,7 @@ import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/ui/angle_thumb.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
+import 'package:apparule/src/core/ui/callout.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/stat.dart';
@@ -200,6 +201,45 @@ void main() {
           await tester.pump();
           expect(find.byType(YourBodyStage), findsOneWidget);
           expect(find.byType(FitBone), findsNothing);
+        });
+
+        testWidgets('a body without a hip draws no hips read-out', (
+          tester,
+        ) async {
+          await _pump(
+            tester,
+            brightness: brightness,
+            platform: platform,
+            repo: const BodyRepositoryFake(
+              body: BodyProfile(
+                heightCm: 168,
+                torsoCm: 96.8,
+                waistCm: 78.1,
+                hipCm: null,
+                shoulderCm: 42.7,
+                trouserLengthCm: 99.8,
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byType(YourBodyStage), findsOneWidget);
+          expect(find.text('Bust'), findsOneWidget);
+          expect(find.text('Waist'), findsOneWidget);
+          expect(find.text('Hips'), findsNothing);
+          expect(find.byType(AppLeader), findsNWidgets(2));
+        });
+
+        testWidgets('the empty state never says the body was built', (
+          tester,
+        ) async {
+          await _pump(
+            tester,
+            brightness: brightness,
+            platform: platform,
+            repo: const BodyRepositoryFake(body: null),
+          );
+          expect(find.text('No 3D body yet'), findsOneWidget);
+          expect(find.text('Built from Your 2 Photos'), findsNothing);
         });
 
         testWidgets('no scan yet shows the empty state', (tester) async {

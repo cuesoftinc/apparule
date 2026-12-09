@@ -5,7 +5,6 @@
 // Payment once the review has passed (flows/ads.md §5: nobody is charged for
 // an ad that is rejected).
 import { Bell } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
@@ -20,12 +19,19 @@ import {
 import { useCountries } from "@/controllers/use-countries";
 import { countryOf, regionName } from "@/models/entities/reference";
 import { ApiError } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
 import { adsRepo } from "@/models/repositories/ads-repo";
 import { AdsContinue } from "./AdsContinue";
-import { AdsStepFrame } from "./AdsStepFrame";
+import { AdsStateMessage } from "./AdsStateMessage";
+import { AdsStepFrame, StepState } from "./AdsStepFrame";
+import { CampaignThumb } from "./CampaignRow";
+import { AD_STEPS, stepHref } from "./StepRail";
 import { SummaryRows, amountRows } from "./AdSummary";
-import { CTA_LABELS, formatClock, formatDateSpan } from "./ads-format";
+import {
+  CTA_LABELS,
+  formatClock,
+  formatDateSpan,
+  formatMoneyExact,
+} from "./ads-format";
 
 const KIND_LABEL = { feed: "Feed Post", story: "Story" } as const;
 const AUDIENCE_LABEL = {
@@ -95,21 +101,39 @@ export function ReviewStep() {
     }
   };
 
+  if (!ready || !amounts) {
+    return (
+      <AdsStepFrame>
+        <div
+          data-testid="review-step"
+          data-state="empty"
+          className="md:flex md:flex-1 md:flex-col"
+        >
+          <h2 className="mt-9 text-title font-bold text-text">
+            {AD_STEPS[3].title}
+          </h2>
+          <StepState>
+            <AdsStateMessage
+              kind="empty"
+              title="Nothing to review yet"
+              body="Choose a look and a budget first."
+              actionLabel="Choose a Look"
+              actionHref={stepHref("creative")}
+            />
+          </StepState>
+        </div>
+      </AdsStepFrame>
+    );
+  }
+
   return (
     <AdsStepFrame>
-      <div data-testid="review-step" className="mt-6">
-        <div className="flex items-center gap-3 px-3 pb-3">
-          <span className="relative block size-[54px] shrink-0 overflow-hidden rounded-card bg-raised">
-            {draft.mediaUrl ? (
-              <Image
-                src={draft.mediaUrl}
-                alt=""
-                fill
-                sizes="54px"
-                className="object-cover"
-              />
-            ) : null}
-          </span>
+      <div data-testid="review-step">
+        <h2 className="mt-9 text-title font-bold text-text">
+          {AD_STEPS[3].title}
+        </h2>
+        <div className="mt-4 flex items-center gap-3 px-3 pb-3 md:px-0">
+          <CampaignThumb src={draft.mediaUrl ?? undefined} alt="" />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-body-lg font-semibold text-text">
               {draft.headline}
@@ -120,45 +144,35 @@ export function ReviewStep() {
             </span>
           </span>
         </div>
-        {ready && amounts ? (
-          <SummaryRows
-            className="border-t border-border"
-            rows={[
-              {
-                label: "Audience",
-                value: `${AUDIENCE_LABEL[draft.audienceKind]} · ${place} · ${age ?? ""}`,
-              },
-              {
-                label: "Dates",
-                value: `${formatDateSpan(startsAtIso(draft), endsAtIso(draft))}, ${formatClock(startsAtIso(draft))}`,
-              },
-              ...amounts.rows,
-            ]}
-          />
-        ) : null}
-        {ready && amounts ? (
-          <section
-            aria-label="Total"
-            className="mx-auto mt-6 flex w-full max-w-[336px] flex-col gap-3"
-          >
-            <div className="flex items-baseline justify-between">
-              <span className="text-caption font-semibold text-text">
-                Total
-              </span>
-              <span className="tnum font-display text-title-lg font-semibold text-text">
-                {formatMoney(amounts.totalMinor, draft.currency)}
-              </span>
-            </div>
-            <p className="text-micro text-text-2">
-              You pay after the review passes. Nothing is charged for an ad that
-              is not accepted.
-            </p>
-          </section>
-        ) : (
-          <p role="alert" className="py-6 text-center text-body text-text-2">
-            Choose a look and a budget first.
+        <SummaryRows
+          className="border-t border-border"
+          rows={[
+            {
+              label: "Audience",
+              value: `${AUDIENCE_LABEL[draft.audienceKind]} · ${place} · ${age ?? ""}`,
+            },
+            {
+              label: "Dates",
+              value: `${formatDateSpan(startsAtIso(draft), endsAtIso(draft))}, ${formatClock(startsAtIso(draft))}`,
+            },
+            ...amounts.rows,
+          ]}
+        />
+        <section
+          aria-label="Total"
+          className="mx-auto mt-6 flex w-full max-w-[336px] flex-col gap-3 md:mx-0 md:max-w-none"
+        >
+          <div className="flex items-baseline justify-between">
+            <span className="text-caption font-semibold text-text">Total</span>
+            <span className="tnum font-display text-title-lg font-semibold text-text">
+              {formatMoneyExact(amounts.totalMinor, draft.currency)}
+            </span>
+          </div>
+          <p className="text-micro text-text-2">
+            You pay after the review passes. Nothing is charged for an ad that
+            is not accepted.
           </p>
-        )}
+        </section>
         {failure ? (
           <p
             role="alert"
@@ -167,7 +181,7 @@ export function ReviewStep() {
             {failure}
           </p>
         ) : null}
-        <div className="mx-auto mt-6 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3">
+        <div className="mx-auto mt-6 flex w-full max-w-[336px] items-center gap-3 border-b border-border px-1 pb-3 md:mx-0 md:max-w-none md:px-0">
           <Bell size={20} className="shrink-0 text-accent" aria-hidden />
           <div className="flex flex-col">
             <p className="text-body font-semibold text-text">
@@ -178,11 +192,7 @@ export function ReviewStep() {
             </p>
           </div>
         </div>
-        <AdsContinue
-          disabled={!ready || amounts === null}
-          loading={submitting}
-          onClick={() => void submit()}
-        >
+        <AdsContinue loading={submitting} onClick={() => void submit()}>
           {failure ? "Try Again" : "Submit for Review"}
         </AdsContinue>
       </div>

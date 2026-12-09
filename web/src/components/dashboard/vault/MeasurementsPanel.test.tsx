@@ -34,7 +34,6 @@ function setup(over: Partial<MeasurementsPanelProps> = {}) {
     canSave: false,
     saving: false,
     onSave: vi.fn(),
-    onBack: vi.fn(),
     ...over,
   };
   render(<MeasurementsPanel {...props} />);
@@ -138,15 +137,17 @@ describe("MeasurementsPanel", () => {
     expect(props.onSave).toHaveBeenCalled();
   });
 
-  it("a row opens the history; Back goes back", () => {
+  it("a row opens the history; the column title has no back arrow", () => {
     const props = setup();
     fireEvent.click(screen.getByTestId("measure-row-shoulder"));
     expect(props.onRowClick).toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
-    expect(props.onBack).toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Your Measurements" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 
-  it("carries the privacy line, the rights links and Help", () => {
+  it("carries the privacy line and the rights links", () => {
     setup();
     expect(
       screen.getByText(
@@ -160,9 +161,8 @@ describe("MeasurementsPanel", () => {
       "href",
       "/dashboard/settings/account",
     );
-    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
-      "href",
-      "/support",
-    );
+    // Help is the page's (its header from 744, the phone header under it),
+    // not the panel's: VaultView.test reads it there
+    expect(screen.queryByRole("link", { name: "Help" })).toBeNull();
   });
 });

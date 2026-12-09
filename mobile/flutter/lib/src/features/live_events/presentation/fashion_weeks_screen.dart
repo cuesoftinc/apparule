@@ -4,18 +4,21 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
+import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_week_list_card.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-final FutureProvider<List<FashionWeek>> _weeksProvider =
+/// The fashion weeks, read once for the list and its pane.
+final FutureProvider<List<FashionWeek>> fashionWeeksListProvider =
     FutureProvider.autoDispose<List<FashionWeek>>(
       (ref) => ref.watch(eventRepositoryProvider).fashionWeeks(),
     );
@@ -36,7 +39,7 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final weeks = ref.watch(_weeksProvider);
+    final weeks = ref.watch(fashionWeeksListProvider);
     return LivePage(
       title: l10n.fashionWeeksTitle,
       body: switch (weeks) {
@@ -50,7 +53,7 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
         AsyncValue(:final value?) => _list(context, value),
         AsyncError() => LiveLoadFailed(
           title: l10n.fashionWeeksErrorTitle,
-          onRetry: () => ref.invalidate(_weeksProvider),
+          onRetry: () => ref.invalidate(fashionWeeksListProvider),
         ),
         _ => const _WeeksSkeleton(),
       },
@@ -93,7 +96,7 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
             onToggle: (i) => setState(() => _filter = i),
           ),
         ),
-        for (final week in shown)
+        if (LiveLayout.wide(context) && !LiveLayout.inListPane(context))
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s16,
@@ -101,8 +104,32 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
               AppSpaceTokens.s16,
               AppSpaceTokens.s24,
             ),
-            child: FashionWeekListCard(week: week),
-          ),
+            child: LayoutBuilder(
+              builder: (context, box) => LiveGrid(
+                columns: LiveLayout.columns(
+                  box.maxWidth,
+                  min: LiveLayout.minWeek,
+                  least: 2,
+                  most: 3,
+                ),
+                runGap: AppSpaceTokens.s24,
+                children: <Widget>[
+                  for (final week in shown) FashionWeekListCard(week: week),
+                ],
+              ),
+            ),
+          )
+        else
+          for (final week in shown)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                0,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s24,
+              ),
+              child: FashionWeekListCard(week: week),
+            ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
           child: Text(
@@ -121,7 +148,10 @@ class _WeeksSkeleton extends StatelessWidget {
   const _WeeksSkeleton();
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) =>
+      LiveLayout.wide(context) ? const _WideWeeksSkeleton() : _phone();
+
+  Widget _phone() => ListView(
     physics: const NeverScrollableScrollPhysics(),
     padding: const EdgeInsets.all(AppSpaceTokens.s16),
     children: <Widget>[
@@ -145,6 +175,63 @@ class _WeeksSkeleton extends StatelessWidget {
         const LiveBar(width: 160, height: 14),
         const SizedBox(height: AppSpaceTokens.s24),
       ],
+    ],
+  );
+}
+
+/// The iPad loading layout, drawn as the loaded list is: the chips, then
+/// the week cards with their iPad cover shape, one per line in a list pane
+/// and in the loaded grid's columns across a page.
+class _WideWeeksSkeleton extends StatelessWidget {
+  const _WideWeeksSkeleton();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+    children: <Widget>[
+      const Row(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          LiveBar(width: 44, height: 40, radius: 20),
+          LiveBar(width: 92, height: 40, radius: 20),
+          LiveBar(width: 92, height: 40, radius: 20),
+        ],
+      ),
+      const SizedBox(height: AppSpaceTokens.s16),
+      LayoutBuilder(
+        builder: (context, box) {
+          final columns = LiveLayout.inListPane(context)
+              ? 1
+              : LiveLayout.columns(
+                  box.maxWidth,
+                  min: LiveLayout.minWeek,
+                  least: 2,
+                  most: 3,
+                );
+          final w = LiveLayout.cell(box.maxWidth, columns);
+          return LiveGrid(
+            columns: columns,
+            runGap: AppSpaceTokens.s24,
+            children: <Widget>[
+              for (var i = 0; i < 2 * columns; i++)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    LiveBar(
+                      width: w,
+                      height: w / FashionWeekCard.wideCoverAspect,
+                      radius: 16,
+                    ),
+                    const LiveBar(width: 220, height: 20),
+                    const LiveBar(width: 160, height: 14),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
     ],
   );
 }

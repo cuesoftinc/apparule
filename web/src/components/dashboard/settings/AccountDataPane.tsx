@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Ban, Link2, Ruler, Send } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
 import { useToasts } from "../toast-context";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -45,7 +45,7 @@ export function AccountDataPane() {
         hideBackOnWide
       />
       {settings.loading ? (
-        <ListSkeleton />
+        <RowsSkeleton sections={[3, 1]} />
       ) : settings.error || !account ? (
         <PaneError
           title="Couldn't load your account"

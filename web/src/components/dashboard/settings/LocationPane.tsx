@@ -4,13 +4,20 @@
 // to recommend nearby designers; never shown on the profile. No country is
 // assumed: a city or state waits for one, and a country alone is a location
 // (payouts need only it). The countries are the API's (GET /countries).
+import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProfileLocation } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
-import { LineField, lineInputClass, PaneError, PaneHeader } from "./PaneParts";
+import {
+  LineField,
+  lineInputClass,
+  PaneError,
+  PaneHeader,
+  PANE_FORM,
+} from "./PaneParts";
 import { FormSkeleton } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -74,7 +81,7 @@ export function LocationPane() {
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton fields={3} />
+        <FormSkeleton intro={2} fields={3} />
       ) : error || !account ? (
         <PaneError
           title="Couldn't load your location"
@@ -82,7 +89,10 @@ export function LocationPane() {
         />
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (draft !== null && complete && !saving) void save();

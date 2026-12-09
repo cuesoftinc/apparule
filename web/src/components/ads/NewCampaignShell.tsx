@@ -1,11 +1,15 @@
 "use client";
 
-// The new-campaign console: the Step Rail on the left (tablet and desktop)
-// beside the step, with the draft shared by the four steps.
+// The new-campaign console on the desktop page scaffold, with the draft
+// shared by the four steps: under 744 the phone column; from 744 the title
+// "New Campaign" left at the content edge and the step at reading width;
+// from 1024 the Step Rail sits in a column on the left beside the step (the
+// step's header spans both, see AdsStepFrame).
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { AppPage } from "@/components/dashboard/page-scaffold";
 import { AdDraftProvider } from "@/controllers/use-ad-draft";
-import { AD_STEPS, StepRail } from "./StepRail";
+import { StepRail, AD_STEPS } from "./StepRail";
 
 export function stepIndexFor(pathname: string): number {
   const found = AD_STEPS.findIndex((s) => pathname.endsWith(`/${s.key}`));
@@ -17,15 +21,20 @@ export function NewCampaignShell({ children }: { children: ReactNode }) {
   const current = stepIndexFor(pathname);
   return (
     <AdDraftProvider>
-      <div className="flex min-h-screen" data-testid="new-campaign">
-        <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 border-r border-border px-3 pt-6 md:block min-[1264px]:w-[256px]">
-          <h2 className="px-3 pb-4 text-body-lg font-bold text-text">
-            New Campaign
-          </h2>
-          <StepRail current={current} reachable={current} />
-        </aside>
-        <div className="min-w-0 flex-1">{children}</div>
-      </div>
+      <AppPage className="max-md:px-6 max-md:pb-10">
+        <div
+          data-testid="new-campaign"
+          className="flex flex-1 flex-col lg:grid lg:grid-cols-[232px_minmax(0,640px)] lg:grid-rows-[auto_1fr] lg:gap-x-12"
+        >
+          <aside
+            aria-label="New campaign progress"
+            className="hidden lg:sticky lg:top-8 lg:col-start-1 lg:row-start-2 lg:mt-6 lg:block lg:self-start"
+          >
+            <StepRail current={current} reachable={current} />
+          </aside>
+          {children}
+        </div>
+      </AppPage>
     </AdDraftProvider>
   );
 }

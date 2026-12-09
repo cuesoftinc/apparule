@@ -69,9 +69,12 @@ function HeightUnitSwitch() {
 export function SettingsList({
   active,
   showBack = true,
+  header = true,
 }: {
   active: SettingsPane | null;
   showBack?: boolean;
+  /** Off inside the Settings page, whose page header is the title. */
+  header?: boolean;
 }) {
   const router = useRouter();
   const auth = useAuth();
@@ -95,12 +98,13 @@ export function SettingsList({
 
   return (
     <nav aria-label="Settings" className="flex min-w-0 flex-col">
-      <PaneHeader
-        title="Settings"
-        onBack={showBack ? goBack : undefined}
-        backLabel="Back to profile"
-        headingLevel={2}
-      />
+      {header ? (
+        <PaneHeader
+          title="Settings"
+          onBack={showBack ? goBack : undefined}
+          backLabel="Back to profile"
+        />
+      ) : null}
       <div className="flex flex-col pb-6">
         {waitingForParent(parentConsent) ? (
           <div className="px-4 pb-2">
@@ -157,15 +161,20 @@ export function SettingsList({
                     })
                   : row(item),
               )}
-        <SettingsRow
-          icon={ArrowLeft}
-          title="Log Out"
-          chevron={false}
-          testId="settings-log-out"
-          onClick={() => {
-            void auth.signOut().then(() => router.replace("/signin"));
-          }}
-        />
+        {/* From 880 the list scrolls inside a viewport-tall column, so on a
+            short window Log Out rests at the column's foot, whole and in
+            view, while the rows above it scroll. */}
+        <div className="min-[880px]:sticky min-[880px]:bottom-0 min-[880px]:bg-bg">
+          <SettingsRow
+            icon={ArrowLeft}
+            title="Log Out"
+            chevron={false}
+            testId="settings-log-out"
+            onClick={() => {
+              void auth.signOut().then(() => router.replace("/signin"));
+            }}
+          />
+        </div>
       </div>
     </nav>
   );

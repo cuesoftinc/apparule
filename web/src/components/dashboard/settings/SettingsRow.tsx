@@ -8,6 +8,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { SELECTED_ROW } from "@/components/ui/selected-row";
 
 export interface SettingsRowProps {
   icon?: LucideIcon;
@@ -102,8 +103,7 @@ export function SettingsRow({
       !disabled &&
       "cursor-pointer hover:bg-text/5 active:bg-text/10",
     disabled && "cursor-not-allowed opacity-40",
-    selected &&
-      "min-[880px]:bg-accent-start/12 min-[880px]:hover:bg-accent-start/16",
+    selected && SELECTED_ROW,
   );
   if (href && !disabled) {
     return external ? (

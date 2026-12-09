@@ -61,7 +61,7 @@ export function PostCard({
   post,
   skeleton = false,
   mediaPriority = false,
-  mediaSizes = "(max-width: 768px) 100vw, 630px",
+  mediaSizes = "(max-width: 743px) 100vw, 630px",
   authorHref,
   storyRing = false,
   onToggleLike,
@@ -303,7 +303,7 @@ export function PostCard({
             onClick={onRequest}
             className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
-            Request this outfit
+            Request This Outfit
           </button>
         ) : null}
       </div>

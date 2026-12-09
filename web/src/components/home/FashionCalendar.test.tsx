@@ -251,7 +251,7 @@ afterEach(() => {
 describe("FashionCalendar copy", () => {
   beforeEach(() => setReducedMotion(false));
 
-  it("keeps the section anchor and a hidden heading as its only title", () => {
+  it("keeps the section anchor and shows its heading as the section's one title (C85 P7)", () => {
     const { container } = render(<FashionCalendar today={TODAY} />);
     const section = container.querySelector("#fashion-weeks");
     expect(section).not.toBeNull();
@@ -259,8 +259,13 @@ describe("FashionCalendar copy", () => {
       level: 2,
       name: "Fashion Weeks and Runways",
     });
-    expect(heading).toHaveClass("sr-only");
+    expect(heading).not.toHaveClass("sr-only");
+    expect(heading.closest("[data-header]")).toHaveAttribute(
+      "data-header",
+      "centred",
+    );
     expect(section).toHaveAttribute("aria-labelledby", heading.id);
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
   });
 
   it("renders every event's name, city and dates as real text in both the stage and the gallery", () => {
@@ -390,10 +395,10 @@ describe("FashionCalendar copy", () => {
 describe("FashionCalendar pinned slideshow", () => {
   beforeEach(() => setReducedMotion(false));
 
-  it("pins a stage inside a track about 26 stage heights tall", () => {
+  it("pins a stage inside a track of 30svh per event plus 60svh (C85 decision 2)", () => {
     render(<FashionCalendar today={TODAY} />);
     expect(stage()).toHaveClass("sticky");
-    expect(track().style.height).toContain("26");
+    expect(track().style.height).toBe("calc(840svh)"); // 26 × 30 + 60
     expect(within(stage()).getByTestId("fashion-progress")).toHaveTextContent(
       "01 / 26",
     );
@@ -1265,7 +1270,7 @@ describe("FashionCalendar layout spec", () => {
     const video = container.querySelector("video")!;
     expect(video.dataset.grade).toBe(WALKER_GRADES[eventSlug(ORDER[0].name)]);
     expect(video.style.filter).toBe(plain(video.dataset.grade ?? null));
-    expect(classesOf(video)).toContain("transition-[filter]");
+    expect(classesOf(video)).not.toContain("transition-[filter]");
     expect(screen.getByTestId("fashion-walker-canvas").style.filter).toBe(
       video.style.filter,
     );
@@ -1365,7 +1370,7 @@ describe("FashionCalendar layout spec", () => {
         ]),
       );
       if (track().contains(line)) {
-        expect(classesOf(line)).toContain("max-[743px]:pr-11");
+        expect(classesOf(line)).toContain("max-[744px]:pr-11");
       }
       const [location, date] = [...line.children];
       expect(location.textContent).not.toContain("·");

@@ -10,6 +10,7 @@ import 'package:apparule/src/features/measurements/data/measurement_repository.d
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -33,6 +34,7 @@ Widget screenFrame(
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   EarningsRepository? earningsRepository,
+  SafetyRepository? safetyRepository,
 }) {
   return ProviderScope(
     overrides: <Override>[
@@ -49,6 +51,7 @@ Widget screenFrame(
         notificationRepository: notificationRepository,
         profileRepository: profileRepository,
         earningsRepository: earningsRepository,
+        safetyRepository: safetyRepository,
       ),
       ...overrides,
     ],

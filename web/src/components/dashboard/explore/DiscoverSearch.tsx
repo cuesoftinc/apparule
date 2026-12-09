@@ -6,8 +6,9 @@
 // submitted query swaps the Filters control for Clear. Escape closes the card.
 import { useId, useState, type FormEvent } from "react";
 import clsx from "clsx";
-import { MapPin, Search, SlidersHorizontal, User, X } from "lucide-react";
+import { MapPin, Search, SlidersHorizontal, User } from "lucide-react";
 import type { RecentKind, RecentSearch } from "@/controllers/use-explore";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
 
 const KIND_ICON: Record<RecentKind, typeof Search> = {
   search: Search,
@@ -76,14 +77,7 @@ export function DiscoverSearch({
           className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
         />
         {query.length > 0 ? (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={onClear}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none"
-          >
-            <X size={20} />
-          </button>
+          <SearchClearButton onClear={onClear} />
         ) : (
           <button
             type="button"

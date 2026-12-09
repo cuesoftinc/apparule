@@ -185,7 +185,7 @@ describe("FeedView — Figma states", () => {
     expect(screen.getAllByText("Amara Designs").length).toBeGreaterThan(0);
     expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Request this outfit" }),
+      screen.getByRole("button", { name: "Request This Outfit" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("tablist", { name: "Feed tabs" })).toBeVisible();
   });

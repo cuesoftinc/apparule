@@ -44,7 +44,7 @@ describe("NotificationRow (§8.2b)", () => {
     expect(screen.queryByTestId("unread-dot")).not.toBeInTheDocument();
   });
 
-  it("trailing: post thumb for content rows, Follow for follow rows", async () => {
+  it("trailing: post thumb for content rows, Follow Back for follow rows", async () => {
     const onFollowBack = vi.fn();
     const { rerender } = render(
       <NotificationRow notification={fixtureNotification} />,
@@ -60,7 +60,31 @@ describe("NotificationRow (§8.2b)", () => {
         onFollowBack={onFollowBack}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Follow" }));
+    await userEvent.click(screen.getByRole("button", { name: "Follow Back" }));
     expect(onFollowBack).toHaveBeenCalledOnce();
+  });
+
+  it("the thumb is inside the opener, so clicking it opens the row", async () => {
+    const onOpen = vi.fn();
+    render(
+      <NotificationRow notification={fixtureNotification} onOpen={onOpen} />,
+    );
+    const img = document.querySelector("img")!;
+    expect(img.closest("button")).not.toBeNull();
+    await userEvent.click(img);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("Follow Back is the outlined button of the Notifications masters", () => {
+    render(
+      <NotificationRow
+        notification={{ ...fixtureNotification, kind: "follow" }}
+        onFollowBack={() => {}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Follow Back" })).toHaveAttribute(
+      "data-kind",
+      "quiet",
+    );
   });
 });

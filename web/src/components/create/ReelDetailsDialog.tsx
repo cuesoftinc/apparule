@@ -142,7 +142,9 @@ export function ReelDetailsDialog({
           </div>
         ) : null}
         <div className="flex flex-col gap-4 p-4">
-          <div className="flex flex-col gap-4 md:w-[361px]">
+          {/* the trim bar and cover row span the field column, one right
+              edge with Caption and the rest */}
+          <div className="flex flex-col gap-4">
             <TrimBar
               clipMs={clipMs}
               trim={trim}

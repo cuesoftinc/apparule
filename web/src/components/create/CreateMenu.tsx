@@ -2,19 +2,21 @@
 
 // Create menu (Figma "Create Menu · Designer" and "· Buyer"): a popover beside
 // the rail's Create item, or under the plus of a phone header. Story for
-// everyone; Look and Reel for designers (a buyer sees one row).
+// everyone; Look, Reel and Go Live for designers, as in the app's Create
+// sheet (a buyer sees one row).
 import * as RadixPopover from "@radix-ui/react-popover";
-import { Camera, Shirt, Video, type LucideIcon } from "lucide-react";
+import { Camera, Radio, Shirt, Video, type LucideIcon } from "lucide-react";
 import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 
-export type CreateChoice = "story" | "look" | "reel";
+export type CreateChoice = "story" | "look" | "reel" | "live";
 
 const ROWS: { key: CreateChoice; label: string; icon: LucideIcon }[] = [
   { key: "story", label: "Story", icon: Camera },
   { key: "look", label: "Look", icon: Shirt },
   { key: "reel", label: "Reel", icon: Video },
+  { key: "live", label: "Go Live", icon: Radio },
 ];
 
 export function CreateMenu({
@@ -36,9 +38,13 @@ export function CreateMenu({
   const header = anchor?.closest("header") != null;
   const capabilities = useCapabilities();
   // Every row stores something: a Story or a Look needs the upload gate, a Reel
-  // the transcoder behind it. A row the deployment cannot take is not drawn.
+  // the transcoder behind it, Go Live the live channel. A row the deployment cannot take is not drawn.
   const offered = ROWS.filter(({ key }) =>
-    key === "reel" ? capabilities.reels : capabilities.uploads_images,
+    key === "reel"
+      ? capabilities.reels
+      : key === "live"
+        ? capabilities.live
+        : capabilities.uploads_images,
   );
   const rows = designer
     ? offered

@@ -141,10 +141,11 @@ void main() {
         testWidgets('the content frame meets only the cutout it reaches', (
           tester,
         ) async {
+          // A column frame (New Message) clears both sides.
           await _frame(
             tester,
             size.size,
-            '/',
+            '/messages/new',
             left: cutout.left,
             right: cutout.right,
           );

@@ -3,8 +3,21 @@
 // Order thread (Figma Web 06 · Order Thread): the conversation about one
 // order, in the open pane. Header with the counterparty and the order number
 // plus a menu; the outfit summary, day separators, bubbles, the order card
-// and the status notes between them; the composer at the foot.
-import { Fragment, useMemo, useRef, useState, type FormEvent } from "react";
+// and the status notes between them; the composer at the foot. From 744 the
+// pane is exactly the room the page leaves (the viewport less the page's
+// top and bottom margins on its own route, the frame's pane slot from 880):
+// the messages scroll inside it and the composer rests at its foot, never
+// over a message. The header is the pane's own: the arrow back to the order
+// (a drill-in, at every width, its glyph on the content edge), then the
+// counterparty, with no phone divider.
+import {
+  Fragment,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -100,6 +113,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
     );
   }, [order, thread.messages]);
 
+  // From 744 the messages scroll inside the pane: open on the latest one
+  // and follow each new message down.
+  const count = items.length + (thread.typing ? 1 : 0);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [count, thread.loading]);
+
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
   if (detail.noAccess) {
     return (
@@ -126,14 +147,18 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
     <section
       aria-label={`Order thread with ${counterparty || "the designer"}`}
       data-testid="order-thread-pane"
-      className="flex min-w-0 flex-1 flex-col pb-28 min-[880px]:sticky min-[880px]:top-0 min-[880px]:h-screen min-[880px]:pb-6"
+      data-drill-in=""
+      className="flex min-w-0 flex-1 flex-col pb-28 md:h-[calc(100dvh-72px)] md:min-h-0 md:pb-0 min-[880px]:h-full"
     >
-      <header className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2">
+      <header
+        data-pane-header=""
+        className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2 md:h-auto md:min-h-10 md:items-center md:gap-3 md:border-b-0 md:px-4 md:pb-0"
+      >
         <button
           type="button"
           onClick={toOrder}
           aria-label="Back to order"
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ml-4 md:-mr-1"
         >
           <ChevronLeft size={24} aria-hidden />
         </button>
@@ -148,12 +173,12 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             }
           />
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col pb-0.5">
-          <h2 className="truncate text-body font-semibold leading-5 text-text">
+        <div className="flex min-w-0 flex-1 flex-col pb-0.5 md:flex-row md:items-baseline md:gap-2 md:pb-0">
+          <h2 className="truncate text-body font-semibold leading-5 text-text md:shrink-0 md:font-display md:text-title md:leading-[26px]">
             {counterparty || "Order thread"}
           </h2>
           {order ? (
-            <p className="truncate text-micro text-text-2">
+            <p className="truncate text-micro text-text-2 md:text-body">
               Order {order.order_number}
             </p>
           ) : null}
@@ -163,7 +188,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             <button
               type="button"
               aria-label="Order options"
-              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-mr-2"
             >
               <MoreHorizontal size={24} aria-hidden />
             </button>
@@ -188,12 +213,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         data-testid="order-thread"
       >
         {order ? (
-          <RequestCard
-            order={order}
-            role={role}
-            href={`/dashboard/orders/${orderId}/details`}
-            className="max-w-[361px]"
-          />
+          <div className="md:-mx-4">
+            <RequestCard
+              order={order}
+              role={role}
+              href={`/dashboard/orders/${orderId}/details`}
+              className="max-w-[361px] md:max-w-none"
+            />
+          </div>
         ) : null}
         {thread.loading || (detail.loading && !order) ? (
           <ThreadSkeleton />
@@ -281,7 +308,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
 
       <form
         onSubmit={send}
-        className="sticky bottom-[76px] z-10 flex shrink-0 items-center gap-2 bg-bg px-4 pb-2 pt-2 min-[880px]:static min-[880px]:pb-0"
+        className="sticky bottom-[76px] z-10 flex shrink-0 items-center gap-2 bg-bg px-4 pb-2 pt-2 md:static md:pb-0"
       >
         <label htmlFor="thread-draft" className="sr-only">
           Message {counterparty}
@@ -300,7 +327,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             type="submit"
             aria-label="Send"
             disabled={draft.trim().length === 0}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill bg-accent text-on-accent transition-colors duration-120 ease-standard enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill bg-accent text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed enabled:active:scale-90 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <ArrowUp size={20} aria-hidden />
           </button>

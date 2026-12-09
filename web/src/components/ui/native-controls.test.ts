@@ -1,6 +1,7 @@
 // @vitest-environment node
-// The boundary gate fails the build on any native select, datalist, option or
-// date/time input: the script runs over a scratch tree that holds one of each.
+// The boundary gate fails the build on any native select, datalist, option,
+// date/time or search input: the script runs over a scratch tree that holds
+// one of each.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,6 +60,7 @@ describe("check:boundaries native controls", () => {
     ],
     ["month input", 'export const A = () => <input type={"month"} />;\n'],
     ["week input", 'export const A = () => <input type="week" />;\n'],
+    ["search input", 'export const A = () => <input type="search" />;\n'],
     [
       "created select",
       'export const A = () => document.createElement("select");\n',
@@ -71,7 +73,7 @@ describe("check:boundaries native controls", () => {
 
   it("leaves the designed parts and text inputs alone", () => {
     const result = run(
-      'export const A = () => <><OptionRow /><input type="text" /><input type="search" /></>;\n',
+      'export const A = () => <><OptionRow /><option.icon size={24} /><input type="text" enterKeyHint="search" /></>;\n',
     );
     expect(result.code).toBe(0);
   });

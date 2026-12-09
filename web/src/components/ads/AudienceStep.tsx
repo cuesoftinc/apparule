@@ -162,7 +162,10 @@ export function AudienceStep() {
           data-testid="audience-size"
         >
           <Bell size={22} className="text-accent" aria-hidden />
-          {state.status === "ready" ? (
+          {/* An estimate refused for the budget (not chosen until the next
+              step) still has an audience: no size yet, never a skeleton
+              that does not end. */}
+          {state.status === "ready" || state.status === "too_low" ? (
             <div className="flex flex-col">
               <p className="text-body font-semibold text-text">
                 {size === null

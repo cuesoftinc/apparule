@@ -68,15 +68,15 @@ describe("PostOptionsSheet", () => {
   it("has no Report on your own post", () => {
     mountSheet(post("kiki.adeyemi"));
     expect(
-      screen.getByRole("menuitem", { name: "Copy link" }),
+      screen.getByRole("menuitem", { name: "Copy Link" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Report post" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Report Post" })).toBeNull();
   });
 
   it("reports someone else's post, and Block from Sent reaches the page with the post as its source", async () => {
     const onBlocked = mountSheet(post("amara.designs"));
     await userEvent.click(
-      screen.getByRole("menuitem", { name: "Report post" }),
+      screen.getByRole("menuitem", { name: "Report Post" }),
     );
     await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
     await userEvent.click(

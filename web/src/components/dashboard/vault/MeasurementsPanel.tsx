@@ -3,7 +3,8 @@
 // Right column of the vault (Figma file A, Web pages 07 "Your Measurements"):
 // the confidence banner, the Women and Men sets, the in and cm switch, one
 // row per field, Save to Vault, the privacy line with Download My Data and
-// Delete All, and the Help link.
+// Delete All. From 744 a left-aligned section title; Help sits on the page
+// header there and on the phone header below 744.
 import clsx from "clsx";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { DialogAction } from "./DialogAction";
 import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
@@ -54,7 +56,7 @@ function Pill({
   );
 }
 
-/** Back arrow, title and Help; the phone shows it above the summary card. */
+/** The phone header: back arrow, title and Help, above the summary card. */
 export function MeasurementsHeader({
   onBack,
   className,
@@ -75,15 +77,25 @@ export function MeasurementsHeader({
       <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
         Your Measurements
       </h1>
-      <a
-        href={HELP_HREF}
-        target="_blank"
-        rel="noreferrer"
-        className="cursor-pointer text-body font-semibold text-accent-text max-sm:invisible transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
-      >
-        Help
-      </a>
+      <VaultHelpLink className="max-sm:invisible" />
     </header>
+  );
+}
+
+/** Help, on the phone header and on the page header from 744. */
+export function VaultHelpLink({ className }: { className?: string }) {
+  return (
+    <a
+      href={HELP_HREF}
+      target="_blank"
+      rel="noreferrer"
+      className={clsx(
+        "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover hover:underline active:bg-pressed motion-reduce:transition-none",
+        className,
+      )}
+    >
+      Help
+    </a>
   );
 }
 
@@ -99,7 +111,6 @@ export interface MeasurementsPanelProps {
   canSave: boolean;
   saving: boolean;
   onSave: () => void;
-  onBack: () => void;
 }
 
 export function MeasurementsPanel({
@@ -113,7 +124,6 @@ export function MeasurementsPanel({
   canSave,
   saving,
   onSave,
-  onBack,
 }: MeasurementsPanelProps) {
   const metrics = MANUAL_TEMPLATES[template];
   return (
@@ -122,7 +132,7 @@ export function MeasurementsPanel({
       className="flex min-w-0 flex-col gap-4"
       data-testid="measurements-panel"
     >
-      <MeasurementsHeader onBack={onBack} className="hidden min-[900px]:flex" />
+      <SectionTitle className="hidden md:flex">Your Measurements</SectionTitle>
 
       {confidence ? (
         <div
@@ -199,7 +209,9 @@ export function MeasurementsPanel({
 
       <ul
         data-testid="vault-grid"
-        className="flex flex-col min-[900px]:max-h-[min(460px,calc(100dvh-440px))] min-[900px]:min-h-[220px] min-[900px]:overflow-y-auto"
+        // every row in the page's own scroll: no inner scroll box that hides
+        // rows with nothing to show they are there
+        className="flex flex-col"
       >
         {metrics.map((metric) => {
           const m = values.get(metric.name);
@@ -216,7 +228,9 @@ export function MeasurementsPanel({
                 onClick={onRowClick}
                 data-testid={`measure-row-${metric.name}`}
                 aria-label={`${name} ${text}${low ? ", verify with a tape" : ""}, view history`}
-                className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+                // from 744 the names start on the column's edge; the hover
+                // band keeps its 4 px past it
+                className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none md:-mx-1 md:w-[calc(100%+0.5rem)]"
               >
                 <span className="text-body text-text">{name}</span>
                 {low ? (
@@ -260,7 +274,7 @@ export function MeasurementsPanel({
       <div className="flex flex-wrap items-center gap-4">
         <Link
           href={ACCOUNT_DATA_HREF}
-          className="cursor-pointer px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
+          className="cursor-pointer px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none md:-ml-3"
         >
           Download My Data
         </Link>

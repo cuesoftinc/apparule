@@ -31,6 +31,7 @@ import 'package:apparule/src/features/measurements/presentation/measurement_edit
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,8 +64,20 @@ class VaultScreen extends ConsumerWidget {
         },
       ),
     );
-    // An expanded window draws the 3D body beside the measurements.
-    if (!context.windowClass.isExpanded) return scaffold;
+    // An expanded window draws the 3D body beside the measurements; a
+    // medium one (portrait) fills the region with the list alone (C84).
+    if (context.windowClass.isCompact) return scaffold;
+    if (!context.windowClass.isExpanded) {
+      return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+    }
+    // An empty or failed vault has no body to draw: one state across the
+    // region, its bar the full width (C84), not two half states.
+    final alone = switch (state) {
+      AsyncData(:final value) => value.isEmpty,
+      AsyncError() => true,
+      _ => false,
+    };
+    if (alone) return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
     return SplitPanes(
       primaryWidth: (width) => 429,
       divider: false,
@@ -239,6 +252,17 @@ class _VaultSkeleton extends StatelessWidget {
           onBack: () => _goBack(context),
           backLabel: l10n.captureBack,
         ),
+        // A medium iPad window: the 3D body band's own loading drawing.
+        if (!context.windowClass.isCompact && !context.windowClass.isExpanded)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+            ),
+            child: YourBodyBand(),
+          ),
         const Padding(
           padding: EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s20,
@@ -259,7 +283,9 @@ class _VaultSkeleton extends StatelessWidget {
           ),
         ),
         const Expanded(
-          child: Padding(
+          // The rows run on under the buttons when the band takes the room.
+          child: SingleChildScrollView(
+            physics: NeverScrollableScrollPhysics(),
             padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             child: Column(
               children: <Widget>[
@@ -272,14 +298,18 @@ class _VaultSkeleton extends StatelessWidget {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(
+        Padding(
+          padding: const EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s20,
             vertical: AppSpaceTokens.s8,
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpaceTokens.s8,
-            children: <Widget>[SkeletonButton(), SkeletonButton()],
+            children: youActions(context, const <Widget>[
+              SkeletonButton(),
+              SkeletonButton(),
+            ]),
           ),
         ),
       ],
@@ -380,7 +410,20 @@ class _VaultBody extends ConsumerWidget {
         ? l10n.vaultFreshnessAging
         : l10n.vaultFreshnessStale;
 
+    // A medium iPad window (portrait) has no room for the 3D body pane
+    // beside the list: the body is the list's top band instead (C84).
+    final window = context.windowClass;
+    final bodyBand = !window.isCompact && !window.isExpanded;
     return MeasurementsView(
+      top: bodyBand
+          ? const Padding(
+              padding: EdgeInsets.only(
+                top: AppSpaceTokens.s12,
+                bottom: AppSpaceTokens.s8,
+              ),
+              child: YourBodyBand(),
+            )
+          : null,
       title: l10n.vaultTitle,
       eyebrow: days < 1 ? l10n.vaultEyebrowToday : l10n.vaultEyebrowDays(days),
       heading: l10n.vaultHeading,
@@ -454,26 +497,35 @@ class _VaultBody extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
-          Button(
-            label: l10n.vaultRetake,
-            expand: true,
-            onPressed: () => unawaited(_showCaptureOptionsSheet(context, ref)),
-          ),
-          const SizedBox(height: AppSpaceTokens.s8),
-          // A-11: share the latest values; a deliberate tap, nothing shares
-          // body data by default.
-          Button(
-            label: l10n.vaultShare,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => unawaited(
-              _shareMeasurements(
-                context,
-                ref,
-                newest: newest,
-                latestValues: <Measurement>[for (final m in metrics) m.latest],
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpaceTokens.s8,
+            // An iPad window: one line at the end, each at its designed size.
+            children: youActions(context, <Widget>[
+              Button(
+                label: l10n.vaultRetake,
+                expand: true,
+                onPressed: () =>
+                    unawaited(_showCaptureOptionsSheet(context, ref)),
               ),
-            ),
+              // A-11: share the latest values; a deliberate tap, nothing shares
+              // body data by default.
+              Button(
+                label: l10n.vaultShare,
+                kind: ButtonKind.secondary,
+                expand: true,
+                onPressed: () => unawaited(
+                  _shareMeasurements(
+                    context,
+                    ref,
+                    newest: newest,
+                    latestValues: <Measurement>[
+                      for (final m in metrics) m.latest,
+                    ],
+                  ),
+                ),
+              ),
+            ]),
           ),
         ],
       ),

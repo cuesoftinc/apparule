@@ -2,6 +2,7 @@
 
 // Edit Profile (B7, C9): name, username and, for designers, the bio. The
 // username can change once in 30 days; the bio is designer-scoped.
+import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
@@ -15,6 +16,7 @@ import {
   lineInputClass,
   PaneError,
   PaneHeader,
+  PANE_FORM,
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -85,7 +87,10 @@ export function EditProfilePane() {
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton fields={4} />
+        <FormSkeleton
+          avatar
+          fields={designer ? ["line", "helper", "tall"] : ["line", "helper"]}
+        />
       ) : error || !account ? (
         <PaneError
           title="Couldn't load your profile"
@@ -93,7 +98,10 @@ export function EditProfilePane() {
         />
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (dirty && valid && !saving) void save();

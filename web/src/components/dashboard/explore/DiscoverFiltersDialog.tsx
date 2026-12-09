@@ -191,7 +191,7 @@ function FiltersBody({
                 onClick={() => set({ currency: code })}
                 className={
                   draft.currency === code
-                    ? "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill bg-accent px-2.5 text-caption font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+                    ? "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill bg-accent px-2.5 text-caption font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
                     : "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill border border-border bg-bg-elev px-2.5 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                 }
               >

@@ -78,7 +78,7 @@ export function EstimateCard({
           role="status"
           aria-busy="true"
           aria-label="Estimating"
-          className="mt-3 grid grid-cols-3 gap-2 px-3"
+          className="mt-3 grid grid-cols-3 gap-2 px-3 md:px-0"
         >
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex flex-col gap-2">
@@ -88,7 +88,7 @@ export function EstimateCard({
           ))}
         </div>
       ) : (
-        <dl className="mt-3 grid grid-cols-3 gap-2 px-3">
+        <dl className="mt-3 grid grid-cols-3 gap-2 px-3 md:px-0">
           <div>
             <dt className="text-caption text-text-2">Reach</dt>
             <dd className="tnum font-display text-title font-semibold text-text">
@@ -127,7 +127,7 @@ export function EstimateCard({
                 onClick={onRetry}
                 className="cursor-pointer font-semibold underline"
               >
-                Try again
+                Try Again
               </button>
             </>
           ) : null}

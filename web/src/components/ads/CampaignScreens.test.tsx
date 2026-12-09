@@ -360,33 +360,51 @@ describe("AddBudgetScreen (AD14)", () => {
   const budgetCampaign = () =>
     withStatus("budget_used", { spent_minor: 1_250_000 });
 
+  it("a feed-only campaign starts on the feed minimum", async () => {
+    campaign.mockResolvedValue({ ...budgetCampaign(), placements: ["feed"] });
+    render(<AddBudgetScreen id="camp-ankara-suit" />);
+    await screen.findByDisplayValue("12,500");
+  });
+
+  it("a campaign with a story starts on the story minimum, as the estimate holds", async () => {
+    campaign.mockResolvedValue(budgetCampaign());
+    render(<AddBudgetScreen id="camp-ankara-suit" />);
+    await screen.findByDisplayValue("15,000");
+    expect(
+      await screen.findByRole("button", { name: "Pay ₦16,125.00" }),
+    ).toBeEnabled();
+    expect(screen.queryByText(/Add at least/)).toBeNull();
+  });
+
   it("an amount under the minimum is refused and cannot be paid", async () => {
     const user = userEvent.setup();
     campaign.mockResolvedValue(budgetCampaign());
     render(<AddBudgetScreen id="camp-ankara-suit" />);
     const field = await screen.findByRole("textbox", { name: "Extra Budget" });
-    await screen.findByDisplayValue("12,500");
+    await screen.findByDisplayValue("15,000");
     await user.clear(field);
     await user.type(field, "5000");
     expect(
-      await screen.findByText("Enter at least 12,500"),
+      await screen.findByText("Enter at least 15,000"),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText("Add at least ₦12,500 to extend your ad."),
+      await screen.findByText("Add at least ₦15,000 to extend your ad."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pay ₦5,375" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Pay ₦5,375.00" }),
+    ).toBeDisabled();
   });
 
   it("adds the budget as a second charge with VAT and shows the result", async () => {
     const user = userEvent.setup();
     campaign.mockResolvedValue(budgetCampaign());
     render(<AddBudgetScreen id="camp-ankara-suit" />);
-    await screen.findByDisplayValue("12,500");
+    await screen.findByDisplayValue("15,000");
     await user.click(
-      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+      await screen.findByRole("button", { name: "Pay ₦16,125.00" }),
     );
     expect(update).toHaveBeenCalledWith("camp-ankara-suit", {
-      budget_minor: 2_500_000,
+      budget_minor: 2_750_000,
     });
     expect(pay).toHaveBeenCalledWith("camp-ankara-suit");
     expect(await screen.findByText(/Payment received/)).toBeInTheDocument();
@@ -400,9 +418,9 @@ describe("AddBudgetScreen (AD14)", () => {
     campaign.mockResolvedValue(budgetCampaign());
     update.mockRejectedValue(new ApiError("budget_too_low", "x", 422));
     render(<AddBudgetScreen id="camp-ankara-suit" />);
-    await screen.findByDisplayValue("12,500");
+    await screen.findByDisplayValue("15,000");
     await user.click(
-      await screen.findByRole("button", { name: "Pay ₦13,437.50" }),
+      await screen.findByRole("button", { name: "Pay ₦16,125.00" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t add the budget",
@@ -415,7 +433,7 @@ describe("AddBudgetScreen (AD14)", () => {
     render(<AddBudgetScreen id="camp-ankara-suit" />);
     expect(await screen.findByText("1.0k")).toBeInTheDocument();
     expect(estimate).toHaveBeenCalledWith(
-      expect.objectContaining({ budget_minor: 1_250_000, currency: "NGN" }),
+      expect.objectContaining({ budget_minor: 1_500_000, currency: "NGN" }),
     );
   });
 });

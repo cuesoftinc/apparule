@@ -258,7 +258,7 @@ export function RequestStepperSheet({
                 <EmptyState
                   context="vault"
                   line="You need measurements first — capture or enter them in your vault."
-                  ctaLabel="Go to vault"
+                  ctaLabel="Go to Vault"
                   onCta={() => router.push("/dashboard/vault")}
                 />
               ) : (

@@ -269,15 +269,18 @@ describe("ReelCommentsPanel", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("the sheet variant has a Close button", async () => {
-    comments.mockResolvedValue({ items: [], next_cursor: null });
-    const { onClose } = setup({ variant: "sheet" });
-    await screen.findByText("No comments yet");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close comments" }),
-    );
-    expect(onClose).toHaveBeenCalledOnce();
-  });
+  it.each(["sheet", "panel"] as const)(
+    "the %s variant has a Close button",
+    async (variant) => {
+      comments.mockResolvedValue({ items: [], next_cursor: null });
+      const { onClose } = setup({ variant });
+      await screen.findByText("No comments yet");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close comments" }),
+      );
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
 
   it("loads more when a cursor remains", async () => {
     comments.mockResolvedValueOnce({
@@ -291,7 +294,7 @@ describe("ReelCommentsPanel", () => {
     setup();
     await screen.findByText("body c1");
     await userEvent.click(
-      screen.getByRole("button", { name: "Show more comments" }),
+      screen.getByRole("button", { name: "Show More Comments" }),
     );
     expect(await screen.findByText("body c2")).toBeInTheDocument();
     expect(comments).toHaveBeenLastCalledWith(fixtureReel.id, "n");

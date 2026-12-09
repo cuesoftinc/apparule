@@ -16,7 +16,7 @@ import {
 import type { NotificationPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -64,7 +64,7 @@ export function NotificationsPane() {
         hideBackOnWide
       />
       {loading ? (
-        <ListSkeleton />
+        <RowsSkeleton sections={[4, 2, 1]} trailing="switch" detail={false} />
       ) : error || !account ? (
         <PaneError
           title="Couldn't load notification settings"

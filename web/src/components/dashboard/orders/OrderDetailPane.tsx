@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/Button";
 import { NoticeRow } from "@/components/ui/NoticeRow";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
 import { RequestCard } from "@/components/ui/RequestCard";
-import { SectionHead } from "@/components/dashboard/settings/SettingsRow";
 import { useToasts } from "../toast-context";
 import {
   ConfirmDialog,
@@ -26,6 +25,7 @@ import {
   OrderPaneError,
   OrderPaneLoading,
   OrderPaneNoAccess,
+  PaneSection,
 } from "./OrderPane";
 import { useViewerRole } from "./order-pane-data";
 import {
@@ -175,17 +175,21 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         ) : undefined
       }
     >
-      <div className="px-4 py-2">
+      <div className="px-4 py-2 md:-mx-4 md:px-0">
         <RequestCard
           order={order}
           role={role}
           href={`${base}/details`}
-          className="max-w-[361px]"
+          className="max-w-[361px] md:max-w-none"
         />
       </div>
-      <NoticeRow {...banner} testId="order-banner" />
-      <SectionHead>Progress</SectionHead>
-      <ol className="px-4" aria-label="Progress" data-testid="order-timeline">
+      <NoticeRow {...banner} testId="order-banner" flush />
+      <PaneSection>Progress</PaneSection>
+      <ol
+        className="px-4 md:px-0"
+        aria-label="Progress"
+        data-testid="order-timeline"
+      >
         {timeline.map((row, i) => (
           <li key={row.key}>
             <OrderTimelineRow

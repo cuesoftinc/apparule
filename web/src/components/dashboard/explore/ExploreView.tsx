@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useExplore } from "@/controllers/use-explore";
@@ -44,10 +44,17 @@ import {
 import { useToasts } from "../toast-context";
 import { DiscoverFiltersDialog } from "./DiscoverFiltersDialog";
 import { DiscoverSearch } from "./DiscoverSearch";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+  PageToolbar,
+} from "../page-scaffold";
 
-/** Side padding of every section: 16 on a phone, 40 on a tablet, 16 inside the 1080 column. */
-const PAD = "px-4 md:max-[1439px]:px-10";
-const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4 md:max-[1439px]:px-10 min-[1440px]:px-4`;
+/** Side padding of every section: 16 on a phone; from 744 the scaffold's content column. */
+const PAD = "px-4 md:px-0";
+const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
 const DESIGNERS_SHOWN = 3;
 
 function SectionHead({
@@ -57,11 +64,16 @@ function SectionHead({
   title: string;
   seeAll?: { label?: string; href?: string; onClick?: () => void };
 }) {
+  // From 744 the link's padding bleeds, so it ends on the content edge.
   const link =
-    "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
+    "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 md:-mr-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
-    <div className={`flex h-12 items-center justify-between ${PAD}`}>
-      <h2 className="font-sans text-body font-semibold text-text">{title}</h2>
+    <div
+      className={`flex h-12 items-center justify-between md:mt-4 md:h-auto md:min-h-10 md:pb-2 ${PAD}`}
+    >
+      <h2 className="font-sans text-body font-semibold text-text md:font-display md:text-title">
+        {title}
+      </h2>
       {seeAll?.href ? (
         <Link href={seeAll.href} className={link}>
           {seeAll.label ?? "See All"}
@@ -76,6 +88,12 @@ function SectionHead({
     </div>
   );
 }
+
+// Under 744 Discover keeps its phone states where the phone design draws
+// them: the error centred in a 60vh box under the search, an empty state in
+// the flow under the Looks heading. From 744 the scaffold's PageState rules.
+const PHONE_ERROR = "max-md:min-h-[60vh] max-md:flex-none max-md:py-0";
+const PHONE_EMPTY = "max-md:flex-none max-md:justify-start max-md:py-0";
 
 export function ExploreView() {
   const router = useRouter();
@@ -160,40 +178,29 @@ export function ExploreView() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] pb-6 pt-6">
-      <h1 className="sr-only">Discover</h1>
-      <div className={`pb-1 pt-2 ${PAD}`}>
-        <DiscoverSearch
-          query={explore.query}
-          onQueryChange={explore.setQuery}
-          onSubmit={explore.submit}
-          onClear={explore.clearSearch}
-          recent={explore.recent}
-          onOpenFilters={() => setFiltersOpen(true)}
-          filtersActive={sheetActive(explore.filters)}
-        />
-      </div>
-
-      {failed ? (
-        <div className="grid min-h-[60vh] place-items-center">
-          <ErrorState
-            master
-            icon={Bell}
-            title={offline ? "You are offline" : "Couldn't load Discover"}
-            body={
-              offline
-                ? "Couldn't load this. Try again in a moment."
-                : "Check your connection and try again."
-            }
-            onRetry={() => void explore.reload()}
+    <AppPage className="pb-6 pt-6 md:pt-6 lg:pt-8">
+      {/* A phone keeps the search at the top; from 744 the page has its title. */}
+      <PageHeader title="Discover" hideOnPhone />
+      <h1 className="sr-only md:hidden">Discover</h1>
+      <PageToolbar>
+        {/* the search takes the whole row; the chips wrap under it */}
+        <div className={`pb-1 pt-2 md:w-full md:p-0 ${PAD}`}>
+          <DiscoverSearch
+            query={explore.query}
+            onQueryChange={explore.setQuery}
+            onSubmit={explore.submit}
+            onClear={explore.clearSearch}
+            recent={explore.recent}
+            onOpenFilters={() => setFiltersOpen(true)}
+            filtersActive={sheetActive(explore.filters)}
           />
         </div>
-      ) : (
-        <>
+
+        {failed ? null : (
           <div
             role="group"
             aria-label="Filters"
-            className={`no-scrollbar flex gap-2 overflow-x-auto py-[14px] ${PAD}`}
+            className={`no-scrollbar flex gap-2 overflow-x-auto py-[14px] md:py-0 ${PAD}`}
           >
             {CHIP_ORDER.map((key) => (
               <Chip
@@ -206,7 +213,24 @@ export function ExploreView() {
               />
             ))}
           </div>
+        )}
+      </PageToolbar>
 
+      {failed ? (
+        <PageState className={PHONE_ERROR}>
+          <ErrorState
+            master
+            title={offline ? "You are offline" : "Couldn't load Discover"}
+            body={
+              offline
+                ? "Couldn't load this. Try again in a moment."
+                : "Check your connection and try again."
+            }
+            onRetry={() => void explore.reload()}
+          />
+        </PageState>
+      ) : (
+        <PageBody className="md:[&>div:first-child]:mt-0">
           {searching ? (
             <>
               <SectionHead
@@ -231,7 +255,12 @@ export function ExploreView() {
                     No designers match “{explore.submitted}”.
                   </p>
                 ) : (
-                  <ul>
+                  // From 744 the designers are a grid of rows (two across,
+                  // three from 1280), so Follow sits beside each name.
+                  <ul
+                    data-testid="designer-results"
+                    className="md:grid md:grid-cols-2 md:gap-x-8 xl:grid-cols-3"
+                  >
                     {designers.map((row) => (
                       <li key={row.username}>
                         <UserRow
@@ -337,17 +366,24 @@ export function ExploreView() {
             </div>
           ) : explore.posts.length === 0 ? (
             searching ? (
-              <p className={`text-body text-text-2 ${PAD}`}>
-                No looks match “{explore.submitted}”. Try a style, a fabric or a
-                city.
-              </p>
+              <PageState className={PHONE_EMPTY}>
+                <EmptyState
+                  context="explore"
+                  title={`No looks match “${explore.submitted}”`}
+                  line="Try a style, a fabric or a city."
+                  ctaLabel="Clear Search"
+                  onCta={explore.clearSearch}
+                />
+              </PageState>
             ) : (
-              <EmptyState
-                context="explore"
-                line="No looks match these filters."
-                ctaLabel="Reset Filters"
-                onCta={() => explore.setFilters(DEFAULT_FILTERS)}
-              />
+              <PageState className={PHONE_EMPTY}>
+                <EmptyState
+                  context="explore"
+                  line="No looks match these filters"
+                  ctaLabel="Reset Filters"
+                  onCta={() => explore.setFilters(DEFAULT_FILTERS)}
+                />
+              </PageState>
             )
           ) : (
             <>
@@ -362,7 +398,7 @@ export function ExploreView() {
               ) : null}
             </>
           )}
-        </>
+        </PageBody>
       )}
 
       <DiscoverFiltersDialog
@@ -412,6 +448,6 @@ export function ExploreView() {
           if (!open) setUnfollowTarget(null);
         }}
       />
-    </div>
+    </AppPage>
   );
 }

@@ -1,76 +1,99 @@
-// Scene 3, a runway walk: a three.js runway venue (curtains, glossy floor,
-// edge lights) with a real model walking in it. The model is a cut-out of a
-// real video, drawn as a video-textured billboard that stands on the floor and
-// walks toward the camera; scroll scrubs the video forward and back. Her
-// reflection and contact shadow are drawn in the venue, and the venue's pink
-// light tints her.
+// Scene 3, a runway walk: a rendered runway venue (a Blender plate drawn as the
+// backdrop) with a real 3D model walking down it, candidate B on her own rig,
+// her catwalk motion-captured and her skirt a baked cloth simulation. The
+// camera is the plate's camera, so her feet follow the lacquer's perspective;
+// the plate's own spots light her (the ones whose pools she is walking
+// through, the strongest casting her shadow onto the lacquer), the venue round
+// her lights and reflects in her, and the lacquer shows her upside down,
+// blurred the further it falls from her feet. Scroll walks her towards the
+// camera: the walk clip advances exactly as far as her root moves, so her
+// planted foot never slides.
 import {
-  AmbientLight,
-  BoxGeometry,
+  AgXToneMapping,
   CanvasTexture,
   Color,
-  DirectionalLight,
-  DoubleSide,
-  Fog,
-  Group,
+  EquirectangularReflectionMapping,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
-  MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
-  PointLight,
+  PMREMGenerator,
   Scene,
-  ShaderMaterial,
-  SRGBColorSpace,
+  ShadowMaterial,
   SpotLight,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  Vector2,
+  Vector3,
+  type Material,
+  type Object3D,
+  type ToneMapping,
+  type WebGLRenderer,
 } from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import type { Material } from "three";
-import { clamp01, lerp } from "./scene-math";
+import { loadHdri } from "@/components/body-viewer/bodyScene";
+import { clamp01 } from "./scene-math";
 import type { LandingScene, SceneKit, SceneTheme } from "./stage";
-import { createRunwayClip, type RunwayClip } from "./runwayClip";
-import { WALKER } from "./walkerTrack";
+import { loadWalker, type Walker } from "./runwayWalker";
+import {
+  frontLight,
+  placeVenueCamera,
+  plateCover,
+  spotReach,
+  VENUE,
+  venueExposure,
+  venueSpots,
+  walkerDistance,
+  walkTime,
+  type Spot,
+  type VenueMode,
+} from "./venue";
 
-const FOV = 30;
-const RUNWAY_W = 3.2;
-const LENGTH = 17;
-const RUNWAY_Z0 = 4.8;
-const CAMERA = { x: 0, y: 1.05, z: 4.4 };
-const HUMAN_H = 1.78;
-const STILL = 0.8;
-const CLIP_SECONDS = (WALKER.frames - 1) / WALKER.fps;
+type Mode = VenueMode;
 
-function curtain(
-  width: number,
-  height: number,
-  folds: number,
-  seg: number,
-  depth: number,
-) {
-  const geometry = new PlaneGeometry(width, height, seg, 1);
-  const position = geometry.getAttribute("position");
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i);
-    position.setZ(
-      i,
-      depth *
-        (Math.sin((x / width) * folds * Math.PI * 2) +
-          0.35 * Math.sin((x / width) * folds * 5.3 + 1.7)),
-    );
+/** How the lacquer shows her, the shadows she leaves on it and the plate's film look on her. */
+export const FLOOR_LOOK: Record<
+  Mode,
+  {
+    reflection: number;
+    /** How much of a blocked spot's light her shadow takes away, and the light on the lacquer
+     * from everything but the spots (the washes, the pale hall's bounce), in the spots' units. */
+    shadow: number;
+    ambient: number;
+    contact: number;
+    grain: number;
+    black: number;
   }
-  geometry.computeVertexNormals();
-  return geometry;
-}
+> = {
+  light: {
+    reflection: 0.45,
+    shadow: 0.85,
+    ambient: 7,
+    contact: 0.5,
+    grain: 0.028,
+    black: 7 / 255,
+  },
+  dark: {
+    reflection: 0.6,
+    shadow: 0.85,
+    ambient: 1,
+    contact: 0.7,
+    grain: 0.042,
+    black: 7 / 255,
+  },
+};
 
-// Soft radial falloff used for the contact shadow and the stage glow.
-function radialTexture(inner: string, outer: string) {
+// Soft radial falloff used for the contact shadows.
+function radialTexture() {
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    const gradient = ctx.createRadialGradient(
+    const g = ctx.createRadialGradient(
       size / 2,
       size / 2,
       0,
@@ -78,9 +101,10 @@ function radialTexture(inner: string, outer: string) {
       size / 2,
       size / 2,
     );
-    gradient.addColorStop(0, inner);
-    gradient.addColorStop(1, outer);
-    ctx.fillStyle = gradient;
+    g.addColorStop(0, "rgba(0,0,0,1)");
+    g.addColorStop(0.45, "rgba(0,0,0,0.55)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
   }
   const texture = new CanvasTexture(canvas);
@@ -88,309 +112,469 @@ function radialTexture(inner: string, outer: string) {
   return texture;
 }
 
-const track = (name: "cx" | "head" | "hem", frame: number) => {
-  const values = WALKER[name];
-  const i = Math.min(WALKER.frames - 2, Math.max(0, Math.floor(frame)));
-  return lerp(values[i], values[i + 1], Math.min(1, Math.max(0, frame - i)));
+// Her reflection in the lacquer: the mirrored view of her alone, blurred more the further the
+// floor point is from her feet, faded with that distance and towards the runway's edges.
+const MIRROR_SHADER = {
+  name: "LacquerReflection",
+  uniforms: {
+    color: { value: null },
+    tDiffuse: { value: null },
+    textureMatrix: { value: null },
+    uStrength: { value: 0.3 },
+    uHerZ: { value: 0 },
+    uTexel: { value: new Vector2(1 / 512, 1 / 512) },
+  },
+  vertexShader: /* glsl */ `
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    varying vec3 vWorld;
+    void main() {
+      vUv = textureMatrix * vec4(position, 1.0);
+      vec4 w = modelMatrix * vec4(position, 1.0);
+      vWorld = w.xyz;
+      gl_Position = projectionMatrix * viewMatrix * w;
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uStrength;
+    uniform float uHerZ;
+    uniform vec2 uTexel;
+    varying vec4 vUv;
+    varying vec3 vWorld;
+    const vec2 TAPS[12] = vec2[12](
+      vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457),
+      vec2(-0.203, 0.621), vec2(0.962, -0.195), vec2(0.473, -0.480),
+      vec2(0.519, 0.767), vec2(0.185, -0.893), vec2(0.507, 0.064),
+      vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
+    void main() {
+      vec2 uv = vUv.xy / vUv.w;
+      float ahead = vWorld.z - uHerZ;
+      // the lacquer's gloss: sharp at her feet, softer the further the floor is from them
+      float lod = log2(1.0 + max(ahead, 0.0) * 3.0);
+      float radius = exp2(lod) * 1.2;
+      vec4 acc = texture2D(tDiffuse, uv, lod);
+      for (int i = 0; i < 12; i++) acc += texture2D(tDiffuse, uv + TAPS[i] * uTexel * radius, lod);
+      acc /= 13.0;
+      float edge = 1.0 - smoothstep(0.95, 1.2, abs(vWorld.x));
+      float near = exp(-max(ahead, 0.0) / 1.3) * smoothstep(-0.7, 0.0, ahead);
+      float a = acc.a * uStrength * edge * near;
+      gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001), a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
 };
+
+// Her shadow on the lacquer: what share of the light reaching each point of the floor her body
+// blocks, from the spot that casts it, against all the spots and the room's own light, so
+// it is deep in a pool on the black lacquer, faint where the hall's light fills it, and gone
+// outside the pools.
+const CATCHER_VERTEX = [
+  "#include <project_vertex>",
+  "#include <project_vertex>\n  vMvPos = mvPosition.xyz;",
+] as const;
+const CATCHER_FRAGMENT = /* glsl */ `
+  #include <logdepthbuf_fragment>
+  vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  float total = uAmbient;
+  float blocked = 0.0;
+  #if NUM_SPOT_LIGHTS > 0
+  vec3 toLight;
+  float far;
+  float reach;
+  #pragma unroll_loop_start
+  for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+    toLight = spotLights[ i ].position - vMvPos;
+    far = length(toLight);
+    toLight /= far;
+    reach = dot(spotLights[ i ].color, vec3(0.2126, 0.7152, 0.0722))
+      * smoothstep(spotLights[ i ].coneCos, spotLights[ i ].penumbraCos, dot(toLight, spotLights[ i ].direction))
+      * max(dot(up, toLight), 0.0) / (far * far);
+    total += reach;
+    #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS )
+    blocked += reach * (1.0 - getShadow( spotShadowMap[ i ], spotLightShadows[ i ].shadowMapSize, spotLightShadows[ i ].shadowIntensity, spotLightShadows[ i ].shadowBias, spotLightShadows[ i ].shadowRadius, vSpotLightCoord[ i ] ));
+    #endif
+  }
+  #pragma unroll_loop_end
+  #endif
+  gl_FragColor = vec4(color, opacity * clamp(blocked / total, 0.0, 1.0));`;
+
+// The plate's film finish on her: its grain, its warm-light tint and its lifted black.
+const FINISH = /* glsl */ `
+  #include <dithering_fragment>
+  {
+    float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    gl_FragColor.rgb = gl_FragColor.rgb * vec3(1.015, 1.0, 0.985) + n * uGrain;
+    gl_FragColor.rgb = uBlack + clamp(gl_FragColor.rgb, 0.0, 1.0) * (1.0 - uBlack);
+  }`;
 
 export function createRunwayScene(kit: SceneKit): LandingScene {
   const scene = new Scene();
-  scene.environment = kit.env;
-  scene.environmentIntensity = 0.6;
-  const camera = new PerspectiveCamera(FOV, 1, 0.1, 80);
-  const background = new Color();
-  scene.background = background;
-  scene.fog = new Fog(background, 12, 28);
+  const camera = new PerspectiveCamera(VENUE.fov, 1, 0.1, 80);
+  const fallback = new Color();
+  scene.background = fallback;
+  const lite = kit.lite;
 
   const materials: Material[] = [];
   const geometries: { dispose(): void }[] = [];
   const textures: { dispose(): void }[] = [];
-  const track$ = <T extends Material>(m: T) => {
-    materials.push(m);
-    return m;
+
+  // ---- the plate: one full-frame quad per theme, drawn behind everything ----
+  const plateGeo = new PlaneGeometry(2, 2);
+  geometries.push(plateGeo);
+  const plates = {} as Record<
+    Mode,
+    { mesh: Mesh; mat: MeshBasicMaterial; texture: Texture | null }
+  >;
+  for (const mode of ["light", "dark"] as const) {
+    const mat = new MeshBasicMaterial({
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <project_vertex>",
+        "gl_Position = vec4(position.xy, 1.0, 1.0);",
+      );
+    };
+    materials.push(mat);
+    const mesh = new Mesh(plateGeo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -10;
+    mesh.visible = false;
+    scene.add(mesh);
+    plates[mode] = { mesh, mat, texture: null };
+  }
+  const loader = new TextureLoader();
+  const loadPlate = (mode: Mode) => {
+    const entry = plates[mode];
+    if (entry.texture) return;
+    entry.texture = new Texture();
+    loader.load(VENUE.plates[mode], (texture) => {
+      texture.colorSpace = SRGBColorSpace;
+      texture.minFilter = LinearFilter;
+      texture.generateMipmaps = false;
+      entry.texture?.dispose();
+      entry.texture = texture;
+      entry.mat.map = texture;
+      entry.mat.needsUpdate = true;
+      kit.invalidate();
+    });
   };
-  const set = new Group();
-  scene.add(set);
-  const add = (geometry: BoxGeometry | PlaneGeometry, material: Material) => {
-    geometries.push(geometry);
-    const mesh = new Mesh(geometry, material);
-    set.add(mesh);
+
+  // ---- the venue's light round her: an HDR of the hall from her walk, per theme ----
+  const envs: Partial<Record<Mode, Texture | "loading">> = {};
+  const pmrem = new PMREMGenerator(kit.renderer);
+  const loadEnv = (mode: Mode) => {
+    if (envs[mode]) return;
+    envs[mode] = "loading";
+    loadHdri(VENUE.env[mode])
+      .then((hdri) => {
+        hdri.mapping = EquirectangularReflectionMapping;
+        const target = pmrem.fromEquirectangular(hdri);
+        hdri.dispose();
+        envs[mode] = target.texture;
+        textures.push(target);
+        kit.invalidate();
+      })
+      .catch(() => {
+        delete envs[mode];
+      });
+  };
+
+  // ---- the spots: the plate's own, the ones that reach her now; the strongest casts her shadow ----
+  const SPOT_COUNT = lite ? 4 : 6;
+  const spots: SpotLight[] = [];
+  for (let i = 0; i < SPOT_COUNT; i++) {
+    const light = new SpotLight(0xffffff, 0, 0, 0.2, 0.4, 2);
+    if (i === 0) {
+      light.castShadow = true;
+      light.shadow.mapSize.set(lite ? 512 : 1024, lite ? 512 : 1024);
+      light.shadow.camera.near = 1;
+      light.shadow.camera.far = 16;
+      light.shadow.bias = -0.0004;
+      light.shadow.normalBias = 0.02;
+      light.shadow.radius = lite ? 2 : 3;
+    }
+    scene.add(light, light.target);
+    spots.push(light);
+  }
+  const front = new SpotLight(0xffffff, 0, 0, 1, 1, 2);
+  scene.add(front, front.target);
+  const setSpot = (light: SpotLight, spot: Spot) => {
+    light.position.set(...spot.position);
+    light.target.position.set(...spot.target);
+    light.target.updateMatrixWorld();
+    light.intensity = spot.intensity;
+    light.angle = spot.angle;
+    light.penumbra = spot.penumbra;
+    light.color.setRGB(...spot.color);
+  };
+
+  // ---- the lacquer under her: her shadows, her contact with it, her reflection ----
+  const shadowGeo = new PlaneGeometry(2.4, 30);
+  geometries.push(shadowGeo);
+  const shadowMat = new ShadowMaterial({ opacity: 0.5, depthWrite: false });
+  const ambient = { value: 1 };
+  shadowMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uAmbient = ambient;
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "varying vec3 vMvPos;\nvoid main() {")
+      .replace(...CATCHER_VERTEX);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "void main() {",
+        "uniform float uAmbient;\nvarying vec3 vMvPos;\nvoid main() {",
+      )
+      .replace(
+        /#include <logdepthbuf_fragment>\s*gl_FragColor = [^;]*;/,
+        CATCHER_FRAGMENT,
+      );
+  };
+  shadowMat.customProgramCacheKey = () => "runway-catcher";
+  materials.push(shadowMat);
+  const catcher = new Mesh(shadowGeo, shadowMat);
+  catcher.rotation.x = -Math.PI / 2;
+  catcher.position.set(0, 0.001, -12);
+  catcher.receiveShadow = true;
+  catcher.renderOrder = -4;
+  scene.add(catcher);
+
+  const blobTexture = radialTexture();
+  textures.push(blobTexture);
+  const blobGeo = new PlaneGeometry(1, 1);
+  geometries.push(blobGeo);
+  const blob = (opacity: number) => {
+    const mat = new MeshBasicMaterial({
+      map: blobTexture,
+      color: 0x000000,
+      transparent: true,
+      depthWrite: false,
+      opacity,
+      toneMapped: false,
+    });
+    materials.push(mat);
+    const mesh = new Mesh(blobGeo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.renderOrder = -3;
+    mesh.visible = false;
+    scene.add(mesh);
     return mesh;
   };
+  const footBlobs = [blob(0.6), blob(0.6)];
+  const bodyBlob = blob(0.5);
 
-  const floorMat = track$(
-    new MeshPhysicalMaterial({
-      roughness: 0.14,
-      metalness: 0,
-      clearcoat: 1,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 0.9,
-      transparent: !kit.lite,
-      opacity: kit.lite ? 1 : 0.86,
-    }),
-  );
-  const sideMat = track$(new MeshStandardMaterial({ roughness: 0.9 }));
-  const curtainMat = track$(
-    new MeshPhysicalMaterial({
-      roughness: 0.82,
-      side: DoubleSide,
-      sheen: 1,
-      sheenRoughness: 0.6,
-      sheenColor: new Color(1, 0.86, 0.9),
-    }),
-  );
-  const stripMat = track$(
-    new MeshBasicMaterial({ color: 0xfff1f4, fog: false }),
-  );
-
-  const runwayZ = RUNWAY_Z0 - LENGTH / 2;
-  const runway = add(new BoxGeometry(RUNWAY_W, 0.1, LENGTH), floorMat);
-  runway.position.set(0, -0.05, runwayZ);
-  runway.receiveShadow = true;
-  // The dark floor either side, where the audience sits.
-  const ground = add(new PlaneGeometry(60, 60), sideMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.101;
-  // Lights set into the runway edge.
-  for (const sign of [-1, 1]) {
-    const strip = add(new BoxGeometry(0.035, 0.012, LENGTH), stripMat);
-    strip.position.set(sign * (RUNWAY_W / 2 - 0.05), 0.004, runwayZ);
-  }
-
-  let mirror: Reflector | null = null;
-  if (!kit.lite) {
-    mirror = new Reflector(new PlaneGeometry(RUNWAY_W, LENGTH), {
-      textureWidth: 768,
-      textureHeight: 768,
-      clipBias: 0.003,
-      color: 0xb8aab0,
-    });
-    mirror.rotation.x = -Math.PI / 2;
-    mirror.position.set(0, -0.002, runwayZ);
-    set.add(mirror);
-    geometries.push(mirror.geometry);
-  }
-
-  // Draped curtains down both sides and across the far end.
-  const wallX = RUNWAY_W / 2 + 2.3;
-  const backZ = RUNWAY_Z0 - LENGTH - 0.2;
-  for (const sign of [-1, 1]) {
-    const side = add(curtain(LENGTH + 4, 6.4, 22, 220, 0.2), curtainMat);
-    side.rotation.y = (-sign * Math.PI) / 2;
-    side.position.set(sign * wallX, 3.1, runwayZ);
-  }
-  const back = add(curtain(wallX * 2 + 0.4, 6.4, 20, 200, 0.2), curtainMat);
-  back.position.set(0, 3.1, backZ);
-  // A warm glow where the models enter, in front of the far curtain.
-  const glowTexture = radialTexture(
-    "rgba(255,236,232,1)",
-    "rgba(255,236,232,0)",
-  );
-  textures.push(glowTexture);
-  const glowMat = track$(
-    new MeshBasicMaterial({
-      map: glowTexture,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      fog: false,
-    }),
-  );
-  const glow = add(new PlaneGeometry(7.5, 5), glowMat);
-  glow.position.set(0, 1.9, backZ + 0.45);
-
-  scene.add(new AmbientLight(0xffffff, 0.12));
-  const key = new DirectionalLight(0xfff0e4, 2.2);
-  key.position.set(1.6, 5.6, 3.4);
-  key.target.position.set(0, 0.8, -1.8);
-  scene.add(key, key.target);
-  const rim = new DirectionalLight(0xdfe8ff, 0.8);
-  rim.position.set(-1.8, 3.8, -6);
-  rim.target.position.set(0, 0.9, -1.5);
-  scene.add(rim, rim.target);
-  const uplights: PointLight[] = [];
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const light = new PointLight(0xff9fb6, 6, 9, 1.6);
-      light.position.set(sign * (wallX - 0.7), 0.4, 3 - i * 3.6);
-      scene.add(light);
-      uplights.push(light);
-    }
-  }
-  const spot = new SpotLight(0xfff5ec, 40, 18, 0.5, 0.7, 1.4);
-  spot.position.set(0, 6.5, 1.5);
-  spot.target.position.set(0, 0, -1.5);
-  scene.add(spot, spot.target);
-
-  // The walker: a billboard that stands where her hem meets the floor.
-  const tint = { value: new Color(1, 1, 1) };
-  const makeWalkerMaterial = (reflection: boolean) => {
-    const material = new MeshBasicMaterial({
-      transparent: true,
-      depthWrite: false,
-    });
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uTint = tint;
-      shader.fragmentShader = shader.fragmentShader
-        .replace("void main() {", "uniform vec3 uTint;\nvoid main() {")
-        .replace(
-          "#include <map_fragment>",
-          `#include <map_fragment>
-          diffuseColor.rgb *= uTint;
-          diffuseColor.a *= smoothstep(0.0, 0.03, vMapUv.y);
-          ${
-            reflection
-              ? "diffuseColor.a *= 0.3 * (1.0 - smoothstep(0.06, 0.5, vMapUv.y));"
-              : ""
-          }`,
-        );
-    };
-    material.customProgramCacheKey = () =>
-      reflection ? "walker-echo" : "walker";
-    materials.push(material);
-    return material;
-  };
-  const walkerMat = makeWalkerMaterial(false);
-  const plane = new PlaneGeometry(1, 1);
-  geometries.push(plane);
-  const walker = new Mesh(plane, walkerMat);
-  walker.renderOrder = 2;
-  walker.visible = false;
-  scene.add(walker);
-
-  // Her reflection when the floor has no mirror pass (phones).
-  const echoMat = kit.lite ? makeWalkerMaterial(true) : null;
-  const echo = echoMat ? new Mesh(plane, echoMat) : null;
-  if (echo) {
-    echo.renderOrder = 1;
-    echo.visible = false;
-    scene.add(echo);
-  }
-
-  // The contact shadow under her and under the train.
-  const shadowTexture = radialTexture("rgba(0,0,0,0.9)", "rgba(0,0,0,0)");
-  textures.push(shadowTexture);
-  const shadowMat = new MeshBasicMaterial({
-    map: shadowTexture,
-    transparent: true,
-    opacity: 0.38,
-    depthWrite: false,
-    color: 0x000000,
+  const mirrorGeo = new PlaneGeometry(2.4, 30);
+  geometries.push(mirrorGeo);
+  const size = lite ? 256 : 512;
+  const mirror = new Reflector(mirrorGeo, {
+    shader: MIRROR_SHADER,
+    textureWidth: size,
+    textureHeight: size,
+    clipBias: 0.002,
+    multisample: 0,
   });
-  materials.push(shadowMat);
-  const shadowGeo = new PlaneGeometry(1, 1);
-  geometries.push(shadowGeo);
-  const shadow = new Mesh(shadowGeo, shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.renderOrder = 0;
-  scene.add(shadow);
-
-  let clip: RunwayClip | null = null;
-  const place = (seconds: number, p: number, aspect: number) => {
-    const frame = seconds * WALKER.fps;
-    const cx = track("cx", frame);
-    const head = track("head", frame);
-    const hem = track("hem", frame);
-    const { cropTop, width, height } = WALKER.frame;
-    // Metres per source pixel: she keeps her real height whatever the clip's zoom.
-    const s = HUMAN_H / (hem - head);
-    const quadW = width * s;
-    const quadH = (height - cropTop) * s;
-
-    // Camera distance at the end fits her and her train; she starts twice as far.
-    const tan = Math.tan((FOV * Math.PI) / 360);
-    const fitH = HUMAN_H / (0.8 * 2 * tan);
-    const last = WALKER.frames - 1;
-    const endWidth = (width * HUMAN_H) / (WALKER.hem[last] - WALKER.head[last]);
-    const fitW = (0.9 * endWidth) / (0.96 * aspect * 2 * tan);
-    const near = Math.max(fitH, fitW);
-    const z = CAMERA.z - lerp(near * 2.1, near, p);
-
-    walker.scale.set(quadW, quadH, 1);
-    // Her torso stays on the runway's centre line; the clip's sideways drift is dropped.
-    walker.position.set(
-      (width / 2 - cx) * s,
-      (hem - (cropTop + height) / 2) * s,
-      z,
+  const mirrorMat = mirror.material as Material & {
+    uniforms: Record<string, { value: unknown }>;
+  };
+  mirrorMat.transparent = true;
+  mirrorMat.depthWrite = false;
+  (mirrorMat.uniforms.uTexel.value as Vector2).set(1 / size, 1 / size);
+  // mip levels of the mirrored view, for the gloss to soften with distance
+  const mirrorTexture = mirror.getRenderTarget().texture;
+  mirrorTexture.generateMipmaps = true;
+  mirrorTexture.minFilter = LinearMipmapLinearFilter;
+  mirror.rotation.x = -Math.PI / 2;
+  mirror.position.set(0, 0.0005, -12);
+  mirror.renderOrder = -5;
+  mirror.visible = false;
+  scene.add(mirror);
+  // the mirrored pass shows her alone on a clear background
+  const floorOnly: Object3D[] = [catcher, bodyBlob, ...footBlobs];
+  const reflect = mirror.onBeforeRender.bind(mirror);
+  mirror.onBeforeRender = (renderer, s, c, ...rest) => {
+    const shown = [plates.light.mesh, plates.dark.mesh, ...floorOnly].map(
+      (o) => o.visible,
     );
-    if (echo) {
-      echo.scale.set(quadW, -quadH, 1);
-      echo.position.set(
-        (width / 2 - cx) * s,
-        -(hem - (cropTop + height) / 2) * s,
-        z,
-      );
-    }
-    shadow.position.set(0, 0.004, z - 0.05);
-    shadow.scale.set(quadW * 0.85, 0.55 * (quadW / 1.1), 1);
+    const background = scene.background;
+    scene.background = null;
+    for (const o of [plates.light.mesh, plates.dark.mesh, ...floorOnly])
+      o.visible = false;
+    reflect(renderer, s, c, ...rest);
+    [plates.light.mesh, plates.dark.mesh, ...floorOnly].forEach((o, i) => {
+      o.visible = shown[i];
+    });
+    scene.background = background;
+  };
+
+  // ---- tone mapping: the render's AgX at its exposure, for this scene alone ----
+  let depth = 0;
+  let saved: { mapping: ToneMapping; exposure: number } | null = null;
+  let exposure = 1;
+  scene.onBeforeRender = (renderer: WebGLRenderer) => {
+    if (depth++ > 0) return;
+    saved = {
+      mapping: renderer.toneMapping,
+      exposure: renderer.toneMappingExposure,
+    };
+    renderer.toneMapping = AgXToneMapping;
+    renderer.toneMappingExposure = exposure;
+  };
+  scene.onAfterRender = (renderer: WebGLRenderer) => {
+    if (--depth > 0 || !saved) return;
+    renderer.toneMapping = saved.mapping;
+    renderer.toneMappingExposure = saved.exposure;
+    saved = null;
+  };
+
+  // ---- her ----
+  const finish = { uGrain: { value: 0.03 }, uBlack: { value: 7 / 255 } };
+  let walker: Walker | null = null;
+  let loading: AbortController | null = null;
+  let compiled = false;
+  let compiling = false;
+  const eyesAt = new Vector3(0, VENUE.eye, 0);
+  const allSpots = { light: venueSpots("light"), dark: venueSpots("dark") };
+  const fronts = { light: frontLight("light"), dark: frontLight("dark") };
+
+  const place = (p: number, mode: Mode) => {
+    if (!walker) return;
+    const d = walkerDistance(p);
+    walker.root.position.set(0, 0, -d);
+    walker.pose(walkTime(p, walker.stride));
+    walker.look(eyesAt);
+
+    // the spots whose light reaches her now, the strongest casting her shadow
+    const chest: [number, number, number] = [0, 1.3, -d];
+    const ranked = allSpots[mode]
+      .map((spot) => ({
+        spot,
+        reach:
+          spotReach(spot, chest, [0, 0, 1]) + spotReach(spot, chest, [0, 1, 0]),
+      }))
+      .sort((a, b) => b.reach - a.reach);
+    spots.forEach((light, i) => setSpot(light, ranked[i].spot));
+    setSpot(front, fronts[mode]);
+
+    // contact: a soft dark under each shoe as it nears the lacquer, and under her skirt
+    walker.feet().forEach(({ heel, toe }, i) => {
+      const m = footBlobs[i];
+      const low = Math.max(0, Math.min(heel.y, toe.y) - 0.02);
+      m.position.set((heel.x + toe.x) / 2, 0.0016, (heel.z + toe.z) / 2);
+      m.rotation.z = Math.atan2(toe.x - heel.x, toe.z - heel.z);
+      m.scale.set(0.16 * (1 + low * 3), 0.3 * (1 + low * 3), 1);
+      (m.material as MeshBasicMaterial).opacity =
+        FLOOR_LOOK[mode].contact * (1 - clamp01(low / 0.12));
+      m.visible = true;
+    });
+    const pelvis = walker.pelvis();
+    bodyBlob.position.set(pelvis.x, 0.0012, pelvis.z - 0.04);
+    bodyBlob.scale.set(0.86, 0.7, 1);
+    (bodyBlob.material as MeshBasicMaterial).opacity =
+      FLOOR_LOOK[mode].contact * 0.75;
+    bodyBlob.visible = true;
+    mirrorMat.uniforms.uHerZ.value = -d;
+  };
+
+  const start = () => {
+    if (loading) return;
+    loading = new AbortController();
+    loadWalker(VENUE.walker, loading.signal)
+      .then((w) => {
+        walker = w;
+        for (const mat of w.materials) {
+          mat.onBeforeCompile = (shader) => {
+            Object.assign(shader.uniforms, finish);
+            shader.fragmentShader = shader.fragmentShader
+              .replace(
+                "void main() {",
+                "uniform float uGrain;\nuniform float uBlack;\nvoid main() {",
+              )
+              .replace("#include <dithering_fragment>", FINISH);
+          };
+          mat.customProgramCacheKey = () => "runway-walker";
+          mat.needsUpdate = true;
+        }
+        scene.add(w.root);
+        kit.invalidate();
+      })
+      .catch(() => {
+        loading = null;
+      });
   };
 
   return {
     scene,
     camera,
     activate() {
-      if (clip) return;
-      clip = createRunwayClip(() => {
-        if (!walkerMat.map && clip) {
-          walkerMat.map = clip.texture;
-          walkerMat.needsUpdate = true;
-          if (echoMat) {
-            echoMat.map = clip.texture;
-            echoMat.needsUpdate = true;
-          }
-        }
-        kit.invalidate();
-      });
+      start();
     },
     update(progress: number, aspect: number, theme: SceneTheme) {
-      // Reduce Motion shows one still: mid-stride, before the skirt edge frays.
-      // The still frame stands for her where no clip has alpha: she is frozen there too.
-      const p =
-        matchMedia("(prefers-reduced-motion: reduce)").matches || clip?.still
-          ? STILL
-          : progress;
-      camera.aspect = aspect;
-      const dark = theme.mode === "dark";
-      background.set(dark ? 0x0d0a10 : 0x2a2025);
-      (scene.fog as Fog).color.copy(background);
-      curtainMat.color.set(dark ? 0xc98c9c : 0xf1c4d0);
-      floorMat.color.set(dark ? 0xcfc8cc : 0xf6f2f4);
-      sideMat.color.set(dark ? 0x0b0a0d : 0x2b2327);
-      glowMat.opacity = dark ? 0.55 : 0.85;
-      stripMat.color.set(dark ? 0xd9a7b6 : 0xfff1f4);
-      scene.environmentIntensity = dark ? 0.35 : 0.6;
-      key.intensity = dark ? 1.8 : 2.2;
-      uplights.forEach((l) => (l.intensity = dark ? 4 : 6));
-      spot.intensity = dark ? 34 : 40;
-      if (mirror) {
-        const u = (mirror.material as ShaderMaterial).uniforms as {
-          color: { value: Color };
-        };
-        u.color.value.set(dark ? 0x7a7078 : 0xb8aab0);
+      // Reduce Motion shows her at one still moment, mid-stride
+      const p = matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? VENUE.stillProgress
+        : clamp01(progress);
+      const mode: Mode = theme.mode === "dark" ? "dark" : "light";
+      fallback.set(mode === "dark" ? 0x121010 : 0x4a423c);
+      loadPlate(mode);
+      loadEnv(mode);
+      for (const key of ["light", "dark"] as const) {
+        plates[key].mesh.visible = key === mode && plates[key].mat.map !== null;
       }
-      // The venue's pink light on her: a touch of warmth, dimmer at night.
-      tint.value.set(dark ? 0xd8cfd3 : 0xfff3f2);
-      shadowMat.opacity = dark ? 0.5 : 0.38;
+      const shown = plates[mode].texture;
+      if (shown && shown.image) {
+        const cover = plateCover(aspect);
+        shown.repeat.set(cover.x, cover.y);
+        shown.offset.set((1 - cover.x) / 2, (1 - cover.y) / 2);
+      }
+      const env = envs[mode];
+      scene.environment = env && env !== "loading" ? env : null;
+      scene.environmentIntensity = 1;
+      exposure = 2 ** venueExposure(mode);
+      const look = FLOOR_LOOK[mode];
+      shadowMat.opacity = look.shadow;
+      ambient.value = look.ambient;
+      mirrorMat.uniforms.uStrength.value = look.reflection;
+      finish.uGrain.value = look.grain;
+      finish.uBlack.value = look.black;
 
-      const seconds = clamp01(p) * CLIP_SECONDS;
-      if (clip) clip.seek(seconds);
-      const ready = (clip?.ready ?? false) && walkerMat.map !== null;
-      walker.visible = ready;
-      shadow.visible = ready;
-      if (echo) echo.visible = ready;
-      if (ready) place(seconds, clamp01(p), aspect);
-
-      camera.position.set(CAMERA.x, CAMERA.y, CAMERA.z);
-      camera.lookAt(0, 0.95, -3);
-      camera.updateProjectionMatrix();
+      // her shaders are built off the main thread first, so the page never stalls on them
+      if (walker && scene.environment && !compiled && !compiling) {
+        compiling = true;
+        place(p, mode);
+        const renderer = kit.renderer;
+        const before = renderer.toneMapping;
+        renderer.toneMapping = AgXToneMapping;
+        for (const o of [walker.root, mirror, catcher]) o.visible = true;
+        const done = renderer.compileAsync(scene, camera);
+        renderer.toneMapping = before;
+        done
+          .catch(() => undefined)
+          .then(() => {
+            compiled = true;
+            kit.invalidate();
+          });
+      }
+      const ready = walker !== null && scene.environment !== null && compiled;
+      if (walker) walker.root.visible = ready;
+      mirror.visible = ready;
+      catcher.visible = ready;
+      if (ready) place(p, mode);
+      else for (const o of [bodyBlob, ...footBlobs]) o.visible = false;
+      placeVenueCamera(camera, aspect);
     },
     dispose() {
-      clip?.dispose();
+      loading?.abort();
+      walker?.dispose();
+      mirror.dispose();
+      pmrem.dispose();
       materials.forEach((m) => m.dispose());
       geometries.forEach((g) => g.dispose());
       textures.forEach((t) => t.dispose());
-      mirror?.dispose();
+      for (const entry of Object.values(plates)) entry.texture?.dispose();
+      for (const env of Object.values(envs))
+        if (env && env !== "loading") env.dispose();
     },
   };
 }

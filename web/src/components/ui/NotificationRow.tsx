@@ -3,7 +3,12 @@
 // NotificationRow — design.md §8.2b: kind like / follow / comment / quote /
 // status-change / payout / the parent approval notices / report decision ·
 // state unread / read / selected (the post open in the pane beside the list) ·
-// trailing: post thumb / Follow button / the notice's icon / none.
+// trailing: post thumb / Follow Back button / the notice's icon / none.
+// The whole row hovers and presses; the opener button carries the focus ring
+// and holds the thumb and the notice's icon, so every part of the row but
+// Follow Back opens it. Follow Back is the outlined button of the Figma
+// Notifications masters. An unread row carries the dot only, no tint, as the
+// masters draw it; the selected row is tinted.
 import clsx from "clsx";
 import Image from "next/image";
 import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";
@@ -23,7 +28,7 @@ export interface NotificationRowProps {
   notification: Notification;
   /** Opens the row's subject; without it the row is plain content, no button. */
   onOpen?: () => void;
-  /** follow-kind rows render the Follow trailing action (MI-7). */
+  /** follow-kind rows render the Follow Back trailing action (MI-7). */
   onFollowBack?: () => void;
   /** The row whose post is open beside the list. */
   selected?: boolean;
@@ -38,10 +43,13 @@ export function NotificationRow({
   className,
 }: NotificationRowProps) {
   const unread = notification.read_at === null;
-  const NoticeIcon = NOTICE_ICON[notification.kind];
+  const followBack = notification.kind === "follow" && onFollowBack;
   const bodyClass = clsx(
-    "flex min-w-0 flex-1 items-center gap-3 text-left",
+    "flex min-w-0 flex-1 items-center gap-3 rounded-card text-left",
     onOpen && "cursor-pointer",
+  );
+  const body = (
+    <RowBody notification={notification} unread={unread} thumb={!followBack} />
   );
   return (
     <div
@@ -49,8 +57,8 @@ export function NotificationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "flex w-full items-center gap-3 px-4 py-3",
-        selected ? "bg-accent-tint" : unread && "bg-accent-start/5",
+        "relative flex w-full items-center gap-3 rounded-card px-4 py-3",
+        selected && "bg-accent-tint",
         onOpen &&
           "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
         className,
@@ -63,59 +71,42 @@ export function NotificationRow({
           aria-current={selected ? "true" : undefined}
           className={bodyClass}
         >
-          <RowBody notification={notification} unread={unread} />
+          {body}
         </button>
       ) : (
-        <div className={bodyClass}>
-          <RowBody notification={notification} unread={unread} />
-        </div>
+        <div className={bodyClass}>{body}</div>
       )}
-      {notification.kind === "follow" && onFollowBack ? (
-        <Button kind="gradient-primary" size="sm" onClick={onFollowBack}>
-          Follow
+      {followBack ? (
+        <Button kind="quiet" size="sm" onClick={onFollowBack}>
+          Follow Back
         </Button>
-      ) : NoticeIcon ? (
-        <NoticeIcon
-          size={24}
-          strokeWidth={1.5}
-          aria-hidden
-          data-testid="notice-icon"
-          className="shrink-0 text-text-2"
-        />
-      ) : notification.thumb_url ? (
-        <span className="relative size-11 shrink-0 overflow-hidden rounded-card bg-border/40">
-          <Image
-            src={notification.thumb_url}
-            alt=""
-            fill
-            sizes="44px"
-            className="object-cover"
-          />
-        </span>
       ) : null}
     </div>
   );
 }
 
-/** The dot, the sender and the sentence with its age. */
+/** The dot, the sender, the sentence with its age, and the trailing thumb or notice icon. */
 function RowBody({
   notification,
   unread,
+  thumb,
 }: {
   notification: Notification;
   unread: boolean;
+  /** The post thumb or notice icon (not on a follow row with Follow Back). */
+  thumb: boolean;
 }) {
   const NoticeIcon = NOTICE_ICON[notification.kind];
   return (
     <>
+      {/* the dot sits in the row's left inset, so the avatar lines up
+          with the section heads and the page title (Figma 958:24881) */}
       {unread ? (
         <span
           data-testid="unread-dot"
-          className="size-2 shrink-0 rounded-pill bg-accent-gradient"
+          className="absolute left-1 top-1/2 size-2 -translate-y-1/2 rounded-pill bg-accent-gradient"
         />
-      ) : (
-        <span className="size-2 shrink-0" />
-      )}
+      ) : null}
       {notification.actor ? (
         <Avatar
           size={44}
@@ -146,6 +137,26 @@ function RowBody({
           {formatAgo(notification.created_at)}
         </time>
       </span>
+      {/* the thumb opens the row too: no dead corner on a row that hovers */}
+      {thumb && NoticeIcon ? (
+        <NoticeIcon
+          size={24}
+          strokeWidth={1.5}
+          aria-hidden
+          data-testid="notice-icon"
+          className="shrink-0 text-text-2"
+        />
+      ) : thumb && notification.thumb_url ? (
+        <span className="relative size-11 shrink-0 overflow-hidden rounded-card bg-border/40">
+          <Image
+            src={notification.thumb_url}
+            alt=""
+            fill
+            sizes="44px"
+            className="object-cover"
+          />
+        </span>
+      ) : null}
     </>
   );
 }

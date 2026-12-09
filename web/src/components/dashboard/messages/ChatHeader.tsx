@@ -1,6 +1,7 @@
 "use client";
 
-// Chat header — Figma Header (56 px, hairline under): back, the photo or the
+// Chat header — Figma Header (56 px, hairline under): back (only while the
+// inbox is not beside the chat), the photo or the
 // stacked group photos, name over a status line (Active now, Message request,
 // Request sent, or "12 members"), and the more control. A group's more
 // control opens Group Info; a direct chat's opens View Profile, Report, Block.
@@ -8,6 +9,7 @@ import { ChevronLeft, Ellipsis, Flag, Ban, User } from "lucide-react";
 import Link from "next/link";
 import type { AccountRef } from "@/models";
 import { MenuItem, Popover } from "@/components/ui/Popover";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { Face, RoundButton } from "./parts";
 
 export interface ChatHeaderProps {
@@ -57,8 +59,12 @@ export function ChatHeader({
       <Face src={people[0]?.avatar_url} name={title} size={32} />
     );
   return (
-    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg pl-1 pr-2 backdrop-blur-[12px]">
-      <RoundButton label="Back" onClick={onBack}>
+    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg pl-1 pr-2 backdrop-blur-[12px] min-[880px]:gap-2 min-[880px]:pl-4">
+      <RoundButton
+        label="Back"
+        className={MESSAGES_FRAME.backToInbox}
+        onClick={onBack}
+      >
         <ChevronLeft size={24} aria-hidden />
       </RoundButton>
       {lead}

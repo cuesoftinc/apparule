@@ -6,7 +6,7 @@
 import { CircleAlert, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { AdPayState } from "@/controllers/use-ads";
-import { formatMoney } from "@/lib/format";
+import { formatMoneyExact } from "./ads-format";
 
 export function payErrorMessage(
   code: string | null,
@@ -41,7 +41,7 @@ export function AdPayBox({
       aria-labelledby="pay-heading"
       data-testid="pay-box"
       data-state={state.status}
-      className="mx-auto flex w-full max-w-[336px] flex-col gap-3"
+      className="mx-auto flex w-full max-w-[336px] flex-col gap-3 md:mx-0 md:max-w-none md:rounded-card md:border md:border-border md:p-5"
     >
       <h3 id="pay-heading" className="text-body-lg font-bold text-text">
         Pay for Ad
@@ -49,7 +49,7 @@ export function AdPayBox({
       <div className="flex items-baseline justify-between">
         <span className="text-caption font-semibold text-text">Total</span>
         <span className="tnum font-display text-title-lg font-semibold text-text">
-          {formatMoney(totalMinor, currency)}
+          {formatMoneyExact(totalMinor, currency)}
         </span>
       </div>
       {state.status === "paid" ? (
@@ -86,7 +86,7 @@ export function AdPayBox({
             disabled={disabled || unavailable}
             className="w-full"
           >
-            Pay {formatMoney(totalMinor, currency)}
+            Pay {formatMoneyExact(totalMinor, currency)}
           </Button>
         </>
       )}

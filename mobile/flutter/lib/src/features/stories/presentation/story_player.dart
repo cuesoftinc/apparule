@@ -63,10 +63,14 @@ class StoryPlayer extends ConsumerStatefulWidget {
 
 class _StoryPlayerState extends ConsumerState<StoryPlayer>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _play = AnimationController(vsync: this)
-    ..addStatusListener((status) {
-      if (status == AnimationStatus.completed) _next();
-    });
+  // A story's clock, not a decoration: Reduce Motion keeps its length.
+  late final AnimationController _play =
+      AnimationController(
+        vsync: this,
+        animationBehavior: AnimationBehavior.preserve,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _next();
+      });
   final TextEditingController _reply = TextEditingController();
   final FocusNode _focus = FocusNode();
   int _index = 0;

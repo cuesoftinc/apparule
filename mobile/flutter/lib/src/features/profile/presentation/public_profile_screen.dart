@@ -7,7 +7,6 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
@@ -24,6 +23,7 @@ import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -86,6 +86,73 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     final viewer = ref.watch(signedInViewerProvider).value;
     final profile = state.value?.profile;
 
+    final appHeader = AppHeader(
+      style: AppHeaderStyle.profile,
+      title: '@${widget.username}',
+      backLabel: l10n.settingsBack,
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const HomeRoute().go(context);
+        }
+      },
+      trailing: profile == null
+          ? null
+          : ProfileMoreButton(
+              title: '@${profile.username}',
+              entries: <ProfileMenuEntry>[
+                ProfileMenuEntry(
+                  AppIcons.share,
+                  'Share Profile',
+                  () => unawaited(shareProfile(context, profile.username)),
+                ),
+                if (profile.isDesigner &&
+                    (state.value?.posts.isNotEmpty ?? false))
+                  ProfileMenuEntry(
+                    AppIcons.tryOn,
+                    l10n.profileRequestOutfit,
+                    () => RequestRoute(
+                      postId: state.value!.posts.first.id,
+                    ).push<void>(context),
+                  ),
+                if (!profile.viewerIsSelf) ...<ProfileMenuEntry>[
+                  ProfileMenuEntry(
+                    AppIcons.flag,
+                    l10n.reportSheetTitleProfile,
+                    () => unawaited(_report(profile)),
+                  ),
+                  ProfileMenuEntry(
+                    AppIcons.block,
+                    l10n.blockSheetAction('@${profile.username}'),
+                    () => unawaited(_block(profile)),
+                    destructive: true,
+                  ),
+                ],
+              ],
+            ),
+    );
+    final value = state.value;
+    if (context.windowClass.isExpanded &&
+        (value != null || (state.isLoading && !state.hasError))) {
+      return Scaffold(
+        backgroundColor: context.appColors.bgSurface,
+        body: value == null
+            ? ProfilePanes(
+                header: appHeader,
+                block: null,
+                tabs: ProfileTabs(selected: _tab, onSelect: (_) {}),
+                grid: null,
+              )
+            : _PublicBody(
+                state: value,
+                tab: _tab,
+                onTab: (tab) => setState(() => _tab = tab),
+                header: appHeader,
+              ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: context.appColors.bgSurface,
       extendBody:
@@ -99,83 +166,38 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             ),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: <Widget>[
-            AppHeader(
-              style: AppHeaderStyle.profile,
-              title: '@${widget.username}',
-              backLabel: l10n.settingsBack,
-              onBack: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  const HomeRoute().go(context);
-                }
-              },
-              trailing: profile == null
-                  ? null
-                  : ProfileMoreButton(
-                      title: '@${profile.username}',
-                      entries: <ProfileMenuEntry>[
-                        ProfileMenuEntry(
-                          AppIcons.share,
-                          'Share Profile',
-                          () => unawaited(
-                            shareProfile(context, profile.username),
-                          ),
-                        ),
-                        if (profile.isDesigner &&
-                            (state.value?.posts.isNotEmpty ?? false))
-                          ProfileMenuEntry(
-                            AppIcons.tryOn,
-                            l10n.profileRequestOutfit,
-                            () => RequestRoute(
-                              postId: state.value!.posts.first.id,
-                            ).push<void>(context),
-                          ),
-                        if (!profile.viewerIsSelf) ...<ProfileMenuEntry>[
-                          ProfileMenuEntry(
-                            AppIcons.flag,
-                            l10n.reportSheetTitleProfile,
-                            () => unawaited(_report(profile)),
-                          ),
-                          ProfileMenuEntry(
-                            AppIcons.block,
-                            l10n.blockSheetAction('@${profile.username}'),
-                            () => unawaited(_block(profile)),
-                            destructive: true,
-                          ),
-                        ],
-                      ],
+        child: YouInset(
+          child: Column(
+            children: <Widget>[
+              appHeader,
+              // Value-preserving switch: the follow fan-out invalidates this
+              // family, so the drawn header and grid survive the rebuild
+              // instead of flashing to skeleton per tap (D18).
+              Expanded(
+                child: switch (state) {
+                  AsyncValue(:final value?) => _PublicBody(
+                    state: value,
+                    tab: tab,
+                    onTab: (tab) => setState(() => _tab = tab),
+                  ),
+                  AsyncError(:final error)
+                      when isNotFound(error) || isNoAccess(error) =>
+                    NotFoundState(
+                      kind: EmptyStateKind.profileUnavailable,
+                      onBack: () => leaveScreen(context),
                     ),
-            ),
-            // Value-preserving switch: the follow fan-out invalidates this
-            // family, so the drawn header and grid survive the rebuild
-            // instead of flashing to skeleton per tap (D18).
-            Expanded(
-              child: switch (state) {
-                AsyncValue(:final value?) => _PublicBody(
-                  state: value,
-                  tab: tab,
-                  onTab: (tab) => setState(() => _tab = tab),
-                ),
-                AsyncError(:final error)
-                    when isNotFound(error) || isNoAccess(error) =>
-                  NotFoundState(
-                    kind: EmptyStateKind.profileUnavailable,
-                    onBack: () => leaveScreen(context),
+                  AsyncError() => YouLoadFailed(
+                    message: l10n.screenLoadFailed,
+                    retryLabel: l10n.screenRetry,
+                    onRetry: () => ref.invalidate(
+                      publicProfileViewModelProvider(widget.username),
+                    ),
                   ),
-                AsyncError() => AppLoadFailed(
-                  message: l10n.screenLoadFailed,
-                  retryLabel: l10n.screenRetry,
-                  onRetry: () => ref.invalidate(
-                    publicProfileViewModelProvider(widget.username),
-                  ),
-                ),
-                _ => const ProfileHeaderSkeleton(),
-              },
-            ),
-          ],
+                  _ => const ProfileHeaderSkeleton(),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -187,11 +209,15 @@ class _PublicBody extends ConsumerWidget {
     required this.state,
     required this.tab,
     required this.onTab,
+    this.header,
   });
 
   final PublicProfileState state;
   final ProfileTab tab;
   final ValueChanged<ProfileTab> onTab;
+
+  /// The bar of the expanded window's panes; null lays the phone page.
+  final Widget? header;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -241,73 +267,71 @@ class _PublicBody extends ConsumerWidget {
           ].whereType<String>().join(' · ')
         : profile.locality;
 
+    final profileHeader = ProfileHeader(
+      kind: ProfileHeaderKind.designer,
+      name: profile.displayName,
+      image: seedMediaImageOrNull(profile.avatarUrl),
+      bio: profile.bio,
+      meta: meta,
+      metaIcon: profile.isDesigner ? AppIcons.link : AppIcons.mapPin,
+      hasStory: profile.isDesigner,
+      following: viewerFollows,
+      loading:
+          tab != ProfileTab.looks &&
+          ref
+              .watch(
+                profileTilesProvider((username: profile.username, tab: tab)),
+              )
+              .isLoading,
+      stats: <ProfileStat>[
+        ProfileStat(figure: formatCount(profile.postsCount), label: 'Looks'),
+        ProfileStat(
+          figure: formatCount(profile.followersCount),
+          label: 'Followers',
+          onPressed: () =>
+              FollowersRoute(username: profile.username).push<void>(context),
+        ),
+        ProfileStat(
+          figure: formatCount(profile.followingCount),
+          label: 'Following',
+          onPressed: () =>
+              FollowingRoute(username: profile.username).push<void>(context),
+        ),
+      ],
+      primaryLabel: profile.isDesigner && !profile.viewerIsSelf
+          ? (viewerFollows ? l10n.exploreFollowing : l10n.exploreFollow)
+          : null,
+      onPrimary: () => unawaited(toggleFollow()),
+      secondaryLabel: l10n.profileMessage,
+      onSecondary: profile.viewerIsSelf ? null : () => unawaited(openChat()),
+    );
+    final tabs = ProfileTabs(
+      selected: tab,
+      onSelect: onTab,
+      tabs: ref.watch(profileTabsProvider),
+    );
+    final grid = ProfileTabSliver(
+      username: profile.username,
+      tab: tab,
+      looks: state.posts,
+      own: false,
+      shopperLooksAreSaved: false,
+      isPrivate: profile.isPrivate,
+    );
+    final header = this.header;
+    if (header != null) {
+      return ProfilePanes(
+        header: header,
+        block: profileHeader,
+        tabs: tabs,
+        grid: grid,
+      );
+    }
     return CustomScrollView(
       slivers: <Widget>[
-        SliverToBoxAdapter(
-          child: ProfileHeader(
-            kind: ProfileHeaderKind.designer,
-            name: profile.displayName,
-            image: seedMediaImageOrNull(profile.avatarUrl),
-            bio: profile.bio,
-            meta: meta,
-            metaIcon: profile.isDesigner ? AppIcons.link : AppIcons.mapPin,
-            hasStory: profile.isDesigner,
-            following: viewerFollows,
-            loading:
-                tab != ProfileTab.looks &&
-                ref
-                    .watch(
-                      profileTilesProvider((
-                        username: profile.username,
-                        tab: tab,
-                      )),
-                    )
-                    .isLoading,
-            stats: <ProfileStat>[
-              ProfileStat(
-                figure: formatCount(profile.postsCount),
-                label: 'Looks',
-              ),
-              ProfileStat(
-                figure: formatCount(profile.followersCount),
-                label: 'Followers',
-                onPressed: () => FollowersRoute(
-                  username: profile.username,
-                ).push<void>(context),
-              ),
-              ProfileStat(
-                figure: formatCount(profile.followingCount),
-                label: 'Following',
-                onPressed: () => FollowingRoute(
-                  username: profile.username,
-                ).push<void>(context),
-              ),
-            ],
-            primaryLabel: profile.isDesigner && !profile.viewerIsSelf
-                ? (viewerFollows ? l10n.exploreFollowing : l10n.exploreFollow)
-                : null,
-            onPrimary: () => unawaited(toggleFollow()),
-            secondaryLabel: l10n.profileMessage,
-            onSecondary: profile.viewerIsSelf
-                ? null
-                : () => unawaited(openChat()),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: ProfileTabs(
-            selected: tab,
-            onSelect: onTab,
-            tabs: ref.watch(profileTabsProvider),
-          ),
-        ),
-        ProfileTabSliver(
-          username: profile.username,
-          tab: tab,
-          looks: state.posts,
-          own: false,
-          shopperLooksAreSaved: false,
-          isPrivate: profile.isPrivate,
-        ),
+        SliverToBoxAdapter(child: profileHeader),
+        SliverToBoxAdapter(child: tabs),
+        grid,
       ],
     );
   }

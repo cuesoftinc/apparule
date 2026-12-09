@@ -44,7 +44,10 @@ class BodyProfile {
   final double torsoCm;
   final BodyRegion torsoRegion;
   final double waistCm;
-  final double hipCm;
+
+  /// Null for a women's scan made before the template gained hip (C24): the
+  /// body still builds, without the hips read-out.
+  final double? hipCm;
   final double shoulderCm;
   final double trouserLengthCm;
 

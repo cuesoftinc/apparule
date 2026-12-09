@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/data/height_unit_controller.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
@@ -26,7 +28,6 @@ import 'package:apparule/src/core/ui/processing_constellation.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
-import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -163,16 +164,69 @@ class CaptureScreen extends ConsumerWidget {
         viewModel: viewModel,
         onBack: back,
       ),
-      CaptureStep.permission when framed => CaptureStatePage(
-        kind: StateMessageKind.empty,
-        icon: EmptyStateKind.cameraPermission.icon,
-        title: EmptyStateKind.cameraPermission.title,
-        body: EmptyStateKind.cameraPermission.body,
-        actionLabel: EmptyStateKind.cameraPermission.cta!,
-        onAction: _openSystemSettings,
-        secondaryLabel: EmptyStateKind.cameraPermission.secondaryCta,
-        onSecondary: () => _enterManually(context, viewModel),
-        onBack: back,
+      CaptureStep.permission when framed => AdaptiveMediaPage(
+        ground: colors.bgGround,
+        topRow: Row(
+          children: <Widget>[
+            AppIconButton(
+              icon: AppIcons.chevronLeft,
+              style: AppIconButtonStyle.bare,
+              semanticLabel: l10n.captureBack,
+              onPressed: back,
+            ),
+          ],
+        ),
+        mediaBuilder: (context, _) => Image(
+          image: AssetImage(OnboardingPage.body.imageAsset),
+          fit: BoxFit.cover,
+          alignment: OnboardingPage.body.imageAlignment,
+          excludeFromSemantics: true,
+        ),
+        copyBuilder: (context, _) {
+          const kind = EmptyStateKind.cameraPermission;
+          final type = context.appType;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: colors.accentTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(kind.icon, size: 22, color: colors.accentDefault),
+              ),
+              const SizedBox(height: AppSpaceTokens.s4),
+              Text(
+                kind.title,
+                style: type.display.copyWith(color: colors.textPrimary),
+              ),
+              Text(
+                kind.body,
+                style: type.body.copyWith(color: colors.textSecondary),
+              ),
+            ],
+          );
+        },
+        actions: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Button(
+              label: EmptyStateKind.cameraPermission.cta!,
+              expand: true,
+              onPressed: _openSystemSettings,
+            ),
+            Button(
+              label: EmptyStateKind.cameraPermission.secondaryCta!,
+              kind: ButtonKind.secondary,
+              expand: true,
+              onPressed: () => _enterManually(context, viewModel),
+            ),
+          ],
+        ),
       ),
       CaptureStep.permission => Column(
         children: <Widget>[
@@ -941,6 +995,50 @@ class _ProcessingStep extends StatelessWidget {
                   : l10n.captureProcessingBody,
               style: typography.body.copyWith(color: colors.textSecondary),
             ),
+            // The two photos being measured, under the line.
+            if (state.frontPhoto != null && state.sidePhoto != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+                child: Row(
+                  spacing: AppSpaceTokens.s16,
+                  children: <Widget>[
+                    for (final (bytes, label) in <(Uint8List, String)>[
+                      (state.frontPhoto!.bytes, l10n.photoCheckFrontPhoto),
+                      (state.sidePhoto!.bytes, l10n.photoCheckSidePhoto),
+                    ])
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: AppSpaceTokens.s8,
+                          children: <Widget>[
+                            SizedBox(
+                              height: 260,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  context.appRadii.card,
+                                ),
+                                child: ColoredBox(
+                                  color: colors.bgRaised,
+                                  child: Image(
+                                    image: MemoryImage(bytes),
+                                    fit: BoxFit.cover,
+                                    excludeFromSemantics: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              label,
+                              style: typography.label.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ),
         actions: const SizedBox.shrink(),

@@ -1,8 +1,9 @@
 "use client";
 
-// PostDialog — Figma "Post Dialog": a centred 1080 × 780 card over the dim,
-// media left and the detail pane right (PostDetailView); a full-height page on
-// a phone. Escape and Close dismiss it; focus returns to the opener.
+// PostDialog — Figma "Post Dialog": a centred 1080 × 780 card over the dim
+// beside the rail, media left and the detail pane right (PostDetailView); on
+// a tablet (744 to 1023) one column the content column's width, scrolling
+// inside; a full-height page on a phone. Escape and Close dismiss it; focus returns to the opener.
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useRef } from "react";
 import type { Post } from "@/models";
@@ -25,7 +26,7 @@ export function PostDialog({
   return (
     <RadixDialog.Root open={postId !== null} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-black/50 motion-reduce:animate-none" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/50 motion-reduce:animate-none" />
         <RadixDialog.Content
           aria-modal="true"
           aria-describedby={undefined}
@@ -42,7 +43,7 @@ export function PostDialog({
             returnFocusRef.current = null;
             if (opener?.isConnected) opener.focus();
           }}
-          className="fixed inset-0 z-40 overflow-y-auto outline-none bg-bg-elev md:inset-auto md:left-1/2 md:top-1/2 md:h-[min(780px,calc(100vh-88px))] md:w-[min(1080px,calc(100vw-144px))] md:-translate-x-1/2 md:-translate-y-1/2 md:overflow-hidden md:rounded-card md:shadow-lg"
+          className="fixed inset-0 z-40 overflow-y-auto outline-none bg-bg-elev md:inset-auto md:left-[calc(50%+var(--rail-half))] md:top-1/2 md:max-h-[calc(100dvh-64px)] lg:h-[min(780px,calc(100vh-88px))] lg:max-h-none md:w-[min(1080px,calc(100vw-136px))] md:-translate-x-1/2 md:-translate-y-1/2 lg:overflow-hidden md:rounded-card md:shadow-lg"
         >
           <RadixDialog.Title className="sr-only">
             Post details

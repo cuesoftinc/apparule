@@ -155,18 +155,21 @@ describe("VaultView states", () => {
     expect(screen.queryByTestId("measurements-panel")).toBeNull();
   });
 
-  it("error offers a retry", () => {
+  it("error offers Try Again", () => {
     const reload = vi.fn();
     useVaultMock.mockReturnValue(vaultState({ error: "boom", reload }));
     renderView();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn’t load your vault",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(reload).toHaveBeenCalled();
   });
 
   it("empty: the first-measurement call to action opens the options", () => {
     useVaultMock.mockReturnValue(vaultState({ sessions: [] }));
     renderView();
-    fireEvent.click(screen.getByRole("button", { name: "Get measured" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get Measured" }));
     expect(
       screen.getByRole("dialog", { name: "Take Measurements" }),
     ).toBeInTheDocument();
@@ -181,6 +184,18 @@ describe("VaultView states", () => {
 });
 
 describe("VaultView page", () => {
+  it("titles the page Vault with Help and no back arrow on wide screens", () => {
+    renderView();
+    const header = document.querySelector("[data-page-header]")!;
+    expect(header).toHaveTextContent("Vault");
+    expect(
+      within(header as HTMLElement).getByRole("link", { name: "Help" }),
+    ).toHaveAttribute("href", "/support");
+    expect(
+      within(header as HTMLElement).queryByRole("button", { name: "Back" }),
+    ).toBeNull();
+  });
+
   it("shows both columns from the newest scan", () => {
     renderView();
     expect(screen.getByTestId("body-panel")).toBeInTheDocument();

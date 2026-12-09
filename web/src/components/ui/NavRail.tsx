@@ -1,16 +1,26 @@
 // NavRail + NavRailItem — Figma "Web Rail" (1063:77788): the 72 px icon rail
-// from 768 px (the one rail for tablet and desktop); below 768 the phone top
+// from 744 px (the one rail for tablet and desktop); below 744 the phone top
 // bar and bottom bar take over (PhoneTabBar). With `hoverExpand` the rail
 // rests at 72 and opens to 244 (icons and labels) as an overlay while the
 // pointer is on it or keyboard focus is inside it — the 72 px slot never
-// changes, so the content does not shift. Items: Home · Explore · Reels ·
-// Messages · Notifications · Create · Orders · Vault · Profile; footer:
-// Settings · Appearance (theme cycle) · Help and Support. State default /
-// active / hover / pressed / focus.
+// changes, so the content does not shift. As on Instagram, the logo sits at
+// the top, the nav group is centred between the logo and the footer group,
+// and the footer sits at the bottom; opening the rail moves no icon and not
+// the mark (the lettering fades in beside it). Escape closes the panel and
+// it stays closed until the pointer leaves the rail or keyboard focus moves.
+// Items: Home · Explore · Reels · Messages · Notifications · Create · Orders
+// · Vault · Profile; footer: Settings · Appearance (theme cycle) · Help and
+// Support. State default / active / hover / pressed / focus.
 "use client";
 
 import clsx from "clsx";
-import { useEffect, useState, type FocusEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type PointerEvent,
+} from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -32,7 +42,7 @@ import {
   themeToggleLabel,
 } from "@/components/ui/ThemeToggle";
 import { useTheme } from "@/design/ThemeProvider";
-import { BrandMark, BrandWordmark } from "@/components/ui/BrandWordmark";
+import { BrandLetters, BrandMark } from "@/components/ui/BrandWordmark";
 import { HomeFilled } from "@/components/icons/HomeFilled";
 import { SUPPORT_PATH } from "@/lib/support";
 
@@ -138,6 +148,12 @@ export function NavRail({
   const { preference, setPreference } = useTheme();
   const [pointerInside, setPointerInside] = useState(false);
   const [focusInside, setFocusInside] = useState(false);
+  // Escape holds the panel shut while the pointer stays where the open panel
+  // was: closing slides the panel out from under a pointer on a label, and
+  // the next move back to the icons would otherwise re-open it.
+  const [dismissed, setDismissed] = useState(false);
+  const panelBox = useRef<DOMRect | null>(null);
+  const navRef = useRef<HTMLElement>(null);
   const expanded =
     pinned || (hoverExpand && (pointerInside || focusInside || hold));
   // Escape dismisses the open panel (WCAG 1.4.13), hovered or focused.
@@ -146,18 +162,41 @@ export function NavRail({
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      panelBox.current = navRef.current?.getBoundingClientRect() ?? null;
       setPointerInside(false);
       setFocusInside(false);
+      setDismissed(true);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
-  // Touch never hovers: only a mouse or pen opens the rail.
+  // A dismissed rail reopens only once the pointer leaves the open panel's box.
+  useEffect(() => {
+    if (!dismissed) return;
+    const onMove = (event: globalThis.PointerEvent) => {
+      const box = panelBox.current;
+      if (
+        !box ||
+        event.clientX < box.left ||
+        event.clientX > box.right ||
+        event.clientY < box.top ||
+        event.clientY > box.bottom
+      ) {
+        setDismissed(false);
+      }
+    };
+    document.addEventListener("pointermove", onMove);
+    return () => document.removeEventListener("pointermove", onMove);
+  }, [dismissed]);
+  // Touch never hovers: only a mouse or pen opens the rail. A move counts as
+  // well as an enter: a rail drawn under a resting pointer gets no enter.
   const onPointerEnter = (event: PointerEvent) => {
-    if (event.pointerType !== "touch") setPointerInside(true);
+    if (event.pointerType !== "touch" && !dismissed) setPointerInside(true);
   };
   const onFocus = (event: FocusEvent) => {
-    if (isKeyboardFocus(event.target)) setFocusInside(true);
+    if (!isKeyboardFocus(event.target)) return;
+    setDismissed(false);
+    setFocusInside(true);
   };
   const onBlur = (event: FocusEvent) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -168,10 +207,12 @@ export function NavRail({
   const ThemeIcon = THEME_ICONS[preference];
   const rail = (
     <nav
+      ref={navRef}
       data-expanded={expanded}
       data-hover-expand={hoverExpand || undefined}
       aria-label={ariaLabel}
       onPointerEnter={hoverExpand ? onPointerEnter : undefined}
+      onPointerMove={hoverExpand ? onPointerEnter : undefined}
       onPointerLeave={hoverExpand ? () => setPointerInside(false) : undefined}
       onFocus={hoverExpand ? onFocus : undefined}
       onBlur={hoverExpand ? onBlur : undefined}
@@ -187,19 +228,23 @@ export function NavRail({
         className,
       )}
     >
-      <div
-        className={clsx(
-          "flex h-16 items-center pb-6 pt-2",
-          expanded ? "pl-3" : "justify-center",
-        )}
-      >
-        {expanded ? (
-          <BrandWordmark className="block h-[29.5px] w-auto" />
-        ) : (
+      {/* The mark keeps one box in both states; the lettering beside it
+          fades in, so opening the rail never moves the logo. */}
+      <div className="flex h-16 shrink-0 items-center pb-6 pt-2 pl-2">
+        <span data-testid="rail-mark" className="relative block size-8">
           <BrandMark className="block size-8" />
-        )}
+          {hoverExpand || expanded ? (
+            <BrandLetters
+              className={clsx(
+                "pointer-events-none absolute left-[35.56px] top-[-2.47px] block h-[36.25px] w-auto max-w-none",
+                "transition-opacity duration-120 ease-standard motion-reduce:transition-none",
+                expanded ? "opacity-100" : "opacity-0",
+              )}
+            />
+          ) : null}
+        </span>
       </div>
-      <ul className="flex flex-col gap-1">
+      <ul data-testid="rail-group" className="my-auto flex flex-col gap-1">
         {items.map((item) => (
           <li key={item.key}>
             <NavRailItem
@@ -210,8 +255,7 @@ export function NavRail({
           </li>
         ))}
       </ul>
-      <div className="flex-1" />
-      <ul className="flex flex-col gap-1">
+      <ul data-testid="rail-footer" className="flex shrink-0 flex-col gap-1">
         <li>
           <NavRailItem
             item={SETTINGS_ITEM}
@@ -226,7 +270,9 @@ export function NavRail({
             aria-label={themeToggleLabel(preference)}
             className={itemClasses(false, expanded)}
           >
-            <ThemeIcon size={24} />
+            <span data-rail-icon className="shrink-0">
+              <ThemeIcon size={24} />
+            </span>
             {expanded ? (
               <span className="flex-1 truncate text-left">Appearance</span>
             ) : null}
@@ -240,7 +286,9 @@ export function NavRail({
             aria-label="Help and Support"
             className={itemClasses(false, expanded)}
           >
-            <CircleHelp size={24} />
+            <span data-rail-icon className="shrink-0">
+              <CircleHelp size={24} />
+            </span>
             {expanded ? (
               <span className="flex-1 truncate">Help and Support</span>
             ) : null}
@@ -284,7 +332,7 @@ export function NavRailItem({
   const Icon = item.icon;
   const content = (
     <>
-      <span className="relative shrink-0">
+      <span data-rail-icon className="relative shrink-0">
         {active && item.key === "home" ? (
           <HomeFilled size={24} />
         ) : (

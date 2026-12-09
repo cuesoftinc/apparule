@@ -20,8 +20,9 @@ vi.mock("@/models/repositories/live-repo", () => ({
   followRepo: { follow: (...a: unknown[]) => follow(...a), unfollow: vi.fn() },
 }));
 
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
 
 import { EventsScreen } from "./EventsScreen";
@@ -188,10 +189,10 @@ describe("EventsScreen", () => {
       "aria-disabled",
       "true",
     );
-    expect(screen.getByRole("link", { name: "Host" })).toHaveAttribute(
-      "href",
-      "/dashboard/events/new",
-    );
+    // the phone's header and the wide title row each carry Host
+    for (const host of screen.getAllByRole("link", { name: "Host" })) {
+      expect(host).toHaveAttribute("href", "/dashboard/events/new");
+    }
   });
 
   it("an empty list says so and offers the fashion weeks", async () => {

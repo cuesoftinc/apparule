@@ -2,6 +2,7 @@
 
 // Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
 // The account is removed after 30 days; signing in before then cancels it.
+import clsx from "clsx";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ import {
   lineInputClass,
   PaneError,
   PaneHeader,
+  PANE_FORM,
 } from "./PaneParts";
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
@@ -104,7 +106,12 @@ export function DeleteAccountView({
           </div>
         </>
       ) : step === "review" ? (
-        <div className="flex flex-1 flex-col gap-2 px-4 pb-8 pt-2">
+        <div
+          className={clsx(
+            "flex flex-1 flex-col gap-2 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
+        >
           <p className="text-body-lg text-text-2">
             Your account is deleted after 30 days, and signing in before then
             cancels it.
@@ -153,7 +160,9 @@ export function DeleteAccountView({
           >
             Read the Account Deletion Page
           </Link>
-          <div className="mt-auto flex flex-col gap-3 pt-10">
+          {/* Under 744 the actions rest at the pane foot; from 744 they sit
+              12 px under the content, as every Settings form's action does. */}
+          <div className="mt-auto flex flex-col gap-3 pt-10 md:mt-1 md:pt-0">
             <Button
               kind="destructive"
               disabled={loading}
@@ -170,7 +179,10 @@ export function DeleteAccountView({
         </div>
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (armed && !deleting) void remove();
@@ -215,7 +227,7 @@ export function DeleteAccountView({
               Deleting your account
             </div>
           ) : null}
-          <div className="mt-auto flex flex-col gap-3 pt-10">
+          <div className="mt-auto flex flex-col gap-3 pt-10 md:mt-0 md:pt-0">
             <Button
               type="submit"
               kind="destructive"

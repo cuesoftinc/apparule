@@ -1,12 +1,14 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,7 +69,43 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
     final colors = Theme.of(context).extension<AppColors>()!;
     final typography = Theme.of(context).extension<AppTypography>()!;
 
-    return AppHeaderPage(
+    final form = <Widget>[
+      AppTextField(
+        label: l10n.deleteConfirmFieldLabel,
+        controller: _confirm,
+        helperText: l10n.deleteConfirmHelper,
+        errorText: _failed ? l10n.deleteConfirmError : null,
+        readOnly: _deleting,
+        autofocus: true,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        onChanged: (value) {
+          final armed = value.trim() == kDeleteConfirmKeyword;
+          if (armed != _armed) setState(() => _armed = armed);
+        },
+      ),
+      if (_deleting) LoadingState(label: l10n.deleteConfirmLoading),
+    ];
+    final actions = <Widget>[
+      Button(
+        label: l10n.deleteAccountDelete,
+        kind: ButtonKind.destructive,
+        expand: true,
+        loading: _deleting,
+        loadingLabel: l10n.deleteAccountDelete,
+        onPressed: _armed && !_deleting ? _delete : null,
+      ),
+      Button(
+        label: l10n.deleteAccountKeep,
+        kind: ButtonKind.secondary,
+        expand: true,
+        onPressed: () {
+          if (!_deleting) Navigator.of(context).pop(false);
+        },
+      ),
+    ];
+    final wide = isYouWide(context);
+    final page = AppHeaderPage(
       heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
       onBack: () {
@@ -83,50 +121,31 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
             AppSpaceTokens.s12,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Text(
-              l10n.deleteConfirmLead,
-              style: typography.body.copyWith(color: colors.textSecondary),
+        // An iPad window: the lead and the field at the readable width,
+        // from the page's start (Figma 1005:16034).
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: wide ? AdaptiveMetrics.readableWidth : double.infinity,
             ),
-            AppTextField(
-              label: l10n.deleteConfirmFieldLabel,
-              controller: _confirm,
-              helperText: l10n.deleteConfirmHelper,
-              errorText: _failed ? l10n.deleteConfirmError : null,
-              readOnly: _deleting,
-              autofocus: true,
-              textCapitalization: TextCapitalization.characters,
-              textInputAction: TextInputAction.done,
-              onChanged: (value) {
-                final armed = value.trim() == kDeleteConfirmKeyword;
-                if (armed != _armed) setState(() => _armed = armed);
-              },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Text(
+                  l10n.deleteConfirmLead,
+                  style: typography.body.copyWith(color: colors.textSecondary),
+                ),
+                ...form,
+              ],
             ),
-            if (_deleting) LoadingState(label: l10n.deleteConfirmLoading),
-          ],
+          ),
         ),
       ),
-      actions: <Widget>[
-        Button(
-          label: l10n.deleteAccountDelete,
-          kind: ButtonKind.destructive,
-          expand: true,
-          loading: _deleting,
-          loadingLabel: l10n.deleteAccountDelete,
-          onPressed: _armed && !_deleting ? _delete : null,
-        ),
-        Button(
-          label: l10n.deleteAccountKeep,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () {
-            if (!_deleting) Navigator.of(context).pop(false);
-          },
-        ),
-      ],
+      // An iPad window: one line at the end, each at its designed size.
+      actions: youActions(context, actions),
     );
+    return wide ? YouInset(child: page) : page;
   }
 }

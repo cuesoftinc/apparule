@@ -84,6 +84,18 @@ describe("AdsManagerScreen", () => {
     ).toHaveTextContent("Blue Ankara Gown");
   });
 
+  it("a filter opens its own first campaign, marked in the list", async () => {
+    const user = userEvent.setup();
+    render(<AdsManagerScreen />);
+    await screen.findByRole("list", { name: "Campaigns" });
+    await user.click(screen.getByRole("button", { name: "Ended" }));
+    await waitFor(() => expect(one).toHaveBeenLastCalledWith("camp-blue-gown"));
+    const open = screen
+      .getAllByTestId("campaign-row")
+      .find((r) => r.getAttribute("aria-current") === "true");
+    expect(open).toHaveTextContent("Blue Ankara Gown");
+  });
+
   it("the open campaign is the one named in the address", async () => {
     render(<AdsManagerScreen selectedId="camp-lace-kaftan" />);
     await screen.findByRole("list", { name: "Campaigns" });

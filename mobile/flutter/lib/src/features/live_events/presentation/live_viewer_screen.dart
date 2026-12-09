@@ -5,10 +5,12 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
@@ -21,9 +23,11 @@ import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
+import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -236,6 +240,30 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       );
     }
     final stream = _stream;
+    if (!_loading &&
+        stream != null &&
+        stream.state == LiveState.upcoming &&
+        LiveLayout.wide(context)) {
+      return LiveGatePage(
+        title: l10n.liveViewerTitle,
+        media: FocusPhoto(image: livePicture(stream.posterAsset)),
+        heading: l10n.liveViewerNotLiveTitle(stream.hostName),
+        body: _reminded
+            ? l10n.liveViewerReminded
+            : stream.startsAt == null
+            ? l10n.liveViewerNotLiveBodyNoTime
+            : l10n.liveViewerNotLiveBody(
+                '${liveDay(stream.startsAt!)} at '
+                '${liveTime(stream.startsAt!)}',
+              ),
+        actionLabel: stream.eventId == null || _reminded
+            ? null
+            : l10n.liveViewerRemind,
+        onAction: stream.eventId == null || _reminded
+            ? null
+            : () => unawaited(_remind(stream.eventId!)),
+      );
+    }
     if (!_loading && stream != null && stream.state == LiveState.upcoming) {
       return LivePage(
         title: l10n.liveViewerTitle,
@@ -284,6 +312,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
             !_playing &&
             !_playerFailed &&
             stream.manifestUrl != null);
+    if (LiveLayout.wide(context)) {
+      return _wideStage(context, stream, connecting: connecting);
+    }
     return Scaffold(
       backgroundColor: colors.bgImmersive,
       resizeToAvoidBottomInset: true,
@@ -402,6 +433,160 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  /// The live across the iPad window: the clip as a 9:16 card beside the
+  /// host, the whole chat and the composer in landscape; full bleed with
+  /// the chat and the composer at the readable measure in portrait.
+  Widget _wideStage(
+    BuildContext context,
+    LiveStream? stream, {
+    required bool connecting,
+  }) {
+    final l10n = context.l10n;
+    final ended = _ended;
+    final video = ref.watch(liveVideoBuilderProvider);
+    final poster = stream == null ? null : livePicture(stream.posterAsset);
+    final shown = _comments.length > _shownComments
+        ? _comments.sublist(_comments.length - _shownComments)
+        : _comments;
+    final media = stream == null || _loading
+        ? const SizedBox.shrink()
+        : !ended && stream.manifestUrl != null
+        ? video(
+            context,
+            url: stream.manifestUrl!,
+            poster: poster,
+            onError: () {
+              if (mounted) setState(() => _playerFailed = true);
+            },
+            onPlaying: () {
+              if (mounted) setState(() => _playing = true);
+            },
+          )
+        : AppPhoto(image: poster);
+    final showBanner = _loading || connecting || _playerFailed || ended;
+    void back() => unawaited(const RunwaysRoute().push<void>(context));
+    final landscape = AdaptiveMetrics.isLandscape(MediaQuery.sizeOf(context));
+    final Widget foot = ended
+        ? LiveButtonBox(
+            child: Button(
+              label: l10n.liveViewerBack,
+              expand: true,
+              onPressed: back,
+            ),
+          )
+        : _loading
+        ? const _ComposerSkeleton()
+        : LiveComposer(
+            controller: _composer,
+            enabled: stream?.commentsEnabled ?? true,
+            hint: (stream?.commentsEnabled ?? true)
+                ? l10n.liveViewerComment
+                : l10n.liveViewerCommentsOff,
+            onSend: (text) => unawaited(_send(text)),
+            onHeart: () => _react(LiveReactionKind.heart),
+          );
+    return LiveStage(
+      media: media,
+      top: _header(context, stream),
+      feed: ended ? const SizedBox.shrink() : _chat(context, shown),
+      paneFeed: ended ? const SizedBox.shrink() : _chatList(context),
+      foot: foot,
+      above: !ended && stream?.lookPostId != null
+          ? _LookChip(postId: stream!.lookPostId!)
+          : null,
+      endedPane: ended
+          ? LiveGateCopy(
+              heading: l10n.liveViewerEnded,
+              body: stream == null || stream.title.isEmpty
+                  ? null
+                  : stream.title,
+              actionLabel: l10n.liveViewerBack,
+              onAction: back,
+              onMedia: true,
+            )
+          : null,
+      // The landscape pane says a finished live has ended; the card keeps
+      // only the clip.
+      banner: showBanner && !(ended && landscape)
+          ? StreamStatusBanner(
+              kind: ended
+                  ? StreamStatusKind.ended
+                  : _playerFailed
+                  ? StreamStatusKind.reconnecting
+                  : StreamStatusKind.connecting,
+              label: ended
+                  ? l10n.liveViewerEnded
+                  : _playerFailed
+                  ? l10n.liveViewerReconnecting
+                  : l10n.liveViewerConnecting,
+            )
+          : null,
+      reactions: ended || _loading
+          ? null
+          : Column(
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                for (final kind in LiveReactionKind.values)
+                  LiveReaction(kind: kind, onPressed: () => _react(kind)),
+              ],
+            ),
+      floating: <({int id, Widget child})>[
+        for (final f in _floating)
+          (id: f.id, child: LiveReaction(kind: f.kind, floating: true)),
+      ],
+    );
+  }
+
+  /// The whole chat in the landscape pane, the newest at the foot.
+  Widget _chatList(BuildContext context) {
+    if (_loading) {
+      return const Align(
+        alignment: Alignment.bottomLeft,
+        child: _ChatSkeleton(),
+      );
+    }
+    if (_comments.isEmpty) {
+      return Align(
+        alignment: Alignment.bottomLeft,
+        child: Text(
+          context.l10n.liveViewerEmpty,
+          style: context.appType.body.copyWith(
+            color: context.appColors.textOnMediaSoft,
+          ),
+        ),
+      );
+    }
+    final newest = _comments.reversed.toList();
+    return ListView.separated(
+      reverse: true,
+      padding: EdgeInsets.zero,
+      itemCount: newest.length,
+      separatorBuilder: (context, _) =>
+          const SizedBox(height: AppSpaceTokens.s12),
+      itemBuilder: (context, i) {
+        final c = newest[i];
+        // Long press reports another viewer's comment, as on the phone
+        // (D81); the host's lines and the viewer's own offer nothing.
+        return GestureDetector(
+          key: ValueKey<String>(c.id),
+          behavior: HitTestBehavior.opaque,
+          onLongPress: _reportable(c) ? () => unawaited(_reportLine(c)) : null,
+          child: Semantics(
+            onLongPressHint: _reportable(c)
+                ? context.l10n.reportSheetTitleComment
+                : null,
+            child: LiveCommentRow(
+              name: c.author,
+              image: livePicture(c.avatarAsset),
+              text: c.text,
+              kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
+            ),
+          ),
+        );
+      },
     );
   }
 

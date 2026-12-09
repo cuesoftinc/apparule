@@ -333,9 +333,10 @@ describe("search results", () => {
       screen.getByText("No designers match “zebra lace”."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "No looks match “zebra lace”. Try a style, a fabric or a city.",
-      ),
+      screen.getByRole("heading", { name: "No looks match “zebra lace”" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Try a style, a fabric or a city."),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Clear search" }),

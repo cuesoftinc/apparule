@@ -21,7 +21,36 @@ const UNEQUAL_ON_PURPOSE: Record<string, string> = {
     "the page's media and details columns, not a tile grid",
   "src/components/dashboard/vault/VaultView.tsx":
     "the page's two columns, not a tile grid",
+  "src/components/dashboard/vault/VaultSkeleton.tsx":
+    "the loading frame of the vault's two columns, not a tile grid",
   "src/components/landing/LandingFooter.tsx": "footer link columns",
+  "src/components/dashboard/vault/BodyPanel.tsx":
+    "the 3D preview card beside its figures at 744 to 899, not a tile grid",
+  "src/components/create/CreatorPage.tsx":
+    "a creator form's picture and fields columns, not a tile grid",
+  "src/components/ads/AdsPage.tsx":
+    "the console's body and aside columns, not a tile grid",
+  "src/components/ads/NewCampaignShell.tsx":
+    "the step list beside the step column, not a tile grid",
+  "src/components/ads/ReceiptRow.tsx": "a table row's cells, one row high",
+  "src/components/dashboard/explore/ExploreView.tsx":
+    "designer result rows two or three across, each row ruled by its own padding",
+  "src/components/dashboard/safety/UnderReviewView.tsx":
+    "the status page's two columns and their loading frame, not a tile grid",
+  "src/components/landing/NavMenu.tsx":
+    "menu rows read down two columns, each row carries its own hairline",
+  "src/components/landing/open-source/ArchitectureDiagram.tsx":
+    "the connections list read as rows in two columns, not tiles",
+  "src/components/landing/open-source/DevelopersSection.tsx":
+    "link rows in two columns on tablets, not tiles",
+  "src/components/live/EventsScreen.tsx":
+    "event rows two across, each row ruled by its own padding",
+  "src/components/live/FashionWeeksScreen.tsx":
+    "a one-row card shelf whose extra rows collapse to 0, and event rows two across",
+  "src/components/live/RunwaysScreen.tsx":
+    "a one-row card shelf whose extra rows collapse to 0",
+  "src/components/ui/ProfileHeader.tsx":
+    "the avatar column beside the name and stats column, not a tile grid",
 };
 
 const SRC = join(process.cwd(), "src");

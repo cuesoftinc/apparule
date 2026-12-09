@@ -11,9 +11,11 @@ import { HowItWorks } from "./HowItWorks";
 import { LandingFooter } from "./LandingFooter";
 import { LandingImage } from "./LandingImage";
 import { LandingNav } from "./LandingNav";
+import { NavMenu } from "./NavMenu";
 import { LandingPage } from "./LandingPage";
 import { Marketplace } from "./Marketplace";
-import { PhoneScreen } from "./PhoneScreen";
+import { SnapRow } from "./SnapRow";
+import { DeviceRow } from "./device/DeviceRow";
 import { RunwayVideo } from "./RunwayVideo";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
@@ -32,24 +34,22 @@ import {
 import { SupportPage } from "./SupportPage";
 import {
   DESIGNER_FEATURES,
-  HERO_DESIGNER,
-  HERO_POST,
   LOOKS,
   MARKET_DESIGNER,
   MARKET_POST,
+  NAV_LINKS,
   SPONSORED,
 } from "./landing-content";
-import { CheckMark, Glyph, PlayMark } from "./landing-glyphs";
-import { PHONE_SCREENS } from "./landing-pictures";
+import {
+  CheckMark,
+  Glyph,
+  PauseMark,
+  PlayMark,
+  ReplayMark,
+} from "./landing-glyphs";
 import { INK, TYPE, ty, type TypeRole } from "./landing-type";
 import { LandingMotion } from "./motion/LandingMotion";
-import { Counter } from "./motion/Counter";
-import { LivePhone } from "./motion/LivePhone";
-import { LiveContext } from "./motion/live-parts";
-import { LiveScreen } from "./motion/live-screens";
-import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
-import { SplitWords } from "./motion/SplitWords";
 import { ArchitectureDiagram } from "./open-source/ArchitectureDiagram";
 import { CodeSnippet } from "./open-source/CodeSnippet";
 import { CommunitySection } from "./open-source/CommunitySection";
@@ -59,16 +59,17 @@ import { FinalCallSection } from "./open-source/FinalCallSection";
 import { OpenSourceSections } from "./open-source/OpenSourceSections";
 import { SelfHostSection } from "./open-source/SelfHostSection";
 import { SELF_HOST } from "./open-source-content";
+import { DesignerCard, FeedPost, LookCard } from "./cards";
+import { DeviceFrame } from "./device/DeviceFrame";
+import { Device } from "./device/Recording";
+import { CLIPS } from "./landing-clips";
 import {
   Container,
-  DesignerCard,
-  FeatureCard,
-  FeedPost,
+  Feature,
   FitsYou,
   IconWrap,
   LandingButton,
   LandingIcon,
-  LookCard,
   Pill,
   Section,
   SectionHeader,
@@ -119,7 +120,9 @@ describe("landing type roles", () => {
       ).toEqual([]);
       const drawn = ty(role as TypeRole).split(/\s+/);
       const inks = drawn.filter((t) => colourUtility(t)?.kind === "text");
-      expect(inks.length, role).toBe(role === "button" ? 0 : 1);
+      expect(inks.length, role).toBe(
+        role === "button" || role === "navButton" ? 0 : 1,
+      );
     }
   });
 
@@ -165,21 +168,8 @@ describe("Code Snippet chips", () => {
 const LOOK = Object.values(LOOKS)[0];
 const SPONSORED_LOOK = Object.values(SPONSORED)[0];
 
-function LiveStories() {
-  return (
-    <>
-      {PHONE_SCREENS.map((name) => (
-        <LiveContext.Provider key={name} value={{ screen: name, sizes: SIZES }}>
-          <LiveScreen screen={name} />
-        </LiveContext.Provider>
-      ))}
-    </>
-  );
-}
-
-// Every exported landing part, drawn in each of its variants. The Live story
-// parts (Patch, Count, Tick, Tap, Ripple, Ring, Burst, Crop, Cover, Shine)
-// are drawn by the stories.
+// Every exported landing part, drawn in each of its variants. Recording and
+// RecordingControl are drawn by Device.
 const PARTS: Record<string, ReactElement> = {
   LandingIcon: <LandingIcon name="bag" />,
   IconWrap: (
@@ -204,17 +194,21 @@ const PARTS: Record<string, ReactElement> = {
       <LandingButton href="#x" variant="ghost">
         Ghost
       </LandingButton>
+      <LandingButton href="#x" size="nav">
+        Nav
+      </LandingButton>
     </>
   ),
   SectionHeader: (
     <>
       <SectionHeader eyebrow="Eyebrow" title="A Title" subtitle="A subtitle" />
-      <SectionHeader eyebrow="Eyebrow" title="Centred" center />
+      <SectionHeader eyebrow="Eyebrow" title="Centred" pattern="centred" />
+      <SectionHeader title="No eyebrow" />
     </>
   ),
   FeedPost: (
     <>
-      <FeedPost post={HERO_POST} sizes={SIZES} peek />
+      <FeedPost post={MARKET_POST} sizes={SIZES} peek />
       <FeedPost post={MARKET_POST} sizes={SIZES} />
     </>
   ),
@@ -226,26 +220,23 @@ const PARTS: Record<string, ReactElement> = {
   ),
   DesignerCard: (
     <>
-      <DesignerCard designer={HERO_DESIGNER} sizes={SIZES} />
       <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />
     </>
   ),
-  FeatureCard: (
+  Feature: (
     <>
       {DESIGNER_FEATURES.map((f) => (
-        <FeatureCard key={f.title} {...f} />
+        <Feature key={f.title} {...f} />
       ))}
-      <FeatureCard icon="bag" eyebrow="Eyebrow" title="With extras" body="Body">
-        <span>Child</span>
-      </FeatureCard>
+      <Feature as="article" icon="bag" title="Article" body="Body" />
     </>
   ),
   Container: <Container>content</Container>,
   Section: (
     <>
-      <Section tone="ground">a</Section>
-      <Section tone="surface">b</Section>
-      <Section tone="tint">c</Section>
+      <Section>a</Section>
+      <Section tint>b</Section>
+      <Section padding={false}>c</Section>
     </>
   ),
   CheckMark: (
@@ -255,9 +246,27 @@ const PARTS: Record<string, ReactElement> = {
   ),
   Glyph: <Glyph name="chevron-down" />,
   PlayMark: <PlayMark />,
+  PauseMark: <PauseMark />,
+  ReplayMark: <ReplayMark />,
   LandingImage: <LandingImage picture={LOOK.picture} sizes={SIZES} />,
-  PhoneScreen: <PhoneScreen screen="feed" alt="Feed" sizes={SIZES} />,
-  LivePhone: <LivePhone screen="feed" alt="Feed" sizes={SIZES} />,
+  DeviceFrame: (
+    <>
+      <DeviceFrame kind="iphone" size="single">
+        <span />
+      </DeviceFrame>
+      <DeviceFrame kind="android" size="pair">
+        <span />
+      </DeviceFrame>
+    </>
+  ),
+  Device: (
+    <>
+      <Device clip={CLIPS.vault} size="single" />
+      <Device clip={{ ...CLIPS.vault, stage: "still" }} size="pair" />
+      <Device clip={{ ...CLIPS.orders, stage: "recording" }} size="pair" />
+      <Device clip={CLIPS["feed-android"]} size="pair" />
+    </>
+  ),
   StoreBadge: (
     <>
       <StoreBadge store="appStore" />
@@ -265,22 +274,53 @@ const PARTS: Record<string, ReactElement> = {
     </>
   ),
   StoreBadges: <StoreBadges />,
+  SnapRow: (
+    <SnapRow label="Row">
+      <div>a</div>
+      <div>b</div>
+    </SnapRow>
+  ),
+  DeviceRow: (
+    <DeviceRow labelledBy="row-heading">
+      <div>a</div>
+      <div>b</div>
+    </DeviceRow>
+  ),
   RunwayVideo: (
     <div style={{ width: 361 }}>
-      <RunwayVideo poster="/landing/look-red-carpet.w960.webp" />
+      <RunwayVideo
+        poster="/landing/runway/runway-first.avif"
+        alt="A model walking"
+      />
     </div>
   ),
-  Counter: <Counter text="12.4k" />,
-  Parallax: <Parallax amplitude={10}>x</Parallax>,
-  Reveal: <Reveal tilt>x</Reveal>,
-  SplitWords: <SplitWords text="Two words" />,
-  LiveScreen: <LiveStories />,
-  LandingMotion: <LandingMotion />,
+  Reveal: (
+    <>
+      <Reveal>x</Reveal>
+      <Reveal media step={2}>
+        y
+      </Reveal>
+    </>
+  ),
+  LandingMotion: (
+    <div className="landing">
+      <LandingMotion />
+    </div>
+  ),
   LandingNav: (
     <>
       <LandingNav />
       <LandingNav solid homeHref="/" />
     </>
+  ),
+  NavMenu: (
+    <NavMenu
+      open
+      links={NAV_LINKS}
+      homeHref=""
+      onClose={() => {}}
+      menuButton={{ current: null }}
+    />
   ),
   LandingFooter: <LandingFooter />,
   Hero: <Hero />,
@@ -324,19 +364,8 @@ const PARTS: Record<string, ReactElement> = {
   SupportPage: <SupportPage />,
 };
 
-// Drawn inside the stories, never on their own.
-const DRAWN_BY_STORIES = [
-  "Patch",
-  "Count",
-  "Tick",
-  "Tap",
-  "Ripple",
-  "Ring",
-  "Burst",
-  "Crop",
-  "Cover",
-  "Shine",
-];
+// Drawn inside Device, never on their own.
+const DRAWN_BY_STORIES = ["Recording", "RecordingControl"];
 
 function landingSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -355,7 +384,7 @@ describe("every landing part holds one text colour and one background", () => {
         ...readFileSync(file, "utf8").matchAll(/export function ([A-Z]\w*)/g),
       ].map((m) => m[1]),
     );
-    expect(exported.length).toBeGreaterThan(40);
+    expect(exported.length).toBeGreaterThan(35);
     const missing = exported.filter(
       (name) => !(name in PARTS) && !DRAWN_BY_STORIES.includes(name),
     );

@@ -72,7 +72,7 @@ export function GridTile({
           src={src}
           alt={alt}
           fill
-          sizes="(max-width: 768px) 33vw, 300px"
+          sizes="(max-width: 743px) 33vw, 300px"
           className="object-cover"
         />
       ) : (

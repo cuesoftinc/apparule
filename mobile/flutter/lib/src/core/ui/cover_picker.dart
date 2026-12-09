@@ -53,9 +53,14 @@ class CoverPicker extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Text(title, style: type.label.copyWith(color: colors.textPrimary)),
-            Text(
-              hint,
-              style: type.caption.copyWith(color: colors.textSecondary),
+            const SizedBox(width: AppSpaceTokens.s12),
+            // The hint gives way first: it wraps at large text sizes.
+            Flexible(
+              child: Text(
+                hint,
+                textAlign: TextAlign.end,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
             ),
           ],
         ),

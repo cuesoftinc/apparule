@@ -10,6 +10,7 @@ import {
   Bell,
   CircleAlert,
   Mail,
+  MessagesSquare,
   Search,
   Send,
   SlidersHorizontal,
@@ -19,7 +20,9 @@ import { useRouter } from "next/navigation";
 import type { InboxItem } from "@/models";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { Button } from "@/components/ui/Button";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { ConversationRow, ConversationRowSkeleton } from "./ConversationRow";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { RoundButton, UnreadDot } from "./parts";
 
 export interface InboxPaneProps {
@@ -44,12 +47,18 @@ export interface InboxPaneProps {
 
 export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
   return (
-    <header className="flex h-11 shrink-0 items-center justify-between px-5">
-      <span className="w-20" />
-      <h1 className="font-display text-[17px] font-bold leading-[22px] text-text">
+    <header
+      data-messages-bar=""
+      className={clsx(
+        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-4",
+        MESSAGES_FRAME.bar,
+      )}
+    >
+      <span className="w-20 md:hidden" />
+      <h1 className="font-display text-[17px] font-bold leading-[22px] text-text md:min-w-0 md:flex-1 md:truncate md:text-title-lg md:font-semibold md:leading-[30px]">
         Messages
       </h1>
-      <span className="flex w-20 justify-end">
+      <span className="flex w-20 justify-end md:w-auto md:-mr-1.5">
         <RoundButton label="New message" onClick={onCompose}>
           <SquarePen size={20} aria-hidden />
         </RoundButton>
@@ -58,13 +67,21 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
   );
 }
 
-function StateBlock({
+/**
+ * One state block (empty, error, no matches, the "Your messages" prompt).
+ * From 880 the inbox and the pane beside it can each show one, side by side
+ * in areas that share their top and bottom (MessagesHome): every block is the
+ * same height there and starts at its top, so the icons and titles of the
+ * two sit on one line whatever their copy or actions.
+ */
+export function StateBlock({
   icon,
   title,
   body,
   action,
   tone = "accent",
   role,
+  heading = "p",
 }: {
   icon: React.ReactNode;
   title: string;
@@ -72,13 +89,19 @@ function StateBlock({
   action?: React.ReactNode;
   tone?: "accent" | "error";
   role?: "alert";
+  heading?: "p" | "h2";
 }) {
+  const Title = heading;
   return (
     <div
       role={role}
-      className="flex flex-1 flex-col items-center justify-center px-4 pb-24"
+      data-messages-state=""
+      className="flex flex-1 flex-col items-center justify-center px-4"
     >
-      <div className="flex w-full max-w-[361px] flex-col items-center gap-3 px-6 py-8 text-center">
+      <div
+        data-messages-block=""
+        className="flex w-full max-w-[361px] flex-col items-center gap-3 px-6 py-8 text-center min-[880px]:min-h-[320px] min-[880px]:justify-start"
+      >
         <span
           className={clsx(
             "grid size-16 place-items-center rounded-pill",
@@ -89,9 +112,9 @@ function StateBlock({
         >
           {icon}
         </span>
-        <p className="font-display text-[18px] font-medium leading-[22px] text-text">
+        <Title className="font-display text-[18px] font-medium leading-[22px] text-text">
           {title}
-        </p>
+        </Title>
         <p className="max-w-[280px] text-body text-text-2">{body}</p>
         {action}
       </div>
@@ -133,7 +156,10 @@ export function InboxPane({
     <section
       aria-label="Conversations"
       data-testid="inbox-pane"
-      className="flex min-h-0 flex-1 flex-col pt-6"
+      className={clsx(
+        "flex min-h-0 flex-1 flex-col pt-6",
+        MESSAGES_FRAME.paneTop,
+      )}
     >
       <MessagesHeader onCompose={onCompose} />
       {bare ? (
@@ -158,13 +184,19 @@ export function InboxPane({
             <div className="flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
               <Search size={20} aria-hidden className="shrink-0 text-text-2" />
               <input
-                type="search"
+                type="text"
+                role="searchbox"
                 value={query}
                 onChange={(e) => onQuery(e.target.value)}
                 placeholder={unreadOnly ? "Search unread messages" : "Search"}
                 aria-label="Search messages"
-                className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
+                autoComplete="off"
+                enterKeyHint="search"
+                className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
               />
+              {query.length > 0 ? (
+                <SearchClearButton onClear={() => onQuery("")} />
+              ) : null}
               <button
                 type="button"
                 aria-label="Show unread only"
@@ -210,7 +242,10 @@ export function InboxPane({
               ))}
             </div>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div
+            data-inbox-body=""
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+          >
             {loading ? (
               <div
                 role="status"
@@ -237,6 +272,12 @@ export function InboxPane({
                     Try Again
                   </Button>
                 }
+              />
+            ) : emptyFolder && folder === "primary" ? (
+              <StateBlock
+                icon={<Send size={28} aria-hidden />}
+                title="No messages yet"
+                body="Start a conversation with a designer, or reply when a shop writes to you."
               />
             ) : emptyFolder ? (
               <StateBlock
@@ -300,30 +341,41 @@ export function InboxPane({
   );
 }
 
-/** Right pane when no chat is open (DM1 "Your messages"). */
-export function NoChatSelected({ onNew }: { onNew: () => void }) {
+/**
+ * Right pane when no chat is open (DM1 "Your messages"). `topInset` moves the
+ * top of its state area down to the top of the inbox's body beside it (under
+ * its search and folder tabs), whatever the inbox shows, so the prompt never
+ * moves when only the inbox changed and lines up with a state shown there.
+ */
+export function NoChatSelected({
+  onNew,
+  topInset = 0,
+}: {
+  onNew: () => void;
+  topInset?: number;
+}) {
   return (
     <div
       data-testid="no-chat-selected"
-      className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
+      className="flex min-h-0 flex-1 flex-col"
+      style={topInset > 0 ? { paddingTop: topInset } : undefined}
     >
-      <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent">
-        <Send size={28} aria-hidden />
-      </span>
-      <h2 className="font-display text-[18px] font-medium leading-[22px] text-text">
-        Your messages
-      </h2>
-      <p className="text-body text-text-2">
-        Pick a conversation or start a new one.
-      </p>
-      <Button
-        kind="tonal"
-        size="sm"
-        className="h-11 rounded-card px-5"
-        onClick={onNew}
-      >
-        New Message
-      </Button>
+      <StateBlock
+        heading="h2"
+        icon={<MessagesSquare size={28} aria-hidden />}
+        title="Your messages"
+        body="Pick a conversation or start a new one."
+        action={
+          <Button
+            kind="tonal"
+            size="sm"
+            className="h-11 rounded-card px-5"
+            onClick={onNew}
+          >
+            New Message
+          </Button>
+        }
+      />
     </div>
   );
 }

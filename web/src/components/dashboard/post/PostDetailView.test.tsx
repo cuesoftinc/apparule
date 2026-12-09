@@ -272,7 +272,7 @@ describe("loaded (tablet and desktop)", () => {
     expect(screen.getByLabelText("Add a comment")).toHaveValue("🔥");
   });
 
-  it("Request this outfit shows only where a request can start", async () => {
+  it("Request This Outfit shows only where a request can start", async () => {
     const onRequest = vi.fn();
     const { unmount } = show({ onRequest });
     await userEvent.click(screen.getByTestId("detail-request-cta"));

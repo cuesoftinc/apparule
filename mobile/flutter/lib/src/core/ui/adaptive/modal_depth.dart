@@ -10,11 +10,20 @@ final Provider<ValueNotifier<int>> modalDepthProvider =
       return depth;
     });
 
-/// Counts popup routes (sheets, dialogs, menus) on a navigator.
+/// Counts popup routes (sheets, dialogs, menus) on a navigator, and the
+/// see-through pages that dim what is under them (the comments sheet's
+/// route): either one dims the rail and ground beside the content too.
 class ModalDepthObserver extends NavigatorObserver {
   ModalDepthObserver(this.depth);
 
   final ValueNotifier<int> depth;
+
+  /// A route that dims the page under it.
+  static bool dims(Route<dynamic> route) =>
+      route is PopupRoute ||
+      (route is ModalRoute &&
+          !route.opaque &&
+          (route.barrierColor?.a ?? 0) > 0);
 
   void _set(int value) {
     final next = value < 0 ? 0 : value;
@@ -25,16 +34,16 @@ class ModalDepthObserver extends NavigatorObserver {
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (route is PopupRoute) _set(depth.value + 1);
+    if (dims(route)) _set(depth.value + 1);
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (route is PopupRoute) _set(depth.value - 1);
+    if (dims(route)) _set(depth.value - 1);
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (route is PopupRoute) _set(depth.value - 1);
+    if (dims(route)) _set(depth.value - 1);
   }
 }

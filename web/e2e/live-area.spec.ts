@@ -132,7 +132,7 @@ test.describe("events at 1440", () => {
   }) => {
     await openAs(page, "/dashboard/events/evt-ankara-night-market");
     await expect(
-      page.getByRole("heading", { name: "Ankara Night Market", level: 1 }),
+      page.getByRole("heading", { name: "Ankara Night Market", level: 2 }),
     ).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Add to Calendar" }).first().click();
@@ -156,7 +156,7 @@ test.describe("events at 1440", () => {
     await page.getByRole("button", { name: "Publish Event" }).click();
     await page.waitForURL(/\/dashboard\/events\/evt-/);
     await expect(
-      page.getByRole("heading", { name: "Studio Night", level: 1 }),
+      page.getByRole("heading", { name: "Studio Night", level: 2 }),
     ).toBeVisible();
   });
 

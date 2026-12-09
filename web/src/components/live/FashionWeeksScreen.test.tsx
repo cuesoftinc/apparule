@@ -13,6 +13,11 @@ vi.mock("@/models/repositories/live-repo", () => ({
   },
 }));
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+}));
+
 import { FashionWeeksScreen } from "./FashionWeeksScreen";
 
 const weeks = () => [
@@ -73,6 +78,14 @@ describe("FashionWeeksScreen", () => {
       "Lagos Designers Pop-Up",
     );
     expect(get).toHaveBeenCalledWith("africa-fashion-week-nigeria");
+  });
+
+  it("one event keeps the whole width; two or more go two across", async () => {
+    render(<FashionWeeksScreen />);
+    const pane = await screen.findByTestId("fashion-week");
+    const one = await within(pane).findByRole("list", { name: "Events" });
+    expect(await within(one).findAllByTestId("event-row")).toHaveLength(1);
+    expect(one.className).not.toMatch(/grid-cols-2/);
   });
 
   it("a country chip narrows the list", async () => {

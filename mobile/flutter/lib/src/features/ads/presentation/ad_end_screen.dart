@@ -11,6 +11,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,38 +52,41 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(adsCampaignProvider(widget.id));
     final c = state.value;
-    return AppScreen(
-      title: AdsText.endCampaign,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : AdsCampaignRoute(id: widget.id).go(context),
-      backLabel: AdsText.back,
-      actions: <Widget>[
-        Button(
-          label: AdsText.endCampaign,
-          kind: ButtonKind.destructive,
-          expand: true,
-          loading: _ending,
-          onPressed: c == null || _ending ? null : _end,
-        ),
-        Button(
-          label: 'Keep Running',
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => context.canPop()
-              ? context.pop()
-              : AdsCampaignRoute(id: widget.id).go(context),
-        ),
-      ],
-      body: switch (state) {
-        AsyncData(:final value) => _Body(campaign: value),
-        AsyncError() => AppLoadFailed(
-          message: 'Could not load this campaign',
-          retryLabel: AdsText.retry,
-          onRetry: () => ref.invalidate(adsCampaignProvider(widget.id)),
-        ),
-        _ => const _Body(),
-      },
+    return YouMediaScaffold(
+      media: YouCoverImage(image: c == null ? null : campaignImage(c)),
+      child: AppScreen(
+        title: AdsText.endCampaign,
+        onBack: () => context.canPop()
+            ? context.pop()
+            : AdsCampaignRoute(id: widget.id).go(context),
+        backLabel: AdsText.back,
+        actions: youActions(context, <Widget>[
+          Button(
+            label: AdsText.endCampaign,
+            kind: ButtonKind.destructive,
+            expand: true,
+            loading: _ending,
+            onPressed: c == null || _ending ? null : _end,
+          ),
+          Button(
+            label: 'Keep Running',
+            kind: ButtonKind.secondary,
+            expand: true,
+            onPressed: () => context.canPop()
+                ? context.pop()
+                : AdsCampaignRoute(id: widget.id).go(context),
+          ),
+        ]),
+        body: switch (state) {
+          AsyncData(:final value) => _Body(campaign: value),
+          AsyncError() => YouLoadFailed(
+            message: 'Could not load this campaign',
+            retryLabel: AdsText.retry,
+            onRetry: () => ref.invalidate(adsCampaignProvider(widget.id)),
+          ),
+          _ => const _Body(),
+        },
+      ),
     );
   }
 }

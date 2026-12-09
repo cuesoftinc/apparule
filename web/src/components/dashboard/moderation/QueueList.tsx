@@ -1,51 +1,18 @@
 "use client";
 
-// The list pane of the staff queue (Figma Web 12): Moderation, its one-line
-// subtitle, the Open and Actioned tabs and one row per reported subject.
+// The list pane of the staff queue (Figma Web 12): the Open and Actioned
+// tabs and one row per reported subject.
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, User } from "lucide-react";
+import { ChevronRight, User } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import type { Report } from "@/models";
 import { Bone } from "../settings/PaneParts";
 import { rowMeta, rowTitle } from "./labels";
+import { SELECTED_ROW } from "@/components/ui/selected-row";
 
 export type QueueTab = "open" | "actioned";
 
 export const MODERATION_HOME = "/dashboard/admin/moderation";
-
-export function QueueHeader({
-  backHref,
-  children,
-}: {
-  backHref: string;
-  children?: ReactNode;
-}) {
-  return (
-    <header className="flex flex-col">
-      {/* Phone: back arrow and a centred title; wide: the big title. */}
-      <div className="relative flex h-[67px] items-end justify-center pb-2.5 min-[880px]:hidden">
-        <Link
-          href={backHref}
-          aria-label="Back"
-          className="absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
-        >
-          <ChevronLeft size={24} aria-hidden />
-        </Link>
-        <h1 className="text-body-lg font-semibold text-text">Moderation</h1>
-      </div>
-      <div className="hidden px-4 pt-[33px] min-[880px]:block">
-        <h1 className="font-display text-title-lg font-bold text-text">
-          Moderation
-        </h1>
-        <p className="pt-1 text-body text-text-2">
-          Open reports first, then the audit trail.
-        </p>
-      </div>
-      {children}
-    </header>
-  );
-}
 
 export function QueueTabs({
   tab,
@@ -61,7 +28,11 @@ export function QueueTabs({
     { key: "actioned", label: "Actioned" },
   ];
   return (
-    <div role="tablist" aria-label="Reports" className="flex gap-6 px-4 pt-3">
+    <div
+      role="tablist"
+      aria-label="Reports"
+      className="flex gap-6 px-4 pt-3 md:-ml-2.5 md:px-0 md:pt-0"
+    >
       {items.map((item) => {
         const active = tab === item.key;
         return (
@@ -102,7 +73,7 @@ export function QueueRows({
   return (
     <ul
       data-testid="moderation-queue"
-      className="flex flex-col gap-1 px-4 pt-5"
+      className="flex flex-col gap-1 px-4 pt-5 md:px-0 md:pt-0"
     >
       {reports.map((report) => {
         const selected = report.id === selectedId;
@@ -114,11 +85,12 @@ export function QueueRows({
               aria-current={selected ? "true" : undefined}
               data-testid="queue-row"
               className={clsx(
-                "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2",
-                "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                selected
-                  ? "bg-accent-start/12 hover:bg-accent-start/16"
-                  : "hover:bg-text/5 active:bg-text/10",
+                "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2 min-[880px]:rounded-2xl",
+                "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+                selected && SELECTED_ROW,
+                // under 880 the list is alone: the phone's tint, as it was (C87)
+                selected &&
+                  "max-[879px]:bg-accent-start/12 max-[879px]:hover:bg-accent-start/16",
               )}
             >
               <User
@@ -146,23 +118,69 @@ export function QueueRows({
   );
 }
 
-export function QueueSkeleton() {
+/** A text line's box at its line height, holding a bone of the given width. */
+function LineBone({ line, bone }: { line: string; bone: string }) {
+  return (
+    <span className={clsx("flex items-center", line)}>
+      <Bone className={clsx("h-3 rounded-pill", bone)} />
+    </span>
+  );
+}
+
+/**
+ * The Open and Actioned tabs while the queue loads (from 744, where the
+ * toolbar shows them), at the loaded tabs' places.
+ */
+export function QueueTabsSkeleton() {
   return (
     <div
-      role="status"
-      aria-busy="true"
-      aria-label="Loading"
-      className="flex flex-col gap-5 px-4 pt-5"
+      aria-hidden
+      data-testid="queue-tabs-skeleton"
+      className="flex gap-6 md:-ml-2.5"
     >
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="flex items-center gap-3">
-          <Bone className="size-11 shrink-0 rounded-pill" />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <Bone className="h-3 w-full rounded-pill" />
-            <Bone className="h-3 w-[100px] rounded-pill" />
-          </div>
-        </div>
+      {["w-[52px]", "w-[62px]"].map((w) => (
+        <span key={w} className="flex h-9 items-center px-2.5">
+          <Bone className={clsx("h-3.5 rounded-pill", w)} />
+        </span>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Queue loading. Under 744 the phone's rows; from 744 the loaded rows as
+ * QueueRows draws them: the 24 px glyph, the title and meta lines and the
+ * chevron, 56 px tall and 4 px apart, on the list's own edges.
+ */
+export function QueueSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading">
+      <div className="flex flex-col gap-5 px-4 pt-5 md:hidden">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <Bone className="size-11 shrink-0 rounded-pill" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Bone className="h-3 w-full rounded-pill" />
+              <Bone className="h-3 w-[100px] rounded-pill" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div
+        data-testid="queue-skeleton-wide"
+        className="hidden flex-col gap-1 md:flex"
+      >
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex min-h-14 items-center gap-3.5 px-4 py-2">
+            <Bone className="size-6 shrink-0 rounded-md" />
+            <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+              <LineBone line="h-5" bone="w-40 max-w-full" />
+              <LineBone line="h-4" bone="w-24" />
+            </div>
+            <Bone className="size-5 shrink-0 rounded-md" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

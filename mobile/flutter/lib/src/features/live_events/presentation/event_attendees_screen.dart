@@ -12,6 +12,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_calendar.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -33,6 +34,9 @@ class EventAttendeesScreen extends ConsumerStatefulWidget {
 }
 
 class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
+  /// The search field beside the chips on the iPad.
+  static const double searchWidth = 360;
+
   bool _going = true;
   String _query = '';
   final TextEditingController _search = TextEditingController();
@@ -119,52 +123,77 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
         ],
       );
     }
+    final search = SearchField(
+      controller: _search,
+      hint: l10n.attendeesSearch,
+      onChanged: (q) => setState(() => _query = q),
+    );
+    Widget person(EventAttendee g) => PersonRow(
+      name: g.displayName,
+      meta: <String>[
+        if (g.city.isNotEmpty) g.city,
+        if (g.isDesigner) l10n.attendeesDesigner else l10n.attendeesShopper,
+      ].join(' · '),
+      image: livePicture(g.avatarAsset),
+      followLabel: l10n.eventFollow,
+      followingLabel: l10n.eventFollowing,
+      following: g.isDesigner ? (overlay[g.username] ?? g.following) : null,
+      onPressed: () => unawaited(
+        PublicProfileRoute(username: g.username).push<void>(context),
+      ),
+      onFollowTap: () => unawaited(
+        runAction(
+          context,
+          () => ref
+              .read(followGraphControllerProvider.notifier)
+              .setFollow(
+                g.username,
+                follow: !(overlay[g.username] ?? g.following),
+              ),
+        ),
+      ),
+    );
     return ListView(
       padding: appScrollPadding(
         context,
         const EdgeInsets.only(bottom: AppSpaceTokens.s24),
       ),
       children: <Widget>[
-        chips,
-        Padding(
-          padding: const EdgeInsets.all(AppSpaceTokens.s16),
-          child: SearchField(
-            controller: _search,
-            hint: l10n.attendeesSearch,
-            onChanged: (q) => setState(() => _query = q),
-          ),
-        ),
-        for (final g in shown)
-          PersonRow(
-            name: g.displayName,
-            meta: <String>[
-              if (g.city.isNotEmpty) g.city,
-              if (g.isDesigner)
-                l10n.attendeesDesigner
-              else
-                l10n.attendeesShopper,
-            ].join(' · '),
-            image: livePicture(g.avatarAsset),
-            followLabel: l10n.eventFollow,
-            followingLabel: l10n.eventFollowing,
-            following: g.isDesigner
-                ? (overlay[g.username] ?? g.following)
-                : null,
-            onPressed: () => unawaited(
-              PublicProfileRoute(username: g.username).push<void>(context),
+        if (LiveLayout.wide(context)) ...<Widget>[
+          // The chips and the search share one bar across the page.
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+            child: Row(
+              children: <Widget>[
+                Expanded(child: chips),
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpaceTokens.s16),
+                  child: SizedBox(width: searchWidth, child: search),
+                ),
+              ],
             ),
-            onFollowTap: () => unawaited(
-              runAction(
-                context,
-                () => ref
-                    .read(followGraphControllerProvider.notifier)
-                    .setFollow(
-                      g.username,
-                      follow: !(overlay[g.username] ?? g.following),
-                    ),
+          ),
+          LayoutBuilder(
+            builder: (context, box) => LiveGrid(
+              columns: LiveLayout.columns(
+                box.maxWidth,
+                min: LiveLayout.minRow,
+                gap: 0,
+                least: 2,
+                most: 4,
               ),
+              gap: 0,
+              children: <Widget>[for (final g in shown) person(g)],
             ),
           ),
+        ] else ...<Widget>[
+          chips,
+          Padding(
+            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            child: search,
+          ),
+          for (final g in shown) person(g),
+        ],
       ],
     );
   }
@@ -183,7 +212,60 @@ class _AttendeesSkeleton extends StatelessWidget {
   const _AttendeesSkeleton();
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) =>
+      LiveLayout.wide(context) ? _wide() : _phone();
+
+  /// The rows as the grid the loaded list fills.
+  Widget _wide() => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+    children: <Widget>[
+      LayoutBuilder(
+        builder: (context, box) {
+          final columns = LiveLayout.columns(
+            box.maxWidth,
+            min: LiveLayout.minRow,
+            gap: AppSpaceTokens.s32,
+            least: 2,
+            most: 4,
+          );
+          final w = LiveLayout.cell(
+            box.maxWidth,
+            columns,
+            gap: AppSpaceTokens.s32,
+          );
+          return Wrap(
+            spacing: AppSpaceTokens.s32,
+            children: <Widget>[
+              for (var i = 0; i < columns * 8; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+                  child: SizedBox(
+                    width: w,
+                    child: const Row(
+                      spacing: AppSpaceTokens.s12,
+                      children: <Widget>[
+                        LiveBar(width: 44, height: 44, round: true),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpaceTokens.s8,
+                          children: <Widget>[
+                            LiveBar(width: 160, height: 14),
+                            LiveBar(width: 100, height: 12),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
+
+  Widget _phone() => ListView(
     physics: const NeverScrollableScrollPhysics(),
     padding: const EdgeInsets.all(AppSpaceTokens.s16),
     children: <Widget>[

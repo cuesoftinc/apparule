@@ -26,7 +26,7 @@ SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release caption-boxes og og-check web-glyph walker-clip ankara-print \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release caption-boxes og og-check web-glyph runway-venue runway-walker runway-poster ankara-print \
         test-common-short check-dd-version check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
@@ -160,12 +160,31 @@ og-check: ## Fail when a link card is not what the pinned design system renders 
 web-glyph: ## Pixel measurements of the landing slideshow (caption glyph contrast, walker grain and light) in Chromium and WebKit, once per integration batch (web app on PW_PORT, default :3311)
 	cd web && GLYPH=1 npx playwright test --workers=6
 
-WALKER_SRC  ?= $(CURDIR)/web/public/landing/runway/runway-720p.mp4
-WALKER_WORK ?= $(HOME)/work/walker-clip
 WALKER_PY   ?= python
 
-walker-clip: ## Cut the runway model out of the clip (WALKER_SRC, WALKER_WORK, WALKER_PY with torch and cv2): matte, VP9 and HEVC alpha, walkerTrack.ts
-	web/scripts/walker-clip/build.sh $(WALKER_SRC) $(CURDIR)/web $(WALKER_WORK) $(WALKER_PY)
+VENUE_BLENDER ?= blender
+VENUE_PY      ?= python3
+VENUE_WORK    ?= $(HOME)/work/runway-venue
+ROCKETBOX_DIR ?= $(VENUE_WORK)/rocketbox
+
+runway-venue: ## Render the Runway Walk venue plates and the HDRs of the hall that light the walker, in Blender Cycles on a CUDA, OptiX or Metal GPU (VENUE_BLENDER; VENUE_PY with numpy and Pillow; gh, ffmpeg, cwebp): fetches the Rocketbox audience
+	web/scripts/runway-venue/fetch_audience.sh $(ROCKETBOX_DIR)
+	mkdir -p $(VENUE_WORK)
+	for mode in light dark; do \
+	  ROCKETBOX_DIR=$(ROCKETBOX_DIR) $(VENUE_BLENDER) -b --factory-startup --python web/scripts/runway-venue/build.py -- $$mode $(VENUE_WORK)/$$mode.png && \
+	  $(VENUE_PY) web/scripts/runway-venue/post.py $$mode $(VENUE_WORK)/$$mode.png web/public/landing/runway/venue-$$mode.webp && \
+	  ROCKETBOX_DIR=$(ROCKETBOX_DIR) $(VENUE_BLENDER) -b --factory-startup --python web/scripts/runway-venue/build.py -- $$mode $(CURDIR)/web/public/landing/runway/venue-$$mode-env.hdr --env || exit 1; \
+	done
+
+WALKER_BAKE ?= $(HOME)/work/runway-walk-rocketbox/page
+
+runway-walker: ## Pack the Runway Walk model (candidate B, her catwalk and her cloth skirt) from the walker bake in WALKER_BAKE into one glb (VENUE_PY with numpy)
+	$(VENUE_PY) -I web/scripts/runway-venue/pack_walker.py $(WALKER_BAKE) web/public/landing/runway/walker.glb
+
+WALKER_SRC  ?= $(CURDIR)/web/public/landing/runway/runway-720p.mp4
+
+runway-poster: ## Write the hero film's poster, the runway clip's first frame as an AV1 still (ffmpeg with libsvtav1)
+	ffmpeg -v error -y -i $(WALKER_SRC) -frames:v 1 -c:v libsvtav1 -crf 16 -preset 2 -pix_fmt yuv420p web/public/landing/runway/runway-first.avif
 
 ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scene dress (WALKER_PY with numpy and cv2)
 	$(WALKER_PY) web/scripts/ankara-print/make_print.py web/public/landing/models/ankara-print.webp

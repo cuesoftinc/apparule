@@ -1,8 +1,8 @@
 "use client";
 
 // Dashboard shell (pages.md Part B chrome): left NavRail (the 72px icon rail
-// from 768px that opens to 244 over the content while hovered or focused),
-// the floating phone tab bar below 768px,
+// from 744px, md, that opens to 244 over the content while hovered or
+// focused), the floating phone tab bar below 744px,
 // auth guard, the age step for an account that has not answered it, the
 // Parent Approval screen alone for a held account (13 to 17, no parent's
 // approval yet: nothing else is mounted, so it calls only what the API
@@ -11,7 +11,8 @@
 // clears on tab visit), the creators (the rail's Create pillar opens the
 // Create menu: Story, Look, Reel), and the single <main> landmark every
 // screen renders into.
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ComponentType, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useNotifications } from "@/controllers/use-notifications";
@@ -128,7 +129,10 @@ function ShellGate({ children }: { children: ReactNode }) {
     }
   }, [status, router]);
 
-  if (status === "loading" || status === "signed_out") {
+  // While the signed-in account is read, the shell keeps its rail on wide
+  // screens and the page draws its own loading frame where it has one.
+  if (status === "loading") return <ShellLoading />;
+  if (status === "signed_out") {
     return (
       <main
         aria-busy="true"
@@ -157,6 +161,64 @@ function ShellGate({ children }: { children: ReactNode }) {
     <FxRatesProvider>
       <ShellFrame>{children}</ShellFrame>
     </FxRatesProvider>
+  );
+}
+
+/**
+ * The pages that draw their own loading frame while the account is read
+ * (their views answer an auth status of loading themselves); every other
+ * page shows the spinner, centred in the content area.
+ */
+const LOADING_FRAMES: Record<string, ComponentType> = {
+  "/dashboard/create": dynamic(
+    () =>
+      import("./create/ComposerView").then((m) => ({
+        default: m.ComposerLoading,
+      })),
+    { loading: () => <ContentSpinner /> },
+  ),
+};
+
+function ContentSpinner() {
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <Spinner size={28} kind="gradient" />
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
+}
+
+/**
+ * The shell while the signed-in account loads: from 744 the rail stays in
+ * its slot (no account yet, so no badges and the profile item's default
+ * address), and the content area holds the page's loading frame or the
+ * spinner; under 744 the screen is the spinner, as before.
+ */
+function ShellLoading() {
+  const pathname = usePathname();
+  const reelsOn = useCapability("reels");
+  const Frame = LOADING_FRAMES[pathname.replace(/\/$/, "")];
+  const items = DEFAULT_NAV_ITEMS.filter(
+    (item) => reelsOn || item.key !== "reels",
+  );
+  return (
+    <div className="flex min-h-screen bg-bg">
+      <div className="sticky top-0 z-40 hidden h-screen shrink-0 md:block">
+        <NavRail
+          activeKey={activeKeyFor(pathname, null)}
+          items={items}
+          hoverExpand
+        />
+      </div>
+      <main
+        id="main"
+        tabIndex={-1}
+        aria-busy="true"
+        className="min-w-0 flex-1 pb-24 md:pb-0"
+      >
+        {Frame ? <Frame /> : <ContentSpinner />}
+      </main>
+    </div>
   );
 }
 

@@ -28,10 +28,13 @@ class ReceiptRow extends StatelessWidget {
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: '$title, $date, $amount',
-      builder: (context, state) => SizedBox(
-        height: 64,
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16,
+            vertical: AppSpaceTokens.s8,
+          ),
           child: Row(
             children: <Widget>[
               Container(
@@ -50,6 +53,7 @@ class ReceiptRow extends StatelessWidget {
               const SizedBox(width: AppSpaceTokens.s12),
               Expanded(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[

@@ -8,6 +8,11 @@ import { IconWrap, type IconName } from "./parts";
 
 // Wrapped text of the public pages never leaves one word alone on its last line.
 export const PROSE = "text-pretty";
+
+/** Binds a line's last two words, so its last line never holds one word where text-pretty still leaves one. */
+export function unorphan(text: string): string {
+  return text.replace(/\s+(\S+)\s*$/, "\u00a0$1");
+}
 // A title is one or two short lines: balanced, its last line never holds one word, whatever the font metrics.
 const TITLE = "text-balance";
 
@@ -31,11 +36,11 @@ export function InfoCard({
   className?: string;
 }) {
   return (
-    <Reveal tilt radius={20} fill className={className}>
+    <Reveal className={className}>
       <article className={CARD}>
         <IconWrap name={icon} />
-        <Heading className={clsx(ty("heading"), "w-full")}>{title}</Heading>
-        <p className={clsx(ty("body"), "w-full", PROSE)}>{body}</p>
+        <Heading className={clsx(ty("item"), "w-full")}>{title}</Heading>
+        <p className={clsx(ty("body"), "w-full", PROSE)}>{unorphan(body)}</p>
         {children}
       </article>
     </Reveal>
@@ -60,7 +65,7 @@ export function Steps({ steps }: { steps: readonly string[] }) {
           <span
             className={clsx(ty("bodyPrimary"), "min-w-0 flex-1 pt-0.5", PROSE)}
           >
-            {step}
+            {unorphan(step)}
           </span>
         </li>
       ))}
@@ -104,7 +109,7 @@ export function Options({ options }: { options: readonly string[] }) {
           <span
             className={clsx(ty("bodyPrimary"), "min-w-0 flex-1 pt-0.5", PROSE)}
           >
-            {option}
+            {unorphan(option)}
           </span>
         </li>
       ))}
@@ -127,8 +132,6 @@ export function FactList({
   return (
     <Reveal
       as="ul"
-      from="left"
-      stagger
       data-list="facts"
       aria-labelledby={labelledBy}
       className={clsx(
@@ -164,7 +167,9 @@ export function FactList({
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={clsx(ty("bodyStrong"), TITLE)}>{fact.title}</span>
-            <span className={clsx(ty("body"), PROSE)}>{fact.body}</span>
+            <span className={clsx(ty("body"), PROSE)}>
+              {unorphan(fact.body)}
+            </span>
           </span>
         </li>
       ))}
@@ -214,8 +219,6 @@ export function LinkList({
   return (
     <Reveal
       as="ul"
-      from="left"
-      stagger
       aria-labelledby={labelledBy}
       className="m-0 flex list-none flex-col rounded-[20px] border border-ln-line bg-ln-raised p-1"
     >
@@ -226,7 +229,9 @@ export function LinkList({
               <span className={clsx(ty("bodyStrong"), TITLE)}>
                 {link.title}
               </span>
-              <span className={clsx(ty("body"), PROSE)}>{link.body}</span>
+              <span className={clsx(ty("body"), PROSE)}>
+                {unorphan(link.body)}
+              </span>
             </span>
             {link.href ? (
               <Glyph name="chevron-down" className="-rotate-90" />

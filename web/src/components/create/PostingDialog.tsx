@@ -150,7 +150,7 @@ export function PostingDialog({
           }
           fraction={job.fraction}
           error={`Couldn’t process this ${media}`}
-          cancelLabel="Cancel upload"
+          cancelLabel="Cancel Upload"
           onCancel={onCancel}
           onTryAgain={onTryAgain}
         />

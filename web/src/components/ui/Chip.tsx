@@ -23,7 +23,7 @@ export interface ChipProps extends Omit<
 // rows (walkthrough mini-screens).
 const PILL_CLASSES = [
   "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
-  "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+  "transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none",
 ];
 
 export function Chip({
@@ -83,7 +83,7 @@ export function Chip({
       className={clsx(
         PILL_CLASSES,
         kind === "selected"
-          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
+          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100"
           : "border-border bg-bg-elev text-text hover:bg-hover active:bg-pressed",
         "cursor-pointer",
         "disabled:cursor-not-allowed disabled:opacity-40",

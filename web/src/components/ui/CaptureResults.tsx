@@ -1,7 +1,7 @@
 "use client";
 
 // CaptureResults — design.md §8.2b chrome: header (confidence summary) +
-// MeasurementCard stagger list slot + "Save to vault" gradient / "Retake"
+// MeasurementCard stagger list slot + "Save to Vault" gradient / "Retake"
 // quiet (pages.md C6). MI-12: results cards stagger-in 60ms apart;
 // reduced motion renders them static.
 import { Children, type ReactNode } from "react";
@@ -72,7 +72,7 @@ export function CaptureResults({
           onClick={onSave}
           className="flex-1"
         >
-          Save to vault
+          Save to Vault
         </Button>
         <Button kind="quiet" disabled={saving} onClick={onRetake}>
           Retake

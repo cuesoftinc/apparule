@@ -49,9 +49,9 @@ function PlaceForm({
       }}
     >
       <div className="flex items-center justify-between gap-3 py-1">
-        <span className="text-body text-text">Online event</span>
+        <span className="text-body text-text">Online Event</span>
         <Switch
-          aria-label="Online event"
+          aria-label="Online Event"
           checked={online}
           onCheckedChange={setOnline}
         />

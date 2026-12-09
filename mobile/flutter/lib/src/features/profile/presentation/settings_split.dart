@@ -11,6 +11,7 @@ import 'package:apparule/src/features/profile/presentation/help_support_screen.d
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/privacy_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/safety/presentation/blocked_accounts_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,8 +56,11 @@ class SelectedSettingsPage extends Notifier<SettingsPage?> {
   void select(SettingsPage? page) => state = page;
 }
 
-/// Settings on an expanded window: the list at 389, and the chosen page
-/// beside it with no line between (the Figma landscape frame).
+/// Settings on an expanded window (landscape, and the 12.9 inch iPad in
+/// portrait): the list at 389 beside the chosen page with no line between
+/// (the Figma landscape frame). A medium window (the iPad mini and Air in
+/// portrait) has no room for two readable panes beside the rail, so each
+/// page fills the region alone (C84).
 class SettingsSplit extends ConsumerStatefulWidget {
   const SettingsSplit({this.openPage, super.key});
 
@@ -113,8 +117,9 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
   }
 }
 
-/// A Settings route: the page itself on a phone or a medium window, the
-/// panes with that page open on an expanded one.
+/// A Settings route: the page itself on a phone, inset on the region's
+/// margins on a medium window, and the panes with that page open on an
+/// expanded one.
 class SettingsEntry extends StatelessWidget {
   const SettingsEntry({required this.page, super.key});
 
@@ -123,5 +128,5 @@ class SettingsEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) => context.windowClass.isExpanded
       ? SettingsSplit(openPage: page)
-      : page.screen;
+      : YouInset(child: page.screen);
 }

@@ -94,3 +94,11 @@ attribution and license.
 The body preview fixtures of the vault's 3D Body panel, copied unchanged from
 `mobile/flutter/assets/seed/dev/demo/` so the web and the app show the same
 render in TEST_MODE.
+
+## welcome-hero.jpg
+
+- The Figma file A `Photo slot · Welcome Hero` photograph, the same file as
+  `mobile/flutter/assets/images/welcome_hero.jpg`, resized to 960 px wide with
+  its WebP variants; the photographer and licence are not recorded in the file
+- Owed: confirm the photographer and licence before this ships in a production build
+- Used by: the sign-in and age step picture on tablet and desktop

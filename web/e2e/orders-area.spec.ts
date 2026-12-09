@@ -307,10 +307,11 @@ test.describe("a request goes through its steps", () => {
     await page.getByRole("button", { name: "Decline", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Decline Request" });
     const box = await dialog.boundingBox();
-    // centred card: equal space left and right of the card
-    expect(Math.abs(box!.x - (1440 - box!.x - box!.width))).toBeLessThanOrEqual(
-      2,
-    );
+    // centred card: in the dimmed room beside the 72 px rail
+    // (src/design/dialog-centre.test.ts), equal space left and right of it
+    expect(
+      Math.abs(box!.x - 72 - (1440 - box!.x - box!.width)),
+    ).toBeLessThanOrEqual(2);
     const submit = dialog.getByRole("button", { name: "Decline Request" });
     await expect(submit).toBeDisabled();
     await dialog.getByRole("combobox", { name: "Decline reason" }).click();

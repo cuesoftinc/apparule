@@ -1,10 +1,23 @@
-// Connects the scene canvases to scroll. No three.js here: the engine (and
-// three, the body model and the textures) load only when a scene is near the
-// viewport. One renderer serves every canvas, draws only what is on screen
-// and only when the scroll position, size or theme changed.
+// Connects the scene canvases to scroll (spec C85 §1.5, §1.8). No three.js
+// here: the engine (and three, the body model and the textures) load only
+// when a scene is within one viewport. One renderer serves every canvas,
+// draws only the stages within one viewport of the screen, and only when the
+// scroll position, size or theme changed; phones draw at most 30 frames a
+// second. Scene time holds in the first and last 4% of the track and eases
+// between over the part of each scene's timeline where something moves, so
+// every 10% of a track changes the picture (§1.8), followed by critically
+// damped smoothing with a 100 ms time constant.
 import { webglAvailable } from "@/components/body-viewer/webgl";
 import type { Engine } from "./engine";
-import { trackProgress, type SceneId } from "./scene-math";
+import {
+  clamp01,
+  lerp,
+  segment,
+  smooth,
+  trackProgress,
+  type SceneId,
+} from "./scene-math";
+import { claimGl, dropGl, type GlHolder } from "../gl-slot";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
@@ -16,6 +29,8 @@ export interface Surface {
   stage: HTMLElement;
   canvas: HTMLCanvasElement;
   onStatus(status: SurfaceStatus): void;
+  /** The canvas holds a drawn frame. */
+  onFrame?(): void;
 }
 
 export const SCENE_ASSETS = {
@@ -30,8 +45,71 @@ interface Live {
   surface: Surface;
   visible: boolean;
   current: number;
+  velocity: number;
   target: number;
   dirty: boolean;
+  drawn: boolean;
+}
+
+/** Time constant of the smoothing, in seconds. */
+export const SMOOTHING_S = 0.1;
+/** Phones (under 744) draw at most this often. */
+const PHONE_FRAME_MS = 1000 / 30;
+const PHONE_QUERY = "(width < 744px)";
+
+/**
+ * The part of each scene's timeline where the picture changes: the garment
+ * scene holds its sketch until 0.16 and its turn ends at 0.99; the body scene
+ * is laid out by 0.95. The track spends all its travel inside it.
+ */
+export const SCENE_WINDOWS: Record<SceneId, readonly [number, number]> = {
+  garment: [0.19, 0.99],
+  body: [0, 0.95],
+  runway: [0, 1],
+};
+
+/**
+ * Scene time of a track progress: it holds in the first and last 4% and moves
+ * across the scene's window between, half linear and half smoothstep, so the
+ * ends ease in without a decile that barely moves (smoothstep alone covers
+ * 1% of the scene in the first and last 10% of the track).
+ */
+export function sceneTime(progress: number, id: SceneId): number {
+  const u = segment(progress, 0.04, 0.96);
+  const [from, to] = SCENE_WINDOWS[id];
+  return lerp(from, to, (u + smooth(u)) / 2);
+}
+
+/**
+ * One step of critically damped smoothing toward `target` (exact for the
+ * step, so it never overshoots from rest and never oscillates).
+ */
+export function damp(
+  current: number,
+  velocity: number,
+  target: number,
+  dt: number,
+  timeConstant = SMOOTHING_S,
+): { current: number; velocity: number } {
+  const w = 1 / timeConstant;
+  const decay = Math.exp(-w * dt);
+  const offset = current - target;
+  const k = velocity + w * offset;
+  return {
+    current: target + (offset + k * dt) * decay,
+    velocity: (velocity - w * k * dt) * decay,
+  };
+}
+
+/** Raw progress (0 to 1) of a track whose stage is pinned at its sticky top. */
+export function sceneProgress(track: HTMLElement, stage: HTMLElement): number {
+  const rect = track.getBoundingClientRect();
+  return trackProgress(
+    rect.top,
+    rect.height,
+    stage.offsetHeight,
+    stickyTop(stage),
+  );
 }
 
 const live = new Set<Live>();
@@ -42,10 +120,18 @@ let observer: IntersectionObserver | null = null;
 let resizer: ResizeObserver | null = null;
 let raf = 0;
 let last = 0;
+let frameMs = 0;
 let teardown: (() => void) | null = null;
-
-const reducedQuery = () => matchMedia("(prefers-reduced-motion: reduce)");
-const reduced = () => reducedQuery().matches;
+// The architecture map takes the page's one WebGL context while it draws;
+// the scenes give theirs up then and start again when one comes back in view.
+const glHolder: GlHolder = {
+  release() {
+    loading?.abort();
+    loading = null;
+    engine?.dispose();
+    engine = null;
+  },
+};
 
 function stickyTop(stage: HTMLElement): number {
   const value = parseFloat(getComputedStyle(stage).top);
@@ -53,15 +139,8 @@ function stickyTop(stage: HTMLElement): number {
 }
 
 function targetOf(item: Live): number {
-  if (reduced()) return 1;
   const { track, stage } = item.surface;
-  const rect = track.getBoundingClientRect();
-  return trackProgress(
-    rect.top,
-    rect.height,
-    stage.offsetHeight,
-    stickyTop(stage),
-  );
+  return sceneTime(sceneProgress(track, stage), item.surface.id);
 }
 
 function sizeCanvas(item: Live) {
@@ -80,6 +159,10 @@ function sizeCanvas(item: Live) {
 function frame(now: number) {
   raf = 0;
   if (!engine) return;
+  if (frameMs > 0 && now - last < frameMs - 1) {
+    schedule();
+    return;
+  }
   const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
   last = now;
   let again = false;
@@ -87,17 +170,34 @@ function frame(now: number) {
     if (!item.visible) continue;
     sizeCanvas(item);
     item.target = targetOf(item);
-    const delta = item.target - item.current;
-    if (Math.abs(delta) > 0.0004) {
-      item.current += delta * (1 - Math.exp(-dt / 0.085));
-      if (Math.abs(item.target - item.current) < 0.0004)
+    const offset = item.target - item.current;
+    if (Math.abs(offset) > 0.0004 || Math.abs(item.velocity) > 0.004) {
+      const next = damp(item.current, item.velocity, item.target, dt);
+      item.current = next.current;
+      item.velocity = next.velocity;
+      if (
+        Math.abs(item.target - item.current) <= 0.0004 &&
+        Math.abs(item.velocity) <= 0.004
+      ) {
         item.current = item.target;
+        item.velocity = 0;
+      }
       item.dirty = true;
       again = true;
     }
     if (!item.dirty) continue;
     item.dirty = false;
-    engine.render(item.surface.id, item.current, item.surface.canvas);
+    const { canvas } = item.surface;
+    const drew = engine.render(item.surface.id, clamp01(item.current), canvas);
+    if (!drew) {
+      // its programs still compile: drawn once the engine says it is ready
+      item.dirty = true;
+      continue;
+    }
+    if (!item.drawn && canvas.width >= 2 && canvas.height >= 2) {
+      item.drawn = true;
+      item.surface.onFrame?.();
+    }
   }
   if (again) schedule();
 }
@@ -117,11 +217,13 @@ async function startEngine() {
   if (engine || loading || failed) return;
   const abort = new AbortController();
   loading = abort;
+  claimGl(glHolder);
   try {
     const { createEngine } = await import("./engine");
+    const lite = matchMedia(PHONE_QUERY).matches;
     const created = await createEngine({
       assets: SCENE_ASSETS,
-      lite: matchMedia("(max-width: 743px)").matches,
+      lite,
       onDirty: markAllDirty,
       signal: abort.signal,
     });
@@ -130,6 +232,7 @@ async function startEngine() {
       return;
     }
     engine = created;
+    frameMs = lite ? PHONE_FRAME_MS : 0;
     loading = null;
     live.forEach((item) => {
       item.surface.onStatus("ready");
@@ -170,7 +273,6 @@ function start() {
   const onScroll = () => schedule();
   const onTheme = () => markAllDirty();
   const dark = matchMedia("(prefers-color-scheme: dark)");
-  const motion = reducedQuery();
   const watch = new MutationObserver(onTheme);
   watch.observe(document.documentElement, {
     attributes: true,
@@ -179,7 +281,6 @@ function start() {
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onTheme);
   dark.addEventListener("change", onTheme);
-  motion.addEventListener("change", onTheme);
   teardown = () => {
     observer?.disconnect();
     resizer?.disconnect();
@@ -187,7 +288,6 @@ function start() {
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onTheme);
     dark.removeEventListener("change", onTheme);
-    motion.removeEventListener("change", onTheme);
     cancelAnimationFrame(raf);
     raf = 0;
     observer = null;
@@ -203,12 +303,18 @@ export function registerSurface(surface: Surface): () => void {
   }
   if (failed) surface.onStatus("unavailable");
   else surface.onStatus(engine ? "ready" : "loading");
+  const initial = sceneTime(
+    sceneProgress(surface.track, surface.stage),
+    surface.id,
+  );
   const item: Live = {
     surface,
     visible: false,
-    current: reduced() ? 1 : 0,
-    target: reduced() ? 1 : 0,
+    current: initial,
+    velocity: 0,
+    target: initial,
     dirty: true,
+    drawn: false,
   };
   live.add(item);
   if (!teardown) start();
@@ -225,6 +331,7 @@ export function registerSurface(surface: Surface): () => void {
       loading = null;
       engine?.dispose();
       engine = null;
+      dropGl(glHolder);
       failed = false;
     }
   };

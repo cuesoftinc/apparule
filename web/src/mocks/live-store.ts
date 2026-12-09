@@ -950,25 +950,43 @@ export class LiveStore {
 
   // -- fashion weeks --------------------------------------------------------
 
+  /** The week's runways and events, so its counts always match its page. */
+  private weekShows(slug: string) {
+    return {
+      events: this.events.filter((e) => e.event.fashion_week?.slug === slug),
+      runways: this.streams.filter(
+        (s) => s.week === slug && s.stream.status === "scheduled",
+      ),
+    };
+  }
+
   fashionWeeks(): FashionWeek[] {
-    return JSON.parse(JSON.stringify(this.weeks));
+    return this.weeks.map((week) => {
+      const { events, runways } = this.weekShows(week.slug);
+      return {
+        ...JSON.parse(JSON.stringify(week)),
+        runway_count: runways.length,
+        event_count: events.length,
+      };
+    });
   }
 
   fashionWeek(viewer: string, slug: string): FashionWeek {
     const week = this.weeks.find((w) => w.slug === slug);
     if (!week) throw new MockApiError("not_found", "Not found", 404);
-    const events = this.events
-      .filter(
-        (e) =>
-          e.event.fashion_week?.slug === slug &&
-          getStore().discoverableBy(viewer, e.event.host.username),
-      )
+    const shows = this.weekShows(slug);
+    const events = shows.events
+      .filter((e) => getStore().discoverableBy(viewer, e.event.host.username))
       .map((e) => this.eventView(viewer, e))
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-    const runways = this.streams
-      .filter((s) => s.week === slug && s.stream.status === "scheduled")
-      .map((s) => this.view(viewer, s));
-    return { ...JSON.parse(JSON.stringify(week)), events, runways };
+    const runways = shows.runways.map((s) => this.view(viewer, s));
+    return {
+      ...JSON.parse(JSON.stringify(week)),
+      runway_count: runways.length,
+      event_count: events.length,
+      events,
+      runways,
+    };
   }
 }
 

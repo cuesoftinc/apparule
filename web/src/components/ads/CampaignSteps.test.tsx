@@ -308,6 +308,19 @@ describe("AudienceStep (AD8)", () => {
     ).toBeInTheDocument();
   });
 
+  it("a budget not chosen yet leaves no endless skeleton", async () => {
+    estimate.mockRejectedValue(
+      new ApiError("budget_too_low", "x", 422, { min_budget_minor: 1_250_000 }),
+    );
+    mount(<AudienceStep />);
+    expect(
+      await screen.findByText("Your audience is ready"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("status", { name: "Estimating the audience" }),
+    ).toBeNull();
+  });
+
   it("an estimate that fails says audiences could not load", async () => {
     estimate.mockRejectedValue(new ApiError("internal", "x", 500));
     mount(<AudienceStep />);
@@ -625,9 +638,14 @@ describe("ReviewStep (AD10)", () => {
     expect(
       await screen.findByText("Choose a look and a budget first."),
     ).toBeInTheDocument();
+    expect(screen.getByText("Nothing to review yet")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Submit for Review" }),
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: "Submit for Review" }),
+    ).toBeNull();
+    expect(screen.getByRole("link", { name: "Choose a Look" })).toHaveAttribute(
+      "href",
+      "/dashboard/ads/new/creative",
+    );
   });
 
   it("a summary that cannot load says so", async () => {

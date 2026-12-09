@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import clsx from "clsx";
 
 const ACTION =
-  "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+  "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:-mr-2";
 
 export function AdsHeaderAction({
   href,

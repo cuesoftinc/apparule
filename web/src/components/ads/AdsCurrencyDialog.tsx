@@ -7,6 +7,7 @@ import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { currencySymbol } from "@/lib/format";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { CURRENCY_NAMES, currencyRowTitle } from "./ads-format";
 
 export function AdsCurrencyDialog({
@@ -45,16 +46,22 @@ export function AdsCurrencyDialog({
       centered
     >
       <div className="flex flex-col gap-2">
-        <div className="flex h-11 items-center gap-2 rounded-card bg-raised px-3">
+        <div className="flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1">
           <Search size={18} className="shrink-0 text-text-2" aria-hidden />
           <input
-            type="search"
+            type="text"
+            role="searchbox"
             aria-label="Search currencies"
             placeholder="Search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
+            autoComplete="off"
+            enterKeyHint="search"
+            className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
           />
+          {query.length > 0 ? (
+            <SearchClearButton size={18} onClear={() => setQuery("")} />
+          ) : null}
         </div>
         <div role="radiogroup" aria-label="Currency" className="flex flex-col">
           {rows.length === 0 ? (

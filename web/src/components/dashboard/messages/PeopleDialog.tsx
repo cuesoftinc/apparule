@@ -27,6 +27,7 @@ import {
   useCreateConversation,
 } from "@/controllers/use-create-conversation";
 import { Face, RoundButton } from "./parts";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
 
 export type PeopleMode = "message" | "group" | "add";
 
@@ -197,7 +198,7 @@ export function PeopleDialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={close}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-scrim/40 motion-reduce:animate-none" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40 motion-reduce:animate-none" />
         <RadixDialog.Content
           aria-describedby={undefined}
           data-testid="people-dialog"
@@ -214,18 +215,36 @@ export function PeopleDialog({
             returnFocus.current = null;
             if (opener?.isConnected) opener.focus();
           }}
-          className="fixed left-1/2 top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
+          className="fixed left-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
         >
           <header className="flex h-11 shrink-0 items-center justify-between">
-            <RoundButton
-              label="Back"
-              className="-ml-1"
-              onClick={() =>
-                backToMessage ? setMode("message") : close(false)
-              }
-            >
-              <ChevronLeft size={24} aria-hidden />
-            </RoundButton>
+            {backToMessage ? (
+              <RoundButton
+                label="Back"
+                className="-ml-1"
+                onClick={() => setMode("message")}
+              >
+                <ChevronLeft size={24} aria-hidden />
+              </RoundButton>
+            ) : (
+              <span className="-ml-1 flex">
+                {/* the phone's sheet arrow; from 744 a modal closes with X */}
+                <RoundButton
+                  label="Back"
+                  className="md:hidden"
+                  onClick={() => close(false)}
+                >
+                  <ChevronLeft size={24} aria-hidden />
+                </RoundButton>
+                <RoundButton
+                  label="Close"
+                  className="max-md:hidden"
+                  onClick={() => close(false)}
+                >
+                  <X size={22} aria-hidden />
+                </RoundButton>
+              </span>
+            )}
             <RadixDialog.Title className="font-display text-[17px] font-bold leading-[22px] text-text">
               {title}
             </RadixDialog.Title>
@@ -329,15 +348,21 @@ export function PeopleDialog({
                   className="shrink-0 text-text-2"
                 />
                 <input
-                  type="search"
+                  type="text"
+                  role="searchbox"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={
                     group ? "Add people you follow" : "Search people"
                   }
                   aria-label="Search people"
-                  className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
                 />
+                {query.length > 0 ? (
+                  <SearchClearButton onClear={() => setQuery("")} />
+                ) : null}
                 <button
                   type="button"
                   aria-label="Show designers only"

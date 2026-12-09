@@ -9,7 +9,7 @@ import type { ConsentRecord } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
 import { BlockedAccountsSection } from "./BlockedAccountsSection";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -67,7 +67,7 @@ export function PrivacyPane() {
         hideBackOnWide
       />
       {loading ? (
-        <ListSkeleton />
+        <RowsSkeleton sections={[2, 2]} trailing="switch" />
       ) : error || !account ? (
         <PaneError
           title="Couldn't load privacy settings"

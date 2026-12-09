@@ -5,6 +5,8 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -18,6 +20,7 @@ import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_calendar.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -165,6 +168,99 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         _busy ? null : () => unawaited(_addToCalendar(event)),
       ),
     };
+    final answer = status == EventStatus.upcoming && !event.isHost
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: RsvpControl(
+              value: rsvpToControl(rsvp),
+              onChanged: (v) => unawaited(_answer(event, rsvpFromControl(v))),
+            ),
+          )
+        : banner;
+    final Widget seeAttendees = Button(
+      label: l10n.eventViewAttendees,
+      kind: ButtonKind.tonal,
+      size: ButtonSize.sm,
+      onPressed: () =>
+          unawaited(EventAttendeesRoute(id: event.id).push<void>(context)),
+    );
+    // The small button hugs its label on the iPad; the phone row keeps its
+    // drawing.
+    final Widget attendees = Align(
+      alignment: Alignment.centerLeft,
+      child: LiveLayout.wide(context)
+          ? IntrinsicWidth(child: seeAttendees)
+          : seeAttendees,
+    );
+    final Widget about = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          l10n.eventAbout,
+          style: type.bodyStrong.copyWith(color: colors.textPrimary),
+        ),
+        const SizedBox(height: AppSpaceTokens.s12),
+        Text(
+          event.description,
+          style: type.body.copyWith(color: colors.textPrimary),
+        ),
+      ],
+    );
+    final Widget host = PersonRow(
+      name: event.hostName,
+      meta: l10n.eventHostRole(event.city),
+      image: livePicture(event.hostAvatarAsset),
+      followLabel: l10n.eventFollow,
+      followingLabel: l10n.eventFollowing,
+      following: event.isHost || !event.hostIsDesigner ? null : follows,
+      onPressed: () => unawaited(
+        PublicProfileRoute(username: event.host).push<void>(
+          context,
+        ),
+      ),
+      onFollowTap: () => unawaited(
+        runAction(
+          context,
+          () => ref
+              .read(followGraphControllerProvider.notifier)
+              .setFollow(event.host, follow: !follows),
+        ),
+      ),
+    );
+    final Widget button = Button(
+      label: actionLabel,
+      kind: actionKind,
+      expand: true,
+      onPressed: action,
+    );
+    final onMore = event.isHost ? null : () => unawaited(_report(event));
+    if (LiveLayout.wide(context)) {
+      return _WideEvent(
+        cover: EventCover(
+          cover: livePicture(event.coverAsset),
+          onBack: PaneBack.inPane(context) ? null : () => leaveScreen(context),
+          backLabel: l10n.liveBack,
+          onMore: onMore,
+          moreLabel: l10n.reportMoreLabel,
+        ),
+        info: EventHeaderInfo(
+          title: event.title,
+          month: liveMonth(starts),
+          day: '${starts.day}',
+          hostedBy: l10n.eventHostedBy(event.hostName),
+          timeLine: timeLine,
+          venueLine: event.place,
+          goingLabel: goingLabel,
+        ),
+        answer: answer,
+        attendees: event.isHost && status == EventStatus.upcoming
+            ? attendees
+            : null,
+        about: event.description.isNotEmpty ? about : null,
+        host: event.host.isNotEmpty ? host : null,
+        action: button,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -183,7 +279,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 cover: livePicture(event.coverAsset),
                 onBack: () => leaveScreen(context),
                 backLabel: l10n.liveBack,
-                onMore: event.isHost ? null : () => unawaited(_report(event)),
+                onMore: onMore,
                 moreLabel: l10n.reportMoreLabel,
               ),
               Padding(
@@ -193,16 +289,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                   AppSpaceTokens.s16,
                   0,
                 ),
-                child: status == EventStatus.upcoming && !event.isHost
-                    ? Align(
-                        alignment: Alignment.centerLeft,
-                        child: RsvpControl(
-                          value: rsvpToControl(rsvp),
-                          onChanged: (v) =>
-                              unawaited(_answer(event, rsvpFromControl(v))),
-                        ),
-                      )
-                    : banner,
+                child: answer,
               ),
               if (event.isHost && status == EventStatus.upcoming)
                 Padding(
@@ -212,17 +299,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                     AppSpaceTokens.s16,
                     0,
                   ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Button(
-                      label: l10n.eventViewAttendees,
-                      kind: ButtonKind.tonal,
-                      size: ButtonSize.sm,
-                      onPressed: () => unawaited(
-                        EventAttendeesRoute(id: event.id).push<void>(context),
-                      ),
-                    ),
-                  ),
+                  child: attendees,
                 ),
               if (event.description.isNotEmpty)
                 Padding(
@@ -232,22 +309,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                     AppSpaceTokens.s16,
                     0,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        l10n.eventAbout,
-                        style: type.bodyStrong.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpaceTokens.s12),
-                      Text(
-                        event.description,
-                        style: type.body.copyWith(color: colors.textPrimary),
-                      ),
-                    ],
-                  ),
+                  child: about,
                 ),
               if (event.host.isNotEmpty)
                 Padding(
@@ -257,29 +319,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                     AppSpaceTokens.s16,
                     AppSpaceTokens.s16,
                   ),
-                  child: PersonRow(
-                    name: event.hostName,
-                    meta: l10n.eventHostRole(event.city),
-                    image: livePicture(event.hostAvatarAsset),
-                    followLabel: l10n.eventFollow,
-                    followingLabel: l10n.eventFollowing,
-                    following: event.isHost || !event.hostIsDesigner
-                        ? null
-                        : follows,
-                    onPressed: () => unawaited(
-                      PublicProfileRoute(
-                        username: event.host,
-                      ).push<void>(context),
-                    ),
-                    onFollowTap: () => unawaited(
-                      runAction(
-                        context,
-                        () => ref
-                            .read(followGraphControllerProvider.notifier)
-                            .setFollow(event.host, follow: !follows),
-                      ),
-                    ),
-                  ),
+                  child: host,
                 ),
               const SizedBox(height: AppSpaceTokens.s8),
             ],
@@ -295,12 +335,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
               AppSpaceTokens.s16,
               0,
             ),
-            child: Button(
-              label: actionLabel,
-              kind: actionKind,
-              expand: true,
-              onPressed: action,
-            ),
+            child: button,
           ),
         ),
       ],
@@ -367,11 +402,13 @@ class _Plain extends StatelessWidget {
             SizedBox(
               width: 44,
               height: 44,
-              child: IconButton(
-                tooltip: context.l10n.liveBack,
-                onPressed: () => leaveScreen(context),
-                icon: const Icon(AppIcons.chevronLeft),
-              ),
+              child: PaneBack.inPane(context)
+                  ? null
+                  : IconButton(
+                      tooltip: context.l10n.liveBack,
+                      onPressed: () => leaveScreen(context),
+                      icon: const Icon(AppIcons.chevronLeft),
+                    ),
             ),
             Expanded(
               child: Text(
@@ -391,11 +428,107 @@ class _Plain extends StatelessWidget {
   );
 }
 
+/// An event page while it loads: the detail pane beside the Events list
+/// while the list itself is still loading, so the page keeps its shape.
+class EventLoadingPage extends StatelessWidget {
+  const EventLoadingPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: liveGround(context),
+    body: const SafeArea(bottom: false, child: _EventSkeleton()),
+  );
+}
+
 class _EventSkeleton extends StatelessWidget {
   const _EventSkeleton();
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) =>
+      LiveLayout.wide(context) ? _wide(context) : _phone(context);
+
+  /// The iPad loading layout is the loaded page's own layout with grey
+  /// blocks for its parts, so the two match.
+  Widget _wide(BuildContext context) {
+    Widget line(double share, double height) => LayoutBuilder(
+      builder: (context, box) =>
+          LiveBar(width: box.maxWidth * share, height: height),
+    );
+    return _WideEvent(
+      cover: LayoutBuilder(
+        builder: (context, box) =>
+            LiveBar(width: box.maxWidth, height: box.maxHeight, radius: 0),
+      ),
+      info: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          const Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              LiveBar(width: 44, height: 48, radius: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    LiveBar(width: 220, height: 22),
+                    LiveBar(width: 140, height: 14),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          line(0.6, 14),
+          line(0.45, 14),
+          line(0.5, 14),
+        ],
+      ),
+      answer: const Row(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          LiveBar(width: 96, height: 32, radius: 16),
+          LiveBar(width: 72, height: 32, radius: 16),
+        ],
+      ),
+      attendees: null,
+      about: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          const LiveBar(width: 64, height: 16),
+          line(1, 14),
+          line(0.7, 14),
+        ],
+      ),
+      host: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            LiveBar(width: 44, height: 44, round: true),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                LiveBar(width: 120, height: 14),
+                LiveBar(width: 80, height: 12),
+              ],
+            ),
+          ],
+        ),
+      ),
+      action: Button(
+        label: context.l10n.eventAddToCalendar,
+        kind: ButtonKind.secondary,
+        expand: true,
+        onPressed: null,
+      ),
+    );
+  }
+
+  Widget _phone(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
       Expanded(
@@ -450,4 +583,146 @@ class _EventSkeleton extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The event cover's height on the iPad: 220 in the detail pane (the
+/// iPad Event frame), a band of about a third of the window on its own
+/// page.
+double eventCoverHeight(BuildContext context) => PaneBack.inPane(context)
+    ? 220
+    : (MediaQuery.sizeOf(context).height * 0.36)
+          .clamp(260.0, 440.0)
+          .roundToDouble();
+
+/// An event across an iPad page or detail pane: the cover as a band across
+/// the top, then the details, the answer, About and the host in one column
+/// with the action pinned at the foot, or, on a wide body, the details and
+/// the action beside About and the host.
+class _WideEvent extends StatelessWidget {
+  const _WideEvent({
+    required this.cover,
+    required this.info,
+    required this.answer,
+    required this.attendees,
+    required this.about,
+    required this.host,
+    required this.action,
+  });
+
+  final Widget cover;
+  final Widget info;
+  final Widget answer;
+  final Widget? attendees;
+  final Widget? about;
+  final Widget? host;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    final margin = LiveLayout.margin(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final two = box.maxWidth - 2 * margin >= LiveLayout.twoColumnMin;
+        final details = <Widget>[
+          info,
+          const SizedBox(height: AppSpaceTokens.s16),
+          answer,
+          if (attendees case final a?) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s12),
+            a,
+          ],
+        ];
+        final more = <Widget>[
+          ?about,
+          if (host case final h?) ...<Widget>[
+            if (about != null) const SizedBox(height: AppSpaceTokens.s16),
+            // The row's own 16 px sides reach past the column, so its
+            // avatar lines up with the details (the iPad Event frame).
+            LayoutBuilder(
+              builder: (context, box) => SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(64),
+                child: OverflowBox(
+                  minWidth: box.maxWidth + 2 * AppSpaceTokens.s16,
+                  maxWidth: box.maxWidth + 2 * AppSpaceTokens.s16,
+                  child: h,
+                ),
+              ),
+            ),
+          ],
+        ];
+        final Widget content = two
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        ...details,
+                        const SizedBox(height: AppSpaceTokens.s24),
+                        LiveButtonBox(child: action),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AdaptiveMetrics.columnGap),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: more,
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  ...details,
+                  if (more.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppSpaceTokens.s24),
+                    ...more,
+                  ],
+                ],
+              );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: <Widget>[
+                  SizedBox(height: eventCoverHeight(context), child: cover),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      margin,
+                      AppSpaceTokens.s16,
+                      margin,
+                      AppSpaceTokens.s24,
+                    ),
+                    child: content,
+                  ),
+                ],
+              ),
+            ),
+            if (!two)
+              SafeArea(
+                top: false,
+                minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    margin,
+                    AppSpaceTokens.s8,
+                    margin,
+                    0,
+                  ),
+                  child: LiveButtonBox(
+                    alignment: Alignment.center,
+                    child: action,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }

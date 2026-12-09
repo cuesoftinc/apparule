@@ -1,9 +1,8 @@
 "use client";
 
 // The states of a chat pane besides the thread: the Loading skeleton
-// (alternating bubbles), the "Say hello" intro of an empty chat, the
-// "Couldn’t load new messages" banner above saved messages, and the
-// no-access card of a group you left.
+// (alternating bubbles), the "Say hello" intro of an empty chat and the
+// "Couldn’t load new messages" banner above saved messages.
 import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +38,8 @@ export function ChatSkeleton() {
   );
 }
 
+// pt-2 matches the composer's own top inset, so the intro sits in the middle
+// of the visible gap between the bar and the composer pill.
 export function ChatIntro({
   name,
   handle,
@@ -54,7 +55,7 @@ export function ChatIntro({
   return (
     <div
       data-testid="chat-intro"
-      className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center"
+      className="flex flex-1 flex-col items-center justify-center gap-1 px-6 pt-2 text-center"
     >
       <Face src={src} name={name} size={96} />
       <p className="mt-2 font-display text-body-lg font-bold text-text">
@@ -94,25 +95,6 @@ export function StaleBanner({ onRetry }: { onRetry: () => void }) {
       <Button kind="tonal" size="sm" className="h-9 px-4" onClick={onRetry}>
         Try Again
       </Button>
-    </div>
-  );
-}
-
-export function NoAccessCard({ title, body }: { title: string; body: string }) {
-  return (
-    <div
-      role="status"
-      data-testid="no-access"
-      className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center"
-    >
-      <p className="font-display text-body-lg font-bold text-text">{title}</p>
-      <p className="max-w-80 text-body text-text-2">{body}</p>
-      <Link
-        href="/dashboard/messages"
-        className="mt-2 inline-flex h-10 items-center rounded-card bg-raised px-5 text-body font-bold text-text hover:bg-hover active:bg-pressed"
-      >
-        Back to Messages
-      </Link>
     </div>
   );
 }

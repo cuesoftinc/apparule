@@ -272,7 +272,7 @@ export function CommentList({
       {hasMore ? (
         <div className="flex justify-center py-3">
           <Button kind="quiet" size="sm" onClick={onLoadMore}>
-            Show more comments
+            Show More Comments
           </Button>
         </div>
       ) : null}

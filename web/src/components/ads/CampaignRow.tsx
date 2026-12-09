@@ -1,13 +1,16 @@
 "use client";
 
 // Campaign Row (Figma): the creative's thumbnail, the campaign name, its
-// status badge with spend or start, and a chevron.
+// status badge with spend or start, and a chevron. In the Ads Manager list
+// (`inList`) the row opens the campaign beside the list from 880: there it
+// drops the chevron and the open campaign's row is marked.
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight, ImageOff } from "lucide-react";
 import type { AdCampaign } from "@/models/entities/ads";
 import { AdsStatusBadge } from "./AdsStatusBadge";
+import { SELECTED_ROW } from "@/components/ui/selected-row";
 import { campaignMeta } from "./ads-format";
 
 export function CampaignThumb({
@@ -41,12 +44,16 @@ export function CampaignRow({
   campaign,
   href,
   selected = false,
+  inList = false,
   metaOverride,
   className,
 }: {
   campaign: AdCampaign;
   href: string;
+  /** The campaign open in the detail beside the list. */
   selected?: boolean;
+  /** A row of the manager's list, whose detail opens beside it from 880. */
+  inList?: boolean;
   metaOverride?: string;
   className?: string;
 }) {
@@ -55,9 +62,14 @@ export function CampaignRow({
       href={href}
       aria-current={selected ? "true" : undefined}
       data-testid="campaign-row"
+      data-selected={selected || undefined}
       className={clsx(
         "group flex cursor-pointer items-center gap-3.5 rounded-card py-2 pl-3 pr-2",
-        "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+        "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
+        // in the manager's list the row bleeds 16 px with a 16 px inset, as
+        // the Orders cards and the Settings rows do
+        inList && "md:rounded-2xl md:pl-4 md:pr-4",
+        selected && SELECTED_ROW,
         className,
       )}
     >
@@ -73,7 +85,11 @@ export function CampaignRow({
           </span>
         </span>
       </span>
-      <ChevronRight size={20} className="shrink-0 text-text-2" aria-hidden />
+      <ChevronRight
+        size={20}
+        className={clsx("shrink-0 text-text-2", inList && "min-[880px]:hidden")}
+        aria-hidden
+      />
     </Link>
   );
 }

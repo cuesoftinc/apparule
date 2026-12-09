@@ -7,14 +7,13 @@ import { Calendar, Camera, CircleAlert, Users } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsTimeDialog } from "@/components/ads/AdsTimeDialog";
 import { DialogField, LineInput } from "@/components/ads/AdsFields";
 import { addDaysYmd, labelYmd, ymd } from "@/components/ads/calendar-days";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Button } from "@/components/ui/Button";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCreateEvent, useFashionWeeks } from "@/controllers/use-events";
@@ -28,11 +27,22 @@ import {
   placeLabel,
   type Place,
 } from "./EventPlaceDialogs";
-import { LiveColumn } from "./live-parts";
+import clsx from "clsx";
+import {
+  CREATOR_FORM_GRID,
+  CREATOR_TOGGLE_ROW,
+  CreatorPage,
+  SkeletonField,
+  SkeletonToggle,
+} from "@/components/create/CreatorPage";
+import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 
 const ZONE = "Africa/Lagos";
 const ZONE_OFFSET = "+01:00";
 const LENGTH_MS = 3 * 60 * 60 * 1000;
+
+/** New Event opens from the Events page's Host: a drill-in with a back. */
+const EVENTS_LIST = { href: "/dashboard/events", label: "Back to events" };
 
 function timeLabel(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
@@ -49,18 +59,43 @@ function dayLabel(day: string): string {
   return `${weekday} ${labelYmd(day)}`;
 }
 
+/** Saving: the form's own rows as skeletons, row for row (LV7). */
 function FormSkeleton() {
   return (
-    <div aria-hidden data-testid="event-form-skeleton" className="mt-6">
-      <Skeleton kind="media" className="h-12 rounded-card" />
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="mt-4">
-          <SkeletonBlock className="h-2 w-[50px] rounded-pill" />
-          <SkeletonBlock className="mt-3 h-6 rounded-card" />
+    <div
+      data-testid="event-form-skeleton"
+      aria-busy="true"
+      className={CREATOR_FORM_GRID}
+    >
+      <span className="sr-only">Publishing your event</span>
+      <div data-form-row="picture" className="mt-6 md:mt-0">
+        <Skeleton
+          kind="media"
+          className="h-[60px] rounded-card md:aspect-[2/1] md:h-auto md:rounded-2xl min-[900px]:aspect-video"
+        />
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <SkeletonField row="name" className="mt-4 min-[900px]:mt-0" />
+        <div
+          aria-hidden
+          data-form-row="when"
+          className="mt-2 grid grid-cols-2 gap-4"
+        >
+          <SkeletonField row="date" />
+          <SkeletonField row="time" />
         </div>
-      ))}
-      <SkeletonBlock className="mt-4 h-2 w-[50px] rounded-pill" />
-      <SkeletonBlock className="mt-3 h-6 rounded-card" />
+        <SkeletonField row="place" className="mt-2" />
+        <SkeletonField row="week" className="mt-2" />
+        <SkeletonToggle row="guests" className="mt-4" />
+        <Button
+          kind="tonal"
+          className="mt-6 w-full"
+          disabled
+          data-form-row="submit"
+        >
+          Publish Event
+        </Button>
+      </div>
     </div>
   );
 }
@@ -100,23 +135,24 @@ export function EventCreateScreen() {
 
   if (!account?.designer.enabled) {
     return (
-      <LiveColumn testId="event-create" state="denied">
-        <AdsHeader
-          title="New Event"
-          backHref="/dashboard/events"
-          backLabel="Back to events"
-        />
-        <AdsStateMessage
-          bodyClassName="max-w-[280px]"
-          kind="denied"
-          icon={Calendar}
-          className="my-auto"
-          title="Events are for designers"
-          body="Designer accounts and staff can host events. You can still go to them."
-          actionLabel="Browse Events"
-          actionHref="/dashboard/events"
-        />
-      </LiveColumn>
+      <CreatorPage
+        testId="event-create"
+        state="denied"
+        title="New Event"
+        drillIn={EVENTS_LIST}
+      >
+        <PageState>
+          <AdsStateMessage
+            bodyClassName="max-w-[280px]"
+            kind="denied"
+            icon={Calendar}
+            title="Events are for designers"
+            body="Designer accounts and staff can host events. You can still go to them."
+            actionLabel="Browse Events"
+            actionHref="/dashboard/events"
+          />
+        </PageState>
+      </CreatorPage>
     );
   }
 
@@ -193,144 +229,176 @@ export function EventCreateScreen() {
         : null;
 
   return (
-    <LiveColumn testId="event-create" state={busy ? "saving" : "ready"}>
-      <AdsHeader
-        title="New Event"
-        backHref="/dashboard/events"
-        backLabel="Back to events"
-      />
-      {busy ? (
-        <>
+    <CreatorPage
+      testId="event-create"
+      state={busy ? "saving" : "ready"}
+      title="New Event"
+      drillIn={EVENTS_LIST}
+    >
+      <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
+        {busy ? (
           <FormSkeleton />
-          <Button kind="tonal" className="mt-6 w-full" disabled>
-            Publish Event
-          </Button>
-        </>
-      ) : (
-        <form
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
-          {summary ? (
-            <div
-              role="alert"
-              data-testid="event-form-summary"
-              className="mt-2 flex items-center gap-3 border-b border-border px-3 pb-3"
-            >
-              <CircleAlert
-                size={22}
-                className="shrink-0 text-error"
-                aria-hidden
-              />
-              <div>
-                <p className="text-body font-semibold text-text">
-                  {summary.title}
-                </p>
-                <p className="text-caption text-text-2">{summary.body}</p>
-              </div>
-            </div>
-          ) : null}
-          <input
-            ref={picker}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            hidden
-            data-testid="event-cover-input"
-            onChange={(e) => {
-              void pickCover(e.target.files?.[0]);
-              e.target.value = "";
+        ) : (
+          <form
+            className={CREATOR_FORM_GRID}
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
             }}
-          />
-          <button
-            type="button"
-            onClick={() => picker.current?.click()}
-            className="mt-6 flex h-[60px] w-full cursor-pointer items-center gap-3 border-b border-border text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
-            {cover ? (
-              <span className="relative size-10 shrink-0 overflow-hidden rounded-card bg-raised">
-                <Image
-                  src={cover.url}
-                  alt=""
-                  fill
-                  sizes="40px"
-                  className="object-cover"
-                  unoptimized
+            {summary ? (
+              <div
+                role="alert"
+                data-testid="event-form-summary"
+                className="mt-2 flex items-center gap-3 border-b border-border pb-3 md:mt-0 min-[900px]:col-span-2 min-[900px]:mb-6"
+              >
+                <CircleAlert
+                  size={22}
+                  className="shrink-0 text-error"
+                  aria-hidden
                 />
-              </span>
-            ) : (
-              <Camera size={22} className="shrink-0 text-text" aria-hidden />
-            )}
-            {cover
-              ? cover.uploading
-                ? cover.starting
-                  ? SAFETY_STARTING_LINE
-                  : "Uploading…"
-                : "Change Cover Photo"
-              : "Add Cover Photo"}
-          </button>
-          {coverError ? (
-            <p role="alert" className="mt-1 text-caption text-error">
-              Couldn&rsquo;t upload this photo
-            </p>
-          ) : null}
-          <LineInput
-            valueSize="md"
-            className="mt-4"
-            label="Event Name"
-            value={name}
-            maxLength={120}
-            error={nameError}
-            onChange={(e) => {
-              setName(e.target.value);
-              setErrors((x) => ({ ...x, name: undefined }));
-            }}
-          />
-          <div className="mt-2 grid grid-cols-2 gap-4">
-            <DialogField
-              valueSize="md"
-              label="Date"
-              value={dayLabel(day)}
-              onOpen={() => setOpen("date")}
-              error={whenError}
+                <div>
+                  <p className="text-body font-semibold text-text">
+                    {summary.title}
+                  </p>
+                  <p className="text-caption text-text-2">{summary.body}</p>
+                </div>
+              </div>
+            ) : null}
+            <input
+              ref={picker}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              data-testid="event-cover-input"
+              onChange={(e) => {
+                void pickCover(e.target.files?.[0]);
+                e.target.value = "";
+              }}
             />
-            <DialogField
-              valueSize="md"
-              label="Time"
-              value={timeLabel(time)}
-              onOpen={() => setOpen("time")}
-            />
-          </div>
-          <DialogField
-            valueSize="md"
-            className="mt-2"
-            label="Location"
-            value={placeLabel(place) || "Choose"}
-            onOpen={() => setOpen("place")}
-          />
-          <DialogField
-            valueSize="md"
-            className="mt-2"
-            label="Fashion Week (Optional)"
-            value={week?.name ?? "Choose"}
-            onOpen={() => setOpen("week")}
-          />
-          <div className="mt-4 flex items-center gap-3 px-4 py-3">
-            <Users size={22} className="shrink-0 text-text" aria-hidden />
-            <span className="flex-1 text-body text-text">Show guest list</span>
-            <Switch
-              aria-label="Show guest list"
-              checked={guestList}
-              onCheckedChange={setGuestList}
-            />
-          </div>
-          <Button type="submit" className="mt-6 w-full">
-            Publish Event
-          </Button>
-        </form>
-      )}
+            <div className="flex min-w-0 flex-col">
+              <button
+                type="button"
+                data-form-row="picture"
+                onClick={() => picker.current?.click()}
+                className={clsx(
+                  "mt-6 flex h-[60px] w-full cursor-pointer items-center gap-3 border-b border-border text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none",
+                  // From 744 the cover is a picture-sized drop target.
+                  "md:relative md:mt-0 md:aspect-[2/1] md:h-auto min-[900px]:aspect-video md:flex-col md:justify-center md:gap-2 md:overflow-hidden md:rounded-2xl md:border md:border-dashed md:border-line-strong md:bg-raised md:text-center md:font-semibold",
+                  cover && "md:border-solid md:border-transparent",
+                )}
+              >
+                {cover ? (
+                  <span className="relative size-10 shrink-0 overflow-hidden rounded-card bg-raised md:absolute md:inset-0 md:size-full md:rounded-none">
+                    <Image
+                      src={cover.url}
+                      alt=""
+                      fill
+                      sizes="(min-width: 744px) 640px, 40px"
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </span>
+                ) : (
+                  <Camera
+                    size={22}
+                    className="shrink-0 text-text"
+                    aria-hidden
+                  />
+                )}
+                <span
+                  className={clsx(
+                    cover &&
+                      "md:absolute md:bottom-3 md:left-3 md:rounded-pill md:bg-media-pill md:px-3 md:py-1.5 md:text-caption md:text-on-media",
+                  )}
+                >
+                  {cover
+                    ? cover.uploading
+                      ? cover.starting
+                        ? SAFETY_STARTING_LINE
+                        : "Uploading…"
+                      : "Change Cover Photo"
+                    : "Add Cover Photo"}
+                </span>
+              </button>
+              {coverError ? (
+                <p role="alert" className="mt-1 text-caption text-error">
+                  Couldn&rsquo;t upload this photo
+                </p>
+              ) : null}
+            </div>
+            <div className="flex min-w-0 flex-col">
+              <div data-form-row="name" className="mt-4 min-[900px]:mt-0">
+                <LineInput
+                  valueSize="md"
+                  label="Event Name"
+                  value={name}
+                  maxLength={120}
+                  error={nameError}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setErrors((x) => ({ ...x, name: undefined }));
+                  }}
+                />
+              </div>
+              <div data-form-row="when" className="mt-2 grid grid-cols-2 gap-4">
+                <DialogField
+                  valueSize="md"
+                  label="Date"
+                  value={dayLabel(day)}
+                  onOpen={() => setOpen("date")}
+                  error={whenError}
+                />
+                <DialogField
+                  valueSize="md"
+                  label="Time"
+                  value={timeLabel(time)}
+                  onOpen={() => setOpen("time")}
+                />
+              </div>
+              <div data-form-row="place" className="mt-2">
+                <DialogField
+                  valueSize="md"
+                  label="Location"
+                  value={placeLabel(place) || "Choose"}
+                  onOpen={() => setOpen("place")}
+                />
+              </div>
+              <div data-form-row="week" className="mt-2">
+                <DialogField
+                  valueSize="md"
+                  label="Fashion Week (Optional)"
+                  value={week?.name ?? "Choose"}
+                  onOpen={() => setOpen("week")}
+                />
+              </div>
+              <div
+                data-toggle-row=""
+                data-form-row="guests"
+                className={clsx(CREATOR_TOGGLE_ROW, "mt-4")}
+              >
+                <Users size={22} className="shrink-0 text-text" aria-hidden />
+                <span className="flex-1 text-body text-text">
+                  Show Guest List
+                </span>
+                <Switch
+                  aria-label="Show Guest List"
+                  checked={guestList}
+                  onCheckedChange={setGuestList}
+                />
+              </div>
+              <Button
+                type="submit"
+                className="mt-6 w-full"
+                data-form-row="submit"
+              >
+                Publish Event
+              </Button>
+            </div>
+          </form>
+        )}
+      </PageBody>
       <EventDateDialog
         open={open === "date"}
         onOpenChange={(o) => setOpen(o ? "date" : null)}
@@ -363,6 +431,6 @@ export function EventCreateScreen() {
         value={weekSlug}
         onSelect={setWeekSlug}
       />
-    </LiveColumn>
+    </CreatorPage>
   );
 }
