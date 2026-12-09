@@ -73,7 +73,7 @@ and only that frozen copy.
 | --- | --- |
 | `paid` | full quote captured to platform escrow; `PAYMENT.state = held` |
 | `delivered` | payout = quote − platform fee → designer payout account; `released` |
-| `refunded` | platform triggers the Paystack refund from the ledger within **1 business day** of the resolving event; full-amount refunds only in v1 (no partials); the platform absorbs provider refund fees **[Decided]** |
+| `refunded` | platform triggers the Paystack refund from the ledger within **1 business day** of the resolving event; full refunds on `refunded`; a dispute settled in part (`partial_refund`) refunds the part first and releases the rest less the fee on the rest; the platform absorbs provider refund fees **[Decided]** |
 
 Platform fee: **10% of quote** (A-1, ratified); payout timing: **on delivery
 confirmation** — no instant payout in v1 (A-1). Provider: Paystack for NG
