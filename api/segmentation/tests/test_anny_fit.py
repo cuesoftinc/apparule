@@ -40,12 +40,14 @@ def stub_envelope(arm_deg=None) -> Envelope:
     return envelope
 
 
-def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None, truth_pose="down", gate=None, definitions=TRUTH_DEFINITIONS) -> AnnyFit:
+def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None, truth_pose="down", gate=None, definitions=TRUTH_DEFINITIONS, weight_input=True, weight_slope=0.0) -> AnnyFit:
     """A trained-model folder whose network ignores its input and returns STUB_VALUE (and mid-range shape parameters); its two members
     differ by `spread` cm on every measure. Its envelope accepts the example capture."""
-    inputs = F.FEATURE_DIM + 1
+    inputs = F.MODEL_INPUT_DIM
     y_mean = np.array([*(STUB_VALUE[n] for n in ALL_NAMES), 0.95, 0.5, 0.5, 1.0, 0.5, 0.5, 0.5, 0.33, 0.33])
-    members = [[(np.zeros((inputs, len(OUTPUTS))), np.full(len(OUTPUTS), sign * spread))] for sign in (-1, 1)]
+    w = np.zeros((inputs, len(OUTPUTS)))
+    w[inputs - F.N_WEIGHT_INPUTS, 0] = weight_slope  # the first measure rises this much per kg typed
+    members = [[(w, np.full(len(OUTPUTS), sign * spread))] for sign in (-1, 1)]
     net = MLPEnsemble(np.zeros(inputs), np.ones(inputs), y_mean, np.ones(len(OUTPUTS)), members)
     net.save(folder / "net.npz")
     env = stub_envelope(arm_deg)
@@ -54,6 +56,7 @@ def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_
     meta = {
         "outputs": OUTPUTS,
         "source": source or {},
+        **({"weight_input": True} if weight_input else {}),
         "truth_pose": truth_pose,
         "truth_definitions": definitions,
         **({"confidence_floor": 0.5, "residual_ceiling": 3.0, "envelope": env.limits} if limits else {}),
@@ -406,3 +409,21 @@ def test_the_sex_is_the_templates_or_read_from_the_measures():
     assert sex_of({"measures": [{"name": "chest"}, {"name": "waist"}]}) == "men"
     assert sex_of({"measures": [{"name": "bust"}, {"name": "waist"}]}) == "women"
     assert example("capture.ready")["data"]["template"] in TEMPLATES
+
+
+def test_a_typed_weight_is_an_input_and_a_result_without_one_is_marked(tmp_path):
+    fit = stub_model(tmp_path, weight_slope=0.5)
+    without, with_weight = fit.fit(raw_of(), 170.0, "women"), fit.fit(raw_of(), 170.0, "women", weight_kg=90.0)
+    first = ALL_NAMES[0]
+    assert not without.weight_used and with_weight.weight_used
+    assert with_weight.direct[first] - without.direct[first] == pytest.approx(0.5 * (90.0 - F.WEIGHT_DEFAULT_KG))
+
+
+def test_the_weight_inputs_hold_the_default_and_a_zero_flag_where_no_weight_was_typed():
+    assert F.weight_inputs(None, 2).tolist() == [[F.WEIGHT_DEFAULT_KG, 0.0]] * 2
+    assert F.weight_inputs(np.array([61.5, np.nan]), 2).tolist() == [[61.5, 1.0], [F.WEIGHT_DEFAULT_KG, 0.0]]
+
+
+def test_a_model_trained_without_the_weight_input_is_not_loaded(tmp_path):
+    with pytest.raises(ModelMissing, match="weight input"):
+        stub_model(tmp_path, weight_input=False)
