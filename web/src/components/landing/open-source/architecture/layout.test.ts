@@ -296,6 +296,37 @@ describe.each(LAYOUTS)("layout: %s", (_name, options) => {
   });
 });
 
+describe("names side by side", () => {
+  const WIDTHS = [
+    288, 320, 361, 390, 430, 520, 600, 680, 744, 834, 1024, 1198, 1440,
+  ];
+  it.each(WIDTHS)("never run into each other in a row, at %i px", (widthPx) => {
+    const layout = layoutNodes({ ...layoutFor(widthPx, 390), widthPx });
+    const rect = (id: string, label: string) => {
+      const p = layout.nodes[id];
+      return (
+        nameBox(layout, p, label) ?? {
+          minX: p.x - TILE.w / 2,
+          maxX: p.x + TILE.w / 2,
+          minZ: p.z + layout.tileD / 2,
+          maxZ: p.z + layout.tileD / 2 + 1,
+        }
+      );
+    };
+    let compared = 0;
+    for (let i = 0; i < NODES.length; i++)
+      for (let j = i + 1; j < NODES.length; j++) {
+        const a = rect(NODES[i].id, NODES[i].label);
+        const b = rect(NODES[j].id, NODES[j].label);
+        compared++;
+        expect(overlaps(a, b), `${NODES[i].label} and ${NODES[j].label}`).toBe(
+          false,
+        );
+      }
+    expect(compared).toBeGreaterThan(100);
+  });
+});
+
 describe("layout order", () => {
   it("runs the groups left to right in the wide layout", () => {
     const layout = layoutNodes({ kind: "wide" });

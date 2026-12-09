@@ -41,7 +41,7 @@ const PLATE_PAD = 0.5;
 /** Strip along the back of a plate inside the Cloud that carries its group name. */
 export const PLATE_LABEL = 1.0;
 /** Bands only: a lane under a group's caption, so arrows coming down into the band's first row pass under the name. */
-const BAND_LANE = 2.2;
+const BAND_LANE = 2.1;
 const ZONE_PAD = 0.55;
 /** Strip along the back of a zone that carries its name. */
 export const ZONE_LABEL = 0.95;
@@ -125,10 +125,20 @@ export function nodeBox(layout: Pick<Layout, "tileD">, p: Placed): Rect {
 /** A name's pill as drawn: 12 px semibold, 8 px either side, at most 124 px or 1.7 tiles wide (ArchitectureDiagram). */
 const NAME_CHAR_PX = 7.2;
 const NAME_PAD_PX = 16;
+/** Air kept between two names side by side, px. */
+const NAME_GAP_PX = 6;
+
+/** The widest a name may be drawn, px: the tile's width plus the lane beside it, and in the bands never past the next tile's name (it ends in an ellipsis). */
+export function nameMaxPx(kind: LayoutKind, tilePx: number): number {
+  const lane = Math.max(124, tilePx * 1.7);
+  if (kind === "wide") return lane;
+  const pitch = (tilePx * (TILE.w + BAND_COL_GAP)) / TILE.w;
+  return Math.min(lane, pitch - NAME_GAP_PX);
+}
 
 /** The ground a tile's name takes when it is wider than its tile, at the card's scale; null when it fits the tile. */
 export function nameBox(
-  layout: Pick<Layout, "tileD" | "pxPerUnit">,
+  layout: Pick<Layout, "kind" | "tileD" | "pxPerUnit">,
   p: Placed,
   label: string,
 ): Rect | null {
@@ -136,7 +146,7 @@ export function nameBox(
   if (!scale) return null;
   const tilePx = TILE.w * scale;
   const px = Math.min(
-    Math.max(124, tilePx * 1.7),
+    nameMaxPx(layout.kind, tilePx),
     label.length * NAME_CHAR_PX + NAME_PAD_PX,
   );
   if (px <= tilePx) return null;
@@ -1040,26 +1050,44 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
       }
     }
   };
-  // What a path costs in lanes other arrows (outside its own bundle) already hold: the same lane, and the lane beside.
-  const crowding = (link: ArchLink, cells: [number, number][]) => {
-    const { own } = ownOf(link);
+  // What a path costs in lanes other arrows (outside its own bundle) hold: lanes run the opposite way, the same way,
+  // and the lane beside.
+  const crowding = (link: ArchLink, points: Point[]) => {
+    const bundle = bundleOf.get(link.id)?.key;
+    let opposite = 0;
     let shared = 0;
-    let near = 0;
-    for (let k = 1; k < cells.length; k++) {
-      const [i1, j1] = cells[k];
-      const axis = cells[k - 1][1] === j1 ? 0 : 1;
-      const at = (i: number, j: number) =>
-        i < 0 || j < 0 || i >= grid.nx || j >= grid.nz
-          ? 0
-          : usage[(j * grid.nx + i) * 2 + axis] -
-            (own ? own[(j * grid.nx + i) * 2 + axis] : 0);
-      shared += at(i1, j1);
-      near +=
-        axis === 0
-          ? at(i1, j1 - 1) + at(i1, j1 + 1)
-          : at(i1 - 1, j1) + at(i1 + 1, j1);
+    let beside = 0;
+    for (const [id, other] of routes) {
+      if (id === link.id) continue;
+      if (bundle && other.bundle === bundle) continue;
+      for (let i = 1; i < points.length; i++)
+        for (let j = 1; j < other.points.length; j++) {
+          const a = [points[i - 1], points[i]] as const;
+          const b = [other.points[j - 1], other.points[j]] as const;
+          const axis = Math.abs(a[0][1] - a[1][1]) < 1e-9 ? 0 : 1;
+          if (axis !== (Math.abs(b[0][1] - b[1][1]) < 1e-9 ? 0 : 1)) continue;
+          const gap = Math.abs(a[0][1 - axis] - b[0][1 - axis]);
+          if (gap > 0.3) continue;
+          const lo = Math.max(
+            Math.min(a[0][axis], a[1][axis]),
+            Math.min(b[0][axis], b[1][axis]),
+          );
+          const hi = Math.min(
+            Math.max(a[0][axis], a[1][axis]),
+            Math.max(b[0][axis], b[1][axis]),
+          );
+          const length = Math.max(0, hi - lo);
+          if (gap < 1e-6) {
+            shared += length;
+            if (
+              Math.sign(a[1][axis] - a[0][axis]) !==
+              Math.sign(b[1][axis] - b[0][axis])
+            )
+              opposite += length;
+          } else beside += length;
+        }
     }
-    return [shared, near] as const;
+    return [opposite, shared, beside] as const;
   };
   const routeOne = (link: ArchLink) => {
     const s = sides.get(link.id)!;
@@ -1139,14 +1167,16 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
     for (const link of [...order].reverse()) {
       const before = walked.get(link.id);
       if (!before) continue;
+      const current = routes.get(link.id)!;
       paint(link, before, -1);
-      const [s0, n0] = crowding(link, before);
       const again = routeOne(link);
-      const [s1, n1] = crowding(link, again.cells);
-      const better = s1 < s0 || (s1 === s0 && n1 < n0);
-      const kept = better
-        ? again
-        : { cells: before, route: routes.get(link.id)! };
+      const was = crowding(link, current.points);
+      const now = crowding(link, again.route.points);
+      const better =
+        now[0] < was[0] ||
+        (now[0] === was[0] &&
+          (now[1] < was[1] || (now[1] === was[1] && now[2] < was[2])));
+      const kept = better ? again : { cells: before, route: current };
       paint(link, kept.cells, 1);
       if (better) {
         walked.set(link.id, again.cells);

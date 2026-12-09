@@ -17,6 +17,7 @@ import {
   cardHeight,
   layoutFor,
   layoutNodes,
+  nameMaxPx,
   openDepth,
   sectionProgress,
   type Layout,
@@ -268,7 +269,7 @@ export function ArchitectureDiagram() {
       // translate is no layout shift, as left and top were while the map follows the scroll.
       name.style.translate = `calc(${point.x.toFixed(1)}px - 50%) ${(point.y + 3).toFixed(1)}px`;
       // A name may take the tile's width plus the lane beside it.
-      name.style.maxWidth = `${Math.max(124, point.w * 1.7).toFixed(0)}px`;
+      name.style.maxWidth = `${nameMaxPx(modeRef.current, point.w).toFixed(0)}px`;
       // The tile's extent on screen, for the checks that nothing covers it.
       name.dataset.tileTop = point.top.toFixed(1);
       name.dataset.tileW = point.w.toFixed(1);
