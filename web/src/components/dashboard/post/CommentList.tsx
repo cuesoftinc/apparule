@@ -66,8 +66,8 @@ function Row({
       data-testid="post-comment"
       data-posting={posting || undefined}
       className={clsx(
-        "flex list-none items-start gap-2 py-1 pr-1",
-        reply ? "pl-14" : "pl-3",
+        "flex list-none items-start gap-2 py-1 pe-1",
+        reply ? "ps-14" : "ps-3",
         posting && "opacity-50",
       )}
     >
@@ -107,7 +107,7 @@ function Row({
             aria-label={`Reply to ${comment.author.username}`}
             onClick={onReply}
             disabled={posting}
-            className="-ml-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
+            className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
           >
             Reply
           </button>
@@ -116,7 +116,7 @@ function Row({
               type="button"
               aria-label={`Report ${comment.author.username}'s comment`}
               onClick={onReport}
-              className="-ml-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
+              className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
             >
               Report
             </button>

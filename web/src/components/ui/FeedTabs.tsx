@@ -70,7 +70,7 @@ export function FeedTabs<T extends string>({
             {selected ? (
               <span
                 aria-hidden
-                className="absolute left-1/2 bottom-1 h-0.5 w-5 -translate-x-1/2 rounded-pill bg-accent"
+                className="absolute start-1/2 bottom-1 h-0.5 w-5 -translate-x-1/2 rounded-pill bg-accent"
               />
             ) : null}
           </button>

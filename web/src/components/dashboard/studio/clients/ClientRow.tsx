@@ -27,7 +27,7 @@ export function ClientRow({ client }: { client: Client }) {
       data-testid="client-row"
       className={clsx(
         ROW,
-        "cursor-pointer text-left transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
+        "cursor-pointer text-start transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
       )}
     >
       <span

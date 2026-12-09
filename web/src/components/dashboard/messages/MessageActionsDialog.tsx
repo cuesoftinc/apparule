@@ -82,7 +82,7 @@ function otherMessages(anchor: Rect): Rect[] {
 }
 
 const ROW =
-  "flex h-12 w-full items-center gap-3 px-4 text-left text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+  "flex h-12 w-full items-center gap-3 px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
 export function MessageActionsDialog({
   target,
@@ -170,8 +170,8 @@ export function MessageActionsDialog({
                   className={clsx(
                     "pointer-events-none fixed max-w-[260px] px-3.5 py-2.5 text-body",
                     mine
-                      ? "rounded-[20px] rounded-br-[4px] bg-accent text-on-accent"
-                      : "rounded-[20px] rounded-bl-[4px] bg-border text-text",
+                      ? "rounded-[20px] rounded-ee-[4px] bg-accent text-on-accent"
+                      : "rounded-[20px] rounded-es-[4px] bg-border text-text",
                   )}
                 >
                   <span className="block max-w-[232px] whitespace-pre-wrap break-words">
@@ -181,7 +181,7 @@ export function MessageActionsDialog({
               ) : null}
             </>
           ) : null}
-          <div className="fixed left-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[24px] bg-bg-elev py-2 shadow-lg">
+          <div className="fixed start-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[24px] bg-bg-elev py-2 shadow-lg">
             <RadixDialog.Title className="px-4 pb-1 pt-2 text-center font-display text-body-lg font-bold text-text">
               Message
             </RadixDialog.Title>

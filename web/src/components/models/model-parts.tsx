@@ -102,7 +102,7 @@ export function PortfolioTile({
     { month: "short", year: "numeric" },
   );
   const shape = clsx(
-    "relative block w-full overflow-hidden bg-border/30 text-left",
+    "relative block w-full overflow-hidden bg-border/30 text-start",
     TILE_ASPECT,
   );
   const body = (
@@ -116,7 +116,7 @@ export function PortfolioTile({
           className="object-cover"
         />
       ) : null}
-      <span className="absolute left-2 top-2 rounded-pill bg-black/55 px-2.5 py-1 text-micro font-semibold text-white">
+      <span className="absolute start-2 top-2 rounded-pill bg-black/55 px-2.5 py-1 text-micro font-semibold text-white">
         {KIND_LABEL[item.kind]}
       </span>
       <span className={SCRIM}>
@@ -152,7 +152,7 @@ export function PortfolioTile({
           type="button"
           aria-label={`Remove ${item.title}`}
           onClick={onRemove}
-          className="absolute right-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-black/55 text-white transition-colors duration-120 ease-standard hover:bg-black/70 active:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+          className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-black/55 text-white transition-colors duration-120 ease-standard hover:bg-black/70 active:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
         >
           <X size={18} aria-hidden />
         </button>
@@ -185,7 +185,7 @@ export function ModelChipLink({
     <Link
       href={modelHref(username)}
       data-testid="model-chip"
-      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-pill bg-accent-tint pl-1 pr-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-pill bg-accent-tint ps-1 pe-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
     >
       <Avatar size={32} src={avatarUrl} name={name} className="size-6" />
       {name}

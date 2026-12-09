@@ -176,7 +176,7 @@ export function ChatPane({ id }: { id: string }) {
     body = (
       <>
         {/* the way back stays while the thread loads; the rest is skeleton */}
-        <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border pl-1 pr-2 min-[880px]:gap-2 min-[880px]:pl-4">
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border ps-1 pe-2 min-[880px]:gap-2 min-[880px]:ps-4">
           <RoundButton
             label="Back"
             className={MESSAGES_FRAME.backToInbox}
@@ -206,7 +206,7 @@ export function ChatPane({ id }: { id: string }) {
         {/* the bar holds only the way back, so it goes where the arrow goes */}
         <header
           className={clsx(
-            "flex h-14 shrink-0 items-center border-b border-border pl-1",
+            "flex h-14 shrink-0 items-center border-b border-border ps-1",
             MESSAGES_FRAME.backToInbox,
           )}
         >
@@ -246,7 +246,7 @@ export function ChatPane({ id }: { id: string }) {
             aria-label="Messages"
             aria-live="polite"
             className={clsx(
-              "flex min-h-0 flex-1 flex-col overflow-y-auto pr-2",
+              "flex min-h-0 flex-1 flex-col overflow-y-auto pe-2",
               conversation.request_sent && "justify-end",
             )}
           >
@@ -366,7 +366,7 @@ export function ChatPane({ id }: { id: string }) {
       {infoOpen ? (
         <aside
           aria-label="Group"
-          className="flex min-w-0 flex-1 flex-col border-border xl:w-[360px] xl:flex-none xl:border-l"
+          className="flex min-w-0 flex-1 flex-col border-border xl:w-[360px] xl:flex-none xl:border-s"
         >
           <GroupInfoPanel
             conversation={conversation}

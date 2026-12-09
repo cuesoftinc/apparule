@@ -87,7 +87,7 @@ export function PoseDropzone({
           aria-label={`Remove ${label.toLowerCase()}`}
           disabled={disabled}
           onClick={onRemove}
-          className="absolute right-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-scrim/60 text-on-accent transition-colors duration-120 ease-standard hover:bg-scrim/80 active:bg-scrim disabled:cursor-not-allowed motion-reduce:transition-none"
+          className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-scrim/60 text-on-accent transition-colors duration-120 ease-standard hover:bg-scrim/80 active:bg-scrim disabled:cursor-not-allowed motion-reduce:transition-none"
         >
           <X size={18} aria-hidden />
         </button>

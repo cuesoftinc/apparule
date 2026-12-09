@@ -52,7 +52,7 @@ export function AppBar({
           aria-label="Back"
           onClick={onBack}
           className={clsx(
-            "-ml-2 grid size-11 place-items-center rounded-pill",
+            "-ms-2 grid size-11 place-items-center rounded-pill",
             "transition-colors duration-120 ease-standard motion-reduce:transition-none",
             kind === "over-media" ? "hover:bg-white/10" : "hover:bg-border/30",
           )}
@@ -78,7 +78,7 @@ export function AppBar({
         </div>
       )}
       {trailing ? (
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ms-auto flex shrink-0 items-center gap-1">
           {trailing}
         </div>
       ) : null}

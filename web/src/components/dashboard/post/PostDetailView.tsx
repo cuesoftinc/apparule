@@ -101,7 +101,7 @@ function PageBar({
       >
         <ChevronLeft size={24} />
       </button>
-      <h2 className="flex-1 pr-11 text-center font-display text-body-lg font-bold text-text">
+      <h2 className="flex-1 pe-11 text-center font-display text-body-lg font-bold text-text">
         Post
       </h2>
     </div>
@@ -119,7 +119,7 @@ function DialogBar({
   return (
     <div
       className={clsx(
-        "h-16 items-center gap-2 border-b border-border pl-4 pr-3 lg:h-[88px] lg:pt-6",
+        "h-16 items-center gap-2 border-b border-border ps-4 pe-3 lg:h-[88px] lg:pt-6",
         className,
       )}
     >
@@ -160,7 +160,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
           <>
             <span
               data-testid="carousel-count"
-              className="tnum absolute right-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
+              className="tnum absolute end-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
             >
               {index + 1}/{media.length}
             </span>
@@ -169,7 +169,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
                 type="button"
                 aria-label="Previous image"
                 onClick={() => setSlide(index - 1)}
-                className="absolute left-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                className="absolute start-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronLeft size={18} />
               </button>
@@ -179,7 +179,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
                 type="button"
                 aria-label="Next image"
                 onClick={() => setSlide(index + 1)}
-                className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                className="absolute end-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronRight size={18} />
               </button>
@@ -459,7 +459,7 @@ export function PostDetailView({
 
       <header
         className={clsx(
-          "flex items-center gap-2 py-0.5 pl-3 pr-1",
+          "flex items-center gap-2 py-0.5 ps-3 pe-1",
           PLACE[variant].head,
         )}
       >
@@ -503,7 +503,7 @@ export function PostDetailView({
           // the picture sits on the middle of its pane, never top-pinned
           // over an empty band
           variant === "dialog" &&
-            "lg:flex lg:items-center lg:self-stretch lg:border-r lg:border-border lg:bg-raised",
+            "lg:flex lg:items-center lg:self-stretch lg:border-e lg:border-border lg:bg-raised",
         )}
       />
 
@@ -572,7 +572,7 @@ export function PostDetailView({
               type="button"
               data-testid="detail-request-cta"
               onClick={() => onRequest(post)}
-              className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className="ms-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
               Request This Outfit
             </button>

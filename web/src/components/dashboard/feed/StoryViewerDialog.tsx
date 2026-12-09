@@ -315,13 +315,13 @@ function ViewerBody({
               type="button"
               aria-label="Previous story"
               onClick={prev}
-              className="absolute inset-y-24 left-0 z-10 w-1/3 cursor-pointer"
+              className="absolute inset-y-24 start-0 z-10 w-1/3 cursor-pointer"
             />
             <button
               type="button"
               aria-label="Next story"
               onClick={next}
-              className="absolute inset-y-24 right-0 z-10 w-2/3 cursor-pointer"
+              className="absolute inset-y-24 end-0 z-10 w-2/3 cursor-pointer"
             />
 
             <Segments
@@ -472,7 +472,7 @@ function ViewerBody({
               type="button"
               onClick={() => setViewersOpen(true)}
               className={clsx(
-                "flex cursor-pointer items-center gap-3 text-left text-on-media",
+                "flex cursor-pointer items-center gap-3 text-start text-on-media",
                 "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-16 max-md:bg-immersive max-md:px-4",
                 "md:mt-3 md:w-[calc(var(--card-h)*0.5625)]",
               )}
@@ -551,7 +551,7 @@ function ViewerBody({
 
       {status === "error" || status === "unavailable" ? (
         <div
-          className="absolute left-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
+          className="absolute start-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
           aria-hidden
         >
           <Segments count={5} current={2} progress={0.25} reduced floating />
@@ -563,7 +563,7 @@ function ViewerBody({
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="absolute right-6 top-6 z-30 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media-soft transition-colors duration-120 ease-standard hover:bg-on-media/10 hover:text-on-media active:bg-on-media/20 motion-reduce:transition-none"
+          className="absolute end-6 top-6 z-30 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media-soft transition-colors duration-120 ease-standard hover:bg-on-media/10 hover:text-on-media active:bg-on-media/20 motion-reduce:transition-none"
         >
           <X size={24} aria-hidden />
         </button>
@@ -701,8 +701,8 @@ function SideCard({
         "absolute top-1/2 hidden -translate-y-1/2 cursor-pointer overflow-hidden rounded-card opacity-60 transition-opacity duration-120 ease-standard hover:opacity-80 motion-reduce:transition-none md:block",
         "h-[calc(var(--card-h)*0.77)] w-[calc(var(--card-h)*0.77*0.5625)]",
         side === "left"
-          ? "right-[calc(50%+var(--card-h)*0.5625/2+48px)]"
-          : "left-[calc(50%+var(--card-h)*0.5625/2+48px)]",
+          ? "end-[calc(50%+var(--card-h)*0.5625/2+48px)]"
+          : "start-[calc(50%+var(--card-h)*0.5625/2+48px)]",
       )}
     >
       <Image src={url} alt="" fill sizes="320px" className="object-cover" />
@@ -723,12 +723,12 @@ function StoryMenu({
   onReport: () => void;
 }) {
   const item =
-    "flex h-11 w-full cursor-pointer items-center px-4 text-left text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+    "flex h-11 w-full cursor-pointer items-center px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
   return (
     <div
       role="menu"
       aria-label="Story options"
-      className="absolute right-4 top-16 z-30 w-56 overflow-hidden rounded-card bg-bg text-text shadow-lg"
+      className="absolute end-4 top-16 z-30 w-56 overflow-hidden rounded-card bg-bg text-text shadow-lg"
     >
       {isOwn ? (
         <button

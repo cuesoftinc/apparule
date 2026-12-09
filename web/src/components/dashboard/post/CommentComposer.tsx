@@ -85,7 +85,7 @@ export function CommentComposer({
       ) : null}
       <form
         onSubmit={submit}
-        className="flex h-16 items-center gap-2 pl-4 pr-2"
+        className="flex h-16 items-center gap-2 ps-4 pe-2"
       >
         {me?.avatar_url ? (
           <Avatar size={32} name={me.username} src={me.avatar_url} />

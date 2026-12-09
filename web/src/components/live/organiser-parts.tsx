@@ -134,10 +134,10 @@ export function EventTile({
         iso={event.starts_at}
         timeZone={event.timezone}
         tone="card"
-        className="absolute left-2.5 top-2.5"
+        className="absolute start-2.5 top-2.5"
       />
       {badge ? (
-        <span className="absolute right-2.5 top-2.5">
+        <span className="absolute end-2.5 top-2.5">
           <StatusBadge label={badge} />
         </span>
       ) : null}

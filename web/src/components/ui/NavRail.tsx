@@ -215,11 +215,11 @@ export function NavRail({
       onFocus={hoverExpand ? onFocus : undefined}
       onBlur={hoverExpand ? onBlur : undefined}
       className={clsx(
-        "flex flex-col gap-1 border-r border-border bg-bg px-3 pb-4 pt-5",
+        "flex flex-col gap-1 border-e border-border bg-bg px-3 pb-4 pt-5",
         expanded ? "w-[244px]" : "w-[72px]",
         hoverExpand
           ? clsx(
-              "absolute inset-y-0 left-0 z-40 overflow-x-clip transition-[width,box-shadow] duration-120 ease-standard motion-reduce:transition-none",
+              "absolute inset-y-0 start-0 z-40 overflow-x-clip transition-[width,box-shadow] duration-120 ease-standard motion-reduce:transition-none",
               expanded && "shadow-[8px_0_24px_rgba(0,0,0,0.08)]",
             )
           : "h-full",
@@ -228,13 +228,13 @@ export function NavRail({
     >
       {/* The mark keeps one box in both states; the lettering beside it
           fades in, so opening the rail never moves the logo. */}
-      <div className="flex h-16 shrink-0 items-center pb-6 pt-2 pl-2">
+      <div className="flex h-16 shrink-0 items-center pb-6 pt-2 ps-2">
         <span data-testid="rail-mark" className="relative block size-8">
           <BrandMark className="block size-8" />
           {hoverExpand || expanded ? (
             <BrandLetters
               className={clsx(
-                "pointer-events-none absolute left-[35.56px] top-[-2.47px] block h-[36.25px] w-auto max-w-none",
+                "pointer-events-none absolute start-[35.56px] top-[-2.47px] block h-[36.25px] w-auto max-w-none",
                 "transition-opacity duration-120 ease-standard motion-reduce:transition-none",
                 expanded ? "opacity-100" : "opacity-0",
               )}
@@ -272,7 +272,7 @@ export function NavRail({
               <ThemeIcon size={24} />
             </span>
             {expanded ? (
-              <span className="flex-1 truncate text-left">Appearance</span>
+              <span className="flex-1 truncate text-start">Appearance</span>
             ) : null}
           </button>
         </li>
@@ -339,7 +339,7 @@ export function NavRailItem({
         {item.badge ? (
           <span
             data-testid="nav-badge"
-            className="tnum absolute -right-2 -top-1.5 grid min-w-4 place-items-center rounded-pill bg-like px-1 text-[10px] font-semibold leading-4 text-on-accent"
+            className="tnum absolute -end-2 -top-1.5 grid min-w-4 place-items-center rounded-pill bg-like px-1 text-[10px] font-semibold leading-4 text-on-accent"
           >
             {item.badge}
           </span>
@@ -347,12 +347,12 @@ export function NavRailItem({
         {item.dot && !expanded ? (
           <span
             data-testid="nav-dot"
-            className="absolute -right-0.5 -top-0.5 size-2 rounded-pill bg-accent"
+            className="absolute -end-0.5 -top-0.5 size-2 rounded-pill bg-accent"
           />
         ) : null}
       </span>
       {expanded ? (
-        <span className="flex-1 truncate text-left">{item.label}</span>
+        <span className="flex-1 truncate text-start">{item.label}</span>
       ) : null}
       {item.dot && expanded ? (
         <span

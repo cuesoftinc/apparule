@@ -13,7 +13,7 @@ import {
 import { weightRangeText } from "@/lib/weight";
 
 const UNDERLINE =
-  "peer h-12 w-full bg-transparent pr-10 text-body-lg text-text outline-none placeholder:text-text-2 focus-visible:outline-none";
+  "peer h-12 w-full bg-transparent pe-10 text-body-lg text-text outline-none placeholder:text-text-2 focus-visible:outline-none";
 
 /** The underline under a field: hairline, accent on focus, error when invalid. */
 function underlineClass(invalid: boolean) {
@@ -73,7 +73,7 @@ export function UnderlineField({
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-body text-text-2"
+          className="pointer-events-none absolute end-0 top-1/2 -translate-y-1/2 text-body text-text-2"
         >
           {unit}
         </span>

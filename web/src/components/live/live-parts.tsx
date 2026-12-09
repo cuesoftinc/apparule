@@ -85,7 +85,7 @@ export function SectionHead({
   ) : null;
   // From 744 the link's padding bleeds, so its label ends on the content edge.
   const classes =
-    "cursor-pointer rounded-card px-1 py-0.5 md:-mr-1 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
+    "cursor-pointer rounded-card px-1 py-0.5 md:-me-1 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
     <div className={SECTION_HEAD}>
       <h2 className="text-body font-medium text-text md:font-display md:text-title md:font-semibold">
@@ -369,7 +369,7 @@ export function EventCard({
           iso={event.starts_at}
           timeZone={event.timezone}
           tone="card"
-          className="absolute left-3 top-3"
+          className="absolute start-3 top-3"
         />
       </Link>
       <Link

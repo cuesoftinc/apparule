@@ -69,7 +69,7 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
     bar();
     const nav = screen.getByRole("navigation", { name: "Tabs" });
     expect(nav.className).toContain("w-[358px]");
-    expect(nav.className).toContain("left-1/2");
+    expect(nav.className).toContain("start-1/2");
     expect(nav.className).not.toContain("inset-x");
   });
 });

@@ -108,7 +108,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
         campaign={campaign}
         href={`${ADS_HOME}/${campaign.id}`}
         metaOverride={meta}
-        className="hidden px-0 md:-ml-3 md:flex"
+        className="hidden px-0 md:-ms-3 md:flex"
       />
       <div className="mt-2 flex items-center justify-center gap-3 md:hidden">
         <CampaignThumb src={campaign.creative.media_url} alt="" />

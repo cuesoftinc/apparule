@@ -144,7 +144,7 @@ export function AttendeesScreen({ id }: { id: string }) {
             />
           </div>
           {state.status === "ready" && !empty ? (
-            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1">
+            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
               <Search size={18} className="shrink-0 text-text-2" aria-hidden />
               <input
                 type="text"

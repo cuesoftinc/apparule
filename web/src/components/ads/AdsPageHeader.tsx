@@ -50,7 +50,7 @@ export function AdsPageHeader({
         href={backHref}
         aria-label={backLabel}
         className={clsx(
-          "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ml-4",
+          "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ms-4",
           hideBackFrom === "md" && "md:hidden",
           hideBackFrom === "split" && "min-[880px]:hidden",
         )}

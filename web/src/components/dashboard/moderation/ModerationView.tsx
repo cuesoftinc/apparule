@@ -46,7 +46,7 @@ function ReportPaneHeader() {
       <Link
         href={MODERATION_HOME}
         aria-label="Back to reports"
-        className="absolute left-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ml-4 min-[880px]:hidden"
+        className="absolute start-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ms-4 min-[880px]:hidden"
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>
@@ -171,7 +171,7 @@ export function ModerationView() {
             className={clsx(
               // The rows' 16 px inset bleeds past the content edge, so their
               // glyphs line up with the title and the tabs.
-              "w-full shrink-0 md:-mx-4 md:mt-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
+              "w-full shrink-0 md:-mx-4 md:mt-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ms-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
               alone ? "hidden" : "block",
             )}
           >
@@ -184,7 +184,7 @@ export function ModerationView() {
           <div
             data-testid="moderation-report-pane"
             className={clsx(
-              "min-w-0 flex-1 md:-mx-4 min-[880px]:ml-0 min-[880px]:-mr-4 min-[880px]:flex min-[880px]:flex-col min-[880px]:overflow-y-auto",
+              "min-w-0 flex-1 md:-mx-4 min-[880px]:ms-0 min-[880px]:-me-4 min-[880px]:flex min-[880px]:flex-col min-[880px]:overflow-y-auto",
               alone ? "block" : "hidden",
             )}
           >

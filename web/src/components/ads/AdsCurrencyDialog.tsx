@@ -46,7 +46,7 @@ export function AdsCurrencyDialog({
       centered
     >
       <div className="flex flex-col gap-2">
-        <div className="flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1">
+        <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
           <Search size={18} className="shrink-0 text-text-2" aria-hidden />
           <input
             type="text"
@@ -82,7 +82,7 @@ export function AdsCurrencyDialog({
                     setQuery("");
                     onOpenChange(false);
                   }}
-                  className="flex min-h-[64px] cursor-pointer items-center gap-3 border-b border-border text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                  className="flex min-h-[64px] cursor-pointer items-center gap-3 border-b border-border text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                 >
                   <span
                     aria-hidden

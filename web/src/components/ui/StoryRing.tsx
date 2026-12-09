@@ -114,12 +114,12 @@ export function StoryRing({
         )}
       </span>
       {kind === "live" ? (
-        <LiveBadge className="absolute -bottom-1 left-1/2 -translate-x-1/2" />
+        <LiveBadge className="absolute -bottom-1 start-1/2 -translate-x-1/2" />
       ) : null}
       {kind === "own-add" ? (
         <span
           aria-hidden
-          className="absolute bottom-0 right-0 grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-text text-bg"
+          className="absolute bottom-0 end-0 grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-text text-bg"
         >
           <Plus size={12} strokeWidth={2.5} />
         </span>

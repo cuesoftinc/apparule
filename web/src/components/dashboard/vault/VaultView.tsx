@@ -280,7 +280,7 @@ export function VaultView({
       <PageHeader
         title={measure ? "Measure" : "Vault"}
         hideOnPhone
-        actions={<VaultHelpLink className="-mr-2" />}
+        actions={<VaultHelpLink className="-me-2" />}
       />
     </>
   );
@@ -380,7 +380,7 @@ export function VaultView({
               }}
             />
             {swavesText ? (
-              <div className="flex flex-wrap items-center gap-x-2 self-start md:-ml-4">
+              <div className="flex flex-wrap items-center gap-x-2 self-start md:-ms-4">
                 <Button
                   kind="link"
                   data-testid="vault-copy-swaves"
@@ -439,7 +439,7 @@ export function VaultView({
                         aria-pressed={
                           (viewId ?? complete[0]?.id) === session.id
                         }
-                        className="flex min-h-[46px] w-full cursor-pointer flex-col items-start gap-0.5 px-1 py-2 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+                        className="flex min-h-[46px] w-full cursor-pointer flex-col items-start gap-0.5 px-1 py-2 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
                       >
                         <span className="text-body text-text">
                           {new Date(session.created_at).toLocaleDateString(

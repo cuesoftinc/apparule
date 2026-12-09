@@ -51,14 +51,14 @@ function PanelHeader({ onBack }: { onBack: () => void }) {
       <span className="flex w-20 items-center">
         <RoundButton
           label="Back to chat"
-          className="-ml-3 xl:hidden"
+          className="-ms-3 xl:hidden"
           onClick={onBack}
         >
           <ChevronLeft size={24} aria-hidden />
         </RoundButton>
         <RoundButton
           label="Close Group Info"
-          className="-ml-3 max-xl:hidden"
+          className="-ms-3 max-xl:hidden"
           onClick={onBack}
         >
           <X size={22} aria-hidden />
@@ -73,7 +73,7 @@ function PanelHeader({ onBack }: { onBack: () => void }) {
 }
 
 const ITEM =
-  "flex h-12 w-full items-center gap-3 px-4 text-left text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+  "flex h-12 w-full items-center gap-3 px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
 export function GroupInfoPanel({
   conversation,
@@ -186,7 +186,7 @@ export function GroupInfoPanel({
         <div className="flex flex-col items-center gap-1 pb-4 pt-3">
           <span className="relative size-24" data-lead="group">
             {faces[0] ? (
-              <span className="absolute left-0 top-0">
+              <span className="absolute start-0 top-0">
                 <Face
                   src={faces[0].account.avatar_url}
                   name={faces[0].account.display_name}
@@ -195,7 +195,7 @@ export function GroupInfoPanel({
               </span>
             ) : null}
             {faces[1] ? (
-              <span className="absolute left-8 top-8">
+              <span className="absolute start-8 top-8">
                 <Face
                   src={faces[1].account.avatar_url}
                   name={faces[1].account.display_name}
@@ -219,7 +219,7 @@ export function GroupInfoPanel({
             Add People
           </button>
         ) : null}
-        <div className="flex items-center pr-4">
+        <div className="flex items-center pe-4">
           <span className="flex h-12 flex-1 items-center gap-3 px-4 text-body text-text">
             <Bell size={20} aria-hidden />
             Mute Notifications
@@ -305,7 +305,7 @@ export function GroupInfoPanel({
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
           <RadixDialog.Content
             aria-describedby={undefined}
-            className="fixed left-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-[24px] bg-bg-elev p-6 shadow-lg"
+            className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-[24px] bg-bg-elev p-6 shadow-lg"
           >
             <RadixDialog.Title className="font-display text-body-lg font-bold text-text">
               Leave this group?

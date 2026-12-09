@@ -41,9 +41,9 @@ export function Switch({
     >
       <RadixSwitch.Thumb
         className={clsx(
-          "block size-5 translate-x-0.5 rounded-pill bg-bg-elev shadow-sm",
+          "block size-5 translate-x-0.5 rtl:-translate-x-0.5 rounded-pill bg-bg-elev shadow-sm",
           "transition-transform duration-200 ease-standard motion-reduce:transition-none",
-          "data-[state=checked]:translate-x-[22px]",
+          "data-[state=checked]:translate-x-[22px] rtl:data-[state=checked]:-translate-x-[22px]",
         )}
       />
     </RadixSwitch.Root>

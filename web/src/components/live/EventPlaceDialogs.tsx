@@ -145,7 +145,7 @@ export function FashionWeekDialog({
                 onSelect(row.slug);
                 onOpenChange(false);
               }}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-card px-2 py-3 text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className="flex w-full cursor-pointer items-center gap-3 rounded-card px-2 py-3 text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
               <span
                 aria-hidden

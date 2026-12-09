@@ -62,7 +62,7 @@ export function ComparisonTable({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-body">
           <thead>
-            <tr className="border-b border-border text-left">
+            <tr className="border-b border-border text-start">
               {/* Figma master: Feature reads Caption/13 Semi Bold in text-2 */}
               <th className="h-25 px-6 text-caption font-semibold text-text-2">
                 Feature
@@ -70,7 +70,7 @@ export function ComparisonTable({
               <th className="h-25 w-35 text-center text-body-lg font-semibold text-text">
                 Cloud
               </th>
-              <th className="h-25 w-35 px-6 pl-0 text-center text-body-lg font-semibold text-text">
+              <th className="h-25 w-35 px-6 ps-0 text-center text-body-lg font-semibold text-text">
                 Self-host
               </th>
             </tr>
@@ -82,7 +82,7 @@ export function ComparisonTable({
                 <td className="h-25 text-center">
                   <Cell value={row.cloud} />
                 </td>
-                <td className="h-25 px-6 pl-0 text-center">
+                <td className="h-25 px-6 ps-0 text-center">
                   <Cell value={row.oss} />
                 </td>
               </tr>
@@ -94,7 +94,7 @@ export function ComparisonTable({
                   Start on Cloud
                 </Button>
               </td>
-              <td className="h-25 px-6 pl-0 text-center">
+              <td className="h-25 px-6 ps-0 text-center">
                 <Button kind="quiet" size="sm" onClick={onSelfHost}>
                   Self-Host It
                 </Button>

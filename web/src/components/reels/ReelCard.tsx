@@ -238,7 +238,7 @@ export function ReelCard({
           </button>
         ) : null}
         {sponsored ? (
-          <span className="absolute left-3 top-1/2 inline-flex h-7 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media">
+          <span className="absolute start-3 top-1/2 inline-flex h-7 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media">
             <Megaphone size={12} />
             Sponsored
           </span>
@@ -248,7 +248,7 @@ export function ReelCard({
           aria-label={muted ? "Sound off" : "Sound on"}
           aria-pressed={!muted}
           onClick={() => setMuted((m) => !m)}
-          className="absolute bottom-3 right-3 grid size-11 place-items-center rounded-pill text-on-media transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors hover:after:bg-immersive/80"
+          className="absolute bottom-3 end-3 grid size-11 place-items-center rounded-pill text-on-media transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors hover:after:bg-immersive/80"
         >
           <span className="relative z-10">
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}

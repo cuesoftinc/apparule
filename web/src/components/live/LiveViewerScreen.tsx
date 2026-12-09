@@ -288,7 +288,7 @@ function LiveRoom({
           onClose={onClose}
         />
         {reconnecting ? <RoomBanner>Reconnecting…</RoomBanner> : null}
-        <div className="absolute right-4 top-[76px] z-20 flex flex-col gap-2">
+        <div className="absolute end-4 top-[76px] z-20 flex flex-col gap-2">
           {REACTIONS.map((r) => (
             <button
               key={r.kind}
@@ -308,7 +308,7 @@ function LiveRoom({
           <Link
             href={`/p/${look.post_id}`}
             data-testid="live-look"
-            className="absolute bottom-[258px] left-4 z-20 inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
+            className="absolute bottom-[258px] start-4 z-20 inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
           >
             <Shirt size={16} aria-hidden />
             <span className="truncate">

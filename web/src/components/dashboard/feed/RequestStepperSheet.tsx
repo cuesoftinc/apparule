@@ -77,7 +77,7 @@ function ConfettiBurst() {
       {Array.from({ length: 12 }, (_, i) => (
         <span
           key={i}
-          className="absolute left-1/2 top-1/3 h-2 w-2 rounded-full"
+          className="absolute start-1/2 top-1/3 h-2 w-2 rounded-full"
           style={{
             background:
               i % 2 === 0 ? "var(--ap-accent-start)" : "var(--ap-accent-end)",

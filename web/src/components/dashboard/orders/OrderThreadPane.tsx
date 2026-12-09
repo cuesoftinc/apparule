@@ -158,7 +158,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           type="button"
           onClick={toOrder}
           aria-label="Back to order"
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ml-4 md:-mr-1"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ms-4 md:-me-1"
         >
           <ChevronLeft size={24} aria-hidden />
         </button>
@@ -188,7 +188,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             <button
               type="button"
               aria-label="Order options"
-              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-mr-2"
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-me-2"
             >
               <MoreHorizontal size={24} aria-hidden />
             </button>
@@ -313,7 +313,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         <label htmlFor="thread-draft" className="sr-only">
           Message {counterparty}
         </label>
-        <div className="flex h-12 flex-1 items-center rounded-pill border border-border pl-5 pr-1.5 transition-colors duration-120 ease-standard focus-within:border-accent motion-reduce:transition-none">
+        <div className="flex h-12 flex-1 items-center rounded-pill border border-border ps-5 pe-1.5 transition-colors duration-120 ease-standard focus-within:border-accent motion-reduce:transition-none">
           <input
             id="thread-draft"
             placeholder="Message"

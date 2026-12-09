@@ -141,7 +141,7 @@ export function StoryEditScreen({
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="absolute left-3 top-3 z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none md:left-[calc(50%-231px+8px)]"
+          className="absolute start-3 top-3 z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none md:start-[calc(50%-231px+8px)]"
         >
           <X size={22} strokeWidth={1.8} aria-hidden />
         </button>
@@ -220,7 +220,7 @@ export function StoryEditScreen({
           aria-label="Close"
           onClick={onClose}
           className={clsx(
-            "absolute left-2 top-3 z-40 grid size-11 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard motion-reduce:transition-none",
+            "absolute start-2 top-3 z-40 grid size-11 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard motion-reduce:transition-none",
             shown
               ? "bg-immersive text-on-media hover:bg-scrim active:bg-scrim"
               : "text-text hover:bg-hover active:bg-pressed",
@@ -231,7 +231,7 @@ export function StoryEditScreen({
 
         {shown ? (
           <>
-            <div className="absolute right-3 top-[18px] z-20 flex flex-col gap-7">
+            <div className="absolute end-3 top-[18px] z-20 flex flex-col gap-7">
               <Tool
                 icon={Type}
                 label="Add text"

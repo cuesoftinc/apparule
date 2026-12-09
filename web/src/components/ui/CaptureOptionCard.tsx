@@ -51,7 +51,7 @@ export function CaptureOptionCard({
       data-mode={mode}
       onClick={onClick}
       className={clsx(
-        "flex items-center gap-4 rounded-card border border-border bg-bg-elev p-4 text-left",
+        "flex items-center gap-4 rounded-card border border-border bg-bg-elev p-4 text-start",
         "transition-transform duration-120 ease-standard active:scale-[0.99] hover:border-text-2/40",
         "motion-reduce:transition-none motion-reduce:active:scale-100",
         className,

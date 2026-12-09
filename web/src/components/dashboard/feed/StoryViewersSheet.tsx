@@ -46,12 +46,12 @@ export function StoryViewersSheet({
           className={clsx(
             "fixed z-[42] flex max-h-[85vh] w-full flex-col overflow-hidden bg-bg-elev text-text outline-none",
             "inset-x-0 bottom-0 rounded-t-card",
-            "md:inset-x-auto md:bottom-auto md:left-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[540px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card",
+            "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[540px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card",
           )}
         >
           <RadixDialog.Close
             aria-label="Close"
-            className="absolute right-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
             <X size={20} aria-hidden />
           </RadixDialog.Close>

@@ -152,7 +152,7 @@ export function MarketingNav({
             <StarBadgeLabel starCount={starCount} />
           </a>
         </div>
-        <div className="ml-auto hidden items-center gap-3 md:flex">
+        <div className="ms-auto hidden items-center gap-3 md:flex">
           {trailing}
           <Link
             href="/signin"
@@ -168,7 +168,7 @@ export function MarketingNav({
         {/* <md [Revised 2026-07-19 canon]: the bar keeps the Try Cloud CTA
             beside the hamburger; the text links collapse into the
             disclosure panel. */}
-        <div className="ml-auto flex items-center gap-2 md:hidden">
+        <div className="ms-auto flex items-center gap-2 md:hidden">
           <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
             Try Cloud
           </Button>

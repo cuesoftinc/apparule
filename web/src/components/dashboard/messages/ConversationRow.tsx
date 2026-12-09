@@ -37,7 +37,7 @@ function Lead({ item }: { item: InboxItem }) {
         </span>
         <span
           aria-hidden="true"
-          className="absolute left-[34px] top-[34px] grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-accent text-on-accent"
+          className="absolute start-[34px] top-[34px] grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-accent text-on-accent"
         >
           <ShoppingBag size={12} />
         </span>
@@ -48,14 +48,14 @@ function Lead({ item }: { item: InboxItem }) {
   if (item.kind === "group" && people.length >= 2) {
     return (
       <span data-lead="group" className="relative size-14 shrink-0">
-        <span className="absolute left-0 top-0">
+        <span className="absolute start-0 top-0">
           <Face
             src={people[0]!.avatar_url}
             name={people[0]!.display_name}
             size={38}
           />
         </span>
-        <span className="absolute left-[18px] top-[18px]">
+        <span className="absolute start-[18px] top-[18px]">
           <Face
             src={people[1]!.avatar_url}
             name={people[1]!.display_name}
@@ -99,7 +99,7 @@ export function ConversationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "flex h-[72px] w-full items-center gap-3 rounded-card px-4 py-2 text-left",
+        "flex h-[72px] w-full items-center gap-3 rounded-card px-4 py-2 text-start",
         "transition-colors duration-120 ease-standard motion-reduce:transition-none",
         selected ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
       )}

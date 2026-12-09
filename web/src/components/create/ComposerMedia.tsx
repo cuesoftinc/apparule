@@ -284,7 +284,7 @@ export const ComposerMedia = forwardRef<
                   aria-label={`Remove photo ${index + 1}`}
                   disabled={disabled}
                   onClick={() => onRemove(photo.localId)}
-                  className="absolute right-1 top-1 grid size-11 cursor-pointer place-items-center"
+                  className="absolute end-1 top-1 grid size-11 cursor-pointer place-items-center"
                 >
                   <span className="grid size-7 place-items-center rounded-pill bg-scrim/70 text-on-media transition-colors duration-120 ease-standard hover:bg-scrim motion-reduce:transition-none">
                     <X size={16} strokeWidth={2} aria-hidden />

@@ -139,7 +139,7 @@ export function MediaUploadTile({
       <img src={src} alt={altText ?? ""} className="size-full object-cover" />
       <span
         aria-hidden
-        className="absolute left-1 top-1 grid size-5 cursor-grab place-items-center rounded-card bg-black/40 text-white"
+        className="absolute start-1 top-1 grid size-5 cursor-grab place-items-center rounded-card bg-black/40 text-white"
       >
         <GripVertical size={12} />
       </span>
@@ -147,7 +147,7 @@ export function MediaUploadTile({
         type="button"
         aria-label="Remove image"
         onClick={onRemove}
-        className="absolute right-1 top-1 grid size-5 place-items-center rounded-pill bg-black/40 text-white hover:bg-black/60"
+        className="absolute end-1 top-1 grid size-5 place-items-center rounded-pill bg-black/40 text-white hover:bg-black/60"
       >
         <X size={12} />
       </button>
@@ -156,7 +156,7 @@ export function MediaUploadTile({
         onClick={onEditAlt}
         aria-label={altText ? "Edit alt text" : "Add alt text"}
         className={clsx(
-          "absolute bottom-1 left-1 flex items-center gap-1 rounded-pill px-1.5 py-0.5 text-micro font-semibold",
+          "absolute bottom-1 start-1 flex items-center gap-1 rounded-pill px-1.5 py-0.5 text-micro font-semibold",
           altText ? "bg-black/40 text-white" : "bg-warn text-on-accent",
         )}
       >

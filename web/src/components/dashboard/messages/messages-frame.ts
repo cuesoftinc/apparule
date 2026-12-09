@@ -10,7 +10,7 @@ export const MESSAGES_SPLIT = 880;
 
 export const MESSAGES_FRAME = {
   /** The inbox column beside an open pane, a hairline between them. */
-  list: "min-[880px]:w-[340px] min-[880px]:border-r min-[880px]:border-border xl:w-[400px]",
+  list: "min-[880px]:w-[340px] min-[880px]:border-e min-[880px]:border-border xl:w-[400px]",
   /** Top inset of every pane (inbox, chat, Group Info). */
   paneTop: "md:pt-4 lg:pt-6",
   /** The 56 px bar each pane opens with from 744. */

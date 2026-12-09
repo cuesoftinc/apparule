@@ -44,7 +44,7 @@ function FaqRow({
         onClick={onToggle}
         data-text-edge=""
         className={clsx(
-          "-mx-2 flex min-h-16 w-[calc(100%+16px)] cursor-pointer items-center justify-between gap-4 rounded-xl px-2 py-4 text-left",
+          "-mx-2 flex min-h-16 w-[calc(100%+16px)] cursor-pointer items-center justify-between gap-4 rounded-xl px-2 py-4 text-start",
           MOTION,
           STATE.ghost,
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ln-accent",

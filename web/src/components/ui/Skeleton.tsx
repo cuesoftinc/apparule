@@ -84,7 +84,7 @@ export function Skeleton({ kind = "line", className }: SkeletonProps) {
       aria-hidden="true"
       className={clsx("flex w-full max-w-[630px] flex-col", className)}
     >
-      <div className="flex items-center gap-3 py-1 pl-4">
+      <div className="flex items-center gap-3 py-1 ps-4">
         <Shimmer kind="avatar" className="size-8 shrink-0 rounded-pill" />
         <div className="flex flex-col gap-1.5">
           <Shimmer kind="line" className="h-2.5 w-32 rounded-pill" />

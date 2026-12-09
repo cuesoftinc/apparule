@@ -73,7 +73,7 @@ export function AuthFrame({
           style={heroFit}
           className="absolute h-auto max-w-none"
         />
-        <figcaption className="absolute bottom-6 left-6 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media lg:bottom-8 lg:left-8">
+        <figcaption className="absolute bottom-6 start-6 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media lg:bottom-8 lg:start-8">
           <Check size={14} strokeWidth={2.5} aria-hidden />
           {HERO.pill}
         </figcaption>

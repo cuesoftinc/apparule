@@ -192,7 +192,7 @@ export function NotificationsView() {
             aria-label="Notifications"
             data-testid="notifications-list"
             className={clsx(
-              "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:min-h-0 min-[880px]:overflow-y-auto",
+              "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ms-4 min-[880px]:min-h-0 min-[880px]:overflow-y-auto",
               paneless
                 ? "min-[880px]:w-[calc(100%+2rem)]"
                 : "min-[880px]:w-[calc(100%+1rem)]",
@@ -226,7 +226,7 @@ export function NotificationsView() {
           {paneless ? null : (
             <div
               data-testid="notifications-pane"
-              className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:-mr-4 min-[880px]:block min-[880px]:px-4"
+              className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:-me-4 min-[880px]:block min-[880px]:px-4"
             >
               {loading || !openPost ? (
                 <PostCard skeleton />

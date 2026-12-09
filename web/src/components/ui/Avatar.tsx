@@ -120,7 +120,7 @@ export function Avatar({
           data-testid="verified-badge"
           title="Verified designer"
           className={clsx(
-            "absolute bottom-0 right-0 grid place-items-center rounded-pill border-2 border-bg bg-accent-gradient text-on-accent",
+            "absolute bottom-0 end-0 grid place-items-center rounded-pill border-2 border-bg bg-accent-gradient text-on-accent",
             size >= 96 ? "size-7" : size >= 56 ? "size-5" : "size-3.5",
           )}
         >

@@ -42,7 +42,7 @@ export function RequestCard({
       ? formatMoney(amount, order.currency, { disambiguate })
       : null;
   const classes = clsx(
-    "@container flex w-full items-start gap-3 rounded-2xl bg-bg-elev p-4 text-left",
+    "@container flex w-full items-start gap-3 rounded-2xl bg-bg-elev p-4 text-start",
     "transition-colors duration-120 ease-standard motion-reduce:transition-none",
     href &&
       "cursor-pointer hover:bg-raised active:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",

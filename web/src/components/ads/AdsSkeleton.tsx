@@ -37,7 +37,7 @@ function RowBone({ className }: { className?: string }) {
   return (
     <div
       className={clsx(
-        "flex items-center gap-3.5 py-2 pl-3 pr-2 md:-mx-3",
+        "flex items-center gap-3.5 py-2 ps-3 pe-2 md:-mx-3",
         className,
       )}
     >

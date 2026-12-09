@@ -135,7 +135,7 @@ export function Composer({
                 type="button"
                 aria-label={`Remove photo ${i + 1}`}
                 onClick={() => removePhoto(i)}
-                className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-pill border border-border bg-bg text-text-2 hover:bg-hover active:bg-pressed"
+                className="absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-pill border border-border bg-bg text-text-2 hover:bg-hover active:bg-pressed"
               >
                 <X size={14} aria-hidden />
               </button>
@@ -158,7 +158,7 @@ export function Composer({
           submit();
         }}
         className={clsx(
-          "flex h-12 items-center gap-1.5 rounded-pill border border-border bg-bg pl-1.5 pr-1 backdrop-blur-[12px]",
+          "flex h-12 items-center gap-1.5 rounded-pill border border-border bg-bg ps-1.5 pe-1 backdrop-blur-[12px]",
           "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
           locked && "opacity-70",
         )}

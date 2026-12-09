@@ -146,7 +146,7 @@ export function PostCard({
             : ""}
         </p>
       ) : null}
-      <header className="flex items-center gap-2 py-0.5 pl-3 pr-1">
+      <header className="flex items-center gap-2 py-0.5 ps-3 pe-1">
         {authorHref ? (
           <Link
             href={authorHref}
@@ -210,7 +210,7 @@ export function PostCard({
         {sponsored ? (
           <span
             data-testid="sponsored-chip"
-            className="absolute bottom-4 left-4 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media"
+            className="absolute bottom-4 start-4 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media"
           >
             <Megaphone size={14} aria-hidden />
             Sponsored
@@ -220,7 +220,7 @@ export function PostCard({
           <>
             <span
               data-testid="carousel-count"
-              className="tnum absolute right-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
+              className="tnum absolute end-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
             >
               {slide + 1}/{media.length}
             </span>
@@ -232,7 +232,7 @@ export function PostCard({
                   e.stopPropagation();
                   setSlide((s) => s - 1);
                 }}
-                className="absolute left-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                className="absolute start-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -245,7 +245,7 @@ export function PostCard({
                   e.stopPropagation();
                   setSlide((s) => s + 1);
                 }}
-                className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronRight size={16} />
               </button>
@@ -310,7 +310,7 @@ export function PostCard({
           <button
             type="button"
             onClick={onRequest}
-            className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className="ms-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
             Request This Outfit
           </button>

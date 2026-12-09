@@ -58,7 +58,7 @@ export function PhoneTabBar({
   return (
     <nav
       aria-label="Tabs"
-      className="fixed bottom-3 left-1/2 z-20 flex h-16 w-[358px] max-w-[calc(100%-2rem)] -translate-x-1/2 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
+      className="fixed bottom-3 start-1/2 z-20 flex h-16 w-[358px] max-w-[calc(100%-2rem)] -translate-x-1/2 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
     >
       {TABS.filter((tab) => !hiddenKeys.includes(tab.key)).map((tab) => {
         const active = tab.key === activeKey;
@@ -131,7 +131,7 @@ export function PhoneHomeHeader({
           {unread ? (
             <span
               data-testid="bell-dot"
-              className="absolute right-2.5 top-2.5 size-2 rounded-pill bg-accent"
+              className="absolute end-2.5 top-2.5 size-2 rounded-pill bg-accent"
             />
           ) : null}
         </Link>
@@ -145,7 +145,7 @@ export function PhoneHomeHeader({
           {messagesUnread ? (
             <span
               data-testid="nav-dot"
-              className="absolute right-2.5 top-2.5 size-2 rounded-pill bg-accent"
+              className="absolute end-2.5 top-2.5 size-2 rounded-pill bg-accent"
             />
           ) : null}
         </Link>

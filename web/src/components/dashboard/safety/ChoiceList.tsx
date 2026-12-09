@@ -58,7 +58,7 @@ export function ChoiceList({
               }
             }}
             className={clsx(
-              "flex h-[53px] w-full cursor-pointer items-center gap-3 border-b border-border px-4 text-left",
+              "flex h-[53px] w-full cursor-pointer items-center gap-3 border-b border-border px-4 text-start",
               "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
             )}
           >

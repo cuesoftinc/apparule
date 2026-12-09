@@ -32,7 +32,7 @@ function Row({
       aria-checked={selected}
       onClick={onClick}
       className={clsx(
-        "flex h-16 w-full cursor-pointer items-center gap-3 rounded-card px-2 text-left transition-colors duration-120 ease-standard motion-reduce:transition-none",
+        "flex h-16 w-full cursor-pointer items-center gap-3 rounded-card px-2 text-start transition-colors duration-120 ease-standard motion-reduce:transition-none",
         "hover:bg-hover active:bg-pressed",
         selected && "bg-accent-tint",
       )}

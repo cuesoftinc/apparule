@@ -39,14 +39,14 @@ export function ChatHeader({
   const lead =
     group && people.length >= 2 ? (
       <span className="relative size-8 shrink-0" data-lead="group">
-        <span className="absolute left-0 top-0">
+        <span className="absolute start-0 top-0">
           <Face
             src={people[0]!.avatar_url}
             name={people[0]!.display_name}
             size={22}
           />
         </span>
-        <span className="absolute left-2.5 top-2.5">
+        <span className="absolute start-2.5 top-2.5">
           <Face
             src={people[1]!.avatar_url}
             name={people[1]!.display_name}
@@ -59,7 +59,7 @@ export function ChatHeader({
       <Face src={people[0]?.avatar_url} name={title} size={32} />
     );
   return (
-    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg pl-1 pr-2 backdrop-blur-[12px] min-[880px]:gap-2 min-[880px]:pl-4">
+    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg ps-1 pe-2 backdrop-blur-[12px] min-[880px]:gap-2 min-[880px]:ps-4">
       <RoundButton
         label="Back"
         className={MESSAGES_FRAME.backToInbox}
@@ -68,7 +68,7 @@ export function ChatHeader({
         <ChevronLeft size={24} aria-hidden />
       </RoundButton>
       {lead}
-      <div className="flex min-w-0 flex-1 flex-col pl-1">
+      <div className="flex min-w-0 flex-1 flex-col ps-1">
         <h2 className="truncate text-body font-semibold text-text">{title}</h2>
         <p className="truncate text-micro text-text-2">{status}</p>
       </div>
@@ -88,7 +88,7 @@ export function ChatHeader({
             <Link
               href={profileHref}
               role="menuitem"
-              className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body text-text hover:bg-border/30"
+              className="flex w-full items-center gap-3 px-4 py-2.5 text-start text-body text-text hover:bg-border/30"
             >
               <User size={18} aria-hidden className="shrink-0" />
               View Profile

@@ -102,7 +102,7 @@ function SectionHead({
 }) {
   // From 744 the link's padding bleeds, so it ends on the content edge.
   const link =
-    "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 md:-mr-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
+    "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 md:-me-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
     <div
       className={`flex h-12 items-center justify-between md:mt-4 md:h-auto md:min-h-10 md:pb-2 ${PAD}`}

@@ -62,7 +62,7 @@ export function VaultDialog({
             if (opener?.isConnected) opener.focus();
           }}
           className={clsx(
-            "fixed left-[calc(50%+var(--rail-half))] top-1/2 z-40 flex max-h-[calc(100dvh-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev shadow-lg",
+            "fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex max-h-[calc(100dvh-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev shadow-lg",
             WIDTH[size],
           )}
         >
@@ -72,16 +72,16 @@ export function VaultDialog({
                 type="button"
                 onClick={onBack}
                 aria-label="Back"
-                className={clsx(ICON_BUTTON, "-ml-1")}
+                className={clsx(ICON_BUTTON, "-ms-1")}
               >
                 <ChevronLeft size={24} aria-hidden />
               </button>
-              <RadixDialog.Title className="flex-1 pr-9 text-center text-body-lg font-semibold text-text">
+              <RadixDialog.Title className="flex-1 pe-9 text-center text-body-lg font-semibold text-text">
                 {title}
               </RadixDialog.Title>
             </header>
           ) : (
-            <header className="flex items-center gap-3 border-b border-border px-4 py-3 pl-4">
+            <header className="flex items-center gap-3 border-b border-border px-4 py-3 ps-4">
               <RadixDialog.Title className="flex-1 truncate text-body-lg font-semibold text-text">
                 {title}
               </RadixDialog.Title>

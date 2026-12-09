@@ -39,7 +39,7 @@ export function CommentRow({
       data-liked={comment.liked || undefined}
       className={clsx(
         "flex items-start gap-3 py-2",
-        replyIndent && "pl-11",
+        replyIndent && "ps-11",
         posting && "opacity-50",
         className,
       )}

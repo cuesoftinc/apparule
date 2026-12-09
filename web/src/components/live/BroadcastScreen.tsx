@@ -118,7 +118,7 @@ export function BroadcastScreen({ id }: { id: string }) {
             ) : null}
             <ul
               aria-label="Reactions"
-              className="absolute right-4 top-[168px] z-20 flex flex-col gap-2"
+              className="absolute end-4 top-[168px] z-20 flex flex-col gap-2"
             >
               {REACTIONS.map((r) => (
                 <li

@@ -75,7 +75,7 @@ export function PostingRow({
               <span
                 data-testid="posting-bar"
                 className={clsx(
-                  "absolute inset-y-0 left-0 rounded-pill bg-accent",
+                  "absolute inset-y-0 start-0 rounded-pill bg-accent",
                   (phase === "checking" || phase === "starting") &&
                     "w-[43%] animate-[checking_1.4s_ease-in-out_infinite] motion-reduce:animate-none",
                   phase === "uploading" &&

@@ -67,7 +67,7 @@ export function Chip({
             if (disabled) return;
             onRemove?.();
           }}
-          className="-mr-1 grid size-4 place-items-center rounded-pill text-text-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+          className="-me-1 grid size-4 place-items-center rounded-pill text-text-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
         >
           <X size={14} strokeWidth={2.5} />
         </button>

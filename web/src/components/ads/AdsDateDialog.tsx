@@ -98,8 +98,8 @@ function RangeCalendar({
               className={clsx(
                 "grid h-10 place-items-center",
                 inside && "bg-accent-tint",
-                isStart && end !== null && "rounded-l-pill bg-accent-tint",
-                isEnd && "rounded-r-pill bg-accent-tint",
+                isStart && end !== null && "rounded-s-pill bg-accent-tint",
+                isEnd && "rounded-e-pill bg-accent-tint",
               )}
             >
               <button

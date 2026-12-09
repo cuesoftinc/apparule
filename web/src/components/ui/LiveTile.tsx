@@ -78,7 +78,7 @@ export function LiveTile({
       ) : null}
       <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-b from-scrim/0 to-scrim" />
       {kind === "upcoming" ? (
-        <span className={clsx(CHIP, "absolute left-2 top-2 bg-scrim")}>
+        <span className={clsx(CHIP, "absolute start-2 top-2 bg-scrim")}>
           <CalendarDays size={12} aria-hidden />
           {startsLabel}
         </span>
@@ -86,7 +86,7 @@ export function LiveTile({
         <span
           className={clsx(
             CHIP,
-            "absolute left-2 top-2",
+            "absolute start-2 top-2",
             kind === "live" ? "bg-live" : "bg-scrim",
           )}
         >
@@ -95,12 +95,12 @@ export function LiveTile({
         </span>
       )}
       {kind !== "upcoming" && viewers !== undefined ? (
-        <span className={clsx(CHIP, "absolute right-2 top-2 bg-scrim")}>
+        <span className={clsx(CHIP, "absolute end-2 top-2 bg-scrim")}>
           <Eye size={14} aria-hidden />
           <span className="tnum">{formatCount(viewers)}</span>
         </span>
       ) : null}
-      <span className="absolute bottom-3 left-2.5 flex items-center gap-2">
+      <span className="absolute bottom-3 start-2.5 flex items-center gap-2">
         <Avatar size={32} name={hostName} src={hostAvatarUrl} />
         <span className="flex w-[112px] flex-col text-micro text-on-media">
           <span className="truncate font-semibold">{hostName}</span>

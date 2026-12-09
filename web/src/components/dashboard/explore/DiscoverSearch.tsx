@@ -61,7 +61,7 @@ export function DiscoverSearch({
         role="search"
         onSubmit={submit}
         className={clsx(
-          "flex h-11 items-center gap-2 rounded-[12px] border-2 bg-raised pl-3 pr-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
+          "flex h-11 items-center gap-2 rounded-[12px] border-2 bg-raised ps-3 pe-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
           "border-transparent focus-within:border-accent-start",
         )}
       >
@@ -89,7 +89,7 @@ export function DiscoverSearch({
             {filtersActive ? (
               <span
                 data-testid="filters-dot"
-                className="absolute right-1.5 top-1.5 size-2 rounded-pill bg-accent"
+                className="absolute end-1.5 top-1.5 size-2 rounded-pill bg-accent"
               />
             ) : null}
           </button>
@@ -116,7 +116,7 @@ export function DiscoverSearch({
                       onSubmit(term);
                       setOpen(false);
                     }}
-                    className="flex h-12 w-full cursor-pointer items-center gap-3 px-4 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                    className="flex h-12 w-full cursor-pointer items-center gap-3 px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                   >
                     <Icon size={20} className="shrink-0" aria-hidden />
                     <span className="truncate">{term}</span>

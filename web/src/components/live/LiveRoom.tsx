@@ -168,7 +168,7 @@ export function RoomComments({
       aria-live="polite"
       data-testid="live-comments"
       className={clsx(
-        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto md:right-auto md:w-[284px] md:[text-shadow:0_1px_2px_rgb(0_0_0/0.45)] [scrollbar-width:none]",
+        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto md:end-auto md:w-[284px] md:[text-shadow:0_1px_2px_rgb(0_0_0/0.45)] [scrollbar-width:none]",
         className,
       )}
     >
@@ -204,7 +204,7 @@ export function RoomComments({
                 type="button"
                 aria-label={`Report ${c.author.display_name}'s comment`}
                 onClick={report}
-                className="ml-auto grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100"
+                className="ms-auto grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100"
               >
                 <Flag size={14} aria-hidden />
               </button>

@@ -597,7 +597,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 </DialogAction>
               </div>
               {swavesText ? (
-                <div className="-ml-3 flex flex-wrap items-center gap-x-2">
+                <div className="-ms-3 flex flex-wrap items-center gap-x-2">
                   <Button
                     kind="link"
                     data-testid="client-copy-swaves"

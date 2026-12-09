@@ -74,7 +74,7 @@ export function SharedLookCard({
         aria-hidden="true"
         className="absolute inset-0 bg-gradient-to-b from-scrim/60 via-transparent to-scrim/70"
       />
-      <span className="absolute left-2.5 top-2.5 flex items-center gap-2 text-micro font-semibold text-on-media">
+      <span className="absolute start-2.5 top-2.5 flex items-center gap-2 text-micro font-semibold text-on-media">
         <Face
           src={post.designer.avatar_url ?? post.media[0]?.url}
           name={post.designer.display_name}

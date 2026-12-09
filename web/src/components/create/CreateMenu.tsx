@@ -111,7 +111,7 @@ export function CreateMenu({
                 role="menuitem"
                 data-testid={`create-${key}`}
                 onClick={() => onChoose(key)}
-                className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-[12px] px-4 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
+                className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-[12px] px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
                 <Icon size={20} strokeWidth={1.8} aria-hidden />
                 {label}

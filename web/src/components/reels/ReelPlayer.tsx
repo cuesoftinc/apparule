@@ -129,7 +129,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
               {active ? (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-1.5 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent"
+                  className="absolute bottom-1.5 start-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent"
                 />
               ) : null}
             </button>
@@ -273,7 +273,7 @@ export function ReelPlayer({
       onClick={onToggleMuted}
       className={clsx(
         "grid size-11 place-items-center rounded-pill text-on-media",
-        rail ? "relative" : "absolute right-1 top-[40%]",
+        rail ? "relative" : "absolute end-1 top-[40%]",
         "transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none",
         "after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors after:duration-150 hover:after:bg-immersive/80",
       )}
@@ -365,7 +365,7 @@ export function ReelPlayer({
             aria-label={playing ? "Pause" : "Play"}
             onClick={() => setManual(!playing)}
             className={clsx(
-              "absolute left-1/2 top-[38%] grid size-16 -translate-x-1/2 place-items-center rounded-pill bg-media-pill text-on-media",
+              "absolute start-1/2 top-[38%] grid size-16 -translate-x-1/2 place-items-center rounded-pill bg-media-pill text-on-media",
               "transition-transform duration-120 ease-standard hover:scale-105 active:scale-95 motion-reduce:transition-none",
               playing && "opacity-60",
             )}
@@ -407,7 +407,7 @@ export function ReelPlayer({
         // count at any width or height.
         <div
           data-testid="reel-rail"
-          className="absolute bottom-[112px] right-2 flex flex-col items-center gap-3"
+          className="absolute bottom-[112px] end-2 flex flex-col items-center gap-3"
         >
           {soundToggle}
           {rail}
@@ -416,7 +416,7 @@ export function ReelPlayer({
         soundToggle
       )}
 
-      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-md:max-w-[300px]">
+      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pe-3 max-md:max-w-[300px]">
         {reel.reposted_by ? (
           <p className="mb-1 flex items-center gap-1.5 px-4 text-caption text-on-media-soft">
             Reposted by {reel.reposted_by.account.display_name}

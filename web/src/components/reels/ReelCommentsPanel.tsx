@@ -87,7 +87,7 @@ function Row({
       data-posting={posting || undefined}
       className={clsx(
         "flex items-start gap-3 px-4 py-3",
-        reply && "pl-[60px]",
+        reply && "ps-[60px]",
         posting && "opacity-50",
       )}
     >
@@ -257,7 +257,7 @@ export function ReelCommentsPanel({
           onClick={onClose}
           className={clsx(
             "absolute grid size-11 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none",
-            variant === "panel" ? "right-1.5" : "right-2",
+            variant === "panel" ? "end-1.5" : "end-2",
           )}
         >
           <X size={20} />

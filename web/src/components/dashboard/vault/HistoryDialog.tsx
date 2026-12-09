@@ -103,7 +103,7 @@ export function HistoryDialog({
                     aria-checked={checked}
                     onClick={() => onSelect(session.id)}
                     className={clsx(
-                      "flex w-full cursor-pointer items-center gap-4 px-2 py-4 text-left transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                      "flex w-full cursor-pointer items-center gap-4 px-2 py-4 text-start transition-colors duration-120 ease-standard motion-reduce:transition-none",
                       checked
                         ? "bg-accent-start/10"
                         : "hover:bg-border/30 active:bg-border/50",

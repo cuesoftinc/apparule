@@ -19,7 +19,7 @@ import type { ModelBooking } from "@/models/entities/modelling";
 
 const NO_EVENT = "none";
 const FIELD =
-  "flex h-11 w-full cursor-pointer items-center gap-2 rounded-card border border-border bg-bg-elev px-3 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
+  "flex h-11 w-full cursor-pointer items-center gap-2 rounded-card border border-border bg-bg-elev px-3 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
 
 function DateField({
   label,

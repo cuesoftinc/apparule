@@ -43,7 +43,7 @@ const ICON_TONE: Record<ToastKind, string> = {
   neutral: "text-accent",
 };
 const ACTION =
-  "-mr-2 inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-card px-3 text-[15px] font-bold leading-5 text-accent-pressed transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+  "-me-2 inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-card px-3 text-[15px] font-bold leading-5 text-accent-pressed transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
 export function Toast({
   kind = "neutral",

@@ -337,7 +337,7 @@ export function CameraScreen({
               type="button"
               aria-label="Close"
               onClick={onClose}
-              className="absolute left-3 top-[44px] z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none"
+              className="absolute start-3 top-[44px] z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none"
             >
               <X
                 size={22}
@@ -349,7 +349,7 @@ export function CameraScreen({
 
             <div
               data-testid="creator-timer"
-              className="absolute left-1/2 top-[53px] z-20 flex h-6 -translate-x-1/2 items-center gap-1.5 rounded-pill border border-on-media-soft/30 bg-media-pill px-2.5 text-micro font-semibold text-on-media tnum"
+              className="absolute start-1/2 top-[53px] z-20 flex h-6 -translate-x-1/2 items-center gap-1.5 rounded-pill border border-on-media-soft/30 bg-media-pill px-2.5 text-micro font-semibold text-on-media tnum"
             >
               <span
                 aria-hidden
@@ -363,7 +363,7 @@ export function CameraScreen({
               </span>
             </div>
 
-            <div className="absolute left-3 top-[88px] z-20 flex flex-col gap-0.5">
+            <div className="absolute start-3 top-[88px] z-20 flex flex-col gap-0.5">
               <Tool
                 icon={Zap}
                 label="Flash"

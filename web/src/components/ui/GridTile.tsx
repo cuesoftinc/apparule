@@ -84,7 +84,7 @@ export function GridTile({
         </span>
       )}
       {carousel || reposted ? (
-        <span className="absolute right-2 top-2 flex flex-col items-end gap-1.5 text-white drop-shadow">
+        <span className="absolute end-2 top-2 flex flex-col items-end gap-1.5 text-white drop-shadow">
           {reposted ? (
             <span data-testid="repost-badge">
               <Repeat2 size={16} aria-hidden />
@@ -100,7 +100,7 @@ export function GridTile({
       {views !== undefined ? (
         <span
           data-testid="views-chip"
-          className="absolute bottom-2 left-2 flex items-center gap-1 rounded-pill bg-media-pill px-2 py-1 text-micro font-semibold text-on-media"
+          className="absolute bottom-2 start-2 flex items-center gap-1 rounded-pill bg-media-pill px-2 py-1 text-micro font-semibold text-on-media"
         >
           <Play size={12} aria-hidden />
           {formatCount(views)}

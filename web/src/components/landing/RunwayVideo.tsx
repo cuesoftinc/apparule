@@ -250,12 +250,12 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           if (!scrubbing) paint(event.currentTarget.currentTime);
         }}
       />
-      <Pill className="absolute bottom-[52px] left-4">Runway Walk</Pill>
+      <Pill className="absolute bottom-[52px] start-4">Runway Walk</Pill>
       <div
         role="group"
         aria-label="Runway Walk controls"
         className={clsx(
-          "absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-ln-ground py-1.5 pr-2.5 pl-1.5",
+          "absolute bottom-4 start-4 flex items-center gap-2 rounded-full bg-ln-ground py-1.5 pe-2.5 ps-1.5",
           ty("label"),
         )}
       >

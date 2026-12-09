@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { Check } from "lucide-react";
 
 const frame = clsx(
-  "flex w-full cursor-pointer items-start gap-3 rounded-card border px-4 py-3.5 text-left",
+  "flex w-full cursor-pointer items-start gap-3 rounded-card border px-4 py-3.5 text-start",
   "transition-colors duration-120 ease-standard motion-reduce:transition-none",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
 );

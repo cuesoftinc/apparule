@@ -58,7 +58,7 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
       <h1 className="font-display text-[17px] font-bold leading-[22px] text-text md:min-w-0 md:flex-1 md:truncate md:text-title-lg md:font-semibold md:leading-[30px]">
         Messages
       </h1>
-      <span className="flex w-20 justify-end md:w-auto md:-mr-1.5">
+      <span className="flex w-20 justify-end md:w-auto md:-me-1.5">
         <RoundButton label="New message" onClick={onCompose}>
           <SquarePen size={20} aria-hidden />
         </RoundButton>
@@ -181,7 +181,7 @@ export function InboxPane({
       ) : (
         <>
           <div className="flex shrink-0 flex-col gap-3 px-4 py-2">
-            <div className="flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+            <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
               <Search size={20} aria-hidden className="shrink-0 text-text-2" />
               <input
                 type="text"

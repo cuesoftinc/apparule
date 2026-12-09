@@ -30,11 +30,11 @@ export function ReceiptTableHead() {
       aria-hidden
       className={`hidden border-b border-border pb-2 text-caption font-semibold text-text-2 ${TABLE} lg:items-end`}
     >
-      <span className="pl-[52px]">Campaign</span>
+      <span className="ps-[52px]">Campaign</span>
       <span>Date</span>
       <span>Receipt</span>
       <span>VAT</span>
-      <span className="text-right">Amount</span>
+      <span className="text-end">Amount</span>
       <span />
     </div>
   );
@@ -78,7 +78,7 @@ export function ReceiptRow({
       <span className="hidden truncate text-body text-text-2 lg:block">
         {note}
       </span>
-      <span className="tnum text-body font-semibold text-text lg:text-right">
+      <span className="tnum text-body font-semibold text-text lg:text-end">
         {formatMoney(receipt.amount_minor, receipt.currency)}
       </span>
       <ChevronRight size={18} className="shrink-0 text-text-2" aria-hidden />

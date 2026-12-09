@@ -314,7 +314,7 @@ export function HowItWorks() {
                       aria-hidden="true"
                       data-step-marker=""
                       className={clsx(
-                        "absolute inset-y-0 -left-6 hidden w-0.5 transition-colors duration-200 ease-standard motion-reduce:transition-none min-[744px]:block",
+                        "absolute inset-y-0 -start-6 hidden w-0.5 transition-colors duration-200 ease-standard motion-reduce:transition-none min-[744px]:block",
                         index === active && engaged
                           ? "bg-ln-accent"
                           : "bg-ln-line",

@@ -128,7 +128,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
             >
               {hostEvent ? `For ${hostEvent.title}` : "New Invite"}
             </h2>
-            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1">
+            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
               <Search size={18} className="shrink-0 text-text-2" aria-hidden />
               <input
                 type="text"
@@ -177,7 +177,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                       disabled={already}
                       data-testid="invite-candidate"
                       onClick={() => setPicked(d)}
-                      className="flex h-[60px] w-full cursor-pointer items-center gap-3 rounded-card px-2 text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none aria-checked:bg-raised"
+                      className="flex h-[60px] w-full cursor-pointer items-center gap-3 rounded-card px-2 text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none aria-checked:bg-raised"
                     >
                       <Avatar
                         size={44}

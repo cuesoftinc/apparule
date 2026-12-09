@@ -122,7 +122,7 @@ export function ProfileHeader({
             className="md:row-span-3 md:self-start"
           />
         )}
-        <ul className="flex min-w-0 flex-1 items-center md:col-start-2 md:row-start-1 md:flex-none md:gap-2 md:-ml-3">
+        <ul className="flex min-w-0 flex-1 items-center md:col-start-2 md:row-start-1 md:flex-none md:gap-2 md:-ms-3">
           {stats.map((stat) => (
             <li key={stat.label} className="min-w-0 flex-1 md:flex-none">
               {stat.onClick ? (

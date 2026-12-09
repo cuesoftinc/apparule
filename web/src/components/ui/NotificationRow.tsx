@@ -45,7 +45,7 @@ export function NotificationRow({
   const unread = notification.read_at === null;
   const followBack = notification.kind === "follow" && onFollowBack;
   const bodyClass = clsx(
-    "flex min-w-0 flex-1 items-center gap-3 rounded-card text-left",
+    "flex min-w-0 flex-1 items-center gap-3 rounded-card text-start",
     onOpen && "cursor-pointer",
   );
   const body = (
@@ -104,7 +104,7 @@ function RowBody({
       {unread ? (
         <span
           data-testid="unread-dot"
-          className="absolute left-1 top-1/2 size-2 -translate-y-1/2 rounded-pill bg-accent-gradient"
+          className="absolute start-1 top-1/2 size-2 -translate-y-1/2 rounded-pill bg-accent-gradient"
         />
       ) : null}
       {notification.actor ? (

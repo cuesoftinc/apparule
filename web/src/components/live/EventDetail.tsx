@@ -216,7 +216,7 @@ function EventBody({
         <Link
           href={EVENTS_HOME}
           aria-label="Back to events"
-          className="absolute left-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media md:hidden transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+          className="absolute start-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media md:hidden transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
         >
           <ChevronLeft size={24} aria-hidden />
         </Link>
@@ -225,7 +225,7 @@ function EventBody({
             type="button"
             aria-label="More"
             onClick={() => setReporting(true)}
-            className="absolute right-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+            className="absolute end-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
           >
             <Ellipsis size={24} aria-hidden />
           </button>

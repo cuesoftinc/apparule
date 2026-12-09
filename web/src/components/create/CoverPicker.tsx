@@ -54,7 +54,7 @@ export function CoverPicker({
             {selected === index ? (
               <span
                 aria-hidden
-                className="absolute bottom-1 right-1 grid size-[18px] place-items-center rounded-pill bg-accent text-on-accent"
+                className="absolute bottom-1 end-1 grid size-[18px] place-items-center rounded-pill bg-accent text-on-accent"
               >
                 <Check size={11} strokeWidth={3} />
               </span>

@@ -111,7 +111,7 @@ export function SessionRow({
         onClick={onSelect}
         data-context={context}
         className={clsx(
-          "flex w-full cursor-pointer items-center gap-3 border-b border-border px-4 py-3.5 text-left",
+          "flex w-full cursor-pointer items-center gap-3 border-b border-border px-4 py-3.5 text-start",
           "transition-colors duration-120 ease-standard motion-reduce:transition-none",
           selected ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
           className,

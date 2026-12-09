@@ -20,7 +20,7 @@ export function SummaryRows({
           className="flex items-center justify-between gap-4 border-b border-border px-3 py-4 text-body md:px-0"
         >
           <dt className="text-text">{row.label}</dt>
-          <dd className="tnum text-right text-text-2">{row.value}</dd>
+          <dd className="tnum text-end text-text-2">{row.value}</dd>
         </div>
       ))}
     </dl>

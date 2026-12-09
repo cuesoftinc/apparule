@@ -397,7 +397,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                 <span
                   className={clsx(
                     cover &&
-                      "absolute bottom-3 left-3 rounded-pill bg-media-pill px-3 py-1.5 text-caption text-on-media",
+                      "absolute bottom-3 start-3 rounded-pill bg-media-pill px-3 py-1.5 text-caption text-on-media",
                   )}
                 >
                   {cover

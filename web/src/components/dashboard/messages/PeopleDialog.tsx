@@ -56,7 +56,7 @@ export function Chip({
   return (
     <span
       data-testid="person-chip"
-      className="inline-flex h-8 items-center gap-1.5 rounded-pill bg-accent-tint pl-1 pr-2 text-caption font-semibold text-text"
+      className="inline-flex h-8 items-center gap-1.5 rounded-pill bg-accent-tint ps-1 pe-2 text-caption font-semibold text-text"
     >
       <Face
         src={person.account.avatar_url}
@@ -215,19 +215,19 @@ export function PeopleDialog({
             returnFocus.current = null;
             if (opener?.isConnected) opener.focus();
           }}
-          className="fixed left-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
+          className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
         >
           <header className="flex h-11 shrink-0 items-center justify-between">
             {backToMessage ? (
               <RoundButton
                 label="Back"
-                className="-ml-1"
+                className="-ms-1"
                 onClick={() => setMode("message")}
               >
                 <ChevronLeft size={24} aria-hidden />
               </RoundButton>
             ) : (
-              <span className="-ml-1 flex">
+              <span className="-ms-1 flex">
                 {/* the phone's sheet arrow; from 744 a modal closes with X */}
                 <RoundButton
                   label="Back"
@@ -341,7 +341,7 @@ export function PeopleDialog({
                   ))}
                 </div>
               ) : null}
-              <div className="mt-1 flex h-11 shrink-0 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+              <div className="mt-1 flex h-11 shrink-0 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
                 <Search
                   size={20}
                   aria-hidden
@@ -384,7 +384,7 @@ export function PeopleDialog({
                     <button
                       type="button"
                       onClick={() => setMode("group")}
-                      className="mt-1 flex h-12 w-full items-center gap-3 rounded-card px-1 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                      className="mt-1 flex h-12 w-full items-center gap-3 rounded-card px-1 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                     >
                       <Users size={20} aria-hidden />
                       Create a Group
@@ -456,7 +456,7 @@ export function PeopleDialog({
                             aria-pressed={picked}
                             onClick={() => toggle(r)}
                             className={clsx(
-                              "flex h-16 w-full items-center gap-3 rounded-card px-1 text-left transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                              "flex h-16 w-full items-center gap-3 rounded-card px-1 text-start transition-colors duration-120 ease-standard motion-reduce:transition-none",
                               picked
                                 ? "bg-accent-tint"
                                 : "hover:bg-hover active:bg-pressed",

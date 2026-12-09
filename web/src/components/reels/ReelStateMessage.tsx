@@ -18,7 +18,7 @@ export function ReelsLoading() {
       aria-label="Loading Reels"
       className="absolute inset-0"
     >
-      <div className="absolute bottom-[187px] left-4 right-16 max-md:bottom-[164px]">
+      <div className="absolute bottom-[187px] start-4 end-16 max-md:bottom-[164px]">
         <div className="flex items-center gap-3">
           <span className={`size-11 ${bone}`} />
           <div className="flex flex-col gap-2">
@@ -31,7 +31,7 @@ export function ReelsLoading() {
           <span className={`h-3 w-[200px] ${bone}`} />
         </div>
       </div>
-      <div className="absolute bottom-[245px] right-4 flex flex-col gap-4 max-md:bottom-[157px]">
+      <div className="absolute bottom-[245px] end-4 flex flex-col gap-4 max-md:bottom-[157px]">
         {[0, 1, 2, 3, 4].map((i) => (
           <span key={i} className={`size-11 ${bone}`} />
         ))}

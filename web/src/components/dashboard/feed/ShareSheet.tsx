@@ -52,7 +52,7 @@ function subtitle(r: Recipient, designer: boolean): string {
 
 const SECTION = "flex h-12 items-center px-1 text-body font-semibold text-text";
 const ROW_LINK =
-  "flex h-12 w-full cursor-pointer items-center gap-3 rounded-card px-1 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
+  "flex h-12 w-full cursor-pointer items-center gap-3 rounded-card px-1 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
 
 export interface ShareSheetProps {
   post: Post | null;
@@ -172,7 +172,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
           aria-label={`Send to ${r.account.display_name}`}
           onClick={() => toggle(r)}
           className={clsx(
-            "flex h-16 w-full cursor-pointer items-center gap-3 rounded-card px-1 text-left transition-colors duration-120 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
+            "flex h-16 w-full cursor-pointer items-center gap-3 rounded-card px-1 text-start transition-colors duration-120 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
             on ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
           )}
         >
@@ -201,7 +201,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
     <Sheet open={post !== null} onOpenChange={close} title="Send To">
       {post ? (
         <div data-testid="share-sheet" className="flex flex-col">
-          <div className="flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+          <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
             <Search size={20} aria-hidden className="shrink-0 text-text-2" />
             <input
               type="text"

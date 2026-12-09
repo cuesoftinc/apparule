@@ -139,7 +139,7 @@ export function BodyPanel({
       <div data-preview-row="" className={PREVIEW_ROW}>
         {previewSlot ? null : (
           <div className="relative mt-6 w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
-            <span className="absolute right-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
+            <span className="absolute end-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
               3D Preview
             </span>
             <div className="relative mt-8 grid grid-cols-[200px_minmax(0,1fr)] gap-3">
@@ -157,7 +157,7 @@ export function BodyPanel({
                 {callouts.map((c) => (
                   <div
                     key={c.label}
-                    className="absolute left-1 flex flex-col"
+                    className="absolute start-1 flex flex-col"
                     style={{ top: c.top }}
                   >
                     <span className="text-micro text-text-2">{c.label}</span>
@@ -199,7 +199,7 @@ export function BodyPanel({
             onClick={onEditHeight}
             data-testid="height-stat"
             aria-label={`Height ${built?.heightCm ? formatHeight(built.heightCm, system) : "not set"}, edit`}
-            className="-mx-1 cursor-pointer rounded-card px-1 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+            className="-mx-1 cursor-pointer rounded-card px-1 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
           >
             <span className="block text-caption text-text-2">Height</span>
             <span className="block text-body-lg font-bold text-text">

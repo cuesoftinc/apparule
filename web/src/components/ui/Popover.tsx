@@ -72,7 +72,7 @@ export function MenuItem({
       onClick={onSelect}
       data-destructive={destructive || undefined}
       className={clsx(
-        "flex w-full items-center gap-3 px-4 py-2.5 text-left text-body",
+        "flex w-full items-center gap-3 px-4 py-2.5 text-start text-body",
         "hover:bg-border/30 disabled:opacity-50",
         destructive ? "text-error" : "text-text",
       )}

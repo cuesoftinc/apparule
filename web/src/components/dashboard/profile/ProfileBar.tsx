@@ -35,7 +35,7 @@ export function ProfileBar({
       <div
         className={clsx(
           "flex h-11 w-11 items-center",
-          own ? "md:order-3 md:w-auto" : "md:-ml-4 md:w-auto",
+          own ? "md:order-3 md:w-auto" : "md:-ms-4 md:w-auto",
         )}
       >
         {own ? (

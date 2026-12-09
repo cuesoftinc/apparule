@@ -31,7 +31,7 @@ export function QueueTabs({
     <div
       role="tablist"
       aria-label="Reports"
-      className="flex gap-6 px-4 pt-3 md:-ml-2.5 md:px-0 md:pt-0"
+      className="flex gap-6 px-4 pt-3 md:-ms-2.5 md:px-0 md:pt-0"
     >
       {items.map((item) => {
         const active = tab === item.key;
@@ -53,7 +53,7 @@ export function QueueTabs({
               <span
                 aria-hidden
                 data-testid="tab-indicator"
-                className="absolute bottom-0 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent-start"
+                className="absolute bottom-0 start-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent-start"
               />
             ) : null}
           </button>
@@ -136,7 +136,7 @@ export function QueueTabsSkeleton() {
     <div
       aria-hidden
       data-testid="queue-tabs-skeleton"
-      className="flex gap-6 md:-ml-2.5"
+      className="flex gap-6 md:-ms-2.5"
     >
       {["w-[52px]", "w-[62px]"].map((w) => (
         <span key={w} className="flex h-9 items-center px-2.5">

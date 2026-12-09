@@ -102,7 +102,7 @@ export function Sheet({
             "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
             card
               ? [
-                  "left-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 -translate-y-1/2",
+                  "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 -translate-y-1/2",
                   compact
                     ? "w-[calc(100vw-32px)] rounded-[16px] shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
                     : size === "filters"
@@ -114,7 +114,7 @@ export function Sheet({
                 ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
-                  "md:inset-x-auto md:bottom-auto md:left-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                  "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
                   SIZE_CLASSES[size],
                 ],
             className,
@@ -129,7 +129,7 @@ export function Sheet({
           <header
             className={clsx(
               "flex items-center",
-              compact ? "h-16 gap-2 pl-4 pr-3" : "gap-3 py-3",
+              compact ? "h-16 gap-2 ps-4 pe-3" : "gap-3 py-3",
               card ? "border-b border-border" : "px-4",
               card && !compact && "px-5",
             )}
@@ -152,7 +152,7 @@ export function Sheet({
                 compact
                   ? "truncate text-[17px] leading-[22px]"
                   : "text-body-lg",
-                card ? "text-left" : "text-center",
+                card ? "text-start" : "text-center",
               )}
             >
               {title}

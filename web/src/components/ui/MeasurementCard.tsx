@@ -46,7 +46,7 @@ export function MeasurementCard({
         // h-full: the card fills its grid cell so rows read as an even
         // grid whatever each card holds (2-line names, sparkline,
         // confidence chip); the meta line pins to the bottom (mt-auto).
-        "flex h-full w-full flex-col gap-2 rounded-card border border-border bg-bg-elev p-4 text-left",
+        "flex h-full w-full flex-col gap-2 rounded-card border border-border bg-bg-elev p-4 text-start",
         "transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none",
         className,
       )}

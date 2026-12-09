@@ -209,8 +209,8 @@ describe("loaded (tablet and desktop)", () => {
     expect(rows).toHaveLength(3);
     expect(within(rows[1]).getByText("Author")).toBeInTheDocument();
     expect(within(rows[0]).queryByText("Author")).toBeNull();
-    expect(rows[2].className).toContain("pl-14");
-    expect(rows[0].className).toContain("pl-3");
+    expect(rows[2].className).toContain("ps-14");
+    expect(rows[0].className).toContain("ps-3");
     expect(within(rows[0]).getByText("24")).toBeInTheDocument();
   });
 

@@ -368,7 +368,7 @@ export function ReelsScreen() {
 
       {!phone && !(commentsOpen && !sheetComments) && current ? (
         <ReelNavigation
-          className="absolute right-6 top-1/2 -translate-y-1/2"
+          className="absolute end-6 top-1/2 -translate-y-1/2"
           canPrev={index > 0}
           canNext={index < count - 1}
           onPrev={() => move(-1)}

@@ -64,11 +64,11 @@ export function CampaignRow({
       data-testid="campaign-row"
       data-selected={selected || undefined}
       className={clsx(
-        "group flex cursor-pointer items-center gap-3.5 rounded-card py-2 pl-3 pr-2",
+        "group flex cursor-pointer items-center gap-3.5 rounded-card py-2 ps-3 pe-2",
         "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
         // in the manager's list the row bleeds 16 px with a 16 px inset, as
         // the Orders cards and the Settings rows do
-        inList && "md:rounded-2xl md:pl-4 md:pr-4",
+        inList && "md:rounded-2xl md:ps-4 md:pe-4",
         selected && SELECTED_ROW,
         className,
       )}

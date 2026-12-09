@@ -70,7 +70,7 @@ export function CodeSnippetTabs({
         className,
       )}
     >
-      <div className="flex items-start gap-4 pl-5 pr-3 pt-3">
+      <div className="flex items-start gap-4 ps-5 pe-3 pt-3">
         <div role="tablist" aria-label={label} className="flex flex-1 gap-4">
           {tabs.map((tab, i) => {
             const isActive = i === active;

@@ -70,7 +70,7 @@ export function MeasurementsHeader({
         type="button"
         onClick={onBack}
         aria-label="Back"
-        className="-ml-1 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
+        className="-ms-1 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
       >
         <ChevronLeft size={24} aria-hidden />
       </button>
@@ -248,7 +248,7 @@ export function MeasurementsPanel({
                 aria-label={`${name} ${text}${low ? ", verify with a tape" : ""}, view history`}
                 // from 744 the names start on the column's edge; the hover
                 // band keeps its 4 px past it
-                className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none md:-mx-1 md:w-[calc(100%+0.5rem)]"
+                className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none md:-mx-1 md:w-[calc(100%+0.5rem)]"
               >
                 <span className="text-body text-text">{name}</span>
                 {low ? (
@@ -292,7 +292,7 @@ export function MeasurementsPanel({
       <div className="flex flex-wrap items-center gap-4">
         <Link
           href={ACCOUNT_DATA_HREF}
-          className="cursor-pointer px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none md:-ml-3"
+          className="cursor-pointer px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none md:-ms-3"
         >
           Download My Data
         </Link>

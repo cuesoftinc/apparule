@@ -108,7 +108,7 @@ export function OrderDetailSkeleton() {
                 <span className="min-h-7 w-0.5 flex-1 bg-border/40" />
               ) : null}
             </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-2 pr-4">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-2 pe-4">
               <LineBone line="h-5" bone="w-[90px]" />
               <LineBone line="h-4" bone="w-[60px]" />
             </div>

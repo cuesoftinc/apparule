@@ -66,7 +66,7 @@ function Preview() {
         type="button"
         aria-label="Flip camera"
         onClick={camera.flip}
-        className="absolute bottom-3 right-3 grid size-9 cursor-pointer place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/70 active:bg-scrim motion-reduce:transition-none"
+        className="absolute bottom-3 end-3 grid size-9 cursor-pointer place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/70 active:bg-scrim motion-reduce:transition-none"
       >
         <RefreshCw size={18} aria-hidden />
       </button>
@@ -104,7 +104,7 @@ function LookDialog({
                 onSelect(row.id);
                 onOpenChange(false);
               }}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-card px-2 py-2.5 text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className="flex w-full cursor-pointer items-center gap-3 rounded-card px-2 py-2.5 text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
               <span
                 aria-hidden

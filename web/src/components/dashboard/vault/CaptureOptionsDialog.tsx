@@ -79,7 +79,7 @@ export function CaptureOptionsDialog({
               type="button"
               onClick={() => onPick(option.mode)}
               data-testid={`capture-option-${option.mode}`}
-              className="flex w-full cursor-pointer items-center gap-4 rounded-card px-2 py-3 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+              className="flex w-full cursor-pointer items-center gap-4 rounded-card px-2 py-3 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
             >
               <option.icon
                 size={24}

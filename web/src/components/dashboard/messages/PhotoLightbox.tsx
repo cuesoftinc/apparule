@@ -49,7 +49,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
           ) : null}
           <RadixDialog.Close
             aria-label="Close"
-            className="absolute left-3 top-3 grid size-11 place-items-center rounded-pill bg-white/15 text-white transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35 motion-reduce:transition-none"
+            className="absolute start-3 top-3 grid size-11 place-items-center rounded-pill bg-white/15 text-white transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35 motion-reduce:transition-none"
           >
             <X size={22} aria-hidden />
           </RadixDialog.Close>
@@ -57,7 +57,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
             <>
               <span
                 data-testid="lightbox-count"
-                className="absolute left-1/2 top-5 -translate-x-1/2 text-caption text-white"
+                className="absolute start-1/2 top-5 -translate-x-1/2 text-caption text-white"
               >
                 {at + 1} of {photos.length}
               </span>
@@ -66,7 +66,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
                   type="button"
                   aria-label="Previous photo"
                   onClick={() => setAt(at - 1)}
-                  className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-pill bg-white/15 text-white hover:bg-white/25 active:bg-white/35"
+                  className="absolute start-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-pill bg-white/15 text-white hover:bg-white/25 active:bg-white/35"
                 >
                   <ChevronLeft size={22} aria-hidden />
                 </button>
@@ -76,7 +76,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
                   type="button"
                   aria-label="Next photo"
                   onClick={() => setAt(at + 1)}
-                  className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-pill bg-white/15 text-white hover:bg-white/25 active:bg-white/35"
+                  className="absolute end-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-pill bg-white/15 text-white hover:bg-white/25 active:bg-white/35"
                 >
                   <ChevronRight size={22} aria-hidden />
                 </button>

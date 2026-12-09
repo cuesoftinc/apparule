@@ -85,7 +85,7 @@ export function AudienceStep() {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => update({ audienceKind: k.kind })}
-                className="flex min-h-[70px] cursor-pointer items-center gap-3 border-b border-border text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                className="flex min-h-[70px] cursor-pointer items-center gap-3 border-b border-border text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
                 <span
                   aria-hidden

@@ -23,7 +23,7 @@ import {
 
 /** The arrow button of a pane header: from 744 its glyph on the edge. */
 export const PANE_BACK =
-  "absolute left-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:static md:-ml-4";
+  "absolute start-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:static md:-ms-4";
 
 /**
  * A heading inside a pane (Progress, Measurements, Delivery); `bled` when it

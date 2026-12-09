@@ -607,7 +607,7 @@ export function ArchitectureDiagram() {
                 }}
                 className={clsx(
                   TYPE.label,
-                  "pointer-events-none absolute left-0 top-0 whitespace-nowrap",
+                  "pointer-events-none absolute start-0 top-0 whitespace-nowrap",
                   status !== "ready" && "opacity-0",
                 )}
               >
@@ -625,7 +625,7 @@ export function ArchitectureDiagram() {
                   }}
                   className={clsx(
                     TYPE.caption,
-                    "pointer-events-none absolute left-0 top-0 whitespace-nowrap",
+                    "pointer-events-none absolute start-0 top-0 whitespace-nowrap",
                     status !== "ready" && "opacity-0",
                   )}
                 >
@@ -664,7 +664,7 @@ export function ArchitectureDiagram() {
                       TYPE.label,
                       FOCUS,
                       MOTION,
-                      "pointer-events-auto absolute left-0 top-0 h-7 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
+                      "pointer-events-auto absolute start-0 top-0 h-7 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
                       pinned === node.id && "bg-ln-accent-tint",
                       status !== "ready" && "opacity-0",
                     )}
@@ -686,7 +686,7 @@ export function ArchitectureDiagram() {
               aria-hidden={shown ? undefined : true}
               style={{ visibility: "hidden" }}
               className={clsx(
-                "pointer-events-none absolute left-0 top-0 z-10 rounded-2xl border border-ln-line bg-ln-surface p-3",
+                "pointer-events-none absolute start-0 top-0 z-10 rounded-2xl border border-ln-line bg-ln-surface p-3",
                 mode === "wide" ? "py-2.5" : "shadow-lg",
                 !shown && "hidden",
               )}

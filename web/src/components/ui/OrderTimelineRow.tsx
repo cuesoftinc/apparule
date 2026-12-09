@@ -54,7 +54,7 @@ export function OrderTimelineRow({
           />
         ) : null}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-2 pr-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-2 pe-4">
         <span
           className={clsx(
             "text-body",

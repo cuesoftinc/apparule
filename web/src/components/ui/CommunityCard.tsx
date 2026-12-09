@@ -25,7 +25,7 @@ export function CommunityCard({
     <div
       className={clsx(
         // Figma master: gap 14 / pl 20 / pr 16 / py 16 — master geometry
-        "flex w-full max-w-[440px] items-center gap-3.5 rounded-card border border-border bg-bg-elev py-4 pl-5 pr-4",
+        "flex w-full max-w-[440px] items-center gap-3.5 rounded-card border border-border bg-bg-elev py-4 ps-5 pe-4",
         className,
       )}
     >

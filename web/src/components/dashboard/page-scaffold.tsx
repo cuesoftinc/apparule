@@ -109,8 +109,8 @@ export function PageHeader({
           aria-label={arrow.label}
           className={clsx(
             backButton,
-            "absolute left-3 top-[26px]",
-            back ? "md:static md:-ml-4" : "md:hidden",
+            "absolute start-3 top-[26px]",
+            back ? "md:static md:-ms-4" : "md:hidden",
           )}
         >
           <ChevronLeft size={24} aria-hidden />

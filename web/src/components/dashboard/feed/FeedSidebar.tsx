@@ -101,7 +101,7 @@ export function FeedSidebar({
       )}
 
       <section aria-label="Suggested designers" className="flex flex-col gap-4">
-        <header className="flex h-12 items-center justify-between pl-1 pr-2">
+        <header className="flex h-12 items-center justify-between ps-1 pe-2">
           <h2 className="font-display text-body font-semibold text-text">
             Suggested Designers
           </h2>

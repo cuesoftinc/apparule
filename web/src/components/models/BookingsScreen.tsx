@@ -101,7 +101,7 @@ function BookingRow({
         <BookingStatePill state={booking.state} />
       </div>
       {answerable ? (
-        <div className="flex gap-2 md:pl-14">
+        <div className="flex gap-2 md:ps-14">
           <Button size="sm" loading={busy} onClick={onAccept}>
             Accept
           </Button>
@@ -110,7 +110,7 @@ function BookingRow({
           </Button>
         </div>
       ) : cancellable ? (
-        <div className="flex gap-2 md:pl-14">
+        <div className="flex gap-2 md:ps-14">
           <Button
             size="sm"
             kind="quiet-danger"

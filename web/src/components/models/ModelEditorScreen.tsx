@@ -230,7 +230,7 @@ function AddItemDialog({
             <button
               type="button"
               onClick={() => setPicking(true)}
-              className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-card border border-border bg-bg-elev px-3 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+              className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-card border border-border bg-bg-elev px-3 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
             >
               <CalendarDays size={18} className="text-text-2" aria-hidden />
               {labelYmd(day)}
@@ -437,7 +437,7 @@ export function ModelEditorScreen() {
                 onClick={() => setAdding(true)}
                 data-testid="portfolio-add"
               >
-                <Plus size={16} aria-hidden className="mr-1" />
+                <Plus size={16} aria-hidden className="me-1" />
                 Add
               </Button>
             </div>

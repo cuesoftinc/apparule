@@ -18,8 +18,8 @@ import { SharedLookCard } from "./SharedLookCard";
 
 const LONG_PRESS_MS = 450;
 
-const RECEIVED_SHAPE = "rounded-[20px] rounded-bl-[4px]";
-const SENT_SHAPE = "rounded-[20px] rounded-br-[4px]";
+const RECEIVED_SHAPE = "rounded-[20px] rounded-es-[4px]";
+const SENT_SHAPE = "rounded-[20px] rounded-ee-[4px]";
 
 export interface ChatBubbleProps {
   entry: ChatEntry;
@@ -75,7 +75,7 @@ function QuoteChip({
       aria-label={`Go to the message you replied to: ${quote.deleted ? "Message deleted" : quote.text}`}
       onClick={() => onJumpTo?.(quote.id)}
       className={clsx(
-        "block max-w-[232px] rounded-card border-l-[3px] bg-raised px-2.5 py-1.5 text-left text-micro transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+        "block max-w-[232px] rounded-card border-s-[3px] bg-raised px-2.5 py-1.5 text-start text-micro transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
         "border-accent",
         mine ? "self-end" : "self-start",
       )}

@@ -241,7 +241,7 @@ function FrameBody({ children }: { children: ReactNode }) {
               className={clsx(
                 // The cards' own 16 px inset bleeds past the content edge,
                 // so their pictures line up with the title and the chips.
-                "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
+                "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ms-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
                 index ? "block" : "hidden",
               )}
             >
@@ -265,7 +265,7 @@ function FrameBody({ children }: { children: ReactNode }) {
                 // The pane insets its content 16 px, so its box bleeds that
                 // far past the page edge it touches: under 880 both edges,
                 // from 880 the right one (the list bleeds the left).
-                "min-w-0 flex-1 md:-mx-4 min-[880px]:ml-0 min-[880px]:-mr-4",
+                "min-w-0 flex-1 md:-mx-4 min-[880px]:ms-0 min-[880px]:-me-4",
                 !index
                   ? "flex"
                   : !loading && visible.length === 0

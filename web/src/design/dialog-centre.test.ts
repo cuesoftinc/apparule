@@ -44,7 +44,7 @@ function windowCentred(files: { name: string; text: string }[]) {
           .slice(Math.max(0, i - 6), i + 7)
           .join(" ");
         const fixed = /(^|[\s"'`:])fixed(\s|["'`])/.test(near);
-        if (has(/^(md:)?left-1\/2$/) && has(/^(md:)?top-1\/2$/) && fixed) {
+        if (has(/^(md:)?start-1\/2$/) && has(/^(md:)?top-1\/2$/) && fixed) {
           found.push(`${name}:${i + 1}`);
         } else if (
           has(/^fixed$/) &&
@@ -60,7 +60,7 @@ function windowCentred(files: { name: string; text: string }[]) {
 }
 
 describe("dialogs centre beside the rail", () => {
-  it("no fixed layer is centred on the window with left-1/2", () => {
+  it("no fixed layer is centred on the window with start-1/2", () => {
     const files = sources(SRC).map((file) => ({
       name: relative(SRC, file),
       text: readFileSync(file, "utf8"),
@@ -71,13 +71,13 @@ describe("dialogs centre beside the rail", () => {
 
   it("the scan catches the pre-fix Sheet class", () => {
     const before =
-      '"fixed z-40 flex max-h-[85vh]",\n"left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",';
+      '"fixed z-40 flex max-h-[85vh]",\n"start-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",';
     expect(windowCentred([{ name: "Sheet.tsx", text: before }])).toEqual([
       "Sheet.tsx:2",
     ]);
     const after = before.replace(
-      "left-1/2",
-      "left-[calc(50%+var(--rail-half))]",
+      "start-1/2",
+      "start-[calc(50%+var(--rail-half))]",
     );
     expect(windowCentred([{ name: "Sheet.tsx", text: after }])).toEqual([]);
   });

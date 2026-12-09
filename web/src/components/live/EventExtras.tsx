@@ -42,7 +42,7 @@ export function TicketPanelSkeleton() {
           >
             <SkeletonBlock className="size-5 rounded-pill" />
             <SkeletonBlock className="h-3 w-24 rounded-pill" />
-            <SkeletonBlock className="ml-auto h-3 w-12 rounded-pill" />
+            <SkeletonBlock className="ms-auto h-3 w-12 rounded-pill" />
           </div>
         ))}
       </div>
@@ -200,7 +200,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
                     setQuantity(1);
                   }}
                   className={clsx(
-                    "flex h-[60px] w-full cursor-pointer items-center gap-3 rounded-card border px-4 text-left transition-colors duration-120 ease-standard disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+                    "flex h-[60px] w-full cursor-pointer items-center gap-3 rounded-card border px-4 text-start transition-colors duration-120 ease-standard disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
                     on
                       ? "border-accent bg-accent-tint"
                       : "border-border hover:bg-hover active:bg-pressed",
