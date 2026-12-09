@@ -27,12 +27,16 @@ AR=us-central1-docker.pkg.dev/apparule-website/cuesoft
 SERVICES_ALL="common moderation uploads segmentation commerce"
 
 mkdir -p "$work/bin"
-# gh: run list prints $STATE/runs ("<run id> <sha>" lines, newest first); run download copies $STATE/artifact-<id>/.
+# gh: run list prints $STATE/runs ("<run id> <sha>" lines, newest first) as push runs and $STATE/manual (JSON) as manual runs; run download copies $STATE/artifact-<id>/.
 cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$STATE/gh.calls"
 case "$1 $2" in
-  "run list") cat "$STATE/runs" ;;
+  "run list")
+    if [[ "$*" == *"--event push"* ]]; then
+      jq -Rn '[inputs | select(length > 0) | split(" ")] | to_entries | map({databaseId: (.value[0] | tonumber), headSha: .value[1], createdAt: ("2026-01-01T00:00:\(99 - .key)Z")})' "$STATE/runs"
+    else cat "$STATE/manual" 2>/dev/null || echo '[]'; fi
+    ;;
   "run download")
     run=$3
     dir=""
@@ -263,6 +267,24 @@ check "verify: a warm minimum instance fails (C50)" 1 $s "not 0"
 fresh; service apparule-api-common '.metadata.annotations["run.googleapis.com/minScale"] = "1"'
 run_verify apparule-api-common "$AR/apparule-api-common@$D"; s=$?
 check "verify: a service-level minimum instance fails (C50)" 1 $s "not 0"
+
+fresh; service apparule-api-tryon . '.metadata.annotations["autoscaling.knative.dev/minScale"] = "1"'
+run_verify apparule-api-tryon "$AR/apparule-api-tryon@$D"; s=$?
+check "verify: a warm service not named in WARM_SERVICES fails" 1 $s "not 0"
+WARM_SERVICES="apparule-api-live-provider apparule-api-tryon" run_verify apparule-api-tryon "$AR/apparule-api-tryon@$D"; s=$?
+check "verify: a service named in WARM_SERVICES may keep its instance" 0 $s "warm by design"
+
+# Optional services (media, live-provider, tryon): promoted only when staging recorded them; a manual staging run counts.
+fresh; printf 'media=%s\nlive-provider=%s\ntryon=%s\n' "$D" "$D" "$D" >>"$STATE/artifact-101/staging-digests.txt"; run_images v1.2.3 "$C"; s=$?
+check "images: optional services staging ran are promoted" 0 $s "tryon=$D"
+fresh; run_images v1.2.3 "$C"; s=$?
+check "images: an optional service staging did not run is left out, not refused" 0 $s "media: staging did not run it"
+fresh; echo "media=$OTHER" >>"$STATE/artifact-101/staging-digests.txt"; echo "media=$D" >>"$STATE/artifact-101/staging-digests.txt"; run_images v1.2.3 "$C"; s=$?
+check "images: two recorded digests for an optional service refuse" 1 $s "recorded no single digest for media"
+fresh; printf '%s\n' '[{"databaseId":102,"headSha":"'"$B"'","createdAt":"2026-01-02T00:00:00Z"}]' >"$STATE/manual"; : >"$STATE/runs"
+mkdir -p "$STATE/artifact-102"; cp "$STATE/artifact-101/staging-digests.txt" "$STATE/artifact-102/"
+run_images v1.2.3 "$C"; s=$?
+check "images: a manual staging run on main counts as the tested run" 0 $s "run=102"
 
 fresh; run_verify apparule-api-common; s=$?
 check "verify: a service without an image is a usage error" 2 $s "usage"

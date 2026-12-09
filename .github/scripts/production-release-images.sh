@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
 # Usage: production-release-images.sh <release tag>
 # After assert-production-release.sh: finds the newest successful staging release run (release.yml, push to main) on the
-# release commit or an ancestor of it whose api/ tree is the release's, downloads the digests that run read back from
+# release commit or an ancestor of it (a push to main or a manual run of release.yml) whose api/ tree is the release's, downloads the digests that run read back from
 # its Cloud Run services (artifact staging-digests, record-staging-digests.sh) and prints version=, tested=, run= and
 # <service>=<digest> lines. It reads no registry and falls back to no older run. Messages go to stderr.
-# Env: GITHUB_SHA, REPO, GH_TOKEN; SERVICES (the five APIs).
+# Env: GITHUB_SHA, REPO, GH_TOKEN; SERVICES (the five APIs, each required); OPTIONAL_SERVICES (media, live-provider and tryon,
+# printed only when staging ran them).
 set -euo pipefail
 tag=${1:-}
 services=${SERVICES:-common moderation uploads segmentation commerce}
+optional=${OPTIONAL_SERVICES:-media live-provider tryon}
 fail() { echo "::error::$*" >&2; exit 1; }
 
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "release tag '$tag' is not vX.Y.Z"
 commit=${GITHUB_SHA:-}
 git cat-file -e "${commit}^{commit}" 2>/dev/null || fail "the release commit '$commit' is not in the checkout"
 
-runs=$(timeout 60 gh run list --repo "$REPO" --workflow release.yml --branch main --event push --status success \
-  --limit 100 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"') || fail "cannot list the staging release runs"
+runs=$({
+  for event in push workflow_dispatch; do
+    timeout 60 gh run list --repo "$REPO" --workflow release.yml --branch main --event "$event" --status success \
+      --limit 100 --json databaseId,headSha,createdAt || exit 1
+  done
+} | jq -rs 'add | sort_by(.createdAt) | reverse | .[] | "\(.databaseId) \(.headSha)"') || fail "cannot list the staging release runs"
 tested=""
 run=""
 while read -r id sha; do
@@ -52,3 +58,10 @@ for svc in $services; do
   count=$((count + 1))
 done
 [ "$count" -gt 0 ] || fail "no services named"
+for svc in $optional; do
+  digest=$(sed -n "s/^${svc}=//p" "$record")
+  [ -n "$digest" ] || { echo "$svc: staging did not run it; not promoted" >&2; continue; }
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "staging run $run recorded no single digest for $svc"
+  echo "${svc}=${digest}"
+  echo "$svc: staging ran $digest" >&2
+done

@@ -20,13 +20,17 @@ from .topics import GARMENT_REQUESTED, RENDER_REQUESTED
 log = logging.getLogger("tryon.worker")
 
 
-async def run(config: Config) -> None:
-    contract = Contract(config.contract_dir)
-    store = from_config(config)
-    sender = KafkaSender(config)
-    producer = EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic)
+def _base(config: Config) -> dict:
+    return {"base_clothing_dir": config.base_clothing_dir} if config.base_clothing_dir else {}
+
+
+def handlers_for(config: Config, store, producer, renders) -> tuple[dict, processor.GarmentProcessor | None]:
+    """Renders always; garments only when GARMENTCODE_DIR is set (the GPU host); without it garment_requested is skipped."""
+    handlers = {RENDER_REQUESTED: renders}
+    if not config.drape.garmentcode_dir:
+        return handlers, None
     garments = processor.build(config)
-    handler = GarmentHandler(
+    handlers[GARMENT_REQUESTED] = GarmentHandler(
         store,
         producer,
         garments,
@@ -36,9 +40,16 @@ async def run(config: Config) -> None:
         transient_wait=config.transient_wait,
         cancel_grace=config.cancel_grace,
     )
-    base = {"base_clothing_dir": config.base_clothing_dir} if config.base_clothing_dir else {}
-    renders = RenderHandler(store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace, **base)
-    handlers = {GARMENT_REQUESTED: handler, RENDER_REQUESTED: renders}
+    return handlers, garments
+
+
+async def run(config: Config) -> None:
+    contract = Contract(config.contract_dir)
+    store = from_config(config)
+    sender = KafkaSender(config)
+    producer = EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic)
+    renders = RenderHandler(store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace, **_base(config))
+    handlers, garments = handlers_for(config, store, producer, renders)
     dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
     consumer = Consumer(config, dispatcher)
     server = health.serve(config.port, lambda: consumer.running)
@@ -52,7 +63,8 @@ async def run(config: Config) -> None:
     try:
         await stop.wait()
     finally:
-        garments.cancel()
+        if garments is not None:
+            garments.cancel()
         await consumer.stop()
         await sender.stop()
         server.shutdown()

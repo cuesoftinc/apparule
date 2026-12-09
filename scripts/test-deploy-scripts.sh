@@ -5,7 +5,8 @@ set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 copy="$root/.github/scripts/copy-to-artifact-registry.sh"
 retry="$root/.github/scripts/deploy-with-retry.sh"
-[ -x "$copy" ] && [ -x "$retry" ] || { echo "missing deploy scripts" >&2; exit 1; }
+exists="$root/.github/scripts/deploy-if-exists.sh"
+[ -x "$copy" ] && [ -x "$retry" ] && [ -x "$exists" ] || { echo "missing deploy scripts" >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
@@ -61,6 +62,14 @@ STUB
 cat >"$work/bin/sleep" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$STATE/sleep.calls"
+STUB
+# gcloud: run services describe exits and prints "<status>|<message>" from $STATE/describe.
+cat >"$work/bin/gcloud" <<'STUB'
+#!/usr/bin/env bash
+[ "$1 $2 $3" = "run services describe" ] || exit 2
+line=$(cat "$STATE/describe")
+echo "${line#*|}" >&2
+exit "${line%%|*}"
 STUB
 chmod +x "$work/bin/"*
 
@@ -122,6 +131,26 @@ expect "retry: CPU quota is retried until it frees" 0 $s 3 "$(count cmd.calls)" 
 
 fresh; printf '2|ERROR: (gcloud.run.services.update) PERMISSION_DENIED\n' >"$STATE/script"; run_retry; s=$?
 expect "retry: any other error fails at once with its status" 2 $s 1 "$(count cmd.calls)" "PERMISSION_DENIED"
+
+run_exists() { env PATH="$work/bin:$PATH" REGION=us-central1 DEPLOYED_FILE="$STATE/deployed" "$exists" apparule-api-media "$1" fakecmd run services update >"$STATE/out" 2>&1; }
+
+fresh; echo '0|' >"$STATE/describe"; printf '0|Done.\n' >"$STATE/script"; run_exists "$AR/apparule-api-media@$D1"; s=$?
+expect "exists: a declared service is deployed and listed" 0 $s 1 "$(count cmd.calls)" "Done."
+grep -qx "apparule-api-media $AR/apparule-api-media@$D1" "$STATE/deployed" || { failed=$((failed + 1)); echo "FAIL exists: the deployed service is not listed"; }
+
+fresh; echo '1|ERROR: (gcloud.run.services.describe) Cannot find service [apparule-api-media]' >"$STATE/describe"; run_exists "$AR/apparule-api-media@$D1"; s=$?
+expect "exists: a service the stack has not created is skipped" 0 $s 0 "$(count cmd.calls)" "not declared in this project yet"
+[ ! -s "$STATE/deployed" ] || { failed=$((failed + 1)); echo "FAIL exists: a skipped service is listed"; }
+
+fresh; echo '1|ERROR: (gcloud.run.services.describe) PERMISSION_DENIED' >"$STATE/describe"; run_exists "$AR/apparule-api-media@$D1"; s=$?
+expect "exists: a read that fails for another reason fails the release" 1 $s 0 "$(count cmd.calls)" "cannot read apparule-api-media"
+
+fresh; echo '0|' >"$STATE/describe"; run_exists "$AR/apparule-api-media@"; s=$?
+expect "exists: no tested digest skips the service" 0 $s 0 "$(count cmd.calls)" "no tested digest"
+
+fresh; echo '0|' >"$STATE/describe"; printf '1|ERROR: PERMISSION_DENIED\n' >"$STATE/script"; run_exists "$AR/apparule-api-media@$D1"; s=$?
+expect "exists: a failed deploy fails the release and is not listed" 1 $s 1 "$(count cmd.calls)" "PERMISSION_DENIED"
+[ ! -s "$STATE/deployed" ] || { failed=$((failed + 1)); echo "FAIL exists: a failed deploy is listed"; }
 
 total=$((passed + failed))
 echo "ran $total deploy-script cases, $failed failed"

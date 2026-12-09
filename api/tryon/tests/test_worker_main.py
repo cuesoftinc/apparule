@@ -1,0 +1,33 @@
+"""handlers_for: renders always, garments only with GARMENTCODE_DIR (a render-only worker skips garment_requested)."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+
+import pytest
+
+if importlib.util.find_spec("jsonschema") is None and os.environ.get("WORKER_SITE"):
+    sys.path.append(os.environ["WORKER_SITE"])
+pytest.importorskip("jsonschema")
+
+from worker import processor  # noqa: E402
+from worker.__main__ import handlers_for  # noqa: E402
+from worker.config import Config  # noqa: E402
+from worker.topics import GARMENT_REQUESTED, RENDER_REQUESTED  # noqa: E402
+
+ENV = {"KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "apparule/stg"}
+
+
+def test_render_only_without_garmentcode_dir():
+    handlers, garments = handlers_for(Config.from_env(ENV), None, None, "renders")
+    assert handlers == {RENDER_REQUESTED: "renders"}
+    assert garments is None
+
+
+def test_garments_join_with_garmentcode_dir(monkeypatch):
+    monkeypatch.setattr(processor, "build", lambda config: "processor")
+    handlers, garments = handlers_for(Config.from_env({**ENV, "GARMENTCODE_DIR": "/gc"}), None, None, "renders")
+    assert set(handlers) == {RENDER_REQUESTED, GARMENT_REQUESTED}
+    assert garments == "processor"

@@ -1,0 +1,12 @@
+# BuildKit per-Dockerfile ignore (repo-root context: docker build -f
+# api/tryon/Dockerfile .). Only the worker, the library, the stock base
+# clothing pictures and the contract schemas ship into the context.
+*
+!api/tryon/requirements.txt
+!api/tryon/requirements-worker.txt
+!api/tryon/tryon
+!api/tryon/worker
+!api/tryon/assets/base-clothing
+!api/common/contract/*.schema.json
+
+**/__pycache__

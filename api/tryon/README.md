@@ -2,7 +2,7 @@
 
 Drafts garments from the vault tailor measurements (women 18 including hip, men 14; owner ruling C24 and docs/flows/vault.md §2) and
 places them on a person's NAVER Labs Anny body (C5; SMPL and SMPL-X are not used). Python library
-and tools, plus the Kafka worker in `worker/`: nothing here is deployed.
+and tools, plus the Kafka worker in `worker/`. `Dockerfile` builds the worker alone (`cuesoft/apparule-api-tryon`, released by `release.yml`): with no `GARMENTCODE_DIR` it answers `render_requested` only, in its own consumer group (`TRYON_KAFKA_GROUP`), and skips `garment_requested`; the garment drape (GarmentCode, the GPU host over ssh) and the `POST /v1/fit` service are not in the image.
 
 | Piece | What it does |
 | --- | --- |
