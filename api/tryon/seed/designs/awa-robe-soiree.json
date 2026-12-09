@@ -19,5 +19,6 @@
   "meta.bottom": "PencilSkirt",
   "pencil-skirt.flare": 1.05
  },
- "fabric": "satin"
+ "fabric": "satin",
+ "photo_view": "back"
 }

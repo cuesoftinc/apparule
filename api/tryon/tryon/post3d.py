@@ -7,13 +7,15 @@ body, the phenotype fit from measures, the glb, and the job runner.
 
 from __future__ import annotations
 
+import io
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from pygltflib import Material, PbrMetallicRoughness
+from PIL import Image
+from pygltflib import Material, PbrMetallicRoughness, TextureInfo
 from scipy.optimize import minimize
 from scipy.spatial import cKDTree
 
@@ -182,6 +184,7 @@ def write_glb(
     base_colour: str,
     meta: dict | None = None,
     fabric: str = "plain-cotton",
+    texture: tuple[np.ndarray, bytes] | None = None,
 ) -> dict:
     """Garment (material named "garment") and optionally a body, y up, metres, floor at 0, facing +z."""
     floor = float((body_v if body_v is not None else garment_v)[:, 1].min())
@@ -195,7 +198,14 @@ def write_glb(
         Material(name=GARMENT_MATERIAL, doubleSided=True, pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[*rgb, 1.0], metallicFactor=0.0, roughnessFactor=0.8))
     )
     gv = _frame(garment_v, floor)
-    b.mesh(GARMENT_MATERIAL, gv, vertex_normals(gv, garment_f), None, garment_f, len(b.g.materials) - 1)
+    uv = None
+    if texture is not None:
+        uv, jpeg = texture
+        tex = b.image(Image.open(io.BytesIO(jpeg)), "JPEG")
+        mat = b.g.materials[-1]
+        mat.pbrMetallicRoughness.baseColorTexture = TextureInfo(index=tex)
+        mat.pbrMetallicRoughness.baseColorFactor = [1.0, 1.0, 1.0, 1.0]  # white: the apps' retint multiplies the photo
+    b.mesh(GARMENT_MATERIAL, gv, vertex_normals(gv, garment_f), uv, garment_f, len(b.g.materials) - 1)
     b.g.asset.extras = {"meta": json.dumps(meta or {})}
     b.save(path)
     return {"bytes": path.stat().st_size, "garment_vertices": len(gv)}

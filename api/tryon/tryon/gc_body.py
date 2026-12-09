@@ -61,3 +61,29 @@ def build(phenotype: dict[str, float], arm_deg: float = ARM_DEG) -> tuple[np.nda
         v = v @ np.diag([-1, 1, -1.0]).T
     v[:, 1] -= v[:, 1].min()
     return v * 100.0, model.faces.numpy().astype(np.int64)
+
+
+def landmarks(phenotype: dict[str, float], arm_deg: float = ARM_DEG) -> dict[str, np.ndarray]:
+    """Shoulder, hip, knee and ankle joints (cm, the frame `build` returns) of the body `build` makes for the same phenotype."""
+    import torch
+
+    model = _model()
+    with torch.no_grad():
+        out = model(pose_parameters=_pose(model, arm_deg), phenotype_kwargs=phenotype)
+    labels = list(model.bone_labels)
+    v = out["vertices"][0].numpy().astype(float) @ _R.T
+    heads = out["bone_poses"][0, :, :3, 3].numpy().astype(float) @ _R.T
+    flip = np.diag([-1, 1, -1.0]) if heads[labels.index("toe3-1.L")][2] < heads[labels.index("foot.L")][2] else np.eye(3)
+    v, heads = v @ flip.T, heads @ flip.T
+    heads = (heads - np.array([0.0, v[:, 1].min(), 0.0])) * 100.0
+    pick = {
+        "shoulder_l": "upperarm01.L",
+        "shoulder_r": "upperarm01.R",
+        "hip_l": "upperleg01.L",
+        "hip_r": "upperleg01.R",
+        "knee_l": "lowerleg01.L",
+        "knee_r": "lowerleg01.R",
+        "ankle_l": "foot.L",
+        "ankle_r": "foot.R",
+    }
+    return {k: heads[labels.index(b)] for k, b in pick.items()}
