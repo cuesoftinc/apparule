@@ -6,7 +6,7 @@
 // Again, or the private-account message. A state makes the panel the page's
 // state area (the scaffold's PageState rule), centred in the space left.
 import clsx from "clsx";
-import { Bookmark, Lock, Play, Repeat2, User } from "lucide-react";
+import { Bookmark, Lock, Play, Repeat2, ShoppingBag, User } from "lucide-react";
 import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -23,6 +23,7 @@ const TAB_NAME: Record<ProfileTab, string> = {
   reels: "Reels",
   reposts: "Reposts",
   tagged: "Tagged Looks",
+  shop: "Shop",
 };
 
 /** One tile shape at every width; only the column count changes (C86). */
@@ -75,6 +76,16 @@ function Empty({
             ? "Looks and Reels you repost show up here."
             : "Looks and Reels they repost show up here."
         }
+      />
+    );
+  }
+  if (tab === "shop") {
+    return (
+      <EmptyState
+        context="profile"
+        icon={ShoppingBag}
+        title="No items yet"
+        line="Ready-made items from their store show up here."
       />
     );
   }
