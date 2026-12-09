@@ -9,11 +9,15 @@ import (
 // Garment is a kind of garment a designer makes, with its HS code by fibre
 // and the parcel a finished piece packs into.
 type Garment struct {
-	Type                     string
-	Label                    string
-	Cotton, Synthetic, Other string // HS 6-digit
-	WeightG                  int
-	L, W, H                  int
+	Type      string `json:"type"`
+	Label     string `json:"label"`
+	Cotton    string `json:"hs_cotton"` // HS 6-digit
+	Synthetic string `json:"hs_synthetic"`
+	Other     string `json:"hs_other"`
+	WeightG   int    `json:"weight_g"`
+	L         int    `json:"length_cm"`
+	W         int    `json:"width_cm"`
+	H         int    `json:"height_cm"`
 }
 
 // Garments is the table the parcel and the customs lines default from.

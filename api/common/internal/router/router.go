@@ -209,6 +209,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/requests/{id}/shipping/select":     h.SelectShipping,
 		"PUT /api/v1/requests/{id}/shipping/parcel":      h.SetShippingParcel,
 		"PUT /api/v1/requests/{id}/shipping/customs":     h.SetShippingCustoms,
+		"GET /api/v1/shipping/garments":                  h.ShippingGarments,
 		"GET /api/v1/staff/shipping-variance":            h.ShippingVariance,
 		"GET /api/v1/me/ship-from":                       h.ShipFrom,
 		"PUT /api/v1/me/ship-from":                       h.SetShipFrom,

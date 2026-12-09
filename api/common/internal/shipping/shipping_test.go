@@ -153,3 +153,19 @@ func TestNewPicksTheCarrier(t *testing.T) {
 		t.Error("an unbuilt live carrier says unavailable")
 	}
 }
+
+func TestEveryGarmentCodeIsAValidHSCodeAndParcelFits(t *testing.T) {
+	if len(Garments) < 10 {
+		t.Fatal("the garment table is the picker's source")
+	}
+	for _, g := range Garments {
+		for _, code := range []string{g.Cotton, g.Synthetic, g.Other} {
+			if _, ok := NormalizeHS(code); !ok || len(code) != 6 {
+				t.Errorf("%s: %q is not a 6 digit HS code", g.Type, code)
+			}
+		}
+		if errs := ValidateParcel(DefaultParcel(g.Type)); len(errs) != 0 {
+			t.Errorf("%s: default parcel invalid: %v", g.Type, errs)
+		}
+	}
+}

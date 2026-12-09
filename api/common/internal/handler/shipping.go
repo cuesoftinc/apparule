@@ -100,3 +100,9 @@ func (h *Handlers) ShippingVariance(w http.ResponseWriter, r *http.Request) {
 	rep, err := h.S.ShippingVariance(r.Context(), principal(r), parse("from"), parse("to"))
 	h.respond(w, r, http.StatusOK, rep, err)
 }
+
+// ShippingGarments lists the garment types a parcel and a customs line can be
+// made from, with the HS code of each by fibre: the picker's source.
+func (h *Handlers) ShippingGarments(w http.ResponseWriter, r *http.Request) {
+	h.respond(w, r, http.StatusOK, map[string]any{"items": shipping.Garments}, nil)
+}
