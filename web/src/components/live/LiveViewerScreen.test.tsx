@@ -82,8 +82,11 @@ describe("LiveViewerScreen", () => {
     renderScreen();
     await screen.findByTestId("live-comments");
     const room = screen.getByTestId("live-card");
-    // The host is in the header and signs the chat reply.
-    expect(within(room).getAllByText("Atelier Zainab").length).toBe(2);
+    // The host is in the card's header and signs the chat reply in the pane.
+    expect(within(room).getAllByText("Atelier Zainab").length).toBe(1);
+    expect(
+      within(screen.getByTestId("live-comments")).getByText("Atelier Zainab"),
+    ).toBeVisible();
     expect(within(room).getByText("Ankara Fittings Live")).toBeVisible();
     expect(within(room).getByText("LIVE")).toBeVisible();
     expect(within(room).getByLabelText("1.2k watching")).toBeVisible();
@@ -93,8 +96,9 @@ describe("LiveViewerScreen", () => {
     expect(lines).toHaveLength(2);
     expect(lines[1]).toHaveTextContent("Host");
     expect(lines[1]).toHaveTextContent("Five days, cut to your measurements.");
+    const pane = screen.getByTestId("live-chat-pane");
     expect(
-      within(room).getByRole("textbox", { name: "Add a comment" }),
+      within(pane).getByRole("textbox", { name: "Add a comment" }),
     ).toBeVisible();
     for (const name of ["Send a heart", "Send applause", "Send fire"]) {
       expect(
@@ -102,6 +106,25 @@ describe("LiveViewerScreen", () => {
       ).toBeGreaterThan(0);
     }
     expect(join).toHaveBeenCalledWith("live-1");
+  });
+
+  it("the chat and the composer dock in a pane beside the card, not inside it", async () => {
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    const stage = screen.getByTestId("live-stage");
+    const card = screen.getByTestId("live-card");
+    const pane = screen.getByTestId("live-chat-pane");
+    expect(stage).toContainElement(card);
+    expect(stage).toContainElement(pane);
+    expect(card).not.toContainElement(pane);
+    expect(pane).toContainElement(screen.getByTestId("live-comments"));
+    expect(pane).toContainElement(
+      screen.getByRole("textbox", { name: "Add a comment" }),
+    );
+    // beside the card from 880, a short pane under it below that
+    expect(pane.className).toContain("min-[880px]:w-[320px]");
+    expect(stage.className).toContain("min-[880px]:flex-row");
+    expect(stage.className).toContain("md:flex-col");
   });
 
   it("sends a comment, shows it at once and clears the box", async () => {

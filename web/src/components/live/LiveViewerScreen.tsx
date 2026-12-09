@@ -37,6 +37,7 @@ import {
   REACTIONS,
   RoomBanner,
   RoomCard,
+  RoomStage,
   RoomComments,
   RoomDialog,
   RoomMedia,
@@ -275,132 +276,144 @@ function LiveRoom({
       label={`${stream.host.display_name}: ${stream.title}`}
       onClose={onClose}
     >
-      <RoomCard>
-        <RoomMedia
-          poster={stream.cover_url}
-          manifest={stream.playback?.manifest_url}
-        />
-        <HostHeader
-          stream={stream}
-          leading="live"
-          onFollow={onFollow}
-          onMore={own ? undefined : () => setReporting({ kind: "stream" })}
-          onClose={onClose}
-        />
-        {reconnecting ? <RoomBanner>Reconnecting…</RoomBanner> : null}
-        <div className="absolute right-4 top-[76px] z-20 flex flex-col gap-2">
-          {REACTIONS.map((r) => (
-            <button
-              key={r.kind}
-              type="button"
-              aria-label={r.label}
-              onClick={() => {
-                onReact(r.kind);
-                if (r.kind === "heart") hearts.add();
-              }}
-              className="grid size-9 cursor-pointer place-items-center rounded-pill text-[18px] transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
-            >
-              <span aria-hidden>{r.glyph}</span>
-            </button>
-          ))}
-        </div>
-        {look ? (
-          <Link
-            href={`/p/${look.post_id}`}
-            data-testid="live-look"
-            className="absolute bottom-[258px] left-4 z-20 inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
-          >
-            <Shirt size={16} aria-hidden />
-            <span className="truncate">
-              {look.title}
-              {look.price_minor !== null
-                ? ` · ${formatMoney(look.price_minor, look.currency)}`
-                : ""}
-            </span>
-            <ChevronRight size={14} aria-hidden />
-          </Link>
-        ) : null}
-        {comments.length === 0 ? (
-          <p
-            data-testid="live-empty"
-            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media"
-          >
-            Be the first to say hi
-          </p>
-        ) : (
-          <RoomComments
-            comments={comments}
-            hostUsername={stream.host.username}
-            onReport={(c) =>
-              viewerUsername && c.author.username !== viewerUsername
-                ? () => setReporting({ kind: "comment", comment: c })
-                : undefined
-            }
-            className="bottom-[96px]"
-          />
-        )}
-        <form
-          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          {problem ? (
-            <p role="alert" className="mb-2 text-caption text-on-media">
-              {problem}
-            </p>
-          ) : null}
-          <div className="flex items-center gap-3">
-            {stream.comments_enabled ? (
-              <input
-                type="text"
-                aria-label="Add a comment"
-                placeholder="Add a comment"
-                value={text}
-                maxLength={200}
-                onChange={(e) => setText(e.target.value)}
-                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none transition-colors duration-120 ease-standard placeholder:text-on-media-soft focus-visible:border-on-media motion-reduce:transition-none"
+      <RoomStage
+        card={
+          <>
+            <RoomCard>
+              <RoomMedia
+                poster={stream.cover_url}
+                manifest={stream.playback?.manifest_url}
               />
-            ) : (
-              <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
-                Comments are off
-              </p>
-            )}
-            <span className="relative">
-              <button
-                type="button"
-                aria-label="Send a heart"
-                onClick={() => {
-                  onReact("heart");
-                  hearts.add();
-                }}
-                className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+              <HostHeader
+                stream={stream}
+                leading="live"
+                onFollow={onFollow}
+                onMore={
+                  own ? undefined : () => setReporting({ kind: "stream" })
+                }
+                onClose={onClose}
+              />
+              {reconnecting ? <RoomBanner>Reconnecting…</RoomBanner> : null}
+              <div className="absolute right-4 top-[76px] z-20 flex flex-col gap-2">
+                {REACTIONS.map((r) => (
+                  <button
+                    key={r.kind}
+                    type="button"
+                    aria-label={r.label}
+                    onClick={() => {
+                      onReact(r.kind);
+                      if (r.kind === "heart") hearts.add();
+                    }}
+                    className="grid size-9 cursor-pointer place-items-center rounded-pill text-[18px] transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
+                  >
+                    <span aria-hidden>{r.glyph}</span>
+                  </button>
+                ))}
+              </div>
+              {look ? (
+                <Link
+                  href={`/p/${look.post_id}`}
+                  data-testid="live-look"
+                  className="absolute bottom-[258px] left-4 z-20 inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
+                >
+                  <Shirt size={16} aria-hidden />
+                  <span className="truncate">
+                    {look.title}
+                    {look.price_minor !== null
+                      ? ` · ${formatMoney(look.price_minor, look.currency)}`
+                      : ""}
+                  </span>
+                  <ChevronRight size={14} aria-hidden />
+                </Link>
+              ) : null}
+            </RoomCard>
+          </>
+        }
+        chat={
+          <>
+            {comments.length === 0 ? (
+              <p
+                data-testid="live-empty"
+                className="text-body text-on-media max-md:pointer-events-auto max-md:absolute max-md:inset-x-4 max-md:bottom-[100px] max-md:z-10"
               >
-                <Heart size={22} aria-hidden />
-              </button>
-              {hearts.bursts.map((b) => (
-                <Heart
-                  key={b}
-                  size={20}
-                  aria-hidden
-                  className={clsx(styles.heart, "fill-accent text-accent")}
-                />
-              ))}
-            </span>
-            <button
-              type="submit"
-              aria-label="Send comment"
-              disabled={
-                text.trim() === "" || sending || !stream.comments_enabled
-              }
-              className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent motion-reduce:transition-none"
+                Be the first to say hi
+              </p>
+            ) : (
+              <RoomComments
+                comments={comments}
+                hostUsername={stream.host.username}
+                onReport={(c) =>
+                  viewerUsername && c.author.username !== viewerUsername
+                    ? () => setReporting({ kind: "comment", comment: c })
+                    : undefined
+                }
+                className="max-md:bottom-[96px]"
+              />
+            )}
+            <form
+              className="max-md:pointer-events-auto max-md:absolute max-md:inset-x-4 max-md:bottom-6 max-md:z-20"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send();
+              }}
             >
-              <Send size={22} aria-hidden />
-            </button>
-          </div>
-        </form>
-      </RoomCard>
+              {problem ? (
+                <p role="alert" className="mb-2 text-caption text-on-media">
+                  {problem}
+                </p>
+              ) : null}
+              <div className="flex items-center gap-3">
+                {stream.comments_enabled ? (
+                  <input
+                    type="text"
+                    aria-label="Add a comment"
+                    placeholder="Add a comment"
+                    value={text}
+                    maxLength={200}
+                    onChange={(e) => setText(e.target.value)}
+                    className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none transition-colors duration-120 ease-standard placeholder:text-on-media-soft focus-visible:border-on-media motion-reduce:transition-none"
+                  />
+                ) : (
+                  <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
+                    Comments are off
+                  </p>
+                )}
+                <span className="relative">
+                  <button
+                    type="button"
+                    aria-label="Send a heart"
+                    onClick={() => {
+                      onReact("heart");
+                      hearts.add();
+                    }}
+                    className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+                  >
+                    <Heart size={22} aria-hidden />
+                  </button>
+                  {hearts.bursts.map((b) => (
+                    <Heart
+                      key={b}
+                      size={20}
+                      aria-hidden
+                      className={clsx(styles.heart, "fill-accent text-accent")}
+                    />
+                  ))}
+                </span>
+                <button
+                  type="submit"
+                  aria-label="Send comment"
+                  disabled={
+                    text.trim() === "" || sending || !stream.comments_enabled
+                  }
+                  className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent motion-reduce:transition-none"
+                >
+                  <Send size={22} aria-hidden />
+                </button>
+              </div>
+            </form>
+          </>
+        }
+      />
       {reporting ? (
         <ReportDialog
           open
