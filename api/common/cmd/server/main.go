@@ -102,7 +102,7 @@ func run() error {
 		sso.WithApple(a.Apple)
 	}
 	parts := newSettleWiring(cfg, a.DB, producer, running, a)
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s, RealtimeGuard: handler.InternalGuard(handler.NewGoogleVerifier(), cfg.SchedulerAudience, []string{cfg.RealtimeInvokerEmail})}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins), ReadHeaderTimeout: 10 * time.Second}
 
 	g, gctx := errgroup.WithContext(ctx)
 	parts.start(gctx, g)

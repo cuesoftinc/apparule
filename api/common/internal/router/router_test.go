@@ -184,20 +184,24 @@ func TestNativeAppleRoutesArePublic(t *testing.T) {
 	}
 }
 
-// api/realtime asks who may see a typing frame; only the internal invokers may.
+// api/realtime asks who may see a typing frame; only its own account may, and a
+// settle invoker is refused.
 func TestInternalRealtimeAudienceRouteIsGuarded(t *testing.T) {
 	for _, tt := range []struct {
 		name, email, token string
 		want               int
 	}{
 		{"no token", "realtime@example.com", "", http.StatusUnauthorized},
-		{"someone else", "other@example.com", "t", http.StatusForbidden},
+		{"a settle invoker", "uploads@example.com", "t", http.StatusForbidden},
+		{"the scheduler", "scheduler@example.com", "t", http.StatusForbidden},
+		{"realtime", "realtime@example.com", "t", http.StatusUnprocessableEntity},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			settle := &handler.Settle{Verifier: asEmail(tt.email), Audience: "https://svc", Invokers: []string{"realtime@example.com"}}
-			h := New(&handler.Handlers{}, nil, func(next http.Handler) http.Handler { return next }, nil,
+			settle := &handler.Settle{Verifier: asEmail(tt.email), Audience: "https://svc", Invokers: []string{"scheduler@example.com", "uploads@example.com"}}
+			h := New(&handler.Handlers{S: nil, RealtimeGuard: handler.InternalGuard(asEmail(tt.email), "https://svc", []string{"realtime@example.com"})},
+				nil, func(next http.Handler) http.Handler { return next }, nil,
 				func(context.Context) error { return nil }, &handler.Jobs{}, settle)
-			req := httptest.NewRequest(http.MethodPost, "/internal/realtime/audience", strings.NewReader(`{}`))
+			req := httptest.NewRequest(http.MethodPost, "/internal/realtime/audience", strings.NewReader(`not json`))
 			if tt.token != "" {
 				req.Header.Set("Authorization", "Bearer "+tt.token)
 			}

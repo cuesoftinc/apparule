@@ -18,6 +18,9 @@ import (
 
 type Handlers struct {
 	S *service.Services
+	// RealtimeGuard guards POST /internal/realtime/audience with api/realtime's
+	// own account; nil leaves the route off.
+	RealtimeGuard func(http.Handler) http.Handler
 }
 
 func principal(r *http.Request) *service.Principal { return middleware.PrincipalFrom(r.Context()) }

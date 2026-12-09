@@ -66,6 +66,9 @@ type Config struct {
 	// SettleInvokerEmails are the other service accounts (uploads) that may
 	// call POST /internal/settle, on top of the scheduler's.
 	SettleInvokerEmails []string
+	// RealtimeInvokerEmail is api/realtime's service account, the only caller of
+	// POST /internal/realtime/audience; unset fails the route closed.
+	RealtimeInvokerEmail string
 
 	// OnCloudRun is true where CPU is allocated only while a request runs
 	// (S-14): nothing publishes or consumes in the background there.
@@ -350,6 +353,7 @@ func Load() (*Config, error) {
 		SchedulerAudience:     strings.TrimRight(strings.TrimSpace(os.Getenv("SCHEDULER_AUDIENCE")), "/"),
 		SchedulerInvokerEmail: strings.TrimSpace(os.Getenv("SCHEDULER_INVOKER_EMAIL")),
 		SettleInvokerEmails:   split(os.Getenv("SETTLE_INVOKERS")),
+		RealtimeInvokerEmail:  strings.TrimSpace(os.Getenv("REALTIME_INVOKER")),
 		OnCloudRun:            os.Getenv("K_SERVICE") != "",
 		Kafka: Kafka{
 			Brokers:  split(need("KAFKA_BROKERS")),
