@@ -50,7 +50,9 @@ import {
   ReplayMark,
 } from "./landing-glyphs";
 import { INK, TYPE, ty, type TypeRole } from "./landing-type";
+import { Counter } from "./motion/Counter";
 import { LandingMotion } from "./motion/LandingMotion";
+import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { ArchitectureDiagram } from "./open-source/ArchitectureDiagram";
 import { CodeSnippet } from "./open-source/CodeSnippet";
@@ -297,6 +299,8 @@ const PARTS: Record<string, ReactElement> = {
       />
     </div>
   ),
+  Counter: <Counter text="$1,200" />,
+  Parallax: <Parallax amplitude={24}>x</Parallax>,
   Reveal: (
     <>
       <Reveal>x</Reveal>
