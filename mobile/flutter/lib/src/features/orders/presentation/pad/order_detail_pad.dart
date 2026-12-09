@@ -409,7 +409,7 @@ class PadOrderLook extends StatelessWidget {
       color: colors.bgRaised,
       child: Image(
         image: seedMediaImage(order.post.thumbUrl),
-        fit: BoxFit.cover,
+        fit: fill ? BoxFit.contain : BoxFit.cover,
         semanticLabel: order.post.caption,
       ),
     );
