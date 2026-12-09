@@ -43,10 +43,11 @@ def stub_envelope(arm_deg=None) -> Envelope:
 def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None, truth_pose="down", gate=None, definitions=TRUTH_DEFINITIONS, weight_input=True, weight_slope=0.0) -> AnnyFit:
     """A trained-model folder whose network ignores its input and returns STUB_VALUE (and mid-range shape parameters); its two members
     differ by `spread` cm on every measure. Its envelope accepts the example capture."""
-    inputs = F.MODEL_INPUT_DIM
+    inputs = F.MODEL_INPUT_DIM if weight_input else F.MODEL_INPUT_DIM - F.N_WEIGHT_INPUTS
     y_mean = np.array([*(STUB_VALUE[n] for n in ALL_NAMES), 0.95, 0.5, 0.5, 1.0, 0.5, 0.5, 0.5, 0.33, 0.33])
     w = np.zeros((inputs, len(OUTPUTS)))
-    w[inputs - F.N_WEIGHT_INPUTS, 0] = weight_slope  # the first measure rises this much per kg typed
+    if weight_input:
+        w[inputs - F.N_WEIGHT_INPUTS, 0] = weight_slope  # the first measure rises this much per kg typed
     members = [[(w, np.full(len(OUTPUTS), sign * spread))] for sign in (-1, 1)]
     net = MLPEnsemble(np.zeros(inputs), np.ones(inputs), y_mean, np.ones(len(OUTPUTS)), members)
     net.save(folder / "net.npz")
@@ -424,6 +425,7 @@ def test_the_weight_inputs_hold_the_default_and_a_zero_flag_where_no_weight_was_
     assert F.weight_inputs(np.array([61.5, np.nan]), 2).tolist() == [[61.5, 1.0], [F.WEIGHT_DEFAULT_KG, 0.0]]
 
 
-def test_a_model_trained_without_the_weight_input_is_not_loaded(tmp_path):
-    with pytest.raises(ModelMissing, match="weight input"):
-        stub_model(tmp_path, weight_input=False)
+def test_a_model_trained_without_the_weight_input_still_loads_and_never_marks_a_weight_used(tmp_path):
+    fit = stub_model(tmp_path, weight_input=False)
+    r = fit.fit(raw_of(), 170.0, "women", weight_kg=80.0)
+    assert not r.weight_used and r.direct == fit.fit(raw_of(), 170.0, "women").direct

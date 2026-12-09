@@ -116,8 +116,7 @@ class AnnyFit:
         if self.meta.get("truth_definitions") != TRUTH_DEFINITIONS:
             learnt = self.meta.get("truth_definitions") or "an earlier definition"
             raise ModelMissing(f"{self.dir}: trained on truth of {learnt}, not {TRUTH_DEFINITIONS}; retrain on re-taped sets")
-        if not self.meta.get("weight_input"):
-            raise ModelMissing(f"{self.dir}: a model trained without the weight input is not used; retrain")
+        self.weight_input = bool(self.meta.get("weight_input"))  # a model trained before 9 Dec 2026 has no weight inputs
         self.gate = self.meta.get("weight_gate")
         envelope_path = self.dir / "envelope.npz"
         if not envelope_path.is_file():
@@ -170,7 +169,7 @@ class AnnyFit:
 
     def predict(self, raw: np.ndarray, height_cm: float, sex: str, weight_kg: float | None = None) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
         """The direct measures, the fitted shape parameters and the ensemble spread of the measures, for one capture (with the typed weight, if any)."""
-        x = np.concatenate([to_cm(raw, height_cm), [float(sex == "men")], weight_inputs(weight_kg, 1)[0]])
+        x = np.concatenate([to_cm(raw, height_cm), [float(sex == "men")], *([weight_inputs(weight_kg, 1)[0]] if self.weight_input else [])])
         members = self.net.predict_members(x)  # (members, outputs)
         mean, sd = members.mean(axis=0), members.std(axis=0)
         by_name = dict(zip(self.outputs, mean, strict=True))
@@ -187,7 +186,7 @@ class AnnyFit:
         direct, fitted, spread = self.predict(raw, height_cm, sex, weight_kg)
         names = TEMPLATES[sex]
         agreement = capture_agreement(spread, names)
-        done = dict(sex=sex, height_cm=height_cm, direct=direct, spread=spread, agreement=agreement, weight_used=weight_kg is not None)
+        done = dict(sex=sex, height_cm=height_cm, direct=direct, spread=spread, agreement=agreement, weight_used=self.weight_input and weight_kg is not None)
         if outside := self.envelope.check(raw):
             return CaptureFit(measures={}, confidence={}, source={}, mesh=None, refused=outside, **done)
         if agreement < self.meta["confidence_floor"]:
