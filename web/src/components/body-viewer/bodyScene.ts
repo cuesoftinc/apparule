@@ -469,7 +469,7 @@ export async function createBodyScene(
     model.position.y -= box.min.y;
 
     floor = new Mesh(
-      new CircleGeometry(bodyHeight * 1.1, 64),
+      new CircleGeometry(bodyHeight * 0.55, 64),
       new ShadowMaterial({ opacity: THEME_LOOK.light.shadow }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -487,7 +487,7 @@ export async function createBodyScene(
       }),
     );
     contact.rotation.x = -Math.PI / 2;
-    contact.scale.set(1.25, 0.7, 1);
+    contact.scale.set(0.9, 0.55, 1);
     contact.position.y = 0.002;
     scene.add(contact);
 
