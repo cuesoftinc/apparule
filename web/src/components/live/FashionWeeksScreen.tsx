@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { WeekPictureStrip } from "./WeekPictureStrip";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useFashionWeek, useFashionWeeks } from "@/controllers/use-events";
 import type { Load } from "@/controllers/use-live";
@@ -202,6 +203,7 @@ function WeekPane({
             // View Shows only where there are shows to jump to
             onShowRunways={shows > 0 ? () => go("runways") : undefined}
           />
+          <WeekPictureStrip pictures={week.pictures} weekName={week.name} />
           {shows === 0 ? (
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
