@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -193,9 +194,14 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
   Future<void> _share() async {
     final event = await ref.read(eventDetailProvider(widget.id).future);
     if (!mounted) return;
+    final origin = shareOrigin(context);
     await runAction(
       context,
-      () => shareEventCalendar(ref.read(eventRepositoryProvider), event),
+      () => shareEventCalendar(
+        ref.read(eventRepositoryProvider),
+        event,
+        origin: origin,
+      ),
     );
   }
 }

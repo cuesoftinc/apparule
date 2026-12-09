@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/feed/data/first_save_flag.dart';
@@ -269,8 +270,11 @@ Future<void> _share(
   String copiedSnack,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
+  final origin = shareOrigin(context);
   try {
-    await SharePlus.instance.share(ShareParams(text: text));
+    await SharePlus.instance.share(
+      ShareParams(text: text, sharePositionOrigin: origin),
+    );
   } on Object {
     await Clipboard.setData(ClipboardData(text: text));
     showAppToastOn(messenger, copiedSnack, kind: ToastKind.success);
