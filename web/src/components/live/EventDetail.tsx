@@ -30,6 +30,7 @@ import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
 import type { Load } from "@/controllers/use-live";
+import { hasRole, useRoles } from "@/controllers/use-roles";
 import { formatCount } from "@/lib/format";
 import type { EventItem, RsvpState } from "@/models/entities/live";
 import { downloadEventIcs } from "./event-calendar";
@@ -193,6 +194,7 @@ function EventBody({
   const { showToast } = useToasts();
   const router = useRouter();
   const [reporting, setReporting] = useState(false);
+  const pressRole = hasRole(useRoles().roles, "press");
   const phase = eventPhase(event);
   const { when, people } = infoLines(event, phase);
   const city = event.venue?.city ?? "Online";
@@ -316,6 +318,14 @@ function EventBody({
           <TicketPanel key={event.id} event={event} />
         ) : null}
         {event.is_host ? <HostTools event={event} onChange={onChange} /> : null}
+        {event.is_host || pressRole ? (
+          <Link
+            href={`${EVENTS_HOME}/${event.id}/press`}
+            className="mt-4 inline-flex h-9 cursor-pointer items-center self-start rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          >
+            {t("pressAccreditationsTitle")}
+          </Link>
+        ) : null}
         <div className="mt-4 flex items-center gap-3">
           <Avatar
             size={44}

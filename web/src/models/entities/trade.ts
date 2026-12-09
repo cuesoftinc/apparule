@@ -127,3 +127,11 @@ export interface Inquiry {
   last_message: string;
   messages?: InquiryMessage[];
 }
+
+export interface PressReplay {
+  id: string;
+  caption: string;
+  designer: { username: string; display_name: string };
+  duration_ms: number;
+  playback: { state: string; manifest_url?: string; poster_url?: string };
+}

@@ -24,6 +24,7 @@ const STATE_KEY: Record<AccreditationState, string> = {
 
 function PressForm({ initial }: { initial: PressProfile | null }) {
   const t = useT();
+  const router = useRouter();
   const press = usePress();
   const [outlet, setOutlet] = useState(initial?.outlet ?? "");
   const [url, setUrl] = useState(initial?.outlet_url ?? "");
@@ -128,7 +129,7 @@ function PressForm({ initial }: { initial: PressProfile | null }) {
             icon={Play}
             title={t("pressEarlyAccess")}
             subtitle={t("pressEarlyAccessMeta")}
-            chevron={false}
+            onClick={() => router.push("/dashboard/press/replays")}
           />
           <SettingsRow
             icon={X}

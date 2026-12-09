@@ -1,6 +1,8 @@
 // Press and buyer accounts, accreditation, press kits and wholesale
 // (contract: press and buyer accounts).
 import { apiFetch, type Page } from "@/lib/api";
+import { accountRepo } from "./account-repo";
+import { postsRepo } from "./posts-repo";
 import type {
   Accreditation,
   BuyerProfile,
@@ -9,6 +11,7 @@ import type {
   PressKit,
   PressKitWrite,
   PressProfile,
+  PressReplay,
   PressWrite,
   WholesaleCollection,
   WholesaleQuote,
@@ -47,10 +50,22 @@ export const pressRepo = {
     ),
   designerKit: (username: string) =>
     apiFetch<PressKit>(`/v1/designers/${user(username)}/press-kit`),
+  myKit: async () => pressRepo.designerKit((await accountRepo.me()).username),
   saveKit: (body: PressKitWrite) =>
     apiFetch<PressKit>("/v1/me/press-kit", { method: "PUT", json: body }),
-  replays: () =>
-    apiFetch<Page<{ id: string; caption: string }>>("/v1/press/replays"),
+  replays: () => apiFetch<Page<PressReplay>>("/v1/press/replays"),
+  addKitImage: (kitId: string, mediaId: string, caption: string) =>
+    apiFetch<PressKit["images"][number]>(`/v1/press-kits/${kitId}/images`, {
+      method: "POST",
+      json: { media_id: mediaId, caption },
+    }),
+  removeKitImage: (kitId: string, imageId: string) =>
+    apiFetch<void>(`/v1/press-kits/${kitId}/images/${imageId}`, {
+      method: "DELETE",
+    }),
+  /** A kit picture goes up as an `event_cover` upload. */
+  uploadPicture: (image: File) =>
+    postsRepo.uploadMedia(image, { kind: "event_cover" }),
 };
 
 export const buyerRepo = {

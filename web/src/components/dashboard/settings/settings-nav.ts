@@ -32,6 +32,7 @@ export type SettingsPane =
   | "press"
   | "buyer"
   | "wholesale"
+  | "press-kit"
   | "inquiries"
   | "appearance"
   | "designer"
@@ -174,6 +175,13 @@ export const DESIGNER_SECTION: SettingsNavSection = {
       icon: Tag,
     },
     {
+      pane: "press-kit",
+      title: "Press Kit",
+      subtitle: "Biography, images and contacts for journalists",
+      href: "/dashboard/settings/press-kit",
+      icon: Newspaper,
+    },
+    {
       pane: "inquiries",
       title: "Wholesale Inquiries",
       subtitle: "Your line sheet requests",
@@ -206,6 +214,7 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
     "press",
     "buyer",
     "wholesale",
+    "press-kit",
     "inquiries",
     "appearance",
     "designer",

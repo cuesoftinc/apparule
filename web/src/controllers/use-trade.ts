@@ -8,7 +8,10 @@ import type {
   BuyerProfile,
   BuyerWrite,
   Inquiry,
+  PressKit,
+  PressKitWrite,
   PressProfile,
+  PressReplay,
   PressWrite,
   WholesaleQuote,
   WholesaleTerms,
@@ -176,3 +179,100 @@ export function useInquiry(id: string) {
 }
 
 export type { Inquiry };
+
+/** One event's press side: the host reads and answers passes, a press account asks for one. */
+export function useEventPress(eventId: string) {
+  const list = useLoad(
+    () => orNull(() => pressRepo.eventAccreditations(eventId)),
+    `event-press-${eventId}`,
+  );
+  const saver = useSaver();
+  const items: Accreditation[] =
+    list.state.status === "ready" && list.state.data
+      ? list.state.data.items
+      : [];
+  return {
+    state: list.state,
+    reload: list.reload,
+    isHost: list.state.status === "ready" && list.state.data !== null,
+    items,
+    busy: saver.busy,
+    failure: saver.failure,
+    request: async (note: string) => {
+      const done = await saver.run(() =>
+        pressRepo.requestAccreditation(eventId, note),
+      );
+      if (done) list.reload();
+      return done !== null;
+    },
+    decide: async (id: string, approve: boolean) => {
+      const done = await saver.run(() => pressRepo.decide(id, approve));
+      if (done) list.reload();
+      return done !== null;
+    },
+  };
+}
+
+/** The signed-in designer's press kit: text, contacts and approved pictures. */
+export function usePressKit() {
+  const { state, reload } = useLoad(() => pressRepo.myKit(), "press-kit");
+  const saver = useSaver();
+  const kit: PressKit | null = state.status === "ready" ? state.data : null;
+  return {
+    state,
+    reload,
+    kit,
+    busy: saver.busy,
+    failure: saver.failure,
+    save: async (body: PressKitWrite) => {
+      const saved = await saver.run(() => pressRepo.saveKit(body));
+      if (saved) reload();
+      return saved !== null;
+    },
+    addImage: async (file: File, caption: string) => {
+      if (!kit?.id) return false;
+      const kitId = kit.id;
+      const done = await saver.run(async () => {
+        const media = await pressRepo.uploadPicture(file);
+        return pressRepo.addKitImage(kitId, media.id, caption);
+      });
+      if (done) reload();
+      return done !== null;
+    },
+    removeImage: async (imageId: string) => {
+      if (!kit?.id) return false;
+      const kitId = kit.id;
+      const done = await saver.run(() =>
+        pressRepo.removeKitImage(kitId, imageId),
+      );
+      if (done !== null) reload();
+      return done !== null;
+    },
+  };
+}
+
+/** A designer's wholesale collection, and starting an inquiry with them. */
+export function useCollection(username: string) {
+  const { state, reload } = useLoad(
+    () => wholesaleRepo.collection(username),
+    `collection-${username}`,
+  );
+  const saver = useSaver();
+  return {
+    state,
+    reload,
+    busy: saver.busy,
+    failure: saver.failure,
+    start: (subject: string, message: string) =>
+      saver.run(() => wholesaleRepo.start(username, { subject, message })),
+  };
+}
+
+/** Replays held for verified press. */
+export function usePressReplays() {
+  const { state, reload } = useLoad(
+    async () => (await pressRepo.replays()).items as PressReplay[],
+    "press-replays",
+  );
+  return { state, reload };
+}

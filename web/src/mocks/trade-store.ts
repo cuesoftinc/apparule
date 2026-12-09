@@ -238,19 +238,44 @@ export class TradeStore {
       return ok(item);
     }
     if ((r = m(/^designers\/([^/]+)\/press-kit$/)) && method === "GET") {
-      const kit = this.kits.get(r[1]);
-      if (!kit?.published && r[1] !== actor)
-        throw new MockApiError("not_found", "Not found", 404);
-      return ok(
-        kit ?? {
+      let kit = this.kits.get(r[1]);
+      if (!kit && r[1] === actor) {
+        kit = {
+          id: this.id("kit"),
           published: false,
           bio: "",
           contact: null,
           contact_held: false,
           images: [],
           can_edit: true,
-        },
-      );
+        };
+        this.kits.set(actor, kit);
+      }
+      if (!kit?.published && r[1] !== actor)
+        throw new MockApiError("not_found", "Not found", 404);
+      return ok(kit);
+    }
+    if ((r = m(/^press-kits\/([^/]+)\/images$/)) && method === "POST") {
+      const kit = this.kits.get(actor);
+      if (!kit || kit.id !== r[1])
+        throw new MockApiError("not_found", "Not found", 404);
+      const image = {
+        id: this.id("img"),
+        caption: String(body.caption ?? ""),
+        url: null,
+      };
+      kit.images.push(image);
+      return ok(image, 201);
+    }
+    if (
+      (r = m(/^press-kits\/([^/]+)\/images\/([^/]+)$/)) &&
+      method === "DELETE"
+    ) {
+      const kit = this.kits.get(actor);
+      if (!kit || kit.id !== r[1])
+        throw new MockApiError("not_found", "Not found", 404);
+      kit.images = kit.images.filter((i) => i.id !== r![2]);
+      return ok(undefined, 204);
     }
     if (path === "me/press-kit" && method === "PUT") {
       const kit: PressKit = {
@@ -263,7 +288,7 @@ export class TradeStore {
           phone: String(body.contact_phone ?? ""),
         },
         contact_held: false,
-        images: [],
+        images: this.kits.get(actor)?.images ?? [],
         can_edit: true,
       };
       this.kits.set(actor, kit);
@@ -281,7 +306,21 @@ export class TradeStore {
           },
         );
       }
-      return ok({ items: [], next_cursor: null });
+      return ok({
+        items: [
+          {
+            id: this.id("rep"),
+            caption: "Lagos Runway, Opening Night",
+            designer: {
+              username: "kiki.adeyemi",
+              display_name: "Kiki Adeyemi",
+            },
+            duration_ms: 1_800_000,
+            playback: { state: "processing" },
+          },
+        ],
+        next_cursor: null,
+      });
     }
     if (path === "me/wholesale") {
       if (method === "GET") {
@@ -305,7 +344,17 @@ export class TradeStore {
       return ok({
         designer: { username: r[1], display_name: r[1] },
         terms,
-        looks: [],
+        looks: [
+          {
+            post_id: "look-1",
+            caption: "Ankara Wrap Dress",
+            image_url: null,
+            price_minor: locked ? null : 48_000,
+            currency: terms.currency ?? "USD",
+            min_units: 6,
+            visible: true,
+          },
+        ],
         prices_locked: locked,
       });
     }

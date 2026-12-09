@@ -151,3 +151,40 @@ describe("buyers and wholesale", () => {
     ).toBe("409 inquiry_closed");
   });
 });
+
+describe("press kit images and replays", () => {
+  it("adds and removes a kit picture for its owner only", () => {
+    const kit = call("GET", `designers/${actor}/press-kit`)!.body as {
+      id: string;
+    };
+    const image = call("POST", `press-kits/${kit.id}/images`, {
+      media_id: "m1",
+      caption: "Look 1",
+    })!.body as { id: string };
+    expect(
+      (
+        call("GET", `designers/${actor}/press-kit`)!.body as {
+          images: unknown[];
+        }
+      ).images,
+    ).toHaveLength(1);
+    expect(
+      code(() =>
+        call("POST", `press-kits/${kit.id}/images`, {}, "someone.else"),
+      ),
+    ).toBe("404 not_found");
+    call("DELETE", `press-kits/${kit.id}/images/${image.id}`);
+    expect(
+      (
+        call("GET", `designers/${actor}/press-kit`)!.body as {
+          images: unknown[];
+        }
+      ).images,
+    ).toHaveLength(0);
+  });
+
+  it("holds replays back from unverified press", () => {
+    call("PUT", "me/press-profile", { outlet: "Vogue Africa" });
+    expect(code(() => call("GET", "press/replays"))).toBe("403 forbidden");
+  });
+});

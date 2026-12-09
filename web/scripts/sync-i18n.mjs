@@ -18,7 +18,7 @@ for (const lang of LANGS) {
   for (const [key, byLang] of Object.entries(webOnly)) out[key] = byLang[lang];
   writeFileSync(
     resolve(process.cwd(), `src/i18n/messages/${lang}.json`),
-    `${JSON.stringify(out, null, 1)}\n`,
+    `${JSON.stringify(out, null, 2)}\n`,
   );
   console.log(lang, Object.keys(out).length);
 }
