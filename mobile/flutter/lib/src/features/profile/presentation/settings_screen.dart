@@ -228,6 +228,13 @@ class _SettingsBody extends ConsumerWidget {
             const NotificationSettingsRoute(),
           ),
         ),
+        AppFlatRow(
+          icon: AppIcons.users,
+          title: l10n.rolesTitle,
+          detail: l10n.rolesSettingsRowMeta,
+          onPressed: () =>
+              unawaited(const RolesSettingsRoute().push<void>(context)),
+        ),
         AppSectionHead(l10n.settingsAppSection),
         AppFlatRow(
           icon: AppIcons.eye,

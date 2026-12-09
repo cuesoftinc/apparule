@@ -316,7 +316,7 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
       if (other.model.username != username) continue;
       if (other.state == BookingState.accepted &&
           _overlaps(start, end, other)) {
-        throw DateTakenError();
+        throw const DateTakenError();
       }
       if (other.state == BookingState.pending &&
           other.requester.username == viewer &&
@@ -370,7 +370,7 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
             other.model.username == booking.model.username &&
             other.state == BookingState.accepted &&
             _overlaps(booking.startsOn, booking.endsOn, other)) {
-          throw DateTakenError();
+          throw const DateTakenError();
         }
       }
     }
@@ -408,15 +408,24 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
     maybeFailNext();
     final unique = <String>{...usernames}.toList();
     if (unique.length > maxModelTags) {
-      throw ModelTagError('Tag at most $maxModelTags models', code: 'too_many');
+      throw const ModelTagError(
+        'Tag at most $maxModelTags models',
+        code: 'too_many',
+      );
     }
     for (final username in unique) {
       final seed = _seed(username);
       if (seed != null && seed.minor) {
-        throw ModelTagError('That account cannot be tagged', code: 'minor');
+        throw const ModelTagError(
+          'That account cannot be tagged',
+          code: 'minor',
+        );
       }
       if (!_isAdultModel(username)) {
-        throw ModelTagError('That account is not a model', code: 'not_model');
+        throw const ModelTagError(
+          'That account is not a model',
+          code: 'not_model',
+        );
       }
     }
     _posts[postId] = unique;

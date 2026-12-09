@@ -253,14 +253,15 @@ class BookingRequest {
 }
 
 /// The model already has an accepted booking over those days.
-class DateTakenError extends StateError {
-  DateTakenError() : super('That model is booked on those days');
+class DateTakenError implements Exception {
+  const DateTakenError();
 }
 
 /// The tag set is over [maxModelTags], a tagged account is not a model or is a
 /// minor.
-class ModelTagError extends StateError {
-  ModelTagError(super.message, {this.code});
+class ModelTagError implements Exception {
+  const ModelTagError(this.message, {this.code});
 
+  final String message;
   final String? code;
 }

@@ -128,7 +128,7 @@ class ModelsRepositoryApi implements ModelsRepository {
       if (error is ApiFailure &&
           error.status == 409 &&
           error.code == 'date_taken') {
-        throw DateTakenError();
+        throw const DateTakenError();
       }
       rethrow;
     }
@@ -163,7 +163,7 @@ class ModelsRepositoryApi implements ModelsRepository {
       if (error is ApiFailure &&
           error.status == 409 &&
           error.code == 'date_taken') {
-        throw DateTakenError();
+        throw const DateTakenError();
       }
       rethrow;
     }

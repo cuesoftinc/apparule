@@ -23,6 +23,10 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/composer_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
+import 'package:apparule/src/features/models/data/models_repository.dart';
+import 'package:apparule/src/features/models/domain/model_models.dart';
+import 'package:apparule/src/features/models/presentation/model_tag_step.dart';
+import 'package:apparule/src/features/models/presentation/models_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -103,6 +107,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   final Map<PickedMedia, _Refused> _refusals = <PickedMedia, _Refused>{};
   bool _attachSnapshot = true;
   bool _posting = false;
+  List<ModelRef> _taggedModels = const <ModelRef>[];
 
   @override
   void initState() {
@@ -172,7 +177,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       final name = composerContext.designerDisplayName.trim();
       final altText = name.isEmpty ? '' : l10n.composerAltTextDefault(name);
       try {
-        await ref
+        final created = await ref
             .read(engagementActionsProvider.notifier)
             .createPost(
               caption: _caption.text.trim(),
@@ -186,6 +191,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                   ? composerContext.latestSnapshotSessionId
                   : null,
             );
+        await _tagModels(created.id);
       } on MediaRefusedException catch (error) {
         refused = error;
       }
@@ -210,6 +216,26 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       // author on the Following tab, where it leads.
       ref.read(feedLandingTabProvider.notifier).request(FeedTab.following);
       const HomeRoute().go(context);
+    }
+  }
+
+  /// Saves the tagged models on the published look; a failed save leaves the
+  /// post published and says so.
+  Future<void> _tagModels(String postId) async {
+    if (_taggedModels.isEmpty) return;
+    final failed = context.l10n.modelTagsFailed;
+    try {
+      final saved = await ref.read(modelsRepositoryProvider).setPostModelTags(
+        postId,
+        <String>[
+          for (final model in _taggedModels) model.username,
+        ],
+      );
+      ref
+          .read(modelTagOverridesProvider.notifier)
+          .set(postId, saved.isEmpty ? _taggedModels : saved);
+    } on Object {
+      if (mounted) showAppToast(context, failed, kind: ToastKind.error);
     }
   }
 
@@ -354,6 +380,11 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         counterText: '',
       ),
     );
+    final modelTags = ModelTagStep(
+      tagged: _taggedModels,
+      enabled: !_posting,
+      onChanged: (models) => setState(() => _taggedModels = models),
+    );
     final snapshot = _SnapshotToggleCard(
       title: l10n.composerSnapshotTitle,
       helper: l10n.composerSnapshotHelper,
@@ -438,7 +469,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               ],
             ),
         ],
-        secondary: <Widget>[if (snapshotOffered) snapshot],
+        secondary: <Widget>[modelTags, if (snapshotOffered) snapshot],
         actions: postButton,
       );
     }
@@ -474,6 +505,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           captionLabel,
           const SizedBox(height: AppSpaceTokens.s8),
           captionField(),
+          const SizedBox(height: AppSpaceTokens.s24),
+          modelTags,
           if (snapshotOffered) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s24),
             snapshot,
