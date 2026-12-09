@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Feed Post` Kind axis (290:2491).
@@ -135,6 +136,24 @@ class FeedPost extends StatefulWidget {
 
 class _FeedPostState extends State<FeedPost> {
   bool _expanded = false;
+  bool _namePressed = false;
+
+  /// The author's name at the start of the caption opens their profile.
+  late final TapGestureRecognizer _nameTap = TapGestureRecognizer()
+    ..onTap = _openAuthor
+    ..onTapDown = (_) =>
+        _press(true)
+          ..onTapUp = (_) => _press(false)..onTapCancel = () => _press(false);
+
+  void _openAuthor() => widget.onAuthor?.call();
+
+  void _press(bool down) => setState(() => _namePressed = down);
+
+  @override
+  void dispose() {
+    _nameTap.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -486,23 +505,50 @@ class _FeedPostState extends State<FeedPost> {
 
   Widget _caption(BuildContext context) {
     final colors = context.appColors;
-    final style = context.appType.body.copyWith(color: colors.textPrimary);
+    final type = context.appType;
+    final style = type.body.copyWith(color: colors.textPrimary);
+    final linked = widget.onAuthor != null && widget.authorName.isNotEmpty;
+    final lead = linked ? '${widget.authorName} ' : '';
+    final full = '$lead${widget.caption}';
+    TextSpan name() => TextSpan(
+      text: lead,
+      style: type.bodyStrong.copyWith(
+        color: _namePressed ? colors.textSecondary : colors.textPrimary,
+      ),
+      recognizer: _nameTap,
+      mouseCursor: SystemMouseCursors.click,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.caption, style: style),
+          text: TextSpan(
+            style: style,
+            children: <InlineSpan>[
+              if (linked) TextSpan(text: lead, style: type.bodyStrong),
+              TextSpan(text: widget.caption),
+            ],
+          ),
           maxLines: 2,
           textDirection: Directionality.of(context),
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         if (!overflows || _expanded) {
-          return Text(widget.caption, style: style);
+          return Text.rich(
+            TextSpan(
+              style: style,
+              children: <InlineSpan>[
+                if (linked) name(),
+                TextSpan(text: widget.caption),
+              ],
+            ),
+          );
         }
         final cut = painter
             .getPositionForOffset(
               Offset(constraints.maxWidth - 56, painter.height - 4),
             )
-            .offset;
+            .offset
+            .clamp(lead.length, full.length);
         return GestureDetector(
           onTap: () => setState(() => _expanded = true),
           child: MouseRegion(
@@ -510,8 +556,9 @@ class _FeedPostState extends State<FeedPost> {
             child: Text.rich(
               TextSpan(
                 children: <InlineSpan>[
+                  if (linked) name(),
                   TextSpan(
-                    text: '${widget.caption.substring(0, cut).trimRight()}… ',
+                    text: '${full.substring(lead.length, cut).trimRight()}… ',
                   ),
                   TextSpan(
                     text: widget.moreLabel,
