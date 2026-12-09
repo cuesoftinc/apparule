@@ -271,6 +271,59 @@ async def test_a_stripe_paid_order_is_refunded_through_stripe(contract):
     assert refused["kind"] == "refund_failed" and refused["reason"] == "provider_refused"
 
 
+def _stripe_delivered() -> dict:
+    msg = _delivered()
+    msg["payout_recipient"] = {"provider": "stripe", "account_id": "acct_test_1"}
+    msg["payment"] = msg["payment"] | {"provider": "stripe", "provider_transaction_id": "pi_test_1"}
+    return msg
+
+
+def _transfer_client(calls: list, status: int = 200) -> Stripe:
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
+        return httpx.Response(status, json={"id": "tr_test_1"} if status < 400 else {"error": {"message": "no"}})
+
+    return Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+
+
+async def test_delivery_pays_a_connect_account_by_stripe_transfer(contract):
+    msg = _stripe_delivered()
+    contract.validate_data(topics.ORDERS_TRANSITION, msg)
+    calls: list = []
+    paystack = FakePaystack({})
+    out = await Movements(paystack.client(), FEE, _transfer_client(calls)).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    ref = payout_reference(msg["request_id"])
+    assert out["kind"] == "payout_released" and out["provider_ref"] == "tr_test_1" and out["reference"] == ref
+    assert out["amount"]["amount"] == 4_050_000 and out["fee"]["amount"] == 450_000 and sum(line["amount"] for line in out["ledger"]) == 0
+    assert calls == [("/v1/transfers", {"amount": "4050000", "currency": "ngn", "destination": "acct_test_1", "transfer_group": ref, "metadata[reference]": ref}, f"transfer-{ref}")]
+    assert paystack.calls == []
+
+
+async def test_a_stripe_payout_is_refused_or_waits_for_a_human(contract):
+    msg = _stripe_delivered()
+    refused = await Movements(None, FEE, _transfer_client([], 400)).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, refused)
+    assert refused["kind"] == "payout_failed" and refused["reason"] == "provider_refused"
+    down = await Movements(None, FEE, _transfer_client([], 503)).on_transition(msg)
+    assert down["kind"] == "payout_failed" and down["reason"] == "provider_error"
+    assert await Movements(FakePaystack({}).client(), FEE).on_transition(msg) is None
+
+
+def test_a_reversed_stripe_transfer_fails_the_payout(contract):
+    ref = payout_reference(_delivered()["request_id"])
+    msg = {
+        "provider_event_id": "11111111-1111-4111-8111-111111111111", "provider": "stripe", "event": "transfer.reversed",
+        "received_at": "2026-12-09T10:00:00Z", "order": None,
+        "payload": {"id": "tr_test_1", "reference": ref, "transfer_code": "tr_test_1", "amount": 4_050_000, "currency": "NGN", "status": "reversed"},
+    }
+    out = settle.decide(msg, FEE)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "payout_failed" and out["request_id"] == _delivered()["request_id"] and out["provider_ref"] == "tr_test_1"
+    msg["event"] = "transfer.created"
+    assert settle.decide(msg, FEE) is None
+
+
 async def test_a_payout_waits_while_there_is_no_paystack_key():
     assert await Movements(None, FEE, _stripe_client([])).on_transition(_delivered()) is None
 
