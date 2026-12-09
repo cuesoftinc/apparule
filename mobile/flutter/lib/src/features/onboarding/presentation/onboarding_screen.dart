@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/copyright_line.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
@@ -94,7 +95,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
 
     if (!context.windowClass.isCompact) {
+      // The splash hands over on the Ground, so the first page starts on it
+      // too (no flash to white).
       return AdaptiveMediaPage(
+        ground: colors.bgGround,
         controller: _controller,
         itemCount: _pages.length,
         onPageChanged: (value) => setState(() => _index = value),
@@ -119,11 +123,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             _PageMedia(page: _pages[index], active: index == _index),
         copyBuilder: (context, index) => _PageCopy(page: _pages[index]),
         progress: AppPageDots(page: _index + 1, count: _pages.length),
-        actions: Button(
-          label: page.isLast ? l10n.onboardingGetStarted : l10n.onboardingNext,
-          onPressed: _next,
-          expand: true,
-          platform: platform,
+        actions: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Button(
+              label: page.isLast
+                  ? l10n.onboardingGetStarted
+                  : l10n.onboardingNext,
+              onPressed: _next,
+              expand: true,
+              platform: platform,
+            ),
+            const CopyrightLine(),
+          ],
         ),
       );
     }
@@ -164,13 +178,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 AppSpaceTokens.s16,
                 bottom < _actionsBottom ? _actionsBottom : bottom,
               ),
-              child: Button(
-                label: page.isLast
-                    ? l10n.onboardingGetStarted
-                    : l10n.onboardingNext,
-                onPressed: _next,
-                expand: true,
-                platform: platform,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  Button(
+                    label: page.isLast
+                        ? l10n.onboardingGetStarted
+                        : l10n.onboardingNext,
+                    onPressed: _next,
+                    expand: true,
+                    platform: platform,
+                  ),
+                  const CopyrightLine(),
+                ],
               ),
             ),
           ],
