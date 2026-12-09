@@ -398,7 +398,7 @@ const DRAWN = [
   [
     "bands of 2 at 288 px",
     { kind: "bands" as const, columns: 2, widthPx: 288 },
-    { shared: 10.75, opposite: 0, beside: 40.75, captions: 1 },
+    { shared: 30, opposite: 0, beside: 40.75, captions: 1 },
   ],
 ] as const;
 
