@@ -71,3 +71,14 @@ abstract class MeasurementSession with _$MeasurementSession {
 /// Whether a wire method identifier is a manual entry; any other method is
 /// a scan. Screens show "Scan" or "Manual Entry", never the wire string.
 bool isManualMethod(String method) => method == 'manual';
+
+/// Under this a scan's per-measurement confidence asks for the value to be
+/// checked with a tape (capture-qc.md §4; web `LOW_CONFIDENCE`).
+const double kLowConfidence = 0.7;
+
+/// Whether [measurement] is a scan read to verify with a tape; manual values
+/// carry no confidence and never are.
+bool needsVerify(Measurement measurement) {
+  final confidence = measurement.confidence;
+  return confidence != null && confidence < kLowConfidence;
+}

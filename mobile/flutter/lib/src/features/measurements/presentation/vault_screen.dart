@@ -52,18 +52,22 @@ class VaultScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(vaultViewModelProvider);
 
-    final scaffold = Scaffold(
+    Widget page({bool showBack = true}) => Scaffold(
       backgroundColor: context.pageGround,
       body: SafeArea(
         child: switch (state) {
-          AsyncData(:final value) => _VaultBody(sessions: value),
+          AsyncData(:final value) => _VaultBody(
+            sessions: value,
+            showBack: showBack,
+          ),
           // Load-error recovery (D47): recovery copy and Retry, never raw
           // error text.
           AsyncError() => const _VaultLoadError(),
-          _ => const _VaultSkeleton(),
+          _ => _VaultSkeleton(showBack: showBack),
         },
       ),
     );
+    final scaffold = page();
     // An expanded window draws the 3D body beside the measurements; a
     // medium one (portrait) fills the region with the list alone (C84).
     if (context.windowClass.isCompact) return scaffold;
@@ -78,11 +82,13 @@ class VaultScreen extends ConsumerWidget {
       _ => false,
     };
     if (alone) return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+    // One back in the window, at the page's start on the 3D body pane; the
+    // measurements beside it carry none.
     return SplitPanes(
       primaryWidth: (width) => 429,
       divider: false,
       primary: YourBodyScreen(onBack: () => _goBack(context)),
-      secondary: scaffold,
+      secondary: page(showBack: false),
     );
   }
 }
@@ -240,7 +246,10 @@ Future<void> _showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
 /// heading, the read-out block, the unit switch, row blocks and the two
 /// 52 px button blocks (MI-19: skeletons, never a bare spinner).
 class _VaultSkeleton extends StatelessWidget {
-  const _VaultSkeleton();
+  const _VaultSkeleton({this.showBack = true});
+
+  /// Off where the 3D body pane beside it carries the window's one back.
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -252,7 +261,7 @@ class _VaultSkeleton extends StatelessWidget {
           style: AppHeaderStyle.largeTitle,
           title: l10n.vaultTitle,
           heading: l10n.vaultHeading,
-          onBack: () => _goBack(context),
+          onBack: showBack ? () => _goBack(context) : null,
           backLabel: l10n.captureBack,
         ),
         // A medium iPad window: the 3D body band's own loading drawing.
@@ -373,10 +382,13 @@ List<_MetricEntry> _metrics(List<MeasurementSession> sessions) {
 }
 
 class _VaultBody extends ConsumerWidget {
-  const _VaultBody({required this.sessions});
+  const _VaultBody({required this.sessions, this.showBack = true});
 
   /// Newest first (repository order).
   final List<MeasurementSession> sessions;
+
+  /// Off where the 3D body pane beside it carries the window's one back.
+  final bool showBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -435,23 +447,26 @@ class _VaultBody extends ConsumerWidget {
       heading: l10n.vaultHeading,
       trailingLabel: l10n.vaultHistory,
       onTrailing: () => unawaited(_showSessionsSheet(context)),
-      onBack: () => _goBack(context),
-      readout: AppFitReadout(
-        wrap: true,
-        fit: days < 30 ? AppFit.fits : AppFit.tight,
-        title: stateLabel,
-        detail: days < 1
-            ? l10n.vaultReadoutDetailToday(metrics.length)
-            : l10n.vaultReadoutDetail(days, metrics.length),
+      onBack: showBack ? () => _goBack(context) : null,
+      readout: measurementsStatus(
+        context,
+        measurements: <Measurement>[
+          for (final metric in metrics) metric.latest,
+        ],
+        settled: (
+          fit: days < 30 ? AppFit.fits : AppFit.tight,
+          title: stateLabel,
+          detail: days < 1
+              ? l10n.vaultReadoutDetailToday(metrics.length)
+              : l10n.vaultReadoutDetail(days, metrics.length),
+        ),
       ),
       entries: <MeasurementEntry>[
         for (final metric in metrics)
           (
             name: metric.name,
             valueCm: metric.latest.valueCm,
-            verify:
-                metric.latest.confidence != null &&
-                metric.latest.confidence! < 0.7,
+            verify: needsVerify(metric.latest),
             onTap: () => unawaited(
               showMeasurementEditSheet(
                 context,
