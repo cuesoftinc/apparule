@@ -138,6 +138,7 @@ function PhotoGrid({
               : shown.length === 2
                 ? "h-44"
                 : "h-[119px]",
+            shown.length === 3 && i === 0 && "col-span-2 h-40",
           )}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- a signed or local preview at its own size */}
