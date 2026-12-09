@@ -724,3 +724,28 @@ func StoryShareable(ctx context.Context, tx pgx.Tx, id, me string) (bool, error)
 		AND (s.author_id = $2::uuid OR `+storyAudienceFor("$2::uuid")+`))`, id, me).Scan(&ok)
 	return ok, err
 }
+
+// TypingAudience lists the active members of a conversation other than
+// `account`, when `account` is itself an active member, leaving out anyone
+// blocked in either direction.
+func TypingAudience(ctx context.Context, tx pgx.Tx, conv, account string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT o.account_id::text FROM conversation_member me
+		JOIN conversation_member o ON o.conversation_id = me.conversation_id AND o.account_id <> me.account_id AND o.state = 'active'
+		WHERE me.conversation_id = $1::uuid AND me.account_id = $2::uuid AND me.state = 'active'
+		AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = me.account_id AND b.blocked_id = o.account_id)
+			OR (b.blocker_id = o.account_id AND b.blocked_id = me.account_id))
+		ORDER BY o.joined_at, o.account_id`, conv, account)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}

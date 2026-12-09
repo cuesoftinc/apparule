@@ -91,6 +91,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	// once common has handled what is waiting (S-14).
 	if settle != nil {
 		root.Handle("POST /internal/settle", settle.Guard(http.HandlerFunc(settle.Handle)))
+		// api/realtime asks who may see a typing frame; the same invokers as settle.
+		root.Handle("POST /internal/realtime/audience", settle.Guard(http.HandlerFunc(h.RealtimeAudience)))
 	}
 	root.Handle("/api/v1/", auth(api))
 

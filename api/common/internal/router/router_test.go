@@ -183,3 +183,29 @@ func TestNativeAppleRoutesArePublic(t *testing.T) {
 		}
 	}
 }
+
+// api/realtime asks who may see a typing frame; only the internal invokers may.
+func TestInternalRealtimeAudienceRouteIsGuarded(t *testing.T) {
+	for _, tt := range []struct {
+		name, email, token string
+		want               int
+	}{
+		{"no token", "realtime@example.com", "", http.StatusUnauthorized},
+		{"someone else", "other@example.com", "t", http.StatusForbidden},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			settle := &handler.Settle{Verifier: asEmail(tt.email), Audience: "https://svc", Invokers: []string{"realtime@example.com"}}
+			h := New(&handler.Handlers{}, nil, func(next http.Handler) http.Handler { return next }, nil,
+				func(context.Context) error { return nil }, &handler.Jobs{}, settle)
+			req := httptest.NewRequest(http.MethodPost, "/internal/realtime/audience", strings.NewReader(`{}`))
+			if tt.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tt.token)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tt.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tt.want)
+			}
+		})
+	}
+}

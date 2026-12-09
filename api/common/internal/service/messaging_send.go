@@ -1072,6 +1072,26 @@ func (s *Services) RealtimeTicket(ctx context.Context, p *Principal) (*model.Rea
 	return out, err
 }
 
+// RealtimeAudience is POST /internal/realtime/audience, called by api/realtime
+// when `account` types in `conv`: the other accounts that should see it. The
+// answer is empty unless the typist is an active member; a requested member, a
+// left or removed one, and anyone blocked either way are left out. Typing is
+// ephemeral, so it is never shown into a Requests folder.
+func (s *Services) RealtimeAudience(ctx context.Context, account, conv string) ([]string, error) {
+	if !validID(conv) || !validID(account) {
+		return []string{}, nil
+	}
+	out := []string{}
+	err := s.DB.AsAccount(ctx, account, func(tx pgx.Tx) error {
+		ids, err := repository.TypingAudience(ctx, tx, conv, account)
+		if ids != nil {
+			out = ids
+		}
+		return err
+	})
+	return out, err
+}
+
 // reactionEmoji are the eight quick reactions of Message Actions.
 var reactionEmoji = map[string]bool{"❤️": true, "😂": true, "😮": true, "😍": true, "👏": true, "🔥": true, "😢": true, "🙌": true}
 
