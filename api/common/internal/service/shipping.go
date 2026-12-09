@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -42,6 +45,74 @@ func (s *Services) checkoutLocked(o *repository.OrderRow) bool {
 		o.PaymentUpdatedAt != nil && s.Now().Sub(*o.PaymentUpdatedAt) < checkoutHold
 }
 
+// releaseHold lets a change to the quote, the rate or the address go ahead
+// while a checkout is pending. A checkout started within the hold blocks it.
+// One the provider reported final (an expired session, a failed or reversed
+// charge) cannot be paid and changes nothing. Any other older one could still
+// be paid at the old amount, so its reference is rotated: a late charge on it
+// reads as a stale checkout and goes to a human to refund.
+func (s *Services) releaseHold(ctx context.Context, tx pgx.Tx, o *repository.OrderRow) error {
+	if o.Payment == nil || o.Payment.State != "pending" {
+		return nil
+	}
+	if s.checkoutLocked(o) {
+		return conflict("payment_in_progress", "You have started paying this order, so it can't change now")
+	}
+	if o.PaymentAbandoned {
+		return nil
+	}
+	return repository.RotatePaymentReference(ctx, tx, o.ID)
+}
+
+// checkoutFingerprint is what a checkout is started for: the price, where it
+// goes and the rate chosen. A charge settles only while the order still reads
+// the same.
+func checkoutFingerprint(o *repository.OrderRow, rate *shipping.Rate) string {
+	raw, _ := json.Marshal(struct {
+		Quote    *int64
+		Currency string
+		Delivery model.Delivery
+		Rate     *shipping.Rate
+	}{o.QuoteCents, o.Currency, o.Delivery, rate})
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// checkoutDrift says why a charge no longer fits its order, or "" when it does:
+// the amount must be the current quote plus the shipping the checkout carried,
+// and the rate, the address and the price must be what the checkout started with.
+func (s *Services) checkoutDrift(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, m outcomeMsg) (string, error) {
+	if o.QuoteCents == nil || m.Amount == nil || m.Reference == nil {
+		return "amount_changed", nil
+	}
+	var shippingPaid int64
+	if o.Payment != nil {
+		shippingPaid = o.Payment.ShippingCents
+	}
+	if m.Amount.Amount != *o.QuoteCents+shippingPaid || m.Amount.Currency != o.Currency {
+		return "amount_changed", nil
+	}
+	sh, err := repository.GetShipment(ctx, tx, o.ID)
+	if err != nil {
+		return "", err
+	}
+	var rate *shipping.Rate
+	if sh != nil {
+		rate = sh.Selected
+	}
+	if rate != nil && rate.AmountCents != shippingPaid {
+		return "shipping_changed", nil
+	}
+	fp, err := repository.AttemptFingerprint(ctx, tx, *m.Reference)
+	if err != nil {
+		return "", err
+	}
+	if fp != "" && fp != checkoutFingerprint(o, rate) {
+		return "checkout_changed", nil
+	}
+	return "", nil
+}
+
 // ShipFrom is the designer's pickup address.
 func (s *Services) ShipFrom(ctx context.Context, p *Principal) (*shipping.Address, error) {
 	if p.DesignerID == nil {
@@ -77,8 +148,8 @@ func (s *Services) UpdateDelivery(ctx context.Context, p *Principal, id string, 
 		if o.Status != "requested" && o.Status != "quoted" {
 			return conflict("invalid_transition", "The delivery address can't change after payment")
 		}
-		if s.checkoutLocked(o) {
-			return conflict("payment_in_progress", "You have started paying this order, so the address can't change now")
+		if err := s.releaseHold(ctx, tx, o); err != nil {
+			return err
 		}
 		if err := repository.UpdateDelivery(ctx, tx, o.ID, d); err != nil {
 			return err
@@ -185,8 +256,8 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 		if o.Status != "quoted" {
 			return conflict("invalid_transition", "Shipping is quoted once the designer has priced the order")
 		}
-		if s.checkoutLocked(o) {
-			return conflict("payment_in_progress", "You have started paying this order, so shipping can't change now")
+		if err := s.releaseHold(ctx, tx, o); err != nil {
+			return err
 		}
 		if err := repository.QuoteShipment(ctx, tx, o.ID, sh); err != nil {
 			if errors.Is(err, repository.ErrConflict) {
@@ -215,8 +286,8 @@ func (s *Services) SelectShipping(ctx context.Context, p *Principal, id, rateID 
 		if o.Status != "quoted" {
 			return conflict("invalid_transition", "Shipping can be chosen while the order is quoted")
 		}
-		if s.checkoutLocked(o) {
-			return conflict("payment_in_progress", "You have started paying this order, so shipping can't change now")
+		if err := s.releaseHold(ctx, tx, o); err != nil {
+			return err
 		}
 		sh, err := repository.GetShipment(ctx, tx, o.ID)
 		if err != nil {

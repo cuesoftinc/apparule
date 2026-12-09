@@ -409,8 +409,8 @@ func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCent
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		if o.Status == "quoted" {
 			// A checkout in progress settles against the amount it started with.
-			if s.checkoutLocked(o) {
-				return conflict("payment_in_progress", "The customer has started paying this quote, so it can't change now")
+			if err := s.releaseHold(ctx, tx, o); err != nil {
+				return err
 			}
 			if err := repository.Requote(ctx, tx, o.ID, quoteCents, due); err != nil {
 				return err
@@ -528,6 +528,17 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 			return err
 		}
 		if err := repository.SetPaymentShipping(ctx, tx, o.ID, ref, shipCents); err != nil {
+			return err
+		}
+		var chosen *shipping.Rate
+		if s.Shipping != nil {
+			sh, err := repository.GetShipment(ctx, tx, o.ID)
+			if err != nil {
+				return err
+			}
+			chosen = sh.Selected
+		}
+		if err := repository.SetAttemptFingerprint(ctx, tx, ref, checkoutFingerprint(o, chosen)); err != nil {
 			return err
 		}
 		orderNumber = o.OrderNumber
@@ -1094,6 +1105,11 @@ func (s *Services) settleCharge(ctx context.Context, tx pgx.Tx, o *repository.Or
 	}
 	if m.Reference == nil || o.Reference == nil || *m.Reference != *o.Reference {
 		return refundNeeded(ctx, tx, o, m, "stale_checkout_reference")
+	}
+	if reason, err := s.checkoutDrift(ctx, tx, o, m); err != nil {
+		return err
+	} else if reason != "" {
+		return refundNeeded(ctx, tx, o, m, reason)
 	}
 	var fee *int64
 	if m.Fee != nil {

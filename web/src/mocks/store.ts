@@ -4,6 +4,8 @@
 // HMR and shared by all route handlers.
 import type {
   Account,
+  CustomsItem,
+  ShippingParcel,
   ShippingAddress,
   BankResolution,
   BlockedAccount,
@@ -51,6 +53,8 @@ import {
   nextEvent,
   quoteRates,
   validateAddress,
+  validateCustoms,
+  validateParcel,
 } from "./shipping";
 import {
   parentConsentAs,
@@ -2549,6 +2553,54 @@ export class MockStore {
     order.delivery = deepClone(delivery);
     order.shipping = null;
     return this.shippingView(order, customerUsername);
+  }
+
+  /** The designer corrects the parcel estimate. */
+  setShippingParcel(
+    orderId: string,
+    designerUsername: string,
+    parcel: ShippingParcel,
+  ): CommissionRequest {
+    const order = this.orderAsDesigner(orderId, designerUsername);
+    const errors = validateParcel(parcel);
+    if (errors.length) {
+      throw addressError("The parcel needs fixing", errors, "parcel_invalid");
+    }
+    if (!order.shipping) {
+      throw new MockApiError(
+        "shipping_not_quoted",
+        "The shopper has not asked for shipping yet",
+        409,
+      );
+    }
+    order.shipping.parcel = deepClone(parcel);
+    return this.shippingView(order, designerUsername);
+  }
+
+  /** The designer confirms the customs declaration. */
+  setShippingCustoms(
+    orderId: string,
+    designerUsername: string,
+    items: CustomsItem[],
+  ): CommissionRequest {
+    const order = this.orderAsDesigner(orderId, designerUsername);
+    const checked = validateCustoms(items);
+    if (checked.errors.length) {
+      throw addressError(
+        "The customs declaration needs fixing",
+        checked.errors,
+        "customs_invalid",
+      );
+    }
+    if (!order.shipping) {
+      throw new MockApiError(
+        "shipping_not_quoted",
+        "The shopper has not asked for shipping yet",
+        409,
+      );
+    }
+    order.shipping.customs = checked.items;
+    return this.shippingView(order, designerUsername);
   }
 
   /** Mock only: the carrier reports the next step of the parcel (a webhook, in the API). */

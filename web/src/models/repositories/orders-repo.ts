@@ -8,7 +8,10 @@ import type {
   DeclineReason,
   DeliveryAddress,
   DisputeReason,
+  CustomsItem,
   ShippingAddress,
+  ShippingGarment,
+  ShippingParcel,
   ThreadMessage,
 } from "../entities/order";
 import { pollUntil } from "./upload";
@@ -172,6 +175,26 @@ export const ordersRepo = {
     apiFetch<CommissionRequest>(`/v1/requests/${id}/delivery`, {
       method: "PUT",
       json: delivery,
+    }),
+
+  /** GET /api/v1/shipping/garments — the garment types and the HS code of each fibre. */
+  shippingGarments: () =>
+    apiFetch<{ items: ShippingGarment[] }>("/v1/shipping/garments").then(
+      (r) => r.items,
+    ),
+
+  /** PUT /api/v1/requests/{id}/shipping/parcel — designer: the parcel as weighed. */
+  setShippingParcel: (id: string, parcel: ShippingParcel) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/parcel`, {
+      method: "PUT",
+      json: parcel,
+    }),
+
+  /** PUT /api/v1/requests/{id}/shipping/customs — designer: HS code, contents and declared value. */
+  setShippingCustoms: (id: string, items: CustomsItem[]) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/customs`, {
+      method: "PUT",
+      json: { items },
     }),
 
   /** GET/PUT /api/v1/me/ship-from — the designer's pickup address. */

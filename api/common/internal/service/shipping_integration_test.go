@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -36,6 +38,11 @@ func lagosAddress() shipping.Address {
 func newShipRig(t *testing.T, tag string) (*env, *shipRig) {
 	t.Helper()
 	e, stub := stripeOrders(t)
+	return e, shipRigOn(t, e, stub, tag)
+}
+
+func shipRigOn(t *testing.T, e *env, stub *providerStub, tag string) *shipRig {
+	t.Helper()
 	fake := shipping.NewFake(shipSecret)
 	e.s.Shipping = fake
 	r := newOrderRig(t, e, tag)
@@ -48,7 +55,7 @@ func newShipRig(t *testing.T, tag string) (*env, *shipRig) {
 	if _, err := e.s.Quote(context.Background(), r.designer, order.ID, 70_000, time.Now().AddDate(0, 0, 14).Format("2006-01-02")); err != nil {
 		t.Fatal(err)
 	}
-	return e, &shipRig{orderRig: r, fake: fake, order: order, stub: stub}
+	return &shipRig{orderRig: r, fake: fake, order: order, stub: stub}
 }
 
 func TestShippingQuoteChooseAndPayAddsShippingToTheCharge(t *testing.T) {
@@ -411,13 +418,37 @@ func TestAbandonedCheckoutReleasesTheRateAndAddress(t *testing.T) {
 	}
 	locked("a new checkout")
 
-	// With no word from the provider the hold still ends on its own.
+	// With no word from the provider the hold still ends on its own, but the
+	// old checkout stays payable: its reference is rotated so a late charge
+	// on it no longer settles the order.
+	oldRef := again.Checkout.Reference
 	real := e.s.Now
 	e.s.Now = func() time.Time { return real().Add(31 * time.Minute) }
 	if err := pick(1); err != nil {
 		t.Fatalf("after the hold ran out: %v", err)
 	}
 	e.s.Now = real
+	var current string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT reference FROM payment WHERE request_id = $1`, id).Scan(&current)
+	})
+	if current == oldRef {
+		t.Fatal("the old checkout's reference was kept after its hold was released")
+	}
+	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": id,
+		"reference": oldRef, "provider_ref": "pi_late",
+		"amount": map[string]any{"amount": again.Checkout.AmountCents, "currency": "NGN"}, "fee": map[string]any{"amount": 1, "currency": "NGN"},
+		"ledger": []map[string]any{{"account": "escrow", "amount": again.Checkout.AmountCents}, {"account": "customer_funds", "amount": -again.Checkout.AmountCents}}}, e.s.OnPaymentOutcome)
+	if got, _ := e.s.Order(ctx, r.customer, id); got.Status != "quoted" {
+		t.Fatalf("a late charge on the old checkout paid the order: %s", got.Status)
+	}
+	var flagged int
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM payment_outcome WHERE request_id = $1 AND attention = 'refund_needed'`, id).Scan(&flagged)
+	})
+	if flagged != 1 {
+		t.Fatalf("the late charge goes to a human to refund: %d flagged", flagged)
+	}
 
 	// A Stripe expiry event for the current checkout releases it too.
 	third, err := e.s.Pay(ctx, r.customer, id)
@@ -485,5 +516,140 @@ func TestNoVarianceWhenTheLabelCostsTheRatePaid(t *testing.T) {
 	rep, err := e.s.ShippingVariance(ctx, staffOf(t, e), time.Time{}, time.Time{})
 	if err != nil || len(rep.Items) != 0 || len(rep.Totals) != 0 {
 		t.Fatalf("report: %+v %v", rep, err)
+	}
+}
+
+// A charge settles only while the order still reads as it did when the
+// checkout started: price, shipping, rate and address.
+func TestChargeThatNoLongerFitsTheOrderIsFlaggedForRefund(t *testing.T) {
+	cases := map[string]func(t *testing.T, e *env, id string){
+		"the address changed since checkout": func(t *testing.T, e *env, id string) {
+			e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, `UPDATE request SET delivery = jsonb_set(delivery, '{line1}', '"9 Elsewhere Rd"') WHERE id = $1`, id)
+				return err
+			})
+		},
+		"the quote changed since checkout": func(t *testing.T, e *env, id string) {
+			e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, `UPDATE request SET quote_cents = quote_cents + 1000 WHERE id = $1`, id)
+				return err
+			})
+		},
+		"the rate changed since checkout": func(t *testing.T, e *env, id string) {
+			e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, `UPDATE shipment SET selected = jsonb_set(selected, '{amount_cents}', '1') WHERE request_id = $1`, id)
+				return err
+			})
+		},
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			e, r := newShipRig(t, "shipd"+strings.ReplaceAll(name[:9], " ", ""))
+			ctx := context.Background()
+			id := r.order.ID
+			if _, err := e.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+				t.Fatal(err)
+			}
+			q, err := e.s.ShippingQuotes(ctx, r.customer, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.s.SelectShipping(ctx, r.customer, id, q.Shipping.Rates[1].ID); err != nil {
+				t.Fatal(err)
+			}
+			paid, err := e.s.Pay(ctx, r.customer, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			change(t, e, id)
+			total := paid.Checkout.AmountCents
+			e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": id,
+				"reference": paid.Checkout.Reference, "provider_ref": "pi_x",
+				"amount": map[string]any{"amount": total, "currency": "NGN"}, "fee": map[string]any{"amount": 1, "currency": "NGN"},
+				"ledger": []map[string]any{{"account": "escrow", "amount": total}, {"account": "customer_funds", "amount": -total}}}, e.s.OnPaymentOutcome)
+			got, _ := e.s.Order(ctx, r.customer, id)
+			var flagged int
+			e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+				return tx.QueryRow(ctx, `SELECT count(*) FROM payment_outcome WHERE request_id = $1 AND attention = 'refund_needed'`, id).Scan(&flagged)
+			})
+			if got.Status != "quoted" || flagged != 1 {
+				t.Fatalf("%s: status %s, flagged %d", name, got.Status, flagged)
+			}
+		})
+	}
+}
+
+func TestChargeOfAnotherAmountIsFlaggedForRefund(t *testing.T) {
+	e, r := newShipRig(t, "shipamt")
+	ctx := context.Background()
+	id := r.order.ID
+	if _, err := e.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+		t.Fatal(err)
+	}
+	q, _ := e.s.ShippingQuotes(ctx, r.customer, id)
+	if _, err := e.s.SelectShipping(ctx, r.customer, id, q.Shipping.Rates[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	paid, err := e.s.Pay(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	short := paid.Checkout.AmountCents - paid.Checkout.ShippingCents // the goods only
+	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": id,
+		"reference": paid.Checkout.Reference, "provider_ref": "pi_y",
+		"amount": map[string]any{"amount": short, "currency": "NGN"}, "fee": map[string]any{"amount": 1, "currency": "NGN"},
+		"ledger": []map[string]any{{"account": "escrow", "amount": short}, {"account": "customer_funds", "amount": -short}}}, e.s.OnPaymentOutcome)
+	if got, _ := e.s.Order(ctx, r.customer, id); got.Status != "quoted" {
+		t.Fatalf("a charge short of the shipping paid the order: %s", got.Status)
+	}
+}
+
+// Deleting the shopper or the designer removes the addresses a kept order's
+// shipment held, and the carrier's tracking of it.
+func TestDeletingAnAccountScrubsTheShipmentsOfItsKeptOrders(t *testing.T) {
+	for _, who := range []string{"shopper", "designer"} {
+		t.Run(who, func(t *testing.T) {
+			se := signinSetup(t)
+			stub := newProviderStub()
+			se.s.StripeHTTPClient = &http.Client{Transport: stub}
+			se.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_test_orders", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
+			se.s.Config.Ads.PublicWebURL = "https://apparule.test"
+			r := shipRigOn(t, se.env, stub, "shipdel"+who)
+			ctx := context.Background()
+			id := r.order.ID
+			if _, err := se.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+				t.Fatal(err)
+			}
+			settleShipped(t, se.env, r, shipping.Rate{})
+			if _, err := se.s.SetStatus(ctx, r.designer, id, "shipped", nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			mine, _ := se.s.Order(ctx, r.designer, id)
+			tn := *mine.Tracking
+			body := []byte(`{"tracking_number":"` + tn + `","events":[{"id":"e1","status":"in_transit","description":"Left","location":"Lagos","occurred_at":"2026-12-10T08:00:00Z"},{"id":"e2","status":"delivered","description":"Delivered","location":"SF","occurred_at":"2026-12-12T08:00:00Z"}]}`)
+			if err := se.s.ReceiveShippingWebhook(ctx, body, shipping.Sign(shipSecret, body)); err != nil {
+				t.Fatal(err)
+			}
+			gone := r.customer
+			if who == "designer" {
+				gone = r.designer
+			}
+			se.deleteAndAge(t, gone)
+			if err := se.sweeper().Retention(ctx); err != nil {
+				t.Fatal(err)
+			}
+			ship := se.text(t, `SELECT coalesce(ship_to->>'line1', '') || '|' || coalesce(ship_from->>'line1', '') || '|' || coalesce(tracking_number, '') || '|' || coalesce(label_url, '') FROM shipment WHERE request_id = $1`, id)
+			events := se.one(t, `SELECT count(*) FROM shipment_event WHERE request_id = $1`, id)
+			switch who {
+			case "shopper":
+				if strings.Contains(ship, "1 Market St") || strings.Contains(ship, tn) || events != 0 {
+					t.Fatalf("the shopper's address or tracking stayed: %q, %d events", ship, events)
+				}
+			case "designer":
+				if strings.Contains(ship, "5 Marina") {
+					t.Fatalf("the designer's pickup address stayed: %q", ship)
+				}
+			}
+		})
 	}
 }

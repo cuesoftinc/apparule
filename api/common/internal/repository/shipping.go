@@ -2,8 +2,11 @@ package repository
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -292,4 +295,35 @@ func ShippingVariances(ctx context.Context, tx pgx.Tx, from, to time.Time, limit
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+// RotatePaymentReference gives a pending payment a fresh reference no checkout
+// uses, so a checkout opened under the old one can no longer settle the order:
+// its late charge reads as a stale reference and goes to a human to refund.
+func RotatePaymentReference(ctx context.Context, tx pgx.Tx, requestID string) error {
+	buf := make([]byte, 6)
+	if _, err := rand.Read(buf); err != nil {
+		return err
+	}
+	ref := "apr_" + strings.ReplaceAll(requestID, "-", "") + "_r" + hex.EncodeToString(buf)
+	_, err := tx.Exec(ctx, `UPDATE payment SET reference = $2, last_verification_at = NULL, updated_at = now()
+		WHERE request_id = $1 AND state = 'pending'`, requestID, ref)
+	return err
+}
+
+// SetAttemptFingerprint records what a checkout was started for.
+func SetAttemptFingerprint(ctx context.Context, tx pgx.Tx, reference, fingerprint string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_attempt SET fingerprint = $2 WHERE reference = $1`, reference, fingerprint)
+	return err
+}
+
+// AttemptFingerprint is what a checkout was started for; empty for one started
+// before checkouts were fingerprinted.
+func AttemptFingerprint(ctx context.Context, tx pgx.Tx, reference string) (string, error) {
+	var fp *string
+	err := tx.QueryRow(ctx, `SELECT fingerprint FROM payment_attempt WHERE reference = $1`, reference).Scan(&fp)
+	if fp == nil {
+		return "", translate(err)
+	}
+	return *fp, translate(err)
 }

@@ -4,6 +4,8 @@ SET LOCAL lock_timeout = '10s';
 
 ALTER TABLE payment ADD COLUMN abandoned_at timestamptz;
 ALTER TABLE shipment ADD COLUMN labelled_at timestamptz;
+-- What a checkout was started for: a charge settles only if the order still matches it.
+ALTER TABLE payment_attempt ADD COLUMN fingerprint text;
 
 ALTER TABLE ledger_entry DROP CONSTRAINT ledger_entry_account_check;
 ALTER TABLE ledger_entry ADD CONSTRAINT ledger_entry_account_check CHECK (account IN

@@ -127,6 +127,19 @@ export interface ShippingParcel {
   height_cm: number;
 }
 
+/** A garment type the API knows: the HS code of each fibre and its default parcel. */
+export interface ShippingGarment {
+  type: string;
+  label: string;
+  hs_cotton: string;
+  hs_synthetic: string;
+  hs_other: string;
+  weight_g: number;
+  length_cm: number;
+  width_cm: number;
+  height_cm: number;
+}
+
 /** One line of the customs declaration. */
 export interface CustomsItem {
   description: string;

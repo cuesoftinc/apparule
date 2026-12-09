@@ -26,6 +26,7 @@ import { formatCm, formatMoney } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { DECLINE_REASONS, DISPUTE_REASONS } from "./OrderDialogs";
+import { CustomsDialog, ParcelDialog } from "./ShippingEditDialogs";
 import { TrackingTimeline } from "./TrackingTimeline";
 import {
   OrderPane,

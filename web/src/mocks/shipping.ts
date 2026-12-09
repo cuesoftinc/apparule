@@ -5,6 +5,7 @@ import type {
   CustomsItem,
   ShipmentStatus,
   ShippingAddress,
+  ShippingGarment,
   ShippingParcel,
   ShippingRate,
   TrackingEvent,
@@ -78,38 +79,34 @@ export function addressError(
   return new MockApiError(code, message, 422, { fields });
 }
 
-const GARMENTS: Record<
-  string,
-  {
-    codes: [string, string, string];
-    parcel: Omit<ShippingParcel, "garment_type">;
-  }
-> = {
-  dress: {
-    codes: ["620442", "620443", "620449"],
-    parcel: { weight_g: 600, length_cm: 40, width_cm: 30, height_cm: 8 },
-  },
-  agbada: {
-    codes: ["621132", "621133", "621139"],
-    parcel: { weight_g: 1700, length_cm: 50, width_cm: 40, height_cm: 12 },
-  },
-  kaftan: {
-    codes: ["621142", "621143", "621149"],
-    parcel: { weight_g: 700, length_cm: 40, width_cm: 32, height_cm: 8 },
-  },
-  suit: {
-    codes: ["620412", "620413", "620419"],
-    parcel: { weight_g: 1800, length_cm: 55, width_cm: 40, height_cm: 12 },
-  },
-  skirt: {
-    codes: ["620452", "620453", "620459"],
-    parcel: { weight_g: 450, length_cm: 35, width_cm: 28, height_cm: 7 },
-  },
-  shirt: {
-    codes: ["620520", "620530", "620590"],
-    parcel: { weight_g: 350, length_cm: 35, width_cm: 28, height_cm: 6 },
-  },
-};
+/** The API's garment table (api/common/internal/shipping/customs.go): the HS code by fibre and the default parcel. */
+export const GARMENTS: ShippingGarment[] = [
+  ["dress", "Dress", "620442", "620443", "620449", 600, 40, 30, 8],
+  ["gown", "Gown", "620442", "620443", "620449", 1500, 50, 40, 12],
+  ["skirt", "Skirt", "620452", "620453", "620459", 450, 35, 28, 7],
+  ["trousers", "Trousers", "620462", "620463", "620469", 550, 38, 30, 8],
+  ["shirt", "Shirt", "620520", "620530", "620590", 350, 35, 28, 6],
+  ["blouse", "Blouse", "620630", "620640", "620690", 300, 35, 28, 5],
+  ["jacket", "Jacket", "620432", "620433", "620439", 900, 45, 35, 10],
+  ["suit", "Suit", "620412", "620413", "620419", 1800, 55, 40, 12],
+  ["agbada", "Agbada or boubou", "621132", "621133", "621139", 1700, 50, 40, 12],
+  ["kaftan", "Kaftan", "621142", "621143", "621149", 700, 40, 32, 8],
+  ["headwear", "Headwear", "650500", "650500", "650500", 250, 35, 30, 15],
+  ["accessory", "Scarf or accessory", "621490", "621430", "621490", 200, 30, 20, 5],
+].map(([type, label, c, sy, o, w, l, wd, h]) => ({
+  type: type as string,
+  label: label as string,
+  hs_cotton: c as string,
+  hs_synthetic: sy as string,
+  hs_other: o as string,
+  weight_g: w as number,
+  length_cm: l as number,
+  width_cm: wd as number,
+  height_cm: h as number,
+}));
+
+const garmentOf = (type: string): ShippingGarment =>
+  GARMENTS.find((g) => g.type === type) ?? GARMENTS[0]!;
 
 export function guessGarment(caption: string): string {
   const c = caption.toLowerCase();
@@ -120,11 +117,19 @@ export function guessGarment(caption: string): string {
 }
 
 export function defaultParcel(garment: string): ShippingParcel {
-  return { garment_type: garment, ...GARMENTS[garment]!.parcel };
+  const g = garmentOf(garment);
+  return {
+    garment_type: g.type,
+    weight_g: g.weight_g,
+    length_cm: g.length_cm,
+    width_cm: g.width_cm,
+    height_cm: g.height_cm,
+  };
 }
 
 export function hsCode(garment: string, fabric: string): string {
-  const [cotton, synthetic, other] = GARMENTS[garment]!.codes;
+  const g = garmentOf(garment);
+  const [cotton, synthetic, other] = [g.hs_cotton, g.hs_synthetic, g.hs_other];
   const f = fabric.toLowerCase();
   if (/cotton|ankara|denim|poplin|kente|adire/.test(f)) return cotton;
   if (/polyester|nylon|satin|viscose|rayon|spandex|chiffon/.test(f)) {
@@ -267,4 +272,50 @@ export function nextEvent(count: number, now: Date): TrackingEvent | null {
     location: step.location,
     occurred_at: now.toISOString(),
   };
+}
+
+/** The API's parcel bounds and customs rules, field by field. */
+export function validateParcel(p: Partial<ShippingParcel>): FieldError[] {
+  const out: FieldError[] = [];
+  if (!GARMENTS.some((g) => g.type === p.garment_type)) {
+    out.push({ field: "garment_type", message: "Pick a garment type" });
+  }
+  const w = p.weight_g ?? 0;
+  if (!Number.isInteger(w) || w < 50 || w > 30000) {
+    out.push({ field: "weight_g", message: "Between 50 g and 30 kg" });
+  }
+  for (const f of ["length_cm", "width_cm", "height_cm"] as const) {
+    const v = p[f] ?? 0;
+    if (!Number.isInteger(v) || v < 1 || v > 120) {
+      out.push({ field: f, message: "Between 1 and 120 cm" });
+    }
+  }
+  return out;
+}
+
+export function normalizeHs(code: string): string | null {
+  const c = code.replace(/[.\s-]/g, "");
+  return /^\d{6}(\d{2}|\d{4})?$/.test(c) ? c : null;
+}
+
+export function validateCustoms(items: CustomsItem[]): {
+  items: CustomsItem[];
+  errors: FieldError[];
+} {
+  const errors: FieldError[] = [];
+  if (items.length === 0) {
+    return { items, errors: [{ field: "customs", message: "At least one item" }] };
+  }
+  const out = items.map((it, i) => {
+    const f = (name: string) => `customs[${i}].${name}`;
+    const hs = normalizeHs(it.hs_code);
+    if (!hs) errors.push({ field: f("hs_code"), message: "An HS code has 6, 8 or 10 digits" });
+    const d = it.description.trim();
+    if (d.length < 3 || d.length > 200) errors.push({ field: f("description"), message: "Describe the contents in 3 to 200 characters" });
+    if (!Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > 99) errors.push({ field: f("quantity"), message: "Between 1 and 99" });
+    if (!Number.isInteger(it.declared_cents) || it.declared_cents <= 0) errors.push({ field: f("declared_cents"), message: "Declared value must be above zero" });
+    if (!/^[A-Z]{2}$/.test(it.origin_country)) errors.push({ field: f("origin_country"), message: "Use a two letter country code" });
+    return { ...it, hs_code: hs ?? it.hs_code, description: d };
+  });
+  return { items: out, errors };
 }
