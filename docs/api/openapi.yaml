@@ -455,6 +455,12 @@ paths:
 
   /api/v1/designer-profile:
     post: { tags: [designer], summary: Enable designer profile (username required; starts Paystack KYC), responses: { "201": { description: Profile } } }
+  /api/v1/designer/cueprise-store:
+    get: { tags: [designer], summary: "The caller's connected Cueprise store (connected false before one is)", responses: { "200": { description: Shop } } }
+    put: { tags: [designer], summary: "Connect a Cueprise store by the https address of its storefront API (api_url, optional storefront_url); the store's /store/config is read once", responses: { "200": { description: Store }, "422": { description: validation_failed or store_unreachable } } }
+    delete: { tags: [designer], summary: Disconnect the Cueprise store, responses: { "204": { description: Disconnected } } }
+  /api/v1/profiles/{username}/shop:
+    get: { tags: [social], summary: "A designer's Shop tab: the ready-made items of their connected Cueprise store; each item's url opens it on the store's storefront", responses: { "200": { description: Shop } } }
   /api/v1/designer/payout-account:
     post: { tags: [designer], summary: "Submit a bank account; api/commerce resolves the name and creates the Paystack recipient (poll GET until verified, or a reason)", requestBody: { content: { application/json: { schema: { type: object, required: [bank_code, account_number], properties: { bank_code: { type: string }, account_number: { type: string, pattern: "^[0-9]{10}$" } } } } } }, responses: { "202": { description: "Payout account, kyc_state pending" } } }
     get: { tags: [designer], summary: "Payout account: kyc_state none | pending | verified | lapsed, with account_name or reason", responses: { "200": { description: Payout account } } }
