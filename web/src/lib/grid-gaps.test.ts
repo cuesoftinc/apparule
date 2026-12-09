@@ -47,8 +47,6 @@ const UNEQUAL_ON_PURPOSE: Record<string, string> = {
     "event rows two across, each row ruled by its own padding",
   "src/components/live/FashionWeeksScreen.tsx":
     "a one-row card shelf whose extra rows collapse to 0, and event rows two across",
-  "src/components/live/RunwaysScreen.tsx":
-    "a one-row card shelf whose extra rows collapse to 0",
   "src/components/ui/ProfileHeader.tsx":
     "the avatar column beside the name and stats column, not a tile grid",
 };
