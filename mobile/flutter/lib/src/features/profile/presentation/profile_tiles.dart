@@ -11,8 +11,10 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One tile of a profile grid: a look, a Reel, or a repost.
@@ -176,7 +178,7 @@ class ProfileTabSliver extends ConsumerWidget {
             views: tile.views,
             reposted: tile.reposted,
             onPressed: () => tile.reel
-                ? const ReelsRoute().go(context)
+                ? context.push<void>(reelLocation(tile.id))
                 : PostDetailRoute(id: tile.id).push<void>(context),
           );
         }),
