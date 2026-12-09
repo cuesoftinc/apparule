@@ -19,6 +19,7 @@ from health import router as health_router
 from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
+from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from storage import from_settings
 from telemetry import configure as configure_logging
 from transcode import Worker
@@ -67,19 +68,30 @@ async def lifespan(app: FastAPI):
         return {"caught_up": await consumer.drain(budget)}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.invokers))
-    await producer.start()
-    await consumer.start()
-    app.state.consumers = [consumer]
-    if settings.on_cloud_run:
-        # A cold start has CPU until the port opens; the settle that started it may already have been given up by common.
-        started = time.monotonic()
-        caught_up = await consumer.drain(START_DRAIN_SECONDS)
-        log.info("drained at start", extra={"step": "settle", "caught_up": caught_up, "ms": round((time.monotonic() - started) * 1000)})
+    # A powered-off or slow-to-answer broker (the free Aiven plan sleeps) holds the start instead of failing it.
+    gate = BrokerGate()
+    restore_connects = gate.install()
+
+    async def brokers_ready(until: float) -> bool:
+        return await gate.wait_for_brokers(settings.kafka_broker_list, until)
+
     try:
-        yield
+        deadline = time.monotonic() + BUDGET_SECONDS
+        await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
+        await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
+        app.state.consumers = [consumer]
+        if settings.on_cloud_run:
+            # A cold start has CPU until the port opens; the settle that started it may already have been given up by common.
+            started = time.monotonic()
+            caught_up = await consumer.drain(START_DRAIN_SECONDS)
+            log.info("drained at start", extra={"step": "settle", "caught_up": caught_up, "ms": round((time.monotonic() - started) * 1000)})
+        try:
+            yield
+        finally:
+            await consumer.stop()
+            await producer.stop()
     finally:
-        await consumer.stop()
-        await producer.stop()
+        restore_connects()
 
 
 app = FastAPI(title="apparule-api-media", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
