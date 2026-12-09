@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/l10n/locale_controller.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -76,6 +77,11 @@ class _AppearanceBody extends ConsumerWidget {
     void setTheme(ThemeMode mode) =>
         ref.read(themeModeControllerProvider.notifier).set(mode);
 
+    final language = ref.watch(localeControllerProvider);
+
+    void setLanguage(String? code) =>
+        unawaited(ref.read(localeControllerProvider.notifier).set(code));
+
     void setTemplate(MeasurementTemplate value) => unawaited(
       ref
           .read(settingsViewModelProvider.notifier)
@@ -99,10 +105,16 @@ class _AppearanceBody extends ConsumerWidget {
       <Widget>[
         AppSectionHead(l10n.appearanceLanguageSection),
         AppFlatRow.choice(
-          title: l10n.settingsLanguageEnglish,
-          selected: true,
-          onSelect: () {},
+          title: l10n.settingsLanguageDevice,
+          selected: language == null,
+          onSelect: () => setLanguage(null),
         ),
+        for (final code in appLanguageCodes)
+          AppFlatRow.choice(
+            title: languageEndonyms[code] ?? code,
+            selected: language?.languageCode == code,
+            onSelect: () => setLanguage(code),
+          ),
       ],
       <Widget>[
         AppSectionHead(l10n.settingsMeasurementSet),

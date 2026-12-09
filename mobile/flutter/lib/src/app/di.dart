@@ -51,6 +51,9 @@ import 'package:apparule/src/features/models/data/models_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository_api.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
+import 'package:apparule/src/features/press/data/press_repository.dart';
+import 'package:apparule/src/features/press/data/press_repository_api.dart';
+import 'package:apparule/src/features/press/data/press_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
@@ -77,6 +80,9 @@ import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_api.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
+import 'package:apparule/src/features/wholesale/data/wholesale_repository.dart';
+import 'package:apparule/src/features/wholesale/data/wholesale_repository_api.dart';
+import 'package:apparule/src/features/wholesale/data/wholesale_repository_fake.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -201,6 +207,8 @@ List<Override> fakeRepositoryOverrides({
   ProfileRepository? profileRepository,
   RolesRepository? rolesRepository,
   ModelsRepository? modelsRepository,
+  PressRepository? pressRepository,
+  WholesaleRepository? wholesaleRepository,
   EarningsRepository? earningsRepository,
   StoryRepository? storyRepository,
   ReelRepository? reelRepository,
@@ -341,6 +349,20 @@ List<Override> fakeRepositoryOverrides({
                 viewerName: ref.watch(viewerPersonaProvider).person.displayName,
                 canBook: () => ref.read(viewerPersonaProvider).isDesigner,
               )),
+  ),
+  pressRepositoryProvider.overrideWith(
+    (ref) =>
+        pressRepository ??
+        (apiSocial
+            ? PressRepositoryApi(dio: _socialDio(ref))
+            : PressRepositoryFake()),
+  ),
+  wholesaleRepositoryProvider.overrideWith(
+    (ref) =>
+        wholesaleRepository ??
+        (apiSocial
+            ? WholesaleRepositoryApi(dio: _socialDio(ref))
+            : WholesaleRepositoryFake()),
   ),
   shopRepositoryProvider.overrideWith(
     (ref) => apiPosts

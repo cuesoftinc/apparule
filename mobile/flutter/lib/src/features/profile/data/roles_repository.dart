@@ -7,6 +7,12 @@ const String organiserRole = 'organiser';
 /// The wire name of the model role.
 const String modelRole = 'model';
 
+/// The wire name of the press role: switched on by saving a press profile.
+const String pressRole = 'press';
+
+/// The wire name of the buyer role: switched on by saving a buyer profile.
+const String buyerRole = 'buyer';
+
 /// Every role an account can switch on or off, in the order Settings lists
 /// them.
 const List<String> switchableRoles = <String>[organiserRole, modelRole];

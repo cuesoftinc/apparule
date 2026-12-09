@@ -27,6 +27,8 @@ import 'package:apparule/src/features/live_events/presentation/live_layout.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/ticket_checkout_sheet.dart';
+import 'package:apparule/src/features/press/presentation/event_press_screen.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
     show showOrderConfirmSheet;
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -379,6 +381,29 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         ),
       if (!event.isHost && open && event.ticketing != null)
         _TicketBlock(event: event, onGet: () => unawaited(_buy(event))),
+      if (!event.isHost && open)
+        Wrap(
+          spacing: AppSpaceTokens.s8,
+          runSpacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            Button(
+              label: l10n.pressKitTitle,
+              kind: ButtonKind.tonal,
+              size: ButtonSize.sm,
+              onPressed: () => unawaited(
+                EventPressKitRoute(id: event.id).push<void>(context),
+              ),
+            ),
+            if (ref.watch(myRolesProvider).value?.contains(pressRole) ?? false)
+              Button(
+                label: l10n.pressRequestPass,
+                kind: ButtonKind.tonal,
+                size: ButtonSize.sm,
+                onPressed: () =>
+                    unawaited(requestPressPass(context, ref, event.id)),
+              ),
+          ].map(hug).toList(),
+        ),
       if (event.isHost)
         Wrap(
           spacing: AppSpaceTokens.s8,
@@ -400,6 +425,15 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 size: ButtonSize.sm,
                 onPressed: () =>
                     unawaited(EventEditRoute(id: event.id).push<void>(context)),
+              ),
+            if (status != EventStatus.cancelled)
+              Button(
+                label: l10n.pressEventTools,
+                kind: ButtonKind.tonal,
+                size: ButtonSize.sm,
+                onPressed: () => unawaited(
+                  EventPressRoute(id: event.id).push<void>(context),
+                ),
               ),
             if (status != EventStatus.cancelled)
               Button(

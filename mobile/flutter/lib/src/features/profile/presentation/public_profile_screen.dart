@@ -30,6 +30,7 @@ import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -124,6 +125,29 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                           postId: state.value!.posts.first.id,
                         ).push<void>(context),
                       ),
+                    ),
+                  ),
+                if (profile.isDesigner)
+                  ProfileMenuEntry(
+                    AppIcons.image,
+                    l10n.pressKitTitle,
+                    () => unawaited(
+                      DesignerPressKitRoute(
+                        username: profile.username,
+                      ).push<void>(context),
+                    ),
+                  ),
+                if (profile.isDesigner &&
+                    !profile.viewerIsSelf &&
+                    (ref.watch(myRolesProvider).value?.contains(buyerRole) ??
+                        false))
+                  ProfileMenuEntry(
+                    AppIcons.bag,
+                    l10n.wholesaleTitle,
+                    () => unawaited(
+                      WholesaleRoute(
+                        username: profile.username,
+                      ).push<void>(context),
                     ),
                   ),
                 if (!profile.viewerIsSelf) ...<ProfileMenuEntry>[

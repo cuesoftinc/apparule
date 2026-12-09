@@ -61,6 +61,10 @@ import 'package:apparule/src/features/orders/presentation/order_detail_screen.da
 import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
+import 'package:apparule/src/features/press/presentation/event_press_screen.dart';
+import 'package:apparule/src/features/press/presentation/press_kit_screen.dart';
+import 'package:apparule/src/features/press/presentation/press_replays_screen.dart';
+import 'package:apparule/src/features/press/presentation/press_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/designer_studio_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
@@ -82,6 +86,10 @@ import 'package:apparule/src/features/safety/presentation/under_review_screen.da
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/buyer_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/inquiries_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/wholesale_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/wholesale_settings_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1130,6 +1138,106 @@ class RolesSettingsRoute extends GoRouteData with $RolesSettingsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const RolesScreen();
+}
+
+@TypedGoRoute<PressRoute>(path: '/press')
+class PressRoute extends GoRouteData with $PressRoute {
+  const PressRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const PressScreen();
+}
+
+@TypedGoRoute<PressReplaysRoute>(path: '/press/replays')
+class PressReplaysRoute extends GoRouteData with $PressReplaysRoute {
+  const PressReplaysRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const PressReplaysScreen();
+}
+
+@TypedGoRoute<DesignerPressKitRoute>(path: '/press-kit/designer/:username')
+class DesignerPressKitRoute extends GoRouteData with $DesignerPressKitRoute {
+  const DesignerPressKitRoute({required this.username});
+
+  final String username;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      PressKitScreen.designer(username: username);
+}
+
+@TypedGoRoute<EventPressKitRoute>(path: '/events/:id/press-kit')
+class EventPressKitRoute extends GoRouteData with $EventPressKitRoute {
+  const EventPressKitRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      PressKitScreen.event(id: id);
+}
+
+@TypedGoRoute<EventPressRoute>(path: '/events/:id/press')
+class EventPressRoute extends GoRouteData with $EventPressRoute {
+  const EventPressRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      EventPressScreen(eventId: id);
+}
+
+@TypedGoRoute<BuyerRoute>(path: '/buyer')
+class BuyerRoute extends GoRouteData with $BuyerRoute {
+  const BuyerRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BuyerScreen();
+}
+
+@TypedGoRoute<InquiriesRoute>(path: '/wholesale/inquiries')
+class InquiriesRoute extends GoRouteData with $InquiriesRoute {
+  const InquiriesRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const InquiriesScreen();
+}
+
+@TypedGoRoute<InquiryRoute>(path: '/wholesale/inquiries/:id')
+class InquiryRoute extends GoRouteData with $InquiryRoute {
+  const InquiryRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      InquiryScreen(id: id);
+}
+
+@TypedGoRoute<WholesaleSettingsRoute>(path: '/wholesale/settings')
+class WholesaleSettingsRoute extends GoRouteData with $WholesaleSettingsRoute {
+  const WholesaleSettingsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const WholesaleSettingsScreen();
+}
+
+@TypedGoRoute<WholesaleRoute>(path: '/wholesale/:username')
+class WholesaleRoute extends GoRouteData with $WholesaleRoute {
+  const WholesaleRoute({required this.username});
+
+  final String username;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      WholesaleScreen(username: username);
 }
 
 @TypedGoRoute<ModelsRoute>(path: '/models')

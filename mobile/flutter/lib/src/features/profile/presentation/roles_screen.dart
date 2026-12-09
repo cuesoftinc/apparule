@@ -28,7 +28,8 @@ class RolesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final roles = ref.watch(myRolesProvider);
-    final adult = ref.watch(signedInViewerProvider).value?.isAdult ?? false;
+    final viewer = ref.watch(signedInViewerProvider).value;
+    final adult = viewer?.isAdult ?? false;
     return AppHeaderPage(
       surface: true,
       heading: l10n.rolesTitle,
@@ -42,7 +43,12 @@ class RolesScreen extends ConsumerWidget {
         }
       },
       body: switch (roles) {
-        AsyncValue(:final value?) => _RolesBody(roles: value, adult: adult),
+        AsyncValue(:final value?) => _RolesBody(
+          roles: value,
+          adult: adult,
+          designer: viewer?.isDesigner ?? false,
+          me: viewer?.username,
+        ),
         AsyncError() => Center(
           child: StateMessage(
             kind: StateMessageKind.error,
@@ -63,10 +69,17 @@ class RolesScreen extends ConsumerWidget {
 }
 
 class _RolesBody extends ConsumerWidget {
-  const _RolesBody({required this.roles, required this.adult});
+  const _RolesBody({
+    required this.roles,
+    required this.adult,
+    required this.designer,
+    required this.me,
+  });
 
   final Set<String> roles;
   final bool adult;
+  final bool designer;
+  final String? me;
 
   Future<void> _switch(
     BuildContext context,
@@ -145,6 +158,62 @@ class _RolesBody extends ConsumerWidget {
             title: l10n.rolesEditModel,
             onPressed: () =>
                 unawaited(const ModelEditRoute().push<void>(context)),
+          ),
+        if (adult || roles.contains(pressRole))
+          AppFlatRow(
+            icon: AppIcons.megaphone,
+            title: l10n.rolesPressTitle,
+            detail: roles.contains(pressRole)
+                ? l10n.rolesPressOn
+                : l10n.rolesPressMeta,
+            onPressed: () => unawaited(const PressRoute().push<void>(context)),
+          )
+        else
+          AppFlatRow(
+            icon: AppIcons.megaphone,
+            title: l10n.rolesPressTitle,
+            detail: l10n.rolesAdultOnly,
+            chevron: false,
+          ),
+        if (adult || roles.contains(buyerRole))
+          AppFlatRow(
+            icon: AppIcons.bag,
+            title: l10n.rolesBuyerTitle,
+            detail: roles.contains(buyerRole)
+                ? l10n.rolesBuyerOn
+                : l10n.rolesBuyerMeta,
+            onPressed: () => unawaited(const BuyerRoute().push<void>(context)),
+          )
+        else
+          AppFlatRow(
+            icon: AppIcons.bag,
+            title: l10n.rolesBuyerTitle,
+            detail: l10n.rolesAdultOnly,
+            chevron: false,
+          ),
+        if (roles.contains(buyerRole) || designer)
+          AppFlatRow(
+            icon: AppIcons.messages,
+            title: l10n.inquiriesTitle,
+            onPressed: () =>
+                unawaited(const InquiriesRoute().push<void>(context)),
+          ),
+        if (designer)
+          AppFlatRow(
+            icon: AppIcons.tag,
+            title: l10n.wholesaleSettingsTitle,
+            detail: l10n.wholesaleSettingsMeta,
+            onPressed: () =>
+                unawaited(const WholesaleSettingsRoute().push<void>(context)),
+          ),
+        if (designer)
+          AppFlatRow(
+            icon: AppIcons.image,
+            title: l10n.pressKitTitle,
+            detail: l10n.pressKitSettingsMeta,
+            onPressed: () => unawaited(
+              DesignerPressKitRoute(username: me ?? '').push<void>(context),
+            ),
           ),
       ],
     );
