@@ -53,6 +53,9 @@ import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_states.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart';
+import 'package:apparule/src/features/profile/data/roles_repository_api.dart';
+import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
@@ -189,6 +192,7 @@ List<Override> fakeRepositoryOverrides({
   OrderRepository? orderRepository,
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
+  RolesRepository? rolesRepository,
   EarningsRepository? earningsRepository,
   StoryRepository? storyRepository,
   ReelRepository? reelRepository,
@@ -301,6 +305,13 @@ List<Override> fakeRepositoryOverrides({
               ));
     return _settingsStates ? ProfileRepositoryStates(inner) : inner;
   }),
+  rolesRepositoryProvider.overrideWith(
+    (ref) =>
+        rolesRepository ??
+        (apiAuth
+            ? RolesRepositoryApi(dio: ref.watch(apiClientProvider))
+            : RolesRepositoryFake()),
+  ),
   earningsRepositoryProvider.overrideWith(
     (ref) =>
         earningsRepository ??
