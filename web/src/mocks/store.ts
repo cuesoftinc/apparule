@@ -45,6 +45,7 @@ import {
   parentConsentAs,
   type ParentConsentFixture,
 } from "./parent-consent-fixtures";
+import { clearBodyLooks } from "./body-look";
 import { clearRenames, recordRename } from "./renames";
 import { seedChat, type ChatState } from "./messages-store";
 import {
@@ -3166,6 +3167,7 @@ export function getStore(): MockStore {
 export function resetStore(): MockStore {
   const g = globalThis as GlobalWithStore;
   clearRenames();
+  clearBodyLooks();
   g[globalKey] = new MockStore();
   return g[globalKey];
 }

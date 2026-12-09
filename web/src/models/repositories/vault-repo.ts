@@ -2,7 +2,11 @@
 // data-model §6.1: the vault IS the self-customer's sessions).
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
-import type { BodyModel } from "../entities/body-model";
+import type {
+  BodyLook,
+  BodyLookInput,
+  BodyModel,
+} from "../entities/body-model";
 import type { Measurement, MeasurementSession } from "../entities/measurement";
 import { afterConsent } from "./consent";
 import {
@@ -182,6 +186,13 @@ export interface ManualSessionCreate {
 export const vaultRepo = {
   /** GET /api/v1/me/body — the 3D body fitted to the newest saved measurements. */
   body: () => apiFetch<BodyModel>("/v1/me/body"),
+
+  /** PUT /api/v1/me/body/look — the hair, hair colour and skin tone the body wears; the next read builds it again. */
+  setBodyLook: (input: BodyLookInput) =>
+    apiFetch<BodyLook>("/v1/me/body/look", {
+      method: "PUT",
+      json: input,
+    }),
 
   /** GET /api/v1/me/sessions — own measurement history. */
   sessions: (cursor?: string) =>
