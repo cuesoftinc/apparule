@@ -122,17 +122,20 @@ export function deviceMin(
 }
 
 /**
- * The length budget (§1.11), px of the commercial edition: the heights
- * measured on the assembled page (8 Dec 2026, Fashion Weeks at 30svh per
- * event, decision 2), against the spec's estimates of 22,050, 24,480 and
- * 23,840. G5 fails on more than 5% over. The open-source edition's lock adds
- * the chapter's measured height (Developers to the end of the Final call).
+ * The length budget (§1.11, L74), px of the commercial edition: the heights
+ * measured on the merged redesign (9 Dec 2026, check/redesign-web: Fashion
+ * Weeks at 30svh per event, decision 2, and the hero one screen tall, C106),
+ * against the spec's estimates of 22,050, 24,480 and 23,840. G5 fails on more
+ * than 5% over. The open-source edition's lock adds the chapter's measured
+ * height (Developers to the end of the Final call): the open-source page less
+ * the commercial one, with the architecture map under the code card at every
+ * width.
  */
 export const LENGTH_BUDGET = {
   locked: true,
-  commercial: { 1440: 22489, 834: 23492, 393: 23670 } as Record<number, number>,
-  // measured on the assembled page: Developers to the end of the Final call
-  openSourceChapter: { 1440: 3799, 834: 3900, 393: 4237 } as Record<
+  commercial: { 1440: 22489, 834: 23792, 393: 23670 } as Record<number, number>,
+  // measured on the merged page: the open-source page less the commercial one
+  openSourceChapter: { 1440: 4728, 834: 4913, 393: 5413 } as Record<
     number,
     number
   >,

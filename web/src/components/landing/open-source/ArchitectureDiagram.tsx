@@ -37,8 +37,10 @@ import {
   type GroupId,
   type LinkKind,
 } from "./architecture/services";
+import { claimGl, dropGl, type GlHolder } from "../gl-slot";
 
-type Status = "loading" | "ready" | "unavailable";
+// idle until the map is near the view: no "Loading" line stands in for it
+type Status = "idle" | "loading" | "ready" | "unavailable";
 
 /** The wide map's strip under the scene where the card docks, px: the card never covers the map. */
 const WIDE_STRIP = 76;
@@ -207,7 +209,7 @@ export function ArchitectureDiagram() {
   const openRef = useRef<{ id: string; depth: number } | null>(null);
   const relayout = useRef<() => void>(() => {});
   const canvasH = useRef(0);
-  const [status, setStatus] = useState<Status>("loading");
+  const [status, setStatus] = useState<Status>("idle");
   const [height, setHeight] = useState<number | null>(null);
   const [mode, setMode] = useState<LayoutOptions["kind"]>("wide");
   const [hover, setHover] = useState<string | null>(null);
@@ -261,10 +263,10 @@ export function ArchitectureDiagram() {
     for (const point of proj.nodes) {
       const name = names.current.get(point.id);
       if (!name) continue;
-      // Placed by left and top, not a transform, so the pressed scale shrinks the name in place instead of pulling
-      // it toward the corner (which moved it out from under a finger and lost the tap).
-      name.style.left = `${point.x.toFixed(1)}px`;
-      name.style.top = `${(point.y + 3).toFixed(1)}px`;
+      // Placed by the translate property, applied after the pressed scale, so the scale shrinks the name in place
+      // instead of pulling it toward the corner (which moved it out from under a finger and lost the tap); a moving
+      // translate is no layout shift, as left and top were while the map follows the scroll.
+      name.style.translate = `calc(${point.x.toFixed(1)}px - 50%) ${(point.y + 3).toFixed(1)}px`;
       // A name may take the tile's width plus the lane beside it.
       name.style.maxWidth = `${Math.max(124, point.w * 1.7).toFixed(0)}px`;
       // The tile's extent on screen, for the checks that nothing covers it.
@@ -420,9 +422,11 @@ export function ArchitectureDiagram() {
     };
 
     const start = async () => {
+      setStatus("loading");
       try {
         const mod = await import("./architecture/scene");
-        if (disposed) return;
+        if (disposed || !started) return;
+        claimGl(holder);
         readTheme = mod.readMapTheme;
         scene = mod.createMapScene(canvas, {
           lite: window.matchMedia("(width < 744px)").matches,
@@ -442,6 +446,17 @@ export function ArchitectureDiagram() {
     };
 
     let started = false;
+    // the page's one WebGL context (gl-slot): a scene coming back in view
+    // takes it, and the map starts again when it is next near the view
+    const holder: GlHolder = {
+      release() {
+        scene?.dispose();
+        scene = null;
+        sceneRef.current = null;
+        started = false;
+        setStatus("idle");
+      },
+    };
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries.some((e) => e.isIntersecting);
@@ -477,6 +492,7 @@ export function ArchitectureDiagram() {
       reduce.removeEventListener("change", updateMotion);
       window.removeEventListener("scroll", updateProgress);
       scene?.dispose();
+      dropGl(holder);
       sceneRef.current = null;
       invalidate.current = () => {};
       relayout.current = () => {};
@@ -648,7 +664,7 @@ export function ArchitectureDiagram() {
                       TYPE.label,
                       FOCUS,
                       MOTION,
-                      "pointer-events-auto absolute left-0 top-0 h-7 -translate-x-1/2 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
+                      "pointer-events-auto absolute left-0 top-0 h-7 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
                       pinned === node.id && "bg-ln-accent-tint",
                       status !== "ready" && "opacity-0",
                     )}

@@ -17,6 +17,7 @@ import {
   trackProgress,
   type SceneId,
 } from "./scene-math";
+import { claimGl, dropGl, type GlHolder } from "../gl-slot";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
@@ -121,6 +122,16 @@ let raf = 0;
 let last = 0;
 let frameMs = 0;
 let teardown: (() => void) | null = null;
+// The architecture map takes the page's one WebGL context while it draws;
+// the scenes give theirs up then and start again when one comes back in view.
+const glHolder: GlHolder = {
+  release() {
+    loading?.abort();
+    loading = null;
+    engine?.dispose();
+    engine = null;
+  },
+};
 
 function stickyTop(stage: HTMLElement): number {
   const value = parseFloat(getComputedStyle(stage).top);
@@ -206,6 +217,7 @@ async function startEngine() {
   if (engine || loading || failed) return;
   const abort = new AbortController();
   loading = abort;
+  claimGl(glHolder);
   try {
     const { createEngine } = await import("./engine");
     const lite = matchMedia(PHONE_QUERY).matches;
@@ -319,6 +331,7 @@ export function registerSurface(surface: Surface): () => void {
       loading = null;
       engine?.dispose();
       engine = null;
+      dropGl(glHolder);
       failed = false;
     }
   };

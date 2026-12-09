@@ -537,7 +537,12 @@ for (const width of SHEET_WIDTHS)
         ),
         "the page's scroller is locked",
       ).toBe("hidden");
-      expect(await page.evaluate(backdrops)).toEqual(["nav[Home]"]);
+      // the sheet adds no backdrop filter: only the bar's, while it is over
+      // the hero (past it the bar is the page's ground, D100)
+      const over = await page.locator(NAV).getAttribute("data-over");
+      expect(await page.evaluate(backdrops)).toEqual(
+        over === "hero" ? ["nav[Home]"] : [],
+      );
 
       // Escape, pressed after a blank click, closes it and returns focus to Menu; the page scrolls again
       await page.mouse.click(blank.x, blank.y);

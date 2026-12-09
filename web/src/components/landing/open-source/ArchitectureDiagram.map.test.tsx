@@ -235,12 +235,16 @@ describe("ArchitectureDiagram with WebGL", () => {
     await waitFor(() => expect(name).toHaveAttribute("aria-expanded", "true"));
   });
 
-  it("places names by left and top, so the pressed scale shrinks them in place", async () => {
+  it("places names by the translate property, so the pressed scale shrinks them in place and a move is no layout shift", async () => {
     await ready();
     const name = screen.getByRole("button", { name: "Kafka" });
-    await waitFor(() => expect(name.style.left).not.toBe(""));
+    await waitFor(() =>
+      expect(name.style.translate).toMatch(
+        /^calc\(-50% \+ [\d.]+px\) [\d.]+px$/,
+      ),
+    );
     expect(name.style.transform).toBe("");
-    expect(name.className).toContain("-translate-x-1/2");
+    expect(name.style.left).toBe("");
   });
 
   it("makes every block a pointer-cursor control with the landing's focus ring and hover and pressed states", async () => {

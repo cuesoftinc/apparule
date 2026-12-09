@@ -579,7 +579,7 @@ test.describe("Landing — pictures and performance budget", () => {
     }
   });
 
-  test("no long task while scrolling the top of the page, and the only canvases are the three scenes", async ({
+  test("no long task while scrolling the top of the page, and the only canvases are the three scenes (and the open-source edition's architecture map)", async ({
     page,
   }) => {
     await open(page);
@@ -600,16 +600,16 @@ test.describe("Landing — pictures and performance budget", () => {
     });
     expect(longTasks).toBe(0);
     expect(
-      await page
-        .locator("canvas")
-        .evaluateAll(
-          (els) =>
-            els.filter(
-              (el) =>
-                !el.closest("[data-testid^='fashion']") &&
-                !el.closest("[data-scene]"),
-            ).length,
-        ),
+      await page.locator("canvas").evaluateAll(
+        (els) =>
+          els.filter(
+            (el) =>
+              !el.closest("[data-testid^='fashion']") &&
+              !el.closest("[data-scene]") &&
+              // the open-source edition's Self-Host map (C89)
+              !el.closest("[data-testid='architecture-diagram']"),
+          ).length,
+      ),
     ).toBe(0);
     await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
   });
