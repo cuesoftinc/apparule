@@ -149,3 +149,27 @@ describe("EditHeightDialog", () => {
     expect(onSave).toHaveBeenCalledWith(180);
   });
 });
+
+describe("HeightStepDialog for a client", () => {
+  it("names the client and says their, never your", () => {
+    render(
+      <HeightStepDialog
+        who="Zainab"
+        open
+        onBack={vi.fn()}
+        onOpenChange={vi.fn()}
+        system="metric"
+        onSystemChange={vi.fn()}
+        initialCm={null}
+        onContinue={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Zainab’s Height" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Optional. Adds accuracy to their girth measures."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/\byour\b/i);
+  });
+});

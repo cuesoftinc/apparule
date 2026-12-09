@@ -584,11 +584,11 @@ paths:
         "200": { description: "Page of MeasurementShare", content: { application/json: { schema: { type: object } } } }
     post:
       tags: [vault]
-      summary: "Agree to let a designer read the caller's saved measurements (R5); it adds the caller to the designer's client book and follows every re-measure. 18 and over"
+      summary: "Agree to let a designer read the caller's saved measurements (R5); it adds the caller to the designer's client book and follows every re-measure. 18 and over, or 13 to 17 once the parent approved (R51)"
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [designer], properties: { designer: { type: string, description: "the designer's username" } } } } } }
       responses:
         "201": { description: MeasurementShare, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementShare" } } } }
-        "403": { description: minor_cannot_share }
+        "403": { description: "minor_cannot_share (age not answered) or parent_consent_pending" }
         "422": { description: "validation_failed (no such designer)" }
   /api/v1/me/measurement-shares/{id}/accept:
     post:

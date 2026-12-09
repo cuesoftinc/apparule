@@ -49,6 +49,12 @@ class ClientTarget {
   final String clientId;
   final String name;
   final MeasurementTemplate template;
+
+  /// The first word of the name: what the capture screens call the client.
+  String get firstName {
+    final words = name.trim().split(RegExp(r'\s+'));
+    return words.first.isEmpty ? name : words.first;
+  }
 }
 
 /// Set by the client's page while a capture or tape entry for them is open.

@@ -16,6 +16,7 @@ func TestOnlyTheParentApprovalScreenIsOpenToAHeldAccount(t *testing.T) {
 	want := []string{
 		"DELETE /api/v1/me/devices",
 		"GET /api/v1/me",
+		"GET /api/v1/me/measurement-shares",
 		"GET /api/v1/notifications",
 		"POST /api/v1/me/deletion",
 		"POST /api/v1/me/devices",

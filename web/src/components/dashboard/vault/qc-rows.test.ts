@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { isQcCode, qcRows } from "./qc-rows";
 
+describe("qcRows for a client's capture", () => {
+  it("names the client, never your", () => {
+    const rows = qcRows(
+      { code: "arms_position", pose: "side", poses: ["side"] },
+      "Zainab",
+    );
+    expect(rows[1]).toMatchObject({
+      title: "Arms are hiding Zainab’s waist line",
+      detail:
+        "Let their arms hang relaxed at their sides, then upload the side photo again.",
+    });
+    const unread = qcRows(
+      { code: "not_measurable", pose: "front", poses: ["front", "side"] },
+      "Zainab",
+    );
+    expect(unread[0].title).toBe("We couldn't read Zainab’s body");
+    expect(unread[0].detail).toContain("their measurements");
+    expect(JSON.stringify(unread)).not.toMatch(/\byour\b/i);
+  });
+});
+
 describe("qcRows", () => {
   it("passes the front photo and asks for the side photo again", () => {
     const rows = qcRows({
