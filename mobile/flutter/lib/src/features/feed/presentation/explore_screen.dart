@@ -545,6 +545,29 @@ class _Results extends ConsumerWidget {
           head(l10n.discoverRunwaysTitle, action: true),
           SliverToBoxAdapter(child: _Rail(cards: rail)),
         ],
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+            child: _EventsEntry(
+              title: l10n.organiserEventsTitle,
+              meta: l10n.organiserEventsEntryMeta,
+              onPressed: () =>
+                  unawaited(const EventsRoute().push<void>(context)),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+            child: _EventsEntry(
+              icon: LucideIcons.users,
+              title: l10n.modelsTitle,
+              meta: l10n.modelsRowMeta,
+              onPressed: () =>
+                  unawaited(const ModelsRoute().push<void>(context)),
+            ),
+          ),
+        ),
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),
@@ -716,6 +739,65 @@ class _Rail extends StatelessWidget {
         itemCount: cards.length,
         separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
         itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
+      ),
+    );
+  }
+}
+
+/// The Events entry under the Runways and Events rail: the way to the full
+/// Events list.
+class _EventsEntry extends StatelessWidget {
+  const _EventsEntry({
+    required this.title,
+    required this.meta,
+    required this.onPressed,
+    this.icon = LucideIcons.calendar,
+  });
+
+  final IconData icon;
+  final String title;
+  final String meta;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return AppTapArea(
+      onPressed: onPressed,
+      radius: BorderRadius.circular(context.appRadii.md),
+      semanticLabel: '$title. $meta',
+      builder: (context, state) => Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s16,
+          vertical: AppSpaceTokens.s12,
+        ),
+        child: Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Icon(icon, size: 24, color: colors.textPrimary),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                  ),
+                  Text(
+                    meta,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              LucideIcons.chevronRight,
+              size: 20,
+              color: colors.textSecondary,
+            ),
+          ],
+        ),
       ),
     );
   }
