@@ -30,6 +30,7 @@ import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { postTile } from "@/controllers/use-public-profile";
 import type { ModelProfile, ModelSizes } from "@/models/entities/modelling";
 import { BookingDialog } from "./BookingDialog";
+import { PortfolioViewer } from "./PortfolioViewer";
 import {
   MODEL_GRID,
   PortfolioGridSkeleton,
@@ -114,6 +115,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
   const tagged = useTaggedLooks(tab === "second" ? username : null);
   const [booking, setBooking] = useState(false);
   const [openPost, setOpenPost] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const currency = useViewerCurrency();
   const own = account?.username === username;
   const back = {
@@ -213,9 +215,12 @@ export function ModelProfileScreen({ username }: { username: string }) {
               />
             ) : (
               <ul className={MODEL_GRID} aria-label="Portfolio">
-                {profile.portfolio.map((item) => (
+                {profile.portfolio.map((item, index) => (
                   <li key={item.id}>
-                    <PortfolioTile item={item} />
+                    <PortfolioTile
+                      item={item}
+                      onOpen={() => setViewing(index)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -268,6 +273,12 @@ export function ModelProfileScreen({ username }: { username: string }) {
           showToast({ kind: "success", message: "Booking request sent" });
           router.push("/dashboard/bookings");
         }}
+      />
+      <PortfolioViewer
+        items={profile.portfolio}
+        index={viewing}
+        onIndexChange={setViewing}
+        onClose={() => setViewing(null)}
       />
       <PostDialog
         postId={openPost}

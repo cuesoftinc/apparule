@@ -90,22 +90,23 @@ const KIND_LABEL = { walk: "Walk", shoot: "Shoot" } as const;
 export function PortfolioTile({
   item,
   onRemove,
+  onOpen,
 }: {
   item: PortfolioItem;
   onRemove?: () => void;
+  /** The tile opens its picture full screen. */
+  onOpen?: () => void;
 }) {
   const date = new Date(`${item.occurred_on}T00:00:00`).toLocaleDateString(
     "en-GB",
     { month: "short", year: "numeric" },
   );
-  return (
-    <div
-      data-testid="portfolio-tile"
-      className={clsx(
-        "relative w-full overflow-hidden bg-border/30",
-        TILE_ASPECT,
-      )}
-    >
+  const shape = clsx(
+    "relative block w-full overflow-hidden bg-border/30 text-left",
+    TILE_ASPECT,
+  );
+  const body = (
+    <>
       {item.media_url ? (
         <Image
           src={item.media_url}
@@ -118,6 +119,34 @@ export function PortfolioTile({
       <span className="absolute left-2 top-2 rounded-pill bg-black/55 px-2.5 py-1 text-micro font-semibold text-white">
         {KIND_LABEL[item.kind]}
       </span>
+      <span className={SCRIM}>
+        <span className="truncate font-display text-body font-bold">
+          {item.title}
+        </span>
+        <span className="truncate text-micro opacity-80">{date}</span>
+      </span>
+    </>
+  );
+  if (onOpen) {
+    return (
+      <button
+        type="button"
+        data-testid="portfolio-tile"
+        aria-label={`Open ${item.title}`}
+        onClick={onOpen}
+        className={clsx(
+          shape,
+          "cursor-pointer transition-opacity duration-120 ease-standard hover:opacity-95 active:opacity-90 motion-reduce:transition-none",
+          "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+        )}
+      >
+        {body}
+      </button>
+    );
+  }
+  return (
+    <div data-testid="portfolio-tile" className={shape}>
+      {body}
       {onRemove ? (
         <button
           type="button"
@@ -128,12 +157,6 @@ export function PortfolioTile({
           <X size={18} aria-hidden />
         </button>
       ) : null}
-      <span className={SCRIM}>
-        <span className="truncate font-display text-body font-bold">
-          {item.title}
-        </span>
-        <span className="truncate text-micro opacity-80">{date}</span>
-      </span>
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
 import { useToasts } from "@/components/dashboard/toast-context";
 import { LineArea, LineInput } from "@/components/create/fields";
 import { EventDateDialog } from "@/components/live/EventDateDialog";
+import { MediaDropzone } from "@/components/ui/MediaDropzone";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -25,11 +26,14 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import { useMyModelProfile } from "@/controllers/use-models";
+import { ApiError } from "@/lib/api";
+import { modelsRepo } from "@/models/repositories/models-repo";
 import type {
   ModelProfileWrite,
   ModelSizes,
   MyModelProfile,
   PortfolioKind,
+  PortfolioWrite,
 } from "@/models/entities/modelling";
 import {
   MODEL_GRID,
@@ -117,11 +121,7 @@ function AddItemDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdd: (item: {
-    kind: PortfolioKind;
-    title: string;
-    occurred_on: string;
-  }) => Promise<boolean>;
+  onAdd: (item: PortfolioWrite) => Promise<boolean>;
 }) {
   const today = ymd(new Date());
   const [kind, setKind] = useState<PortfolioKind>("walk");
@@ -129,8 +129,35 @@ function AddItemDialog({
   const [day, setDay] = useState(today);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [picture, setPicture] = useState<{
+    id: string;
+    url: string;
+    name: string;
+  } | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  async function pick(files: File[]) {
+    const file = files[0];
+    if (!file) return;
+    setUploadError(null);
+    setProgress(0);
+    try {
+      const done = await modelsRepo.uploadPicture(file, setProgress);
+      setPicture({ ...done, name: file.name });
+    } catch (error) {
+      setUploadError(
+        error instanceof ApiError
+          ? error.message
+          : "Couldn't upload that picture",
+      );
+    } finally {
+      setProgress(null);
+    }
+  }
   useEffect(() => {
     if (open) {
+      setPicture(null);
+      setUploadError(null);
       setKind("walk");
       setTitle("");
       setDay(ymd(new Date()));
@@ -155,6 +182,8 @@ function AddItemDialog({
               kind,
               title: title.trim(),
               occurred_on: day,
+              media_id: picture?.id ?? null,
+              media_url: picture?.url ?? null,
             });
             setBusy(false);
             if (done) onOpenChange(false);
@@ -172,6 +201,24 @@ function AddItemDialog({
               ]}
             />
           </div>
+          <MediaDropzone
+            state={
+              progress !== null ? "uploading" : uploadError ? "error" : "empty"
+            }
+            progress={progress ?? 0}
+            errorMessage={uploadError ?? undefined}
+            errorHint="JPEG, PNG or WebP, 10 MB at most"
+            fileLabel={picture?.name}
+            onFiles={(files) => void pick(files.slice(0, 1))}
+          />
+          {picture ? (
+            <p
+              data-testid="portfolio-picture"
+              className="text-micro text-text-2"
+            >
+              Picture added: {picture.name}
+            </p>
+          ) : null}
           <LineInput
             label="Title"
             value={title}

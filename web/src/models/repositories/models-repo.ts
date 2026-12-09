@@ -14,6 +14,7 @@ import type {
 } from "../entities/modelling";
 import type { Post } from "../entities/post";
 import type { AccountRef } from "../entities/reel";
+import { postsRepo } from "./posts-repo";
 
 let keyCounter = 0;
 const idempotencyKey = () =>
@@ -65,6 +66,10 @@ export const modelsRepo = {
     apiFetch<void>(`/v1/me/model-profile/portfolio/${id}`, {
       method: "DELETE",
     }),
+
+  /** A portfolio picture goes up as an `event_cover` upload. */
+  uploadPicture: (image: File, onProgress?: (fraction: number) => void) =>
+    postsRepo.uploadMedia(image, { kind: "event_cover", onProgress }),
 
   /** POST /models/{username}/bookings (Idempotency-Key). */
   book: (username: string, body: BookingWrite, key = idempotencyKey()) =>
