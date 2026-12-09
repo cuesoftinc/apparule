@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/no_share_sheet.dart';
 import '../../../../helpers/pump_app.dart';
 
 /// Records the cards and texts sent, and fails a send on demand.
@@ -82,6 +83,7 @@ Future<void> _pumpSheet(
 const String _post = 'post-iyabo-agbada-royal';
 
 void main() {
+  useNoShareSheet();
   testWidgets('the designer is pinned first and listed once', (tester) async {
     await _pumpSheet(tester, _Repo());
     expect(find.text('Send To'), findsOneWidget);
@@ -173,9 +175,12 @@ void main() {
     expect(find.text('Share Link + My Measurements'), findsOneWidget);
     expect(find.text('Report Post'), findsOneWidget);
     await tester.tap(find.text('Share Link'));
-    await tester.pumpAndSettle();
+    // The toast leaves on its own after kToastDuration: read it before then.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Send To'), findsNothing);
     expect(find.text('Link copied'), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Report Post is hidden on the viewer own post', (tester) async {

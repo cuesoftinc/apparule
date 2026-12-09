@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
-import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
@@ -12,6 +9,7 @@ import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
+import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
@@ -249,9 +247,13 @@ void main() {
             expect(width, closeTo(size.size.width, 1));
             return;
           }
-          final margin = AdaptiveMetrics.pageMargin(size.size.width);
-          final content = size.size.width - _railRight(tester) - 2 * margin;
-          expect(width, closeTo(math.min(content, StreamLayout.maxWidth), 1));
+          // From 1024 the side column stands beside the feed and the feed
+          // narrows to fit (R26, panes where they help).
+          final columns = FeedPageLayout.homeColumns(
+            windowWidth: size.size.width,
+            region: size.size.width - _railRight(tester),
+          );
+          expect(width, closeTo(columns.feed, 1));
           // One column: every card in view starts at the same x.
           final lefts = <double>{
             for (final card in post.evaluate())
