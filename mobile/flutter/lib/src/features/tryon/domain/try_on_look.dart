@@ -1,5 +1,6 @@
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
+import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:flutter/foundation.dart';
 
 /// The garment colours the design binds to variables (Figma `garment/*`).
@@ -61,6 +62,7 @@ class TryOnLook {
     this.savedFabricId,
     this.savedColourId,
     this.garment3d,
+    this.render,
   });
 
   /// The post this look belongs to; the order request is made against it.
@@ -98,6 +100,10 @@ class TryOnLook {
 
   /// The 3D garment, null until the API has started making one.
   final Garment3d? garment3d;
+
+  /// The shopper's last photo-realistic picture of this look, null when none
+  /// has been made.
+  final TryOnRender? render;
 
   /// The fabric the order request starts from: the saved one while the look
   /// still offers it, else the first.

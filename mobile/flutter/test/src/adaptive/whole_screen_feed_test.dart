@@ -28,6 +28,8 @@ import 'package:apparule/src/features/measurements/presentation/create_chooser.d
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:flutter/rendering.dart' show OffsetLayer, RenderBox;
@@ -109,6 +111,7 @@ class _Page {
     this.feed = _Feed.loaded,
     this.explore = _Feed.loaded,
     this.overrides = const <Override>[],
+    this.tryOn,
     this.before,
     this.state = false,
     this.list = false,
@@ -125,6 +128,9 @@ class _Page {
   final _Feed feed;
   final _Feed explore;
   final List<Override> overrides;
+
+  /// A Try On repository in place of the dev fake.
+  final TryOnRepository? tryOn;
   final Future<void> Function(WidgetTester tester)? before;
 
   /// A Loading, Empty, Error or No Access state: checked by
@@ -218,6 +224,7 @@ final List<_Page> _pages = <_Page>[
   _Page(
     'try on no body',
     '/',
+    tryOn: TryOnRepositoryFake()..noPerson = true,
     overrides: <Override>[
       bodyRepositoryProvider.overrideWithValue(
         const BodyRepositoryFake(body: null),
@@ -258,6 +265,7 @@ Future<void> _open(
     earningsRepository: page.designer
         ? EarningsRepositoryFake(viewer: 'maisonadaora')
         : null,
+    tryOnRepository: page.tryOn,
     overrides: page.overrides,
   );
   final loading = page.feed == _Feed.loading || page.explore == _Feed.loading;
@@ -757,6 +765,8 @@ void main() {
             _pages.firstWhere((p) => p.name == 'try on'),
             size.size,
           );
+          await tester.tap(find.text('3D'));
+          await tester.pumpAndSettle();
           final stage = tester.getRect(find.byType(TryOnBodyStage));
           final header = tester.getRect(find.byType(AppHeader).last);
           expect(

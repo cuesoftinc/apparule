@@ -27,6 +27,7 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/routing/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +82,7 @@ Future<void> pumpBootedApp(
   SignedInViewer? signedInViewer,
   AdsRepository? adsRepository,
   ReferenceRepository? referenceRepository,
+  TryOnRepository? tryOnRepository,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -126,6 +128,7 @@ Future<void> pumpBootedApp(
           signedInViewer: signedInViewer,
           adsRepository: adsRepository,
           referenceRepository: referenceRepository,
+          tryOnRepository: tryOnRepository,
         ),
         ...overrides,
       ],

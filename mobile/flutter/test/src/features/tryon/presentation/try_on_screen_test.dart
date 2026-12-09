@@ -10,6 +10,7 @@ import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,9 +36,17 @@ class _BrokenLook extends TryOnRepositoryFake {
   }
 }
 
-/// A look the designer described, with a garment in the given [status].
+/// A look the designer described, with a garment in the given [status]. The
+/// picture is off unless photo is set, so these tests read the 3D view
+/// alone; the Photo view is in the photo test beside this one.
 class _Look extends TryOnRepositoryFake {
-  _Look({this.status = Garment3dStatus.ready, this.designerOptions = false});
+  _Look({
+    this.status = Garment3dStatus.ready,
+    this.designerOptions = false,
+    bool photo = false,
+  }) {
+    renderUnavailable = !photo;
+  }
 
   final Garment3dStatus status;
   final bool designerOptions;
@@ -73,6 +82,8 @@ class _Look extends TryOnRepositoryFake {
 const TryOnPolling _fast = TryOnPolling(
   every: Duration(milliseconds: 10),
   timeout: Duration(milliseconds: 50),
+  renderTimeout: Duration(milliseconds: 50),
+  renderDebounce: Duration(milliseconds: 30),
 );
 
 List<Override> _with(
@@ -273,7 +284,7 @@ void main() {
       await tester.pump();
       expect(find.byType(FitBone), findsWidgets);
       expect(find.byType(TryOnBodyStage), findsNothing);
-      final stage = tester.getRect(find.byType(TryOnStageCard));
+      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
       final bones = tester.widgetList<FitBone>(find.byType(FitBone)).toList();
       final fabricBones = bones.where((b) => b.width == 88).length;
       final colourBones = bones
@@ -285,7 +296,7 @@ void main() {
       pending.completer.complete(await _Look().look('p1'));
       await _settle(tester);
       expect(find.byType(FitBone), findsNothing);
-      expect(tester.getRect(find.byType(TryOnStageCard)), stage);
+      expect(tester.getRect(find.byType(TryOnPhotoFrame)), picture);
       expect(_swatches(tester, colour: false), fabricBones);
       expect(_swatches(tester, colour: true), colourBones);
     });
@@ -294,6 +305,7 @@ void main() {
       tester,
     ) async {
       final repo = TryOnRepositoryFake()
+        ..renderUnavailable = true
         ..fits.addAll(<TryOnFit>[
           const TryOnFit.processing(),
           const TryOnFit.processing(),
@@ -317,7 +329,9 @@ void main() {
       final calls = <String>[];
       await _pump(
         tester,
-        tryOn: TryOnRepositoryFake()..noMeasurements = true,
+        tryOn: TryOnRepositoryFake()
+          ..renderUnavailable = true
+          ..noMeasurements = true,
         onTakeMeasurements: () => calls.add('measure'),
       );
       expect(find.text('No 3D body yet'), findsOneWidget);
@@ -340,7 +354,7 @@ void main() {
     testWidgets('a fit that never finishes times out with Try Again', (
       tester,
     ) async {
-      final repo = TryOnRepositoryFake();
+      final repo = TryOnRepositoryFake()..renderUnavailable = true;
       for (var i = 0; i < 20; i++) {
         repo.fits.add(const TryOnFit.processing());
       }

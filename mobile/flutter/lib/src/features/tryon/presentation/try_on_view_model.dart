@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/api_errors.dart' show isRateLimited;
 import 'package:apparule/src/core/data/not_found.dart' show isNotFound;
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/tryon/data/try_on_photo_cache.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_options.dart';
+import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -37,17 +40,52 @@ enum TryOnPhase {
 /// Why [TryOnPhase.failed] was reached.
 enum TryOnFailure { load, timeout }
 
-/// How often the fit is asked again while it is processing, and how long
-/// before it is given up.
+/// The two views of Try On: the photo-realistic picture, and the 3D body.
+enum TryOnTab { photo, threeD }
+
+/// Where the photo-realistic picture stands.
+enum TryOnPhotoPhase {
+  /// Being made (the previous picture, if any, stays dimmed under it).
+  rendering,
+
+  /// The shopper has to say whether their photo may go to the try-on
+  /// provider.
+  consentNeeded,
+
+  /// The picture is ready.
+  ready,
+
+  /// It could not be made; Try Again asks again.
+  failed,
+
+  /// The server asked the app to slow down.
+  rateLimited,
+
+  /// Not offered: switched off, no person to show, or the shopper's photo
+  /// was declined and the server has no body picture to give instead. Try On
+  /// is the 3D view alone.
+  off,
+
+  /// The shopper deleted their pictures of this look.
+  removed,
+}
+
+/// How often the fit and the picture are asked again while they are being
+/// made, how long before each is given up, and how long a fabric or colour
+/// choice rests before the picture is asked for again.
 @immutable
 class TryOnPolling {
   const TryOnPolling({
     this.every = const Duration(seconds: 3),
     this.timeout = const Duration(seconds: 90),
+    this.renderTimeout = const Duration(seconds: 120),
+    this.renderDebounce = const Duration(milliseconds: 600),
   });
 
   final Duration every;
   final Duration timeout;
+  final Duration renderTimeout;
+  final Duration renderDebounce;
 }
 
 /// Overridden in tests to poll without waiting.
@@ -67,6 +105,10 @@ class TryOnState {
     this.fabricId,
     this.colourId,
     this.failure,
+    this.tab = TryOnTab.photo,
+    this.photo = TryOnPhotoPhase.rendering,
+    this.photoUrl,
+    this.personKind,
   });
 
   final TryOnPhase phase;
@@ -86,6 +128,17 @@ class TryOnState {
   final String? colourId;
   final TryOnFailure? failure;
 
+  /// The view the shopper is on; Photo until they ask for 3D.
+  final TryOnTab tab;
+
+  /// The picture's own state, apart from the 3D fit's [phase].
+  final TryOnPhotoPhase photo;
+
+  /// The signed URL of the picture shown (the previous one while a new one
+  /// is made); held in memory only.
+  final String? photoUrl;
+  final TryOnPersonKind? personKind;
+
   TryOnState copyWith({
     TryOnPhase? phase,
     TryOnLook? look,
@@ -96,6 +149,11 @@ class TryOnState {
     String? fabricId,
     String? colourId,
     TryOnFailure? failure,
+    TryOnTab? tab,
+    TryOnPhotoPhase? photo,
+    String? photoUrl,
+    TryOnPersonKind? personKind,
+    bool clearPhoto = false,
   }) => TryOnState(
     phase: phase ?? this.phase,
     look: look ?? this.look,
@@ -106,62 +164,186 @@ class TryOnState {
     fabricId: fabricId ?? this.fabricId,
     colourId: colourId ?? this.colourId,
     failure: failure ?? this.failure,
+    tab: tab ?? this.tab,
+    photo: photo ?? this.photo,
+    photoUrl: clearPhoto ? null : photoUrl ?? this.photoUrl,
+    personKind: clearPhoto ? null : personKind ?? this.personKind,
   );
+
+  /// Whether the picture is offered at all, so the page has its Photo and 3D
+  /// views.
+  bool get photoOn =>
+      (look?.isTryable ?? false) && photo != TryOnPhotoPhase.off;
+
+  /// The view drawn: the 3D view alone when the picture is not offered.
+  TryOnTab get shownTab => photoOn ? tab : TryOnTab.threeD;
 
   TryOnFabricOption? get fabric => options?.fabric(fabricId);
 
   TryOnColourOption? get colour => options?.colour(colourId);
 }
 
-/// Try On's ViewModel for one post: reads the look, asks for the garment to
-/// be fitted to the shopper's own 3D body (polling while it processes), and
-/// holds the fabric and colour the shopper picks. A garment's bust or chest
-/// point reads the body's own torso measure.
+/// Try On's ViewModel for one post: reads the look, asks for the
+/// photo-realistic picture of the shopper in it (polling while it is made)
+/// and for the garment to be fitted to the shopper's own 3D body (polling
+/// while it processes), and holds the fabric and colour the shopper picks. A
+/// garment's bust or chest point reads the body's own torso measure.
 @riverpod
 class TryOnViewModel extends _$TryOnViewModel {
   bool _disposed = false;
+  Timer? _debounce;
+
+  /// Counts the picture requests: one that is no longer the latest stops.
+  int _photoSeq = 0;
+
+  /// The fabric and colour the latest picture request was made for.
+  String? _requestedKey;
+
+  /// The shopper said Not Now, so the picture asks for no more consent.
+  bool _consentDeclined = false;
 
   @override
   TryOnState build(String postId) {
     _disposed = false;
-    ref.onDispose(() => _disposed = true);
+    ref.onDispose(() {
+      _disposed = true;
+      _debounce?.cancel();
+    });
     unawaited(Future<void>.microtask(_load));
     return const TryOnState();
   }
 
   /// Reads everything again.
   void reload() {
+    _debounce?.cancel();
+    _photoSeq++;
+    _requestedKey = null;
     state = const TryOnState();
     unawaited(_load());
   }
 
-  void chooseFabric(String id) => state = state.copyWith(fabricId: id);
+  void chooseFabric(String id) {
+    state = state.copyWith(fabricId: id);
+    _variantChanged();
+  }
 
-  void chooseColour(String id) => state = state.copyWith(colourId: id);
+  void chooseColour(String id) {
+    state = state.copyWith(colourId: id);
+    _variantChanged();
+  }
+
+  /// Photo or 3D. Coming back to Photo asks for the picture of a choice made
+  /// meanwhile, or of one that was deleted.
+  void selectTab(TryOnTab tab) {
+    state = state.copyWith(tab: tab);
+    if (tab == TryOnTab.photo && state.photoOn && _photoStale) {
+      unawaited(_requestPhoto());
+    }
+  }
+
+  /// Asks for the picture again after a failure or a rate limit.
+  void retryPhoto() => unawaited(_requestPhoto());
+
+  /// The shopper allowed their photo to go to the try-on provider.
+  Future<void> allowPhoto() async {
+    state = state.copyWith(photo: TryOnPhotoPhase.rendering);
+    try {
+      await ref.read(tryOnRepositoryProvider).setPhotoConsent(allowed: true);
+    } on Object {
+      if (_disposed) return;
+      state = state.copyWith(photo: TryOnPhotoPhase.failed);
+      return;
+    }
+    if (_disposed) return;
+    _consentDeclined = false;
+    await _requestPhoto();
+  }
+
+  /// Not Now: the picture is asked for again, and the server answers with
+  /// the render of the shopper's body, or Try On is the 3D view alone.
+  Future<void> declinePhoto() async {
+    _consentDeclined = true;
+    state = state.copyWith(photo: TryOnPhotoPhase.rendering);
+    try {
+      await ref.read(tryOnRepositoryProvider).setPhotoConsent(allowed: false);
+    } on Object {
+      // The answer only spares the next visit the question.
+    }
+    if (_disposed) return;
+    await _requestPhoto();
+  }
+
+  /// Removes the shopper's pictures of this look; throws when the server
+  /// could not, leaving the picture as it was.
+  Future<void> deletePicture() async {
+    await ref.read(tryOnRepositoryProvider).deleteRender(postId);
+    if (_disposed) return;
+    _debounce?.cancel();
+    _photoSeq++;
+    _requestedKey = null;
+    ref.read(tryOnPhotoCacheProvider).forget(postId);
+    state = state.copyWith(
+      photo: TryOnPhotoPhase.removed,
+      tab: TryOnTab.threeD,
+      clearPhoto: true,
+    );
+  }
+
+  String? get _fabricForRender => state.fabric?.id;
+
+  String? get _colourForRender =>
+      (state.colour?.isOriginal ?? true) ? null : state.colour?.id;
+
+  String get _variantKey => '$_fabricForRender|$_colourForRender';
+
+  /// The picture on screen is not the one the current choice asks for.
+  bool get _photoStale =>
+      state.photo == TryOnPhotoPhase.removed || _requestedKey != _variantKey;
+
+  void _variantChanged() {
+    if (!state.photoOn || state.tab != TryOnTab.photo) return;
+    _debounce?.cancel();
+    _debounce = Timer(
+      ref.read(tryOnPollingProvider).renderDebounce,
+      () => unawaited(_requestPhoto()),
+    );
+  }
 
   Future<void> _load() async {
     try {
       final look = await ref.read(tryOnRepositoryProvider).look(postId);
       if (_disposed) return;
       final options = TryOnOptions.of(look);
+      final previous = look.render;
       final saved = TryOnState(
         look: look,
         options: options,
         fabricId: options.fabric(look.savedFabricId)?.id,
         colourId:
             options.colour(look.savedColourId)?.id ?? options.colours.first.id,
+        photo: (previous?.ready ?? false)
+            ? TryOnPhotoPhase.ready
+            : TryOnPhotoPhase.rendering,
+        photoUrl: previous?.imageUrl,
+        personKind: previous?.personKind,
       );
       if (!look.isTryable) {
-        state = saved.copyWith(phase: TryOnPhase.notReady);
+        state = saved.copyWith(
+          phase: TryOnPhase.notReady,
+          photo: TryOnPhotoPhase.off,
+          tab: TryOnTab.threeD,
+        );
         return;
       }
+      state = saved;
+      unawaited(_requestPhoto(initial: true));
       final body = await ref.read(bodyRepositoryProvider).currentBody();
       if (_disposed) return;
       if (body == null) {
-        state = saved.copyWith(phase: TryOnPhase.noMeasurements);
+        state = state.copyWith(phase: TryOnPhase.noMeasurements);
         return;
       }
-      state = saved.copyWith(
+      state = state.copyWith(
         body: body,
         readouts: _readouts(look, body),
         phase: TryOnPhase.fitting,
@@ -173,6 +355,112 @@ class TryOnViewModel extends _$TryOnViewModel {
         phase: TryOnPhase.failed,
         failure: TryOnFailure.load,
       );
+    }
+  }
+
+  void _photoOff() => state = state.copyWith(
+    photo: TryOnPhotoPhase.off,
+    tab: TryOnTab.threeD,
+  );
+
+  /// Asks for the picture of the current fabric and colour, and asks again
+  /// every [TryOnPolling.every] while it is being made, up to
+  /// [TryOnPolling.renderTimeout]. A picture already on screen (the one the
+  /// look carried, or one cached for this choice) stays undimmed until the
+  /// server says the new one is still being made.
+  Future<void> _requestPhoto({bool initial = false}) async {
+    _debounce?.cancel();
+    final look = state.look;
+    if (look == null || !look.isTryable) return;
+    final seq = ++_photoSeq;
+    final fabric = _fabricForRender;
+    final colour = _colourForRender;
+    _requestedKey = _variantKey;
+    final cache = ref.read(tryOnPhotoCacheProvider);
+    final cached = cache.read(postId, fabric, colour);
+    final silent =
+        cached != null ||
+        (initial &&
+            state.photo == TryOnPhotoPhase.ready &&
+            state.photoUrl != null);
+    if (cached != null) {
+      state = state.copyWith(
+        photo: TryOnPhotoPhase.ready,
+        photoUrl: cached.imageUrl,
+        personKind: cached.personKind,
+      );
+    } else if (!silent) {
+      state = state.copyWith(photo: TryOnPhotoPhase.rendering);
+    }
+    final polling = ref.read(tryOnPollingProvider);
+    final asks = polling.every.inMicroseconds == 0
+        ? 1
+        : (polling.renderTimeout.inMicroseconds / polling.every.inMicroseconds)
+              .ceil();
+    final repository = ref.read(tryOnRepositoryProvider);
+    var consentChecked = false;
+    var ask = 1;
+    while (true) {
+      final TryOnRender result;
+      try {
+        result = await repository.render(
+          postId,
+          fabricId: fabric,
+          colourId: colour,
+        );
+      } on Object catch (error) {
+        if (_disposed || seq != _photoSeq) return;
+        if (error is ConsentRequiredError) {
+          if (!consentChecked) {
+            // Once only: the stored answer may already be yes.
+            consentChecked = true;
+            var stored = false;
+            try {
+              stored = await repository.photoConsent();
+            } on Object {
+              stored = false;
+            }
+            if (_disposed || seq != _photoSeq) return;
+            if (stored) continue;
+          }
+          if (_consentDeclined) {
+            _photoOff();
+          } else {
+            state = state.copyWith(photo: TryOnPhotoPhase.consentNeeded);
+          }
+        } else if (error is NoPersonError ||
+            error is RenderUnavailableError ||
+            isNotFound(error)) {
+          _photoOff();
+        } else if (!silent) {
+          state = state.copyWith(
+            photo: isRateLimited(error)
+                ? TryOnPhotoPhase.rateLimited
+                : TryOnPhotoPhase.failed,
+          );
+        }
+        return;
+      }
+      if (_disposed || seq != _photoSeq) return;
+      if (result.ready) {
+        cache.write(postId, fabric, colour, result);
+        state = state.copyWith(
+          photo: TryOnPhotoPhase.ready,
+          photoUrl: result.imageUrl,
+          personKind: result.personKind,
+        );
+        return;
+      }
+      if (state.photo != TryOnPhotoPhase.rendering) {
+        state = state.copyWith(photo: TryOnPhotoPhase.rendering);
+      }
+      if (ask >= asks) {
+        state = state.copyWith(photo: TryOnPhotoPhase.failed);
+        return;
+      }
+      ask++;
+      await Future<void>.delayed(polling.every);
+      if (_disposed || seq != _photoSeq) return;
     }
   }
 

@@ -1869,6 +1869,42 @@
   "@tryOnPill": {
     "description": "The Try On pill on a Reel, shown only when the post's 3D garment is ready."
   },
+  "tryOnTabPhoto": "Photo",
+  "@tryOnTabPhoto": {
+    "description": "Try On's segmented control: the photo-realistic picture of the shopper in the look."
+  },
+  "tryOnTab3d": "3D",
+  "@tryOnTab3d": {
+    "description": "Try On's segmented control: the 3D body in the garment."
+  },
+  "tryOnViewLabel": "Try On view",
+  "@tryOnViewLabel": {
+    "description": "Screen-reader label of Try On's Photo and 3D control."
+  },
+  "tryOnRendering": "Rendering…",
+  "@tryOnRendering": {
+    "description": "On the skeleton that holds the place of the picture while it is made."
+  },
+  "tryOnRenderingLine": "Making your picture, about 20 seconds",
+  "tryOnPhotoAlt": "A picture of you wearing the look",
+  "tryOnRealisticNote": "Realistic preview. The picture is generated, so judge the fit in 3D.",
+  "@tryOnRealisticNote": {
+    "description": "Under the picture: it is generated and the fit is read in the 3D view."
+  },
+  "tryOnPhotoFailedLine": "Your picture could not be made.",
+  "tryOnPhotoRateLimitedLine": "Try again in a few minutes",
+  "@tryOnPhotoRateLimitedLine": {
+    "description": "Shown in place of the picture when the server asks the app to slow down."
+  },
+  "tryOnConsentTitle": "Use Your Photo",
+  "tryOnConsentBody": "Your photo is sent to our try-on provider to make this picture. Only you can see it, and you can delete it any time.",
+  "tryOnConsentAllow": "Allow",
+  "tryOnConsentNotNow": "Not Now",
+  "tryOnDeletePicture": "Delete This Picture",
+  "tryOnDeleteBody": "Your pictures of this look are removed. You can make a new one any time.",
+  "tryOnDeleteConfirm": "Delete",
+  "tryOnDeleteCancel": "Cancel",
+  "tryOnPictureDeleted": "Picture deleted",
   "sketchTitle": "Sketch to 3D",
   "sketchDrawHeading": "Draw Your Sketch",
   "sketchUploadHeading": "Or Upload a Sketch",

@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -29,6 +30,7 @@ import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_options.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -171,6 +173,63 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     );
   }
 
+  TryOnViewModel get _vm =>
+      ref.read(tryOnViewModelProvider(widget.postId).notifier);
+
+  /// The one-time question about the shopper's own photo, the moment the
+  /// server asks for it; closing the sheet is Not Now.
+  Future<void> _askConsent() async {
+    final allowed = await showTryOnConsentSheet(context);
+    if (!mounted) return;
+    if (allowed) {
+      await _vm.allowPhoto();
+    } else {
+      await _vm.declinePhoto();
+    }
+  }
+
+  Future<void> _deletePicture() async {
+    if (!await showTryOnDeleteSheet(context) || !mounted) return;
+    final deleted = await runAction(context, _vm.deletePicture);
+    if (deleted && mounted) {
+      showAppToast(
+        context,
+        context.l10n.tryOnPictureDeleted,
+        kind: ToastKind.success,
+      );
+    }
+  }
+
+  /// Photo or 3D, drawn only while the picture is offered.
+  Widget _tabs(TryOnState state) => Semantics(
+    container: true,
+    label: context.l10n.tryOnViewLabel,
+    child: AppSegmentedControl<TryOnTab>(
+      segments: <(TryOnTab, String)>[
+        (TryOnTab.photo, context.l10n.tryOnTabPhoto),
+        (TryOnTab.threeD, context.l10n.tryOnTab3d),
+      ],
+      selected: state.shownTab,
+      onChanged: _vm.selectTab,
+      platform: widget.platform,
+    ),
+  );
+
+  Widget _photoStage(TryOnState state) => TryOnPhotoStage(
+    phase: state.photo,
+    imageUrl: state.photoUrl,
+    semanticLabel: context.l10n.tryOnPhotoAlt,
+    onTryAgain: _vm.retryPhoto,
+    platform: widget.platform,
+  );
+
+  Widget _photoNote(TryOnState state) => TryOnPhotoNote(
+    onDelete: state.photo == TryOnPhotoPhase.ready && state.photoUrl != null
+        ? () => unawaited(_deletePicture())
+        : null,
+    platform: widget.platform,
+  );
+
   /// The 3D stage of the ready state, or its skeleton while the look is read
   /// or the garment is fitted.
   Widget _stage(BuildContext context, TryOnState state) {
@@ -195,37 +254,56 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     );
   }
 
-  Widget _options(TryOnState state) {
-    final vm = ref.read(tryOnViewModelProvider(widget.postId).notifier);
-    return _FabricAndColour(
-      options: state.options!,
-      fabricId: state.fabricId,
-      colourId: state.colourId,
-      onFabric: vm.chooseFabric,
-      onColour: vm.chooseColour,
-    );
-  }
+  Widget _options(TryOnState state) => _FabricAndColour(
+    options: state.options!,
+    fabricId: state.fabricId,
+    colourId: state.colourId,
+    onFabric: _vm.chooseFabric,
+    onColour: _vm.chooseColour,
+  );
+
+  /// Order This is open once the look is read and its 3D (or, on the Photo
+  /// view, its picture) is not in the way.
+  bool _orderEnabled(TryOnState state) =>
+      state.phase == TryOnPhase.ready ||
+      state.phase == TryOnPhase.notReady ||
+      (state.photoOn &&
+          (state.phase == TryOnPhase.fitting ||
+              state.phase == TryOnPhase.noMeasurements));
 
   Widget _orderBar(TryOnState state) => _OrderBar(
     look: state.look!,
     platform: widget.platform,
-    onOrder:
-        state.phase == TryOnPhase.ready || state.phase == TryOnPhase.notReady
-        ? () => _order(state)
-        : null,
+    onOrder: _orderEnabled(state) ? () => _order(state) : null,
   );
 
-  /// The state that stands in place of the stage, its options and the order
-  /// bar: no measurements, not ready, or failed.
-  Widget? _message(BuildContext context, TryOnState state) {
+  /// What the 3D view says when there is no 3D body to show: no
+  /// measurements, or the fit could not be read.
+  Widget? _threeDMessage(BuildContext context, TryOnState state) {
     final l10n = context.l10n;
-    final vm = ref.read(tryOnViewModelProvider(widget.postId).notifier);
     return switch (state.phase) {
       TryOnPhase.noMeasurements => EmptyState(
         kind: EmptyStateKind.tryOnBody,
         onCta: () => unawaited(_takeMeasurements()),
       ),
-      TryOnPhase.notReady => Padding(
+      TryOnPhase.failed => FitStateMessage(
+        line: state.failure == TryOnFailure.timeout
+            ? l10n.tryOnFitTimeoutLine
+            : l10n.tryOnErrorLine,
+        ctaLabel: l10n.tryOnErrorCta,
+        onCta: _vm.reload,
+      ),
+      _ => null,
+    };
+  }
+
+  /// The state that stands in place of the stage, its options and the order
+  /// bar: no measurements, not ready, or failed. While the picture is
+  /// offered, no measurements and a failed fit are the 3D view's own.
+  Widget? _message(BuildContext context, TryOnState state) {
+    final l10n = context.l10n;
+    if (state.phase == TryOnPhase.notReady) {
+      return Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpaceTokens.s20,
           AppSpaceTokens.s24,
@@ -238,20 +316,22 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           title: l10n.tryOnNotReadyTitle,
           body: l10n.tryOnNotReadyBody,
         ),
-      ),
-      TryOnPhase.failed => FitStateMessage(
-        line: state.failure == TryOnFailure.timeout
-            ? l10n.tryOnFitTimeoutLine
-            : l10n.tryOnErrorLine,
-        ctaLabel: l10n.tryOnErrorCta,
-        onCta: vm.reload,
-      ),
-      _ => null,
-    };
+      );
+    }
+    if (state.photoOn) return null;
+    return _threeDMessage(context, state);
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(tryOnViewModelProvider(widget.postId), (before, after) {
+      if (after.photo == TryOnPhotoPhase.consentNeeded &&
+          before?.photo != TryOnPhotoPhase.consentNeeded) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_askConsent());
+        });
+      }
+    });
     final state = ref.watch(tryOnViewModelProvider(widget.postId));
     final message = _message(context, state);
     final loadedLook = state.look != null;
@@ -263,7 +343,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
         loadedLook &&
         (state.phase == TryOnPhase.notReady ||
             state.phase == TryOnPhase.ready ||
-            state.phase == TryOnPhase.fitting);
+            state.phase == TryOnPhase.fitting ||
+            state.photoOn);
     if (state.phase == TryOnPhase.loading) {
       return FitScreenFrame(
         header: _header(context, state),
@@ -283,17 +364,77 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
         ],
       );
     }
+    final photo = state.shownTab == TryOnTab.photo;
+    final threeDMessage = _threeDMessage(context, state);
+    final look = state.look!;
     return FitScreenFrame(
       header: _header(context, state),
       bottom: _orderBar(state),
       children: <Widget>[
-        _StagePad(child: _stage(context, state)),
-        if (loadedLook &&
-            (state.look!.sizeLabel.isNotEmpty ||
-                state.look!.sizeNote.isNotEmpty))
-          _FitSummary(look: state.look!),
+        if (state.photoOn)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+            child: Center(child: _tabs(state)),
+          ),
+        if (photo) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              0,
+            ),
+            child: _photoStage(state),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s20,
+            ),
+            child: _photoNote(state),
+          ),
+        ] else if (threeDMessage != null)
+          threeDMessage
+        else
+          _StagePad(child: _stage(context, state)),
+        if (look.sizeLabel.isNotEmpty || look.sizeNote.isNotEmpty)
+          _FitSummary(look: look),
         if (state.readouts.isNotEmpty) _FitList(readouts: state.readouts),
         _options(state),
+      ],
+    );
+  }
+
+  /// The stage of the wide page: the Photo and 3D control over the picture
+  /// (with its note) or the 3D view, or the 3D stage alone while the picture
+  /// is not offered.
+  Widget _wideStage(
+    BuildContext context,
+    TryOnState state, {
+    required bool noteBelow,
+  }) {
+    if (!state.photoOn) return _stage(context, state);
+    final photo = state.shownTab == TryOnTab.photo;
+    final threeDMessage = _threeDMessage(context, state);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Center(child: _tabs(state)),
+        const SizedBox(height: AppSpaceTokens.s8),
+        Expanded(
+          child: photo
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Flexible(child: _photoStage(state)),
+                      if (noteBelow) _photoNote(state),
+                    ],
+                  ),
+                )
+              : threeDMessage != null
+              ? Center(child: SingleChildScrollView(child: threeDMessage))
+              : _stage(context, state),
+        ),
       ],
     );
   }
@@ -303,11 +444,15 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
   /// portrait; the message states sit centred under the header.
   Widget _wide(BuildContext context, TryOnState state, Widget? message) {
     final ios = AppPlatform.resolve(context, widget.platform).isIos;
+    // In landscape the note and the delete action sit in the pane beside the
+    // picture, so the picture takes the whole height; in portrait they sit
+    // under it.
+    final landscape = AdaptiveMetrics.isLandscape(context.windowSize);
     if (state.phase == TryOnPhase.loading) {
       return _WideTryOnFrame(
         header: _header(context, state),
         ios: ios,
-        stage: const TryOnStageSkeleton(),
+        stage: _PhotoLoadingStage(noteBelow: !landscape),
         details: const <Widget>[_TryOnBones(optionsOnly: true)],
         bottom: const _OrderBarBones(),
       );
@@ -324,7 +469,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     return _WideTryOnFrame(
       header: _header(context, state),
       ios: ios,
-      stage: _stage(context, state),
+      stage: _wideStage(context, state, noteBelow: !landscape),
       details: <Widget>[
         if (look.sizeLabel.isNotEmpty || look.sizeNote.isNotEmpty)
           _FitSummary(look: look, hug: true),
@@ -332,10 +477,52 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
       ],
       paneExtra: <Widget>[
         if (state.readouts.isNotEmpty) _FitTable(readouts: state.readouts),
+        if (landscape && state.shownTab == TryOnTab.photo)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+            child: _photoNote(state),
+          ),
       ],
       bottom: _orderBar(state),
     );
   }
+}
+
+/// The loading stage of the wide page: the Photo and 3D control and the
+/// picture's frame, in the places the loaded stage puts them.
+class _PhotoLoadingStage extends StatelessWidget {
+  const _PhotoLoadingStage({required this.noteBelow});
+
+  final bool noteBelow;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      const Center(child: _TabsBone()),
+      const SizedBox(height: AppSpaceTokens.s8),
+      Expanded(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Flexible(child: TryOnPhotoBones()),
+              if (noteBelow) const TryOnPhotoNoteBones(),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// The loading Photo and 3D control.
+class _TabsBone extends StatelessWidget {
+  const _TabsBone();
+
+  @override
+  Widget build(BuildContext context) =>
+      const FitBone(width: 132, height: 44, radius: 100);
 }
 
 /// The 20 px sides and the 12 px above the stage of the phone page.
@@ -1037,7 +1224,23 @@ class _TryOnBones extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const _StagePad(child: TryOnStageSkeleton()),
+        const Padding(
+          padding: EdgeInsets.only(top: AppSpaceTokens.s12),
+          child: Center(child: _TabsBone()),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            0,
+          ),
+          child: TryOnPhotoBones(),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+          child: TryOnPhotoNoteBones(),
+        ),
         ...options,
       ],
     );

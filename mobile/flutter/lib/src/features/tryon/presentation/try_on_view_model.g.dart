@@ -8,24 +8,27 @@ part of 'try_on_view_model.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Try On's ViewModel for one post: reads the look, asks for the garment to
-/// be fitted to the shopper's own 3D body (polling while it processes), and
-/// holds the fabric and colour the shopper picks. A garment's bust or chest
-/// point reads the body's own torso measure.
+/// Try On's ViewModel for one post: reads the look, asks for the
+/// photo-realistic picture of the shopper in it (polling while it is made)
+/// and for the garment to be fitted to the shopper's own 3D body (polling
+/// while it processes), and holds the fabric and colour the shopper picks. A
+/// garment's bust or chest point reads the body's own torso measure.
 
 @ProviderFor(TryOnViewModel)
 final tryOnViewModelProvider = TryOnViewModelFamily._();
 
-/// Try On's ViewModel for one post: reads the look, asks for the garment to
-/// be fitted to the shopper's own 3D body (polling while it processes), and
-/// holds the fabric and colour the shopper picks. A garment's bust or chest
-/// point reads the body's own torso measure.
+/// Try On's ViewModel for one post: reads the look, asks for the
+/// photo-realistic picture of the shopper in it (polling while it is made)
+/// and for the garment to be fitted to the shopper's own 3D body (polling
+/// while it processes), and holds the fabric and colour the shopper picks. A
+/// garment's bust or chest point reads the body's own torso measure.
 final class TryOnViewModelProvider
     extends $NotifierProvider<TryOnViewModel, TryOnState> {
-  /// Try On's ViewModel for one post: reads the look, asks for the garment to
-  /// be fitted to the shopper's own 3D body (polling while it processes), and
-  /// holds the fabric and colour the shopper picks. A garment's bust or chest
-  /// point reads the body's own torso measure.
+  /// Try On's ViewModel for one post: reads the look, asks for the
+  /// photo-realistic picture of the shopper in it (polling while it is made)
+  /// and for the garment to be fitted to the shopper's own 3D body (polling
+  /// while it processes), and holds the fabric and colour the shopper picks. A
+  /// garment's bust or chest point reads the body's own torso measure.
   TryOnViewModelProvider._({
     required TryOnViewModelFamily super.from,
     required String super.argument,
@@ -70,12 +73,13 @@ final class TryOnViewModelProvider
   }
 }
 
-String _$tryOnViewModelHash() => r'07b3fa0cc001dc5994f544abad0fab9dc9cdb5a2';
+String _$tryOnViewModelHash() => r'37b66d8200962f3c757a271881199ac1a9c5a9eb';
 
-/// Try On's ViewModel for one post: reads the look, asks for the garment to
-/// be fitted to the shopper's own 3D body (polling while it processes), and
-/// holds the fabric and colour the shopper picks. A garment's bust or chest
-/// point reads the body's own torso measure.
+/// Try On's ViewModel for one post: reads the look, asks for the
+/// photo-realistic picture of the shopper in it (polling while it is made)
+/// and for the garment to be fitted to the shopper's own 3D body (polling
+/// while it processes), and holds the fabric and colour the shopper picks. A
+/// garment's bust or chest point reads the body's own torso measure.
 
 final class TryOnViewModelFamily extends $Family
     with
@@ -95,10 +99,11 @@ final class TryOnViewModelFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Try On's ViewModel for one post: reads the look, asks for the garment to
-  /// be fitted to the shopper's own 3D body (polling while it processes), and
-  /// holds the fabric and colour the shopper picks. A garment's bust or chest
-  /// point reads the body's own torso measure.
+  /// Try On's ViewModel for one post: reads the look, asks for the
+  /// photo-realistic picture of the shopper in it (polling while it is made)
+  /// and for the garment to be fitted to the shopper's own 3D body (polling
+  /// while it processes), and holds the fabric and colour the shopper picks. A
+  /// garment's bust or chest point reads the body's own torso measure.
 
   TryOnViewModelProvider call(String postId) =>
       TryOnViewModelProvider._(argument: postId, from: this);
@@ -107,10 +112,11 @@ final class TryOnViewModelFamily extends $Family
   String toString() => r'tryOnViewModelProvider';
 }
 
-/// Try On's ViewModel for one post: reads the look, asks for the garment to
-/// be fitted to the shopper's own 3D body (polling while it processes), and
-/// holds the fabric and colour the shopper picks. A garment's bust or chest
-/// point reads the body's own torso measure.
+/// Try On's ViewModel for one post: reads the look, asks for the
+/// photo-realistic picture of the shopper in it (polling while it is made)
+/// and for the garment to be fitted to the shopper's own 3D body (polling
+/// while it processes), and holds the fabric and colour the shopper picks. A
+/// garment's bust or chest point reads the body's own torso measure.
 
 abstract class _$TryOnViewModel extends $Notifier<TryOnState> {
   late final _$args = ref.$arg as String;
